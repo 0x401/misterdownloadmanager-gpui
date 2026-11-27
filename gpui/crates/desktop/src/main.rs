@@ -37,6 +37,11 @@ fn main() {
             "Mister Download Manager",
         );
         cx.activate(true);
+        // Leave the browser's helper nothing stale to connect to on quit.
+        cx.on_app_quit(|_| async {
+            mdm_core::browser_ipc::clear_endpoint();
+        })
+        .detach();
         mdm_ui::open_main_window(cx);
         // A first launch with a link: the window is open now, so queue it.
         if let Message::Download(url) = message {

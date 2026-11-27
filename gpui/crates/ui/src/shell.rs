@@ -324,6 +324,8 @@ pub struct Shell {
     /// The ⌘K command palette; kept alive so its input keeps focus state.
     command: Entity<CommandState>,
     command_open: bool,
+    /// Receives downloads from the store-bought browser extension.
+    browser_ipc: Option<mdm_core::browser_ipc::BrowserIpc>,
     tasks: Vec<Task>,
     selection: Selection,
 }
@@ -455,6 +457,11 @@ impl Shell {
             site_agent,
             command,
             command_open: std::env::var_os("MDM_COMMAND_PALETTE").is_some(),
+            browser_ipc: if std::env::var_os("MDM_NO_BROWSER_IPC").is_none() {
+                mdm_core::browser_ipc::BrowserIpc::start()
+            } else {
+                None
+            },
             settings,
             sort: SortKey::Added,
             descending: true,
@@ -496,6 +503,7 @@ impl Shell {
                         for url in crate::take_links() {
                             shell.start_download(url, String::new(), cx);
                         }
+                        shell.take_captures(cx);
                         shell.poll_jobs(cx);
                         shell.tick_schedule(cx);
                         shell.save_bounds_if_dirty();
@@ -1563,11 +1571,23 @@ impl Shell {
     /// Adds a download to the list. It runs when a slot is free: the list may
     /// hold more downloads than the settings let run at once.
     fn start_download(&mut self, url: String, checksum: String, cx: &mut Context<Self>) {
+        self.queue_download(url, checksum, None, None, cx);
+    }
+
+    /// Queue a link, with an optional folder and name from the browser.
+    fn queue_download(
+        &mut self,
+        url: String,
+        checksum: String,
+        dir: Option<std::path::PathBuf>,
+        name: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
         self.next_id += 1;
         let id = self.next_id;
-        let hint = file_hint(&url);
-        // Its category may have a folder of its own.
-        let dir = self.settings.destination_for(&hint);
+        let hint = name.unwrap_or_else(|| file_hint(&url));
+        // The browser's folder wins; otherwise the category rules decide.
+        let dir = dir.unwrap_or_else(|| self.settings.destination_for(&hint));
 
         // The row exists before anything is fetched, so the list shows it at once.
         let mut row = Task::new(id, hint, dir);
@@ -1579,6 +1599,30 @@ impl Shell {
         self.tasks.insert(0, row);
         self.persist();
         self.pump(cx);
+    }
+
+    /// A download handed over by the browser extension.
+    fn take_captures(&mut self, cx: &mut Context<Self>) {
+        let Some(ipc) = &self.browser_ipc else {
+            return;
+        };
+        let mut captures = Vec::new();
+        while let Some(capture) = ipc.take_capture() {
+            captures.push(capture);
+        }
+        for capture in captures {
+            let dir = capture
+                .dir
+                .map(std::path::PathBuf::from)
+                .filter(|dir| dir.is_absolute());
+            self.queue_download(
+                capture.url,
+                capture.checksum.unwrap_or_default(),
+                dir,
+                capture.name,
+                cx,
+            );
+        }
     }
 
     /// Starts waiting downloads while there is room to run them. Called whenever
@@ -2965,6 +3009,20 @@ impl Shell {
                             "便携模式".to_string()
                         } else {
                             "标准模式".to_string()
+                        },
+                    ),
+                ))
+                .child(setting_group(
+                    t,
+                    "浏览器捕获",
+                    "装了原软件及其浏览器扩展后，商店版扩展的下载会直接进入本程序。",
+                    field(
+                        t,
+                        "状态",
+                        if self.browser_ipc.is_some() {
+                            "已连接 · 扩展下载会进入列表".to_string()
+                        } else {
+                            "未启用".to_string()
                         },
                     ),
                 ))

@@ -119,6 +119,8 @@ impl Envelope {
 /// The listening end, kept alive for the app's lifetime.
 pub struct BrowserIpc {
     rx: Receiver<Capture>,
+    port: u16,
+    token: String,
 }
 
 impl BrowserIpc {
@@ -141,16 +143,39 @@ impl BrowserIpc {
         std::fs::write(&endpoint, json).ok()?;
 
         let (tx, rx) = channel();
+        let listener_token = token.clone();
         std::thread::Builder::new()
             .name("mdm-browser-ipc".into())
-            .spawn(move || accept_loop(listener, token, tx))
+            .spawn(move || accept_loop(listener, listener_token, tx))
             .ok()?;
-        Some(Self { rx })
+        Some(Self { rx, port, token })
     }
 
     /// The next captured link, if any.
     pub fn take_capture(&self) -> Option<Capture> {
         self.rx.try_recv().ok()
+    }
+
+    /// Re-publish our endpoint if something overwrote it with a stale one.
+    /// Another copy's crash can leave an `ipc.json` naming a dead port; until
+    /// it is fixed the browser hands downloads to a socket nobody owns (and
+    /// they end up in the browser's own list).
+    pub fn repair(&self) {
+        let path = endpoint_dir().join("ipc.json");
+        let stale = std::fs::read(&path)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<Endpoint>(&bytes).ok())
+            .is_none_or(|ep| ep.pid != std::process::id());
+        if stale {
+            let json = serde_json::to_vec(&Endpoint {
+                port: self.port,
+                token: self.token.clone(),
+                pid: std::process::id(),
+            });
+            if let Ok(json) = json {
+                let _ = std::fs::write(path, json);
+            }
+        }
     }
 }
 

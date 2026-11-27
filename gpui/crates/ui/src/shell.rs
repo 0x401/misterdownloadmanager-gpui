@@ -559,6 +559,9 @@ impl Shell {
                             shell.start_download(url, String::new(), cx);
                         }
                         shell.take_captures(cx);
+                        if let Some(ipc) = &shell.browser_ipc {
+                            ipc.repair();
+                        }
                         // The helper writes `hello` notes from its own
                         // process; pick them up while the settings page is
                         // open, so detection appears without a restart.

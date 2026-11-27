@@ -3955,9 +3955,11 @@ name = "mdm-core"
 version = "1.0.0-gpui"
 dependencies = [
  "chrono",
+ "mdm-engine",
  "mdm-tools",
  "serde",
  "serde_json",
+ "tokio",
  "url",
 ]
 

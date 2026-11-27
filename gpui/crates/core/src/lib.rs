@@ -18,6 +18,7 @@ pub mod siterules;
 pub mod settings;
 pub mod store;
 pub mod task;
+pub mod video;
 
 pub use schedule::{Action, due};
 pub use selection::{Pick, Selection};

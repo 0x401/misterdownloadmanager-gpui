@@ -1,0 +1,279 @@
+//! Video downloads, backed by the upstream `mdm-tools` engine.
+//!
+//! The engine is async (tokio) and the GPUI views live on their own thread,
+//! so this module owns a small runtime and hands results back through
+//! channels the UI polls, the same way [`crate::browser_ipc`] does. Only the
+//! plain path is wired for now: look a page up, show the quality choices,
+//! start one with yt-dlp, and report progress.
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, mpsc};
+
+use serde::{Deserialize, Serialize};
+
+/// One quality line offered to the user, copied out of the engine's `Choice`
+/// so the UI never has to name upstream types.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Quality {
+    pub label: String,
+    /// yt-dlp's `-f` selector; kept in the hub, not sent to the UI again.
+    #[serde(skip)]
+    pub selector: String,
+    pub ext: String,
+    pub size: Option<u64>,
+    pub approx: bool,
+    pub height: Option<u32>,
+    pub fps: Option<u32>,
+    pub codec: Option<String>,
+    pub range: Option<String>,
+    pub kbps: Option<u32>,
+}
+
+impl Quality {
+    /// The label shown in the picker: the engine's own short description.
+    pub fn text(&self) -> String {
+        let mut text = self.label.clone();
+        if let Some(kbps) = self.kbps {
+            text.push_str(&format!(" · {kbps} kbps"));
+        }
+        text
+    }
+}
+
+/// A page's lookup result, ready for the picker.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Lookup {
+    pub url: String,
+    pub title: String,
+    pub duration: Option<f64>,
+    pub qualities: Vec<Quality>,
+    pub needs_js_runtime: bool,
+}
+
+/// What the hub tells the UI through its channel.
+#[derive(Clone, Debug)]
+pub enum Event {
+    Lookup(Result<Lookup, String>),
+    Started { id: u64 },
+    Failed { id: u64, why: String },
+}
+
+/// A video's state, read by the UI on each tick.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum State {
+    Running,
+    Done(PathBuf),
+    Failed(String),
+    Stopped,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Progress {
+    pub state: State,
+    pub downloaded: u64,
+    pub total: Option<u64>,
+    pub speed: f64,
+}
+
+/// A running video job, keyed by an id the UI keeps.
+struct Job {
+    handle: mdm_tools::video::VideoJob,
+}
+
+/// The engine side. Create once and keep it for the app's lifetime.
+pub struct VideoHub {
+    runtime: tokio::runtime::Runtime,
+    jobs: Arc<Mutex<Vec<Option<Job>>>>,
+    next_id: Arc<std::sync::atomic::AtomicU64>,
+    tx: mpsc::Sender<Event>,
+    rx: Mutex<mpsc::Receiver<Event>>,
+}
+
+impl VideoHub {
+    pub fn new() -> Option<Self> {
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .thread_name("mdm-video")
+            .enable_all()
+            .build()
+            .ok()?;
+        let (tx, rx) = mpsc::channel();
+        Some(Self {
+            runtime,
+            jobs: Arc::new(Mutex::new(Vec::new())),
+            next_id: Arc::new(std::sync::atomic::AtomicU64::new(1)),
+            tx,
+            rx: Mutex::new(rx),
+        })
+    }
+
+    /// Events waiting for the UI.
+    pub fn take_events(&self) -> Vec<Event> {
+        let Ok(rx) = self.rx.lock() else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        while let Ok(event) = rx.try_recv() {
+            out.push(event);
+        }
+        out
+    }
+
+    /// Ask the engine what a page offers. Returns immediately; the answer
+    /// arrives as [`Event::Lookup`].
+    pub fn lookup(&self, url: String) {
+        let tx = self.tx.clone();
+        self.runtime.spawn(async move {
+            let from = mdm_tools::proc::FromBrowser::default();
+            let opts = mdm_engine_options();
+            let answer = match mdm_tools::manifest::fetch(&url, &from, &opts).await {
+                Some(video) => {
+                    let can_merge = mdm_tools::ffmpeg::available();
+                    let qualities = mdm_tools::resolve::choices(&video, can_merge)
+                        .into_iter()
+                        .map(|c| Quality {
+                            label: c.label,
+                            selector: c.selector,
+                            ext: c.ext,
+                            size: c.size,
+                            approx: c.approx,
+                            height: c.height,
+                            fps: c.fps,
+                            codec: c.codec,
+                            range: c.range,
+                            kbps: c.kbps,
+                        })
+                        .collect();
+                    Ok(Lookup {
+                        url,
+                        title: video.title,
+                        duration: video.duration,
+                        qualities,
+                        needs_js_runtime: video.needs_js_runtime,
+                    })
+                }
+                None => Err("无法解析该视频地址".into()),
+            };
+            let _ = tx.send(Event::Lookup(answer));
+        });
+    }
+
+    /// Start downloading one quality into `dir`. The selector comes from the
+    /// lookup that produced the picker.
+    pub fn start(
+        &self,
+        url: String,
+        selector: String,
+        dir: PathBuf,
+        name: String,
+    ) -> Option<u64> {
+        let id = self.next_id.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let tools = crate::store::data_dir().join("tools");
+        let Some(installed) = mdm_tools::installed(&tools) else {
+            let _ = self.tx.send(Event::Failed {
+                id,
+                why: "未找到 yt-dlp，请先在设置页安装".into(),
+            });
+            return None;
+        };
+        // yt-dlp finds ffmpeg/ffprobe on PATH itself (Homebrew's, or the
+        // engine's installed copy), so no explicit path is passed here.
+        let from = mdm_tools::proc::FromBrowser::default();
+        let subs = mdm_tools::video::Subs::default();
+        let stem = strip_extension(&name);
+        let handle = match mdm_tools::video::VideoJob::start(
+            &installed.exe,
+            &url,
+            &selector,
+            &dir,
+            &stem,
+            None,
+            None,
+            None,
+            &from,
+            &subs,
+            None,
+        ) {
+            Ok(job) => job,
+            Err(e) => {
+                let _ = self.tx.send(Event::Failed {
+                    id,
+                    why: e.to_string(),
+                });
+                return None;
+            }
+        };
+        let mut jobs = self.jobs.lock().ok()?;
+        while jobs.len() <= id as usize {
+            jobs.push(None);
+        }
+        jobs[id as usize] = Some(Job { handle });
+        let _ = self.tx.send(Event::Started { id });
+        Some(id)
+    }
+
+    /// Current progress of a job, if it still exists.
+    pub fn progress(&self, id: u64) -> Option<Progress> {
+        let jobs = self.jobs.lock().ok()?;
+        let job = jobs.get(id as usize)?.as_ref()?;
+        let p = job.handle.progress();
+        Some(Progress {
+            state: match p.state {
+                mdm_tools::video::State::Running => State::Running,
+                mdm_tools::video::State::Done(path) => State::Done(path),
+                mdm_tools::video::State::Failed(why) => State::Failed(why),
+                mdm_tools::video::State::Stopped => State::Stopped,
+            },
+            downloaded: p.downloaded,
+            total: p.total,
+            speed: p.speed,
+        })
+    }
+
+    pub fn stop(&self, id: u64) {
+        if let Ok(jobs) = self.jobs.lock() {
+            if let Some(Some(job)) = jobs.get(id as usize) {
+                job.handle.stop();
+            }
+        }
+    }
+}
+
+fn strip_extension(name: &str) -> &str {
+    name.rsplit_once('.').map(|(stem, _)| stem).unwrap_or(name)
+}
+
+/// Engine options for a look-up: the defaults are what a plain browser
+/// download would use.
+fn mdm_engine_options() -> mdm_engine::Options {
+    mdm_engine::Options::default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn strip_known_extensions() {
+        assert_eq!(strip_extension("movie.mkv"), "movie");
+        assert_eq!(strip_extension("a.b.mp4"), "a.b");
+        assert_eq!(strip_extension("noext"), "noext");
+    }
+
+    #[test]
+    fn quality_label_includes_bitrate() {
+        let q = Quality {
+            label: "720p".into(),
+            selector: "bv*+ba".into(),
+            ext: "mp4".into(),
+            size: None,
+            approx: false,
+            height: Some(720),
+            fps: None,
+            codec: None,
+            range: None,
+            kbps: Some(128),
+        };
+        assert_eq!(q.text(), "720p · 128 kbps");
+    }
+}

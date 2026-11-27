@@ -104,8 +104,6 @@ pub fn browsers() -> Vec<(String, String)> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-
     #[test]
     fn parses_browser_and_version() {
         let entry = "Google Chrome\t1.2.3";

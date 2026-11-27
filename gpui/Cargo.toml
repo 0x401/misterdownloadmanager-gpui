@@ -29,4 +29,6 @@ serde = { version = "1", features = ["derive"] }
 
 # The upstream engine, reached by path: video downloads, streams and helper
 # installs live there. Its own dependencies resolve in this workspace's lock.
+mdm-engine = { path = "../crates/engine", default-features = false }
 mdm-tools = { path = "../crates/tools" }
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "time"] }

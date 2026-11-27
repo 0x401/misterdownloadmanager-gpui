@@ -138,6 +138,9 @@ pub struct Task {
     /// Where an archive was unpacked, or why it could not be.
     #[serde(default)]
     pub extract: Option<String>,
+    /// Queue priority: higher goes first, within the same priority FIFO.
+    #[serde(default)]
+    pub priority: u8,
     /// How many connections it has open.
     pub connections: u16,
     /// How many it may open.
@@ -168,6 +171,7 @@ impl Task {
             speed_limit: 0,
             checksum: String::new(),
             extract: None,
+            priority: 0,
             connections: 0,
             connections_max: 32,
             segments: Vec::new(),
@@ -365,5 +369,25 @@ mod tests {
 
         task.segments = vec![Segment { start: 0, cursor: 100, end: 100 }];
         assert_eq!(task.segment_fills(4), vec![1.0; 4]);
+    }
+}
+
+#[cfg(test)]
+mod priority_tests {
+    use super::*;
+
+    #[test]
+    fn priority_sorts_before_age() {
+        let mut normal = Task::new(1, "a.bin", "/tmp");
+        normal.added = 100;
+        normal.priority = 0;
+        let mut high = Task::new(2, "b.bin", "/tmp");
+        high.added = 200; // newer, but high priority
+        high.priority = 1;
+
+        let mut rows = vec![&normal, &high];
+        rows.sort_by_key(|t| (std::cmp::Reverse(t.priority), t.added, t.id));
+        assert_eq!(rows[0].id, 2, "high priority goes first regardless of age");
+        assert_eq!(rows[1].id, 1);
     }
 }

@@ -1196,6 +1196,14 @@ fn queue_row(t: &Tokens, task: &Task, position: Option<usize>) -> AnyElement {
                     None => "▶".to_string(),
                 }),
         )
+        .child(
+            div()
+                .w(px(22.))
+                .flex_shrink_0()
+                .text_xs()
+                .text_color(if task.priority > 0 { t.accent } else { t.text_tertiary })
+                .child(if task.priority > 0 { "↑" } else { "·" }),
+        )
         .child(div().flex_1().min_w_0().truncate().child(task.name.clone()))
         .child(
             div()
@@ -1205,6 +1213,48 @@ fn queue_row(t: &Tokens, task: &Task, position: Option<usize>) -> AnyElement {
                 .child(task.size.map(bytes).unwrap_or_else(|| "大小未知".into())),
         )
         .into_any_element()
+}
+
+impl Shell {
+    /// A waiting row with a button to raise or lower its priority.
+    fn waiting_row(
+        &self,
+        t: &Tokens,
+        task: &Task,
+        position: usize,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let id = task.id;
+        h_flex()
+            .gap_1()
+            .items_center()
+            .child(queue_row(t, task, Some(position)))
+            .child(
+                div()
+                    .w(px(24.))
+                    .h(px(26.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded(layout::RADIUS_SM)
+                    .text_xs()
+                    .text_color(t.text_secondary)
+                    .hover(|s| s.bg(t.surface_sunken).text_color(t.accent))
+                    .id(ElementId::Name(format!("priority-{id}").into()))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                        if let Some(at) = this.tasks.iter().position(|task| task.id == id) {
+                            let task = &mut this.tasks[at];
+                            // Two levels: normal and high. Within a level the
+                            // queue stays FIFO, so only the flag changes.
+                            task.priority = if task.priority == 0 { 1 } else { 0 };
+                            this.persist();
+                            cx.notify();
+                        }
+                    }))
+                    .child(if task.priority > 0 { "↓" } else { "↑" }),
+            )
+            .into_any_element()
+    }
 }
 
 fn menu_divider(t: &Tokens) -> impl IntoElement {
@@ -1437,7 +1487,7 @@ impl Shell {
         match self.route {
             Route::Settings(section) => self.settings(t, section, cx).into_any_element(),
             Route::Downloads(view) => self.downloads(t, view, cx).into_any_element(),
-            Route::Queues => self.queue_page(t).into_any_element(),
+            Route::Queues => self.queue_page(t, cx).into_any_element(),
             Route::Scheduler => self.schedule_page(t, cx).into_any_element(),
         }
     }
@@ -1480,8 +1530,8 @@ impl Shell {
             return;
         }
 
-        // Oldest first: the queue is a line, and the list's sort order is only
-        // about what is being looked at.
+        // High priority first, oldest first within a priority. The list's
+        // display sort is separate from the order downloads actually start.
         let mut waiting: Vec<usize> = self
             .tasks
             .iter()
@@ -1490,7 +1540,10 @@ impl Shell {
             .filter(|(_, task)| !self.jobs.iter().any(|job| job.id() == task.id))
             .map(|(ix, _)| ix)
             .collect();
-        waiting.sort_by_key(|ix| (self.tasks[*ix].added, self.tasks[*ix].id));
+        waiting.sort_by_key(|ix| {
+            let task = &self.tasks[*ix];
+            (std::cmp::Reverse(task.priority), task.added, task.id)
+        });
 
         let connections = self.settings.connections();
         let mut started = false;
@@ -1575,10 +1628,12 @@ impl Shell {
                     let own_limit = slot.speed_limit;
                     let own_checksum = slot.checksum.clone();
                     let own_extract = slot.extract.clone();
+                    let own_priority = slot.priority;
                     *slot = update;
                     slot.speed_limit = own_limit;
                     slot.checksum = own_checksum;
                     slot.extract = own_extract;
+                    slot.priority = own_priority;
                 }
                 None => {
                     self.tasks.insert(0, update);
@@ -2170,13 +2225,15 @@ impl Shell {
     }
 
     /// The queue as its own page: what is waiting, in the order it will start.
-    fn queue_page(&self, t: &Tokens) -> impl IntoElement {
+    fn queue_page(&self, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let mut waiting: Vec<&Task> = self
             .tasks
             .iter()
             .filter(|task| task.status == Status::Queued)
             .collect();
-        waiting.sort_by_key(|task| (task.added, task.id));
+        waiting.sort_by_key(|task| {
+            (std::cmp::Reverse(task.priority), task.added, task.id)
+        });
         let running: Vec<&Task> = self
             .tasks
             .iter()
@@ -2237,7 +2294,9 @@ impl Shell {
                                 waiting
                                     .into_iter()
                                     .enumerate()
-                                    .map(|(at, task)| queue_row(t, task, Some(at + 1)))
+                                    .map(|(at, task)| {
+                                        self.waiting_row(t, task, at + 1, cx)
+                                    })
                                     .collect::<Vec<_>>(),
                             )
                             .into_any_element()

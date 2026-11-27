@@ -1,0 +1,15 @@
+//! Mister Download Manager's state and use cases: no UI, no windowing, no gpui.
+//!
+//! Everything here is testable without a window, and everything a view shows
+//! comes from here. The interface crate (`mdm-ui`) holds views only.
+//!
+//! Ported from the egui program so far: [`selection`] (unchanged) and
+//! [`queue`] (unchanged but for its i18n markers). [`task`] is the row the
+//! list shows, and grows as the panels that read its other fields arrive.
+
+pub mod queue;
+pub mod selection;
+pub mod task;
+
+pub use selection::{Pick, Selection};
+pub use task::{Category, Status, Task, bytes, eta, rate};

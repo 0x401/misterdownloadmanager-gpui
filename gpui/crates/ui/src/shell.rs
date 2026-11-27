@@ -3,13 +3,17 @@
 //! Nothing here opens a second window. Downloads, the settings (three columns:
 //! sidebar, sections, content — PLAN.md §2.2), queues and the scheduler all
 //! swap the same content area.
+//!
+//! The rows come from [`mdm_core`]; this file paints them and turns clicks into
+//! [`Pick`]s. No rule about what a download *is* lives here.
 
 use crate::theme::{self, Tokens, layout};
+use gpui_kit::StatefulInteractiveElement as _;
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::component::{TitleBar, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
-use gpui_kit::StatefulInteractiveElement as _;
 use gpui_kit::*;
+use mdm_core::{Pick, Selection, Status, Task, bytes, eta, rate};
 
 /// What the content area shows.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -75,16 +79,59 @@ impl Section {
     }
 }
 
+/// How tall a list row is. The Appearance page sets it; the list reads it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Density {
+    Compact,
+    #[default]
+    Regular,
+    Cozy,
+}
+
+impl Density {
+    fn label(self) -> &'static str {
+        match self {
+            Density::Compact => "紧凑",
+            Density::Regular => "标准",
+            Density::Cozy => "舒适",
+        }
+    }
+
+    pub const ALL: [Density; 3] = [Density::Compact, Density::Regular, Density::Cozy];
+
+    /// The row's inner padding and the gap between its two lines.
+    fn padding(self) -> (f32, f32) {
+        match self {
+            Density::Compact => (8.0, 4.0),
+            Density::Regular => (12.0, 8.0),
+            Density::Cozy => (16.0, 12.0),
+        }
+    }
+}
+
 pub struct Shell {
     route: Route,
     dark: bool,
+    density: Density,
+    tasks: Vec<Task>,
+    selection: Selection,
 }
 
 impl Shell {
     pub fn new(_cx: &mut Context<Self>) -> Self {
+        let tasks = sample_tasks();
+        let mut selection = Selection::default();
+        // Opening on the first row is what a list view does when it takes the
+        // keyboard, and it gives the detail panel something to show.
+        if let Some(first) = tasks.first() {
+            selection.set(first.id);
+        }
         Self {
             route: start_route(),
             dark: std::env::var_os("MDM_DARK").is_some(),
+            density: Density::default(),
+            tasks,
+            selection,
         }
     }
 
@@ -95,6 +142,61 @@ impl Shell {
 
     fn tokens(&self) -> Tokens {
         theme::of(self.dark)
+    }
+
+    /// The row ids as the list shows them: the selection keeps its ids by these.
+    fn row_ids(&self) -> Vec<u64> {
+        self.tasks.iter().map(|t| t.id).collect()
+    }
+
+    fn select(&mut self, pick: Pick, cx: &mut Context<Self>) {
+        let rows = self.row_ids();
+        self.selection.apply(pick, &rows);
+        cx.notify();
+    }
+
+    /// The task the detail panel describes: the focused row, else the first.
+    fn shown(&self) -> Option<&Task> {
+        self.selection
+            .focus()
+            .and_then(|id| self.tasks.iter().find(|t| t.id == id))
+            .or_else(|| self.tasks.first())
+    }
+
+    fn total_rate(&self) -> u64 {
+        self.tasks
+            .iter()
+            .filter(|t| t.status.is_active())
+            .map(|t| t.rate)
+            .sum()
+    }
+
+    fn count(&self, keep: impl Fn(Status) -> bool) -> String {
+        self.tasks
+            .iter()
+            .filter(|t| keep(t.status))
+            .count()
+            .to_string()
+    }
+}
+
+impl Render for Shell {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = self.tokens();
+        v_flex()
+            .size_full()
+            .bg(t.canvas)
+            .text_color(t.text_primary)
+            .text_size(px(13.))
+            .child(self.title_bar(&t, cx))
+            .child(
+                h_flex()
+                    .flex_1()
+                    .min_h_0()
+                    .items_stretch()
+                    .child(self.sidebar(&t, cx))
+                    .child(self.content(&t, cx)),
+            )
     }
 }
 
@@ -118,28 +220,55 @@ fn start_route() -> Route {
         .unwrap_or(Route::Downloads)
 }
 
-impl Render for Shell {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = self.tokens();
-        v_flex()
-            .size_full()
-            .bg(t.canvas)
-            .text_color(t.text_primary)
-            .text_size(px(13.))
-            .child(self.title_bar(&t, cx))
-            .child(
-                h_flex()
-                    .flex_1()
-                    .min_h_0()
-                    .items_stretch()
-                    .child(self.sidebar(&t, cx))
-                    .child(self.content(&t, cx)),
-            )
-    }
+/// Four rows to look at until the engine fills the list (M2). Sizes and rates
+/// are the ones a real download shows, so the formatting is exercised.
+fn sample_tasks() -> Vec<Task> {
+    let dir = downloads_dir();
+    let mut rows = Vec::new();
+
+    let mut iso = Task::new(1, "ubuntu-24.04.1-desktop-amd64.iso", dir.clone());
+    iso.host = "mirrors.ed.ac.uk".into();
+    iso.size = Some(4_700_000_000);
+    iso.done = 3_200_000_000;
+    iso.status = Status::Running;
+    iso.rate = 3_200_000;
+    iso.connections = 16;
+    rows.push(iso);
+
+    let mut mkv = Task::new(2, "Big.Buck.Bunny.4K.mkv", dir.clone());
+    mkv.host = "download.blender.org".into();
+    mkv.size = Some(1_800_000_000);
+    mkv.done = 1_800_000_000;
+    mkv.status = Status::Done;
+    rows.push(mkv);
+
+    let mut model = Task::new(3, "llama-3.1-8b-instruct.safetensors", dir.clone());
+    model.host = "huggingface.co".into();
+    model.size = Some(15_200_000_000);
+    model.status = Status::Queued;
+    rows.push(model);
+
+    let mut failed = Task::new(4, "Site.Rip.1080p.mkv", dir);
+    failed.host = "cdn.example.com".into();
+    failed.size = Some(2_100_000_000);
+    failed.done = 860_000_000;
+    failed.status = Status::Failed;
+    rows.push(failed);
+
+    rows
 }
 
+/// `~/Downloads`, the folder a first run saves to.
+fn downloads_dir() -> std::path::PathBuf {
+    std::env::var_os("HOME")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_default()
+        .join("Downloads")
+}
+
+// ---- title bar -------------------------------------------------------------------------
+
 impl Shell {
-    /// The unified title bar: title, search, speed, New.
     fn title_bar(&self, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         TitleBar::new()
             .h(layout::TITLE_H)
@@ -170,14 +299,20 @@ impl Shell {
                             .border_color(t.border)
                             .bg(t.surface_sunken)
                             .child(div().text_color(t.text_tertiary).child("搜索、粘贴链接即添加"))
-                            .child(div().ml_auto().text_xs().text_color(t.text_tertiary).child("⌘K")),
+                            .child(
+                                div()
+                                    .ml_auto()
+                                    .text_xs()
+                                    .text_color(t.text_tertiary)
+                                    .child("⌘K"),
+                            ),
                     )
                     .child(div().flex_1())
                     .child(
                         div()
                             .flex_shrink_0()
                             .text_color(t.accent)
-                            .child("↓ 12.4 MB/s"),
+                            .child(format!("↓ {}", rate(self.total_rate()))),
                     )
                     .child(
                         div()
@@ -210,7 +345,11 @@ impl Shell {
                     ),
             )
     }
+}
 
+// ---- sidebar ---------------------------------------------------------------------------
+
+impl Shell {
     /// The navigation column. Its foot holds Settings, which swaps the content
     /// area for the settings rather than the sidebar itself.
     fn sidebar(&self, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
@@ -224,22 +363,51 @@ impl Shell {
             .border_color(t.border)
             .p_2()
             .gap_0p5()
-            .child(self.nav_row(t, "全部", "128", on_downloads, cx, Route::Downloads))
-            .child(self.nav_row(t, "未完成", "14", false, cx, Route::Downloads))
-            .child(self.nav_row(t, "已完成", "106", false, cx, Route::Downloads))
-            .child(self.nav_row(t, "出错", "8", false, cx, Route::Downloads))
+            .child(self.nav_row(
+                t,
+                "全部",
+                self.count(|_| true),
+                on_downloads,
+                cx,
+                Route::Downloads,
+            ))
+            .child(self.nav_row(
+                t,
+                "未完成",
+                self.count(|s| !s.is_settled()),
+                false,
+                cx,
+                Route::Downloads,
+            ))
+            .child(self.nav_row(
+                t,
+                "已完成",
+                self.count(|s| s == Status::Done),
+                false,
+                cx,
+                Route::Downloads,
+            ))
+            .child(self.nav_row(
+                t,
+                "出错",
+                self.count(|s| s == Status::Failed),
+                false,
+                cx,
+                Route::Downloads,
+            ))
             .child(divider(t))
             .child(nav_group(t, "分类"))
-            .child(nav_sub(t, "视频", "34"))
-            .child(nav_sub(t, "音乐", "12"))
-            .child(nav_sub(t, "文档", "41"))
+            .children(mdm_core::Category::ALL.into_iter().map(|c| {
+                let n = self.tasks.iter().filter(|t| t.category == c).count();
+                nav_sub(t, c.label(), n)
+            }))
             .child(nav_group(t, "队列"))
-            .child(self.nav_row(t, "计划任务", "23:00", false, cx, Route::Scheduler))
+            .child(self.nav_row(t, "计划任务", "23:00".into(), false, cx, Route::Scheduler))
             .child(divider(t))
             .child(self.nav_row(
                 t,
                 "设置",
-                "⌘,",
+                "⌘,".into(),
                 matches!(self.route, Route::Settings(_)),
                 cx,
                 Route::Settings(Section::General),
@@ -250,7 +418,7 @@ impl Shell {
         &self,
         t: &Tokens,
         label: &'static str,
-        trailing: &'static str,
+        trailing: String,
         active: bool,
         cx: &mut Context<Self>,
         route: Route,
@@ -275,65 +443,18 @@ impl Shell {
     fn content(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         match self.route {
             Route::Settings(section) => self.settings(t, section, cx).into_any_element(),
-            _ => self.downloads(t).into_any_element(),
+            _ => self.downloads(t, cx).into_any_element(),
         }
     }
 }
 
 // ---- downloads -------------------------------------------------------------------------
 
-const SAMPLE_ROWS: &[(&str, &str, &str, f32, Chip)] = &[
-    (
-        "ubuntu-24.04.1-desktop-amd64.iso",
-        "3.2 MB/s · 剩 8 分 · 16 连接",
-        "下载中",
-        0.68,
-        Chip::Active,
-    ),
-    (
-        "Big.Buck.Bunny.4K.mkv",
-        "1.8 GB · 今天 09:41",
-        "已完成",
-        1.0,
-        Chip::Done,
-    ),
-    (
-        "llama-3.1-8b-instruct.safetensors",
-        "15.2 GB · 队列 2/5",
-        "等待",
-        0.0,
-        Chip::Idle,
-    ),
-    (
-        "Site.Rip.1080p.mkv",
-        "已重试 3 次 · 点按续传",
-        "连接中断",
-        0.41,
-        Chip::Failed,
-    ),
-];
-
-#[derive(Clone, Copy)]
-enum Chip {
-    Active,
-    Done,
-    Idle,
-    Failed,
-}
-
-impl Chip {
-    fn look(self, t: &Tokens) -> (Rgba, Rgba) {
-        match self {
-            Chip::Active => (t.accent_soft, t.accent),
-            Chip::Done => (t.success_soft, t.success),
-            Chip::Idle => (t.neutral_soft, t.text_secondary),
-            Chip::Failed => (t.danger_soft, t.danger),
-        }
-    }
-}
-
 impl Shell {
-    fn downloads(&self, t: &Tokens) -> impl IntoElement {
+    fn downloads(&self, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+        let rows: Vec<_> = (0..self.tasks.len())
+            .map(|ix| self.task_row(t, ix, cx))
+            .collect();
         h_flex()
             .flex_1()
             .min_w_0()
@@ -352,38 +473,56 @@ impl Shell {
                             .border_b_1()
                             .border_color(t.border)
                             .child(div().font_semibold().child("全部下载"))
-                            .child(div().text_xs().text_color(t.text_tertiary).child("行视图")),
+                            .child(
+                                div().text_xs().text_color(t.text_tertiary).child(format!(
+                                    "{} 项 · 已选 {}",
+                                    self.tasks.len(),
+                                    self.selection.ids().len()
+                                )),
+                            ),
                     )
-                    .child(
-                        v_flex()
-                            .p_3()
-                            .gap_1()
-                            .children(SAMPLE_ROWS.iter().map(|(name, meta, status, progress, chip)| {
-                                self.task_row(t, name, meta, status, *progress, *chip)
-                            })),
-                    ),
+                    .child(v_flex().p_3().gap_1().children(rows)),
             )
             .child(self.detail(t))
     }
 
-    fn task_row(
-        &self,
-        t: &Tokens,
-        name: &'static str,
-        meta: &'static str,
-        status: &'static str,
-        progress: f32,
-        chip: Chip,
-    ) -> impl IntoElement {
-        let (chip_bg, chip_fg) = chip.look(t);
+    fn task_row(&self, t: &Tokens, ix: usize, cx: &mut Context<Self>) -> AnyElement {
+        let task = &self.tasks[ix];
+        let selected = self.selection.contains(task.id);
+        let (label, chip_bg, chip_fg) = status_look(t, task.status);
+        let progress = task.progress().unwrap_or(0.0);
+        let bar = if task.status == Status::Done {
+            t.success
+        } else if task.status == Status::Failed {
+            t.text_tertiary
+        } else {
+            t.accent
+        };
+
+        let (pad, gap) = self.density.padding();
         v_flex()
-            .p_3()
-            .gap_2()
+            .p(px(pad))
+            .gap(px(gap))
             .rounded(layout::RADIUS_LG)
             .border_1()
-            .border_color(t.border)
-            .bg(t.surface)
+            .border_color(if selected { t.accent } else { t.border })
+            .bg(if selected { t.accent_soft } else { t.surface })
             .hover(|s| s.border_color(t.border_strong))
+            .id(("row", ix))
+            .on_click(cx.listener(move |this, event: &ClickEvent, _window, cx| {
+                let modifiers = event.modifiers();
+                let pick = if modifiers.shift {
+                    Pick::Range {
+                        to: ix,
+                        add: modifiers.platform || modifiers.control,
+                    }
+                } else if modifiers.platform || modifiers.control {
+                    Pick::Toggle(ix)
+                } else {
+                    Pick::Only(ix)
+                };
+                this.select(pick, cx);
+            }))
             .child(
                 h_flex()
                     .items_center()
@@ -392,20 +531,22 @@ impl Shell {
                         div()
                             .w(px(24.))
                             .h(px(24.))
+                            .flex_shrink_0()
                             .rounded(layout::RADIUS_MD)
-                            .bg(t.accent_soft)
+                            .bg(t.surface_sunken)
                             .border_1()
-                            .border_color(t.accent),
+                            .border_color(t.border),
                     )
-                    .child(div().flex_1().min_w_0().truncate().child(name))
+                    .child(div().flex_1().min_w_0().truncate().child(task.name.clone()))
                     .child(
                         div()
                             .px_2()
+                            .flex_shrink_0()
                             .rounded(layout::RADIUS_SM)
                             .bg(chip_bg)
                             .text_color(chip_fg)
                             .text_xs()
-                            .child(status),
+                            .child(label),
                     ),
             )
             .child(
@@ -418,19 +559,21 @@ impl Shell {
                             .h(px(4.))
                             .rounded_full()
                             .bg(t.track)
-                            .child(
-                                div()
-                                    .h_full()
-                                    .w(relative(progress))
-                                    .rounded_full()
-                                    .bg(if progress >= 1.0 { t.success } else { t.accent }),
-                            ),
+                            .child(div().h_full().w(relative(progress)).rounded_full().bg(bar)),
                     )
-                    .child(div().text_xs().text_color(t.text_tertiary).child(meta)),
+                    .child(
+                        div()
+                            .flex_shrink_0()
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child(row_meta(task)),
+                    ),
             )
+            .into_any_element()
     }
 
     fn detail(&self, t: &Tokens) -> impl IntoElement {
+        let body = self.shown().map(|task| self.detail_body(t, task));
         v_flex()
             .w(layout::DETAIL_W)
             .h_full()
@@ -439,24 +582,87 @@ impl Shell {
             .border_color(t.border)
             .p_4()
             .gap_3()
-            .child(div().font_semibold().child("ubuntu-24.04.1.iso"))
-            .child(div().text_xs().text_color(t.text_tertiary).child("4.7 GB · HTTP"))
+            .when_some(body, |this, body| this.child(body))
+    }
+
+    fn detail_body(&self, t: &Tokens, task: &Task) -> AnyElement {
+        let size = task.size.map(bytes).unwrap_or_else(|| "大小未知".into());
+        let progress = task.progress().unwrap_or(0.0);
+        let segments = 12;
+        let filled = (progress * segments as f32).round() as usize;
+        let host = if task.host.is_empty() {
+            "—".to_string()
+        } else {
+            task.host.clone()
+        };
+
+        v_flex()
+            .gap_3()
+            .child(div().font_semibold().child(task.name.clone()))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(t.text_tertiary)
+                    .child(format!("{size} · {host}")),
+            )
             .child(
                 v_flex()
                     .gap_1()
                     .child(div().text_xs().text_color(t.text_tertiary).child("分段"))
-                    .child(h_flex().gap_0p5().children((0..12).map(|i| {
+                    .child(h_flex().gap_0p5().children((0..segments).map(move |i| {
                         div()
                             .flex_1()
                             .h(px(14.))
                             .rounded(layout::RADIUS_SM)
-                            .bg(if i % 3 == 1 { t.accent_soft } else { t.accent })
+                            .bg(if i < filled { t.accent } else { t.track })
                     }))),
             )
-            .child(field(t, "连接", "16 / 32"))
-            .child(field(t, "服务器", "mirrors.ed.ac.uk"))
-            .child(field(t, "校验", "SHA-256"))
-            .child(field(t, "保存到", "~/Downloads"))
+            .child(field(
+                t,
+                "连接",
+                format!("{} / {}", task.connections, task.connections_max),
+            ))
+            .child(field(t, "速度", rate(task.rate)))
+            .child(field(t, "已下载", bytes(task.done)))
+            .child(field(t, "保存到", task.dir.display().to_string()))
+            .into_any_element()
+    }
+}
+
+fn status_look(t: &Tokens, status: Status) -> (&'static str, Rgba, Rgba) {
+    match status {
+        Status::Running => ("下载中", t.accent_soft, t.accent),
+        Status::Connecting => ("连接中", t.accent_soft, t.accent),
+        Status::Done => ("已完成", t.success_soft, t.success),
+        Status::Queued => ("等待", t.neutral_soft, t.text_secondary),
+        Status::Paused => ("已暂停", t.neutral_soft, t.text_secondary),
+        Status::Failed => ("连接中断", t.danger_soft, t.danger),
+    }
+}
+
+/// The row's second line: what it is doing, in the words the list uses.
+fn row_meta(task: &Task) -> String {
+    match task.status {
+        Status::Running => {
+            let left = task.size.map(|s| s.saturating_sub(task.done)).unwrap_or(0);
+            match eta(left, task.rate) {
+                Some(left) => format!(
+                    "{} · 剩 {} · {} 连接",
+                    rate(task.rate),
+                    left,
+                    task.connections
+                ),
+                None => format!("{} · {} 连接", rate(task.rate), task.connections),
+            }
+        }
+        Status::Connecting => "正在连接…".into(),
+        Status::Done => task.size.map(bytes).unwrap_or_default(),
+        Status::Queued => match task.size {
+            Some(size) => format!("{} · 等待中", bytes(size)),
+            None => "等待中".into(),
+        },
+        Status::Paused => format!("已暂停 · {}", bytes(task.done)),
+        Status::Failed => "已停止 · 点按续传".into(),
     }
 }
 
@@ -519,47 +725,115 @@ impl Shell {
                     .p_6()
                     .gap_4()
                     .child(div().text_size(px(20.)).font_semibold().child(section.label()))
-                    .child(section_body(t, section)),
+                    .child(self.page(t, section, cx)),
             )
     }
 }
 
-fn section_body(t: &Tokens, section: Section) -> AnyElement {
-    match section {
-        Section::Appearance => v_flex()
-            .gap_4()
-            .child(setting_group(
-                t,
-                "主题",
-                "跟随系统，或固定其一。",
-                h_flex()
-                    .gap_1()
-                    .child(segment(t, "浅色", true))
-                    .child(segment(t, "深色", false))
-                    .child(segment(t, "跟随系统", false)),
-            ))
-            .child(setting_group(
-                t,
-                "密度",
-                "列表每行的高度。",
-                h_flex()
-                    .gap_1()
-                    .child(segment(t, "紧凑", false))
-                    .child(segment(t, "标准", true))
-                    .child(segment(t, "舒适", false)),
-            ))
-            .into_any_element(),
-        _ => v_flex()
-            .gap_4()
-            .child(setting_group(
-                t,
-                section.label(),
-                "这一页的选项在 M3 迁入。",
-                div().child(""),
-            ))
-            .into_any_element(),
+impl Shell {
+    /// The right-hand column's content: one section's options.
+    fn page(&self, t: &Tokens, section: Section, cx: &mut Context<Self>) -> AnyElement {
+        match section {
+            Section::Appearance => v_flex()
+                .gap_4()
+                .child(setting_group(
+                    t,
+                    "主题",
+                    "跟随系统，或固定其一。",
+                    h_flex()
+                        .gap_1()
+                        .child(self.theme_choice(t, "浅色", false, cx))
+                        .child(self.theme_choice(t, "深色", true, cx))
+                        .child(pill(t, "跟随系统", false)),
+                ))
+                .child(setting_group(
+                    t,
+                    "密度",
+                    "列表每行的高度。",
+                    h_flex().gap_1().children(
+                        Density::ALL
+                            .into_iter()
+                            .map(|d| self.density_choice(t, d, cx))
+                            .collect::<Vec<_>>(),
+                    ),
+                ))
+                .into_any_element(),
+            _ => v_flex()
+                .gap_4()
+                .child(setting_group(
+                    t,
+                    section.label(),
+                    "这一页的选项在 M3 迁入。",
+                    div().child(""),
+                ))
+                .into_any_element(),
+        }
+    }
+
+    fn theme_choice(
+        &self,
+        t: &Tokens,
+        label: &'static str,
+        dark: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let active = self.dark == dark;
+        div()
+            .px_3()
+            .h(px(26.))
+            .flex()
+            .items_center()
+            .rounded(layout::RADIUS_MD)
+            .border_1()
+            .when(active, |this| {
+                this.border_color(t.accent)
+                    .bg(t.accent_soft)
+                    .text_color(t.accent)
+            })
+            .when(!active, |this| {
+                this.border_color(t.border).text_color(t.text_secondary)
+            })
+            .id(label)
+            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                this.dark = dark;
+                cx.notify();
+            }))
+            .child(label)
+            .into_any_element()
+    }
+
+    fn density_choice(
+        &self,
+        t: &Tokens,
+        density: Density,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let active = self.density == density;
+        div()
+            .px_3()
+            .h(px(26.))
+            .flex()
+            .items_center()
+            .rounded(layout::RADIUS_MD)
+            .border_1()
+            .when(active, |this| {
+                this.border_color(t.accent)
+                    .bg(t.accent_soft)
+                    .text_color(t.accent)
+            })
+            .when(!active, |this| {
+                this.border_color(t.border).text_color(t.text_secondary)
+            })
+            .id(density.label())
+            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                this.density = density;
+                cx.notify();
+            }))
+            .child(density.label())
+            .into_any_element()
     }
 }
+
 
 fn setting_group(
     t: &Tokens,
@@ -579,7 +853,8 @@ fn setting_group(
         .child(control)
 }
 
-fn segment(t: &Tokens, label: &'static str, active: bool) -> impl IntoElement {
+/// A segmented control's option that changes nothing yet.
+fn pill(t: &Tokens, label: &'static str, active: bool) -> impl IntoElement {
     div()
         .px_3()
         .h(px(26.))
@@ -588,11 +863,16 @@ fn segment(t: &Tokens, label: &'static str, active: bool) -> impl IntoElement {
         .rounded(layout::RADIUS_MD)
         .border_1()
         .when(active, |this| {
-            this.border_color(t.accent).bg(t.accent_soft).text_color(t.accent)
+            this.border_color(t.accent)
+                .bg(t.accent_soft)
+                .text_color(t.accent)
         })
-        .when(!active, |this| this.border_color(t.border).text_color(t.text_secondary))
+        .when(!active, |this| {
+            this.border_color(t.border).text_color(t.text_tertiary)
+        })
         .child(label)
 }
+
 
 // ---- small pieces ----------------------------------------------------------------------
 
@@ -605,7 +885,7 @@ fn nav_group(t: &Tokens, label: &'static str) -> impl IntoElement {
         .child(label)
 }
 
-fn nav_sub(t: &Tokens, label: &'static str, trailing: &'static str) -> impl IntoElement {
+fn nav_sub(t: &Tokens, label: &'static str, count: usize) -> impl IntoElement {
     h_flex()
         .h(px(28.))
         .pl(px(20.))
@@ -615,17 +895,29 @@ fn nav_sub(t: &Tokens, label: &'static str, trailing: &'static str) -> impl Into
         .items_center()
         .text_color(t.text_secondary)
         .child(div().child(label))
-        .child(div().text_xs().text_color(t.text_tertiary).child(trailing))
+        .child(
+            div()
+                .text_xs()
+                .text_color(t.text_tertiary)
+                .child(count.to_string()),
+        )
 }
 
 fn divider(t: &Tokens) -> impl IntoElement {
     div().h(px(1.)).my_2().mx_1().bg(t.border)
 }
 
-fn field(t: &Tokens, name: &'static str, value: &'static str) -> impl IntoElement {
+fn field(t: &Tokens, name: &'static str, value: String) -> impl IntoElement {
     h_flex()
         .justify_between()
         .items_center()
-        .child(div().text_xs().text_color(t.text_tertiary).child(name))
-        .child(div().text_xs().child(value))
+        .gap_3()
+        .child(
+            div()
+                .flex_shrink_0()
+                .text_xs()
+                .text_color(t.text_tertiary)
+                .child(name),
+        )
+        .child(div().min_w_0().truncate().text_xs().child(value))
 }

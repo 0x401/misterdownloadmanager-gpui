@@ -3593,6 +3593,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "mdm-core"
+version = "1.0.0-gpui"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "mdm-desktop"
 version = "1.0.0-gpui"
 dependencies = [
@@ -3605,6 +3612,7 @@ name = "mdm-ui"
 version = "1.0.0-gpui"
 dependencies = [
  "gpui-kit",
+ "mdm-core",
 ]
 
 [[package]]

@@ -8,6 +8,7 @@ rust-version.workspace = true
 publish = false
 
 [dependencies]
+mdm-core = { path = "../core" }
 gpui-kit.workspace = true
 
 [lints]

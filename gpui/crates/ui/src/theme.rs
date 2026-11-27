@@ -102,11 +102,6 @@ pub mod layout {
     pub const SECTIONS_W: Pixels = px(220.);
     pub const DETAIL_W: Pixels = px(340.);
 
-    /// Row heights, by density.
-    pub const ROW_COMPACT: Pixels = px(32.);
-    pub const ROW_REGULAR: Pixels = px(44.);
-    pub const ROW_COZY: Pixels = px(56.);
-
     pub const RADIUS_SM: Pixels = px(4.);
     pub const RADIUS_MD: Pixels = px(6.);
     pub const RADIUS_LG: Pixels = px(8.);

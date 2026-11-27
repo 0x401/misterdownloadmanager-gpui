@@ -1,0 +1,230 @@
+//! One download, as the interface shows it.
+//!
+//! This replaces the egui program's `model::Item` — same row on screen, a
+//! smaller struct to begin with. It grows in M2 (`mdm-engine`'s segment table,
+//! checksums, queue membership, torrent peers) as the panels that show those
+//! fields arrive; nothing here may know about gpui.
+
+use std::path::PathBuf;
+
+/// Where a download is in its life. The list's chip and the row's actions both
+/// read this.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Status {
+    /// Waiting for a connection slot, or for its queue.
+    Queued,
+    /// Its first request is out; no bytes have arrived yet.
+    Connecting,
+    Running,
+    /// Stopped by the user, resumable.
+    Paused,
+    /// Every byte arrived and the file is in place.
+    Done,
+    /// The server refused, the connection kept failing, or the file changed.
+    Failed,
+}
+
+impl Status {
+    /// Is the row moving bytes right now?
+    pub fn is_active(self) -> bool {
+        matches!(self, Status::Running | Status::Connecting)
+    }
+
+    /// Has it stopped for good (until the user acts)?
+    pub fn is_settled(self) -> bool {
+        matches!(self, Status::Done | Status::Failed | Status::Paused)
+    }
+}
+
+/// The folder a download files itself under, by its type. The sidebar's tree
+/// and the row's icon both read this.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Category {
+    Video,
+    Music,
+    Documents,
+    Programs,
+    Compressed,
+    Other,
+}
+
+impl Category {
+    pub const ALL: [Category; 6] = [
+        Category::Video,
+        Category::Music,
+        Category::Documents,
+        Category::Programs,
+        Category::Compressed,
+        Category::Other,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Category::Video => "视频",
+            Category::Music => "音乐",
+            Category::Documents => "文档",
+            Category::Programs => "程序",
+            Category::Compressed => "压缩包",
+            Category::Other => "其他",
+        }
+    }
+
+    /// The category a file name belongs to, by its extension.
+    pub fn of(name: &str) -> Category {
+        let ext = name
+            .rsplit_once('.')
+            .map(|(_, e)| e.to_ascii_lowercase())
+            .unwrap_or_default();
+        match ext.as_str() {
+            "mp4" | "mkv" | "avi" | "mov" | "webm" | "flv" | "m4v" | "ts" | "mpg" | "mpeg" => {
+                Category::Video
+            }
+            "mp3" | "flac" | "m4a" | "aac" | "ogg" | "opus" | "wav" | "wma" => Category::Music,
+            "pdf" | "doc" | "docx" | "xls" | "xlsx" | "ppt" | "pptx" | "txt" | "md" | "epub"
+            | "rtf" | "csv" => Category::Documents,
+            "exe" | "msi" | "dmg" | "pkg" | "deb" | "rpm" | "appimage" | "apk" => {
+                Category::Programs
+            }
+            "zip" | "rar" | "7z" | "tar" | "gz" | "xz" | "bz2" | "zst" | "iso" => {
+                Category::Compressed
+            }
+            _ => Category::Other,
+        }
+    }
+}
+
+/// A row of the download list.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct Task {
+    /// Stable across sorting and new rows: the selection is kept by this.
+    pub id: u64,
+    /// The file's name, without its folder.
+    pub name: String,
+    /// The folder it is saved in.
+    pub dir: PathBuf,
+    /// The server's host, for the detail panel's "服务器" line.
+    pub host: String,
+    /// The whole file's size, when the server said.
+    pub size: Option<u64>,
+    /// The bytes in place.
+    pub done: u64,
+    pub status: Status,
+    /// Bytes per second, as last measured (0 when it is not moving).
+    pub rate: u64,
+    /// How many connections it has open.
+    pub connections: u16,
+    /// How many it may open.
+    pub connections_max: u16,
+    pub category: Category,
+}
+
+impl Task {
+    /// A new, untouched row.
+    pub fn new(id: u64, name: impl Into<String>, dir: impl Into<PathBuf>) -> Self {
+        let name = name.into();
+        Self {
+            category: Category::of(&name),
+            id,
+            name,
+            dir: dir.into(),
+            host: String::new(),
+            size: None,
+            done: 0,
+            status: Status::Queued,
+            rate: 0,
+            connections: 0,
+            connections_max: 32,
+        }
+    }
+
+    /// 0…1, or `None` when the size is not known yet (a live stream, a page
+    /// that sent no length).
+    pub fn progress(&self) -> Option<f32> {
+        let size = self.size?;
+        if size == 0 {
+            return Some(0.0);
+        }
+        Some((self.done as f64 / size as f64).clamp(0.0, 1.0) as f32)
+    }
+
+    /// The path the file will have when it is done.
+    pub fn path(&self) -> PathBuf {
+        self.dir.join(&self.name)
+    }
+}
+
+/// Take `size` bytes as people read them: 1.8 GB, 640 KB. Powers of 1000, as
+/// the servers and the operating systems report file sizes.
+pub fn bytes(size: u64) -> String {
+    const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
+    let mut value = size as f64;
+    let mut unit = 0;
+    while value >= 1000.0 && unit + 1 < UNITS.len() {
+        value /= 1000.0;
+        unit += 1;
+    }
+    if unit == 0 {
+        format!("{size} B")
+    } else if value >= 100.0 {
+        format!("{value:.0} {}", UNITS[unit])
+    } else {
+        format!("{value:.1} {}", UNITS[unit])
+    }
+}
+
+/// A rate as people read it: 3.2 MB/s.
+pub fn rate(bytes_per_second: u64) -> String {
+    format!("{}/s", bytes(bytes_per_second))
+}
+
+/// How long is left at `rate`, or `None` when it cannot be told.
+pub fn eta(remaining: u64, rate: u64) -> Option<String> {
+    if rate == 0 {
+        return None;
+    }
+    let seconds = remaining / rate;
+    Some(match seconds {
+        0..=59 => format!("{seconds} 秒"),
+        60..=3599 => format!("{} 分", seconds / 60),
+        3600..=86_399 => format!("{} 时 {} 分", seconds / 3600, (seconds % 3600) / 60),
+        _ => format!("{} 天", seconds / 86_400),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sizes_read_as_people_write_them() {
+        assert_eq!(bytes(999), "999 B");
+        assert_eq!(bytes(1_000), "1.0 KB");
+        assert_eq!(bytes(1_500_000), "1.5 MB");
+        assert_eq!(bytes(1_800_000_000), "1.8 GB");
+    }
+
+    #[test]
+    fn a_progress_bar_needs_a_size() {
+        let mut task = Task::new(1, "a.iso", "/tmp");
+        assert_eq!(task.progress(), None);
+        task.size = Some(200);
+        task.done = 50;
+        assert_eq!(task.progress(), Some(0.25));
+        task.done = 500;
+        assert_eq!(task.progress(), Some(1.0));
+    }
+
+    #[test]
+    fn categories_follow_the_extension() {
+        assert_eq!(Category::of("x.MKV"), Category::Video);
+        assert_eq!(Category::of("x.tar.gz"), Category::Compressed);
+        assert_eq!(Category::of("no-extension"), Category::Other);
+    }
+
+    #[test]
+    fn time_left_reads_in_the_largest_unit() {
+        assert_eq!(eta(100, 10), Some("10 秒".into()));
+        assert_eq!(eta(600, 10), Some("1 分".into()));
+        assert_eq!(eta(0, 0), None);
+    }
+}

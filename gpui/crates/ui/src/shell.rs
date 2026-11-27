@@ -13,13 +13,54 @@ use gpui_kit::base::StyledExt as _;
 use gpui_kit::component::{TitleBar, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use mdm_core::{Pick, Selection, Settings, Status, Task, bytes, eta, rate};
+use mdm_core::{Category, Pick, Selection, Settings, Status, Task, bytes, eta, rate};
 use mdm_jobs::{Job, Runner};
+
+/// Which downloads the list shows: the sidebar's rows.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum View {
+    All,
+    Unfinished,
+    Done,
+    Failed,
+    Category(Category),
+}
+
+impl View {
+    pub fn label(self) -> &'static str {
+        match self {
+            View::All => "全部下载",
+            View::Unfinished => "未完成",
+            View::Done => "已完成",
+            View::Failed => "出错",
+            View::Category(category) => category.label(),
+        }
+    }
+
+    /// Does `task` belong in this view?
+    pub fn matches(self, task: &Task) -> bool {
+        match self {
+            View::All => true,
+            View::Unfinished => task.status != Status::Done,
+            View::Done => task.status == Status::Done,
+            View::Failed => task.status == Status::Failed,
+            View::Category(category) => task.category == category,
+        }
+    }
+
+    /// What the list says when this view has nothing.
+    pub fn empty_hint(self) -> &'static str {
+        match self {
+            View::All => "粘贴一个链接，或点右上角「＋ 新建」",
+            _ => "这个分类下还没有下载",
+        }
+    }
+}
 
 /// What the content area shows.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Route {
-    Downloads,
+    Downloads(View),
     Settings(Section),
     Queues,
     Scheduler,
@@ -221,6 +262,19 @@ impl Shell {
 
     fn go(&mut self, route: Route, cx: &mut Context<Self>) {
         self.route = route;
+        // A filter can leave the selection on a row it no longer shows: the
+        // selection moves to the first row of the new view.
+        let visible = self.visible();
+        let focus_shown = self
+            .selection
+            .focus()
+            .is_some_and(|id| visible.iter().any(|ix| self.tasks[*ix].id == id));
+        if !focus_shown {
+            match visible.first() {
+                Some(ix) => self.selection.set(self.tasks[*ix].id),
+                None => self.selection = Selection::default(),
+            }
+        }
         cx.notify();
     }
 
@@ -242,9 +296,31 @@ impl Shell {
         theme::of(self.dark)
     }
 
+    /// The view the content area is on, when it is the downloads list.
+    fn view(&self) -> View {
+        match self.route {
+            Route::Downloads(view) => view,
+            _ => View::All,
+        }
+    }
+
+    /// Indices, into `tasks`, of the rows this view shows.
+    fn visible(&self) -> Vec<usize> {
+        let view = self.view();
+        self.tasks
+            .iter()
+            .enumerate()
+            .filter(|(_, task)| view.matches(task))
+            .map(|(ix, _)| ix)
+            .collect()
+    }
+
     /// The row ids as the list shows them: the selection keeps its ids by these.
     fn row_ids(&self) -> Vec<u64> {
-        self.tasks.iter().map(|t| t.id).collect()
+        self.visible()
+            .into_iter()
+            .map(|ix| self.tasks[ix].id)
+            .collect()
     }
 
     fn select(&mut self, pick: Pick, cx: &mut Context<Self>) {
@@ -253,12 +329,19 @@ impl Shell {
         cx.notify();
     }
 
-    /// The task the detail panel describes: the focused row, else the first.
+    /// The task the detail panel describes: the focused row when it is in the
+    /// view, else the first row that is.
     fn shown(&self) -> Option<&Task> {
-        self.selection
-            .focus()
-            .and_then(|id| self.tasks.iter().find(|t| t.id == id))
-            .or_else(|| self.tasks.first())
+        let visible = self.visible();
+        let focus = self.selection.focus();
+        focus
+            .and_then(|id| {
+                visible
+                    .iter()
+                    .find(|ix| self.tasks[**ix].id == id)
+                    .map(|ix| &self.tasks[*ix])
+            })
+            .or_else(|| visible.first().map(|ix| &self.tasks[*ix]))
     }
 
     fn total_rate(&self) -> u64 {
@@ -503,19 +586,19 @@ impl Render for Shell {
 /// and a mode with `MDM_DARK=1`; a normal launch starts on the downloads.
 fn start_route() -> Route {
     let Ok(value) = std::env::var("MDM_START_ROUTE") else {
-        return Route::Downloads;
+        return Route::Downloads(View::All);
     };
     let Some((page, name)) = value.split_once(':') else {
-        return Route::Downloads;
+        return Route::Downloads(View::All);
     };
     if page != "settings" {
-        return Route::Downloads;
+        return Route::Downloads(View::All);
     }
     Section::ALL
         .into_iter()
         .find(|s| format!("{s:?}").eq_ignore_ascii_case(name))
         .map(Route::Settings)
-        .unwrap_or(Route::Downloads)
+        .unwrap_or(Route::Downloads(View::All))
 }
 
 /// The user's home folder, for the save-to shortcuts.
@@ -674,7 +757,6 @@ impl Shell {
     /// The navigation column. Its foot holds Settings, which swaps the content
     /// area for the settings rather than the sidebar itself.
     fn sidebar(&self, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
-        let on_downloads = !matches!(self.route, Route::Settings(_));
         v_flex()
             .w(layout::SIDEBAR_W)
             .h_full()
@@ -684,44 +766,25 @@ impl Shell {
             .border_color(t.border)
             .p_2()
             .gap_0p5()
-            .child(self.nav_row(
-                t,
-                "全部",
-                self.count(|_| true),
-                on_downloads,
-                cx,
-                Route::Downloads,
-            ))
-            .child(self.nav_row(
-                t,
-                "未完成",
-                self.count(|s| s != Status::Done),
-                false,
-                cx,
-                Route::Downloads,
-            ))
-            .child(self.nav_row(
-                t,
-                "已完成",
-                self.count(|s| s == Status::Done),
-                false,
-                cx,
-                Route::Downloads,
-            ))
-            .child(self.nav_row(
-                t,
-                "出错",
-                self.count(|s| s == Status::Failed),
-                false,
-                cx,
-                Route::Downloads,
-            ))
+            .child(self.nav_filter(t, View::All, self.count(|_| true), cx))
+            .child(self.nav_filter(t, View::Unfinished, self.count(|s| s != Status::Done), cx))
+            .child(self.nav_filter(t, View::Done, self.count(|s| s == Status::Done), cx))
+            .child(self.nav_filter(t, View::Failed, self.count(|s| s == Status::Failed), cx))
             .child(divider(t))
             .child(nav_group(t, "分类"))
-            .children(mdm_core::Category::ALL.into_iter().map(|c| {
-                let n = self.tasks.iter().filter(|t| t.category == c).count();
-                nav_sub(t, c.label(), n)
-            }))
+            .children(
+                Category::ALL
+                    .into_iter()
+                    .map(|category| {
+                        let n = self
+                            .tasks
+                            .iter()
+                            .filter(|task| task.category == category)
+                            .count();
+                        self.nav_filter(t, View::Category(category), n.to_string(), cx)
+                    })
+                    .collect::<Vec<_>>(),
+            )
             .child(nav_group(t, "队列"))
             .child(self.nav_row(t, "计划任务", "23:00".into(), false, cx, Route::Scheduler))
             .child(divider(t))
@@ -733,6 +796,30 @@ impl Shell {
                 cx,
                 Route::Settings(Section::General),
             ))
+    }
+
+    /// A sidebar row that chooses which downloads the list shows.
+    fn nav_filter(&self, t: &Tokens, view: View, trailing: String, cx: &mut Context<Self>) -> AnyElement {
+        let active = self.view() == view && matches!(self.route, Route::Downloads(_));
+        let indented = matches!(view, View::Category(_));
+        h_flex()
+            .h(px(if indented { 28. } else { 30. }))
+            .when(indented, |this| this.pl(px(20.)))
+            .when(!indented, |this| this.px_2())
+            .when(indented, |this| this.pr_2())
+            .rounded(layout::RADIUS_MD)
+            .justify_between()
+            .items_center()
+            .when(active, |this| this.bg(t.accent_soft).text_color(t.accent))
+            .when(!active, |this| this.text_color(t.text_secondary))
+            .hover(|s| s.bg(t.accent_soft))
+            .id(view.label())
+            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                this.go(Route::Downloads(view), cx);
+            }))
+            .child(div().child(view.label()))
+            .child(div().text_xs().text_color(t.text_tertiary).child(trailing))
+            .into_any_element()
     }
 
     fn nav_row(
@@ -764,7 +851,8 @@ impl Shell {
     fn content(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         match self.route {
             Route::Settings(section) => self.settings(t, section, cx).into_any_element(),
-            _ => self.downloads(t, cx).into_any_element(),
+            Route::Downloads(view) => self.downloads(t, view, cx).into_any_element(),
+            _ => self.downloads(t, View::All, cx).into_any_element(),
         }
     }
 }
@@ -839,9 +927,12 @@ impl Shell {
         }
     }
 
-    fn downloads(&self, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
-        let rows: Vec<_> = (0..self.tasks.len())
-            .map(|ix| self.task_row(t, ix, cx))
+    fn downloads(&self, t: &Tokens, view: View, cx: &mut Context<Self>) -> impl IntoElement {
+        let visible = self.visible();
+        let rows: Vec<_> = visible
+            .iter()
+            .enumerate()
+            .map(|(pos, &ix)| self.task_row(t, ix, pos, cx))
             .collect();
         h_flex()
             .flex_1()
@@ -862,16 +953,16 @@ impl Shell {
                             .justify_between()
                             .border_b_1()
                             .border_color(t.border)
-                            .child(div().font_semibold().child("全部下载"))
+                            .child(div().font_semibold().child(view.label()))
                             .child(
                                 div().text_xs().text_color(t.text_tertiary).child(format!(
                                     "{} 项 · 已选 {}",
-                                    self.tasks.len(),
+                                    visible.len(),
                                     self.selection.ids().len()
                                 )),
                             ),
                     )
-                    .child(if self.tasks.is_empty() {
+                    .child(if visible.is_empty() {
                         v_flex()
                             .flex_1()
                             .items_center()
@@ -882,7 +973,7 @@ impl Shell {
                                 div()
                                     .text_xs()
                                     .text_color(t.text_tertiary)
-                                    .child("粘贴一个链接，或点右上角「＋ 新建」"),
+                                    .child(view.empty_hint()),
                             )
                             .into_any_element()
                     } else {
@@ -892,7 +983,9 @@ impl Shell {
             .when(self.shown().is_some(), |this| this.child(self.detail(t)))
     }
 
-    fn task_row(&self, t: &Tokens, ix: usize, cx: &mut Context<Self>) -> AnyElement {
+    /// One row: `ix` indexes `tasks`, `pos` is where it shows in the list (the
+    /// selection works by position, the actions by task).
+    fn task_row(&self, t: &Tokens, ix: usize, pos: usize, cx: &mut Context<Self>) -> AnyElement {
         let task = &self.tasks[ix];
         let selected = self.selection.contains(task.id);
         let (label, chip_bg, chip_fg) = status_look(t, task.status);
@@ -922,13 +1015,13 @@ impl Shell {
                 let modifiers = event.modifiers();
                 let pick = if modifiers.shift {
                     Pick::Range {
-                        to: ix,
+                        to: pos,
                         add: modifiers.platform || modifiers.control,
                     }
                 } else if modifiers.platform || modifiers.control {
-                    Pick::Toggle(ix)
+                    Pick::Toggle(pos)
                 } else {
-                    Pick::Only(ix)
+                    Pick::Only(pos)
                 };
                 this.select(pick, cx);
             }))
@@ -1714,24 +1807,6 @@ fn nav_group(t: &Tokens, label: &'static str) -> impl IntoElement {
         .items_center()
         .text_color(t.text_secondary)
         .child(label)
-}
-
-fn nav_sub(t: &Tokens, label: &'static str, count: usize) -> impl IntoElement {
-    h_flex()
-        .h(px(28.))
-        .pl(px(20.))
-        .pr_2()
-        .rounded(layout::RADIUS_MD)
-        .justify_between()
-        .items_center()
-        .text_color(t.text_secondary)
-        .child(div().child(label))
-        .child(
-            div()
-                .text_xs()
-                .text_color(t.text_tertiary)
-                .child(count.to_string()),
-        )
 }
 
 fn divider(t: &Tokens) -> impl IntoElement {

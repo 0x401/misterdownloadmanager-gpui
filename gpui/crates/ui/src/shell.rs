@@ -11,8 +11,10 @@ use crate::theme::{self, Tokens, layout};
 use chrono::{Datelike as _, Timelike as _};
 use gpui_kit::StatefulInteractiveElement as _;
 use gpui_kit::base::StyledExt as _;
+use gpui_kit::AppContext as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::{Sizable as _, TitleBar, h_flex, v_flex};
+use gpui_kit::component::notification::Notification;
+use gpui_kit::component::{Sizable as _, TitleBar, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use mdm_core::settings::{ProxyMode, StartupView};
@@ -249,6 +251,8 @@ pub struct Shell {
     density: Density,
     /// The downloads list takes the keys after a click in it (and at startup).
     focus: FocusHandle,
+    /// Kept so the polling loop can push a toast into this window's Root.
+    window: AnyWindowHandle,
     /// The engine's downloads, running on their own runtime.
     runner: Runner,
     jobs: Vec<Job>,
@@ -380,6 +384,7 @@ impl Shell {
             dark: std::env::var_os("MDM_DARK").is_some(),
             density: Density::default(),
             focus: _cx.focus_handle(),
+            window: window.window_handle(),
             runner: Runner::new().expect("could not start the download runtime"),
             jobs: Vec::new(),
             next_id,
@@ -1029,28 +1034,21 @@ fn play_done_sound() {
         .spawn();
 }
 
-/// A completion notice in Notification Center. The script goes in on stdin,
-/// so a filename with quotes in it cannot break the AppleScript source.
-fn notify_done(name: &str) {
-    use std::io::Write as _;
-    use std::process::{Command, Stdio};
-
-    let safe = name.replace('\\', "\\\\").replace('"', "\\\"");
-    let script = format!(
-        "display notification \"已完成：{safe}\" with title \"Mister Download Manager\""
-    );
-    if let Ok(mut child) = Command::new("osascript")
-        .arg("-")
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-    {
-        if let Some(mut stdin) = child.stdin.take() {
-            let _ = stdin.write_all(script.as_bytes());
-        }
-    }
+/// A completion toast, pushed into the window's Root. gpui-component owns the
+/// stack, the timing and the click-to-open behaviour; all we supply is text.
+fn notify_done(handle: AnyWindowHandle, name: &str, cx: &mut Context<Shell>) {
+    let note = Notification::new()
+        .id::<DoneNotice>()
+        .title("下载完成")
+        .message(name.to_string())
+        .autohide(true);
+    let _ = cx.update_window(handle, |_, window, cx| {
+        window.push_notification(note, cx);
+    });
 }
+
+/// Names the kind of notice, so two files with the same name replace it.
+struct DoneNotice;
 
 /// An error message cut to what a row can show.
 fn shorten(text: &str, limit: usize) -> String {
@@ -1518,7 +1516,7 @@ impl Shell {
                                 play_done_sound();
                             }
                             if self.settings.notify_on_done {
-                                notify_done(&update.name);
+                                notify_done(self.window, &update.name, cx);
                             }
                         }
                     }

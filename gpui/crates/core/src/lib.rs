@@ -15,4 +15,4 @@ pub mod task;
 
 pub use selection::{Pick, Selection};
 pub use settings::Settings;
-pub use task::{Category, Status, Task, bytes, eta, rate};
+pub use task::{Category, Status, Task, ago, bytes, eta, rate};

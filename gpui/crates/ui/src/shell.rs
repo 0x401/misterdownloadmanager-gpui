@@ -14,7 +14,7 @@ use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{Sizable as _, TitleBar, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use mdm_core::{Category, Pick, Selection, Settings, Status, Task, bytes, eta, rate};
+use mdm_core::{Category, Pick, Selection, Settings, Status, Task, ago, bytes, eta, rate};
 use mdm_jobs::{Job, Runner};
 
 /// Which downloads the list shows: the sidebar's rows.
@@ -623,6 +623,51 @@ impl Shell {
         self.persist();
     }
 
+    /// ⌘C: the selected rows' addresses, one per line.
+    fn copy_link(&mut self, cx: &mut Context<Self>) {
+        let links: Vec<String> = self
+            .selection
+            .ids()
+            .iter()
+            .filter_map(|id| self.tasks.iter().find(|task| task.id == *id))
+            .map(|task| task.source.clone())
+            .filter(|source| !source.is_empty())
+            .collect();
+        if links.is_empty() {
+            return;
+        }
+        if let Ok(mut clipboard) = arboard::Clipboard::new() {
+            let _ = clipboard.set_text(links.join("\n"));
+        }
+        cx.notify();
+    }
+
+    /// ⌘O / ⌘R: open the focused file, or show it in its folder.
+    fn open_selected(&mut self, reveal: bool) {
+        if let Some(task) = self.shown() {
+            open_with(&task.path(), reveal);
+        }
+    }
+
+    /// ⌘⌫: put the selected files in the Trash.
+    fn trash_selected(&mut self, cx: &mut Context<Self>) {
+        let ids = self.selection.ids().to_vec();
+        for id in ids {
+            let Some(at) = self.tasks.iter().position(|task| task.id == id) else {
+                continue;
+            };
+            let path = self.tasks[at].path();
+            if path.exists() && trash(&path).is_ok() {
+                let state = mdm_jobs::state_path(&path);
+                if state.exists() {
+                    let _ = trash(&state);
+                }
+                self.remove_at(at, cx);
+            }
+        }
+        cx.notify();
+    }
+
     /// Take the row at `at` out of the list.
     fn remove_at(&mut self, at: usize, cx: &mut Context<Self>) {
         if at >= self.tasks.len() {
@@ -678,6 +723,10 @@ impl Shell {
         match (key, command) {
             ("a", true) => self.select(Pick::All, cx),
             ("n", true) => self.open_add(window, cx),
+            ("c", true) => self.copy_link(cx),
+            ("o", true) => self.open_selected(false),
+            ("r", true) => self.open_selected(true),
+            ("backspace", true) => self.trash_selected(cx),
             ("k", true) => {
                 let focus = self.search.read(cx).focus_handle(cx);
                 window.focus(&focus, cx);
@@ -1253,6 +1302,26 @@ impl Shell {
                             .gap_2()
                             .child(div().text_color(t.text_secondary).child(title))
                             .child(div().text_xs().text_color(t.text_tertiary).child(hint))
+                            .when(!searching, |this| {
+                                this.child(
+                                    div()
+                                        .mt_2()
+                                        .px_3()
+                                        .h(px(28.))
+                                        .flex()
+                                        .items_center()
+                                        .rounded(layout::RADIUS_MD)
+                                        .bg(t.accent)
+                                        .text_color(t.accent_fg)
+                                        .id("empty-new")
+                                        .on_click(cx.listener(
+                                            |this, _: &ClickEvent, window, cx| {
+                                                this.open_add(window, cx);
+                                            },
+                                        ))
+                                        .child("新建下载"),
+                                )
+                            })
                             .into_any_element()
                     } else {
                         v_flex().flex_1().p_3().gap_1().children(rows).into_any_element()
@@ -1314,6 +1383,15 @@ impl Shell {
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                 let focus = this.focus.clone();
                 window.focus(&focus, cx);
+                // A double click opens what it is on, as a file manager does.
+                if event.click_count() == 2 {
+                    if let Some(task) = this.tasks.get(ix)
+                        && task.status == Status::Done
+                    {
+                        open_with(&task.path(), false);
+                    }
+                    return;
+                }
                 let modifiers = event.modifiers();
                 let pick = if modifiers.shift {
                     Pick::Range {
@@ -1728,6 +1806,17 @@ impl Shell {
                 },
             ))
             .child(field(t, "已下载", bytes(task.done)))
+            .child(field(t, "分类", task.category.label().to_string()))
+            .child(field(
+                t,
+                "加入",
+                if task.added == 0 {
+                    // Written before rows carried a date.
+                    "—".to_string()
+                } else {
+                    ago(task.added)
+                },
+            ))
             .child(field(t, "保存到", task.dir.display().to_string()))
             .into_any_element()
     }

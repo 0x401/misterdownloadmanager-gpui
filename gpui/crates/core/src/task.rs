@@ -194,6 +194,19 @@ pub fn rate(bytes_per_second: u64) -> String {
     format!("{}/s", bytes(bytes_per_second))
 }
 
+/// How long ago something joined the list, in the words a list uses.
+pub fn ago(added: u64) -> String {
+    let now = now_seconds();
+    let seconds = now.saturating_sub(added);
+    match seconds {
+        0..=59 => "刚刚".to_string(),
+        60..=3599 => format!("{} 分钟前", seconds / 60),
+        3600..=86_399 => format!("{} 小时前", seconds / 3600),
+        86_400..=2_591_999 => format!("{} 天前", seconds / 86_400),
+        _ => format!("{} 个月前", seconds / 2_592_000),
+    }
+}
+
 /// How long is left at `rate`, or `None` when it cannot be told.
 pub fn eta(remaining: u64, rate: u64) -> Option<String> {
     if rate == 0 {
@@ -235,6 +248,15 @@ mod tests {
     fn a_new_row_is_stamped_and_lands_first() {
         let task = Task::new(1, "a.iso", "/tmp");
         assert!(task.added > 1_700_000_000);
+    }
+
+    #[test]
+    fn age_reads_in_the_largest_unit() {
+        let now = now_seconds();
+        assert_eq!(ago(now), "刚刚");
+        assert_eq!(ago(now - 120), "2 分钟前");
+        assert_eq!(ago(now - 3 * 3600), "3 小时前");
+        assert_eq!(ago(now - 2 * 86_400), "2 天前");
     }
 
     #[test]

@@ -1024,6 +1024,29 @@ fn play_done_sound() {
         .spawn();
 }
 
+/// A completion notice in Notification Center. The script goes in on stdin,
+/// so a filename with quotes in it cannot break the AppleScript source.
+fn notify_done(name: &str) {
+    use std::io::Write as _;
+    use std::process::{Command, Stdio};
+
+    let safe = name.replace('\\', "\\\\").replace('"', "\\\"");
+    let script = format!(
+        "display notification \"已完成：{safe}\" with title \"Mister Download Manager\""
+    );
+    if let Ok(mut child) = Command::new("osascript")
+        .arg("-")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+    {
+        if let Some(mut stdin) = child.stdin.take() {
+            let _ = stdin.write_all(script.as_bytes());
+        }
+    }
+}
+
 /// An error message cut to what a row can show.
 fn shorten(text: &str, limit: usize) -> String {
     if text.chars().count() <= limit {
@@ -1485,8 +1508,13 @@ impl Shell {
                     }
                     if slot.status != update.status {
                         settled = true;
-                        if update.status == Status::Done && self.settings.sound_on_done {
-                            play_done_sound();
+                        if update.status == Status::Done {
+                            if self.settings.sound_on_done {
+                                play_done_sound();
+                            }
+                            if self.settings.notify_on_done {
+                                notify_done(&update.name);
+                            }
                         }
                     }
                     *slot = update;
@@ -2679,6 +2707,15 @@ impl Shell {
                         .child(self.sound_choice(t, true, cx))
                         .child(self.sound_choice(t, false, cx)),
                 ))
+                .child(setting_group(
+                    t,
+                    "系统通知",
+                    "完成时在通知中心显示文件名。",
+                    h_flex()
+                        .gap_1()
+                        .child(self.notify_choice(t, true, cx))
+                        .child(self.notify_choice(t, false, cx)),
+                ))
                 .into_any_element(),
             Section::Proxy => {
                 let mut page = v_flex().gap_4().child(setting_group(
@@ -3003,7 +3040,32 @@ impl Shell {
     }
 
     fn sound_choice(&self, t: &Tokens, on: bool, cx: &mut Context<Self>) -> AnyElement {
-        let active = self.settings.sound_on_done == on;
+        self.on_off_choice(t, "sound", on, self.settings.sound_on_done, cx, |this, on| {
+            this.settings.sound_on_done = on;
+        })
+    }
+
+    fn notify_choice(&self, t: &Tokens, on: bool, cx: &mut Context<Self>) -> AnyElement {
+        self.on_off_choice(
+            t,
+            "notify",
+            on,
+            self.settings.notify_on_done,
+            cx,
+            |this, on| this.settings.notify_on_done = on,
+        )
+    }
+
+    fn on_off_choice(
+        &self,
+        t: &Tokens,
+        id: &'static str,
+        on: bool,
+        active_value: bool,
+        cx: &mut Context<Self>,
+        set: impl Fn(&mut Self, bool) + 'static,
+    ) -> AnyElement {
+        let active = active_value == on;
         div()
             .px_3()
             .h(px(26.))
@@ -3019,9 +3081,9 @@ impl Shell {
             .when(!active, |this| {
                 this.border_color(t.border).text_color(t.text_secondary)
             })
-            .id(ElementId::Name(format!("sound-{on}").into()))
+            .id(ElementId::Name(format!("{id}-{on}").into()))
             .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                this.settings.sound_on_done = on;
+                set(this, on);
                 this.persist_settings();
                 cx.notify();
             }))

@@ -166,6 +166,66 @@ pub fn clear_endpoint() {
     let _ = std::fs::remove_file(endpoint_dir().join("ipc.json"));
 }
 
+/// The main program beside our helper. Both binaries ship in one folder.
+fn main_program() -> Option<std::path::PathBuf> {
+    let exe = std::fs::canonicalize(std::env::current_exe().ok()?).ok()?;
+    exe.parent().map(|dir| {
+        dir.join(format!(
+            "misterdownloadmanager-gpui{}",
+            std::env::consts::EXE_SUFFIX
+        ))
+    })
+}
+
+/// Deliver a download, starting the app first when it isn't running. The
+/// stock host does the same: an extension must work without the user having
+/// opened the manager by hand. The app is started detached, outside the
+/// browser's process tree (browsers kill a host's whole tree).
+pub fn deliver_or_start(url: &str, referer: Option<&str>, name: Option<&str>) -> bool {
+    if deliver(url, referer, name) {
+        return true;
+    }
+    // `deliver` already failed, so nothing is listening at that port. A
+    // second app would be stopped by the single-instance lock, so it is safe
+    // to start one even if a stale `ipc.json` was left by a crash.
+    let Some(app) = main_program() else {
+        return false;
+    };
+    if !app.is_file() {
+        return false;
+    }
+    let mut command = std::process::Command::new(&app);
+    command
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt as _;
+        // A new session: the browser must not take the app down with us.
+        command.process_group(0);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt as _;
+        const DETACHED_PROCESS: u32 = 0x0000_0008;
+        const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+        command.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
+    }
+    if command.spawn().is_err() {
+        return false;
+    }
+    // The new app writes ipc.json as it comes up; retry while it does.
+    let started = std::time::Instant::now();
+    while started.elapsed() < std::time::Duration::from_secs(20) {
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        if deliver(url, referer, name) {
+            return true;
+        }
+    }
+    false
+}
+
 /// Send one download to the running app through `ipc.json`. Used by our own
 /// native-messaging helper, in the same way the stock helper does.
 /// `None` means no app is listening (or it refused the link).

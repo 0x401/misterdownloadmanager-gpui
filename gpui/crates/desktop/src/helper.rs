@@ -121,7 +121,7 @@ pub fn serve() -> usize {
             }));
             continue;
         }
-        let ok = mdm_core::browser_ipc::deliver(
+        let ok = mdm_core::browser_ipc::deliver_or_start(
             &message.url,
             message.referrer.as_deref(),
             message.filename.as_deref(),

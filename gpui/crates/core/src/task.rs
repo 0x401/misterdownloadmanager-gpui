@@ -105,6 +105,10 @@ pub struct Task {
     /// The address it came from, kept so it can be copied or fetched again.
     #[serde(default)]
     pub source: String,
+    /// When it joined the list, in seconds since the epoch: the list's default
+    /// order, and what "今天下载的" will group by.
+    #[serde(default)]
+    pub added: u64,
     /// The server's host, for the detail panel's "服务器" line.
     pub host: String,
     /// The whole file's size, when the server said.
@@ -131,6 +135,7 @@ impl Task {
             name,
             dir: dir.into(),
             source: String::new(),
+            added: now_seconds(),
             host: String::new(),
             size: None,
             done: 0,
@@ -155,6 +160,14 @@ impl Task {
     pub fn path(&self) -> PathBuf {
         self.dir.join(&self.name)
     }
+}
+
+/// Seconds since the epoch, for the rows' order.
+pub fn now_seconds() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
 }
 
 /// Take `size` bytes as people read them: 1.8 GB, 640 KB. Powers of 1000, as
@@ -216,6 +229,12 @@ mod tests {
         assert_eq!(task.progress(), Some(0.25));
         task.done = 500;
         assert_eq!(task.progress(), Some(1.0));
+    }
+
+    #[test]
+    fn a_new_row_is_stamped_and_lands_first() {
+        let task = Task::new(1, "a.iso", "/tmp");
+        assert!(task.added > 1_700_000_000);
     }
 
     #[test]

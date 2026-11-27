@@ -176,6 +176,11 @@ fn status_of(snap: &Snapshot) -> Status {
     }
 }
 
+/// Where the engine keeps this file's resume state.
+pub fn state_path(dest: &std::path::Path) -> std::path::PathBuf {
+    mdm_engine::state::state_path(dest)
+}
+
 /// Is there a resume state beside this file, so it can be continued rather
 /// than fetched again?
 pub fn can_resume(dest: &std::path::Path) -> bool {

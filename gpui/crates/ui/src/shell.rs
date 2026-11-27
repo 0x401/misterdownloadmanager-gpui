@@ -170,6 +170,38 @@ fn clipboard_link() -> (String, Option<String>) {
     }
 }
 
+/// How the list is ordered.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum SortKey {
+    /// Newest first: the order the list is read in.
+    #[default]
+    Added,
+    Name,
+    Size,
+    Progress,
+    Status,
+}
+
+impl SortKey {
+    pub const ALL: [SortKey; 5] = [
+        SortKey::Added,
+        SortKey::Name,
+        SortKey::Size,
+        SortKey::Progress,
+        SortKey::Status,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            SortKey::Added => "添加时间",
+            SortKey::Name => "文件名",
+            SortKey::Size => "大小",
+            SortKey::Progress => "进度",
+            SortKey::Status => "状态",
+        }
+    }
+}
+
 /// The row menu: a right click's position, and the row it was on.
 #[derive(Clone, Copy)]
 struct RowMenu {
@@ -194,6 +226,9 @@ pub struct Shell {
     /// The row menu, while it is open: where it was asked for, and of which row.
     menu: Option<RowMenu>,
     settings: Settings,
+    sort: SortKey,
+    /// Large to small, newest first: what a list of downloads reads like.
+    descending: bool,
     /// The search field in the title bar, and what it holds.
     search: Entity<InputState>,
     query: String,
@@ -249,6 +284,8 @@ impl Shell {
                 eprintln!("the settings could not be read: {why}");
                 Settings::default()
             }),
+            sort: SortKey::Added,
+            descending: true,
             tasks,
             selection,
         };
@@ -331,7 +368,8 @@ impl Shell {
     fn visible(&self) -> Vec<usize> {
         let view = self.view();
         let query = self.query.trim().to_lowercase();
-        self.tasks
+        let mut rows: Vec<usize> = self
+            .tasks
             .iter()
             .enumerate()
             .filter(|(_, task)| view.matches(task))
@@ -339,7 +377,27 @@ impl Shell {
                 query.is_empty() || task.name.to_lowercase().contains(&query)
             })
             .map(|(ix, _)| ix)
-            .collect()
+            .collect();
+
+        let tasks = &self.tasks;
+        rows.sort_by(|a, b| {
+            let (a, b) = (&tasks[*a], &tasks[*b]);
+            match self.sort {
+                SortKey::Added => a.added.cmp(&b.added),
+                SortKey::Name => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
+                SortKey::Size => a.size.unwrap_or(0).cmp(&b.size.unwrap_or(0)),
+                SortKey::Progress => a
+                    .progress()
+                    .unwrap_or(0.0)
+                    .partial_cmp(&b.progress().unwrap_or(0.0))
+                    .unwrap_or(std::cmp::Ordering::Equal),
+                SortKey::Status => rank(a.status).cmp(&rank(b.status)),
+            }
+        });
+        if self.descending {
+            rows.reverse();
+        }
+        rows
     }
 
     /// The row ids as the list shows them: the selection keeps its ids by these.
@@ -694,6 +752,17 @@ fn start_route() -> Route {
         .unwrap_or(Route::Downloads(View::All))
 }
 
+/// Where a status sits in a list sorted by status: what needs attention first.
+fn rank(status: Status) -> u8 {
+    match status {
+        Status::Running | Status::Connecting => 0,
+        Status::Queued => 1,
+        Status::Paused => 2,
+        Status::Failed => 3,
+        Status::Done => 4,
+    }
+}
+
 /// The user's home folder, for the save-to shortcuts.
 fn home_dir() -> std::path::PathBuf {
     std::env::var_os("HOME")
@@ -708,6 +777,7 @@ enum MenuAction {
     Reveal,
     CopyLink,
     Redownload,
+    Trash,
     Remove,
 }
 
@@ -719,6 +789,45 @@ fn open_with(path: &std::path::Path, reveal: bool) {
     }
     if let Err(why) = command.arg(path).spawn() {
         eprintln!("could not open {}: {why}", path.display());
+    }
+}
+
+/// Puts a file in the Trash. Moving it there ourselves rather than asking the
+/// Finder: the Finder route needs Automation permission, and when it is refused
+/// it fails without saying so.
+fn trash(path: &std::path::Path) -> std::io::Result<()> {
+    let home = std::env::var_os("HOME")
+        .map(std::path::PathBuf::from)
+        .ok_or_else(|| std::io::Error::other("no home folder"))?;
+    let trash_dir = home.join(".Trash");
+    std::fs::create_dir_all(&trash_dir)?;
+
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "download".into());
+    let mut target = trash_dir.join(&name);
+    // The Trash may already hold something of that name: number past it, as
+    // the Finder would.
+    let mut spare = 1;
+    while target.exists() {
+        let (stem, extension) = name.rsplit_once('.').unwrap_or((&name, ""));
+        let numbered = if extension.is_empty() {
+            format!("{stem} ({spare})")
+        } else {
+            format!("{stem} ({spare}).{extension}")
+        };
+        target = trash_dir.join(numbered);
+        spare += 1;
+    }
+
+    match std::fs::rename(path, &target) {
+        Ok(()) => Ok(()),
+        // Another volume: copy across, then remove the original.
+        Err(_) => {
+            std::fs::copy(path, &target)?;
+            std::fs::remove_file(path)
+        }
     }
 }
 
@@ -1085,11 +1194,48 @@ impl Shell {
                             .border_color(t.border)
                             .child(div().font_semibold().child(view.label()))
                             .child(
-                                div().text_xs().text_color(t.text_tertiary).child(format!(
-                                    "{} 项 · 已选 {}",
-                                    visible.len(),
-                                    self.selection.ids().len()
-                                )),
+                                h_flex()
+                                    .gap_3()
+                                    .items_center()
+                                    .child(
+                                        div().text_xs().text_color(t.text_tertiary).child(format!(
+                                            "{} 项 · 已选 {}",
+                                            visible.len(),
+                                            self.selection.ids().len()
+                                        )),
+                                    )
+                                    .child(
+                                        div()
+                                            .px_2()
+                                            .h(px(22.))
+                                            .flex()
+                                            .items_center()
+                                            .rounded(layout::RADIUS_SM)
+                                            .text_xs()
+                                            .text_color(t.text_secondary)
+                                            .hover(|s| s.bg(t.surface_sunken))
+                                            .id("sort")
+                                            .on_click(cx.listener(
+                                                |this, event: &ClickEvent, _window, cx| {
+                                                    if event.modifiers().shift {
+                                                        this.descending = !this.descending;
+                                                    } else {
+                                                        let at = SortKey::ALL
+                                                            .iter()
+                                                            .position(|k| *k == this.sort)
+                                                            .unwrap_or(0);
+                                                        this.sort =
+                                                            SortKey::ALL[(at + 1) % SortKey::ALL.len()];
+                                                    }
+                                                    cx.notify();
+                                                },
+                                            ))
+                                            .child(format!(
+                                                "{} {}",
+                                                self.sort.label(),
+                                                if self.descending { "↓" } else { "↑" }
+                                            )),
+                                    ),
                             ),
                     )
                     .child(if visible.is_empty() {
@@ -1109,8 +1255,32 @@ impl Shell {
                             .child(div().text_xs().text_color(t.text_tertiary).child(hint))
                             .into_any_element()
                     } else {
-                        v_flex().p_3().gap_1().children(rows).into_any_element()
-                    }),
+                        v_flex().flex_1().p_3().gap_1().children(rows).into_any_element()
+                    })
+                    .child(
+                        h_flex()
+                            .h(px(28.))
+                            .flex_shrink_0()
+                            .px_4()
+                            .items_center()
+                            .justify_between()
+                            .border_t_1()
+                            .border_color(t.border)
+                            .bg(t.surface_sunken)
+                            .child(
+                                div().text_xs().text_color(t.text_tertiary).child(format!(
+                                    "{} 个下载中 · {} 排队",
+                                    self.tasks.iter().filter(|t| t.status.is_active()).count(),
+                                    self.tasks.iter().filter(|t| t.status == Status::Queued).count()
+                                )),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(t.text_tertiary)
+                                    .child(format!("总速度 ↓ {}", rate(self.total_rate()))),
+                            ),
+                    ),
             )
             .when(self.shown().is_some(), |this| this.child(self.detail(t)))
     }
@@ -1265,6 +1435,24 @@ impl Shell {
                 }
             }
             MenuAction::Redownload => self.start_download(task.source.clone(), cx),
+            MenuAction::Trash => {
+                let path = task.path();
+                match trash(&path) {
+                    Ok(()) => {
+                        let state = mdm_jobs::state_path(&path);
+                        if state.exists() {
+                            let _ = trash(&state);
+                        }
+                        self.remove_at(row, cx);
+                    }
+                    Err(why) => {
+                        eprintln!("could not put {} in the trash: {why}", path.display());
+                        if let Some(slot) = self.tasks.get_mut(row) {
+                            slot.host = format!("移入废纸篓失败：{why}");
+                        }
+                    }
+                }
+            }
             MenuAction::Remove => self.remove_at(row, cx),
         }
         cx.notify();
@@ -1432,6 +1620,14 @@ impl Shell {
                     .child(self.menu_item(t, MenuAction::CopyLink, "复制链接", has_link, menu.row, cx))
                     .child(self.menu_item(t, MenuAction::Redownload, "重新下载", has_link, menu.row, cx))
                     .child(menu_divider(t))
+                    .child(self.menu_item(
+                        t,
+                        MenuAction::Trash,
+                        "移到废纸篓",
+                        task.path().exists(),
+                        menu.row,
+                        cx,
+                    ))
                     .child(self.menu_item(t, MenuAction::Remove, "从列表移除", true, menu.row, cx)),
             )
             .into_any_element()

@@ -12,6 +12,7 @@ pub mod extract;
 pub mod queue;
 pub mod schedule;
 pub mod selection;
+pub mod siterules;
 pub mod settings;
 pub mod store;
 pub mod task;

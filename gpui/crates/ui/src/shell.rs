@@ -286,6 +286,10 @@ pub struct Shell {
     proxy_password: Entity<InputState>,
     proxy_script: Entity<InputState>,
     _proxy_subscriptions: Vec<Subscription>,
+    /// The form for a new per-site rule.
+    site_pattern: Entity<InputState>,
+    site_connections: Entity<InputState>,
+    site_agent: Entity<InputState>,
     tasks: Vec<Task>,
     selection: Selection,
 }
@@ -379,6 +383,15 @@ impl Shell {
                 },
             ));
         }
+        let site_pattern = _cx.new(|cx| {
+            InputState::new(window, cx).placeholder("例如 *.example.com")
+        });
+        let site_connections = _cx.new(|cx| {
+            InputState::new(window, cx).default_value("8")
+        });
+        let site_agent = _cx.new(|cx| {
+            InputState::new(window, cx).placeholder("留空则跟随默认")
+        });
         let mut shell = Self {
             route: start_route(),
             dark: std::env::var_os("MDM_DARK").is_some(),
@@ -402,6 +415,9 @@ impl Shell {
             proxy_password,
             proxy_script,
             _proxy_subscriptions: proxy_subscriptions,
+            site_pattern,
+            site_connections,
+            site_agent,
             settings,
             sort: SortKey::Added,
             descending: true,
@@ -1551,7 +1567,7 @@ impl Shell {
             if active >= limit {
                 break;
             }
-            let (id, url, dir, limit, checksum) = {
+            let (id, url, dir, limit, checksum, applied) = {
                 let task = &self.tasks[ix];
                 (
                     task.id,
@@ -1559,6 +1575,10 @@ impl Shell {
                     task.dir.clone(),
                     self.limit_for(task),
                     task.checksum.clone(),
+                    mdm_core::siterules::for_url(
+                        &self.settings.site_rules,
+                        &task.source,
+                    ),
                 )
             };
             match self.runner.start(
@@ -1568,6 +1588,7 @@ impl Shell {
                 connections,
                 &self.settings.proxy,
                 &checksum,
+                &applied,
             ) {
                 Ok(job) => {
                     job.set_limit(limit);
@@ -3133,6 +3154,47 @@ impl Shell {
                         )
                         .child(self.step_button(t, "＋", 1, cx)),
                 ))
+                .child(setting_group(
+                    t,
+                    "站点规则",
+                    "按域名覆盖连接数与 User-Agent；第一条匹配的规则生效。",
+                    v_flex()
+                        .gap_2()
+                        .child(
+                            h_flex()
+                                .gap_1()
+                                .child(div().flex_1().min_w_0().child(Input::new(&self.site_pattern).small()))
+                                .child(div().w(px(48.)).child(Input::new(&self.site_connections).small()))
+                                .child(div().flex_1().min_w_0().child(Input::new(&self.site_agent).small()))
+                                .child(
+                                    div()
+                                        .px_3()
+                                        .h(px(26.))
+                                        .flex()
+                                        .items_center()
+                                        .rounded(layout::RADIUS_MD)
+                                        .bg(t.accent)
+                                        .text_color(t.accent_fg)
+                                        .text_xs()
+                                        .id("site-rule-add")
+                                        .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                                            this.add_site_rule(cx);
+                                        }))
+                                        .child("添加"),
+                                ),
+                        )
+                        .child(
+                            div().text_xs().text_color(t.text_tertiary).child("站点 · 连接 · User-Agent"),
+                        )
+                        .children(
+                            self.settings
+                                .site_rules
+                                .iter()
+                                .enumerate()
+                                .map(|(ix, _)| self.site_rule_row(t, ix, cx))
+                                .collect::<Vec<_>>(),
+                        ),
+                ))
                 .into_any_element(),
             _ => v_flex()
                 .gap_4()
@@ -3553,6 +3615,82 @@ impl Shell {
             }))
             .child(label)
             .into_any_element()
+    }
+
+    /// One saved site rule, with a button to remove it.
+    fn site_rule_row(&self, t: &Tokens, at: usize, cx: &mut Context<Self>) -> AnyElement {
+        let rule = &self.settings.site_rules[at];
+        let label = format!(
+            "{} · {} · {}",
+            rule.site,
+            rule.connections,
+            if rule.user_agent.is_empty() {
+                "默认"
+            } else {
+                &rule.user_agent
+            }
+        );
+        h_flex()
+            .justify_between()
+            .items_center()
+            .gap_2()
+            .child(div().min_w_0().truncate().text_xs().child(label))
+            .child(
+                div()
+                    .w(px(24.))
+                    .h(px(24.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded(layout::RADIUS_SM)
+                    .text_xs()
+                    .text_color(t.text_secondary)
+                    .hover(|s| s.bg(t.danger_soft).text_color(t.danger))
+                    .id(ElementId::Name(format!("site-rule-remove-{at}").into()))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                        if at < this.settings.site_rules.len() {
+                            this.settings.site_rules.remove(at);
+                            this.persist_settings();
+                            cx.notify();
+                        }
+                    }))
+                    .child("×"),
+            )
+            .into_any_element()
+    }
+
+    /// Add a per-site rule from the form, after checking the pattern and cap.
+    fn add_site_rule(&mut self, cx: &mut Context<Self>) {
+        let pattern = self.site_pattern.read(cx).value().trim().to_string();
+        let connections = self
+            .site_connections
+            .read(cx)
+            .value()
+            .trim()
+            .parse::<u32>()
+            .unwrap_or(0)
+            .clamp(mdm_core::settings::MIN_CONNECTIONS, mdm_core::settings::MAX_CONNECTIONS);
+        let agent = self.site_agent.read(cx).value().trim().to_string();
+        if pattern.is_empty() {
+            return;
+        }
+        if let Some(rule) = self
+            .settings
+            .site_rules
+            .iter_mut()
+            .find(|rule| rule.site.eq_ignore_ascii_case(&pattern))
+        {
+            rule.connections = connections;
+            rule.user_agent = agent;
+        } else {
+            self.settings.site_rules.push(mdm_core::siterules::SiteRule {
+                site: pattern,
+                connections,
+                user_agent: agent,
+            });
+        }
+        self.persist_settings();
+        cx.notify();
     }
 
     fn step_button(&self, t: &Tokens, glyph: &'static str, by: i32, cx: &mut Context<Self>) -> AnyElement {

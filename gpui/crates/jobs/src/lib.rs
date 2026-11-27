@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use mdm_core::settings::{ProxyMode, ProxySettings};
+use mdm_core::siterules::Applied;
 use mdm_core::{Category, Segment, Status, Task};
 use mdm_engine::download::State;
 use mdm_engine::{Destination, Download, Error, Options, Proxy, Request, Snapshot};
@@ -38,6 +39,7 @@ impl Job {
         connections: u32,
         proxy: &ProxySettings,
         checksum: &str,
+        applied: &Applied,
     ) -> Result<Job, String> {
         let parsed = url::Url::parse(url).map_err(|e| format!("{e}"))?;
         let hint = parsed
@@ -53,12 +55,17 @@ impl Job {
             headers: Default::default(),
             dest: Destination::Dir(dir.clone()),
         };
-        let options = Options {
+        let connections = applied.connections.unwrap_or(connections);
+        let mut options = Options {
             max_connections: connections,
             proxy: engine_proxy(proxy),
             checksum: mdm_engine::verify::Hash::parse(checksum),
             ..Options::default()
         };
+        if let Some(agent) = &applied.user_agent {
+            options.user_agent = agent.clone();
+            options.automatic_agent = false;
+        }
         let download = Download::start(req, options);
         Ok(Job {
             id,
@@ -302,9 +309,10 @@ impl Runner {
         connections: u32,
         proxy: &ProxySettings,
         checksum: &str,
+        applied: &Applied,
     ) -> Result<Job, String> {
         let _inside = self.rt.enter();
-        Job::start(id, url, dir, connections, proxy, checksum)
+        Job::start(id, url, dir, connections, proxy, checksum, applied)
     }
 
     /// Continues a stopped download from its state file.

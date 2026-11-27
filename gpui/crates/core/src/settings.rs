@@ -130,6 +130,9 @@ pub struct Settings {
     pub schedule: Schedule,
     /// Folders for categories that do not go to `save_to`.
     pub rules: Vec<CategoryRule>,
+    /// Per-site overrides for connections and User-Agent.
+    #[serde(default)]
+    pub site_rules: Vec<crate::siterules::SiteRule>,
     /// How downloads reach the network.
     pub proxy: ProxySettings,
     /// Which page opens at startup.
@@ -153,6 +156,7 @@ impl Default for Settings {
             keep_archive: true,
             schedule: Schedule::default(),
             rules: Vec::new(),
+            site_rules: Vec::new(),
             proxy: ProxySettings::default(),
             startup_view: StartupView::All,
             restore_window: true,
@@ -263,6 +267,7 @@ mod tests {
             keep_archive: false,
             schedule: Schedule::default(),
             rules: Vec::new(),
+            site_rules: Vec::new(),
             proxy: ProxySettings::default(),
             startup_view: StartupView::Unfinished,
             restore_window: false,

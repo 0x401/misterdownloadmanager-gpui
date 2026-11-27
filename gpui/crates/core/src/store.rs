@@ -13,9 +13,31 @@ use crate::task::{Status, Task};
 /// The file's name inside the data folder.
 const FILE: &str = "downloads.json";
 
-/// Where the list lives: the platform's application-support folder, under this
-/// program's name.
+/// A `data` folder beside the executable turns this into a portable copy:
+/// the list, the settings and the single-instance socket all live there, so
+/// the whole program can be carried on a USB stick. Decided once at startup.
+pub fn portable_dir() -> Option<PathBuf> {
+    static PORTABLE: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+    PORTABLE
+        .get_or_init(|| {
+            let dir = std::env::current_exe().ok()?.parent()?.join("data");
+            if !dir.is_dir() {
+                return None;
+            }
+            let probe = dir.join(".write-test");
+            let writable = std::fs::write(&probe, b"").is_ok();
+            let _ = std::fs::remove_file(&probe);
+            writable.then_some(dir)
+        })
+        .clone()
+}
+
+/// Where the list lives: a portable copy's `data` folder when there is one,
+/// else the platform's application-support folder under this program's name.
 pub fn data_dir() -> PathBuf {
+    if let Some(dir) = portable_dir() {
+        return dir;
+    }
     let home = std::env::var_os("HOME").map(PathBuf::from);
     #[cfg(target_os = "macos")]
     {

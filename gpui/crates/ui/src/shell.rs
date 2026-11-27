@@ -2823,6 +2823,24 @@ impl Shell {
                 ))
                 .child(setting_group(
                     t,
+                    "便携模式",
+                    if mdm_core::store::portable_dir().is_some() {
+                        "已启用：下载列表、设置与队列都保存在程序旁的 data 文件夹。"
+                    } else {
+                        "在程序所在文件夹建一个名为 data 的目录，重启后即可随身携带下载记录。"
+                    },
+                    field(
+                        t,
+                        "当前",
+                        if mdm_core::store::portable_dir().is_some() {
+                            "便携模式".to_string()
+                        } else {
+                            "标准模式".to_string()
+                        },
+                    ),
+                ))
+                .child(setting_group(
+                    t,
                     "窗口位置",
                     "下次打开时回到上次离开的位置和大小。",
                     h_flex()

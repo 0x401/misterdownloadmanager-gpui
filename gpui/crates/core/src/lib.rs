@@ -9,6 +9,7 @@
 
 pub mod browser_ipc;
 pub mod crash;
+pub mod extension_seen;
 pub mod extract;
 pub mod queue;
 pub mod schedule;

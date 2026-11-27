@@ -130,6 +130,30 @@ fn our_program() -> Result<PathBuf, String> {
     std::fs::canonicalize(&exe).map_err(|e| e.to_string())
 }
 
+/// Where the original manifests are kept while ours are installed. A file
+/// named `<key>.json` holds the bytes we replaced; `<key>.none` means there
+/// was no manifest before (so unregistering removes ours entirely).
+fn backup_dir() -> PathBuf {
+    mdm_core::store::data_dir().join("host-backups")
+}
+
+/// A safe file name for one browser's manifest folder.
+fn key(folder: &Path) -> String {
+    let mut name: String = folder
+        .to_string_lossy()
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    name.truncate(120);
+    name
+}
+
 /// Register with every browser installed on this machine.
 /// Returns one line per manifest written.
 pub fn register() -> Result<String, String> {
@@ -137,10 +161,33 @@ pub fn register() -> Result<String, String> {
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
         .ok_or_else(|| "找不到用户目录".to_string())?;
+    let dir = backup_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let mut done = Vec::new();
     for (folder, family) in folders(&home) {
         std::fs::create_dir_all(&folder).map_err(|e| format!("{}: {e}", folder.display()))?;
         let path = folder.join(format!("{HOST}.json"));
+        let backup = dir.join(format!("{}.json", key(&folder)));
+        let absent_mark = dir.join(format!("{}.none", key(&folder)));
+        // Our own manifest is never worth backing up: if the backup already
+        // points at us, the user removed the original since last time, so
+        // start fresh from what is on disk now.
+        let ours = std::fs::read_to_string(&backup)
+            .is_ok_and(|text| text.contains("misterdownloadmanager-gpui"));
+        if ours {
+            let _ = std::fs::remove_file(&backup);
+            let _ = std::fs::remove_file(&absent_mark);
+        }
+        // Save what was there before, once: a second registration must not
+        // overwrite the original with our own manifest.
+        if !backup.exists() && !absent_mark.exists() {
+            match std::fs::read(&path) {
+                Ok(bytes) => std::fs::write(&backup, bytes)
+                    .map_err(|e| format!("{}: {e}", backup.display()))?,
+                Err(_) => std::fs::write(&absent_mark, b"")
+                    .map_err(|e| format!("{}: {e}", dir.display()))?,
+            }
+        }
         let json = serde_json::to_vec_pretty(&manifest(&program, family))
             .map_err(|e| e.to_string())?;
         std::fs::write(&path, json).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -152,27 +199,40 @@ pub fn register() -> Result<String, String> {
     Ok(done.join("\n"))
 }
 
-/// Remove the manifests we wrote.
+/// Remove our manifests, putting back whatever was there before.
 pub fn unregister() -> Result<String, String> {
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
         .ok_or_else(|| "找不到用户目录".to_string())?;
+    let dir = backup_dir();
     let mut done = Vec::new();
     for (folder, _) in folders(&home) {
         let path = folder.join(format!("{HOST}.json"));
-        if path.is_file() && std::fs::remove_file(&path).is_ok() {
-            done.push(path.display().to_string());
+        let backup = dir.join(format!("{}.json", key(&folder)));
+        let was_absent = dir.join(format!("{}.none", key(&folder))).exists();
+        if backup.is_file() {
+            std::fs::copy(&backup, &path)
+                .map_err(|e| format!("{}: {e}", path.display()))?;
+            let _ = std::fs::remove_file(&backup);
+            done.push(format!("{}（已还原）", path.display()));
+        } else if was_absent {
+            let _ = std::fs::remove_file(&path);
+            let _ = std::fs::remove_file(dir.join(format!("{}.none", key(&folder))));
+            done.push(format!("{}（原本没有，已移除）", path.display()));
         }
     }
     Ok(done.join("\n"))
 }
 
-/// Is at least one of our manifests in place?
+/// Is at least one manifest pointing at our binary in place?
 pub fn registered() -> bool {
     let Some(home) = std::env::var_os("HOME").map(PathBuf::from) else {
         return false;
     };
-    folders(&home).into_iter().any(|(folder, _)| folder.join(format!("{HOST}.json")).is_file())
+    folders(&home).into_iter().any(|(folder, _)| {
+        std::fs::read_to_string(folder.join(format!("{HOST}.json")))
+            .is_ok_and(|text| text.contains("misterdownloadmanager-gpui"))
+    })
 }
 
 #[cfg(test)]

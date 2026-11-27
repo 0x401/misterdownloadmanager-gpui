@@ -340,6 +340,9 @@ pub struct Shell {
     browser_ipc: Option<mdm_core::browser_ipc::BrowserIpc>,
     /// Whether our native-host manifests are installed (queried once at start).
     host_registered: bool,
+    /// Browsers whose extension has contacted us: `(name, version)`.
+    extension_browsers: Vec<(String, String)>,
+    extension_poll: u32,
     tasks: Vec<Task>,
     selection: Selection,
 }
@@ -477,6 +480,8 @@ impl Shell {
                 None
             },
             host_registered: query_host_status(),
+            extension_browsers: mdm_core::extension_seen::browsers(),
+            extension_poll: 0,
             settings,
             sort: SortKey::Added,
             descending: true,
@@ -519,6 +524,20 @@ impl Shell {
                             shell.start_download(url, String::new(), cx);
                         }
                         shell.take_captures(cx);
+                        // The helper writes `hello` notes from its own
+                        // process; pick them up while the settings page is
+                        // open, so detection appears without a restart.
+                        shell.extension_poll += 1;
+                        if shell.extension_poll >= 16 {
+                            shell.extension_poll = 0;
+                            if matches!(shell.route, Route::Settings(_)) {
+                                let seen = mdm_core::extension_seen::browsers();
+                                if seen != shell.extension_browsers {
+                                    shell.extension_browsers = seen;
+                                    cx.notify();
+                                }
+                            }
+                        }
                         shell.poll_jobs(cx);
                         shell.tick_schedule(cx);
                         shell.save_bounds_if_dirty();
@@ -3049,6 +3068,25 @@ impl Shell {
                                 "已注册".to_string()
                             } else {
                                 "未注册 · 点下方按钮".to_string()
+                            },
+                        ))
+                        .child(field(
+                            t,
+                            "已装扩展",
+                            if self.extension_browsers.is_empty() {
+                                "未检测到".to_string()
+                            } else {
+                                self.extension_browsers
+                                    .iter()
+                                    .map(|(name, version)| {
+                                        format!("{name}{}", if version.is_empty() {
+                                            String::new()
+                                        } else {
+                                            format!(" v{version}")
+                                        })
+                                    })
+                                    .collect::<Vec<_>>()
+                                    .join("、")
                             },
                         ))
                         .child(

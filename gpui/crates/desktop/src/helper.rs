@@ -22,6 +22,33 @@ struct Message {
     /// Only asking for rules / saying hello: nothing for us to download.
     rules: bool,
     hello: bool,
+    /// The extension's version, stamped on every message.
+    #[serde(default)]
+    v: Option<String>,
+    /// `navigator.userAgent`, used to name the browser that contacted us.
+    #[serde(default)]
+    user_agent: Option<String>,
+    #[serde(default)]
+    brands: Vec<String>,
+}
+
+impl Message {
+    fn browser(&self) -> Option<&'static str> {
+        let ua = self.user_agent.as_deref().unwrap_or_default();
+        let brands = self.brands.join(" ");
+        let text = format!("{ua} {brands}");
+        [
+            ("Edg/", "Microsoft Edge"),
+            ("OPR/", "Opera"),
+            ("Brave", "Brave"),
+            ("Vivaldi", "Vivaldi"),
+            ("Firefox/", "Mozilla Firefox"),
+            ("Chrome/", "Google Chrome"),
+        ]
+        .into_iter()
+        .find(|(needle, _)| text.contains(needle))
+        .map(|(_, name)| name)
+    }
 }
 
 impl Message {
@@ -82,7 +109,16 @@ pub fn serve() -> usize {
             }
         };
         if !message.is_download() {
-            reply(serde_json::json!({ "ok": true }));
+            // The extension is installed in the browser that started us:
+            // note it, so the settings page can show a real detection.
+            mdm_core::extension_seen::mark(
+                message.browser(),
+                message.v.as_deref(),
+            );
+            reply(serde_json::json!({
+                "ok": true,
+                "version": env!("CARGO_PKG_VERSION"),
+            }));
             continue;
         }
         let ok = mdm_core::browser_ipc::deliver(

@@ -272,6 +272,10 @@ pub struct Shell {
     search: Entity<InputState>,
     query: String,
     _search_subscription: Subscription,
+    /// The settings' own search, in the section column.
+    section_search: Entity<InputState>,
+    section_query: String,
+    _section_search_subscription: Subscription,
     /// Proxy fields, kept alive across the settings pages.
     proxy_url: Entity<InputState>,
     proxy_user: Entity<InputState>,
@@ -307,6 +311,25 @@ impl Shell {
                 if matches!(event, InputEvent::Change) {
                     this.query = state.read(cx).value().to_string();
                     this.sync_selection();
+                    cx.notify();
+                }
+            },
+        );
+        // A route can be picked from the environment for screenshots; the
+        // same trick starts the settings search with a term already in it.
+        let initial_query = std::env::var("MDM_SETTINGS_QUERY").unwrap_or_default();
+        let section_search = _cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("⌘F 搜索设置")
+                .clean_on_escape()
+                .default_value(initial_query.clone())
+        });
+        let section_search_subscription = _cx.subscribe_in(
+            &section_search,
+            window,
+            |this: &mut Self, state, event: &InputEvent, _window, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.section_query = state.read(cx).value().to_string();
                     cx.notify();
                 }
             },
@@ -366,6 +389,9 @@ impl Shell {
             search,
             query: String::new(),
             _search_subscription: subscription,
+            section_search,
+            section_query: initial_query,
+            _section_search_subscription: section_search_subscription,
             proxy_url,
             proxy_user,
             proxy_password,
@@ -943,6 +969,15 @@ impl Render for Shell {
             .bg(t.canvas)
             .text_color(t.text_primary)
             .text_size(px(13.))
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                let key = event.keystroke.key.as_str();
+                let command =
+                    event.keystroke.modifiers.platform || event.keystroke.modifiers.control;
+                if key == "f" && command && matches!(this.route, Route::Settings(_)) {
+                    let focus = this.section_search.read(cx).focus_handle(cx);
+                    window.focus(&focus, cx);
+                }
+            }))
             .child(self.title_bar(&t, cx))
             .child(
                 h_flex()
@@ -2466,35 +2501,54 @@ impl Shell {
                     .p_2()
                     .gap_0p5()
                     .child(
-                        h_flex()
-                            .h(px(28.))
-                            .px_2()
+                        div()
                             .mb_2()
-                            .items_center()
-                            .rounded(layout::RADIUS_MD)
-                            .border_1()
-                            .border_color(t.border)
-                            .text_color(t.text_tertiary)
-                            .text_xs()
-                            .child("⌘F 搜索设置"),
+                            .child(Input::new(&self.section_search).w_full().small()),
                     )
-                    .children(Section::ALL.into_iter().map(|s| {
-                        h_flex()
-                            .h(px(30.))
-                            .px_2()
-                            .rounded(layout::RADIUS_MD)
-                            .items_center()
-                            .when(s == section, |this| {
-                                this.bg(t.accent_soft).text_color(t.accent)
+                    .children({
+                        let needle = self.section_query.trim().to_lowercase();
+                        let found = Section::ALL
+                            .into_iter()
+                            .filter(|s| {
+                                needle.is_empty() || s.label().to_lowercase().contains(&needle)
                             })
-                            .when(s != section, |this| this.text_color(t.text_secondary))
-                            .hover(|st| st.bg(t.surface_sunken))
-                            .id(s.label())
-                            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                                this.go(Route::Settings(s), cx);
-                            }))
-                            .child(s.label())
-                    })),
+                            .collect::<Vec<_>>();
+                        if found.is_empty() {
+                            vec![div()
+                                .px_2()
+                                .py_2()
+                                .text_xs()
+                                .text_color(t.text_tertiary)
+                                .child("没有匹配的设置项")
+                                .into_any_element()]
+                        } else {
+                            found
+                                .into_iter()
+                                .map(|s| {
+                                    h_flex()
+                                        .h(px(30.))
+                                        .px_2()
+                                        .rounded(layout::RADIUS_MD)
+                                        .items_center()
+                                        .when(s == section, |this| {
+                                            this.bg(t.accent_soft).text_color(t.accent)
+                                        })
+                                        .when(s != section, |this| {
+                                            this.text_color(t.text_secondary)
+                                        })
+                                        .hover(|st| st.bg(t.surface_sunken))
+                                        .id(s.label())
+                                        .on_click(cx.listener(
+                                            move |this, _: &ClickEvent, _window, cx| {
+                                                this.go(Route::Settings(s), cx);
+                                            },
+                                        ))
+                                        .child(s.label())
+                                        .into_any_element()
+                                })
+                                .collect::<Vec<_>>()
+                        }
+                    }),
             )
             .child(
                 v_flex()

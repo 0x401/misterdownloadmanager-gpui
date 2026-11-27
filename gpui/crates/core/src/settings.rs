@@ -25,7 +25,7 @@ pub const DEFAULT_ACTIVE: u32 = 3;
 /// The speed limits the settings offer, in bytes per second; 0 is no limit.
 pub const SPEED_CHOICES: [u64; 5] = [0, 1_000_000, 5_000_000, 10_000_000, 50_000_000];
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     /// Where a new download saves.
@@ -36,6 +36,9 @@ pub struct Settings {
     pub max_active: u32,
     /// Bytes per second for the whole program; 0 is no limit.
     pub speed_limit: u64,
+    /// The window's last place and size: `(x, y, width, height)` in logical
+    /// pixels. None until the window has been moved or resized once.
+    pub window: Option<(f32, f32, f32, f32)>,
 }
 
 impl Default for Settings {
@@ -45,6 +48,7 @@ impl Default for Settings {
             max_connections: DEFAULT_CONNECTIONS,
             max_active: DEFAULT_ACTIVE,
             speed_limit: 0,
+            window: None,
         }
     }
 }
@@ -127,6 +131,7 @@ mod tests {
             max_connections: 12,
             max_active: 2,
             speed_limit: 5_000_000,
+            window: Some((100.0, 80.0, 1180.0, 760.0)),
         };
         save_to(&file, &settings).expect("saved");
         assert_eq!(load_from(&file).expect("loaded"), settings);

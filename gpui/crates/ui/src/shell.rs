@@ -227,6 +227,9 @@ pub struct Shell {
     menu: Option<RowMenu>,
     settings: Settings,
     sort: SortKey,
+    /// The window moved or resized since the settings were last written.
+    bounds_dirty: bool,
+    bounds_saved: std::time::Instant,
     /// Large to small, newest first: what a list of downloads reads like.
     descending: bool,
     /// The search field in the title bar, and what it holds.
@@ -286,9 +289,23 @@ impl Shell {
             }),
             sort: SortKey::Added,
             descending: true,
+            bounds_dirty: false,
+            bounds_saved: std::time::Instant::now(),
             tasks,
             selection,
         };
+
+        let _bounds = _cx.observe_window_bounds(window, |this, window, cx| {
+            let bounds = window.bounds();
+            this.settings.window = Some((
+                bounds.origin.x.into(),
+                bounds.origin.y.into(),
+                bounds.size.width.into(),
+                bounds.size.height.into(),
+            ));
+            this.bounds_dirty = true;
+            cx.notify();
+        });
 
         // The rows the engine drives are refreshed on this loop; nothing else
         // wakes the window while a download runs.
@@ -298,7 +315,10 @@ impl Shell {
                     .timer(std::time::Duration::from_millis(120))
                     .await;
                 if this
-                    .update(cx, |shell, cx| shell.poll_jobs(cx))
+                    .update(cx, |shell, cx| {
+                        shell.poll_jobs(cx);
+                        shell.save_bounds_if_dirty();
+                    })
                     .is_err()
                 {
                     break;
@@ -344,6 +364,17 @@ impl Shell {
         if let Err(why) = mdm_core::store::save(&self.tasks) {
             eprintln!("the download list could not be written: {why}");
         }
+    }
+
+    /// Writes the window's place at most every couple of seconds: a drag sends
+    /// an event per pixel, and the file is not worth that many writes.
+    fn save_bounds_if_dirty(&mut self) {
+        if !self.bounds_dirty || self.bounds_saved.elapsed().as_secs() < 2 {
+            return;
+        }
+        self.bounds_dirty = false;
+        self.bounds_saved = std::time::Instant::now();
+        self.persist_settings();
     }
 
     fn persist_settings(&self) {

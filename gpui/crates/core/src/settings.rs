@@ -9,6 +9,8 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::queue::Schedule;
+
 /// The settings' file, beside the download list.
 const FILE: &str = "settings.json";
 
@@ -38,6 +40,8 @@ pub struct Settings {
     pub speed_limit: u64,
     /// Play a sound when a download finishes.
     pub sound_on_done: bool,
+    /// When the queue runs by itself.
+    pub schedule: Schedule,
     /// The window's last place and size: `(x, y, width, height)` in logical
     /// pixels. None until the window has been moved or resized once.
     pub window: Option<(f32, f32, f32, f32)>,
@@ -51,6 +55,7 @@ impl Default for Settings {
             max_active: DEFAULT_ACTIVE,
             speed_limit: 0,
             sound_on_done: true,
+            schedule: Schedule::default(),
             window: None,
         }
     }
@@ -135,6 +140,7 @@ mod tests {
             max_active: 2,
             speed_limit: 5_000_000,
             sound_on_done: false,
+            schedule: Schedule::default(),
             window: Some((100.0, 80.0, 1180.0, 760.0)),
         };
         save_to(&file, &settings).expect("saved");

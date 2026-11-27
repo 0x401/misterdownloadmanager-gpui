@@ -8,11 +8,13 @@
 //! list shows, and grows as the panels that read its other fields arrive.
 
 pub mod queue;
+pub mod schedule;
 pub mod selection;
 pub mod settings;
 pub mod store;
 pub mod task;
 
+pub use schedule::{Action, due};
 pub use selection::{Pick, Selection};
 pub use settings::Settings;
 pub use task::{Category, Status, Task, ago, bytes, eta, rate};

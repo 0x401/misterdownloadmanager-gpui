@@ -8,6 +8,7 @@
 //! [`Pick`]s. No rule about what a download *is* lives here.
 
 use crate::theme::{self, Tokens, layout};
+use chrono::{Datelike as _, Timelike as _};
 use gpui_kit::StatefulInteractiveElement as _;
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -170,6 +171,22 @@ fn clipboard_link() -> (String, Option<String>) {
     }
 }
 
+/// Which of a schedule's two times a control edits.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Which {
+    Start,
+    Stop,
+}
+
+impl Which {
+    fn label(self) -> &'static str {
+        match self {
+            Which::Start => "start",
+            Which::Stop => "stop",
+        }
+    }
+}
+
 /// How the list is ordered.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum SortKey {
@@ -227,6 +244,8 @@ pub struct Shell {
     menu: Option<RowMenu>,
     settings: Settings,
     sort: SortKey,
+    /// Seconds into the day at the last tick, for spotting a scheduled time.
+    last_tick: Option<u32>,
     /// The window moved or resized since the settings were last written.
     bounds_dirty: bool,
     bounds_saved: std::time::Instant,
@@ -289,6 +308,7 @@ impl Shell {
             }),
             sort: SortKey::Added,
             descending: true,
+            last_tick: None,
             bounds_dirty: false,
             bounds_saved: std::time::Instant::now(),
             tasks,
@@ -317,6 +337,7 @@ impl Shell {
                 if this
                     .update(cx, |shell, cx| {
                         shell.poll_jobs(cx);
+                        shell.tick_schedule(cx);
                         shell.save_bounds_if_dirty();
                     })
                     .is_err()
@@ -363,6 +384,48 @@ impl Shell {
     fn persist(&self) {
         if let Err(why) = mdm_core::store::save(&self.tasks) {
             eprintln!("the download list could not be written: {why}");
+        }
+    }
+
+    /// Looks at the clock once a tick: has a scheduled start or stop passed?
+    fn tick_schedule(&mut self, cx: &mut Context<Self>) {
+        let now = chrono::Local::now();
+        let time = now.time();
+        let seconds = time.hour() * 3600 + time.minute() * 60 + time.second();
+        let weekday = now.weekday().num_days_from_sunday() as usize;
+
+        let previous = self.last_tick.replace(seconds);
+        let Some(previous) = previous else {
+            return;
+        };
+        // Nothing to do on the tick that set the baseline, or when the clock
+        // did not move (the loop runs faster than a second).
+        if previous == seconds {
+            return;
+        }
+
+        match mdm_core::due(&self.settings.schedule, weekday, previous, seconds) {
+            Some(mdm_core::Action::Start) => {
+                // The whole queue may go: everything stopped or waiting starts.
+                for at in 0..self.tasks.len() {
+                    if !self.tasks[at].status.is_active() {
+                        if let Some(slot) = self.tasks.get_mut(at) {
+                            slot.status = Status::Queued;
+                        }
+                    }
+                }
+                self.persist();
+                self.pump(cx);
+            }
+            Some(mdm_core::Action::Stop) => {
+                for at in 0..self.tasks.len() {
+                    if self.tasks[at].status.is_active() {
+                        self.stop_at(at, cx);
+                    }
+                }
+                self.persist();
+            }
+            None => {}
         }
     }
 
@@ -819,6 +882,11 @@ fn start_route() -> Route {
     let Ok(value) = std::env::var("MDM_START_ROUTE") else {
         return Route::Downloads(View::All);
     };
+    match value.as_str() {
+        "scheduler" => return Route::Scheduler,
+        "queues" => return Route::Queues,
+        _ => {}
+    }
     let Some((page, name)) = value.split_once(':') else {
         return Route::Downloads(View::All);
     };
@@ -1109,9 +1177,20 @@ impl Shell {
                     .filter(|task| task.status == Status::Queued)
                     .count()
                     .to_string(),
-                matches!(self.route, Route::Queues | Route::Scheduler),
+                matches!(self.route, Route::Queues),
                 cx,
                 Route::Queues,
+            ))
+            .child(self.nav_row(
+                t,
+                "计划任务",
+                match self.settings.schedule.start_at {
+                    Some((h, m, _)) => format!("{h:02}:{m:02}"),
+                    None => "关".to_string(),
+                },
+                matches!(self.route, Route::Scheduler),
+                cx,
+                Route::Scheduler,
             ))
             .child(divider(t))
             .child(self.nav_row(
@@ -1178,7 +1257,8 @@ impl Shell {
         match self.route {
             Route::Settings(section) => self.settings(t, section, cx).into_any_element(),
             Route::Downloads(view) => self.downloads(t, view, cx).into_any_element(),
-            Route::Queues | Route::Scheduler => self.queue_page(t).into_any_element(),
+            Route::Queues => self.queue_page(t).into_any_element(),
+            Route::Scheduler => self.schedule_page(t, cx).into_any_element(),
         }
     }
 }
@@ -1630,6 +1710,221 @@ impl Shell {
             MenuAction::Remove => self.remove_at(row, cx),
         }
         cx.notify();
+    }
+
+    /// The scheduler's page: the times the queue runs by itself.
+    fn schedule_page(&self, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+        let days = self.settings.schedule.days;
+        let start = self.settings.schedule.start_at;
+        let stop = self.settings.schedule.stop_at;
+
+        v_flex()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .child(
+                h_flex()
+                    .h(px(44.))
+                    .px_4()
+                    .items_center()
+                    .border_b_1()
+                    .border_color(t.border)
+                    .child(div().font_semibold().child("计划任务")),
+            )
+            .child(
+                v_flex()
+                    .p_6()
+                    .gap_4()
+                    .child(setting_group(
+                        t,
+                        "按时间运行队列",
+                        "到点时把停在队列里的下载全部放行，到停止时间再全部停下。",
+                        h_flex()
+                            .gap_1()
+                            .child(self.schedule_toggle(t, true, cx))
+                            .child(self.schedule_toggle(t, false, cx)),
+                    ))
+                    .child(setting_group(
+                        t,
+                        "开始",
+                        "每天这个时间放开队列。",
+                        self.time_row(t, Which::Start, start, cx),
+                    ))
+                    .child(setting_group(
+                        t,
+                        "停止",
+                        "到点停下手上的下载；留空则一直跑。",
+                        h_flex()
+                            .gap_2()
+                            .items_center()
+                            .child(self.time_row(t, Which::Stop, stop, cx))
+                            .when(stop.is_some(), |this| {
+                                this.child(
+                                    div()
+                                        .px_2()
+                                        .h(px(26.))
+                                        .flex()
+                                        .items_center()
+                                        .rounded(layout::RADIUS_MD)
+                                        .border_1()
+                                        .border_color(t.border)
+                                        .text_xs()
+                                        .text_color(t.text_secondary)
+                                        .id("stop-clear")
+                                        .on_click(cx.listener(
+                                            |this, _: &ClickEvent, _window, cx| {
+                                                this.settings.schedule.stop_at = None;
+                                                this.persist_settings();
+                                                cx.notify();
+                                            },
+                                        ))
+                                        .child("不设"),
+                                )
+                            }),
+                    ))
+                    .child(setting_group(
+                        t,
+                        "星期",
+                        "只在这些天生效。",
+                        h_flex().gap_1().children(
+                            (0..7)
+                                .map(|day| self.weekday_chip(t, day, days[day], cx))
+                                .collect::<Vec<_>>(),
+                        ),
+                    )),
+            )
+    }
+
+    fn schedule_toggle(&self, t: &Tokens, on: bool, cx: &mut Context<Self>) -> AnyElement {
+        let active = self.settings.schedule.start_at.is_some() == on;
+        div()
+            .px_3()
+            .h(px(26.))
+            .flex()
+            .items_center()
+            .rounded(layout::RADIUS_MD)
+            .border_1()
+            .when(active, |this| {
+                this.border_color(t.accent)
+                    .bg(t.accent_soft)
+                    .text_color(t.accent)
+            })
+            .when(!active, |this| {
+                this.border_color(t.border).text_color(t.text_secondary)
+            })
+            .id(ElementId::Name(format!("schedule-{on}").into()))
+            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                this.settings.schedule.start_at = if on { Some((23, 0, 0)) } else { None };
+                this.persist_settings();
+                cx.notify();
+            }))
+            .child(if on { "开" } else { "关" })
+            .into_any_element()
+    }
+
+    fn time_row(
+        &self,
+        t: &Tokens,
+        which: Which,
+        value: Option<(u8, u8, u8)>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let Some((hour, minute, _)) = value else {
+            return div()
+                .text_xs()
+                .text_color(t.text_tertiary)
+                .child("未设置")
+                .into_any_element();
+        };
+        h_flex()
+            .gap_2()
+            .items_center()
+            .child(self.time_step(t, which, -30, "−30", cx))
+            .child(
+                div()
+                    .w(px(56.))
+                    .flex()
+                    .justify_center()
+                    .text_size(px(15.))
+                    .font_semibold()
+                    .child(format!("{hour:02}:{minute:02}")),
+            )
+            .child(self.time_step(t, which, 30, "＋30", cx))
+            .into_any_element()
+    }
+
+    fn time_step(
+        &self,
+        t: &Tokens,
+        which: Which,
+        minutes: i32,
+        label: &'static str,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        div()
+            .px_2()
+            .h(px(26.))
+            .flex()
+            .items_center()
+            .rounded(layout::RADIUS_MD)
+            .border_1()
+            .border_color(t.border)
+            .text_xs()
+            .text_color(t.text_secondary)
+            .hover(|s| s.bg(t.surface_sunken).border_color(t.border_strong))
+            .id(ElementId::Name(format!("time-{label}-{}", which.label()).into()))
+            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                this.bump_schedule(which, minutes);
+                this.persist_settings();
+                cx.notify();
+            }))
+            .child(label)
+            .into_any_element()
+    }
+
+    fn bump_schedule(&mut self, which: Which, minutes: i32) {
+        let schedule = &mut self.settings.schedule;
+        let slot = match which {
+            Which::Start => &mut schedule.start_at,
+            Which::Stop => &mut schedule.stop_at,
+        };
+        let (hour, minute, _) = slot.unwrap_or((23, 0, 0));
+        let total = (i32::from(hour) * 60 + i32::from(minute) + minutes).rem_euclid(24 * 60);
+        *slot = Some(((total / 60) as u8, (total % 60) as u8, 0));
+    }
+
+    fn weekday_chip(
+        &self,
+        t: &Tokens,
+        day: usize,
+        on: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        const NAMES: [&str; 7] = ["日", "一", "二", "三", "四", "五", "六"];
+        div()
+            .w(px(30.))
+            .h(px(26.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(layout::RADIUS_MD)
+            .border_1()
+            .when(on, |this| {
+                this.border_color(t.accent)
+                    .bg(t.accent_soft)
+                    .text_color(t.accent)
+            })
+            .when(!on, |this| {
+                this.border_color(t.border).text_color(t.text_secondary)
+            })
+            .id(ElementId::Name(format!("day-{day}").into()))
+            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                this.settings.schedule.days[day] = !this.settings.schedule.days[day];
+                this.persist_settings();
+                cx.notify();
+            }))
+            .child(NAMES[day])
+            .into_any_element()
     }
 
     /// The queue as its own page: what is waiting, in the order it will start.

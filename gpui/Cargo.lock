@@ -3998,6 +3998,7 @@ name = "mdm-ui"
 version = "1.0.0-gpui"
 dependencies = [
  "arboard",
+ "chrono",
  "gpui-kit",
  "mdm-core",
  "mdm-jobs",

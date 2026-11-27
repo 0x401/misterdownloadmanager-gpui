@@ -218,6 +218,24 @@ fn key(folder: &Path) -> String {
     name
 }
 
+/// Whether a manifest file points at one of our helper paths.
+fn points_to_us(manifest_path: &Path) -> bool {
+    let Ok(text) = std::fs::read_to_string(manifest_path) else {
+        return false;
+    };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) else {
+        return false;
+    };
+    let Some(path) = value.get("path").and_then(|p| p.as_str()) else {
+        return false;
+    };
+    let built = built_helper().ok();
+    [built.as_ref().map(|p| p.to_string_lossy().to_string()), Some(safe_helper().to_string_lossy().to_string())]
+        .into_iter()
+        .flatten()
+        .any(|candidate| candidate == path)
+}
+
 /// Register with every browser installed on this machine.
 /// Returns one line per manifest written.
 pub fn register() -> Result<String, String> {
@@ -243,13 +261,21 @@ pub fn register() -> Result<String, String> {
             let _ = std::fs::remove_file(&absent_mark);
         }
         // Save what was there before, once: a second registration must not
-        // overwrite the original with our own manifest.
+        // overwrite the original with our own manifest. If what is on disk
+        // already points at us (a broken half-registration with its backup
+        // lost), treat it as "there was nothing before" so that removing
+        // deletes it instead of restoring a link to a helper that is gone.
         if !backup.exists() && !absent_mark.exists() {
-            match std::fs::read(&path) {
-                Ok(bytes) => std::fs::write(&backup, bytes)
-                    .map_err(|e| format!("{}: {e}", backup.display()))?,
-                Err(_) => std::fs::write(&absent_mark, b"")
-                    .map_err(|e| format!("{}: {e}", dir.display()))?,
+            if points_to_us(&path) {
+                std::fs::write(&absent_mark, b"")
+                    .map_err(|e| format!("{}: {e}", dir.display()))?;
+            } else {
+                match std::fs::read(&path) {
+                    Ok(bytes) => std::fs::write(&backup, bytes)
+                        .map_err(|e| format!("{}: {e}", backup.display()))?,
+                    Err(_) => std::fs::write(&absent_mark, b"")
+                        .map_err(|e| format!("{}: {e}", dir.display()))?,
+                }
             }
         }
         let json = serde_json::to_vec_pretty(&manifest(&program, family))
@@ -283,9 +309,19 @@ pub fn unregister() -> Result<String, String> {
             let _ = std::fs::remove_file(&path);
             let _ = std::fs::remove_file(dir.join(format!("{}.none", key(&folder))));
             done.push(format!("{}（原本没有，已移除）", path.display()));
+        } else if points_to_us(&path) {
+            // No backup at all, but it points at us: remove the stale link.
+            let _ = std::fs::remove_file(&path);
+            done.push(format!("{}（无备份的联动，已移除）", path.display()));
         }
     }
-    remove_helper_copy();
+    // Only drop our copy once no manifest still points at it.
+    let any_left = folders(&home).into_iter().any(|(folder, _)| {
+        points_to_us(&folder.join(format!("{HOST}.json")))
+    });
+    if !any_left {
+        remove_helper_copy();
+    }
     Ok(done.join("\n"))
 }
 

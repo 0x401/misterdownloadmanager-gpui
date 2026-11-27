@@ -3132,12 +3132,7 @@ impl Shell {
                                     .join("、")
                             },
                         ))
-                        .child(
-                            h_flex()
-                                .gap_1()
-                                .child(self.host_button(t, !self.host_registered, "注册", true, cx))
-                                .child(self.host_button(t, self.host_registered, "移除", false, cx)),
-                        ),
+                        .child(self.host_button(t, cx)),
                 ))
                 .child(setting_group(
                     t,
@@ -3896,31 +3891,24 @@ impl Shell {
             .into_any_element()
     }
 
-    fn host_button(
-        &self,
-        t: &Tokens,
-        enabled: bool,
-        label: &'static str,
-        register: bool,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    /// One button that registers or removes the browser link, depending on
+    /// the current state.
+    fn host_button(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let registered = self.host_registered;
+        let label = if registered { "移除联动" } else { "注册联动" };
         div()
             .px_3()
             .h(px(26.))
             .flex()
             .items_center()
             .rounded(layout::RADIUS_MD)
-            .when(enabled, |this| this.bg(t.accent).text_color(t.accent_fg))
-            .when(!enabled, |this| {
-                this.bg(t.neutral_soft).text_color(t.text_tertiary)
-            })
+            .bg(t.accent)
+            .text_color(t.accent_fg)
             .text_xs()
-            .id(ElementId::Name(format!("host-{}", label).into()))
-            .when(enabled, |this| {
-                this.on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                    this.toggle_browser_host(register, cx);
-                }))
-            })
+            .id("host-toggle")
+            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                this.toggle_browser_host(!registered, cx);
+            }))
             .child(label)
             .into_any_element()
     }

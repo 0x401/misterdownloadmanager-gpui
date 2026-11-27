@@ -125,7 +125,7 @@ fn manifest(program: &Path, family: Family) -> serde_json::Value {
 /// The helper beside this program. The manifest must name the dedicated
 /// binary: browsers start a native host by path with **no arguments**, so the
 /// main program's `--nmhost` flag is unreachable from a browser.
-fn our_helper() -> Result<PathBuf, String> {
+fn built_helper() -> Result<PathBuf, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let exe = std::fs::canonicalize(&exe).unwrap_or(exe);
     let helper = exe
@@ -133,12 +133,65 @@ fn our_helper() -> Result<PathBuf, String> {
         .ok_or_else(|| "找不到程序所在目录".to_string())?
         .join(format!("misterdownloadmanager-nmhost{}", std::env::consts::EXE_SUFFIX));
     if !helper.is_file() {
-        return Err(format!(
-            "找不到浏览器辅助程序：{}",
-            helper.display()
-        ));
+        return Err(format!("找不到浏览器辅助程序：{}", helper.display()));
     }
     Ok(helper)
+}
+
+/// A copy of the helper in the user's home folder, for the case where the
+/// program itself lives somewhere a sandboxed browser may not execute from
+/// (an external volume such as /Volumes/… is the common one).
+fn safe_helper() -> PathBuf {
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join(".local/bin")
+        .join(format!("misterdownloadmanager-nmhost{}", std::env::consts::EXE_SUFFIX))
+}
+
+/// Whether a path is on an external volume, which an App Sandbox browser
+/// cannot launch a helper from.
+fn needs_copy(path: &Path) -> bool {
+    let text = path.to_string_lossy();
+    text.starts_with("/Volumes/") || text.starts_with("/mnt/") || text.starts_with("/media/")
+}
+
+/// The path to put in the manifest, copying the helper when required. A copy
+/// is refreshed when the built one changes (an app update).
+fn our_helper() -> Result<PathBuf, String> {
+    let built = built_helper()?;
+    if !needs_copy(&built) {
+        return Ok(built);
+    }
+    let copy = safe_helper();
+    if let Some(dir) = copy.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    }
+    let stale = match (std::fs::metadata(&built), std::fs::metadata(&copy)) {
+        (Ok(source), Ok(dest)) => {
+            source.len() != dest.len()
+                || source.modified().ok() > dest.modified().ok()
+        }
+        _ => true,
+    };
+    if stale {
+        std::fs::copy(&built, &copy)
+            .map_err(|e| format!("复制辅助程序到 {} 失败：{e}", copy.display()))?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            let _ = std::fs::set_permissions(&copy, std::fs::Permissions::from_mode(0o755));
+        }
+    }
+    Ok(copy)
+}
+
+/// Remove a helper copy we made in the home folder.
+fn remove_helper_copy() {
+    let _ = std::fs::remove_file(safe_helper());
+    if let Some(dir) = safe_helper().parent() {
+        let _ = std::fs::remove_dir(dir); // only succeeds when empty
+    }
 }
 
 /// Where the original manifests are kept while ours are installed. A file
@@ -232,6 +285,7 @@ pub fn unregister() -> Result<String, String> {
             done.push(format!("{}（原本没有，已移除）", path.display()));
         }
     }
+    remove_helper_copy();
     Ok(done.join("\n"))
 }
 

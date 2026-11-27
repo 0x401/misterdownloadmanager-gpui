@@ -159,6 +159,9 @@ struct AddSheet {
     input: Entity<InputState>,
     /// What the field holds right now, kept in step by its subscription.
     url: String,
+    /// An optional expected hash, pasted as hex (with or without `sha256:`).
+    checksum: String,
+    checksum_input: Entity<InputState>,
     dir: std::path::PathBuf,
     error: Option<String>,
 }
@@ -255,8 +258,9 @@ pub struct Shell {
     next_id: u64,
     /// The Add sheet, while it is open.
     add: Option<AddSheet>,
-    /// Keeps the Add sheet's field subscription alive.
+    /// Keeps the Add sheet's field subscriptions alive.
     _add_subscription: Option<Subscription>,
+    _add_checksum_subscription: Option<Subscription>,
     /// The row menu, while it is open: where it was asked for, and of which row.
     menu: Option<RowMenu>,
     settings: Settings,
@@ -385,6 +389,7 @@ impl Shell {
             next_id,
             add: None,
             _add_subscription: None,
+            _add_checksum_subscription: None,
             menu: None,
             search,
             query: String::new(),
@@ -441,7 +446,8 @@ impl Shell {
         .detach();
 
         if let Ok(url) = std::env::var("MDM_ADD_URL") {
-            shell.start_download(url, _cx);
+            let checksum = std::env::var("MDM_ADD_CHECKSUM").unwrap_or_default();
+            shell.start_download(url, checksum, _cx);
         }
         // Rows that were waiting when the program closed keep waiting only
         // until there is a slot for them.
@@ -681,11 +687,31 @@ impl Shell {
             },
         );
         self._add_subscription = Some(subscription);
+
+        let checksum_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("校验和（可选，如 sha256:…）")
+        });
+        let checksum_subscription = cx.subscribe_in(
+            &checksum_input,
+            window,
+            |this: &mut Self, state, event: &InputEvent, _window, cx| {
+                if matches!(event, InputEvent::Change)
+                    && let Some(add) = &mut this.add
+                {
+                    add.checksum = state.read(cx).value().to_string();
+                    cx.notify();
+                }
+            },
+        );
+        self._add_checksum_subscription = Some(checksum_subscription);
+
         let focus = input.read(cx).focus_handle(cx);
         window.focus(&focus, cx);
         self.add = Some(AddSheet {
             input,
             url,
+            checksum: String::new(),
+            checksum_input,
             dir: self.settings.save_to.clone(),
             error,
         });
@@ -706,7 +732,7 @@ impl Shell {
             self.add = Some(sheet);
             return;
         }
-        self.start_download(sheet.url, cx);
+        self.start_download(sheet.url, sheet.checksum, cx);
     }
 
     /// The list's focus handle, for the window to hand it the keys at startup.
@@ -808,7 +834,12 @@ impl Shell {
         if mdm_jobs::can_resume(&task.path()) {
             match self
                 .runner
-                .resume(task.id, task.path(), &self.settings.proxy)
+                .resume(
+                    task.id,
+                    task.path(),
+                    &self.settings.proxy,
+                    &task.checksum,
+                )
             {
                 Ok(job) => {
                     job.set_limit(self.limit_for(&task));
@@ -1412,7 +1443,7 @@ impl Shell {
 impl Shell {
     /// Adds a download to the list. It runs when a slot is free: the list may
     /// hold more downloads than the settings let run at once.
-    fn start_download(&mut self, url: String, cx: &mut Context<Self>) {
+    fn start_download(&mut self, url: String, checksum: String, cx: &mut Context<Self>) {
         self.next_id += 1;
         let id = self.next_id;
         let hint = file_hint(&url);
@@ -1421,6 +1452,7 @@ impl Shell {
 
         // The row exists before anything is fetched, so the list shows it at once.
         let mut row = Task::new(id, hint, dir);
+        row.checksum = checksum;
         row.source = url;
         row.host = host_of(&row.source);
         row.status = Status::Queued;
@@ -1461,19 +1493,24 @@ impl Shell {
             if active >= limit {
                 break;
             }
-            let (id, url, dir, limit) = {
+            let (id, url, dir, limit, checksum) = {
                 let task = &self.tasks[ix];
                 (
                     task.id,
                     task.source.clone(),
                     task.dir.clone(),
                     self.limit_for(task),
+                    task.checksum.clone(),
                 )
             };
-            match self
-                .runner
-                .start(id, &url, dir, connections, &self.settings.proxy)
-            {
+            match self.runner.start(
+                id,
+                &url,
+                dir,
+                connections,
+                &self.settings.proxy,
+                &checksum,
+            ) {
                 Ok(job) => {
                     job.set_limit(limit);
                     self.jobs.push(job);
@@ -1523,8 +1560,10 @@ impl Shell {
                     // A fresh snapshot replaces the row, but the cap the user
                     // set on this one belongs to the row, not to the engine.
                     let own_limit = slot.speed_limit;
+                    let own_checksum = slot.checksum.clone();
                     *slot = update;
                     slot.speed_limit = own_limit;
+                    slot.checksum = own_checksum;
                 }
                 None => {
                     self.tasks.insert(0, update);
@@ -1845,7 +1884,9 @@ impl Shell {
                     let _ = clipboard.set_text(task.source.clone());
                 }
             }
-            MenuAction::Redownload => self.start_download(task.source.clone(), cx),
+            MenuAction::Redownload => {
+                self.start_download(task.source.clone(), task.checksum.clone(), cx)
+            }
             MenuAction::Trash => {
                 let path = task.path();
                 match trash(&path) {
@@ -2218,6 +2259,13 @@ impl Shell {
                             .child("链接"),
                     )
                     .child(Input::new(&sheet.input).w_full())
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child("校验和（可选）"),
+                    )
+                    .child(Input::new(&sheet.checksum_input).w_full())
                     .child(field(t, "保存到", sheet.dir.display().to_string()))
                     .when_some(sheet.error.clone(), |this, error| {
                         this.child(div().text_xs().text_color(t.danger).child(error))
@@ -2466,6 +2514,9 @@ impl Shell {
                     )),
             )
             .child(field(t, "已下载", bytes(task.done)))
+            .when(!task.checksum.is_empty(), |this| {
+                this.child(field(t, "校验和", shorten(&task.checksum, 32)))
+            })
             .child(field(t, "分类", task.category.label().to_string()))
             .child(field(
                 t,

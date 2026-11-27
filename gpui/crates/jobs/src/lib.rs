@@ -37,6 +37,7 @@ impl Job {
         dir: PathBuf,
         connections: u32,
         proxy: &ProxySettings,
+        checksum: &str,
     ) -> Result<Job, String> {
         let parsed = url::Url::parse(url).map_err(|e| format!("{e}"))?;
         let hint = parsed
@@ -55,6 +56,7 @@ impl Job {
         let options = Options {
             max_connections: connections,
             proxy: engine_proxy(proxy),
+            checksum: mdm_engine::verify::Hash::parse(checksum),
             ..Options::default()
         };
         let download = Download::start(req, options);
@@ -77,10 +79,12 @@ impl Job {
         id: u64,
         dest: PathBuf,
         proxy: &ProxySettings,
+        checksum: &str,
     ) -> Result<Job, String> {
         let state = mdm_engine::state::state_path(&dest);
         let download = Download::resume(state, Default::default(), Options {
             proxy: engine_proxy(proxy),
+            checksum: mdm_engine::verify::Hash::parse(checksum),
             ..Options::default()
         })
         .map_err(|e| e.to_string())?;
@@ -220,6 +224,9 @@ fn describe(failure: Option<&Error>, english: Option<&String>) -> Option<String>
         Error::FileChanged => "文件在服务器上已变化，需要重新下载".to_string(),
         Error::NoRanges => "服务器不支持分段下载".to_string(),
         Error::DiskFull => "磁盘空间不足".to_string(),
+        Error::ChecksumMismatch(algo) => {
+            format!("{algo} 校验不符：文件已保留，可重试或重新下载")
+        }
         Error::DriveGone => "磁盘或网络位置已断开".to_string(),
         Error::DestinationUnavailable(at) => format!("保存位置不可用：{}", at.display()),
         Error::InUse(at) => format!("同名文件正在下载：{}", at.display()),
@@ -294,9 +301,10 @@ impl Runner {
         dir: PathBuf,
         connections: u32,
         proxy: &ProxySettings,
+        checksum: &str,
     ) -> Result<Job, String> {
         let _inside = self.rt.enter();
-        Job::start(id, url, dir, connections, proxy)
+        Job::start(id, url, dir, connections, proxy, checksum)
     }
 
     /// Continues a stopped download from its state file.
@@ -305,9 +313,10 @@ impl Runner {
         id: u64,
         dest: PathBuf,
         proxy: &ProxySettings,
+        checksum: &str,
     ) -> Result<Job, String> {
         let _inside = self.rt.enter();
-        Job::resume(id, dest, proxy)
+        Job::resume(id, dest, proxy, checksum)
     }
 }
 

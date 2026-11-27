@@ -132,6 +132,9 @@ pub struct Task {
     /// This row's own cap in bytes/s; 0 means follow the global speed limit.
     #[serde(default)]
     pub speed_limit: u64,
+    /// The hash the user expects, as typed; the engine checks it at the end.
+    #[serde(default)]
+    pub checksum: String,
     /// How many connections it has open.
     pub connections: u16,
     /// How many it may open.
@@ -160,6 +163,7 @@ impl Task {
             status: Status::Queued,
             rate: 0,
             speed_limit: 0,
+            checksum: String::new(),
             connections: 0,
             connections_max: 32,
             segments: Vec::new(),

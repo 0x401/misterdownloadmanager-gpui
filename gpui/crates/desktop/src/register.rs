@@ -107,7 +107,7 @@ fn folders(home: &Path) -> Vec<(PathBuf, Family)> {
 fn manifest(program: &Path, family: Family) -> serde_json::Value {
     let mut value = serde_json::json!({
         "name": HOST,
-        "description": "Mister Download Manager (GPUI)",
+        "description": "Mister Download Manager (GPUI) browser helper",
         "path": program,
         "type": "stdio",
     });
@@ -122,12 +122,23 @@ fn manifest(program: &Path, family: Family) -> serde_json::Value {
     value
 }
 
-/// Where this binary lives; native host manifests need an absolute path.
-fn our_program() -> Result<PathBuf, String> {
+/// The helper beside this program. The manifest must name the dedicated
+/// binary: browsers start a native host by path with **no arguments**, so the
+/// main program's `--nmhost` flag is unreachable from a browser.
+fn our_helper() -> Result<PathBuf, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    // Release builds may be a symlink into a versioned folder; the manifest
-    // must name a file that stays put across runs.
-    std::fs::canonicalize(&exe).map_err(|e| e.to_string())
+    let exe = std::fs::canonicalize(&exe).unwrap_or(exe);
+    let helper = exe
+        .parent()
+        .ok_or_else(|| "找不到程序所在目录".to_string())?
+        .join(format!("misterdownloadmanager-nmhost{}", std::env::consts::EXE_SUFFIX));
+    if !helper.is_file() {
+        return Err(format!(
+            "找不到浏览器辅助程序：{}",
+            helper.display()
+        ));
+    }
+    Ok(helper)
 }
 
 /// Where the original manifests are kept while ours are installed. A file
@@ -157,7 +168,7 @@ fn key(folder: &Path) -> String {
 /// Register with every browser installed on this machine.
 /// Returns one line per manifest written.
 pub fn register() -> Result<String, String> {
-    let program = our_program()?;
+    let program = our_helper()?;
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
         .ok_or_else(|| "找不到用户目录".to_string())?;
@@ -173,7 +184,7 @@ pub fn register() -> Result<String, String> {
         // points at us, the user removed the original since last time, so
         // start fresh from what is on disk now.
         let ours = std::fs::read_to_string(&backup)
-            .is_ok_and(|text| text.contains("misterdownloadmanager-gpui"));
+            .is_ok_and(|text| text.contains("misterdownloadmanager-nmhost"));
         if ours {
             let _ = std::fs::remove_file(&backup);
             let _ = std::fs::remove_file(&absent_mark);
@@ -231,7 +242,7 @@ pub fn registered() -> bool {
     };
     folders(&home).into_iter().any(|(folder, _)| {
         std::fs::read_to_string(folder.join(format!("{HOST}.json")))
-            .is_ok_and(|text| text.contains("misterdownloadmanager-gpui"))
+            .is_ok_and(|text| text.contains("misterdownloadmanager-nmhost"))
     })
 }
 

@@ -11,6 +11,11 @@ publish = false
 name = "misterdownloadmanager-gpui"
 path = "src/main.rs"
 
+# Browsers launch a native host by path alone, without arguments.
+[[bin]]
+name = "misterdownloadmanager-nmhost"
+path = "src/nmhost.rs"
+
 [dependencies]
 mdm-core = { path = "../core" }
 mdm-ui = { path = "../ui" }

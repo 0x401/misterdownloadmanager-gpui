@@ -45,15 +45,50 @@ fn read_lines() -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// Every browser that has contacted us, as `(name, version)`.
-pub fn browsers() -> Vec<(String, String)> {
-    read_lines()
-        .into_iter()
-        .map(|line| match line.split_once('\t') {
-            Some((name, version)) => (name.to_string(), version.to_string()),
-            None => (line, String::new()),
+/// The stock app's note, for people who already had the extension installed
+/// before switching. Its hello went to the old helper, not ours, so without
+/// this we would wrongly say "not detected".
+fn stock_lines() -> Vec<String> {
+    #[cfg(target_os = "macos")]
+    let dir = std::env::var_os("HOME")
+        .map(std::path::PathBuf::from)
+        .map(|h| h.join("Library/Application Support/misterdownloadmanager"));
+    #[cfg(target_os = "windows")]
+    let dir = std::env::var_os("APPDATA")
+        .map(std::path::PathBuf::from)
+        .map(|d| d.join("misterdownloadmanager"));
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let dir = std::env::var_os("XDG_DATA_HOME")
+        .map(std::path::PathBuf::from)
+        .map(|d| d.join("misterdownloadmanager"));
+    dir.and_then(|dir| std::fs::read_to_string(dir.join(FILE)).ok())
+        .map(|text| {
+            text.lines()
+                .filter(|line| !line.trim().is_empty())
+                .map(|line| line.to_string())
+                .collect()
         })
-        .collect()
+        .unwrap_or_default()
+}
+
+/// Every browser that has contacted us or the stock app, as `(name, version)`.
+pub fn browsers() -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    // Our notes take precedence: a newer version of the same browser wins.
+    for text in read_lines().into_iter().chain(stock_lines()) {
+        let (name, version) = match text.split_once('\t') {
+            Some((name, version)) => (name.to_string(), version.to_string()),
+            None => (text, String::new()),
+        };
+        if let Some(entry) = out.iter_mut().find(|(n, _)| n == &name) {
+            if version > entry.1 {
+                entry.1 = version;
+            }
+        } else {
+            out.push((name, version));
+        }
+    }
+    out
 }
 
 #[cfg(test)]

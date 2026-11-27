@@ -28,7 +28,7 @@ pub fn open_main_window(cx: &mut App) {
         window_min_size: Some(size(px(WINDOW_MIN_W), px(WINDOW_MIN_H))),
         ..TitleBar::window_options()
     };
-    let (window, view) = gpui_kit::open_window(options, cx, |_window, cx| cx.new(Shell::new))
+    let (window, view) = gpui_kit::open_window(options, cx, |window, cx| cx.new(|cx| Shell::new(window, cx)))
         .expect("could not open the main window");
 
     // The downloads list takes the keys from the start, as a list view does —

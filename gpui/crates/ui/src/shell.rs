@@ -10,7 +10,8 @@
 use crate::theme::{self, Tokens, layout};
 use gpui_kit::StatefulInteractiveElement as _;
 use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::{TitleBar, h_flex, v_flex};
+use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::{Sizable as _, TitleBar, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use mdm_core::{Category, Pick, Selection, Settings, Status, Task, bytes, eta, rate};
@@ -203,12 +204,16 @@ pub struct Shell {
     /// The row menu, while it is open: where it was asked for, and of which row.
     menu: Option<RowMenu>,
     settings: Settings,
+    /// The search field in the title bar, and what it holds.
+    search: Entity<InputState>,
+    query: String,
+    _search_subscription: Subscription,
     tasks: Vec<Task>,
     selection: Selection,
 }
 
 impl Shell {
-    pub fn new(_cx: &mut Context<Self>) -> Self {
+    pub fn new(window: &mut Window, _cx: &mut Context<Self>) -> Self {
         // The list comes back from the last run: what was moving is paused now.
         let tasks = mdm_core::store::load().unwrap_or_else(|why| {
             eprintln!("the download list could not be read: {why}");
@@ -219,6 +224,23 @@ impl Shell {
             selection.set(first.id);
         }
         let next_id = tasks.iter().map(|t| t.id).max().unwrap_or(0);
+        let search = _cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("搜索下载")
+                .clean_on_escape()
+        });
+        // Typing has to re-run the filter, so the field's changes wake the shell.
+        let subscription = _cx.subscribe_in(
+            &search,
+            window,
+            |this: &mut Self, state, event: &InputEvent, _window, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.query = state.read(cx).value().to_string();
+                    this.sync_selection();
+                    cx.notify();
+                }
+            },
+        );
         let mut shell = Self {
             route: start_route(),
             dark: std::env::var_os("MDM_DARK").is_some(),
@@ -229,6 +251,9 @@ impl Shell {
             next_id,
             add: None,
             menu: None,
+            search,
+            query: String::new(),
+            _search_subscription: subscription,
             settings: mdm_core::settings::load().unwrap_or_else(|why| {
                 eprintln!("the settings could not be read: {why}");
                 Settings::default()
@@ -262,8 +287,13 @@ impl Shell {
 
     fn go(&mut self, route: Route, cx: &mut Context<Self>) {
         self.route = route;
-        // A filter can leave the selection on a row it no longer shows: the
-        // selection moves to the first row of the new view.
+        self.sync_selection();
+        cx.notify();
+    }
+
+    /// Keeps the selection inside what the list shows: a filter or a query can
+    /// leave it on a row that is no longer there.
+    fn sync_selection(&mut self) {
         let visible = self.visible();
         let focus_shown = self
             .selection
@@ -275,7 +305,6 @@ impl Shell {
                 None => self.selection = Selection::default(),
             }
         }
-        cx.notify();
     }
 
     /// Writes the list where the next run finds it. Cheap enough to do on every
@@ -307,10 +336,14 @@ impl Shell {
     /// Indices, into `tasks`, of the rows this view shows.
     fn visible(&self) -> Vec<usize> {
         let view = self.view();
+        let query = self.query.trim().to_lowercase();
         self.tasks
             .iter()
             .enumerate()
             .filter(|(_, task)| view.matches(task))
+            .filter(|(_, task)| {
+                query.is_empty() || task.name.to_lowercase().contains(&query)
+            })
             .map(|(ix, _)| ix)
             .collect()
     }
@@ -507,7 +540,7 @@ impl Shell {
         cx.notify();
     }
 
-    fn on_key(&mut self, event: &KeyDownEvent, _window: &mut Window, cx: &mut Context<Self>) {
+    fn on_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let key = event.keystroke.key.as_str();
         let shift = event.keystroke.modifiers.shift;
         let command = event.keystroke.modifiers.platform || event.keystroke.modifiers.control;
@@ -531,6 +564,10 @@ impl Shell {
         match (key, command) {
             ("a", true) => self.select(Pick::All, cx),
             ("n", true) => self.open_add(cx),
+            ("k", true) => {
+                let focus = self.search.read(cx).focus_handle(cx);
+                window.focus(&focus, cx);
+            }
             ("up", _) => self.step(-1, shift, cx),
             ("down", _) => self.step(1, shift, cx),
             ("home", _) => self.move_to(0, shift, cx),
@@ -687,25 +724,10 @@ impl Shell {
                             .child("Mister Download Manager"),
                     )
                     .child(
-                        h_flex()
+                        div()
                             .w(px(280.))
                             .flex_shrink_0()
-                            .h(px(28.))
-                            .px_2()
-                            .gap_2()
-                            .items_center()
-                            .rounded(layout::RADIUS_MD)
-                            .border_1()
-                            .border_color(t.border)
-                            .bg(t.surface_sunken)
-                            .child(div().text_color(t.text_tertiary).child("搜索、粘贴链接即添加"))
-                            .child(
-                                div()
-                                    .ml_auto()
-                                    .text_xs()
-                                    .text_color(t.text_tertiary)
-                                    .child("⌘K"),
-                            ),
+                            .child(Input::new(&self.search).w_full().small()),
                     )
                     .child(div().flex_1())
                     .child(
@@ -963,18 +985,20 @@ impl Shell {
                             ),
                     )
                     .child(if visible.is_empty() {
+                        let searching = !self.query.trim().is_empty();
+                        let title = if searching { "没有匹配的下载" } else { "还没有下载" };
+                        let hint = if searching {
+                            "换个关键词，或按 Esc 清空搜索"
+                        } else {
+                            view.empty_hint()
+                        };
                         v_flex()
                             .flex_1()
                             .items_center()
                             .justify_center()
                             .gap_2()
-                            .child(div().text_color(t.text_secondary).child("还没有下载"))
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(t.text_tertiary)
-                                    .child(view.empty_hint()),
-                            )
+                            .child(div().text_color(t.text_secondary).child(title))
+                            .child(div().text_xs().text_color(t.text_tertiary).child(hint))
                             .into_any_element()
                     } else {
                         v_flex().p_3().gap_1().children(rows).into_any_element()

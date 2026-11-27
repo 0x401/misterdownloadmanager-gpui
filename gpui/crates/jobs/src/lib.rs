@@ -110,6 +110,7 @@ impl Job {
             self.host = host.to_string();
         }
         let mut task = Task::new(self.id, self.name(&snap), self.dir.clone());
+        task.source = snap.url.to_string();
         task.host = self.host.clone();
         task.size = snap.size;
         task.done = snap.downloaded;

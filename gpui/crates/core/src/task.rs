@@ -102,6 +102,9 @@ pub struct Task {
     pub name: String,
     /// The folder it is saved in.
     pub dir: PathBuf,
+    /// The address it came from, kept so it can be copied or fetched again.
+    #[serde(default)]
+    pub source: String,
     /// The server's host, for the detail panel's "服务器" line.
     pub host: String,
     /// The whole file's size, when the server said.
@@ -127,6 +130,7 @@ impl Task {
             id,
             name,
             dir: dir.into(),
+            source: String::new(),
             host: String::new(),
             size: None,
             done: 0,

@@ -140,6 +140,13 @@ impl AddSheet {
     }
 }
 
+/// The row menu: a right click's position, and the row it was on.
+#[derive(Clone, Copy)]
+struct RowMenu {
+    at: Point<Pixels>,
+    row: usize,
+}
+
 pub struct Shell {
     route: Route,
     dark: bool,
@@ -152,6 +159,8 @@ pub struct Shell {
     next_id: u64,
     /// The Add sheet, while it is open.
     add: Option<AddSheet>,
+    /// The row menu, while it is open: where it was asked for, and of which row.
+    menu: Option<RowMenu>,
     tasks: Vec<Task>,
     selection: Selection,
 }
@@ -177,6 +186,7 @@ impl Shell {
             jobs: Vec::new(),
             next_id,
             add: None,
+            menu: None,
             tasks,
             selection,
         };
@@ -386,6 +396,9 @@ impl Shell {
         self.tasks.remove(at);
         let after = self.row_ids();
         self.selection.after_removal(&before, &after);
+        if after.is_empty() {
+            self.selection = Selection::default();
+        }
         self.persist();
         cx.notify();
     }
@@ -404,6 +417,12 @@ impl Shell {
         let key = event.keystroke.key.as_str();
         let shift = event.keystroke.modifiers.shift;
         let command = event.keystroke.modifiers.platform || event.keystroke.modifiers.control;
+
+        if key == "escape" && self.menu.is_some() {
+            self.menu = None;
+            cx.notify();
+            return;
+        }
 
         // While the Add sheet is open it owns the keys.
         if self.add.is_some() {
@@ -441,9 +460,13 @@ impl Shell {
 }
 
 impl Render for Shell {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = self.tokens();
         let sheet = self.add.as_ref().map(|s| self.add_sheet(&t, s, cx));
+        let viewport = window.bounds().size;
+        let menu = self
+            .menu
+            .map(|menu| self.row_menu(&t, menu, viewport, cx));
         v_flex()
             .relative()
             .size_full()
@@ -459,6 +482,7 @@ impl Render for Shell {
                     .child(self.sidebar(&t, cx))
                     .child(self.content(&t, cx)),
             )
+            .when_some(menu, |this, menu| this.child(menu))
             .when_some(sheet, |this, sheet| this.child(sheet))
     }
 }
@@ -481,6 +505,31 @@ fn start_route() -> Route {
         .find(|s| format!("{s:?}").eq_ignore_ascii_case(name))
         .map(Route::Settings)
         .unwrap_or(Route::Downloads)
+}
+
+/// What a row menu can do.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum MenuAction {
+    Open,
+    Reveal,
+    CopyLink,
+    Redownload,
+    Remove,
+}
+
+/// Hands a file to the system: opened, or shown in its folder.
+fn open_with(path: &std::path::Path, reveal: bool) {
+    let mut command = std::process::Command::new("open");
+    if reveal {
+        command.arg("-R");
+    }
+    if let Err(why) = command.arg(path).spawn() {
+        eprintln!("could not open {}: {why}", path.display());
+    }
+}
+
+fn menu_divider(t: &Tokens) -> impl IntoElement {
+    div().h(px(1.)).my_1().mx_1().bg(t.border)
 }
 
 /// The text on the clipboard, if it can be read.
@@ -873,6 +922,17 @@ impl Shell {
                 };
                 this.select(pick, cx);
             }))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, event: &MouseDownEvent, _window, cx| {
+                    this.selection.set(this.tasks[ix].id);
+                    this.menu = Some(RowMenu {
+                        at: event.position,
+                        row: ix,
+                    });
+                    cx.notify();
+                }),
+            )
             .child(
                 h_flex()
                     .items_center()
@@ -952,6 +1012,27 @@ impl Shell {
                 cx,
             ))
             .into_any_element()
+    }
+
+    /// Runs a row menu's action on `row`.
+    fn menu_do(&mut self, action: MenuAction, row: usize, cx: &mut Context<Self>) {
+        self.menu = None;
+        let Some(task) = self.tasks.get(row).cloned() else {
+            cx.notify();
+            return;
+        };
+        match action {
+            MenuAction::Open => open_with(&task.path(), false),
+            MenuAction::Reveal => open_with(&task.path(), true),
+            MenuAction::CopyLink => {
+                if let Ok(mut clipboard) = arboard::Clipboard::new() {
+                    let _ = clipboard.set_text(task.source.clone());
+                }
+            }
+            MenuAction::Redownload => self.start_download(task.source.clone(), cx),
+            MenuAction::Remove => self.remove_at(row, cx),
+        }
+        cx.notify();
     }
 
     /// The Add sheet: a link from the clipboard, the folder it lands in, and
@@ -1074,6 +1155,93 @@ impl Shell {
                             ),
                     ),
             )
+            .into_any_element()
+    }
+
+    /// A right click's menu: what can be done with the row under the pointer.
+    fn row_menu(
+        &self,
+        t: &Tokens,
+        menu: RowMenu,
+        viewport: Size<Pixels>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let Some(task) = self.tasks.get(menu.row) else {
+            return div().into_any_element();
+        };
+        let finished = task.status == Status::Done;
+        let has_link = !task.source.is_empty();
+
+        // Kept inside the window: a menu that opens off the edge is useless.
+        let width = px(184.);
+        let height = px(228.);
+        let x = menu.at.x.min(viewport.width - width - px(8.)).max(px(8.));
+        let y = menu.at.y.min(viewport.height - height - px(8.)).max(px(8.));
+
+        div()
+            .absolute()
+            .inset_0()
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .id("menu-scrim")
+                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                        this.menu = None;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                v_flex()
+                    .absolute()
+                    .left(x)
+                    .top(y)
+                    .w(width)
+                    .p_1()
+                    .gap_0p5()
+                    .rounded(layout::RADIUS_LG)
+                    .border_1()
+                    .border_color(t.border_strong)
+                    .bg(t.surface)
+                    .child(self.menu_item(t, MenuAction::Open, "打开文件", finished, menu.row, cx))
+                    .child(self.menu_item(t, MenuAction::Reveal, "打开所在文件夹", true, menu.row, cx))
+                    .child(menu_divider(t))
+                    .child(self.menu_item(t, MenuAction::CopyLink, "复制链接", has_link, menu.row, cx))
+                    .child(self.menu_item(t, MenuAction::Redownload, "重新下载", has_link, menu.row, cx))
+                    .child(menu_divider(t))
+                    .child(self.menu_item(t, MenuAction::Remove, "从列表移除", true, menu.row, cx)),
+            )
+            .into_any_element()
+    }
+
+    fn menu_item(
+        &self,
+        t: &Tokens,
+        action: MenuAction,
+        label: &'static str,
+        enabled: bool,
+        row: usize,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let danger = matches!(action, MenuAction::Remove);
+        div()
+            .h(px(28.))
+            .px_2()
+            .flex()
+            .items_center()
+            .rounded(layout::RADIUS_SM)
+            .text_size(px(12.))
+            .id(ElementId::Name(format!("menu-{label}").into()))
+            .when(enabled && danger, |this| this.text_color(t.danger))
+            .when(enabled && !danger, |this| this.text_color(t.text_primary))
+            .when(!enabled, |this| this.text_color(t.text_tertiary))
+            .when(enabled, |this| {
+                this.hover(|s| s.bg(t.accent_soft))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                        this.menu_do(action, row, cx);
+                    }))
+            })
+            .child(label)
             .into_any_element()
     }
 

@@ -14,6 +14,7 @@ use gpui_kit::component::{TitleBar, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use mdm_core::{Pick, Selection, Status, Task, bytes, eta, rate};
+use mdm_jobs::{Job, Runner};
 
 /// What the content area shows.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -115,27 +116,51 @@ pub struct Shell {
     density: Density,
     /// The downloads list takes the keys after a click in it (and at startup).
     focus: FocusHandle,
+    /// The engine's downloads, running on their own runtime.
+    runner: Runner,
+    jobs: Vec<Job>,
+    next_id: u64,
     tasks: Vec<Task>,
     selection: Selection,
 }
 
 impl Shell {
     pub fn new(_cx: &mut Context<Self>) -> Self {
-        let tasks = sample_tasks();
-        let mut selection = Selection::default();
-        // Opening on the first row is what a list view does when it takes the
-        // keyboard, and it gives the detail panel something to show.
-        if let Some(first) = tasks.first() {
-            selection.set(first.id);
-        }
-        Self {
+        let tasks = Vec::new();
+        let selection = Selection::default();
+        let mut shell = Self {
             route: start_route(),
             dark: std::env::var_os("MDM_DARK").is_some(),
             density: Density::default(),
             focus: _cx.focus_handle(),
+            runner: Runner::new().expect("could not start the download runtime"),
+            jobs: Vec::new(),
+            next_id: 100,
             tasks,
             selection,
+        };
+
+        // The rows the engine drives are refreshed on this loop; nothing else
+        // wakes the window while a download runs.
+        _cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(120))
+                    .await;
+                if this
+                    .update(cx, |shell, cx| shell.poll_jobs(cx))
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        })
+        .detach();
+
+        if let Ok(url) = std::env::var("MDM_ADD_URL") {
+            shell.start_download(url, _cx);
         }
+        shell
     }
 
     fn go(&mut self, route: Route, cx: &mut Context<Self>) {
@@ -216,6 +241,21 @@ impl Shell {
 
     /// Stop or start the row at `at`.
     fn toggle_at(&mut self, at: usize, cx: &mut Context<Self>) {
+        // A download the engine runs is stopped by cancelling it: what arrived
+        // stays on disk, and its row says so.
+        if let Some(task) = self.tasks.get(at).cloned()
+            && let Some(job) = self.jobs.iter().find(|job| job.id() == task.id)
+        {
+            job.cancel();
+            if let Some(slot) = self.tasks.get_mut(at) {
+                slot.status = Status::Paused;
+                slot.rate = 0;
+                slot.connections = 0;
+            }
+            cx.notify();
+            return;
+        }
+
         let Some(task) = self.tasks.get_mut(at) else {
             return;
         };
@@ -242,6 +282,11 @@ impl Shell {
             return;
         }
         let before = self.row_ids();
+        let id = self.tasks[at].id;
+        if let Some(pos) = self.jobs.iter().position(|job| job.id() == id) {
+            self.jobs[pos].cancel();
+            self.jobs.remove(pos);
+        }
         self.tasks.remove(at);
         let after = self.row_ids();
         self.selection.after_removal(&before, &after);
@@ -326,42 +371,24 @@ fn start_route() -> Route {
         .unwrap_or(Route::Downloads)
 }
 
-/// Four rows to look at until the engine fills the list (M2). Sizes and rates
-/// are the ones a real download shows, so the formatting is exercised.
-fn sample_tasks() -> Vec<Task> {
-    let dir = downloads_dir();
-    let mut rows = Vec::new();
+/// The name a URL suggests, before the engine settles the real one.
+fn file_hint(url: &str) -> String {
+    url.rsplit('/')
+        .next()
+        .filter(|last| !last.is_empty())
+        .map(|last| last.split(['?', '#']).next().unwrap_or(last).to_string())
+        .unwrap_or_else(|| "download".to_string())
+}
 
-    let mut iso = Task::new(1, "ubuntu-24.04.1-desktop-amd64.iso", dir.clone());
-    iso.host = "mirrors.ed.ac.uk".into();
-    iso.size = Some(4_700_000_000);
-    iso.done = 3_200_000_000;
-    iso.status = Status::Running;
-    iso.rate = 3_200_000;
-    iso.connections = 16;
-    rows.push(iso);
-
-    let mut mkv = Task::new(2, "Big.Buck.Bunny.4K.mkv", dir.clone());
-    mkv.host = "download.blender.org".into();
-    mkv.size = Some(1_800_000_000);
-    mkv.done = 1_800_000_000;
-    mkv.status = Status::Done;
-    rows.push(mkv);
-
-    let mut model = Task::new(3, "llama-3.1-8b-instruct.safetensors", dir.clone());
-    model.host = "huggingface.co".into();
-    model.size = Some(15_200_000_000);
-    model.status = Status::Queued;
-    rows.push(model);
-
-    let mut failed = Task::new(4, "Site.Rip.1080p.mkv", dir);
-    failed.host = "cdn.example.com".into();
-    failed.size = Some(2_100_000_000);
-    failed.done = 860_000_000;
-    failed.status = Status::Failed;
-    rows.push(failed);
-
-    rows
+/// The host of a URL, for the detail panel's server line.
+fn host_of(url: &str) -> String {
+    url.split("://")
+        .nth(1)
+        .unwrap_or(url)
+        .split(['/', '?', '#'])
+        .next()
+        .unwrap_or_default()
+        .to_string()
 }
 
 /// `~/Downloads`, the folder a first run saves to.
@@ -430,6 +457,13 @@ impl Shell {
                             .rounded(layout::RADIUS_MD)
                             .bg(t.accent)
                             .text_color(t.accent_fg)
+                            .id("new-download")
+                            .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                                // The Add sheet replaces this in M2.
+                                if let Ok(url) = std::env::var("MDM_ADD_URL") {
+                                    this.start_download(url, cx);
+                                }
+                            }))
                             .child("＋ 新建"),
                     )
                     .child(
@@ -557,6 +591,63 @@ impl Shell {
 // ---- downloads -------------------------------------------------------------------------
 
 impl Shell {
+    /// Starts a download the engine runs. Until the Add sheet exists (M2), the
+    /// ＋ button and `MDM_ADD_URL` both come here.
+    fn start_download(&mut self, url: String, cx: &mut Context<Self>) {
+        self.next_id += 1;
+        let id = self.next_id;
+        let dir = downloads_dir();
+
+        // The row exists before the engine answers, so the list shows it at once.
+        let mut row = Task::new(id, file_hint(&url), dir.clone());
+        row.host = host_of(&url);
+        row.status = Status::Connecting;
+
+        match self.runner.start(id, &url, dir) {
+            Ok(job) => {
+                self.jobs.push(job);
+                self.selection.set(row.id);
+                self.tasks.insert(0, row);
+            }
+            Err(why) => {
+                eprintln!("download did not start: {why}");
+                row.status = Status::Failed;
+                row.host = why;
+                self.tasks.insert(0, row);
+            }
+        }
+        cx.notify();
+    }
+
+    /// Takes each running download's state and puts it in its row.
+    fn poll_jobs(&mut self, cx: &mut Context<Self>) {
+        if self.jobs.is_empty() {
+            return;
+        }
+        let updates: Vec<Task> = self.jobs.iter_mut().map(|job| job.poll()).collect();
+        let mut changed = false;
+        for update in updates {
+            match self.tasks.iter_mut().find(|task| task.id == update.id) {
+                Some(slot) => {
+                    if slot.done != update.done
+                        || slot.status != update.status
+                        || slot.size != update.size
+                    {
+                        changed = true;
+                    }
+                    *slot = update;
+                }
+                None => {
+                    self.tasks.insert(0, update);
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            cx.notify();
+        }
+    }
+
     fn downloads(&self, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let rows: Vec<_> = (0..self.tasks.len())
             .map(|ix| self.task_row(t, ix, cx))
@@ -589,9 +680,25 @@ impl Shell {
                                 )),
                             ),
                     )
-                    .child(v_flex().p_3().gap_1().children(rows)),
+                    .child(if self.tasks.is_empty() {
+                        v_flex()
+                            .flex_1()
+                            .items_center()
+                            .justify_center()
+                            .gap_2()
+                            .child(div().text_color(t.text_secondary).child("还没有下载"))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(t.text_tertiary)
+                                    .child("粘贴一个链接，或点右上角「＋ 新建」"),
+                            )
+                            .into_any_element()
+                    } else {
+                        v_flex().p_3().gap_1().children(rows).into_any_element()
+                    }),
             )
-            .child(self.detail(t))
+            .when(self.shown().is_some(), |this| this.child(self.detail(t)))
     }
 
     fn task_row(&self, t: &Tokens, ix: usize, cx: &mut Context<Self>) -> AnyElement {
@@ -769,7 +876,15 @@ impl Shell {
                     "—".to_string()
                 },
             ))
-            .child(field(t, "速度", rate(task.rate)))
+            .child(field(
+                t,
+                "速度",
+                if task.status.is_active() {
+                    rate(task.rate)
+                } else {
+                    "—".to_string()
+                },
+            ))
             .child(field(t, "已下载", bytes(task.done)))
             .child(field(t, "保存到", task.dir.display().to_string()))
             .into_any_element()

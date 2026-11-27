@@ -1,0 +1,19 @@
+[package]
+name = "mdm-jobs"
+description = "Mister Download Manager: runs the engine's downloads and hands their state to the interface"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+mdm-core = { path = "../core" }
+# No `browser-connection`: that feature pulls wreq and BoringSSL's C sources.
+# It comes back when the interface offers the per-site choice the engine has.
+mdm-engine = { path = "../../../crates/engine", default-features = false }
+tokio = { version = "1", features = ["rt-multi-thread", "time", "net"] }
+url = "2"
+
+[lints]
+workspace = true

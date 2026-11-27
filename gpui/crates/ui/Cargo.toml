@@ -9,6 +9,7 @@ publish = false
 
 [dependencies]
 mdm-core = { path = "../core" }
+mdm-jobs = { path = "../jobs" }
 gpui-kit.workspace = true
 
 [lints]

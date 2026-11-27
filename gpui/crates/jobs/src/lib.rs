@@ -1,0 +1,152 @@
+//! One download, running: the engine's [`Download`] with the bookkeeping the
+//! interface needs on top of it (a rate, the name, the host).
+//!
+//! The engine reports a [`Snapshot`] whenever it is asked; this crate turns two
+//! snapshots into the numbers a row shows, and nothing else. It owns no thread:
+//! the caller's Tokio runtime runs the download, and the caller polls [`Job::poll`].
+
+use std::path::PathBuf;
+use std::time::Instant;
+
+use mdm_core::{Category, Status, Task};
+use mdm_engine::download::State;
+use mdm_engine::{Destination, Download, Options, Request, Snapshot};
+
+/// A download the interface started.
+pub struct Job {
+    id: u64,
+    download: Download,
+    dir: PathBuf,
+    /// The last poll's bytes and when: a rate is a difference between two.
+    last: Option<(u64, Instant)>,
+    rate: u64,
+    /// What to call it before the engine has settled its name.
+    hint: String,
+    host: String,
+}
+
+impl Job {
+    /// Starts downloading `url` into `dir`. Must be called inside a Tokio runtime.
+    pub fn start(id: u64, url: &str, dir: PathBuf) -> Result<Job, String> {
+        let parsed = url::Url::parse(url).map_err(|e| format!("{e}"))?;
+        let hint = parsed
+            .path_segments()
+            .and_then(|mut s| s.next_back())
+            .filter(|s| !s.is_empty())
+            .unwrap_or("download")
+            .to_string();
+        let host = parsed.host_str().unwrap_or_default().to_string();
+
+        let req = Request {
+            url: parsed,
+            headers: Default::default(),
+            dest: Destination::Dir(dir.clone()),
+        };
+        let download = Download::start(req, Options::default());
+        Ok(Job {
+            id,
+            download,
+            dir,
+            last: None,
+            rate: 0,
+            hint,
+            host,
+        })
+    }
+
+    /// The id its row carries.
+    pub fn id(&self) -> u64 {
+        self.id
+    }
+
+    /// Its state now, as a row shows it. The rate is measured between calls, so
+    /// this must be called at a steady pace (the interface's 8 Hz is right).
+    pub fn poll(&mut self) -> Task {
+        let snap = self.download.snapshot();
+        let now = Instant::now();
+        if let Some((was, at)) = self.last {
+            let elapsed = now.duration_since(at).as_secs_f64();
+            if elapsed >= 0.05 {
+                let gained = snap.downloaded.saturating_sub(was);
+                self.rate = (gained as f64 / elapsed) as u64;
+            }
+        }
+        self.last = Some((snap.downloaded, now));
+
+        let status = status_of(&snap);
+        if !matches!(status, Status::Running | Status::Connecting) {
+            self.rate = 0;
+        }
+
+        let mut task = Task::new(self.id, self.name(&snap), self.dir.clone());
+        task.host = self.host.clone();
+        task.size = snap.size;
+        task.done = snap.downloaded;
+        task.status = status;
+        task.rate = self.rate;
+        task.connections = snap.connections.len() as u16;
+        task.connections_max = Options::default().connections() as u16;
+        task
+    }
+
+    /// Stop it: the connections close and what arrived stays on disk.
+    pub fn cancel(&self) {
+        self.download.cancel();
+    }
+
+    /// Is it finished, one way or another?
+    pub fn is_over(&self) -> bool {
+        matches!(
+            self.download.snapshot().state,
+            State::Done | State::Failed | State::Cancelled
+        )
+    }
+
+    fn name(&self, snap: &Snapshot) -> String {
+        snap.file
+            .as_ref()
+            .and_then(|p| p.file_name())
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| self.hint.clone())
+    }
+}
+
+/// The engine's finer states, as a row's chip says them.
+fn status_of(snap: &Snapshot) -> Status {
+    match snap.state {
+        State::Probing => Status::Connecting,
+        State::Downloading | State::Verifying | State::Completing | State::Merging => Status::Running,
+        State::Stopping | State::Cancelled => Status::Paused,
+        State::Done => Status::Done,
+        State::Failed => Status::Failed,
+    }
+}
+
+/// The category a finished download files under, for the sidebar's tree.
+pub fn category_of(task: &Task) -> Category {
+    Category::of(&task.name)
+}
+
+/// The runtime the downloads run on. The interface owns one for the whole
+/// program; the engine's tasks live and die with it.
+pub struct Runner {
+    rt: tokio::runtime::Runtime,
+}
+
+impl Runner {
+    pub fn new() -> std::io::Result<Self> {
+        Ok(Self {
+            rt: tokio::runtime::Builder::new_multi_thread()
+                .enable_all()
+                .thread_name("mdm-downloads")
+                .build()?,
+        })
+    }
+
+    /// Starts a download. `Job::start` has to run inside the runtime, which is
+    /// what `enter` does on this thread for the one call that spawns it.
+    pub fn start(&self, id: u64, url: &str, dir: PathBuf) -> Result<Job, String> {
+        let _inside = self.rt.enter();
+        Job::start(id, url, dir)
+    }
+}

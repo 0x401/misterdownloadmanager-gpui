@@ -3935,6 +3935,7 @@ name = "mdm-desktop"
 version = "1.0.0-gpui"
 dependencies = [
  "gpui-kit",
+ "mdm-core",
  "mdm-ui",
 ]
 

@@ -3939,6 +3939,8 @@ dependencies = [
  "gpui-kit",
  "mdm-core",
  "mdm-ui",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

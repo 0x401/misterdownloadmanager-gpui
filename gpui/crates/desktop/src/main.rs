@@ -5,9 +5,40 @@
 //! the window that is already open. The platform shell (tray, Dock progress,
 //! Finder events) moves in from the egui program's `unix.rs` during M1.
 
+mod helper;
+mod register;
 mod single_instance;
 
 use single_instance::Message;
+
+/// Commands handled before the GPUI app starts. Native messaging is a helper
+/// mode: no window, no single-instance lock, just stdin/stdout.
+fn cli_command() -> Option<Result<(), String>> {
+    match std::env::args().nth(1).as_deref() {
+        Some("--nmhost") => {
+            helper::serve();
+            Some(Ok(()))
+        }
+        Some("--register") => Some(register::register().map(|paths| {
+            println!("已注册浏览器扩展联动：\n{paths}");
+        })),
+        Some("--unregister") => Some(register::unregister().map(|paths| {
+            println!("已移除注册表项：\n{paths}");
+        })),
+        Some("--browser-status") => {
+            println!(
+                "{}",
+                if register::registered() {
+                    "已注册"
+                } else {
+                    "未注册"
+                }
+            );
+            Some(Ok(()))
+        }
+        _ => None,
+    }
+}
 
 /// The first argument that looks like a web address, if any.
 fn link_from_args() -> Option<String> {
@@ -18,6 +49,13 @@ fn link_from_args() -> Option<String> {
 }
 
 fn main() {
+    if let Some(result) = cli_command() {
+        if let Err(why) = result {
+            eprintln!("{why}");
+            std::process::exit(1);
+        }
+        return;
+    }
     mdm_core::crash::install();
     let message = match link_from_args() {
         Some(url) => Message::Download(url),

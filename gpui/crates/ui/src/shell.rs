@@ -206,6 +206,18 @@ const COMMANDS: &[(&str, CommandKind)] = &[
     ("设置 · 压缩包", CommandKind::Settings(Section::Archives)),
 ];
 
+/// Ask our own binary whether the browser manifests are installed.
+fn query_host_status() -> bool {
+    let Ok(exe) = std::env::current_exe() else {
+        return false;
+    };
+    std::process::Command::new(exe)
+        .arg("--browser-status")
+        .output()
+        .map(|out| String::from_utf8_lossy(&out.stdout).trim() == "已注册")
+        .unwrap_or(false)
+}
+
 /// Which proxy field an input box edits.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ProxyField {
@@ -326,6 +338,8 @@ pub struct Shell {
     command_open: bool,
     /// Receives downloads from the store-bought browser extension.
     browser_ipc: Option<mdm_core::browser_ipc::BrowserIpc>,
+    /// Whether our native-host manifests are installed (queried once at start).
+    host_registered: bool,
     tasks: Vec<Task>,
     selection: Selection,
 }
@@ -462,6 +476,7 @@ impl Shell {
             } else {
                 None
             },
+            host_registered: query_host_status(),
             settings,
             sort: SortKey::Added,
             descending: true,
@@ -3015,16 +3030,33 @@ impl Shell {
                 .child(setting_group(
                     t,
                     "浏览器捕获",
-                    "装了原软件及其浏览器扩展后，商店版扩展的下载会直接进入本程序。",
-                    field(
-                        t,
-                        "状态",
-                        if self.browser_ipc.is_some() {
-                            "已连接 · 扩展下载会进入列表".to_string()
-                        } else {
-                            "未启用".to_string()
-                        },
-                    ),
+                    "注册后，商店版扩展的下载会直接进入本程序（无需改装扩展）。",
+                    v_flex()
+                        .gap_2()
+                        .child(field(
+                            t,
+                            "接收",
+                            if self.browser_ipc.is_some() {
+                                "已就绪".to_string()
+                            } else {
+                                "未启用".to_string()
+                            },
+                        ))
+                        .child(field(
+                            t,
+                            "扩展注册",
+                            if self.host_registered {
+                                "已注册".to_string()
+                            } else {
+                                "未注册 · 点下方按钮".to_string()
+                            },
+                        ))
+                        .child(
+                            h_flex()
+                                .gap_1()
+                                .child(self.host_button(t, !self.host_registered, "注册", true, cx))
+                                .child(self.host_button(t, self.host_registered, "移除", false, cx)),
+                        ),
                 ))
                 .child(setting_group(
                     t,
@@ -3781,6 +3813,53 @@ impl Shell {
             }))
             .child(label)
             .into_any_element()
+    }
+
+    fn host_button(
+        &self,
+        t: &Tokens,
+        enabled: bool,
+        label: &'static str,
+        register: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        div()
+            .px_3()
+            .h(px(26.))
+            .flex()
+            .items_center()
+            .rounded(layout::RADIUS_MD)
+            .when(enabled, |this| this.bg(t.accent).text_color(t.accent_fg))
+            .when(!enabled, |this| {
+                this.bg(t.neutral_soft).text_color(t.text_tertiary)
+            })
+            .text_xs()
+            .id(ElementId::Name(format!("host-{}", label).into()))
+            .when(enabled, |this| {
+                this.on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                    this.toggle_browser_host(register, cx);
+                }))
+            })
+            .child(label)
+            .into_any_element()
+    }
+
+    /// Register or remove the browser host manifest, then refresh the status.
+    fn toggle_browser_host(&mut self, register: bool, cx: &mut Context<Self>) {
+        let Ok(exe) = std::env::current_exe() else {
+            return;
+        };
+        let flag = if register {
+            "--register"
+        } else {
+            "--unregister"
+        };
+        let outcome = std::process::Command::new(exe).arg(flag).output();
+        self.host_registered = match outcome {
+            Ok(output) if output.status.success() => register,
+            _ => self.host_registered,
+        };
+        cx.notify();
     }
 
     /// One saved site rule, with a button to remove it.

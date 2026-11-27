@@ -166,6 +166,45 @@ pub fn clear_endpoint() {
     let _ = std::fs::remove_file(endpoint_dir().join("ipc.json"));
 }
 
+/// Send one download to the running app through `ipc.json`. Used by our own
+/// native-messaging helper, in the same way the stock helper does.
+/// `None` means no app is listening (or it refused the link).
+pub fn deliver(url: &str, referer: Option<&str>, name: Option<&str>) -> bool {
+    let json = match std::fs::read(endpoint_dir().join("ipc.json")) {
+        Ok(bytes) => bytes,
+        Err(_) => return false,
+    };
+    let Ok(endpoint) = serde_json::from_slice::<Endpoint>(&json) else {
+        return false;
+    };
+    let Ok(mut stream) = TcpStream::connect_timeout(
+        &SocketAddr::from((Ipv4Addr::LOCALHOST, endpoint.port)),
+        std::time::Duration::from_millis(500),
+    ) else {
+        return false;
+    };
+    let mut body = serde_json::Map::new();
+    body.insert("token".into(), serde_json::json!(endpoint.token));
+    body.insert("url".into(), serde_json::json!(url));
+    if let Some(referer) = referer {
+        body.insert("referer".into(), serde_json::json!(referer));
+    }
+    if let Some(name) = name {
+        body.insert("name".into(), serde_json::json!(name));
+    }
+    if stream
+        .write_all(format!("{}\n", serde_json::Value::Object(body)).as_bytes())
+        .is_err()
+    {
+        return false;
+    }
+    let mut answer = String::new();
+    if BufReader::new(&stream).read_line(&mut answer).is_err() {
+        return false;
+    }
+    answer.trim() == "ok"
+}
+
 fn make_token() -> String {
     use std::time::{SystemTime, UNIX_EPOCH};
     let nanos = SystemTime::now()

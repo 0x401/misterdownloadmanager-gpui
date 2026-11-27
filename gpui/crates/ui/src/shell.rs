@@ -110,6 +110,36 @@ impl Density {
     }
 }
 
+/// The Add sheet: the link copied in a browser, and where it will land.
+struct AddSheet {
+    url: String,
+    dir: std::path::PathBuf,
+    error: Option<String>,
+}
+
+impl AddSheet {
+    /// Opens on whatever link the clipboard holds — a link is copied, not typed.
+    fn from_clipboard(dir: std::path::PathBuf) -> Self {
+        match read_clipboard() {
+            Some(text) if looks_like_link(&text) => Self {
+                url: text.trim().to_string(),
+                dir,
+                error: None,
+            },
+            Some(_) => Self {
+                url: String::new(),
+                dir,
+                error: Some("剪贴板里没有可下载的链接".into()),
+            },
+            None => Self {
+                url: String::new(),
+                dir,
+                error: Some("读不到剪贴板".into()),
+            },
+        }
+    }
+}
+
 pub struct Shell {
     route: Route,
     dark: bool,
@@ -120,14 +150,24 @@ pub struct Shell {
     runner: Runner,
     jobs: Vec<Job>,
     next_id: u64,
+    /// The Add sheet, while it is open.
+    add: Option<AddSheet>,
     tasks: Vec<Task>,
     selection: Selection,
 }
 
 impl Shell {
     pub fn new(_cx: &mut Context<Self>) -> Self {
-        let tasks = Vec::new();
-        let selection = Selection::default();
+        // The list comes back from the last run: what was moving is paused now.
+        let tasks = mdm_core::store::load().unwrap_or_else(|why| {
+            eprintln!("the download list could not be read: {why}");
+            Vec::new()
+        });
+        let mut selection = Selection::default();
+        if let Some(first) = tasks.first() {
+            selection.set(first.id);
+        }
+        let next_id = tasks.iter().map(|t| t.id).max().unwrap_or(0);
         let mut shell = Self {
             route: start_route(),
             dark: std::env::var_os("MDM_DARK").is_some(),
@@ -135,7 +175,8 @@ impl Shell {
             focus: _cx.focus_handle(),
             runner: Runner::new().expect("could not start the download runtime"),
             jobs: Vec::new(),
-            next_id: 100,
+            next_id,
+            add: None,
             tasks,
             selection,
         };
@@ -168,6 +209,14 @@ impl Shell {
         cx.notify();
     }
 
+    /// Writes the list where the next run finds it. Cheap enough to do on every
+    /// change: a few rows of JSON.
+    fn persist(&self) {
+        if let Err(why) = mdm_core::store::save(&self.tasks) {
+            eprintln!("the download list could not be written: {why}");
+        }
+    }
+
     fn tokens(&self) -> Tokens {
         theme::of(self.dark)
     }
@@ -197,6 +246,28 @@ impl Shell {
             .filter(|t| t.status.is_active())
             .map(|t| t.rate)
             .sum()
+    }
+
+    fn open_add(&mut self, cx: &mut Context<Self>) {
+        self.add = Some(AddSheet::from_clipboard(downloads_dir()));
+        cx.notify();
+    }
+
+    fn close_add(&mut self, cx: &mut Context<Self>) {
+        self.add = None;
+        cx.notify();
+    }
+
+    /// Start what the sheet holds, or keep it open when there is nothing to start.
+    fn confirm_add(&mut self, cx: &mut Context<Self>) {
+        let Some(sheet) = self.add.take() else {
+            return;
+        };
+        if sheet.url.is_empty() {
+            self.add = Some(sheet);
+            return;
+        }
+        self.start_download(sheet.url, cx);
     }
 
     /// The list's focus handle, for the window to hand it the keys at startup.
@@ -256,6 +327,32 @@ impl Shell {
             return;
         }
 
+        let Some(task) = self.tasks.get(at).cloned() else {
+            return;
+        };
+        // A stopped row starts again from the state the engine left beside its
+        // file — the bytes already on disk are not fetched twice.
+        if task.status == Status::Paused {
+            match self.runner.resume(task.id, task.path()) {
+                Ok(job) => {
+                    self.jobs.push(job);
+                    if let Some(slot) = self.tasks.get_mut(at) {
+                        slot.status = Status::Connecting;
+                    }
+                }
+                Err(why) => {
+                    eprintln!("could not resume {}: {why}", task.path().display());
+                    if let Some(slot) = self.tasks.get_mut(at) {
+                        slot.status = Status::Failed;
+                        slot.host = why;
+                    }
+                }
+            }
+            self.persist();
+            cx.notify();
+            return;
+        }
+
         let Some(task) = self.tasks.get_mut(at) else {
             return;
         };
@@ -265,7 +362,6 @@ impl Shell {
                 task.connections = 0;
                 Status::Paused
             }
-            Status::Paused => Status::Running,
             other => other,
         };
         if task.status == Status::Running && task.rate == 0 {
@@ -290,6 +386,7 @@ impl Shell {
         self.tasks.remove(at);
         let after = self.row_ids();
         self.selection.after_removal(&before, &after);
+        self.persist();
         cx.notify();
     }
 
@@ -307,8 +404,20 @@ impl Shell {
         let key = event.keystroke.key.as_str();
         let shift = event.keystroke.modifiers.shift;
         let command = event.keystroke.modifiers.platform || event.keystroke.modifiers.control;
+
+        // While the Add sheet is open it owns the keys.
+        if self.add.is_some() {
+            match key {
+                "escape" => self.close_add(cx),
+                "enter" => self.confirm_add(cx),
+                _ => {}
+            }
+            return;
+        }
+
         match (key, command) {
             ("a", true) => self.select(Pick::All, cx),
+            ("n", true) => self.open_add(cx),
             ("up", _) => self.step(-1, shift, cx),
             ("down", _) => self.step(1, shift, cx),
             ("home", _) => self.move_to(0, shift, cx),
@@ -334,7 +443,9 @@ impl Shell {
 impl Render for Shell {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = self.tokens();
+        let sheet = self.add.as_ref().map(|s| self.add_sheet(&t, s, cx));
         v_flex()
+            .relative()
             .size_full()
             .bg(t.canvas)
             .text_color(t.text_primary)
@@ -348,6 +459,7 @@ impl Render for Shell {
                     .child(self.sidebar(&t, cx))
                     .child(self.content(&t, cx)),
             )
+            .when_some(sheet, |this, sheet| this.child(sheet))
     }
 }
 
@@ -369,6 +481,19 @@ fn start_route() -> Route {
         .find(|s| format!("{s:?}").eq_ignore_ascii_case(name))
         .map(Route::Settings)
         .unwrap_or(Route::Downloads)
+}
+
+/// The text on the clipboard, if it can be read.
+fn read_clipboard() -> Option<String> {
+    arboard::Clipboard::new().ok()?.get_text().ok()
+}
+
+/// Does this look like something the engine can fetch?
+fn looks_like_link(text: &str) -> bool {
+    let text = text.trim();
+    ["http://", "https://", "ftp://", "ftps://", "magnet:"]
+        .iter()
+        .any(|scheme| text.starts_with(scheme))
 }
 
 /// The name a URL suggests, before the engine settles the real one.
@@ -459,10 +584,7 @@ impl Shell {
                             .text_color(t.accent_fg)
                             .id("new-download")
                             .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
-                                // The Add sheet replaces this in M2.
-                                if let Ok(url) = std::env::var("MDM_ADD_URL") {
-                                    this.start_download(url, cx);
-                                }
+                                this.open_add(cx);
                             }))
                             .child("＋ 新建"),
                     )
@@ -616,6 +738,7 @@ impl Shell {
                 self.tasks.insert(0, row);
             }
         }
+        self.persist();
         cx.notify();
     }
 
@@ -626,6 +749,9 @@ impl Shell {
         }
         let updates: Vec<Task> = self.jobs.iter_mut().map(|job| job.poll()).collect();
         let mut changed = false;
+        // A status is worth a write to disk; a byte count is not — that is 8
+        // times a second while a download runs.
+        let mut settled = false;
         for update in updates {
             match self.tasks.iter_mut().find(|task| task.id == update.id) {
                 Some(slot) => {
@@ -635,6 +761,9 @@ impl Shell {
                     {
                         changed = true;
                     }
+                    if slot.status != update.status {
+                        settled = true;
+                    }
                     *slot = update;
                 }
                 None => {
@@ -642,6 +771,9 @@ impl Shell {
                     changed = true;
                 }
             }
+        }
+        if settled {
+            self.persist();
         }
         if changed {
             cx.notify();
@@ -819,6 +951,129 @@ impl Shell {
                 move |this, cx| this.remove_at(ix, cx),
                 cx,
             ))
+            .into_any_element()
+    }
+
+    /// The Add sheet: a link from the clipboard, the folder it lands in, and
+    /// two buttons. It covers the window; Escape closes it, Enter starts it.
+    fn add_sheet(&self, t: &Tokens, sheet: &AddSheet, cx: &mut Context<Self>) -> AnyElement {
+        let has_link = !sheet.url.is_empty();
+        let link_text = if has_link {
+            sheet.url.clone()
+        } else {
+            "从浏览器复制一个链接，再打开这里".to_string()
+        };
+
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(rgba(0x00000059))
+            .child(
+                v_flex()
+                    .w(px(480.))
+                    .p_5()
+                    .gap_3()
+                    .rounded(layout::RADIUS_XL)
+                    .bg(t.surface)
+                    .border_1()
+                    .border_color(t.border_strong)
+                    .child(
+                        h_flex()
+                            .justify_between()
+                            .items_center()
+                            .child(div().text_size(px(16.)).font_semibold().child("新建下载"))
+                            .child(
+                                div()
+                                    .px_2()
+                                    .h(px(24.))
+                                    .flex()
+                                    .items_center()
+                                    .rounded(layout::RADIUS_SM)
+                                    .border_1()
+                                    .border_color(t.border)
+                                    .text_xs()
+                                    .text_color(t.text_secondary)
+                                    .hover(|s| s.bg(t.surface_sunken))
+                                    .id("reload-clipboard")
+                                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                                        this.open_add(cx);
+                                    }))
+                                    .child("重新读取剪贴板"),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child("链接"),
+                    )
+                    .child(
+                        div()
+                            .w_full()
+                            .min_h(px(34.))
+                            .px_3()
+                            .py_2()
+                            .rounded(layout::RADIUS_MD)
+                            .border_1()
+                            .border_color(t.border)
+                            .bg(t.surface_sunken)
+                            .text_size(px(12.))
+                            .when(!has_link, |this| this.text_color(t.text_tertiary))
+                            .child(link_text),
+                    )
+                    .child(field(t, "保存到", sheet.dir.display().to_string()))
+                    .when_some(sheet.error.clone(), |this, error| {
+                        this.child(div().text_xs().text_color(t.danger).child(error))
+                    })
+                    .child(
+                        h_flex()
+                            .justify_end()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .px_3()
+                                    .h(px(30.))
+                                    .flex()
+                                    .items_center()
+                                    .rounded(layout::RADIUS_MD)
+                                    .border_1()
+                                    .border_color(t.border)
+                                    .text_color(t.text_secondary)
+                                    .hover(|s| s.bg(t.surface_sunken))
+                                    .id("add-cancel")
+                                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                                        this.close_add(cx);
+                                    }))
+                                    .child("取消"),
+                            )
+                            .child(
+                                div()
+                                    .px_4()
+                                    .h(px(30.))
+                                    .flex()
+                                    .items_center()
+                                    .rounded(layout::RADIUS_MD)
+                                    .when(has_link, |this| {
+                                        this.bg(t.accent).text_color(t.accent_fg)
+                                    })
+                                    .when(!has_link, |this| {
+                                        this.bg(t.neutral_soft).text_color(t.text_tertiary)
+                                    })
+                                    .id("add-start")
+                                    .when(has_link, |this| {
+                                        this.on_click(cx.listener(
+                                            |this, _: &ClickEvent, _window, cx| {
+                                                this.confirm_add(cx);
+                                            },
+                                        ))
+                                    })
+                                    .child("开始下载"),
+                            ),
+                    ),
+            )
             .into_any_element()
     }
 

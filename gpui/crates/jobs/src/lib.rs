@@ -54,6 +54,32 @@ impl Job {
         })
     }
 
+    /// Continues a download that stopped, from the state the engine left beside
+    /// its part file. The state carries the address and the destination, so the
+    /// caller only says where the file was going.
+    pub fn resume(id: u64, dest: PathBuf) -> Result<Job, String> {
+        let state = mdm_engine::state::state_path(&dest);
+        let download = Download::resume(state, Default::default(), Options::default())
+            .map_err(|e| e.to_string())?;
+        let dir = dest
+            .parent()
+            .map(|p| p.to_path_buf())
+            .unwrap_or_else(|| PathBuf::from("."));
+        let hint = dest
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "download".into());
+        Ok(Job {
+            id,
+            download,
+            dir,
+            last: None,
+            rate: 0,
+            hint,
+            host: String::new(),
+        })
+    }
+
     /// The id its row carries.
     pub fn id(&self) -> u64 {
         self.id
@@ -78,6 +104,11 @@ impl Job {
             self.rate = 0;
         }
 
+        if let Some(host) = snap.url.host_str()
+            && !host.is_empty()
+        {
+            self.host = host.to_string();
+        }
         let mut task = Task::new(self.id, self.name(&snap), self.dir.clone());
         task.host = self.host.clone();
         task.size = snap.size;
@@ -148,5 +179,11 @@ impl Runner {
     pub fn start(&self, id: u64, url: &str, dir: PathBuf) -> Result<Job, String> {
         let _inside = self.rt.enter();
         Job::start(id, url, dir)
+    }
+
+    /// Continues a stopped download from its state file.
+    pub fn resume(&self, id: u64, dest: PathBuf) -> Result<Job, String> {
+        let _inside = self.rt.enter();
+        Job::resume(id, dest)
     }
 }

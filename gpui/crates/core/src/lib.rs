@@ -9,6 +9,7 @@
 
 pub mod queue;
 pub mod selection;
+pub mod store;
 pub mod task;
 
 pub use selection::{Pick, Selection};

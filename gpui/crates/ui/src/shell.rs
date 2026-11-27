@@ -11,10 +11,8 @@ use crate::theme::{self, Tokens, layout};
 use chrono::{Datelike as _, Timelike as _};
 use gpui_kit::StatefulInteractiveElement as _;
 use gpui_kit::base::StyledExt as _;
-use gpui_kit::AppContext as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::notification::Notification;
-use gpui_kit::component::{Sizable as _, TitleBar, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Sizable as _, TitleBar, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use mdm_core::settings::{ProxyMode, StartupView};
@@ -251,8 +249,6 @@ pub struct Shell {
     density: Density,
     /// The downloads list takes the keys after a click in it (and at startup).
     focus: FocusHandle,
-    /// Kept so the polling loop can push a toast into this window's Root.
-    window: AnyWindowHandle,
     /// The engine's downloads, running on their own runtime.
     runner: Runner,
     jobs: Vec<Job>,
@@ -384,7 +380,6 @@ impl Shell {
             dark: std::env::var_os("MDM_DARK").is_some(),
             density: Density::default(),
             focus: _cx.focus_handle(),
-            window: window.window_handle(),
             runner: Runner::new().expect("could not start the download runtime"),
             jobs: Vec::new(),
             next_id,
@@ -1034,22 +1029,6 @@ fn play_done_sound() {
         .spawn();
 }
 
-/// A completion toast, pushed into the window's Root. gpui-component owns the
-/// stack, the timing and the click-to-open behaviour; all we supply is text.
-fn notify_done(handle: AnyWindowHandle, name: &str, cx: &mut Context<Shell>) {
-    let note = Notification::new()
-        .id::<DoneNotice>()
-        .title("下载完成")
-        .message(name.to_string())
-        .autohide(true);
-    let _ = cx.update_window(handle, |_, window, cx| {
-        window.push_notification(note, cx);
-    });
-}
-
-/// Names the kind of notice, so two files with the same name replace it.
-struct DoneNotice;
-
 /// An error message cut to what a row can show.
 fn shorten(text: &str, limit: usize) -> String {
     if text.chars().count() <= limit {
@@ -1511,13 +1490,8 @@ impl Shell {
                     }
                     if slot.status != update.status {
                         settled = true;
-                        if update.status == Status::Done {
-                            if self.settings.sound_on_done {
-                                play_done_sound();
-                            }
-                            if self.settings.notify_on_done {
-                                notify_done(self.window, &update.name, cx);
-                            }
+                        if update.status == Status::Done && self.settings.sound_on_done {
+                            play_done_sound();
                         }
                     }
                     *slot = update;
@@ -2751,15 +2725,6 @@ impl Shell {
                         .child(self.sound_choice(t, true, cx))
                         .child(self.sound_choice(t, false, cx)),
                 ))
-                .child(setting_group(
-                    t,
-                    "系统通知",
-                    "完成时在通知中心显示文件名。",
-                    h_flex()
-                        .gap_1()
-                        .child(self.notify_choice(t, true, cx))
-                        .child(self.notify_choice(t, false, cx)),
-                ))
                 .into_any_element(),
             Section::Proxy => {
                 let mut page = v_flex().gap_4().child(setting_group(
@@ -3120,17 +3085,6 @@ impl Shell {
         self.on_off_choice(t, "sound", on, self.settings.sound_on_done, cx, |this, on| {
             this.settings.sound_on_done = on;
         })
-    }
-
-    fn notify_choice(&self, t: &Tokens, on: bool, cx: &mut Context<Self>) -> AnyElement {
-        self.on_off_choice(
-            t,
-            "notify",
-            on,
-            self.settings.notify_on_done,
-            cx,
-            |this, on| this.settings.notify_on_done = on,
-        )
     }
 
     fn on_off_choice(

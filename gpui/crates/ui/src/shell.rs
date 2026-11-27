@@ -11,6 +11,7 @@ use crate::theme::{self, Tokens, layout};
 use chrono::{Datelike as _, Timelike as _};
 use gpui_kit::StatefulInteractiveElement as _;
 use gpui_kit::base::StyledExt as _;
+use gpui_kit::component::command::{Command, CommandItem, CommandState};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{Sizable as _, TitleBar, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -175,6 +176,36 @@ fn clipboard_link() -> (String, Option<String>) {
     }
 }
 
+/// What ⌘K can take you to.
+#[derive(Clone, Copy)]
+enum CommandKind {
+    All,
+    Unfinished,
+    Done,
+    Failed,
+    Queues,
+    Scheduler,
+    Settings(Section),
+}
+
+const COMMANDS: &[(&str, CommandKind)] = &[
+    ("全部下载", CommandKind::All),
+    ("未完成", CommandKind::Unfinished),
+    ("已完成", CommandKind::Done),
+    ("出错", CommandKind::Failed),
+    ("下载队列", CommandKind::Queues),
+    ("计划任务", CommandKind::Scheduler),
+    ("设置 · 通用", CommandKind::Settings(Section::General)),
+    ("设置 · 外观", CommandKind::Settings(Section::Appearance)),
+    ("设置 · 文件类型", CommandKind::Settings(Section::FileTypes)),
+    ("设置 · 保存位置", CommandKind::Settings(Section::SaveTo)),
+    ("设置 · 下载", CommandKind::Settings(Section::Downloads)),
+    ("设置 · 连接", CommandKind::Settings(Section::Connection)),
+    ("设置 · 代理", CommandKind::Settings(Section::Proxy)),
+    ("设置 · 声音", CommandKind::Settings(Section::Sounds)),
+    ("设置 · 压缩包", CommandKind::Settings(Section::Archives)),
+];
+
 /// Which proxy field an input box edits.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ProxyField {
@@ -290,6 +321,9 @@ pub struct Shell {
     site_pattern: Entity<InputState>,
     site_connections: Entity<InputState>,
     site_agent: Entity<InputState>,
+    /// The ⌘K command palette; kept alive so its input keeps focus state.
+    command: Entity<CommandState>,
+    command_open: bool,
     tasks: Vec<Task>,
     selection: Selection,
 }
@@ -392,6 +426,7 @@ impl Shell {
         let site_agent = _cx.new(|cx| {
             InputState::new(window, cx).placeholder("留空则跟随默认")
         });
+        let command = _cx.new(|cx| CommandState::new(window, cx));
         let mut shell = Self {
             route: start_route(),
             dark: std::env::var_os("MDM_DARK").is_some(),
@@ -418,6 +453,8 @@ impl Shell {
             site_pattern,
             site_connections,
             site_agent,
+            command,
+            command_open: std::env::var_os("MDM_COMMAND_PALETTE").is_some(),
             settings,
             sort: SortKey::Added,
             descending: true,
@@ -427,6 +464,11 @@ impl Shell {
             tasks,
             selection,
         };
+
+        if shell.command_open {
+            let palette = shell.command.clone();
+            palette.update(_cx, |state, cx| state.focus(window, cx));
+        }
 
         let _bounds = _cx.observe_window_bounds(window, |this, window, cx| {
             let bounds = window.bounds();
@@ -1045,9 +1087,14 @@ impl Render for Shell {
             .text_size(px(13.))
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 let key = event.keystroke.key.as_str();
-                let command =
+                let with_cmd =
                     event.keystroke.modifiers.platform || event.keystroke.modifiers.control;
-                if key == "f" && command && matches!(this.route, Route::Settings(_)) {
+                if key == "k" && with_cmd {
+                    this.command_open = true;
+                    let palette = this.command.clone();
+                    palette.update(cx, |state, cx| state.focus(window, cx));
+                    cx.notify();
+                } else if key == "f" && with_cmd && matches!(this.route, Route::Settings(_)) {
                     let focus = this.section_search.read(cx).focus_handle(cx);
                     window.focus(&focus, cx);
                 }
@@ -1063,6 +1110,7 @@ impl Render for Shell {
             )
             .when_some(menu, |this, menu| this.child(menu))
             .when_some(sheet, |this, sheet| this.child(sheet))
+            .when(self.command_open, |this| this.child(self.command_palette(&t, cx)))
     }
 }
 
@@ -2535,6 +2583,66 @@ impl Shell {
                     }))
             })
             .child(label)
+            .into_any_element()
+    }
+
+    /// The ⌘K palette: a searchable list of places to go.
+    fn command_palette(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let shell = cx.entity();
+        let items = COMMANDS
+            .iter()
+            .map(|(label, _)| CommandItem::new().label(*label))
+            .collect::<Vec<_>>();
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .justify_center()
+            .pt(px(72.))
+            .bg(rgba(0x00000040))
+            .child(
+                v_flex()
+                    .w(px(460.))
+                    .max_h(px(420.))
+                    .rounded(layout::RADIUS_XL)
+                    .border_1()
+                    .border_color(t.border_strong)
+                    .bg(t.surface)
+                    .shadow_lg()
+                    .child(
+                        Command::new(&self.command)
+                            .items(items)
+                            .placeholder("输入命令或设置…")
+                            .on_confirm({
+                                let shell = shell.clone();
+                                move |index, _, cx| {
+                                let Some((_, kind)) = COMMANDS.get(index.row) else {
+                                    return;
+                                };
+                                let kind = *kind;
+                                let _ = shell.update(cx, |this, cx| {
+                                    this.command_open = false;
+                                    let route = match kind {
+                                        CommandKind::All => Route::Downloads(View::All),
+                                        CommandKind::Unfinished => Route::Downloads(View::Unfinished),
+                                        CommandKind::Done => Route::Downloads(View::Done),
+                                        CommandKind::Failed => Route::Downloads(View::Failed),
+                                        CommandKind::Queues => Route::Queues,
+                                        CommandKind::Scheduler => Route::Scheduler,
+                                        CommandKind::Settings(section) => Route::Settings(section),
+                                    };
+                                    this.go(route, cx);
+                                });
+                                }
+                            })
+                            .on_cancel(move |_, cx| {
+                                let _ = shell.clone().update(cx, |this, cx| {
+                                    this.command_open = false;
+                                    cx.notify();
+                                });
+                            }),
+                    ),
+            )
             .into_any_element()
     }
 

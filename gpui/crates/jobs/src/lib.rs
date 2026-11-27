@@ -10,7 +10,7 @@ use std::time::Instant;
 
 use mdm_core::{Category, Status, Task};
 use mdm_engine::download::State;
-use mdm_engine::{Destination, Download, Options, Request, Snapshot};
+use mdm_engine::{Destination, Download, Error, Options, Request, Snapshot};
 
 /// A download the interface started.
 pub struct Job {
@@ -132,6 +132,7 @@ impl Job {
         task.size = snap.size;
         task.done = snap.downloaded;
         task.status = status;
+        task.error = describe(snap.failure.as_ref(), snap.error.as_ref());
         task.rate = self.rate;
         task.connections = snap.connections.len() as u16;
         task.connections_max = self.connections_max;
@@ -163,6 +164,40 @@ impl Job {
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_else(|| self.hint.clone())
     }
+}
+
+/// Why a download failed, in the interface's words. The engine words its
+/// failures in English (it is also a command line); the failure it carries as
+/// data is what lets a window say the same thing in Chinese.
+fn describe(failure: Option<&Error>, english: Option<&String>) -> Option<String> {
+    let text = match failure? {
+        Error::Status(code) => format!("服务器返回 {}", code.as_u16()),
+        Error::BotCheck => "站点的人机校验拒绝了这次请求".to_string(),
+        Error::Throttled(code, _) => format!("服务器繁忙（{}），稍后再试", code.as_u16()),
+        Error::ShortBody => "连接提前中断，可重试续传".to_string(),
+        Error::FileChanged => "文件在服务器上已变化，需要重新下载".to_string(),
+        Error::NoRanges => "服务器不支持分段下载".to_string(),
+        Error::DiskFull => "磁盘空间不足".to_string(),
+        Error::DriveGone => "磁盘或网络位置已断开".to_string(),
+        Error::DestinationUnavailable(at) => format!("保存位置不可用：{}", at.display()),
+        Error::InUse(at) => format!("同名文件正在下载：{}", at.display()),
+        Error::BadState(why) => format!("续传状态无法读取：{why}"),
+        Error::Io(why) => format!("写入磁盘失败：{why}"),
+        Error::BadRange(_) | Error::GotWebPage => "服务器返回了预期之外的内容".to_string(),
+        Error::Cancelled => return None,
+        Error::Http(why) => {
+            if why.is_connect() {
+                "无法连接到服务器".to_string()
+            } else if why.is_timeout() {
+                "连接超时".to_string()
+            } else {
+                english.cloned().unwrap_or_else(|| why.to_string())
+            }
+        }
+        // Everything else keeps the engine's own words until it is worded here.
+        _ => english.cloned()?,
+    };
+    Some(text)
 }
 
 /// The engine's finer states, as a row's chip says them.

@@ -109,6 +109,9 @@ pub struct Task {
     /// order, and what "今天下载的" will group by.
     #[serde(default)]
     pub added: u64,
+    /// Why it failed, in the engine's words, when it did.
+    #[serde(default)]
+    pub error: Option<String>,
     /// The server's host, for the detail panel's "服务器" line.
     pub host: String,
     /// The whole file's size, when the server said.
@@ -136,6 +139,7 @@ impl Task {
             dir: dir.into(),
             source: String::new(),
             added: now_seconds(),
+            error: None,
             host: String::new(),
             size: None,
             done: 0,

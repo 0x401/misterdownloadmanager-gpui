@@ -628,7 +628,7 @@ impl Shell {
                     eprintln!("could not resume {}: {why}", task.path().display());
                     if let Some(slot) = self.tasks.get_mut(at) {
                         slot.status = Status::Failed;
-                        slot.host = why;
+                        slot.error = Some(why);
                     }
                 }
             }
@@ -830,6 +830,15 @@ fn start_route() -> Route {
         .find(|s| format!("{s:?}").eq_ignore_ascii_case(name))
         .map(Route::Settings)
         .unwrap_or(Route::Downloads(View::All))
+}
+
+/// An error message cut to what a row can show.
+fn shorten(text: &str, limit: usize) -> String {
+    if text.chars().count() <= limit {
+        return text.to_string();
+    }
+    let cut: String = text.chars().take(limit.saturating_sub(1)).collect();
+    format!("{cut}…")
 }
 
 /// Where a status sits in a list sorted by status: what needs attention first.
@@ -1189,7 +1198,7 @@ impl Shell {
                 Err(why) => {
                     eprintln!("download did not start: {why}");
                     self.tasks[ix].status = Status::Failed;
-                    self.tasks[ix].host = why;
+                    self.tasks[ix].error = Some(why);
                     started = true;
                 }
             }
@@ -1557,7 +1566,7 @@ impl Shell {
                     Err(why) => {
                         eprintln!("could not put {} in the trash: {why}", path.display());
                         if let Some(slot) = self.tasks.get_mut(row) {
-                            slot.host = format!("移入废纸篓失败：{why}");
+                            slot.error = Some(format!("移入废纸篓失败：{why}"));
                         }
                     }
                 }
@@ -1806,6 +1815,9 @@ impl Shell {
                     .text_color(t.text_tertiary)
                     .child(format!("{size} · {host}")),
             )
+            .when_some(task.error.clone(), |this, error| {
+                this.child(div().text_xs().text_color(t.danger).child(error))
+            })
             .child(
                 v_flex()
                     .gap_1()
@@ -1913,7 +1925,10 @@ fn row_meta(task: &Task) -> String {
             None => "等待中".into(),
         },
         Status::Paused => format!("已暂停 · {}", bytes(task.done)),
-        Status::Failed => "已停止 · 点按续传".into(),
+        Status::Failed => match &task.error {
+            Some(why) => format!("{} · 按空格重试", shorten(why, 48)),
+            None => "已停止 · 按空格重试".into(),
+        },
     }
 }
 

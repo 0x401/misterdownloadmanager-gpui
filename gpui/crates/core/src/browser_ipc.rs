@@ -181,14 +181,30 @@ impl BrowserIpc {
 
 impl Drop for BrowserIpc {
     fn drop(&mut self) {
-        clear_endpoint();
+        clear_endpoint_if_ours(Some(&self.token));
+    }
+}
+
+/// Remove our endpoint, but never one that belongs to another copy of the
+/// app (or the stock one): another process may have published it after us.
+fn clear_endpoint_if_ours(token: Option<&str>) {
+    let path = endpoint_dir().join("ipc.json");
+    let ours = std::fs::read(&path)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<Endpoint>(&bytes).ok())
+        .is_some_and(|ep| {
+            ep.pid == std::process::id()
+                && token.is_none_or(|token| ep.token == token)
+        });
+    if ours {
+        let _ = std::fs::remove_file(path);
     }
 }
 
 /// Remove the endpoint on a clean quit, so a later helper doesn't talk to a
-/// port nobody owns (it will start the stock app instead, as designed).
+/// port nobody owns.
 pub fn clear_endpoint() {
-    let _ = std::fs::remove_file(endpoint_dir().join("ipc.json"));
+    clear_endpoint_if_ours(None);
 }
 
 /// The main program beside our helper. Both binaries ship in one folder.

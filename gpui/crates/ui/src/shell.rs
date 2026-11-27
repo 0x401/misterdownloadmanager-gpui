@@ -509,11 +509,7 @@ impl Shell {
             site_agent,
             command,
             command_open: std::env::var_os("MDM_COMMAND_PALETTE").is_some(),
-            browser_ipc: if std::env::var_os("MDM_NO_BROWSER_IPC").is_none() {
-                mdm_core::browser_ipc::BrowserIpc::start()
-            } else {
-                None
-            },
+            browser_ipc: None, // started below once the registration is known
             host_registered: query_host_status(),
             extension_browsers: mdm_core::extension_seen::browsers(),
             extension_poll: 0,
@@ -558,6 +554,10 @@ impl Shell {
                         for url in crate::take_links() {
                             shell.start_download(url, String::new(), cx);
                         }
+                        // Only own the browser endpoint while we are the
+                        // registered helper; otherwise the stock app's helper
+                        // would read our ipc.json and hand downloads to us.
+                        shell.sync_browser_ipc();
                         shell.take_captures(cx);
                         if let Some(ipc) = &shell.browser_ipc {
                             ipc.repair();
@@ -568,18 +568,18 @@ impl Shell {
                         shell.extension_poll += 1;
                         if shell.extension_poll >= 16 {
                             shell.extension_poll = 0;
+                            // Whether we own the browser endpoint affects
+                            // every page (downloads must stop coming here
+                            // after "remove"), so check it everywhere.
+                            let registered = query_host_status();
+                            if registered != shell.host_registered {
+                                shell.host_registered = registered;
+                                cx.notify();
+                            }
                             if matches!(shell.route, Route::Settings(_)) {
                                 let seen = mdm_core::extension_seen::browsers();
                                 if seen != shell.extension_browsers {
                                     shell.extension_browsers = seen;
-                                    cx.notify();
-                                }
-                                // The manifest can be changed from outside
-                                // (another copy of the app, the stock one,
-                                // a CLI call). Keep the setting honest.
-                                let registered = query_host_status();
-                                if registered != shell.host_registered {
-                                    shell.host_registered = registered;
                                     cx.notify();
                                 }
                             }
@@ -1679,6 +1679,22 @@ impl Shell {
         self.tasks.insert(0, row);
         self.persist();
         self.pump(cx);
+    }
+
+    /// Own the browser's IPC endpoint only while registered. Dropping the
+    /// listener removes our `ipc.json`, so the stock helper (active again
+    /// after "remove") talks to its own app, not ours.
+    fn sync_browser_ipc(&mut self) {
+        if std::env::var_os("MDM_NO_BROWSER_IPC").is_some() {
+            self.browser_ipc = None;
+            return;
+        }
+        if self.host_registered && self.browser_ipc.is_none() {
+            self.browser_ipc = mdm_core::browser_ipc::BrowserIpc::start();
+        } else if !self.host_registered && self.browser_ipc.is_some() {
+            // Drop clears our endpoint (only if it still names this process).
+            self.browser_ipc = None;
+        }
     }
 
     /// A download handed over by the browser extension.

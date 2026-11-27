@@ -26,3 +26,7 @@ gpui-kit = { version = "0.11.0", default-features = false, features = [
 ] }
 
 serde = { version = "1", features = ["derive"] }
+
+# The upstream engine, reached by path: video downloads, streams and helper
+# installs live there. Its own dependencies resolve in this workspace's lock.
+mdm-tools = { path = "../crates/tools" }

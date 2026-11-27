@@ -56,7 +56,10 @@ pub enum Event {
     Lookup(Result<Lookup, String>),
     /// yt-dlp is missing: the UI offers to install it.
     NeedInstall,
-    Installed(Result<String, String>),
+    Installed {
+        kind: crate::helpers::HelperKind,
+        result: Result<String, String>,
+    },
     Started { id: u64 },
     Failed { id: u64, why: String },
 }
@@ -227,20 +230,63 @@ impl VideoHub {
         Some(id)
     }
 
-    /// Install the newest yt-dlp, the way the stock app does on first use.
-    /// `proxy` comes from the user's Proxy settings.
-    pub fn install(&self, proxy: &crate::settings::ProxySettings) {
+    /// Install (or update) one helper, the way the stock app does on first
+    /// use. `proxy` comes from the user's Proxy settings.
+    pub fn install_helper(
+        &self,
+        kind: crate::helpers::HelperKind,
+        proxy: &crate::settings::ProxySettings,
+    ) {
         let tx = self.tx.clone();
         let tools = crate::store::data_dir().join("tools");
         let mut options = mdm_engine::Options::default();
         options.proxy = engine_proxy(proxy);
         self.runtime.spawn(async move {
-            let result = mdm_tools::install_latest(&tools, &options, None)
-                .await
-                .map(|installed| installed.version)
-                .map_err(|e| e.to_string());
-            let _ = tx.send(Event::Installed(result));
+            let result = async {
+                match kind {
+                    crate::helpers::HelperKind::YtDlp => {
+                        mdm_tools::install_latest(&tools, &options, None).await
+                    }
+                    crate::helpers::HelperKind::Ffmpeg => {
+                        mdm_tools::ffmpeg::install_latest(&tools, &options, None).await
+                    }
+                }
+                .map(|installed| installed.version.to_string())
+                .map_err(|e| e.to_string())
+            }
+            .await;
+            let _ = tx.send(Event::Installed { kind, result });
         });
+    }
+
+    /// Install yt-dlp (the shortcut used by the Add sheet).
+    pub fn install(&self, proxy: &crate::settings::ProxySettings) {
+        self.install_helper(crate::helpers::HelperKind::YtDlp, proxy);
+    }
+
+    /// Use a program the person picked, or go back to our own copy.
+    pub fn choose_helper(
+        &self,
+        kind: crate::helpers::HelperKind,
+        path: std::path::PathBuf,
+    ) -> Result<String, String> {
+        let dir = crate::store::data_dir().join("tools");
+        let which = match kind {
+            crate::helpers::HelperKind::YtDlp => mdm_tools::chosen::Helper::YtDlp,
+            crate::helpers::HelperKind::Ffmpeg => mdm_tools::chosen::Helper::Ffmpeg,
+        };
+        mdm_tools::chosen::choose(&dir, which, &path)
+            .map(|i| i.version)
+            .map_err(|e| e.to_string())
+    }
+
+    pub fn forget_helper(&self, kind: crate::helpers::HelperKind) -> Result<(), String> {
+        let dir = crate::store::data_dir().join("tools");
+        let which = match kind {
+            crate::helpers::HelperKind::YtDlp => mdm_tools::chosen::Helper::YtDlp,
+            crate::helpers::HelperKind::Ffmpeg => mdm_tools::chosen::Helper::Ffmpeg,
+        };
+        mdm_tools::chosen::forget(&dir, which).map_err(|e| e.to_string())
     }
 
     /// Current progress of a job, if it still exists.

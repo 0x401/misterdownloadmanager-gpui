@@ -86,11 +86,12 @@ pub enum Section {
     Sounds,
     Regional,
     Archives,
+    Helpers,
     Remote,
 }
 
 impl Section {
-    pub const ALL: [Section; 13] = [
+    pub const ALL: [Section; 14] = [
         Section::General,
         Section::Appearance,
         Section::FileTypes,
@@ -103,6 +104,7 @@ impl Section {
         Section::Sounds,
         Section::Regional,
         Section::Archives,
+        Section::Helpers,
         Section::Remote,
     ];
 
@@ -120,6 +122,7 @@ impl Section {
             Section::Sounds => "声音",
             Section::Regional => "区域",
             Section::Archives => "压缩包",
+            Section::Helpers => "工具",
             Section::Remote => "远程控制",
         }
     }
@@ -204,6 +207,7 @@ const COMMANDS: &[(&str, CommandKind)] = &[
     ("设置 · 代理", CommandKind::Settings(Section::Proxy)),
     ("设置 · 声音", CommandKind::Settings(Section::Sounds)),
     ("设置 · 压缩包", CommandKind::Settings(Section::Archives)),
+    ("设置 · 工具", CommandKind::Settings(Section::Helpers)),
 ];
 
 /// Whether a browser's manifest points at our helper. Read the files
@@ -378,6 +382,12 @@ pub struct Shell {
     video_state: String,
     /// Whether to offer the "install yt-dlp" button.
     video_install: bool,
+    /// Helpers page: status line and which tool is installing.
+    helper_status: String,
+    helper_busy: Option<mdm_core::helpers::HelperKind>,
+    /// Path fields for the Helpers page (kept alive across repaints).
+    helper_ytdlp_path: Entity<InputState>,
+    helper_ffmpeg_path: Entity<InputState>,
     /// Video downloads started from the Add sheet, keyed by hub id.
     videos: Vec<(u64, String)>,
     /// Receives downloads from the store-bought browser extension.
@@ -480,6 +490,12 @@ impl Shell {
                 },
             ));
         }
+        let helper_ytdlp_path = _cx.new(|cx| {
+            InputState::new(window, cx).placeholder("自己的 yt-dlp 程序路径（可选）")
+        });
+        let helper_ffmpeg_path = _cx.new(|cx| {
+            InputState::new(window, cx).placeholder("自己的 ffmpeg 程序路径（可选）")
+        });
         let site_pattern = _cx.new(|cx| {
             InputState::new(window, cx).placeholder("例如 *.example.com")
         });
@@ -522,6 +538,10 @@ impl Shell {
             video_lookup: None,
             video_state: String::new(),
             video_install: false,
+            helper_status: String::new(),
+            helper_busy: None,
+            helper_ytdlp_path,
+            helper_ffmpeg_path,
             videos: Vec::new(),
             browser_ipc: None, // started below once the registration is known
             host_registered: query_host_status(),
@@ -1820,13 +1840,21 @@ impl Shell {
                     self.video_state = "需要安装 yt-dlp 才能下载视频".into();
                     self.video_install = true;
                 }
-                mdm_core::video::Event::Installed(Ok(version)) => {
-                    self.video_state = format!("yt-dlp {version} 已安装，可重新选择画质");
-                    self.video_install = false;
-                }
-                mdm_core::video::Event::Installed(Err(why)) => {
-                    self.video_state = format!("yt-dlp 安装失败：{why}");
-                    self.video_install = false;
+                mdm_core::video::Event::Installed { kind, result } => {
+                    let name = kind.label();
+                    self.helper_busy = None;
+                    match result {
+                        Ok(version) => {
+                            self.helper_status = format!("{name} {version} 已安装");
+                            self.video_state = format!("{name} {version} 已安装，可重新选择画质");
+                            self.video_install = false;
+                        }
+                        Err(why) => {
+                            self.helper_status = format!("{name} 安装失败：{why}");
+                            self.video_state = format!("{name} 安装失败：{why}");
+                            self.video_install = false;
+                        }
+                    }
                 }
                 mdm_core::video::Event::Started { id } => {
                     let name = self
@@ -2667,6 +2695,125 @@ impl Shell {
                             .into_any_element()
                     }),
             )
+    }
+
+    /// One helper's card on the Helpers page: what is in use, an install
+    /// button, and a field to point at a program the person already has.
+    fn helper_group(
+        &self,
+        t: &Tokens,
+        kind: mdm_core::helpers::HelperKind,
+        hint: &'static str,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let name = kind.label();
+        let status = mdm_core::helpers::status(kind);
+        let state = match &status {
+            Some(info) => {
+                let source = if info.chosen {
+                    "（指定）"
+                } else if info.system {
+                    "（系统）"
+                } else {
+                    ""
+                };
+                format!("{} {}{}\n{}", name, info.version, source, info.path.display())
+            }
+            None => format!("{name}：未安装"),
+        };
+        let busy = self.helper_busy == Some(kind);
+        let field = match kind {
+            mdm_core::helpers::HelperKind::YtDlp => &self.helper_ytdlp_path,
+            mdm_core::helpers::HelperKind::Ffmpeg => &self.helper_ffmpeg_path,
+        };
+        setting_group(
+            t,
+            name,
+            hint,
+            v_flex()
+                .gap_2()
+                .child(div().text_xs().child(state))
+                .child(
+                    h_flex()
+                        .gap_1()
+                        .child(
+                            div()
+                                .px_3()
+                                .h(px(26.))
+                                .flex()
+                                .items_center()
+                                .rounded(layout::RADIUS_MD)
+                                .bg(if busy { t.neutral_soft } else { t.accent })
+                                .text_color(if busy { t.text_tertiary } else { t.accent_fg })
+                                .id(ElementId::Name(format!("helper-install-{name}").into()))
+                                .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                                    let Some(hub) = &this.video else { return };
+                                    this.helper_busy = Some(kind);
+                                    this.helper_status = format!("正在安装 {name}…");
+                                    hub.install_helper(kind, &this.settings.proxy);
+                                    cx.notify();
+                                }))
+                                .child(if busy { "安装中…" } else { "安装 / 更新" }),
+                        )
+                        .when(status.as_ref().is_some_and(|s| s.chosen), |this| {
+                            this.child(
+                                div()
+                                    .px_3()
+                                    .h(px(26.))
+                                    .flex()
+                                    .items_center()
+                                    .rounded(layout::RADIUS_MD)
+                                    .border_1()
+                                    .border_color(t.border)
+                                    .text_xs()
+                                    .text_color(t.text_secondary)
+                                    .id(ElementId::Name(format!("helper-forget-{name}").into()))
+                                    .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                                        if let Some(hub) = &this.video {
+                                            this.helper_status = hub.forget_helper(kind)
+                                                .map(|_| format!("已恢复 {name} 的默认程序"))
+                                                .unwrap_or_else(|e| format!("恢复失败：{e}"));
+                                        }
+                                        cx.notify();
+                                    }))
+                                    .child("恢复默认"),
+                            )
+                        }),
+                )
+                .child(Input::new(field).w_full())
+                .child(
+                    div()
+                        .w(px(90.))
+                        .px_3()
+                        .h(px(26.))
+                        .flex()
+                        .items_center()
+                        .rounded(layout::RADIUS_MD)
+                        .border_1()
+                        .border_color(t.border)
+                        .text_xs()
+                        .text_color(t.text_secondary)
+                        .id(ElementId::Name(format!("helper-choose-{name}").into()))
+                        .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                            let path = match kind {
+                                mdm_core::helpers::HelperKind::YtDlp =>
+                                    this.helper_ytdlp_path.read(cx).value().to_string(),
+                                mdm_core::helpers::HelperKind::Ffmpeg =>
+                                    this.helper_ffmpeg_path.read(cx).value().to_string(),
+                            };
+                            if path.is_empty() {
+                                this.helper_status = "请先填写程序路径".into();
+                            } else if let Some(hub) = &this.video {
+                                this.helper_status = hub.choose_helper(kind, path.into())
+                                    .map(|v| format!("{name} {v} 已设为指定程序"))
+                                    .unwrap_or_else(|e| format!("设置失败：{e}"));
+                            }
+                            let _ = window;
+                            cx.notify();
+                        }))
+                        .child("使用此程序"),
+                ),
+        )
     }
 
     /// The video section of the Add sheet: a lookup status, or the quality
@@ -3591,6 +3738,27 @@ impl Shell {
                             |this, on| this.settings.keep_archive = on,
                         )),
                 ))
+                .into_any_element(),
+            Section::Helpers => v_flex()
+                .gap_4()
+                .child(self.helper_group(
+                    t,
+                    mdm_core::helpers::HelperKind::YtDlp,
+                    "解析视频站点、列出画质并下载视频。",
+                    cx,
+                ))
+                .child(self.helper_group(
+                    t,
+                    mdm_core::helpers::HelperKind::Ffmpeg,
+                    "合并视频与声音、转换格式；也可直接使用系统安装的版本。",
+                    cx,
+                ))
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(t.text_tertiary)
+                        .child(self.helper_status.clone()),
+                )
                 .into_any_element(),
             Section::Proxy => {
                 let mut page = v_flex().gap_4().child(setting_group(

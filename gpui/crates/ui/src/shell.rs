@@ -832,6 +832,13 @@ fn start_route() -> Route {
         .unwrap_or(Route::Downloads(View::All))
 }
 
+/// The system's own completion chime, played without waiting for it.
+fn play_done_sound() {
+    let _ = std::process::Command::new("afplay")
+        .arg("/System/Library/Sounds/Glass.aiff")
+        .spawn();
+}
+
 /// An error message cut to what a row can show.
 fn shorten(text: &str, limit: usize) -> String {
     if text.chars().count() <= limit {
@@ -918,6 +925,38 @@ fn trash(path: &std::path::Path) -> std::io::Result<()> {
             std::fs::remove_file(path)
         }
     }
+}
+
+/// One line of the queue page: where it is in line, and what it is.
+fn queue_row(t: &Tokens, task: &Task, position: Option<usize>) -> AnyElement {
+    h_flex()
+        .h(px(30.))
+        .px_2()
+        .gap_3()
+        .items_center()
+        .rounded(layout::RADIUS_MD)
+        .border_1()
+        .border_color(t.border)
+        .child(
+            div()
+                .w(px(20.))
+                .flex_shrink_0()
+                .text_xs()
+                .text_color(t.text_tertiary)
+                .child(match position {
+                    Some(at) => at.to_string(),
+                    None => "▶".to_string(),
+                }),
+        )
+        .child(div().flex_1().min_w_0().truncate().child(task.name.clone()))
+        .child(
+            div()
+                .flex_shrink_0()
+                .text_xs()
+                .text_color(t.text_tertiary)
+                .child(task.size.map(bytes).unwrap_or_else(|| "大小未知".into())),
+        )
+        .into_any_element()
 }
 
 fn menu_divider(t: &Tokens) -> impl IntoElement {
@@ -1062,7 +1101,18 @@ impl Shell {
                     .collect::<Vec<_>>(),
             )
             .child(nav_group(t, "队列"))
-            .child(self.nav_row(t, "计划任务", "23:00".into(), false, cx, Route::Scheduler))
+            .child(self.nav_row(
+                t,
+                "下载队列",
+                self.tasks
+                    .iter()
+                    .filter(|task| task.status == Status::Queued)
+                    .count()
+                    .to_string(),
+                matches!(self.route, Route::Queues | Route::Scheduler),
+                cx,
+                Route::Queues,
+            ))
             .child(divider(t))
             .child(self.nav_row(
                 t,
@@ -1128,7 +1178,7 @@ impl Shell {
         match self.route {
             Route::Settings(section) => self.settings(t, section, cx).into_any_element(),
             Route::Downloads(view) => self.downloads(t, view, cx).into_any_element(),
-            _ => self.downloads(t, View::All, cx).into_any_element(),
+            Route::Queues | Route::Scheduler => self.queue_page(t).into_any_element(),
         }
     }
 }
@@ -1167,7 +1217,9 @@ impl Shell {
             return;
         }
 
-        let waiting: Vec<usize> = self
+        // Oldest first: the queue is a line, and the list's sort order is only
+        // about what is being looked at.
+        let mut waiting: Vec<usize> = self
             .tasks
             .iter()
             .enumerate()
@@ -1175,6 +1227,7 @@ impl Shell {
             .filter(|(_, task)| !self.jobs.iter().any(|job| job.id() == task.id))
             .map(|(ix, _)| ix)
             .collect();
+        waiting.sort_by_key(|ix| (self.tasks[*ix].added, self.tasks[*ix].id));
 
         let limit_value = self.settings.speed_limit_bytes();
         let connections = self.settings.connections();
@@ -1230,6 +1283,9 @@ impl Shell {
                     }
                     if slot.status != update.status {
                         settled = true;
+                        if update.status == Status::Done && self.settings.sound_on_done {
+                            play_done_sound();
+                        }
                     }
                     *slot = update;
                 }
@@ -1574,6 +1630,82 @@ impl Shell {
             MenuAction::Remove => self.remove_at(row, cx),
         }
         cx.notify();
+    }
+
+    /// The queue as its own page: what is waiting, in the order it will start.
+    fn queue_page(&self, t: &Tokens) -> impl IntoElement {
+        let mut waiting: Vec<&Task> = self
+            .tasks
+            .iter()
+            .filter(|task| task.status == Status::Queued)
+            .collect();
+        waiting.sort_by_key(|task| (task.added, task.id));
+        let running: Vec<&Task> = self
+            .tasks
+            .iter()
+            .filter(|task| task.status.is_active())
+            .collect();
+
+        v_flex()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .child(
+                h_flex()
+                    .h(px(44.))
+                    .px_4()
+                    .items_center()
+                    .justify_between()
+                    .border_b_1()
+                    .border_color(t.border)
+                    .child(div().font_semibold().child("队列"))
+                    .child(
+                        div().text_xs().text_color(t.text_tertiary).child(format!(
+                            "同时下载 {} · 排队 {}",
+                            self.settings.active(),
+                            waiting.len()
+                        )),
+                    ),
+            )
+            .child(
+                v_flex()
+                    .p_4()
+                    .gap_3()
+                    .child(nav_group(t, "正在下载"))
+                    .child(if running.is_empty() {
+                        div()
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child("没有正在下载的任务")
+                            .into_any_element()
+                    } else {
+                        v_flex()
+                            .gap_1()
+                            .children(running.into_iter().map(|task| {
+                                queue_row(t, task, None)
+                            }))
+                            .into_any_element()
+                    })
+                    .child(nav_group(t, "等待中"))
+                    .child(if waiting.is_empty() {
+                        div()
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child("队列是空的")
+                            .into_any_element()
+                    } else {
+                        v_flex()
+                            .gap_1()
+                            .children(
+                                waiting
+                                    .into_iter()
+                                    .enumerate()
+                                    .map(|(at, task)| queue_row(t, task, Some(at + 1)))
+                                    .collect::<Vec<_>>(),
+                            )
+                            .into_any_element()
+                    }),
+            )
     }
 
     /// The Add sheet: a link from the clipboard, the folder it lands in, and
@@ -2086,6 +2218,18 @@ impl Shell {
                     ),
                 ))
                 .into_any_element(),
+            Section::Sounds => v_flex()
+                .gap_4()
+                .child(setting_group(
+                    t,
+                    "下载完成时",
+                    "一个下载完成时播放提示音。",
+                    h_flex()
+                        .gap_1()
+                        .child(self.sound_choice(t, true, cx))
+                        .child(self.sound_choice(t, false, cx)),
+                ))
+                .into_any_element(),
             Section::Connection => v_flex()
                 .gap_4()
                 .child(setting_group(
@@ -2150,6 +2294,33 @@ impl Shell {
                 cx.notify();
             }))
             .child(label)
+            .into_any_element()
+    }
+
+    fn sound_choice(&self, t: &Tokens, on: bool, cx: &mut Context<Self>) -> AnyElement {
+        let active = self.settings.sound_on_done == on;
+        div()
+            .px_3()
+            .h(px(26.))
+            .flex()
+            .items_center()
+            .rounded(layout::RADIUS_MD)
+            .border_1()
+            .when(active, |this| {
+                this.border_color(t.accent)
+                    .bg(t.accent_soft)
+                    .text_color(t.accent)
+            })
+            .when(!active, |this| {
+                this.border_color(t.border).text_color(t.text_secondary)
+            })
+            .id(ElementId::Name(format!("sound-{on}").into()))
+            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                this.settings.sound_on_done = on;
+                this.persist_settings();
+                cx.notify();
+            }))
+            .child(if on { "开" } else { "关" })
             .into_any_element()
     }
 

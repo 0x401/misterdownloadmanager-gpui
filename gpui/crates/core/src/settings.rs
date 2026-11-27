@@ -36,6 +36,8 @@ pub struct Settings {
     pub max_active: u32,
     /// Bytes per second for the whole program; 0 is no limit.
     pub speed_limit: u64,
+    /// Play a sound when a download finishes.
+    pub sound_on_done: bool,
     /// The window's last place and size: `(x, y, width, height)` in logical
     /// pixels. None until the window has been moved or resized once.
     pub window: Option<(f32, f32, f32, f32)>,
@@ -48,6 +50,7 @@ impl Default for Settings {
             max_connections: DEFAULT_CONNECTIONS,
             max_active: DEFAULT_ACTIVE,
             speed_limit: 0,
+            sound_on_done: true,
             window: None,
         }
     }
@@ -131,6 +134,7 @@ mod tests {
             max_connections: 12,
             max_active: 2,
             speed_limit: 5_000_000,
+            sound_on_done: false,
             window: Some((100.0, 80.0, 1180.0, 760.0)),
         };
         save_to(&file, &settings).expect("saved");

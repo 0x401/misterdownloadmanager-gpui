@@ -273,6 +273,9 @@ impl Shell {
         if let Ok(url) = std::env::var("MDM_ADD_URL") {
             shell.start_download(url, _cx);
         }
+        // Rows that were waiting when the program closed keep waiting only
+        // until there is a slot for them.
+        shell.pump(_cx);
         shell
     }
 
@@ -461,37 +464,72 @@ impl Shell {
         self.select(pick, cx);
     }
 
-    /// Space: stop the focused download, or start it again.
-    fn toggle_pause(&mut self, cx: &mut Context<Self>) {
-        let at = self.focus_index();
-        self.toggle_at(at, cx);
-    }
-
-    /// Stop or start the row at `at`.
-    fn toggle_at(&mut self, at: usize, cx: &mut Context<Self>) {
-        // A download the engine runs is stopped by cancelling it: what arrived
-        // stays on disk, and its row says so.
-        if let Some(task) = self.tasks.get(at).cloned()
-            && let Some(job) = self.jobs.iter().find(|job| job.id() == task.id)
-        {
-            job.cancel();
-            if let Some(slot) = self.tasks.get_mut(at) {
-                slot.status = Status::Paused;
-                slot.rate = 0;
-                slot.connections = 0;
-            }
-            cx.notify();
+    /// Space: starts or stops what is selected — one row, or all of them.
+    fn toggle_selected(&mut self, cx: &mut Context<Self>) {
+        let ids = self.selection.ids().to_vec();
+        if ids.is_empty() {
             return;
         }
+        // When anything selected is stopped, the key starts them all; otherwise
+        // it stops them all. That is what the same key does in a player.
+        let any_stopped = ids.iter().any(|id| {
+            self.tasks
+                .iter()
+                .find(|task| task.id == *id)
+                .is_some_and(|task| !task.status.is_active())
+        });
+        for id in ids {
+            let Some(at) = self.tasks.iter().position(|task| task.id == id) else {
+                continue;
+            };
+            if any_stopped {
+                self.start_at(at, cx);
+            } else {
+                self.stop_at(at, cx);
+            }
+        }
+        self.persist();
+        self.pump(cx);
+    }
 
+    /// Stops the row at `at`: a running download is cancelled (what arrived stays
+    /// on disk), a waiting one simply stops waiting.
+    fn stop_at(&mut self, at: usize, cx: &mut Context<Self>) {
         let Some(task) = self.tasks.get(at).cloned() else {
             return;
         };
-        // A stopped row starts again from the state the engine left beside its
-        // file — the bytes already on disk are not fetched twice.
-        if task.status == Status::Paused {
+        if let Some(pos) = self.jobs.iter().position(|job| job.id() == task.id) {
+            self.jobs[pos].cancel();
+            self.jobs.remove(pos);
+        }
+        if let Some(slot) = self.tasks.get_mut(at) {
+            if slot.status.is_active() || slot.status == Status::Queued {
+                slot.status = Status::Paused;
+            }
+            slot.rate = 0;
+            slot.connections = 0;
+        }
+        cx.notify();
+    }
+
+    /// Starts the row at `at`: continues it from its resume state when there is
+    /// one, else puts it back in the queue to start from the beginning.
+    fn start_at(&mut self, at: usize, cx: &mut Context<Self>) {
+        let Some(task) = self.tasks.get(at).cloned() else {
+            return;
+        };
+        if self.jobs.iter().any(|job| job.id() == task.id) {
+            return;
+        }
+        // Nothing to fetch from: the row only says why.
+        if task.source.is_empty() && !mdm_jobs::can_resume(&task.path()) {
+            return;
+        }
+
+        if mdm_jobs::can_resume(&task.path()) {
             match self.runner.resume(task.id, task.path()) {
                 Ok(job) => {
+                    job.set_limit(self.settings.speed_limit_bytes());
                     self.jobs.push(job);
                     if let Some(slot) = self.tasks.get_mut(at) {
                         slot.status = Status::Connecting;
@@ -505,28 +543,26 @@ impl Shell {
                     }
                 }
             }
-            self.persist();
-            cx.notify();
             return;
         }
 
-        let Some(task) = self.tasks.get_mut(at) else {
+        if let Some(slot) = self.tasks.get_mut(at) {
+            slot.status = Status::Queued;
+        }
+        self.pump(cx);
+    }
+
+    /// One key on one row: the row under the keyboard.
+    fn toggle_at(&mut self, at: usize, cx: &mut Context<Self>) {
+        let Some(task) = self.tasks.get(at) else {
             return;
         };
-        task.status = match task.status {
-            Status::Running | Status::Connecting => {
-                task.rate = 0;
-                task.connections = 0;
-                Status::Paused
-            }
-            other => other,
-        };
-        if task.status == Status::Running && task.rate == 0 {
-            // Until the engine drives the rate, a resumed row shows the sample.
-            task.rate = 3_200_000;
-            task.connections = 16;
+        if task.status.is_active() || task.status == Status::Queued {
+            self.stop_at(at, cx);
+        } else {
+            self.start_at(at, cx);
         }
-        cx.notify();
+        self.persist();
     }
 
     /// Take the row at `at` out of the list.
@@ -595,7 +631,7 @@ impl Shell {
                 let last = self.tasks.len().saturating_sub(1);
                 self.move_to(last, shift, cx);
             }
-            ("space", false) => self.toggle_pause(cx),
+            ("space", false) => self.toggle_selected(cx),
             ("delete", _) | ("backspace", _) => self.remove_selected(cx),
             _ => {}
         }
@@ -902,32 +938,76 @@ impl Shell {
 // ---- downloads -------------------------------------------------------------------------
 
 impl Shell {
-    /// Starts a download the engine runs. Until the Add sheet exists (M2), the
-    /// ＋ button and `MDM_ADD_URL` both come here.
+    /// Adds a download to the list. It runs when a slot is free: the list may
+    /// hold more downloads than the settings let run at once.
     fn start_download(&mut self, url: String, cx: &mut Context<Self>) {
         self.next_id += 1;
         let id = self.next_id;
         let dir = self.settings.save_to.clone();
 
-        // The row exists before the engine answers, so the list shows it at once.
-        let mut row = Task::new(id, file_hint(&url), dir.clone());
-        row.host = host_of(&url);
-        row.status = Status::Connecting;
+        // The row exists before anything is fetched, so the list shows it at once.
+        let mut row = Task::new(id, file_hint(&url), dir);
+        row.source = url;
+        row.host = host_of(&row.source);
+        row.status = Status::Queued;
+        self.selection.set(id);
+        self.tasks.insert(0, row);
+        self.persist();
+        self.pump(cx);
+    }
 
-        match self.runner.start(id, &url, dir, self.settings.connections()) {
-            Ok(job) => {
-                self.jobs.push(job);
-                self.selection.set(row.id);
-                self.tasks.insert(0, row);
+    /// Starts waiting downloads while there is room to run them. Called whenever
+    /// the list changes: a new download, a finished one, a setting.
+    fn pump(&mut self, cx: &mut Context<Self>) {
+        let limit = self.settings.active();
+        let mut active = self
+            .tasks
+            .iter()
+            .filter(|task| task.status.is_active())
+            .count();
+        if active >= limit {
+            return;
+        }
+
+        let waiting: Vec<usize> = self
+            .tasks
+            .iter()
+            .enumerate()
+            .filter(|(_, task)| task.status == Status::Queued && !task.source.is_empty())
+            .filter(|(_, task)| !self.jobs.iter().any(|job| job.id() == task.id))
+            .map(|(ix, _)| ix)
+            .collect();
+
+        let limit_value = self.settings.speed_limit_bytes();
+        let connections = self.settings.connections();
+        let mut started = false;
+        for ix in waiting {
+            if active >= limit {
+                break;
             }
-            Err(why) => {
-                eprintln!("download did not start: {why}");
-                row.status = Status::Failed;
-                row.host = why;
-                self.tasks.insert(0, row);
+            let (id, url, dir) = {
+                let task = &self.tasks[ix];
+                (task.id, task.source.clone(), task.dir.clone())
+            };
+            match self.runner.start(id, &url, dir, connections) {
+                Ok(job) => {
+                    job.set_limit(limit_value);
+                    self.jobs.push(job);
+                    self.tasks[ix].status = Status::Connecting;
+                    active += 1;
+                    started = true;
+                }
+                Err(why) => {
+                    eprintln!("download did not start: {why}");
+                    self.tasks[ix].status = Status::Failed;
+                    self.tasks[ix].host = why;
+                    started = true;
+                }
             }
         }
-        self.persist();
+        if started {
+            self.persist();
+        }
         cx.notify();
     }
 
@@ -961,11 +1041,19 @@ impl Shell {
                 }
             }
         }
+        // A job that is over gives its slot to whatever waits behind it.
+        let finished = self.jobs.iter().any(|job| job.is_over());
+        if finished {
+            self.jobs.retain(|job| !job.is_over());
+        }
         if settled {
             self.persist();
         }
         if changed {
             cx.notify();
+        }
+        if finished {
+            self.pump(cx);
         }
     }
 
@@ -1634,6 +1722,39 @@ impl Shell {
                         ),
                 ))
                 .into_any_element(),
+            Section::Downloads => v_flex()
+                .gap_4()
+                .child(setting_group(
+                    t,
+                    "同时下载",
+                    "同时进行的下载数量，其余的在列表里排队。",
+                    h_flex()
+                        .gap_2()
+                        .items_center()
+                        .child(self.active_step(t, "−", -1, cx))
+                        .child(
+                            div()
+                                .w(px(36.))
+                                .flex()
+                                .justify_center()
+                                .text_size(px(15.))
+                                .font_semibold()
+                                .child(self.settings.active().to_string()),
+                        )
+                        .child(self.active_step(t, "＋", 1, cx)),
+                ))
+                .child(setting_group(
+                    t,
+                    "限速",
+                    "整个程序的下行速度上限，对正在下载的也立即生效。",
+                    h_flex().gap_1().children(
+                        mdm_core::settings::SPEED_CHOICES
+                            .into_iter()
+                            .map(|bytes| self.speed_choice(t, bytes, cx))
+                            .collect::<Vec<_>>(),
+                    ),
+                ))
+                .into_any_element(),
             Section::Connection => v_flex()
                 .gap_4()
                 .child(setting_group(
@@ -1695,6 +1816,75 @@ impl Shell {
             .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                 this.settings.save_to = target.clone();
                 this.persist_settings();
+                cx.notify();
+            }))
+            .child(label)
+            .into_any_element()
+    }
+
+    fn active_step(
+        &self,
+        t: &Tokens,
+        glyph: &'static str,
+        by: i32,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        div()
+            .w(px(28.))
+            .h(px(28.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(layout::RADIUS_MD)
+            .border_1()
+            .border_color(t.border)
+            .text_color(t.text_secondary)
+            .hover(|s| s.bg(t.surface_sunken).border_color(t.border_strong))
+            .id(ElementId::Name(format!("active-{by}").into()))
+            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                let next = this.settings.active() as i32 + by;
+                this.settings.max_active = next.clamp(
+                    mdm_core::settings::MIN_ACTIVE as i32,
+                    mdm_core::settings::MAX_ACTIVE as i32,
+                ) as u32;
+                this.persist_settings();
+                this.pump(cx);
+                cx.notify();
+            }))
+            .child(glyph)
+            .into_any_element()
+    }
+
+    fn speed_choice(&self, t: &Tokens, bytes: u64, cx: &mut Context<Self>) -> AnyElement {
+        let active = self.settings.speed_limit == bytes;
+        let label = if bytes == 0 {
+            "不限".to_string()
+        } else {
+            format!("{} MB/s", bytes / 1_000_000)
+        };
+        div()
+            .px_3()
+            .h(px(26.))
+            .flex()
+            .items_center()
+            .rounded(layout::RADIUS_MD)
+            .border_1()
+            .when(active, |this| {
+                this.border_color(t.accent)
+                    .bg(t.accent_soft)
+                    .text_color(t.accent)
+            })
+            .when(!active, |this| {
+                this.border_color(t.border).text_color(t.text_secondary)
+            })
+            .id(ElementId::Name(format!("speed-{bytes}").into()))
+            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                this.settings.speed_limit = bytes;
+                this.persist_settings();
+                // Takes effect on what is already running, not only the next one.
+                for job in &this.jobs {
+                    job.set_limit(this.settings.speed_limit_bytes());
+                }
                 cx.notify();
             }))
             .child(label)

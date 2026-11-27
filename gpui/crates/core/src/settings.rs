@@ -17,6 +17,14 @@ pub const MIN_CONNECTIONS: u32 = 1;
 pub const MAX_CONNECTIONS: u32 = 32;
 pub const DEFAULT_CONNECTIONS: u32 = 8;
 
+/// How many downloads run at once, and the ends of that range.
+pub const MIN_ACTIVE: u32 = 1;
+pub const MAX_ACTIVE: u32 = 8;
+pub const DEFAULT_ACTIVE: u32 = 3;
+
+/// The speed limits the settings offer, in bytes per second; 0 is no limit.
+pub const SPEED_CHOICES: [u64; 5] = [0, 1_000_000, 5_000_000, 10_000_000, 50_000_000];
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -24,6 +32,10 @@ pub struct Settings {
     pub save_to: PathBuf,
     /// How many connections one download may open.
     pub max_connections: u32,
+    /// How many downloads run at the same time; the rest wait in the list.
+    pub max_active: u32,
+    /// Bytes per second for the whole program; 0 is no limit.
+    pub speed_limit: u64,
 }
 
 impl Default for Settings {
@@ -31,6 +43,8 @@ impl Default for Settings {
         Self {
             save_to: downloads_dir(),
             max_connections: DEFAULT_CONNECTIONS,
+            max_active: DEFAULT_ACTIVE,
+            speed_limit: 0,
         }
     }
 }
@@ -39,6 +53,16 @@ impl Settings {
     /// `max_connections`, kept inside the range the engine accepts.
     pub fn connections(&self) -> u32 {
         self.max_connections.clamp(MIN_CONNECTIONS, MAX_CONNECTIONS)
+    }
+
+    /// `max_active`, kept inside the range the list can schedule.
+    pub fn active(&self) -> usize {
+        self.max_active.clamp(MIN_ACTIVE, MAX_ACTIVE) as usize
+    }
+
+    /// The speed limit as the engine wants it: `None` when there is none.
+    pub fn speed_limit_bytes(&self) -> Option<u64> {
+        (self.speed_limit > 0).then_some(self.speed_limit)
     }
 }
 
@@ -101,6 +125,8 @@ mod tests {
         let settings = Settings {
             save_to: PathBuf::from("/tmp/somewhere"),
             max_connections: 12,
+            max_active: 2,
+            speed_limit: 5_000_000,
         };
         save_to(&file, &settings).expect("saved");
         assert_eq!(load_from(&file).expect("loaded"), settings);
@@ -123,5 +149,22 @@ mod tests {
         assert_eq!(settings.connections(), MIN_CONNECTIONS);
         settings.max_connections = 999;
         assert_eq!(settings.connections(), MAX_CONNECTIONS);
+    }
+
+    #[test]
+    fn at_least_one_download_runs() {
+        let mut settings = Settings::default();
+        settings.max_active = 0;
+        assert_eq!(settings.active(), MIN_ACTIVE as usize);
+        settings.max_active = 99;
+        assert_eq!(settings.active(), MAX_ACTIVE as usize);
+    }
+
+    #[test]
+    fn zero_means_no_speed_limit() {
+        let mut settings = Settings::default();
+        assert_eq!(settings.speed_limit_bytes(), None);
+        settings.speed_limit = 1_000_000;
+        assert_eq!(settings.speed_limit_bytes(), Some(1_000_000));
     }
 }

@@ -103,7 +103,15 @@ impl Job {
             let elapsed = now.duration_since(at).as_secs_f64();
             if elapsed >= 0.05 {
                 let gained = snap.downloaded.saturating_sub(was);
-                self.rate = (gained as f64 / elapsed) as u64;
+                // The engine's counter moves in bursts (a connection flushes a
+                // segment's worth at once), so one sample is noise: the row
+                // shows a smoothed rate rather than the last interval's.
+                let instant = gained as f64 / elapsed;
+                self.rate = if self.rate == 0 {
+                    instant as u64
+                } else {
+                    (self.rate as f64 * 0.7 + instant * 0.3) as u64
+                };
             }
         }
         self.last = Some((snap.downloaded, now));
@@ -128,6 +136,11 @@ impl Job {
         task.connections = snap.connections.len() as u16;
         task.connections_max = self.connections_max;
         task
+    }
+
+    /// Caps how fast it goes, in bytes a second; `None` lifts the cap.
+    pub fn set_limit(&self, bytes_per_second: Option<u64>) {
+        self.download.set_speed_limit(bytes_per_second);
     }
 
     /// Stop it: the connections close and what arrived stays on disk.
@@ -161,6 +174,12 @@ fn status_of(snap: &Snapshot) -> Status {
         State::Done => Status::Done,
         State::Failed => Status::Failed,
     }
+}
+
+/// Is there a resume state beside this file, so it can be continued rather
+/// than fetched again?
+pub fn can_resume(dest: &std::path::Path) -> bool {
+    mdm_engine::state::state_path(dest).is_file()
 }
 
 /// The category a finished download files under, for the sidebar's tree.

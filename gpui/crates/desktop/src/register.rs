@@ -183,13 +183,26 @@ fn our_helper() -> Result<PathBuf, String> {
             let _ = std::fs::set_permissions(&copy, std::fs::Permissions::from_mode(0o755));
         }
     }
+    // The copy lives elsewhere; tell it where the main program is so it can
+    // start the app when a browser hands it a download.
+    if let Some(dir) = copy.parent() {
+        let _ = std::fs::write(
+            dir.join("app-path"),
+            std::fs::canonicalize(std::env::current_exe().map_err(|e| e.to_string())?)
+                .unwrap_or_else(|_| std::env::current_exe().unwrap())
+                .to_string_lossy()
+                .as_bytes(),
+        );
+    }
     Ok(copy)
 }
 
 /// Remove a helper copy we made in the home folder.
 fn remove_helper_copy() {
-    let _ = std::fs::remove_file(safe_helper());
-    if let Some(dir) = safe_helper().parent() {
+    let copy = safe_helper();
+    let _ = std::fs::remove_file(&copy);
+    if let Some(dir) = copy.parent() {
+        let _ = std::fs::remove_file(dir.join("app-path"));
         let _ = std::fs::remove_dir(dir); // only succeeds when empty
     }
 }

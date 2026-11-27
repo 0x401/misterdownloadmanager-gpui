@@ -3895,16 +3895,16 @@ impl Shell {
     /// the current state.
     fn host_button(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let registered = self.host_registered;
-        let label = if registered { "移除联动" } else { "注册联动" };
+        let label = if registered { "移除" } else { "注册" };
         div()
-            .px_3()
+            .w(px(60.))
+            .justify_center()
             .h(px(26.))
             .flex()
             .items_center()
             .rounded(layout::RADIUS_MD)
             .bg(t.accent)
             .text_color(t.accent_fg)
-            .text_xs()
             .id("host-toggle")
             .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                 this.toggle_browser_host(!registered, cx);

@@ -167,14 +167,21 @@ pub fn clear_endpoint() {
 }
 
 /// The main program beside our helper. Both binaries ship in one folder.
+/// When the helper was copied to a browser-safe folder, an `app-path` file
+/// there names the real program (the copy's own folder has no main binary).
 fn main_program() -> Option<std::path::PathBuf> {
     let exe = std::fs::canonicalize(std::env::current_exe().ok()?).ok()?;
-    exe.parent().map(|dir| {
-        dir.join(format!(
-            "misterdownloadmanager-gpui{}",
-            std::env::consts::EXE_SUFFIX
-        ))
-    })
+    let dir = exe.parent()?;
+    if let Ok(path) = std::fs::read_to_string(dir.join("app-path")) {
+        let path = path.trim();
+        if !path.is_empty() && std::path::Path::new(path).is_file() {
+            return Some(std::path::PathBuf::from(path));
+        }
+    }
+    Some(dir.join(format!(
+        "misterdownloadmanager-gpui{}",
+        std::env::consts::EXE_SUFFIX
+    )))
 }
 
 /// Deliver a download, starting the app first when it isn't running. The

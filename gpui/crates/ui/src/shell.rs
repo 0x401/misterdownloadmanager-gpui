@@ -15,7 +15,7 @@ use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{Sizable as _, TitleBar, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use mdm_core::settings::ProxyMode;
+use mdm_core::settings::{ProxyMode, StartupView};
 use mdm_core::{Category, Pick, Selection, Settings, Status, Task, ago, bytes, eta, rate};
 use mdm_jobs::{Job, Runner};
 
@@ -997,7 +997,12 @@ impl Render for Shell {
 /// and a mode with `MDM_DARK=1`; a normal launch starts on the downloads.
 fn start_route() -> Route {
     let Ok(value) = std::env::var("MDM_START_ROUTE") else {
-        return Route::Downloads(View::All);
+        let settings = mdm_core::settings::load().unwrap_or_default();
+        return match settings.startup_view {
+            StartupView::All => Route::Downloads(View::All),
+            StartupView::Unfinished => Route::Downloads(View::Unfinished),
+            StartupView::Queues => Route::Queues,
+        };
     };
     match value.as_str() {
         "scheduler" => return Route::Scheduler,
@@ -2596,6 +2601,47 @@ impl Shell {
     /// The right-hand column's content: one section's options.
     fn page(&self, t: &Tokens, section: Section, cx: &mut Context<Self>) -> AnyElement {
         match section {
+            Section::General => v_flex()
+                .gap_4()
+                .child(setting_group(
+                    t,
+                    "启动时",
+                    "打开程序后先显示哪一页。",
+                    h_flex().gap_1().children(
+                        [
+                            (StartupView::All, "全部下载"),
+                            (StartupView::Unfinished, "未完成"),
+                            (StartupView::Queues, "下载队列"),
+                        ]
+                        .into_iter()
+                        .map(|(view, label)| self.startup_choice(t, view, label, cx))
+                        .collect::<Vec<_>>(),
+                    ),
+                ))
+                .child(setting_group(
+                    t,
+                    "窗口位置",
+                    "下次打开时回到上次离开的位置和大小。",
+                    h_flex()
+                        .gap_1()
+                        .child(self.on_off_choice(
+                            t,
+                            "restore-window",
+                            true,
+                            self.settings.restore_window,
+                            cx,
+                            |this, on| this.settings.restore_window = on,
+                        ))
+                        .child(self.on_off_choice(
+                            t,
+                            "restore-window",
+                            false,
+                            self.settings.restore_window,
+                            cx,
+                            |this, on| this.settings.restore_window = on,
+                        )),
+                ))
+                .into_any_element(),
             Section::Appearance => v_flex()
                 .gap_4()
                 .child(setting_group(
@@ -2912,6 +2958,39 @@ impl Shell {
     }
 
     /// One of the four ways of reaching the network.
+    fn startup_choice(
+        &self,
+        t: &Tokens,
+        view: StartupView,
+        label: &'static str,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let active = self.settings.startup_view == view;
+        div()
+            .px_3()
+            .h(px(26.))
+            .flex()
+            .items_center()
+            .rounded(layout::RADIUS_MD)
+            .border_1()
+            .when(active, |this| {
+                this.border_color(t.accent)
+                    .bg(t.accent_soft)
+                    .text_color(t.accent)
+            })
+            .when(!active, |this| {
+                this.border_color(t.border).text_color(t.text_secondary)
+            })
+            .id(ElementId::Name(format!("startup-{label}").into()))
+            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                this.settings.startup_view = view;
+                this.persist_settings();
+                cx.notify();
+            }))
+            .child(label)
+            .into_any_element()
+    }
+
     fn proxy_mode(
         &self,
         t: &Tokens,

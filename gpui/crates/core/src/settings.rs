@@ -35,6 +35,16 @@ pub struct CategoryRule {
     pub dir: PathBuf,
 }
 
+/// Which page the window opens on, when no screenshot route is given.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StartupView {
+    #[default]
+    All,
+    Unfinished,
+    Queues,
+}
+
 /// How downloads reach the network (Options → Proxy / Socks).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -120,6 +130,10 @@ pub struct Settings {
     pub rules: Vec<CategoryRule>,
     /// How downloads reach the network.
     pub proxy: ProxySettings,
+    /// Which page opens at startup.
+    pub startup_view: StartupView,
+    /// Whether the window comes back where it was left.
+    pub restore_window: bool,
     /// The window's last place and size: `(x, y, width, height)` in logical
     /// pixels. None until the window has been moved or resized once.
     pub window: Option<(f32, f32, f32, f32)>,
@@ -137,6 +151,8 @@ impl Default for Settings {
             schedule: Schedule::default(),
             rules: Vec::new(),
             proxy: ProxySettings::default(),
+            startup_view: StartupView::All,
+            restore_window: true,
             window: None,
         }
     }
@@ -244,6 +260,8 @@ mod tests {
             schedule: Schedule::default(),
             rules: Vec::new(),
             proxy: ProxySettings::default(),
+            startup_view: StartupView::Unfinished,
+            restore_window: false,
             window: Some((100.0, 80.0, 1180.0, 760.0)),
         };
         save_to(&file, &settings).expect("saved");

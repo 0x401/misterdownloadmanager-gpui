@@ -93,6 +93,14 @@ impl Category {
     }
 }
 
+/// One piece of a segmented download, as the engine reports it.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Segment {
+    pub start: u64,
+    pub cursor: u64,
+    pub end: u64,
+}
+
 /// A row of the download list.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Task {
@@ -125,6 +133,9 @@ pub struct Task {
     pub connections: u16,
     /// How many it may open.
     pub connections_max: u16,
+    /// Where each piece of the file is, and how far it has got.
+    #[serde(default)]
+    pub segments: Vec<Segment>,
     pub category: Category,
 }
 
@@ -147,6 +158,7 @@ impl Task {
             rate: 0,
             connections: 0,
             connections_max: 32,
+            segments: Vec::new(),
         }
     }
 
@@ -163,6 +175,47 @@ impl Task {
     /// The path the file will have when it is done.
     pub fn path(&self) -> PathBuf {
         self.dir.join(&self.name)
+    }
+
+    /// How full each cell of a segment bar is, 0…1. Real segment ranges come
+    /// first; a row with none (paused after a restart, or a size the server
+    /// never told us) falls back to the whole-file progress.
+    pub fn segment_fills(&self, cells: usize) -> Vec<f32> {
+        let fallback = || {
+            let p = self.progress().unwrap_or(0.0);
+            (0..cells)
+                .map(|i| (p * cells as f32 - i as f32).clamp(0.0, 1.0))
+                .collect::<Vec<_>>()
+        };
+        let Some(size) = self.size.filter(|n| *n > 0 && !self.segments.is_empty()) else {
+            return fallback();
+        };
+
+        (0..cells)
+            .map(|i| {
+                let lo = (i as u64 * size) / cells as u64;
+                let hi = ((i + 1) as u64 * size) / cells as u64;
+                let span = hi.saturating_sub(lo);
+                if span == 0 {
+                    return 0.0;
+                }
+                // A segment covers [start, end); cursor is how far it has got.
+                // Sum the downloaded overlap of every segment in this cell.
+                let got: u64 = self
+                    .segments
+                    .iter()
+                    .map(|s| {
+                        let a = s.start.max(lo);
+                        let b = s.end.min(hi);
+                        if b <= a {
+                            return 0;
+                        }
+                        s.cursor.clamp(a, b) - a
+                    })
+                    .sum();
+                (got as f64 / span as f64).clamp(0.0, 1.0) as f32
+            })
+            .collect()
     }
 }
 
@@ -275,5 +328,30 @@ mod tests {
         assert_eq!(eta(100, 10), Some("10 秒".into()));
         assert_eq!(eta(600, 10), Some("1 分".into()));
         assert_eq!(eta(0, 0), None);
+    }
+
+    #[test]
+    fn segment_bar_maps_real_ranges_to_cells() {
+        let mut task = Task::new(1, "a.bin", "/tmp");
+        task.size = Some(120);
+        task.done = 60;
+        // Two cells' worth done in the first half, nothing in the second.
+        task.segments = vec![
+            Segment { start: 0, cursor: 60, end: 60 },
+            Segment { start: 60, cursor: 60, end: 120 },
+        ];
+        assert_eq!(task.segment_fills(4), vec![1.0, 1.0, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn segment_bar_falls_back_to_whole_file_progress() {
+        let mut task = Task::new(1, "a.bin", "/tmp");
+        task.size = Some(100);
+        task.done = 50;
+        // No segments (paused after a restart): the old even fill returns.
+        assert_eq!(task.segment_fills(4), vec![1.0, 1.0, 0.0, 0.0]);
+
+        task.segments = vec![Segment { start: 0, cursor: 100, end: 100 }];
+        assert_eq!(task.segment_fills(4), vec![1.0; 4]);
     }
 }

@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use mdm_core::settings::{ProxyMode, ProxySettings};
-use mdm_core::{Category, Status, Task};
+use mdm_core::{Category, Segment, Status, Task};
 use mdm_engine::download::State;
 use mdm_engine::{Destination, Download, Error, Options, Proxy, Request, Snapshot};
 
@@ -151,6 +151,15 @@ impl Job {
         task.rate = self.rate;
         task.connections = snap.connections.len() as u16;
         task.connections_max = self.connections_max;
+        task.segments = snap
+            .segments
+            .iter()
+            .map(|s| Segment {
+                start: s.start,
+                cursor: s.cursor,
+                end: s.end,
+            })
+            .collect();
         task
     }
 

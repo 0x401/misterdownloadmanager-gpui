@@ -2351,9 +2351,12 @@ impl Shell {
 
     fn detail_body(&self, t: &Tokens, task: &Task) -> AnyElement {
         let size = task.size.map(bytes).unwrap_or_else(|| "大小未知".into());
-        let progress = task.progress().unwrap_or(0.0);
-        let segments = 12;
-        let filled = (progress * segments as f32).round() as usize;
+        let cells = 12;
+        // Each cell covers one slice of the file. Fill it by how much of that
+        // slice the engine's segments have actually downloaded, so a row with
+        // two fast pieces and two slow ones reads as two full and two short
+        // bars — not as one even block of colour.
+        let fills = task.segment_fills(cells);
         let host = if task.host.is_empty() {
             "—".to_string()
         } else {
@@ -2376,12 +2379,19 @@ impl Shell {
                 v_flex()
                     .gap_1()
                     .child(div().text_xs().text_color(t.text_tertiary).child("分段"))
-                    .child(h_flex().gap_0p5().children((0..segments).map(move |i| {
+                    .child(h_flex().gap_0p5().children((0..cells).map(move |i| {
                         div()
                             .flex_1()
                             .h(px(14.))
                             .rounded(layout::RADIUS_SM)
-                            .bg(if i < filled { t.accent } else { t.track })
+                            .bg(t.track)
+                            .child(
+                                div()
+                                    .h_full()
+                                    .w(relative(fills[i]))
+                                    .rounded(layout::RADIUS_SM)
+                                    .bg(t.accent),
+                            )
                     }))),
             )
             .child(field(

@@ -17,4 +17,4 @@ pub mod task;
 pub use schedule::{Action, due};
 pub use selection::{Pick, Selection};
 pub use settings::Settings;
-pub use task::{Category, Status, Task, ago, bytes, eta, rate};
+pub use task::{Category, Segment, Status, Task, ago, bytes, eta, rate};

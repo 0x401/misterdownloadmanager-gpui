@@ -12,6 +12,7 @@ name = "misterdownloadmanager-gpui"
 path = "src/main.rs"
 
 [dependencies]
+mdm-core = { path = "../core" }
 mdm-ui = { path = "../ui" }
 gpui-kit.workspace = true
 

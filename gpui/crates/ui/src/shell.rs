@@ -152,33 +152,21 @@ impl Density {
     }
 }
 
-/// The Add sheet: the link copied in a browser, and where it will land.
+/// The Add sheet: the link, editable, and where it will land.
 struct AddSheet {
+    input: Entity<InputState>,
+    /// What the field holds right now, kept in step by its subscription.
     url: String,
     dir: std::path::PathBuf,
     error: Option<String>,
 }
 
-impl AddSheet {
-    /// Opens on whatever link the clipboard holds — a link is copied, not typed.
-    fn from_clipboard(dir: std::path::PathBuf) -> Self {
-        match read_clipboard() {
-            Some(text) if looks_like_link(&text) => Self {
-                url: text.trim().to_string(),
-                dir,
-                error: None,
-            },
-            Some(_) => Self {
-                url: String::new(),
-                dir,
-                error: Some("剪贴板里没有可下载的链接".into()),
-            },
-            None => Self {
-                url: String::new(),
-                dir,
-                error: Some("读不到剪贴板".into()),
-            },
-        }
+/// What the clipboard offered: a link, and why there is none when there isn't.
+fn clipboard_link() -> (String, Option<String>) {
+    match read_clipboard() {
+        Some(text) if looks_like_link(&text) => (text.trim().to_string(), None),
+        Some(_) => (String::new(), Some("剪贴板里没有可下载的链接".into())),
+        None => (String::new(), Some("读不到剪贴板".into())),
     }
 }
 
@@ -201,6 +189,8 @@ pub struct Shell {
     next_id: u64,
     /// The Add sheet, while it is open.
     add: Option<AddSheet>,
+    /// Keeps the Add sheet's field subscription alive.
+    _add_subscription: Option<Subscription>,
     /// The row menu, while it is open: where it was asked for, and of which row.
     menu: Option<RowMenu>,
     settings: Settings,
@@ -250,6 +240,7 @@ impl Shell {
             jobs: Vec::new(),
             next_id,
             add: None,
+            _add_subscription: None,
             menu: None,
             search,
             query: String::new(),
@@ -385,8 +376,37 @@ impl Shell {
             .sum()
     }
 
-    fn open_add(&mut self, cx: &mut Context<Self>) {
-        self.add = Some(AddSheet::from_clipboard(self.settings.save_to.clone()));
+    fn open_add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (url, error) = clipboard_link();
+        let input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("粘贴或输入链接")
+                .default_value(url.clone())
+        });
+        // The field's changes drive the button's state, so they come back here.
+        let subscription = cx.subscribe_in(
+            &input,
+            window,
+            |this: &mut Self, state, event: &InputEvent, _window, cx| {
+                if matches!(event, InputEvent::Change)
+                    && let Some(add) = &mut this.add
+                {
+                    add.url = state.read(cx).value().to_string();
+                    // Whatever the clipboard did, the user has taken over.
+                    add.error = None;
+                    cx.notify();
+                }
+            },
+        );
+        self._add_subscription = Some(subscription);
+        let focus = input.read(cx).focus_handle(cx);
+        window.focus(&focus, cx);
+        self.add = Some(AddSheet {
+            input,
+            url,
+            dir: self.settings.save_to.clone(),
+            error,
+        });
         cx.notify();
     }
 
@@ -563,7 +583,7 @@ impl Shell {
 
         match (key, command) {
             ("a", true) => self.select(Pick::All, cx),
-            ("n", true) => self.open_add(cx),
+            ("n", true) => self.open_add(window, cx),
             ("k", true) => {
                 let focus = self.search.read(cx).focus_handle(cx);
                 window.focus(&focus, cx);
@@ -747,8 +767,8 @@ impl Shell {
                             .bg(t.accent)
                             .text_color(t.accent_fg)
                             .id("new-download")
-                            .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
-                                this.open_add(cx);
+                            .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                this.open_add(window, cx);
                             }))
                             .child("＋ 新建"),
                     )
@@ -1166,12 +1186,6 @@ impl Shell {
     /// two buttons. It covers the window; Escape closes it, Enter starts it.
     fn add_sheet(&self, t: &Tokens, sheet: &AddSheet, cx: &mut Context<Self>) -> AnyElement {
         let has_link = !sheet.url.is_empty();
-        let link_text = if has_link {
-            sheet.url.clone()
-        } else {
-            "从浏览器复制一个链接，再打开这里".to_string()
-        };
-
         div()
             .absolute()
             .inset_0()
@@ -1184,6 +1198,13 @@ impl Shell {
                     .w(px(480.))
                     .p_5()
                     .gap_3()
+                    .on_key_down(cx.listener(|this, event: &KeyDownEvent, _window, cx| {
+                        match event.keystroke.key.as_str() {
+                            "escape" => this.close_add(cx),
+                            "enter" => this.confirm_add(cx),
+                            _ => {}
+                        }
+                    }))
                     .rounded(layout::RADIUS_XL)
                     .bg(t.surface)
                     .border_1()
@@ -1206,8 +1227,8 @@ impl Shell {
                                     .text_color(t.text_secondary)
                                     .hover(|s| s.bg(t.surface_sunken))
                                     .id("reload-clipboard")
-                                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
-                                        this.open_add(cx);
+                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                        this.open_add(window, cx);
                                     }))
                                     .child("重新读取剪贴板"),
                             ),
@@ -1218,20 +1239,7 @@ impl Shell {
                             .text_color(t.text_tertiary)
                             .child("链接"),
                     )
-                    .child(
-                        div()
-                            .w_full()
-                            .min_h(px(34.))
-                            .px_3()
-                            .py_2()
-                            .rounded(layout::RADIUS_MD)
-                            .border_1()
-                            .border_color(t.border)
-                            .bg(t.surface_sunken)
-                            .text_size(px(12.))
-                            .when(!has_link, |this| this.text_color(t.text_tertiary))
-                            .child(link_text),
-                    )
+                    .child(Input::new(&sheet.input).w_full())
                     .child(field(t, "保存到", sheet.dir.display().to_string()))
                     .when_some(sheet.error.clone(), |this, error| {
                         this.child(div().text_xs().text_color(t.danger).child(error))

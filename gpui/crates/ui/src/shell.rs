@@ -113,6 +113,8 @@ pub struct Shell {
     route: Route,
     dark: bool,
     density: Density,
+    /// The downloads list takes the keys after a click in it (and at startup).
+    focus: FocusHandle,
     tasks: Vec<Task>,
     selection: Selection,
 }
@@ -130,6 +132,7 @@ impl Shell {
             route: start_route(),
             dark: std::env::var_os("MDM_DARK").is_some(),
             density: Density::default(),
+            focus: _cx.focus_handle(),
             tasks,
             selection,
         }
@@ -169,6 +172,109 @@ impl Shell {
             .filter(|t| t.status.is_active())
             .map(|t| t.rate)
             .sum()
+    }
+
+    /// The list's focus handle, for the window to hand it the keys at startup.
+    pub fn focus_handle(&self) -> FocusHandle {
+        self.focus.clone()
+    }
+
+    /// Where the keyboard is: the focused row's index, or the top.
+    fn focus_index(&self) -> usize {
+        let rows = self.row_ids();
+        self.selection
+            .focus()
+            .and_then(|id| rows.iter().position(|r| *r == id))
+            .unwrap_or(0)
+    }
+
+    /// The keyboard moved `by` rows. Shift takes the range, as every list does.
+    fn step(&mut self, by: isize, range: bool, cx: &mut Context<Self>) {
+        let last = self.tasks.len().saturating_sub(1);
+        let from = self.focus_index() as isize;
+        let to = (from + by).clamp(0, last as isize) as usize;
+        self.move_to(to, range, cx);
+    }
+
+    fn move_to(&mut self, to: usize, range: bool, cx: &mut Context<Self>) {
+        if self.tasks.is_empty() {
+            return;
+        }
+        let pick = if range {
+            Pick::Range { to, add: false }
+        } else {
+            Pick::Only(to)
+        };
+        self.select(pick, cx);
+    }
+
+    /// Space: stop the focused download, or start it again.
+    fn toggle_pause(&mut self, cx: &mut Context<Self>) {
+        let at = self.focus_index();
+        self.toggle_at(at, cx);
+    }
+
+    /// Stop or start the row at `at`.
+    fn toggle_at(&mut self, at: usize, cx: &mut Context<Self>) {
+        let Some(task) = self.tasks.get_mut(at) else {
+            return;
+        };
+        task.status = match task.status {
+            Status::Running | Status::Connecting => {
+                task.rate = 0;
+                task.connections = 0;
+                Status::Paused
+            }
+            Status::Paused => Status::Running,
+            other => other,
+        };
+        if task.status == Status::Running && task.rate == 0 {
+            // Until the engine drives the rate, a resumed row shows the sample.
+            task.rate = 3_200_000;
+            task.connections = 16;
+        }
+        cx.notify();
+    }
+
+    /// Take the row at `at` out of the list.
+    fn remove_at(&mut self, at: usize, cx: &mut Context<Self>) {
+        if at >= self.tasks.len() {
+            return;
+        }
+        let before = self.row_ids();
+        self.tasks.remove(at);
+        let after = self.row_ids();
+        self.selection.after_removal(&before, &after);
+        cx.notify();
+    }
+
+    /// Delete: the selected rows leave the list (no file is touched yet — the
+    /// engine owns the files, and it is not here until M2's second half).
+    fn remove_selected(&mut self, cx: &mut Context<Self>) {
+        let before = self.row_ids();
+        self.tasks.retain(|t| !self.selection.contains(t.id));
+        let after = self.row_ids();
+        self.selection.after_removal(&before, &after);
+        cx.notify();
+    }
+
+    fn on_key(&mut self, event: &KeyDownEvent, _window: &mut Window, cx: &mut Context<Self>) {
+        let key = event.keystroke.key.as_str();
+        let shift = event.keystroke.modifiers.shift;
+        let command = event.keystroke.modifiers.platform || event.keystroke.modifiers.control;
+        match (key, command) {
+            ("a", true) => self.select(Pick::All, cx),
+            ("up", _) => self.step(-1, shift, cx),
+            ("down", _) => self.step(1, shift, cx),
+            ("home", _) => self.move_to(0, shift, cx),
+            ("end", _) => {
+                let last = self.tasks.len().saturating_sub(1);
+                self.move_to(last, shift, cx);
+            }
+            ("space", false) => self.toggle_pause(cx),
+            ("delete", _) | ("backspace", _) => self.remove_selected(cx),
+            _ => {}
+        }
     }
 
     fn count(&self, keep: impl Fn(Status) -> bool) -> String {
@@ -374,7 +480,7 @@ impl Shell {
             .child(self.nav_row(
                 t,
                 "未完成",
-                self.count(|s| !s.is_settled()),
+                self.count(|s| s != Status::Done),
                 false,
                 cx,
                 Route::Downloads,
@@ -464,6 +570,8 @@ impl Shell {
                     .flex_1()
                     .min_w_0()
                     .h_full()
+                    .track_focus(&self.focus)
+                    .on_key_down(cx.listener(Self::on_key))
                     .child(
                         h_flex()
                             .h(px(44.))
@@ -508,8 +616,11 @@ impl Shell {
             .border_color(if selected { t.accent } else { t.border })
             .bg(if selected { t.accent_soft } else { t.surface })
             .hover(|s| s.border_color(t.border_strong))
-            .id(("row", ix))
-            .on_click(cx.listener(move |this, event: &ClickEvent, _window, cx| {
+            .group("row")
+            .id(ElementId::Name(format!("row-{ix}").into()))
+            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                let focus = this.focus.clone();
+                window.focus(&focus, cx);
                 let modifiers = event.modifiers();
                 let pick = if modifiers.shift {
                     Pick::Range {
@@ -538,6 +649,7 @@ impl Shell {
                             .border_color(t.border),
                     )
                     .child(div().flex_1().min_w_0().truncate().child(task.name.clone()))
+                    .child(self.row_actions(t, ix, task.status, cx))
                     .child(
                         div()
                             .px_2()
@@ -569,6 +681,37 @@ impl Shell {
                             .child(row_meta(task)),
                     ),
             )
+            .into_any_element()
+    }
+
+    /// The row's hover actions: stop or start it, take it out of the list.
+    fn row_actions(
+        &self,
+        t: &Tokens,
+        ix: usize,
+        status: Status,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let glyph = if status.is_active() { "⏸" } else { "▶" };
+        h_flex()
+            .gap_1()
+            .flex_shrink_0()
+            .opacity(0.)
+            .group_hover("row", |s| s.opacity(1.))
+            .child(icon_button(
+                t,
+                format!("pause-{ix}"),
+                glyph,
+                move |this, cx| this.toggle_at(ix, cx),
+                cx,
+            ))
+            .child(icon_button(
+                t,
+                format!("remove-{ix}"),
+                "✕",
+                move |this, cx| this.remove_at(ix, cx),
+                cx,
+            ))
             .into_any_element()
     }
 
@@ -620,13 +763,44 @@ impl Shell {
             .child(field(
                 t,
                 "连接",
-                format!("{} / {}", task.connections, task.connections_max),
+                if task.status.is_active() {
+                    format!("{} / {}", task.connections, task.connections_max)
+                } else {
+                    "—".to_string()
+                },
             ))
             .child(field(t, "速度", rate(task.rate)))
             .child(field(t, "已下载", bytes(task.done)))
             .child(field(t, "保存到", task.dir.display().to_string()))
             .into_any_element()
     }
+}
+
+/// A 22px square button for the row's hover actions.
+fn icon_button(
+    t: &Tokens,
+    id: String,
+    glyph: &'static str,
+    action: impl Fn(&mut Shell, &mut Context<Shell>) + 'static,
+    cx: &mut Context<Shell>,
+) -> AnyElement {
+    div()
+        .id(ElementId::Name(id.into()))
+        .w(px(22.))
+        .h(px(22.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(layout::RADIUS_SM)
+        .text_size(px(11.))
+        .text_color(t.text_secondary)
+        .hover(|s| s.bg(t.surface_sunken).text_color(t.accent))
+        .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+            cx.stop_propagation();
+            action(this, cx);
+        }))
+        .child(glyph)
+        .into_any_element()
 }
 
 fn status_look(t: &Tokens, status: Status) -> (&'static str, Rgba, Rgba) {

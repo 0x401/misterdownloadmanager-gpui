@@ -28,6 +28,15 @@ pub fn open_main_window(cx: &mut App) {
         window_min_size: Some(size(px(WINDOW_MIN_W), px(WINDOW_MIN_H))),
         ..TitleBar::window_options()
     };
-    gpui_kit::open_window(options, cx, |_window, cx| cx.new(Shell::new))
+    let (window, view) = gpui_kit::open_window(options, cx, |_window, cx| cx.new(Shell::new))
         .expect("could not open the main window");
+
+    // The downloads list takes the keys from the start, as a list view does —
+    // otherwise the first arrow key goes nowhere until the user clicks a row.
+    window
+        .update(cx, |_, window, cx| {
+            let focus = view.read(cx).focus_handle();
+            window.focus(&focus, cx);
+        })
+        .expect("could not focus the downloads list");
 }

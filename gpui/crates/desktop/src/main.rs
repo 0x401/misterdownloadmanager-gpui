@@ -18,6 +18,7 @@ fn link_from_args() -> Option<String> {
 }
 
 fn main() {
+    mdm_core::crash::install();
     let message = match link_from_args() {
         Some(url) => Message::Download(url),
         None => Message::Wake,

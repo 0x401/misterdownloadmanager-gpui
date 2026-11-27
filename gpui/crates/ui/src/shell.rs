@@ -2841,6 +2841,23 @@ impl Shell {
                 ))
                 .child(setting_group(
                     t,
+                    "崩溃报告",
+                    "程序意外退出时把错误写进 crashes 文件夹。",
+                    field(
+                        t,
+                        "最近",
+                        mdm_core::crash::latest()
+                            .map(|path| {
+                                path.file_name()
+                                    .unwrap_or_default()
+                                    .to_string_lossy()
+                                    .into_owned()
+                            })
+                            .unwrap_or_else(|| "没有崩溃记录".to_string()),
+                    ),
+                ))
+                .child(setting_group(
+                    t,
                     "窗口位置",
                     "下次打开时回到上次离开的位置和大小。",
                     h_flex()

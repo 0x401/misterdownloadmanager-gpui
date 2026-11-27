@@ -13,7 +13,7 @@ use gpui_kit::base::StyledExt as _;
 use gpui_kit::component::{TitleBar, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use mdm_core::{Pick, Selection, Status, Task, bytes, eta, rate};
+use mdm_core::{Pick, Selection, Settings, Status, Task, bytes, eta, rate};
 use mdm_jobs::{Job, Runner};
 
 /// What the content area shows.
@@ -161,6 +161,7 @@ pub struct Shell {
     add: Option<AddSheet>,
     /// The row menu, while it is open: where it was asked for, and of which row.
     menu: Option<RowMenu>,
+    settings: Settings,
     tasks: Vec<Task>,
     selection: Selection,
 }
@@ -187,6 +188,10 @@ impl Shell {
             next_id,
             add: None,
             menu: None,
+            settings: mdm_core::settings::load().unwrap_or_else(|why| {
+                eprintln!("the settings could not be read: {why}");
+                Settings::default()
+            }),
             tasks,
             selection,
         };
@@ -227,6 +232,12 @@ impl Shell {
         }
     }
 
+    fn persist_settings(&self) {
+        if let Err(why) = mdm_core::settings::save(&self.settings) {
+            eprintln!("the settings could not be written: {why}");
+        }
+    }
+
     fn tokens(&self) -> Tokens {
         theme::of(self.dark)
     }
@@ -259,7 +270,7 @@ impl Shell {
     }
 
     fn open_add(&mut self, cx: &mut Context<Self>) {
-        self.add = Some(AddSheet::from_clipboard(downloads_dir()));
+        self.add = Some(AddSheet::from_clipboard(self.settings.save_to.clone()));
         cx.notify();
     }
 
@@ -507,6 +518,13 @@ fn start_route() -> Route {
         .unwrap_or(Route::Downloads)
 }
 
+/// The user's home folder, for the save-to shortcuts.
+fn home_dir() -> std::path::PathBuf {
+    std::env::var_os("HOME")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_default()
+}
+
 /// What a row menu can do.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum MenuAction {
@@ -563,14 +581,6 @@ fn host_of(url: &str) -> String {
         .next()
         .unwrap_or_default()
         .to_string()
-}
-
-/// `~/Downloads`, the folder a first run saves to.
-fn downloads_dir() -> std::path::PathBuf {
-    std::env::var_os("HOME")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_default()
-        .join("Downloads")
 }
 
 // ---- title bar -------------------------------------------------------------------------
@@ -767,14 +777,14 @@ impl Shell {
     fn start_download(&mut self, url: String, cx: &mut Context<Self>) {
         self.next_id += 1;
         let id = self.next_id;
-        let dir = downloads_dir();
+        let dir = self.settings.save_to.clone();
 
         // The row exists before the engine answers, so the list shows it at once.
         let mut row = Task::new(id, file_hint(&url), dir.clone());
         row.host = host_of(&url);
         row.status = Status::Connecting;
 
-        match self.runner.start(id, &url, dir) {
+        match self.runner.start(id, &url, dir, self.settings.connections()) {
             Ok(job) => {
                 self.jobs.push(job);
                 self.selection.set(row.id);
@@ -1470,6 +1480,57 @@ impl Shell {
                     ),
                 ))
                 .into_any_element(),
+            Section::SaveTo => v_flex()
+                .gap_4()
+                .child(setting_group(
+                    t,
+                    "保存到",
+                    "新下载放进这个文件夹。",
+                    v_flex()
+                        .gap_3()
+                        .child(field(
+                            t,
+                            "当前",
+                            self.settings.save_to.display().to_string(),
+                        ))
+                        .child(
+                            h_flex()
+                                .gap_1()
+                                .children(
+                                    [("下载", "Downloads"), ("桌面", "Desktop"), ("文稿", "Documents"), ("影片", "Movies")]
+                                        .into_iter()
+                                        .map(|(label, folder)| {
+                                            let target = home_dir().join(folder);
+                                            let active = self.settings.save_to == target;
+                                            self.folder_choice(t, label, target, active, cx)
+                                        })
+                                        .collect::<Vec<_>>(),
+                                ),
+                        ),
+                ))
+                .into_any_element(),
+            Section::Connection => v_flex()
+                .gap_4()
+                .child(setting_group(
+                    t,
+                    "连接数",
+                    "一个下载最多同时开几条连接（1–32）。",
+                    h_flex()
+                        .gap_2()
+                        .items_center()
+                        .child(self.step_button(t, "−", -1, cx))
+                        .child(
+                            div()
+                                .w(px(36.))
+                                .flex()
+                                .justify_center()
+                                .text_size(px(15.))
+                                .font_semibold()
+                                .child(self.settings.connections().to_string()),
+                        )
+                        .child(self.step_button(t, "＋", 1, cx)),
+                ))
+                .into_any_element(),
             _ => v_flex()
                 .gap_4()
                 .child(setting_group(
@@ -1480,6 +1541,64 @@ impl Shell {
                 ))
                 .into_any_element(),
         }
+    }
+
+    fn folder_choice(
+        &self,
+        t: &Tokens,
+        label: &'static str,
+        target: std::path::PathBuf,
+        active: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        div()
+            .px_3()
+            .h(px(26.))
+            .flex()
+            .items_center()
+            .rounded(layout::RADIUS_MD)
+            .border_1()
+            .when(active, |this| {
+                this.border_color(t.accent)
+                    .bg(t.accent_soft)
+                    .text_color(t.accent)
+            })
+            .when(!active, |this| {
+                this.border_color(t.border).text_color(t.text_secondary)
+            })
+            .id(ElementId::Name(format!("folder-{label}").into()))
+            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                this.settings.save_to = target.clone();
+                this.persist_settings();
+                cx.notify();
+            }))
+            .child(label)
+            .into_any_element()
+    }
+
+    fn step_button(&self, t: &Tokens, glyph: &'static str, by: i32, cx: &mut Context<Self>) -> AnyElement {
+        div()
+            .w(px(28.))
+            .h(px(28.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(layout::RADIUS_MD)
+            .border_1()
+            .border_color(t.border)
+            .text_color(t.text_secondary)
+            .hover(|s| s.bg(t.surface_sunken).border_color(t.border_strong))
+            .id(ElementId::Name(format!("conn-{by}").into()))
+            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                let next = this.settings.connections() as i32 + by;
+                this.settings.max_connections =
+                    next.clamp(mdm_core::settings::MIN_CONNECTIONS as i32, mdm_core::settings::MAX_CONNECTIONS as i32)
+                        as u32;
+                this.persist_settings();
+                cx.notify();
+            }))
+            .child(glyph)
+            .into_any_element()
     }
 
     fn theme_choice(

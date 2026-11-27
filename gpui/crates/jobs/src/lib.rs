@@ -23,11 +23,14 @@ pub struct Job {
     /// What to call it before the engine has settled its name.
     hint: String,
     host: String,
+    /// The connection cap it was started with, for the row's "11 / 11".
+    connections_max: u16,
 }
 
 impl Job {
-    /// Starts downloading `url` into `dir`. Must be called inside a Tokio runtime.
-    pub fn start(id: u64, url: &str, dir: PathBuf) -> Result<Job, String> {
+    /// Starts downloading `url` into `dir` over at most `connections`
+    /// connections. Must be called inside a Tokio runtime.
+    pub fn start(id: u64, url: &str, dir: PathBuf, connections: u32) -> Result<Job, String> {
         let parsed = url::Url::parse(url).map_err(|e| format!("{e}"))?;
         let hint = parsed
             .path_segments()
@@ -42,7 +45,11 @@ impl Job {
             headers: Default::default(),
             dest: Destination::Dir(dir.clone()),
         };
-        let download = Download::start(req, Options::default());
+        let options = Options {
+            max_connections: connections,
+            ..Options::default()
+        };
+        let download = Download::start(req, options);
         Ok(Job {
             id,
             download,
@@ -51,6 +58,7 @@ impl Job {
             rate: 0,
             hint,
             host,
+            connections_max: connections.min(u32::from(u16::MAX)) as u16,
         })
     }
 
@@ -77,6 +85,7 @@ impl Job {
             rate: 0,
             hint,
             host: String::new(),
+            connections_max: Options::default().connections() as u16,
         })
     }
 
@@ -117,7 +126,7 @@ impl Job {
         task.status = status;
         task.rate = self.rate;
         task.connections = snap.connections.len() as u16;
-        task.connections_max = Options::default().connections() as u16;
+        task.connections_max = self.connections_max;
         task
     }
 
@@ -177,9 +186,9 @@ impl Runner {
 
     /// Starts a download. `Job::start` has to run inside the runtime, which is
     /// what `enter` does on this thread for the one call that spawns it.
-    pub fn start(&self, id: u64, url: &str, dir: PathBuf) -> Result<Job, String> {
+    pub fn start(&self, id: u64, url: &str, dir: PathBuf, connections: u32) -> Result<Job, String> {
         let _inside = self.rt.enter();
-        Job::start(id, url, dir)
+        Job::start(id, url, dir, connections)
     }
 
     /// Continues a stopped download from its state file.

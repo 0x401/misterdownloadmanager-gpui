@@ -13,6 +13,17 @@ fn path() -> PathBuf {
     data_dir().join(FILE)
 }
 
+/// A short note from the helper, for diagnosing a browser that says it cannot
+/// connect. Written to our data folder, never to stdout (which belongs to the
+/// Native Messaging protocol).
+pub fn note(message: &str) {
+    let path = data_dir().join("host-last.txt");
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let _ = std::fs::write(path, message);
+}
+
 /// Called by the native helper when the extension says hello.
 pub fn mark(browser: Option<&str>, version: Option<&str>) {
     let path = path();

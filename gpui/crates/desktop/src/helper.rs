@@ -84,6 +84,7 @@ fn reply(value: serde_json::Value) {
 /// Serve messages until the browser closes stdin. Returns the number of
 /// downloads handed to the app; the CLI prints it for the registration check.
 pub fn serve() -> usize {
+    mdm_core::extension_seen::note("helper started");
     let mut delivered = 0;
     loop {
         let mut head = [0u8; 4];
@@ -103,11 +104,19 @@ pub fn serve() -> usize {
         };
         let message = match serde_json::from_slice::<Message>(&bytes) {
             Ok(message) => message,
-            Err(_) => {
+            Err(e) => {
+                mdm_core::extension_seen::note(&format!("bad message: {e}"));
                 reply(serde_json::json!({ "ok": false, "why": "bad-message" }));
                 continue;
             }
         };
+        mdm_core::extension_seen::note(&format!(
+            "message: hello={} rules={} url={:?} browser={:?}",
+            message.hello,
+            message.rules,
+            message.url,
+            message.browser()
+        ));
         if !message.is_download() {
             // The extension is installed in the browser that started us:
             // note it, so the settings page can show a real detection.

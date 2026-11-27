@@ -135,6 +135,9 @@ pub struct Task {
     /// The hash the user expects, as typed; the engine checks it at the end.
     #[serde(default)]
     pub checksum: String,
+    /// Where an archive was unpacked, or why it could not be.
+    #[serde(default)]
+    pub extract: Option<String>,
     /// How many connections it has open.
     pub connections: u16,
     /// How many it may open.
@@ -164,6 +167,7 @@ impl Task {
             rate: 0,
             speed_limit: 0,
             checksum: String::new(),
+            extract: None,
             connections: 0,
             connections_max: 32,
             segments: Vec::new(),

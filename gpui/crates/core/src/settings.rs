@@ -122,6 +122,10 @@ pub struct Settings {
     pub speed_limit: u64,
     /// Play a sound when a download finishes.
     pub sound_on_done: bool,
+    /// Unpack an archive when its download finishes.
+    pub auto_extract: bool,
+    /// Keep the archive file beside the folder it was unpacked into.
+    pub keep_archive: bool,
     /// When the queue runs by itself.
     pub schedule: Schedule,
     /// Folders for categories that do not go to `save_to`.
@@ -145,6 +149,8 @@ impl Default for Settings {
             max_active: DEFAULT_ACTIVE,
             speed_limit: 0,
             sound_on_done: true,
+            auto_extract: false,
+            keep_archive: true,
             schedule: Schedule::default(),
             rules: Vec::new(),
             proxy: ProxySettings::default(),
@@ -253,6 +259,8 @@ mod tests {
             max_active: 2,
             speed_limit: 5_000_000,
             sound_on_done: false,
+            auto_extract: true,
+            keep_archive: false,
             schedule: Schedule::default(),
             rules: Vec::new(),
             proxy: ProxySettings::default(),

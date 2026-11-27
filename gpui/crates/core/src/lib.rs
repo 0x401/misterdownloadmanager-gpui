@@ -7,6 +7,7 @@
 //! [`queue`] (unchanged but for its i18n markers). [`task`] is the row the
 //! list shows, and grows as the panels that read its other fields arrive.
 
+pub mod extract;
 pub mod queue;
 pub mod schedule;
 pub mod selection;

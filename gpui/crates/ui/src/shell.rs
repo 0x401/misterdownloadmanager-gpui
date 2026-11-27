@@ -1542,6 +1542,7 @@ impl Shell {
         // A status is worth a write to disk; a byte count is not — that is 8
         // times a second while a download runs.
         let mut settled = false;
+        let mut to_extract: Vec<(u64, std::path::PathBuf)> = Vec::new();
         for update in updates {
             match self.tasks.iter_mut().find(|task| task.id == update.id) {
                 Some(slot) => {
@@ -1553,17 +1554,26 @@ impl Shell {
                     }
                     if slot.status != update.status {
                         settled = true;
-                        if update.status == Status::Done && self.settings.sound_on_done {
-                            play_done_sound();
+                        if update.status == Status::Done {
+                            if self.settings.sound_on_done {
+                                play_done_sound();
+                            }
+                            if self.settings.auto_extract
+                                && mdm_core::extract::kind(&update.path()).is_some()
+                            {
+                                to_extract.push((update.id, update.path()));
+                            }
                         }
                     }
                     // A fresh snapshot replaces the row, but the cap the user
                     // set on this one belongs to the row, not to the engine.
                     let own_limit = slot.speed_limit;
                     let own_checksum = slot.checksum.clone();
+                    let own_extract = slot.extract.clone();
                     *slot = update;
                     slot.speed_limit = own_limit;
                     slot.checksum = own_checksum;
+                    slot.extract = own_extract;
                 }
                 None => {
                     self.tasks.insert(0, update);
@@ -1584,6 +1594,35 @@ impl Shell {
         }
         if finished {
             self.pump(cx);
+        }
+
+        if !to_extract.is_empty() {
+            let keep = self.settings.keep_archive;
+            cx.spawn(async move |this, cx| {
+                for (id, path) in to_extract {
+                    let to_unpack = path.clone();
+                    let outcome = cx
+                        .background_executor()
+                        .spawn(async move { mdm_core::extract::unpack(&to_unpack) })
+                        .await;
+                    let _ = this.update(cx, |shell, cx| {
+                        if let Some(task) = shell.tasks.iter_mut().find(|task| task.id == id) {
+                            match outcome {
+                                Ok(dir) => {
+                                    task.extract = Some(format!("已解压到 {}", dir.display()));
+                                    if !keep {
+                                        let _ = std::fs::remove_file(&path);
+                                    }
+                                }
+                                Err(why) => task.extract = Some(format!("解压失败：{why}")),
+                            }
+                            shell.persist();
+                            cx.notify();
+                        }
+                    });
+                }
+            })
+            .detach();
         }
     }
 
@@ -2517,6 +2556,20 @@ impl Shell {
             .when(!task.checksum.is_empty(), |this| {
                 this.child(field(t, "校验和", shorten(&task.checksum, 32)))
             })
+            .when_some(task.extract.clone(), |this, note| {
+                let color = if note.starts_with("解压失败") {
+                    t.danger
+                } else {
+                    t.success
+                };
+                this.child(
+                    h_flex()
+                        .justify_between()
+                        .gap_3()
+                        .child(div().text_xs().text_color(t.text_tertiary).child("解压"))
+                        .child(div().min_w_0().truncate().text_xs().text_color(color).child(note)),
+                )
+            })
             .child(field(t, "分类", task.category.label().to_string()))
             .child(field(
                 t,
@@ -2838,6 +2891,55 @@ impl Shell {
                         .gap_1()
                         .child(self.sound_choice(t, true, cx))
                         .child(self.sound_choice(t, false, cx)),
+                ))
+                .into_any_element(),
+            Section::Archives => v_flex()
+                .gap_4()
+                .child(setting_group(
+                    t,
+                    "自动解压",
+                    "zip、tar、tar.gz 等下载完成后解压到同名文件夹。",
+                    h_flex()
+                        .gap_1()
+                        .child(self.on_off_choice(
+                            t,
+                            "auto-extract",
+                            true,
+                            self.settings.auto_extract,
+                            cx,
+                            |this, on| this.settings.auto_extract = on,
+                        ))
+                        .child(self.on_off_choice(
+                            t,
+                            "auto-extract",
+                            false,
+                            self.settings.auto_extract,
+                            cx,
+                            |this, on| this.settings.auto_extract = on,
+                        )),
+                ))
+                .child(setting_group(
+                    t,
+                    "原压缩包",
+                    "解压后是否保留下载的压缩包。",
+                    h_flex()
+                        .gap_1()
+                        .child(self.on_off_choice(
+                            t,
+                            "keep-archive",
+                            true,
+                            self.settings.keep_archive,
+                            cx,
+                            |this, on| this.settings.keep_archive = on,
+                        ))
+                        .child(self.on_off_choice(
+                            t,
+                            "keep-archive",
+                            false,
+                            self.settings.keep_archive,
+                            cx,
+                            |this, on| this.settings.keep_archive = on,
+                        )),
                 ))
                 .into_any_element(),
             Section::Proxy => {

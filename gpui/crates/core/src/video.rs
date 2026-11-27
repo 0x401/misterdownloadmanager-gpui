@@ -54,6 +54,9 @@ pub struct Lookup {
 #[derive(Clone, Debug)]
 pub enum Event {
     Lookup(Result<Lookup, String>),
+    /// yt-dlp is missing: the UI offers to install it.
+    NeedInstall,
+    Installed(Result<String, String>),
     Started { id: u64 },
     Failed { id: u64, why: String },
 }
@@ -123,37 +126,52 @@ impl VideoHub {
     /// arrives as [`Event::Lookup`].
     pub fn lookup(&self, url: String) {
         let tx = self.tx.clone();
+        let tools = crate::store::data_dir().join("tools");
+        // The stock app looks pages up with `yt-dlp -J`. The engine's HTTP
+        // `manifest::fetch` only reads .m3u8 lists, so it can't answer for a
+        // normal video site.
+        let Some(installed) = mdm_tools::installed(&tools) else {
+            let _ = tx.send(Event::NeedInstall);
+            return;
+        };
         self.runtime.spawn(async move {
             let from = mdm_tools::proc::FromBrowser::default();
-            let opts = mdm_engine_options();
-            let answer = match mdm_tools::manifest::fetch(&url, &from, &opts).await {
-                Some(video) => {
-                    let can_merge = mdm_tools::ffmpeg::available();
-                    let qualities = mdm_tools::resolve::choices(&video, can_merge)
-                        .into_iter()
-                        .map(|c| Quality {
-                            label: c.label,
-                            selector: c.selector,
-                            ext: c.ext,
-                            size: c.size,
-                            approx: c.approx,
-                            height: c.height,
-                            fps: c.fps,
-                            codec: c.codec,
-                            range: c.range,
-                            kbps: c.kbps,
+            let exe = installed.exe.clone();
+            let answer = tokio::task::spawn_blocking(move || {
+                match mdm_tools::resolve::look_up(&exe, &url, &from) {
+                    Ok(mdm_tools::resolve::Looked::Video(video)) => {
+                        let can_merge = mdm_tools::ffmpeg::available();
+                        let qualities = mdm_tools::resolve::choices(&video, can_merge)
+                            .into_iter()
+                            .map(|c| Quality {
+                                label: c.label,
+                                selector: c.selector,
+                                ext: c.ext,
+                                size: c.size,
+                                approx: c.approx,
+                                height: c.height,
+                                fps: c.fps,
+                                codec: c.codec,
+                                range: c.range,
+                                kbps: c.kbps,
+                            })
+                            .collect();
+                        Ok(Lookup {
+                            url,
+                            title: video.title,
+                            duration: video.duration,
+                            qualities,
+                            needs_js_runtime: video.needs_js_runtime,
                         })
-                        .collect();
-                    Ok(Lookup {
-                        url,
-                        title: video.title,
-                        duration: video.duration,
-                        qualities,
-                        needs_js_runtime: video.needs_js_runtime,
-                    })
+                    }
+                    Ok(mdm_tools::resolve::Looked::List(list)) => {
+                        Err(format!("这是一个播放列表：{}（暂不支持批量下载）", list.title))
+                    }
+                    Err(e) => Err(e.to_string()),
                 }
-                None => Err("无法解析该视频地址".into()),
-            };
+            })
+            .await
+            .unwrap_or_else(|e| Err(e.to_string()));
             let _ = tx.send(Event::Lookup(answer));
         });
     }
@@ -170,10 +188,7 @@ impl VideoHub {
         let id = self.next_id.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let tools = crate::store::data_dir().join("tools");
         let Some(installed) = mdm_tools::installed(&tools) else {
-            let _ = self.tx.send(Event::Failed {
-                id,
-                why: "未找到 yt-dlp，请先在设置页安装".into(),
-            });
+            let _ = self.tx.send(Event::NeedInstall);
             return None;
         };
         // yt-dlp finds ffmpeg/ffprobe on PATH itself (Homebrew's, or the
@@ -212,6 +227,22 @@ impl VideoHub {
         Some(id)
     }
 
+    /// Install the newest yt-dlp, the way the stock app does on first use.
+    /// `proxy` comes from the user's Proxy settings.
+    pub fn install(&self, proxy: &crate::settings::ProxySettings) {
+        let tx = self.tx.clone();
+        let tools = crate::store::data_dir().join("tools");
+        let mut options = mdm_engine::Options::default();
+        options.proxy = engine_proxy(proxy);
+        self.runtime.spawn(async move {
+            let result = mdm_tools::install_latest(&tools, &options, None)
+                .await
+                .map(|installed| installed.version)
+                .map_err(|e| e.to_string());
+            let _ = tx.send(Event::Installed(result));
+        });
+    }
+
     /// Current progress of a job, if it still exists.
     pub fn progress(&self, id: u64) -> Option<Progress> {
         let jobs = self.jobs.lock().ok()?;
@@ -243,10 +274,24 @@ fn strip_extension(name: &str) -> &str {
     name.rsplit_once('.').map(|(stem, _)| stem).unwrap_or(name)
 }
 
-/// Engine options for a look-up: the defaults are what a plain browser
-/// download would use.
-fn mdm_engine_options() -> mdm_engine::Options {
-    mdm_engine::Options::default()
+/// The saved proxy choice, in the form the upstream engine expects. Kept in
+/// step with mdm-jobs' own conversion.
+fn engine_proxy(p: &crate::settings::ProxySettings) -> mdm_engine::Proxy {
+    use crate::settings::ProxyMode;
+    match p.mode {
+        ProxyMode::None => mdm_engine::Proxy::None,
+        ProxyMode::System => mdm_engine::Proxy::System,
+        ProxyMode::Manual => mdm_engine::Proxy::Manual {
+            url: p.url.clone(),
+            login: (!p.user.is_empty() || !p.password.is_empty())
+                .then(|| (p.user.clone(), p.password.clone())),
+            http: p.http,
+            https: p.https,
+        },
+        ProxyMode::Pac => mdm_engine::Proxy::Pac {
+            script: p.script.clone().into(),
+        },
+    }
 }
 
 #[cfg(test)]

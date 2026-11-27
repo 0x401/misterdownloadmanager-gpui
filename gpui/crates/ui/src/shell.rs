@@ -371,6 +371,15 @@ pub struct Shell {
     /// The ⌘K command palette; kept alive so its input keeps focus state.
     command: Entity<CommandState>,
     command_open: bool,
+    /// The video engine (yt-dlp), created when the Add sheet is first opened.
+    video: Option<mdm_core::video::VideoHub>,
+    /// The page currently looked up for the Add sheet, and its qualities.
+    video_lookup: Option<mdm_core::video::Lookup>,
+    video_state: String,
+    /// Whether to offer the "install yt-dlp" button.
+    video_install: bool,
+    /// Video downloads started from the Add sheet, keyed by hub id.
+    videos: Vec<(u64, String)>,
     /// Receives downloads from the store-bought browser extension.
     browser_ipc: Option<mdm_core::browser_ipc::BrowserIpc>,
     /// Whether our native-host manifests are installed (queried once at start).
@@ -509,6 +518,11 @@ impl Shell {
             site_agent,
             command,
             command_open: std::env::var_os("MDM_COMMAND_PALETTE").is_some(),
+            video: mdm_core::video::VideoHub::new(),
+            video_lookup: None,
+            video_state: String::new(),
+            video_install: false,
+            videos: Vec::new(),
             browser_ipc: None, // started below once the registration is known
             host_registered: query_host_status(),
             extension_browsers: mdm_core::extension_seen::browsers(),
@@ -558,6 +572,7 @@ impl Shell {
                         // registered helper; otherwise the stock app's helper
                         // would read our ipc.json and hand downloads to us.
                         shell.sync_browser_ipc();
+                        shell.take_video_events(cx);
                         shell.take_captures(cx);
                         if let Some(ipc) = &shell.browser_ipc {
                             ipc.repair();
@@ -833,6 +848,8 @@ impl Shell {
                     add.url = state.read(cx).value().to_string();
                     // Whatever the clipboard did, the user has taken over.
                     add.error = None;
+                    let url = add.url.clone();
+                    this.lookup_video(&url);
                     cx.notify();
                 }
             },
@@ -860,13 +877,31 @@ impl Shell {
         window.focus(&focus, cx);
         self.add = Some(AddSheet {
             input,
-            url,
+            url: url.clone(),
             checksum: String::new(),
             checksum_input,
             dir: self.settings.save_to.clone(),
             error,
         });
+        self.video_lookup = None;
+        self.video_state.clear();
+        self.lookup_video(&url);
         cx.notify();
+    }
+
+    /// Ask the video engine about a page. Only video-ish links are worth the
+    /// lookup; a plain file goes straight to the normal download path.
+    fn lookup_video(&mut self, url: &str) {
+        let Some(hub) = &self.video else {
+            return;
+        };
+        self.video_lookup = None;
+        self.video_state.clear();
+        self.video_install = false;
+        if looks_like_video(url) {
+            hub.lookup(url.to_string());
+            self.video_state = "正在查询视频画质…".into();
+        }
     }
 
     fn close_add(&mut self, cx: &mut Context<Self>) {
@@ -1426,6 +1461,49 @@ fn looks_like_link(text: &str) -> bool {
         .any(|scheme| text.starts_with(scheme))
 }
 
+/// Whether a link is worth asking the video engine about. A page URL (a
+/// video site) has no file extension, while a direct file is better handled
+/// by the normal download path.
+fn looks_like_video(url: &str) -> bool {
+    let url = url.trim();
+    if !(url.starts_with("http://") || url.starts_with("https://")) {
+        return false;
+    }
+    let last = url.rsplit('/').next().unwrap_or("").split(['?', '#']).next().unwrap_or("");
+    !last.contains('.')
+}
+
+/// A file stem safe to use as a name on disk.
+fn safe_stem(title: &str) -> String {
+    let cleaned: String = title
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || c == ' ' || c == '-' || c == '_' || c == '.' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let cleaned = cleaned.trim().to_string();
+    if cleaned.is_empty() {
+        "video".into()
+    } else {
+        cleaned
+    }
+}
+
+/// A short size label for one quality line.
+fn quality_size(size: Option<u64>, approx: bool) -> String {
+    match size {
+        Some(bytes) => {
+            let prefix = if approx { "~" } else { "" };
+            format!("{}{}", prefix, mdm_core::bytes(bytes))
+        }
+        None => String::new(),
+    }
+}
+
 /// The name a URL suggests, before the engine settles the real one.
 fn file_hint(url: &str) -> String {
     url.rsplit('/')
@@ -1695,6 +1773,77 @@ impl Shell {
             // Drop clears our endpoint (only if it still names this process).
             self.browser_ipc = None;
         }
+    }
+
+    /// Start a video download from the quality the user picked.
+    fn start_video(
+        &mut self,
+        url: String,
+        selector: String,
+        dir: std::path::PathBuf,
+        name: String,
+        cx: &mut Context<Self>,
+    ) {
+        let started = self.video.as_ref().and_then(|hub| {
+            hub.start(url, selector, dir, name)
+        });
+        if started.is_none() {
+            self.video_state = "无法开始视频下载".into();
+        }
+        cx.notify();
+    }
+
+    /// Receive the video engine's answers on the UI thread.
+    fn take_video_events(&mut self, cx: &mut Context<Self>) {
+        let Some(hub) = &self.video else {
+            return;
+        };
+        let events = hub.take_events();
+        if events.is_empty() {
+            return;
+        }
+        for event in events {
+            match event {
+                mdm_core::video::Event::Lookup(Ok(lookup)) => {
+                    if lookup.qualities.is_empty() {
+                        self.video_state = "该页面没有可下载的画质".into();
+                    } else {
+                        self.video_state.clear();
+                        self.video_lookup = Some(lookup);
+                    }
+                }
+                mdm_core::video::Event::Lookup(Err(why)) => {
+                    self.video_state = why;
+                    self.video_lookup = None;
+                }
+                mdm_core::video::Event::NeedInstall => {
+                    self.video_state = "需要安装 yt-dlp 才能下载视频".into();
+                    self.video_install = true;
+                }
+                mdm_core::video::Event::Installed(Ok(version)) => {
+                    self.video_state = format!("yt-dlp {version} 已安装，可重新选择画质");
+                    self.video_install = false;
+                }
+                mdm_core::video::Event::Installed(Err(why)) => {
+                    self.video_state = format!("yt-dlp 安装失败：{why}");
+                    self.video_install = false;
+                }
+                mdm_core::video::Event::Started { id } => {
+                    let name = self
+                        .video_lookup
+                        .as_ref()
+                        .map(|l| l.title.clone())
+                        .unwrap_or_else(|| "视频".into());
+                    self.videos.push((id, name));
+                    self.video_state = "已开始下载视频".into();
+                    self.add = None;
+                }
+                mdm_core::video::Event::Failed { why, .. } => {
+                    self.video_state = why;
+                }
+            }
+        }
+        cx.notify();
     }
 
     /// A download handed over by the browser extension.
@@ -2017,11 +2166,18 @@ impl Shell {
                             .border_color(t.border)
                             .bg(t.surface_sunken)
                             .child(
-                                div().text_xs().text_color(t.text_tertiary).child(format!(
-                                    "{} 个下载中 · {} 排队",
-                                    self.tasks.iter().filter(|t| t.status.is_active()).count(),
-                                    self.tasks.iter().filter(|t| t.status == Status::Queued).count()
-                                )),
+                                div().text_xs().text_color(t.text_tertiary).child({
+                                    let text = format!(
+                                        "{} 个下载中 · {} 排队",
+                                        self.tasks.iter().filter(|t| t.status.is_active()).count(),
+                                        self.tasks.iter().filter(|t| t.status == Status::Queued).count()
+                                    );
+                                    if self.videos.is_empty() {
+                                        text
+                                    } else {
+                                        format!("{text} · {} 个视频", self.videos.len())
+                                    }
+                                }),
                             )
                             .child(
                                 div()
@@ -2513,6 +2669,84 @@ impl Shell {
             )
     }
 
+    /// The video section of the Add sheet: a lookup status, or the quality
+    /// list when the page turned out to be a video.
+    fn video_picker(&self, t: &Tokens, sheet: &AddSheet, cx: &mut Context<Self>) -> AnyElement {
+        let mut column = v_flex().gap_1();
+        if !self.video_state.is_empty() {
+            column = column.child(
+                div()
+                    .text_xs()
+                    .text_color(t.text_tertiary)
+                    .child(self.video_state.clone()),
+            );
+        }
+        if self.video_install {
+            column = column.child(
+                div()
+                    .px_3()
+                    .h(px(26.))
+                    .flex()
+                    .items_center()
+                    .rounded(layout::RADIUS_MD)
+                    .bg(t.accent)
+                    .text_color(t.accent_fg)
+                    .id("install-ytdlp")
+                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                        if let Some(hub) = &this.video {
+                            hub.install(&this.settings.proxy);
+                            this.video_state = "正在安装 yt-dlp…".into();
+                            this.video_install = false;
+                        }
+                        cx.notify();
+                    }))
+                    .child("安装 yt-dlp"),
+            );
+        }
+        if let Some(lookup) = &self.video_lookup {
+            column = column.child(
+                div()
+                    .text_xs()
+                    .text_color(t.text_secondary)
+                    .child(lookup.title.clone()),
+            );
+            for (index, quality) in lookup.qualities.iter().enumerate() {
+                let label = quality.text();
+                let (id, selector, ext) = (
+                    lookup.url.clone(),
+                    quality.selector.clone(),
+                    quality.ext.clone(),
+                );
+                let dir = sheet.dir.clone();
+                let name = format!("{}.{}", safe_stem(&lookup.title), ext);
+                column = column.child(
+                    div()
+                        .px_2()
+                        .h(px(26.))
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .rounded(layout::RADIUS_SM)
+                        .border_1()
+                        .border_color(t.border)
+                        .hover(|s| s.bg(t.accent_soft))
+                        .id(("video-quality", index as u32))
+                        .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                            this.start_video(id.clone(), selector.clone(), dir.clone(), name.clone(), cx);
+                        }))
+                        .child(div().text_xs().child(label))
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(t.text_tertiary)
+                                .child(quality_size(quality.size, quality.approx)),
+                        ),
+                );
+            }
+        }
+        column.into_any_element()
+    }
+
     /// The Add sheet: a link from the clipboard, the folder it lands in, and
     /// two buttons. It covers the window; Escape closes it, Enter starts it.
     fn add_sheet(&self, t: &Tokens, sheet: &AddSheet, cx: &mut Context<Self>) -> AnyElement {
@@ -2579,6 +2813,7 @@ impl Shell {
                     )
                     .child(Input::new(&sheet.checksum_input).w_full())
                     .child(field(t, "保存到", sheet.dir.display().to_string()))
+                    .child(self.video_picker(t, sheet, cx))
                     .when_some(sheet.error.clone(), |this, error| {
                         this.child(div().text_xs().text_color(t.danger).child(error))
                     })
@@ -2603,29 +2838,31 @@ impl Shell {
                                     }))
                                     .child("取消"),
                             )
-                            .child(
-                                div()
-                                    .px_4()
-                                    .h(px(30.))
-                                    .flex()
-                                    .items_center()
-                                    .rounded(layout::RADIUS_MD)
-                                    .when(has_link, |this| {
-                                        this.bg(t.accent).text_color(t.accent_fg)
-                                    })
-                                    .when(!has_link, |this| {
-                                        this.bg(t.neutral_soft).text_color(t.text_tertiary)
-                                    })
-                                    .id("add-start")
-                                    .when(has_link, |this| {
-                                        this.on_click(cx.listener(
-                                            |this, _: &ClickEvent, _window, cx| {
-                                                this.confirm_add(cx);
-                                            },
-                                        ))
-                                    })
-                                    .child("开始下载"),
-                            ),
+                            .when(self.video_lookup.is_none(), |this| {
+                                this.child(
+                                    div()
+                                        .px_4()
+                                        .h(px(30.))
+                                        .flex()
+                                        .items_center()
+                                        .rounded(layout::RADIUS_MD)
+                                        .when(has_link, |this| {
+                                            this.bg(t.accent).text_color(t.accent_fg)
+                                        })
+                                        .when(!has_link, |this| {
+                                            this.bg(t.neutral_soft).text_color(t.text_tertiary)
+                                        })
+                                        .id("add-start")
+                                        .when(has_link, |this| {
+                                            this.on_click(cx.listener(
+                                                |this, _: &ClickEvent, _window, cx| {
+                                                    this.confirm_add(cx);
+                                                },
+                                            ))
+                                        })
+                                        .child("开始下载"),
+                                )
+                            }),
                     ),
             )
             .into_any_element()

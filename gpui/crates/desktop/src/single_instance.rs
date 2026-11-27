@@ -1,9 +1,9 @@
-//! One copy of the program at a time.
+//! One copy of the program at a time, and a way to hand it a link.
 //!
 //! The first run listens on a socket in the data folder. A later run connects,
-//! sends one byte ("please show your window") and exits, so two processes
-//! never write the same download list. The listener wakes the GPUI loop
-//! through a channel, which activates the app on the next tick.
+//! sends either `W` (show your window) or `U` + a URL (start this download),
+//! and exits. Two processes never write the same download list, and a link
+//! passed on the command line reaches the copy that is already running.
 
 use std::io::{Read as _, Write as _};
 use std::path::PathBuf;
@@ -15,19 +15,26 @@ use std::os::unix::net::{UnixListener, UnixStream};
 /// The socket's name, beside the download list and the settings.
 const SOCKET: &str = "instance.sock";
 
+/// What a second launch wants from the running one.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Message {
+    Wake,
+    Download(String),
+}
+
 fn path() -> PathBuf {
     mdm_core::store::data_dir().join(SOCKET)
 }
 
 /// The end the running copy keeps: a channel the listener thread feeds.
 pub struct Instance {
-    rx: Receiver<()>,
+    rx: Receiver<Message>,
 }
 
 impl Instance {
-    /// Claim the socket. `None` means another copy owns it; that copy has
-    /// already been asked to show its window, so this one should exit.
-    pub fn claim() -> Option<Self> {
+    /// Claim the socket for this run. `None` means another copy owns it: the
+    /// message has already been delivered, so this one should exit.
+    pub fn claim(message: &Message) -> Option<Self> {
         #[cfg(unix)]
         {
             let path = path();
@@ -37,7 +44,7 @@ impl Instance {
             // A leftover socket from a crash has no listener on the other
             // end: a connect fails, so it is safe to replace.
             if UnixStream::connect(&path).is_ok() {
-                let _ = wake();
+                let _ = send(message);
                 return None;
             }
             let _ = std::fs::remove_file(&path);
@@ -47,27 +54,42 @@ impl Instance {
             std::thread::spawn(move || {
                 for stream in incoming.incoming() {
                     if let Ok(mut stream) = stream {
-                        let mut byte = [0u8; 1];
-                        let _ = stream.read_exact(&mut byte);
-                        let _ = tx.send(());
+                        let mut buf = Vec::new();
+                        let _ = stream.read_to_end(&mut buf);
+                        let message = match buf.first() {
+                            Some(b'U') => Message::Download(
+                                String::from_utf8_lossy(&buf[1..]).into_owned(),
+                            ),
+                            _ => Message::Wake,
+                        };
+                        let _ = tx.send(message);
                     }
                 }
             });
             Some(Self { rx })
         }
         #[cfg(not(unix))]
-        None
+        {
+            let _ = message;
+            None
+        }
     }
 
-    /// True once per wake-up request from another launch.
-    pub fn take_wake(&self) -> bool {
-        self.rx.try_recv().is_ok()
+    /// The next message from another launch, if any.
+    pub fn take_message(&self) -> Option<Message> {
+        self.rx.try_recv().ok()
     }
 }
 
-/// Ask the running copy to show its window. True when it was listening.
+/// Send a message to the running copy. True when it was listening.
 #[cfg(unix)]
-fn wake() -> std::io::Result<()> {
+fn send(message: &Message) -> std::io::Result<()> {
     let mut stream = UnixStream::connect(path())?;
-    stream.write_all(&[1])
+    match message {
+        Message::Wake => stream.write_all(b"W"),
+        Message::Download(url) => {
+            stream.write_all(b"U")?;
+            stream.write_all(url.as_bytes())
+        }
+    }
 }

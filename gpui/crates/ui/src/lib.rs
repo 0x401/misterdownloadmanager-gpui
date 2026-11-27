@@ -12,6 +12,31 @@ pub use theme::Tokens;
 
 use gpui_kit::component::TitleBar;
 use gpui_kit::*;
+use std::sync::{Mutex, OnceLock};
+
+/// Links handed to us from outside (a second launch, the command line) and
+/// waiting for the shell's next tick to become real downloads.
+static INCOMING: OnceLock<Mutex<Vec<String>>> = OnceLock::new();
+
+fn incoming() -> &'static Mutex<Vec<String>> {
+    INCOMING.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+/// Queue a link for the running window. Called by the desktop shell when a
+/// second launch hands one over.
+pub fn queue_link(url: impl Into<String>) {
+    if let Ok(mut links) = incoming().lock() {
+        links.push(url.into());
+    }
+}
+
+/// Take the links queued since the last tick.
+pub fn take_links() -> Vec<String> {
+    incoming()
+        .lock()
+        .map(|mut links| std::mem::take(&mut *links))
+        .unwrap_or_default()
+}
 
 /// The window's default size, in logical pixels.
 const WINDOW_W: f32 = 1180.0;

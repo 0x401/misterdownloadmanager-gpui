@@ -1,14 +1,29 @@
 //! Mister Download Manager (GPUI) — the desktop program.
 //!
-//! One copy runs at a time: a second launch asks the first to show its window
-//! and leaves. The platform shell (tray, Dock progress, Finder events) moves
-//! in from the egui program's `unix.rs` during M1.
+//! One copy runs at a time. A second launch hands its command line to the
+//! first and leaves: `misterdownloadmanager-gpui <url>` starts a download in
+//! the window that is already open. The platform shell (tray, Dock progress,
+//! Finder events) moves in from the egui program's `unix.rs` during M1.
 
 mod single_instance;
 
+use single_instance::Message;
+
+/// The first argument that looks like a web address, if any.
+fn link_from_args() -> Option<String> {
+    std::env::args().skip(1).find(|arg| {
+        let lower = arg.to_ascii_lowercase();
+        lower.starts_with("http://") || lower.starts_with("https://")
+    })
+}
+
 fn main() {
-    let Some(instance) = single_instance::Instance::claim() else {
-        eprintln!("another copy is already running; asking it to show the window");
+    let message = match link_from_args() {
+        Some(url) => Message::Download(url),
+        None => Message::Wake,
+    };
+    let Some(instance) = single_instance::Instance::claim(&message) else {
+        eprintln!("another copy is already running; handing it the link");
         return;
     };
 
@@ -22,15 +37,25 @@ fn main() {
         );
         cx.activate(true);
         mdm_ui::open_main_window(cx);
+        // A first launch with a link: the window is open now, so queue it.
+        if let Message::Download(url) = message {
+            mdm_ui::queue_link(url);
+        }
 
-        // A later launch writes to our socket; bring the window forward.
+        // A later launch sends us a message; wake the window and, when it
+        // carried a link, let the shell turn it into a download.
         cx.spawn(async move |cx| {
             loop {
                 cx.background_executor()
-                    .timer(std::time::Duration::from_millis(500))
+                    .timer(std::time::Duration::from_millis(200))
                     .await;
-                if instance.take_wake() {
-                    cx.update(|app| app.activate(true));
+                match instance.take_message() {
+                    Some(Message::Wake) => cx.update(|app| app.activate(true)),
+                    Some(Message::Download(url)) => {
+                        mdm_ui::queue_link(url);
+                        cx.update(|app| app.activate(true));
+                    }
+                    None => {}
                 }
             }
         })

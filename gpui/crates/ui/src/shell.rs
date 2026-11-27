@@ -433,6 +433,11 @@ impl Shell {
                     .await;
                 if this
                     .update(cx, |shell, cx| {
+                        // Links from another launch join the queue like any
+                        // other download; the shell owns the whole pipeline.
+                        for url in crate::take_links() {
+                            shell.start_download(url, String::new(), cx);
+                        }
                         shell.poll_jobs(cx);
                         shell.tick_schedule(cx);
                         shell.save_bounds_if_dirty();

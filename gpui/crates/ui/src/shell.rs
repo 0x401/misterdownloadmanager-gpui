@@ -206,16 +206,51 @@ const COMMANDS: &[(&str, CommandKind)] = &[
     ("设置 · 压缩包", CommandKind::Settings(Section::Archives)),
 ];
 
-/// Ask our own binary whether the browser manifests are installed.
+/// Whether a browser's manifest points at our helper. Read the files
+/// directly: this runs on the settings page's polling loop, and spawning our
+/// own binary every two seconds would be far too heavy.
 fn query_host_status() -> bool {
-    let Ok(exe) = std::env::current_exe() else {
+    let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+    let Some(home) = home else {
         return false;
     };
-    std::process::Command::new(exe)
-        .arg("--browser-status")
-        .output()
-        .map(|out| String::from_utf8_lossy(&out.stdout).trim() == "已注册")
-        .unwrap_or(false)
+    let built = std::env::current_exe().ok().and_then(|exe| {
+        std::fs::canonicalize(&exe)
+            .ok()
+            .or(Some(exe))
+            .and_then(|exe| exe.parent().map(|dir| dir.to_path_buf()))
+    });
+    let mut ours: Vec<String> = Vec::new();
+    if let Some(dir) = built {
+        ours.push(
+            dir.join(format!("misterdownloadmanager-nmhost{}", std::env::consts::EXE_SUFFIX))
+                .to_string_lossy()
+                .to_string(),
+        );
+    }
+    if let Some(home) = std::env::var_os("HOME") {
+        ours.push(
+            std::path::PathBuf::from(home)
+                .join(".local/bin")
+                .join(format!("misterdownloadmanager-nmhost{}", std::env::consts::EXE_SUFFIX))
+                .to_string_lossy()
+                .to_string(),
+        );
+    }
+    let support = home.join("Library/Application Support");
+    for folder in ["Google/Chrome", "Vivaldi", "Mozilla", "Chromium", "Microsoft Edge"] {
+        let manifest = support.join(folder).join("NativeMessagingHosts/com.misterdownloadmanager.host.json");
+        let Ok(text) = std::fs::read_to_string(manifest) else {
+            continue;
+        };
+        if ours
+            .iter()
+            .any(|candidate| text.contains(&format!("\"path\": \"{candidate}\"")))
+        {
+            return true;
+        }
+    }
+    false
 }
 
 /// Which proxy field an input box edits.
@@ -534,6 +569,14 @@ impl Shell {
                                 let seen = mdm_core::extension_seen::browsers();
                                 if seen != shell.extension_browsers {
                                     shell.extension_browsers = seen;
+                                    cx.notify();
+                                }
+                                // The manifest can be changed from outside
+                                // (another copy of the app, the stock one,
+                                // a CLI call). Keep the setting honest.
+                                let registered = query_host_status();
+                                if registered != shell.host_registered {
+                                    shell.host_registered = registered;
                                     cx.notify();
                                 }
                             }

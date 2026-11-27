@@ -1271,10 +1271,12 @@ impl Shell {
     fn start_download(&mut self, url: String, cx: &mut Context<Self>) {
         self.next_id += 1;
         let id = self.next_id;
-        let dir = self.settings.save_to.clone();
+        let hint = file_hint(&url);
+        // Its category may have a folder of its own.
+        let dir = self.settings.destination_for(&hint);
 
         // The row exists before anything is fetched, so the list shows it at once.
-        let mut row = Task::new(id, file_hint(&url), dir);
+        let mut row = Task::new(id, hint, dir);
         row.source = url;
         row.host = host_of(&row.source);
         row.status = Status::Queued;
@@ -2451,6 +2453,20 @@ impl Shell {
                     ),
                 ))
                 .into_any_element(),
+            Section::FileTypes => v_flex()
+                .gap_4()
+                .child(setting_group(
+                    t,
+                    "按类型分类保存",
+                    "每一类可以有自己的文件夹；「默认」表示跟随保存位置。",
+                    v_flex().gap_2().children(
+                        Category::ALL
+                            .into_iter()
+                            .map(|category| self.rule_row(t, category, cx))
+                            .collect::<Vec<_>>(),
+                    ),
+                ))
+                .into_any_element(),
             Section::SaveTo => v_flex()
                 .gap_4()
                 .child(setting_group(
@@ -2557,6 +2573,95 @@ impl Shell {
                 ))
                 .into_any_element(),
         }
+    }
+
+    /// One category and the folders it may save to.
+    fn rule_row(&self, t: &Tokens, category: Category, cx: &mut Context<Self>) -> AnyElement {
+        let current = self
+            .settings
+            .rules
+            .iter()
+            .find(|rule| rule.category == category)
+            .map(|rule| rule.dir.clone());
+
+        let mut chips: Vec<AnyElement> = Vec::new();
+        chips.push(self.rule_chip(t, category, None, cx));
+
+        let home = home_dir();
+        for (label, folder) in [
+            ("下载", "Downloads"),
+            ("桌面", "Desktop"),
+            ("文稿", "Documents"),
+            ("影片", "Movies"),
+        ] {
+            let target = home.join(folder);
+            let active = current.as_ref() == Some(&target);
+            chips.push(self.rule_chip_active(t, category, Some(target), label, active, cx));
+        }
+
+        h_flex()
+            .gap_2()
+            .items_center()
+            .child(
+                div()
+                    .w(px(64.))
+                    .flex_shrink_0()
+                    .text_color(t.text_secondary)
+                    .child(category.label()),
+            )
+            .child(h_flex().gap_1().children(chips))
+            .into_any_element()
+    }
+
+    fn rule_chip(
+        &self,
+        t: &Tokens,
+        category: Category,
+        target: Option<std::path::PathBuf>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let active = self
+            .settings
+            .rules
+            .iter()
+            .all(|rule| rule.category != category);
+        self.rule_chip_active(t, category, target, "默认", active, cx)
+    }
+
+    fn rule_chip_active(
+        &self,
+        t: &Tokens,
+        category: Category,
+        target: Option<std::path::PathBuf>,
+        label: &'static str,
+        active: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        div()
+            .px_3()
+            .h(px(26.))
+            .flex()
+            .items_center()
+            .rounded(layout::RADIUS_MD)
+            .border_1()
+            .when(active, |this| {
+                this.border_color(t.accent)
+                    .bg(t.accent_soft)
+                    .text_color(t.accent)
+            })
+            .when(!active, |this| {
+                this.border_color(t.border).text_color(t.text_secondary)
+            })
+            .id(ElementId::Name(
+                format!("rule-{}-{label}", category.label()).into(),
+            ))
+            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                this.settings.set_rule(category, target.clone());
+                this.persist_settings();
+                cx.notify();
+            }))
+            .child(label)
+            .into_any_element()
     }
 
     fn folder_choice(

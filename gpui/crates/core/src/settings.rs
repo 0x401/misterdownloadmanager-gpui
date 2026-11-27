@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::queue::Schedule;
+use crate::task::Category;
 
 /// The settings' file, beside the download list.
 const FILE: &str = "settings.json";
@@ -27,6 +28,13 @@ pub const DEFAULT_ACTIVE: u32 = 3;
 /// The speed limits the settings offer, in bytes per second; 0 is no limit.
 pub const SPEED_CHOICES: [u64; 5] = [0, 1_000_000, 5_000_000, 10_000_000, 50_000_000];
 
+/// A category that saves somewhere of its own.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CategoryRule {
+    pub category: Category,
+    pub dir: PathBuf,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -42,6 +50,8 @@ pub struct Settings {
     pub sound_on_done: bool,
     /// When the queue runs by itself.
     pub schedule: Schedule,
+    /// Folders for categories that do not go to `save_to`.
+    pub rules: Vec<CategoryRule>,
     /// The window's last place and size: `(x, y, width, height)` in logical
     /// pixels. None until the window has been moved or resized once.
     pub window: Option<(f32, f32, f32, f32)>,
@@ -56,6 +66,7 @@ impl Default for Settings {
             speed_limit: 0,
             sound_on_done: true,
             schedule: Schedule::default(),
+            rules: Vec::new(),
             window: None,
         }
     }
@@ -70,6 +81,25 @@ impl Settings {
     /// `max_active`, kept inside the range the list can schedule.
     pub fn active(&self) -> usize {
         self.max_active.clamp(MIN_ACTIVE, MAX_ACTIVE) as usize
+    }
+
+    /// Where a file with this name should go: its category's own folder when
+    /// it has one, else the general one.
+    pub fn destination_for(&self, name: &str) -> PathBuf {
+        let category = Category::of(name);
+        self.rules
+            .iter()
+            .find(|rule| rule.category == category)
+            .map(|rule| rule.dir.clone())
+            .unwrap_or_else(|| self.save_to.clone())
+    }
+
+    /// Sends a category to `dir`, or back to the general folder with `None`.
+    pub fn set_rule(&mut self, category: Category, dir: Option<PathBuf>) {
+        self.rules.retain(|rule| rule.category != category);
+        if let Some(dir) = dir {
+            self.rules.push(CategoryRule { category, dir });
+        }
     }
 
     /// The speed limit as the engine wants it: `None` when there is none.
@@ -141,6 +171,7 @@ mod tests {
             speed_limit: 5_000_000,
             sound_on_done: false,
             schedule: Schedule::default(),
+            rules: Vec::new(),
             window: Some((100.0, 80.0, 1180.0, 760.0)),
         };
         save_to(&file, &settings).expect("saved");
@@ -173,6 +204,21 @@ mod tests {
         assert_eq!(settings.active(), MIN_ACTIVE as usize);
         settings.max_active = 99;
         assert_eq!(settings.active(), MAX_ACTIVE as usize);
+    }
+
+    #[test]
+    fn a_category_can_have_a_folder_of_its_own() {
+        let mut settings = Settings::default();
+        settings.save_to = PathBuf::from("/tmp/all");
+        assert_eq!(settings.destination_for("a.mkv"), PathBuf::from("/tmp/all"));
+
+        settings.set_rule(Category::Video, Some(PathBuf::from("/tmp/movies")));
+        assert_eq!(settings.destination_for("a.mkv"), PathBuf::from("/tmp/movies"));
+        // Another category still goes to the general folder.
+        assert_eq!(settings.destination_for("b.pdf"), PathBuf::from("/tmp/all"));
+
+        settings.set_rule(Category::Video, None);
+        assert_eq!(settings.destination_for("a.mkv"), PathBuf::from("/tmp/all"));
     }
 
     #[test]

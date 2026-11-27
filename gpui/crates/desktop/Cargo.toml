@@ -1,0 +1,19 @@
+[package]
+name = "mdm-desktop"
+description = "Mister Download Manager: the desktop program (GPUI)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[[bin]]
+name = "misterdownloadmanager-gpui"
+path = "src/main.rs"
+
+[dependencies]
+mdm-ui = { path = "../ui" }
+gpui-kit.workspace = true
+
+[lints]
+workspace = true

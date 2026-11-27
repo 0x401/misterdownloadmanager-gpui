@@ -1,0 +1,26 @@
+# The GPUI side of Mister Download Manager, a workspace of its own.
+#
+# Why not the repository root workspace: that one resolves the whole upstream
+# dependency graph (egui forks, librqbit, wreq/BoringSSL) which takes ~15 min to
+# fetch and is never built by these crates. The two workspaces meet again when
+# mdm-core starts depending on mdm-engine (M2), through a path dependency.
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "1.0.0-gpui"
+edition = "2024"
+rust-version = "1.98"
+license = "GPL-3.0-or-later"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.dependencies]
+# The whole UI stack in one dependency: gpui + gpui-base + gpui-component + icons.
+# `x11` stays off: macOS first, Linux joins with its own feature later.
+gpui-kit = { version = "0.11.0", default-features = false, features = [
+    "component",
+    "assets",
+] }

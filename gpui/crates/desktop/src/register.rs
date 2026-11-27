@@ -289,14 +289,23 @@ pub fn unregister() -> Result<String, String> {
     Ok(done.join("\n"))
 }
 
-/// Is at least one manifest pointing at our binary in place?
+/// A manifest counts as ours only when its `path` is the helper we ship —
+/// the stock app's helper has the same file name, so matching on the name
+/// alone reports "registered" while the browser still talks to the old app.
 pub fn registered() -> bool {
+    let Ok(built) = built_helper() else {
+        return false;
+    };
+    let candidates = [built.to_string_lossy().to_string(), safe_helper().to_string_lossy().to_string()];
     let Some(home) = std::env::var_os("HOME").map(PathBuf::from) else {
         return false;
     };
     folders(&home).into_iter().any(|(folder, _)| {
         std::fs::read_to_string(folder.join(format!("{HOST}.json")))
-            .is_ok_and(|text| text.contains("misterdownloadmanager-nmhost"))
+            .ok()
+            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+            .and_then(|value| value.get("path")?.as_str().map(str::to_owned))
+            .is_some_and(|path| candidates.iter().any(|c| c == &path))
     })
 }
 

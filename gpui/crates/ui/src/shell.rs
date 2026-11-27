@@ -3893,10 +3893,19 @@ impl Shell {
             "--unregister"
         };
         let outcome = std::process::Command::new(exe).arg(flag).output();
-        self.host_registered = match outcome {
-            Ok(output) if output.status.success() => register,
-            _ => self.host_registered,
-        };
+        if let Ok(output) = outcome {
+            if !output.status.success() {
+                eprintln!(
+                    "浏览器联动 {} 失败：{}",
+                    flag,
+                    String::from_utf8_lossy(&output.stderr)
+                );
+            }
+        }
+        // Ask again rather than trusting the exit code: a manifest can be
+        // written yet still point somewhere else, and the label must match
+        // what the browser will actually do.
+        self.host_registered = query_host_status();
         cx.notify();
     }
 

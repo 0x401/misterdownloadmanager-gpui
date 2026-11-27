@@ -8,9 +8,10 @@
 use std::path::PathBuf;
 use std::time::Instant;
 
+use mdm_core::settings::{ProxyMode, ProxySettings};
 use mdm_core::{Category, Status, Task};
 use mdm_engine::download::State;
-use mdm_engine::{Destination, Download, Error, Options, Request, Snapshot};
+use mdm_engine::{Destination, Download, Error, Options, Proxy, Request, Snapshot};
 
 /// A download the interface started.
 pub struct Job {
@@ -30,7 +31,13 @@ pub struct Job {
 impl Job {
     /// Starts downloading `url` into `dir` over at most `connections`
     /// connections. Must be called inside a Tokio runtime.
-    pub fn start(id: u64, url: &str, dir: PathBuf, connections: u32) -> Result<Job, String> {
+    pub fn start(
+        id: u64,
+        url: &str,
+        dir: PathBuf,
+        connections: u32,
+        proxy: &ProxySettings,
+    ) -> Result<Job, String> {
         let parsed = url::Url::parse(url).map_err(|e| format!("{e}"))?;
         let hint = parsed
             .path_segments()
@@ -47,6 +54,7 @@ impl Job {
         };
         let options = Options {
             max_connections: connections,
+            proxy: engine_proxy(proxy),
             ..Options::default()
         };
         let download = Download::start(req, options);
@@ -65,10 +73,17 @@ impl Job {
     /// Continues a download that stopped, from the state the engine left beside
     /// its part file. The state carries the address and the destination, so the
     /// caller only says where the file was going.
-    pub fn resume(id: u64, dest: PathBuf) -> Result<Job, String> {
+    pub fn resume(
+        id: u64,
+        dest: PathBuf,
+        proxy: &ProxySettings,
+    ) -> Result<Job, String> {
         let state = mdm_engine::state::state_path(&dest);
-        let download = Download::resume(state, Default::default(), Options::default())
-            .map_err(|e| e.to_string())?;
+        let download = Download::resume(state, Default::default(), Options {
+            proxy: engine_proxy(proxy),
+            ..Options::default()
+        })
+        .map_err(|e| e.to_string())?;
         let dir = dest
             .parent()
             .map(|p| p.to_path_buf())
@@ -166,6 +181,24 @@ impl Job {
     }
 }
 
+/// The text the settings keep, turned into the choice the engine uses.
+fn engine_proxy(p: &ProxySettings) -> Proxy {
+    match p.mode {
+        ProxyMode::None => Proxy::None,
+        ProxyMode::System => Proxy::System,
+        ProxyMode::Manual => Proxy::Manual {
+            url: p.url.clone(),
+            login: (!p.user.is_empty() || !p.password.is_empty())
+                .then(|| (p.user.clone(), p.password.clone())),
+            http: p.http,
+            https: p.https,
+        },
+        ProxyMode::Pac => Proxy::Pac {
+            script: p.script.clone().into(),
+        },
+    }
+}
+
 /// Why a download failed, in the interface's words. The engine words its
 /// failures in English (it is also a command line); the failure it carries as
 /// data is what lets a window say the same thing in Chinese.
@@ -245,14 +278,64 @@ impl Runner {
 
     /// Starts a download. `Job::start` has to run inside the runtime, which is
     /// what `enter` does on this thread for the one call that spawns it.
-    pub fn start(&self, id: u64, url: &str, dir: PathBuf, connections: u32) -> Result<Job, String> {
+    pub fn start(
+        &self,
+        id: u64,
+        url: &str,
+        dir: PathBuf,
+        connections: u32,
+        proxy: &ProxySettings,
+    ) -> Result<Job, String> {
         let _inside = self.rt.enter();
-        Job::start(id, url, dir, connections)
+        Job::start(id, url, dir, connections, proxy)
     }
 
     /// Continues a stopped download from its state file.
-    pub fn resume(&self, id: u64, dest: PathBuf) -> Result<Job, String> {
+    pub fn resume(
+        &self,
+        id: u64,
+        dest: PathBuf,
+        proxy: &ProxySettings,
+    ) -> Result<Job, String> {
         let _inside = self.rt.enter();
-        Job::resume(id, dest)
+        Job::resume(id, dest, proxy)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn saved_proxy_becomes_an_engine_choice() {
+        let mut proxy = ProxySettings::default();
+        assert_eq!(engine_proxy(&proxy), Proxy::None);
+
+        proxy.mode = ProxyMode::System;
+        assert_eq!(engine_proxy(&proxy), Proxy::System);
+
+        proxy.mode = ProxyMode::Manual;
+        proxy.url = "http://proxy.test:8080".into();
+        proxy.user = "me".into();
+        proxy.password = "secret".into();
+        proxy.https = false;
+        assert_eq!(
+            engine_proxy(&proxy),
+            Proxy::Manual {
+                url: "http://proxy.test:8080".into(),
+                login: Some(("me".into(), "secret".into())),
+                http: true,
+                https: false,
+            }
+        );
+
+        proxy.mode = ProxyMode::Pac;
+        proxy.script = "function FindProxyForURL(u, h) { return 'DIRECT'; }".into();
+        assert_eq!(
+            engine_proxy(&proxy),
+            Proxy::Pac {
+                script: "function FindProxyForURL(u, h) { return 'DIRECT'; }".into(),
+            }
+        );
     }
 }

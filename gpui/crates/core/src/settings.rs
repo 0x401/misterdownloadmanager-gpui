@@ -35,6 +35,70 @@ pub struct CategoryRule {
     pub dir: PathBuf,
 }
 
+/// How downloads reach the network (Options → Proxy / Socks).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ProxyMode {
+    #[default]
+    None,
+    System,
+    Manual,
+    Pac,
+}
+
+/// The proxy choices the engine already understands, kept as plain text so
+/// they survive a restart. `mdm-jobs` turns these into `Options::proxy`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ProxySettings {
+    pub mode: ProxyMode,
+    /// `http://host:port`, `socks5h://host:port`, `socks4://host:port`, …
+    pub url: String,
+    pub user: String,
+    pub password: String,
+    /// Which schemes go through the manual proxy.
+    pub http: bool,
+    pub https: bool,
+    /// The PAC script's source, used when `mode` is `Pac`.
+    pub script: String,
+}
+
+impl Default for ProxySettings {
+    fn default() -> Self {
+        Self {
+            mode: ProxyMode::None,
+            url: String::new(),
+            user: String::new(),
+            password: String::new(),
+            http: true,
+            https: true,
+            script: String::new(),
+        }
+    }
+}
+
+impl ProxySettings {
+    /// Whether the chosen mode has enough to work with.
+    pub fn ready(&self) -> bool {
+        match self.mode {
+            ProxyMode::None | ProxyMode::System => true,
+            ProxyMode::Manual => {
+                let Some((scheme, rest)) = self.url.split_once("://") else {
+                    return false;
+                };
+                let Some((host, port)) = rest.split_once(':') else {
+                    return false;
+                };
+                !scheme.is_empty()
+                    && !host.is_empty()
+                    && port.parse::<u16>().is_ok()
+                    && (self.http || self.https)
+            }
+            ProxyMode::Pac => self.script.contains("FindProxyForURL"),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -52,6 +116,8 @@ pub struct Settings {
     pub schedule: Schedule,
     /// Folders for categories that do not go to `save_to`.
     pub rules: Vec<CategoryRule>,
+    /// How downloads reach the network.
+    pub proxy: ProxySettings,
     /// The window's last place and size: `(x, y, width, height)` in logical
     /// pixels. None until the window has been moved or resized once.
     pub window: Option<(f32, f32, f32, f32)>,
@@ -67,6 +133,7 @@ impl Default for Settings {
             sound_on_done: true,
             schedule: Schedule::default(),
             rules: Vec::new(),
+            proxy: ProxySettings::default(),
             window: None,
         }
     }
@@ -172,6 +239,7 @@ mod tests {
             sound_on_done: false,
             schedule: Schedule::default(),
             rules: Vec::new(),
+            proxy: ProxySettings::default(),
             window: Some((100.0, 80.0, 1180.0, 760.0)),
         };
         save_to(&file, &settings).expect("saved");
@@ -227,5 +295,50 @@ mod tests {
         assert_eq!(settings.speed_limit_bytes(), None);
         settings.speed_limit = 1_000_000;
         assert_eq!(settings.speed_limit_bytes(), Some(1_000_000));
+    }
+
+    #[test]
+    fn proxy_settings_are_ready_only_when_usable() {
+        let mut proxy = ProxySettings::default();
+        assert!(proxy.ready()); // no proxy is a valid choice
+
+        proxy.mode = ProxyMode::Manual;
+        assert!(!proxy.ready());
+        proxy.url = "localhost:8080".into();
+        assert!(!proxy.ready()); // a scheme is needed
+        proxy.url = "http://localhost:8080".into();
+        assert!(proxy.ready());
+        proxy.http = false;
+        proxy.https = false;
+        assert!(!proxy.ready()); // nowhere to send
+
+        proxy.mode = ProxyMode::Pac;
+        assert!(!proxy.ready());
+        proxy.script = "function FindProxyForURL(u, h) { return 'DIRECT'; }".into();
+        assert!(proxy.ready());
+    }
+
+    #[test]
+    fn proxy_settings_survive_a_round_trip() {
+        let dir = std::env::temp_dir().join(format!("mdm-proxy-{}", std::process::id()));
+        let file = dir.join("settings.json");
+        let _ = std::fs::remove_dir_all(&dir);
+
+        let mut settings = Settings::default();
+        settings.proxy = ProxySettings {
+            mode: ProxyMode::Manual,
+            url: "socks5h://127.0.0.1:1080".into(),
+            user: "me".into(),
+            password: "secret".into(),
+            http: false,
+            https: true,
+            script: String::new(),
+        };
+        save_to(&file, &settings).expect("saved");
+        let loaded = load_from(&file).expect("loaded");
+        assert_eq!(loaded.proxy, settings.proxy);
+        assert_eq!(loaded.proxy.mode, ProxyMode::Manual);
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

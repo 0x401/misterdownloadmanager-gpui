@@ -15,6 +15,7 @@ use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::{Sizable as _, TitleBar, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use mdm_core::settings::ProxyMode;
 use mdm_core::{Category, Pick, Selection, Settings, Status, Task, ago, bytes, eta, rate};
 use mdm_jobs::{Job, Runner};
 
@@ -171,6 +172,22 @@ fn clipboard_link() -> (String, Option<String>) {
     }
 }
 
+/// Which proxy field an input box edits.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ProxyField {
+    Url,
+    User,
+    Password,
+    Script,
+}
+
+/// Which protocol the manual proxy applies to.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ProxyToggle {
+    Http,
+    Https,
+}
+
 /// Which of a schedule's two times a control edits.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Which {
@@ -255,6 +272,12 @@ pub struct Shell {
     search: Entity<InputState>,
     query: String,
     _search_subscription: Subscription,
+    /// Proxy fields, kept alive across the settings pages.
+    proxy_url: Entity<InputState>,
+    proxy_user: Entity<InputState>,
+    proxy_password: Entity<InputState>,
+    proxy_script: Entity<InputState>,
+    _proxy_subscriptions: Vec<Subscription>,
     tasks: Vec<Task>,
     selection: Selection,
 }
@@ -288,6 +311,47 @@ impl Shell {
                 }
             },
         );
+        let settings = mdm_core::settings::load().unwrap_or_else(|why| {
+            eprintln!("the settings could not be read: {why}");
+            Settings::default()
+        });
+        let proxy_url = _cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("http://127.0.0.1:8080")
+                .default_value(settings.proxy.url.clone())
+        });
+        let proxy_user = _cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("用户名（可选）")
+                .default_value(settings.proxy.user.clone())
+        });
+        let proxy_password = _cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("密码（可选）")
+                .default_value(settings.proxy.password.clone())
+        });
+        let proxy_script = _cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("function FindProxyForURL(url, host) { ... }")
+                .default_value(settings.proxy.script.clone())
+        });
+        let mut proxy_subscriptions = Vec::new();
+        for (field, input) in [
+            (ProxyField::Url, &proxy_url),
+            (ProxyField::User, &proxy_user),
+            (ProxyField::Password, &proxy_password),
+            (ProxyField::Script, &proxy_script),
+        ] {
+            proxy_subscriptions.push(_cx.subscribe_in(
+                input,
+                window,
+                move |this: &mut Self, state, event: &InputEvent, _window, cx| {
+                    if matches!(event, InputEvent::Change) {
+                        this.set_proxy_field(field, state.read(cx).value().to_string(), cx);
+                    }
+                },
+            ));
+        }
         let mut shell = Self {
             route: start_route(),
             dark: std::env::var_os("MDM_DARK").is_some(),
@@ -302,10 +366,12 @@ impl Shell {
             search,
             query: String::new(),
             _search_subscription: subscription,
-            settings: mdm_core::settings::load().unwrap_or_else(|why| {
-                eprintln!("the settings could not be read: {why}");
-                Settings::default()
-            }),
+            proxy_url,
+            proxy_user,
+            proxy_password,
+            proxy_script,
+            _proxy_subscriptions: proxy_subscriptions,
+            settings,
             sort: SortKey::Added,
             descending: true,
             last_tick: None,
@@ -444,6 +510,19 @@ impl Shell {
         if let Err(why) = mdm_core::settings::save(&self.settings) {
             eprintln!("the settings could not be written: {why}");
         }
+    }
+
+    /// A proxy input changed: keep the setting and the file in step.
+    fn set_proxy_field(&mut self, field: ProxyField, value: String, cx: &mut Context<Self>) {
+        let proxy = &mut self.settings.proxy;
+        match field {
+            ProxyField::Url => proxy.url = value,
+            ProxyField::User => proxy.user = value,
+            ProxyField::Password => proxy.password = value,
+            ProxyField::Script => proxy.script = value,
+        }
+        self.persist_settings();
+        cx.notify();
     }
 
     fn tokens(&self) -> Tokens {
@@ -679,7 +758,10 @@ impl Shell {
         }
 
         if mdm_jobs::can_resume(&task.path()) {
-            match self.runner.resume(task.id, task.path()) {
+            match self
+                .runner
+                .resume(task.id, task.path(), &self.settings.proxy)
+            {
                 Ok(job) => {
                     job.set_limit(self.settings.speed_limit_bytes());
                     self.jobs.push(job);
@@ -1322,7 +1404,10 @@ impl Shell {
                 let task = &self.tasks[ix];
                 (task.id, task.source.clone(), task.dir.clone())
             };
-            match self.runner.start(id, &url, dir, connections) {
+            match self
+                .runner
+                .start(id, &url, dir, connections, &self.settings.proxy)
+            {
                 Ok(job) => {
                     job.set_limit(limit_value);
                     self.jobs.push(job);
@@ -2541,6 +2626,77 @@ impl Shell {
                         .child(self.sound_choice(t, false, cx)),
                 ))
                 .into_any_element(),
+            Section::Proxy => {
+                let mut page = v_flex().gap_4().child(setting_group(
+                    t,
+                    "代理方式",
+                    "新下载从这里走网络；已经开始的保持原样。",
+                    v_flex()
+                        .gap_2()
+                        .child(h_flex().gap_1().children(
+                            [
+                                (ProxyMode::None, "不使用代理"),
+                                (ProxyMode::System, "系统设置"),
+                                (ProxyMode::Manual, "手动配置"),
+                                (ProxyMode::Pac, "自动脚本"),
+                            ]
+                            .into_iter()
+                            .map(|(mode, label)| self.proxy_mode(t, mode, label, cx))
+                            .collect::<Vec<_>>(),
+                        ))
+                        .child({
+                            let ready = self.settings.proxy.ready();
+                            let note = match self.settings.proxy.mode {
+                                ProxyMode::None => "直接连接，不经过代理。",
+                                ProxyMode::System => "沿用系统网络设置里的代理。",
+                                ProxyMode::Manual if ready => "地址可用，新下载会走这个代理。",
+                                ProxyMode::Manual => "请填写带端口的地址，并至少勾选一种协议。",
+                                ProxyMode::Pac if ready => "脚本已就绪，按地址决定走哪个代理。",
+                                ProxyMode::Pac => "脚本需要包含 FindProxyForURL 函数。",
+                            };
+                            div()
+                                .text_xs()
+                                .text_color(if ready { t.text_tertiary } else { t.danger })
+                                .child(note)
+                        }),
+                ));
+                if self.settings.proxy.mode == ProxyMode::Manual {
+                    page = page.child(setting_group(
+                        t,
+                        "手动配置",
+                        "地址写成 http://主机:端口 或 socks5h://主机:端口。",
+                        v_flex()
+                            .gap_3()
+                            .child(self.proxy_input(t, "地址", &self.proxy_url))
+                            .child(self.proxy_input(t, "用户名", &self.proxy_user))
+                            .child(self.proxy_input(t, "密码", &self.proxy_password))
+                            .child(
+                                h_flex()
+                                    .gap_2()
+                                    .items_center()
+                                    .child(
+                                        div()
+                                            .w(px(64.))
+                                            .flex_shrink_0()
+                                            .text_xs()
+                                            .text_color(t.text_tertiary)
+                                            .child("用于"),
+                                    )
+                                    .child(self.proxy_toggle(t, ProxyToggle::Http, cx))
+                                    .child(self.proxy_toggle(t, ProxyToggle::Https, cx)),
+                            ),
+                    ));
+                }
+                if self.settings.proxy.mode == ProxyMode::Pac {
+                    page = page.child(setting_group(
+                        t,
+                        "自动配置脚本",
+                        "粘贴 PAC 脚本内容，由它按地址决定走哪个代理。",
+                        v_flex().gap_3().child(self.proxy_input(t, "脚本", &self.proxy_script)),
+                    ));
+                }
+                page.into_any_element()
+            }
             Section::Connection => v_flex()
                 .gap_4()
                 .child(setting_group(
@@ -2657,6 +2813,101 @@ impl Shell {
             ))
             .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                 this.settings.set_rule(category, target.clone());
+                this.persist_settings();
+                cx.notify();
+            }))
+            .child(label)
+            .into_any_element()
+    }
+
+    /// One of the four ways of reaching the network.
+    fn proxy_mode(
+        &self,
+        t: &Tokens,
+        mode: ProxyMode,
+        label: &'static str,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let active = self.settings.proxy.mode == mode;
+        div()
+            .px_3()
+            .h(px(26.))
+            .flex()
+            .items_center()
+            .rounded(layout::RADIUS_MD)
+            .border_1()
+            .when(active, |this| {
+                this.border_color(t.accent)
+                    .bg(t.accent_soft)
+                    .text_color(t.accent)
+            })
+            .when(!active, |this| {
+                this.border_color(t.border).text_color(t.text_secondary)
+            })
+            .id(ElementId::Name(format!("proxy-mode-{label}").into()))
+            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                this.settings.proxy.mode = mode;
+                this.persist_settings();
+                cx.notify();
+            }))
+            .child(label)
+            .into_any_element()
+    }
+
+    /// A labelled input box on the proxy page.
+    fn proxy_input(
+        &self,
+        t: &Tokens,
+        label: &'static str,
+        input: &Entity<InputState>,
+    ) -> AnyElement {
+        h_flex()
+            .gap_3()
+            .items_center()
+            .child(
+                div()
+                    .w(px(64.))
+                    .flex_shrink_0()
+                    .text_xs()
+                    .text_color(t.text_tertiary)
+                    .child(label),
+            )
+            .child(div().flex_1().min_w_0().child(Input::new(input).w_full()))
+            .into_any_element()
+    }
+
+    /// Which schemes the manual proxy applies to.
+    fn proxy_toggle(
+        &self,
+        t: &Tokens,
+        which: ProxyToggle,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let (label, on) = match which {
+            ProxyToggle::Http => ("HTTP", self.settings.proxy.http),
+            ProxyToggle::Https => ("HTTPS", self.settings.proxy.https),
+        };
+        div()
+            .px_3()
+            .h(px(26.))
+            .flex()
+            .items_center()
+            .rounded(layout::RADIUS_MD)
+            .border_1()
+            .when(on, |this| {
+                this.border_color(t.accent)
+                    .bg(t.accent_soft)
+                    .text_color(t.accent)
+            })
+            .when(!on, |this| {
+                this.border_color(t.border).text_color(t.text_secondary)
+            })
+            .id(ElementId::Name(format!("proxy-toggle-{label}").into()))
+            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                match which {
+                    ProxyToggle::Http => this.settings.proxy.http = !this.settings.proxy.http,
+                    ProxyToggle::Https => this.settings.proxy.https = !this.settings.proxy.https,
+                }
                 this.persist_settings();
                 cx.notify();
             }))

@@ -129,6 +129,9 @@ pub struct Task {
     pub status: Status,
     /// Bytes per second, as last measured (0 when it is not moving).
     pub rate: u64,
+    /// This row's own cap in bytes/s; 0 means follow the global speed limit.
+    #[serde(default)]
+    pub speed_limit: u64,
     /// How many connections it has open.
     pub connections: u16,
     /// How many it may open.
@@ -156,6 +159,7 @@ impl Task {
             done: 0,
             status: Status::Queued,
             rate: 0,
+            speed_limit: 0,
             connections: 0,
             connections_max: 32,
             segments: Vec::new(),

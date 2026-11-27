@@ -479,6 +479,28 @@ impl Shell {
         }
     }
 
+    /// A row's own cap wins; 0 means the global setting decides.
+    fn limit_for(&self, task: &Task) -> Option<u64> {
+        if task.speed_limit > 0 {
+            Some(task.speed_limit)
+        } else {
+            self.settings.speed_limit_bytes()
+        }
+    }
+
+    /// Push the current caps into a running job, and remember them on disk.
+    fn apply_limit(&mut self, at: usize, cx: &mut Context<Self>) {
+        let (id, limit) = {
+            let task = &self.tasks[at];
+            (task.id, self.limit_for(task))
+        };
+        if let Some(job) = self.jobs.iter().find(|job| job.id() == id) {
+            job.set_limit(limit);
+        }
+        self.persist();
+        cx.notify();
+    }
+
     /// Looks at the clock once a tick: has a scheduled start or stop passed?
     fn tick_schedule(&mut self, cx: &mut Context<Self>) {
         let now = chrono::Local::now();
@@ -789,7 +811,7 @@ impl Shell {
                 .resume(task.id, task.path(), &self.settings.proxy)
             {
                 Ok(job) => {
-                    job.set_limit(self.settings.speed_limit_bytes());
+                    job.set_limit(self.limit_for(&task));
                     self.jobs.push(job);
                     if let Some(slot) = self.tasks.get_mut(at) {
                         slot.status = Status::Connecting;
@@ -1433,23 +1455,27 @@ impl Shell {
             .collect();
         waiting.sort_by_key(|ix| (self.tasks[*ix].added, self.tasks[*ix].id));
 
-        let limit_value = self.settings.speed_limit_bytes();
         let connections = self.settings.connections();
         let mut started = false;
         for ix in waiting {
             if active >= limit {
                 break;
             }
-            let (id, url, dir) = {
+            let (id, url, dir, limit) = {
                 let task = &self.tasks[ix];
-                (task.id, task.source.clone(), task.dir.clone())
+                (
+                    task.id,
+                    task.source.clone(),
+                    task.dir.clone(),
+                    self.limit_for(task),
+                )
             };
             match self
                 .runner
                 .start(id, &url, dir, connections, &self.settings.proxy)
             {
                 Ok(job) => {
-                    job.set_limit(limit_value);
+                    job.set_limit(limit);
                     self.jobs.push(job);
                     self.tasks[ix].status = Status::Connecting;
                     active += 1;
@@ -1494,7 +1520,11 @@ impl Shell {
                             play_done_sound();
                         }
                     }
+                    // A fresh snapshot replaces the row, but the cap the user
+                    // set on this one belongs to the row, not to the engine.
+                    let own_limit = slot.speed_limit;
                     *slot = update;
+                    slot.speed_limit = own_limit;
                 }
                 None => {
                     self.tasks.insert(0, update);
@@ -1654,7 +1684,7 @@ impl Shell {
                             ),
                     ),
             )
-            .when(self.shown().is_some(), |this| this.child(self.detail(t)))
+            .when(self.shown().is_some(), |this| this.child(self.detail(t, cx)))
     }
 
     /// One row: `ix` indexes `tasks`, `pos` is where it shows in the list (the
@@ -2336,8 +2366,8 @@ impl Shell {
             .into_any_element()
     }
 
-    fn detail(&self, t: &Tokens) -> impl IntoElement {
-        let body = self.shown().map(|task| self.detail_body(t, task));
+    fn detail(&self, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+        let body = self.shown().map(|task| self.detail_body(t, task, cx));
         v_flex()
             .w(layout::DETAIL_W)
             .h_full()
@@ -2349,7 +2379,7 @@ impl Shell {
             .when_some(body, |this, body| this.child(body))
     }
 
-    fn detail_body(&self, t: &Tokens, task: &Task) -> AnyElement {
+    fn detail_body(&self, t: &Tokens, task: &Task, cx: &mut Context<Self>) -> AnyElement {
         let size = task.size.map(bytes).unwrap_or_else(|| "大小未知".into());
         let cells = 12;
         // Each cell covers one slice of the file. Fill it by how much of that
@@ -2412,6 +2442,29 @@ impl Shell {
                     "—".to_string()
                 },
             ))
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child(format!(
+                                "限速 · {}",
+                                if task.speed_limit > 0 {
+                                    format!("{} MB/s", task.speed_limit / 1_000_000)
+                                } else {
+                                    "跟随全局".to_string()
+                                }
+                            )),
+                    )
+                    .child(h_flex().gap_1().children(
+                        [0, 1_000_000, 5_000_000, 10_000_000]
+                            .into_iter()
+                            .map(|bytes| self.row_limit_choice(t, task.id, bytes, cx))
+                            .collect::<Vec<_>>(),
+                    )),
+            )
             .child(field(t, "已下载", bytes(task.done)))
             .child(field(t, "分类", task.category.label().to_string()))
             .child(field(
@@ -3165,6 +3218,52 @@ impl Shell {
             .into_any_element()
     }
 
+    /// One row's own speed cap, in the detail panel.
+    fn row_limit_choice(
+        &self,
+        t: &Tokens,
+        id: u64,
+        bytes: u64,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let current = self
+            .tasks
+            .iter()
+            .find(|task| task.id == id)
+            .map(|task| task.speed_limit)
+            .unwrap_or(0);
+        let active = current == bytes;
+        let label = if bytes == 0 {
+            "跟随".to_string()
+        } else {
+            format!("{} MB/s", bytes / 1_000_000)
+        };
+        div()
+            .px_2()
+            .h(px(24.))
+            .flex()
+            .items_center()
+            .rounded(layout::RADIUS_MD)
+            .border_1()
+            .when(active, |this| {
+                this.border_color(t.accent)
+                    .bg(t.accent_soft)
+                    .text_color(t.accent)
+            })
+            .when(!active, |this| {
+                this.border_color(t.border).text_color(t.text_secondary)
+            })
+            .id(ElementId::Name(format!("row-speed-{id}-{bytes}").into()))
+            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                if let Some(at) = this.tasks.iter().position(|task| task.id == id) {
+                    this.tasks[at].speed_limit = bytes;
+                    this.apply_limit(at, cx);
+                }
+            }))
+            .child(label)
+            .into_any_element()
+    }
+
     fn speed_choice(&self, t: &Tokens, bytes: u64, cx: &mut Context<Self>) -> AnyElement {
         let active = self.settings.speed_limit == bytes;
         let label = if bytes == 0 {
@@ -3191,9 +3290,12 @@ impl Shell {
             .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                 this.settings.speed_limit = bytes;
                 this.persist_settings();
-                // Takes effect on what is already running, not only the next one.
-                for job in &this.jobs {
-                    job.set_limit(this.settings.speed_limit_bytes());
+                // Takes effect now; rows with their own cap keep it.
+                for task in this.tasks.clone() {
+                    if let Some(pos) = this.jobs.iter().position(|job| job.id() == task.id) {
+                        let limit = this.limit_for(&task);
+                        this.jobs[pos].set_limit(limit);
+                    }
                 }
                 cx.notify();
             }))

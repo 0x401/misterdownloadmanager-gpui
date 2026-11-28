@@ -18,6 +18,8 @@ use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+// The look-up is `tr`, not `t`: in this crate `t` is the theme's tokens.
+use mdm_core::i18n::{self, t as tr};
 use mdm_core::settings::{ProxyMode, StartupView};
 use mdm_core::Category;
 
@@ -50,6 +52,49 @@ where
     )
 }
 
+/// The interface's language: every catalog the suite ships (91 of them, each
+/// by its own name), and the system's own language first.
+fn language_item(entity: Entity<Shell>) -> SettingItem {
+    let getter = entity.clone();
+    let setter = entity.clone();
+    // Each option is (the value the setting keeps, the name it shows): the
+    // catalog's code, and the language's own name.
+    let mut options: Vec<(gpui_kit::SharedString, gpui_kit::SharedString)> =
+        vec![("".into(), tr("Follow the system").into())];
+    options.extend(i18n::languages().into_iter().map(|(_, code, name)| {
+        (
+            gpui_kit::SharedString::from(code),
+            gpui_kit::SharedString::from(name),
+        )
+    }));
+    SettingItem::new(
+        tr("Language"),
+        SettingField::scrollable_dropdown(
+            options,
+            move |app: &App| {
+                // The field shows the option whose value this is: the catalog's
+                // code, or `""` for the system's own language.
+                app.read_entity(&getter, |shell, _| shell.settings.lang.clone())
+                    .unwrap_or_default()
+                    .into()
+            },
+            move |value: gpui_kit::SharedString, app: &mut App| {
+                app.update_entity(&setter, |shell, cx| {
+                    let code = value.to_string();
+                    shell.settings.lang = (!code.is_empty()).then_some(code);
+                    i18n::set_lang(shell.settings.lang.as_deref());
+                    shell.persist_settings();
+                    cx.notify();
+                });
+            },
+        ),
+    )
+    .description(tr(
+        "Every window's language. Follow the system uses the one the system is set to.",
+    ))
+    .keywords([tr("Language"), tr("language"), tr("Regional")])
+}
+
 /// A choice setting with gpui-kit's native Dropdown field. Values are plain
 /// strings so any enum can be mapped in the get/set closures.
 fn dropdown_item<F, G>(
@@ -67,9 +112,10 @@ where
 {
     let getter = entity.clone();
     let setter = entity.clone();
+    // Each option is (the value the setting keeps, the label the field shows).
     let opts: Vec<(gpui_kit::SharedString, gpui_kit::SharedString)> = options
         .into_iter()
-        .map(|(label, value)| (label.into(), value.into()))
+        .map(|(label, value)| (value.into(), label.into()))
         .collect();
     SettingItem::new(
         title,
@@ -145,12 +191,12 @@ fn speed_item(entity: Entity<Shell>) -> SettingItem {
         mdm_core::settings::SPEED_CHOICES
             .iter()
             .map(|b| {
-                let label = if *b == 0 { "不限".to_string() } else { format!("{} MB/s", b / 1_000_000) };
-                (label.into(), b.to_string().into())
+                let label = if *b == 0 { tr("No limit").to_string() } else { format!("{} MB/s", b / 1_000_000) };
+                (b.to_string().into(), label.into())
             })
             .collect();
     SettingItem::new(
-        "全局限速",
+        tr("Speed limit"),
         SettingField::dropdown(
             labels,
             move |app: &App| {
@@ -174,8 +220,8 @@ fn speed_item(entity: Entity<Shell>) -> SettingItem {
             },
         ),
     )
-    .description("整个程序的下行速度上限，对正在下载的也立即生效。")
-    .keywords(["限速", "速度", "MB", "KB", "下载"])
+    .description(tr("The whole program's download limit; it applies to running downloads at once."))
+    .keywords([tr("Speed limit"), tr("Speed"), "MB", "KB", tr("Downloads")])
 }
 
 /// A boolean setting with gpui-kit's native Switch field. The getter and
@@ -218,8 +264,8 @@ where
 /// One Independent SettingItem per block on the General page.
 fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
     vec![
-        dropdown_item(entity.clone(), "启动时显示", "打开程序后先显示哪一页。", vec!["启动页", "全部下载", "未完成", "队列"],
-            vec![("全部下载", "all"), ("未完成", "unfinished"), ("下载队列", "queues")],
+        dropdown_item(entity.clone(), tr("Show on startup"), tr("Which page the program opens on."), vec![tr("Startup page"), tr("All Downloads"), tr("Unfinished"), tr("Queue")],
+            vec![(tr("All Downloads"), "all"), (tr("Unfinished"), "unfinished"), (tr("Queues"), "queues")],
             |shell| match shell.settings.startup_view {
                 StartupView::All => "all", StartupView::Unfinished => "unfinished", StartupView::Queues => "queues",
             },
@@ -231,27 +277,27 @@ fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
                 };
             },
         ),
-        block_item(entity.clone(), "便携模式", "下载、设置随程序目录走。", vec!["data", "随身携带"], |_shell, t, _cx| {
-            field(t, "当前", if mdm_core::store::portable_dir().is_some() { "便携模式".to_string() } else { "标准模式".to_string() }).into_any_element()
+        block_item(entity.clone(), tr("Portable mode"), tr("Downloads and settings travel with the program's folder."), vec!["data", tr("portable")], |_shell, t, _cx| {
+            field(t, tr("Current"), if mdm_core::store::portable_dir().is_some() { tr("Portable mode").to_string() } else { tr("Standard mode").to_string() }).into_any_element()
         }),
-        block_item(entity.clone(), "浏览器捕获", "扩展下载交给本程序。", vec!["扩展", "注册", "接收", "插件"], |shell, t, cx| {
+        block_item(entity.clone(), tr("Browser capture"), tr("The extension hands downloads to this program."), vec![tr("Extension"), tr("Register"), tr("Receiver"), tr("Add-on")], |shell, t, cx| {
             v_flex().gap_2()
-                .child(field(t, "接收", if shell.browser_ipc.is_some() { "已就绪".to_string() } else { "未启用".to_string() }))
-                .child(field(t, "扩展注册", if shell.host_registered { "已注册".to_string() } else { "未注册 · 点下方按钮".to_string() }))
-                .child(field(t, "已装扩展", if shell.extension_browsers.is_empty() { "未检测到".to_string() } else {
+                .child(field(t, tr("Receiver"), if shell.browser_ipc.is_some() { tr("Ready").to_string() } else { tr("Off").to_string() }))
+                .child(field(t, tr("Extension registered"), if shell.host_registered { tr("Registered").to_string() } else { tr("Not registered · press the button below").to_string() }))
+                .child(field(t, tr("Extensions found"), if shell.extension_browsers.is_empty() { tr("None found").to_string() } else {
                     shell.extension_browsers.iter().map(|(name, version)| format!("{name}{}", if version.is_empty() { String::new() } else { format!(" v{version}") })).collect::<Vec<_>>().join("、")
                 }))
                 .child(shell.host_button(t, cx))
                 .into_any_element()
         }),
-        block_item(entity.clone(), "崩溃报告", "错误写进 crashes 文件夹。", vec!["crashes", "异常"], |_shell, t, _cx| {
-            field(t, "最近", mdm_core::crash::latest().map(|path| path.file_name().unwrap_or_default().to_string_lossy().into_owned()).unwrap_or_else(|| "没有崩溃记录".to_string())).into_any_element()
+        block_item(entity.clone(), tr("Crash reports"), tr("Errors are written to the crashes folder."), vec!["crashes", tr("crash")], |_shell, t, _cx| {
+            field(t, tr("Latest"), mdm_core::crash::latest().map(|path| path.file_name().unwrap_or_default().to_string_lossy().into_owned()).unwrap_or_else(|| tr("No crash recorded").to_string())).into_any_element()
         }),
-        switch_item(entity.clone(), "记住窗口位置", "下次打开时回到上次的位置和大小。", vec!["窗口位置", "大小", "记忆"],
+        switch_item(entity.clone(), tr("Remember the window's place"), tr("The window opens where and as large as it was last time."), vec![tr("Window position"), tr("Size"), tr("memory")],
             |shell| shell.settings.restore_window,
             |shell, on| shell.settings.restore_window = on,
         ),
-        switch_item(entity.clone(), "开机启动", "随系统启动本程序。", vec!["系统联动", "LaunchAgent", "自启动"],
+        switch_item(entity.clone(), tr("Launch at startup"), tr("Start this program with the system."), vec![tr("System"), "LaunchAgent", tr("autostart")],
             |shell| shell.settings.launch_on_startup,
             |shell, on| {
                 match mdm_core::launch::set(on) {
@@ -260,17 +306,17 @@ fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
                 }
             },
         ),
-        switch_item(entity.clone(), "保留隐身下载", "关闭隐身窗口后仍保留其下载记录。", vec!["系统联动", "隐身", "无痕"],
+        switch_item(entity.clone(), tr("Keep private downloads"), tr("A private window's downloads stay in the list after it closes."), vec![tr("System"), tr("private"), tr("private")],
             |shell| shell.settings.keep_private_downloads,
             |shell, on| shell.settings.keep_private_downloads = on,
         ),
-        switch_item(entity.clone(), "删除前确认", "移入废纸篓前先询问。", vec!["系统联动", "确认", "废纸篓"],
+        switch_item(entity.clone(), tr("Confirm before deleting"), tr("Ask before moving a download to the Trash."), vec![tr("System"), tr("Confirm"), tr("Trash")],
             |shell| shell.settings.confirm_delete,
             |shell, on| shell.settings.confirm_delete = on,
         ),
-        block_item(entity, "开机启动状态", "最近一次设置开机启动的结果。", vec!["系统联动", "结果"], |shell, t, _cx| {
+        block_item(entity, tr("Launch at startup status"), tr("How setting the launch at startup went last time."), vec![tr("System"), tr("Result")], |shell, t, _cx| {
             div().text_xs().text_color(t.text_tertiary)
-                .child(if shell.general_note.is_empty() { "尚未更改开机启动设置".to_string() } else { shell.general_note.clone() })
+                .child(if shell.general_note.is_empty() { tr("The launch setting hasn't been changed yet").to_string() } else { shell.general_note.clone() })
                 .into_any_element()
         }),
     ]
@@ -280,13 +326,13 @@ fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
 fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<SettingItem> {
     match section {
         Section::Appearance => vec![
-            dropdown_item(entity.clone(), "主题", "选择界面的配色。", vec!["浅色", "深色", "外观"],
-                vec![("浅色", "light"), ("深色", "dark")],
+            dropdown_item(entity.clone(), tr("Theme"), tr("The interface's colours."), vec![tr("Light"), tr("Dark"), tr("Appearance")],
+                vec![(tr("Light"), "light"), (tr("Dark"), "dark")],
                 |shell| if shell.dark { "dark" } else { "light" },
                 |shell, value| shell.dark = value == "dark",
             ),
-            dropdown_item(entity, "列表密度", "下载列表每行的高度。", vec!["紧凑", "舒适", "密度"],
-                vec![("紧凑", "compact"), ("标准", "regular"), ("舒适", "cozy")],
+            dropdown_item(entity, tr("List density"), tr("How tall each row of the list is."), vec![tr("Compact"), tr("Cozy"), tr("Density")],
+                vec![(tr("Compact"), "compact"), (tr("Regular"), "regular"), (tr("Cozy"), "cozy")],
                 |shell| match shell.density { Density::Compact => "compact", Density::Regular => "regular", Density::Cozy => "cozy" },
                 |shell, value| {
                     shell.density = match value {
@@ -296,7 +342,7 @@ fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<SettingItem> {
             ),
         ],
         Section::Downloads => vec![
-            number_item(entity.clone(), "同时下载数", "同时进行的下载数量，其余的排队。", vec!["并发", "数量", "排队"],
+            number_item(entity.clone(), tr("Downloads at a time"), tr("How many downloads run at once; the rest wait."), vec![tr("concurrent"), tr("count"), tr("queue")],
                 mdm_core::settings::MIN_ACTIVE as f64, mdm_core::settings::MAX_ACTIVE as f64,
                 |shell| shell.settings.active() as f64,
                 |shell, value| shell.settings.max_active = value,
@@ -304,32 +350,33 @@ fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<SettingItem> {
             speed_item(entity),
         ],
         Section::Sounds => vec![
-            switch_item(entity, "下载完成时播放提示音", "一个下载完成时播放短提示音。", vec!["声音", "提示音", "音效"],
+            switch_item(entity, tr("Play a sound when a download finishes"), tr("A short sound plays when a download finishes."), vec![tr("Sounds"), tr("sound"), tr("sound")],
                 |shell| shell.settings.sound_on_done,
                 |shell, on| shell.settings.sound_on_done = on,
             ),
         ],
+        Section::Regional => vec![language_item(entity)],
         Section::Archives => vec![
-            switch_item(entity.clone(), "自动解压", "zip、tar 等下载完成后解压到同名文件夹。", vec!["zip", "tar", "压缩包"],
+            switch_item(entity.clone(), tr("Extract archives"), tr("Zip, tar and the like are extracted to a folder of the same name when they finish."), vec!["zip", "tar", tr("Archives")],
                 |shell| shell.settings.auto_extract,
                 |shell, on| shell.settings.auto_extract = on,
             ),
-            switch_item(entity, "保留原压缩包", "解压后保留下载到的压缩包文件。", vec!["保留", "删除"],
+            switch_item(entity, tr("Keep the archive"), tr("The archive downloaded stays after extracting."), vec![tr("Keep"), tr("Delete")],
                 |shell| shell.settings.keep_archive,
                 |shell, on| shell.settings.keep_archive = on,
             ),
         ],
         Section::FileTypes => vec![
-            block_item(entity, "按类型分类保存", "每一类可以有自己的文件夹。", vec!["分类", "目录", "文件夹"], |shell, t, cx| {
+            block_item(entity, tr("A folder per file type"), tr("Each category can have a folder of its own."), vec![tr("Category"), tr("Folder"), tr("Folder")], |shell, t, cx| {
                 v_flex().gap_2().children(Category::ALL.into_iter().map(|c| shell.rule_row(t, c, cx)).collect::<Vec<_>>()).into_any_element()
             }),
         ],
         Section::SaveTo => vec![
-            block_item(entity, "保存到", "新下载放进这个文件夹。", vec!["默认目录", "桌面", "文稿", "影片"], |shell, t, cx| {
+            block_item(entity, tr("Save to"), tr("New downloads are saved in this folder."), vec![tr("default folder"), tr("Desktop"), tr("Documents"), tr("Movies")], |shell, t, cx| {
                 v_flex().gap_3()
-                    .child(field(t, "当前", shell.settings.save_to.display().to_string()))
+                    .child(field(t, tr("Current"), shell.settings.save_to.display().to_string()))
                     .child(h_flex().gap_1().children(
-                        [("下载", "Downloads"), ("桌面", "Desktop"), ("文稿", "Documents"), ("影片", "Movies")]
+                        [(tr("Downloads"), "Downloads"), (tr("Desktop"), "Desktop"), (tr("Documents"), "Documents"), (tr("Movies"), "Movies")]
                             .into_iter()
                             .map(|(label, folder)| { let target = home_dir().join(folder); let active = shell.settings.save_to == target; shell.folder_choice(t, label, target, active, cx) })
                             .collect::<Vec<_>>(),
@@ -345,21 +392,21 @@ fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<SettingItem> {
 fn complex_items(section: Section, entity: Entity<Shell>) -> Vec<SettingItem> {
     match section {
         Section::Connection => vec![
-            number_item(entity.clone(), "每个下载的连接数", "一个下载最多同时开几条连接（1–32）。", vec!["分段", "并发", "连接"],
+            number_item(entity.clone(), tr("Connections per download"), tr("How many connections one download may open at once (1–32)."), vec![tr("Segments"), tr("concurrent"), tr("Connection")],
                 mdm_core::settings::MIN_CONNECTIONS as f64, mdm_core::settings::MAX_CONNECTIONS as f64,
                 |shell| shell.settings.connections() as f64,
                 |shell, value| shell.settings.max_connections = value,
             ),
-            block_item(entity, "站点规则", "按域名覆盖连接数、UA、请求头、仿浏览器。", vec!["请求头", "仿浏览器", "User-Agent", "域名"], |shell, t, cx| {
+            block_item(entity, tr("Site rules"), tr("Per site: connections, user agent, headers, browser-like connections."), vec![tr("Headers"), tr("Browser-like"), "User-Agent", tr("site")], |shell, t, cx| {
                 v_flex().gap_2()
                     .child(h_flex().gap_1()
-                        .child(div().flex_1().min_w_0().text_xs().text_color(t.text_tertiary).child("站点"))
-                        .child(div().w(px(48.)).text_xs().text_color(t.text_tertiary).child("连接"))
+                        .child(div().flex_1().min_w_0().text_xs().text_color(t.text_tertiary).child(tr("Site")))
+                        .child(div().w(px(48.)).text_xs().text_color(t.text_tertiary).child(tr("Connection")))
                         .child(div().flex_1().min_w_0().text_xs().text_color(t.text_tertiary).child("User-Agent"))
-                        .child(div().flex_1().min_w_0().text_xs().text_color(t.text_tertiary).child("请求头"))
+                        .child(div().flex_1().min_w_0().text_xs().text_color(t.text_tertiary).child(tr("Headers")))
                         .child(div().w(px(24.))))
                     .children((0..shell.settings.site_rules.len()).map(|ix| shell.site_rule_row(t, ix, cx)).collect::<Vec<_>>())
-                    .child(Button::new("site-rule-add").label("新增规则").small()
+                    .child(Button::new("site-rule-add").label(tr("Add a rule")).small()
                         .on_click(cx.listener(|this, _: &ClickEvent, window, cx| this.add_site_rule(window, cx))))
                     .into_any_element()
             }),
@@ -370,13 +417,13 @@ fn complex_items(section: Section, entity: Entity<Shell>) -> Vec<SettingItem> {
             let getter = entity.clone();
             let setter = entity.clone();
             let mode_item = SettingItem::new(
-                "代理方式",
+                tr("Proxy mode"),
                 SettingField::dropdown(
                     vec![
-                        ("不使用代理".into(), "none".into()),
-                        ("系统设置".into(), "system".into()),
-                        ("手动配置".into(), "manual".into()),
-                        ("自动脚本".into(), "pac".into()),
+                        ("none".into(), tr("No proxy").into()),
+                        ("system".into(), tr("System").into()),
+                        ("manual".into(), tr("Manual").into()),
+                        ("pac".into(), tr("Automatic").into()),
                     ],
                     move |app: &App| {
                         let m = app.read_entity(&getter, |shell, _| shell.settings.proxy.mode);
@@ -397,30 +444,30 @@ fn complex_items(section: Section, entity: Entity<Shell>) -> Vec<SettingItem> {
                     },
                 ),
             )
-            .description("新下载从这里走网络；已经开始的保持原样。")
-            .keywords(["代理", "Socks", "PAC", "系统代理"]);
-            let note_item = block_item(entity.clone(), "代理状态", "当前代理配置是否可用。", vec!["代理", "状态"], |shell, t, _cx| {
+            .description(tr("New downloads take this route; the ones already going stay as they are."))
+            .keywords([tr("Proxy"), "Socks", "PAC", tr("system proxy")]);
+            let note_item = block_item(entity.clone(), tr("Proxy status"), tr("Whether the proxy as set can be used."), vec![tr("Proxy"), tr("Status")], |shell, t, _cx| {
                 let ready = shell.settings.proxy.ready();
                 let note = match shell.settings.proxy.mode {
-                    ProxyMode::None => "直接连接，不经过代理。",
-                    ProxyMode::System => "沿用系统网络设置里的代理。",
-                    ProxyMode::Manual if ready => "地址可用，新下载会走这个代理。",
-                    ProxyMode::Manual => "请填写带端口的地址，并至少勾选一种协议。",
-                    ProxyMode::Pac if ready => "脚本已就绪，按地址决定走哪个代理。",
-                    ProxyMode::Pac => "脚本需要包含 FindProxyForURL 函数。",
+                    ProxyMode::None => tr("Straight to the network, no proxy."),
+                    ProxyMode::System => tr("The proxy the system's network settings give."),
+                    ProxyMode::Manual if ready => tr("The address works; new downloads go through this proxy."),
+                    ProxyMode::Manual => tr("Fill in an address with a port, and tick at least one scheme."),
+                    ProxyMode::Pac if ready => tr("The script is ready; it decides the proxy for each address."),
+                    ProxyMode::Pac => tr("The script needs a FindProxyForURL function."),
                 };
                 div().text_xs().text_color(if ready { t.text_tertiary } else { t.danger }).child(note).into_any_element()
             });
-            let manual_item = block_item(entity.clone(), "手动配置", "地址写成 http://主机:端口。", vec!["地址", "用户名", "密码", "HTTP", "Socks"], |shell, t, cx| {
+            let manual_item = block_item(entity.clone(), tr("Manual"), tr("Write it as http://host:port."), vec![tr("Address"), tr("Username"), tr("Password"), "HTTP", "Socks"], |shell, t, cx| {
                 if shell.settings.proxy.mode != ProxyMode::Manual {
                     return div().into_any_element();
                 }
                 v_flex().gap_3()
-                    .child(shell.proxy_input(t, "地址", &shell.proxy_url))
-                    .child(shell.proxy_input(t, "用户名", &shell.proxy_user))
-                    .child(shell.proxy_input(t, "密码", &shell.proxy_password))
+                    .child(shell.proxy_input(t, tr("Address"), &shell.proxy_url))
+                    .child(shell.proxy_input(t, tr("Username"), &shell.proxy_user))
+                    .child(shell.proxy_input(t, tr("Password"), &shell.proxy_password))
                     .child(h_flex().gap_2().items_center()
-                        .child(div().w(px(64.)).flex_shrink_0().text_xs().text_color(t.text_tertiary).child("用于"))
+                        .child(div().w(px(64.)).flex_shrink_0().text_xs().text_color(t.text_tertiary).child(tr("For")))
                         .child(Button::new("proxy-http").label("HTTP")
                             .when(shell.settings.proxy.http, |b| b.primary()).when(!shell.settings.proxy.http, |b| b.ghost())
                             .on_click(cx.listener(|this, _, _, cx| { this.settings.proxy.http = !this.settings.proxy.http; this.persist_settings(); cx.notify(); })))
@@ -429,20 +476,20 @@ fn complex_items(section: Section, entity: Entity<Shell>) -> Vec<SettingItem> {
                             .on_click(cx.listener(|this, _, _, cx| { this.settings.proxy.https = !this.settings.proxy.https; this.persist_settings(); cx.notify(); }))))
                     .into_any_element()
             });
-            let pac_item = block_item(entity, "自动配置脚本", "粘贴 PAC 脚本内容。", vec!["PAC", "脚本", "FindProxyForURL"], |shell, t, _cx| {
+            let pac_item = block_item(entity, tr("Automatic configuration script"), tr("Paste the PAC script."), vec!["PAC", tr("Script"), "FindProxyForURL"], |shell, t, _cx| {
                 if shell.settings.proxy.mode != ProxyMode::Pac {
                     return div().into_any_element();
                 }
-                v_flex().gap_3().child(shell.proxy_input(t, "脚本", &shell.proxy_script)).into_any_element()
+                v_flex().gap_3().child(shell.proxy_input(t, tr("Script"), &shell.proxy_script)).into_any_element()
             });
             vec![mode_item, note_item, manual_item, pac_item]
         }
         Section::Helpers => vec![
-            block_item(entity.clone(), "yt-dlp", "解析视频站点、列出画质。", vec!["视频", "画质", "安装"], |shell, t, cx| {
-                shell.helper_group(t, mdm_core::helpers::HelperKind::YtDlp, "解析视频站点、列出画质并下载视频。", cx).into_any_element()
+            block_item(entity.clone(), "yt-dlp", tr("Reads video sites and lists their qualities."), vec![tr("Video"), tr("Quality"), tr("Install")], |shell, t, cx| {
+                shell.helper_group(t, mdm_core::helpers::HelperKind::YtDlp, tr("Reads video sites, lists their qualities and downloads videos."), cx).into_any_element()
             }),
-            block_item(entity, "ffmpeg", "合并视频与声音、转换格式。", vec!["合并", "转换"], |shell, t, cx| {
-                shell.helper_group(t, mdm_core::helpers::HelperKind::Ffmpeg, "合并视频与声音、转换格式；也可直接使用系统安装的版本。", cx).into_any_element()
+            block_item(entity, "ffmpeg", tr("Joins picture and sound, and converts formats."), vec![tr("join"), tr("convert")], |shell, t, cx| {
+                shell.helper_group(t, mdm_core::helpers::HelperKind::Ffmpeg, tr("Joins picture and sound, and converts formats; a copy installed on the system works too."), cx).into_any_element()
             }),
         ],
         _ => Vec::new(),
@@ -456,21 +503,21 @@ fn complex_items(section: Section, entity: Entity<Shell>) -> Vec<SettingItem> {
 fn section_keywords(section: Section) -> Vec<&'static str> {
     match section {
         Section::General => vec![
-            "启动时", "启动页", "便携模式", "浏览器捕获", "注册", "扩展", "崩溃报告", "窗口位置", "系统联动", "开机启动", "隐身", "删除确认", "通用",
+            tr("On startup"), tr("Startup page"), tr("Portable mode"), tr("Browser capture"), tr("Register"), tr("Extension"), tr("Crash reports"), tr("Window position"), tr("System"), tr("Launch at startup"), tr("private"), tr("delete confirmation"), tr("General"),
         ],
-        Section::Appearance => vec!["主题", "浅色", "深色", "密度", "外观", "紧凑", "舒适"],
-        Section::FileTypes => vec!["文件类型", "按类型分类保存", "分类", "目录", "文件夹"],
-        Section::SaveTo => vec!["保存到", "保存位置", "默认目录", "下载", "桌面", "文稿", "影片"],
-        Section::Downloads => vec!["同时下载", "并发", "限速", "速度", "下载数量"],
-        Section::Connection => vec!["连接数", "分段", "站点规则", "请求头", "仿浏览器", "User-Agent"],
-        Section::Proxy => vec!["代理", "Socks", "手动配置", "自动配置脚本", "PAC", "地址", "用户名", "密码"],
-        Section::Logins => vec!["站点登录", "用户名", "密码", "站点"],
-        Section::Accounts => vec!["账户", "Debrid", "登录"],
-        Section::Sounds => vec!["下载完成时", "声音", "提示音", "音效"],
-        Section::Regional => vec!["区域", "日期", "时间", "12小时", "24小时", "语言"],
-        Section::Archives => vec!["自动解压", "原压缩包", "压缩包", "解压", "7z", "RAR"],
-        Section::Helpers => vec!["工具", "yt-dlp", "ffmpeg", "视频", "画质", "安装"],
-        Section::Remote => vec!["远程控制", "远程", "配对", "端口", "手机"],
+        Section::Appearance => vec![tr("Theme"), tr("Light"), tr("Dark"), tr("Density"), tr("Appearance"), tr("Compact"), tr("Cozy")],
+        Section::FileTypes => vec![tr("File types"), tr("A folder per file type"), tr("Category"), tr("Folder"), tr("Folder")],
+        Section::SaveTo => vec![tr("Save to"), tr("Save To"), tr("default folder"), tr("Downloads"), tr("Desktop"), tr("Documents"), tr("Movies")],
+        Section::Downloads => vec![tr("Simultaneous downloads"), tr("concurrent"), tr("Speed limit"), tr("Speed"), tr("download count")],
+        Section::Connection => vec![tr("Connections"), tr("Segments"), tr("Site rules"), tr("Headers"), tr("Browser-like"), "User-Agent"],
+        Section::Proxy => vec![tr("Proxy"), "Socks", tr("Manual"), tr("Automatic configuration script"), "PAC", tr("Address"), tr("Username"), tr("Password")],
+        Section::Logins => vec![tr("Site logins"), tr("Username"), tr("Password"), tr("Site")],
+        Section::Accounts => vec![tr("Accounts"), "Debrid", tr("login")],
+        Section::Sounds => vec![tr("When a download finishes"), tr("Sounds"), tr("sound"), tr("sound")],
+        Section::Regional => vec![tr("Regional"), tr("date"), tr("time"), tr("12 hours"), tr("24 hours"), tr("language")],
+        Section::Archives => vec![tr("Extract archives"), tr("The archive"), tr("Archives"), tr("Extract"), "7z", "RAR"],
+        Section::Helpers => vec![tr("Tools"), "yt-dlp", "ffmpeg", tr("Video"), tr("Quality"), tr("Install")],
+        Section::Remote => vec![tr("Remote control"), tr("remote"), tr("pairing"), tr("port"), tr("phone")],
     }
 }
 
@@ -496,9 +543,9 @@ impl Shell {
                 let getter = entity.clone();
                 let setter = entity.clone();
                 return SettingPage::new(which.label()).group(
-                    SettingGroup::new().title("下载完成时").item(
+                    SettingGroup::new().title(tr("When a download finishes")).item(
                         SettingItem::new(
-                            "播放提示音",
+                            tr("Play a sound"),
                             SettingField::switch(
                                 move |app: &App| {
                                     app.read_entity(&getter, |shell, _| {
@@ -514,7 +561,7 @@ impl Shell {
                                 },
                             ),
                         )
-                        .description("一个下载完成时播放提示音。"),
+                        .description(tr("A sound plays when a download finishes.")),
                     ),
                 );
             }
@@ -563,13 +610,13 @@ impl Shell {
                 .gap_4()
                 .child(setting_group(
                     t,
-                    "启动时",
-                    "打开程序后先显示哪一页。",
+                    tr("On startup"),
+                    tr("Which page the program opens on."),
                     h_flex().gap_1().children(
                         [
-                            (StartupView::All, "全部下载"),
-                            (StartupView::Unfinished, "未完成"),
-                            (StartupView::Queues, "下载队列"),
+                            (StartupView::All, tr("All Downloads")),
+                            (StartupView::Unfinished, tr("Unfinished")),
+                            (StartupView::Queues, tr("Queues")),
                         ]
                         .into_iter()
                         .map(|(view, label)| self.startup_choice(t, view, label, cx))
@@ -578,51 +625,51 @@ impl Shell {
                 ))
                 .child(setting_group(
                     t,
-                    "便携模式",
+                    tr("Portable mode"),
                     if mdm_core::store::portable_dir().is_some() {
-                        "已启用：下载列表、设置与队列都保存在程序旁的 data 文件夹。"
+                        tr("On: the download list, settings and queues live in the data folder beside the program.")
                     } else {
-                        "在程序所在文件夹建一个名为 data 的目录，重启后即可随身携带下载记录。"
+                        tr("Make a folder named data beside the program, restart, and the list travels with it.")
                     },
                     field(
                         t,
-                        "当前",
+                        tr("Current"),
                         if mdm_core::store::portable_dir().is_some() {
-                            "便携模式".to_string()
+                            tr("Portable mode").to_string()
                         } else {
-                            "标准模式".to_string()
+                            tr("Standard mode").to_string()
                         },
                     ),
                 ))
                 .child(setting_group(
                     t,
-                    "浏览器捕获",
-                    "安装我们自己的浏览器扩展并注册本机服务后，网页里的下载与视频会交给本程序。",
+                    tr("Browser capture"),
+                    tr("Install our browser extension and register the local service, and the page's downloads and videos come here."),
                     v_flex()
                         .gap_2()
                         .child(field(
                             t,
-                            "接收",
+                            tr("Receiver"),
                             if self.browser_ipc.is_some() {
-                                "已就绪".to_string()
+                                tr("Ready").to_string()
                             } else {
-                                "未启用".to_string()
+                                tr("Off").to_string()
                             },
                         ))
                         .child(field(
                             t,
-                            "扩展注册",
+                            tr("Extension registered"),
                             if self.host_registered {
-                                "已注册".to_string()
+                                tr("Registered").to_string()
                             } else {
-                                "未注册 · 点下方按钮".to_string()
+                                tr("Not registered · press the button below").to_string()
                             },
                         ))
                         .child(field(
                             t,
-                            "已装扩展",
+                            tr("Extensions found"),
                             if self.extension_browsers.is_empty() {
-                                "未检测到".to_string()
+                                tr("None found").to_string()
                             } else {
                                 self.extension_browsers
                                     .iter()
@@ -641,11 +688,11 @@ impl Shell {
                 ))
                 .child(setting_group(
                     t,
-                    "崩溃报告",
-                    "程序意外退出时把错误写进 crashes 文件夹。",
+                    tr("Crash reports"),
+                    tr("An unexpected exit writes the error to the crashes folder."),
                     field(
                         t,
-                        "最近",
+                        tr("Latest"),
                         mdm_core::crash::latest()
                             .map(|path| {
                                 path.file_name()
@@ -653,13 +700,13 @@ impl Shell {
                                     .to_string_lossy()
                                     .into_owned()
                             })
-                            .unwrap_or_else(|| "没有崩溃记录".to_string()),
+                            .unwrap_or_else(|| tr("No crash recorded").to_string()),
                     ),
                 ))
                 .child(setting_group(
                     t,
-                    "窗口位置",
-                    "下次打开时回到上次离开的位置和大小。",
+                    tr("Window position"),
+                    tr("The window opens where and as large as you left it."),
                     h_flex()
                         .gap_1()
                         .child(self.on_off_choice(
@@ -681,15 +728,15 @@ impl Shell {
                 ))
                 .child(setting_group(
                     t,
-                    "系统联动",
-                    "开机启动写入用户 LaunchAgent；隐身下载的清空方式；删除前的确认。",
+                    tr("System"),
+                    tr("Startup writes a LaunchAgent for you; how private downloads are cleared; what deleting asks first."),
                     v_flex()
                         .gap_2()
                         .child(
                             h_flex()
                                 .gap_2()
                                 .items_center()
-                                .child(div().w(px(96.)).text_xs().text_color(t.text_secondary).child("开机启动"))
+                                .child(div().w(px(96.)).text_xs().text_color(t.text_secondary).child(tr("Launch at startup")))
                                 .child(self.on_off_choice(
                                     t,
                                     "launch-startup",
@@ -727,7 +774,7 @@ impl Shell {
                             h_flex()
                                 .gap_2()
                                 .items_center()
-                                .child(div().w(px(96.)).text_xs().text_color(t.text_secondary).child("保留隐身下载"))
+                                .child(div().w(px(96.)).text_xs().text_color(t.text_secondary).child(tr("Keep private downloads")))
                                 .child(self.on_off_choice(
                                     t,
                                     "keep-private",
@@ -749,7 +796,7 @@ impl Shell {
                             h_flex()
                                 .gap_2()
                                 .items_center()
-                                .child(div().w(px(96.)).text_xs().text_color(t.text_secondary).child("删除前确认"))
+                                .child(div().w(px(96.)).text_xs().text_color(t.text_secondary).child(tr("Confirm before deleting")))
                                 .child(self.on_off_choice(
                                     t,
                                     "confirm-delete",
@@ -781,18 +828,18 @@ impl Shell {
                 .gap_4()
                 .child(setting_group(
                     t,
-                    "主题",
-                    "跟随系统，或固定其一。",
+                    tr("Theme"),
+                    tr("Follow the system, or fix one."),
                     h_flex()
                         .gap_1()
-                        .child(self.theme_choice(t, "浅色", false, cx))
-                        .child(self.theme_choice(t, "深色", true, cx))
-                        .child(pill(t, "跟随系统", false)),
+                        .child(self.theme_choice(t, tr("Light"), false, cx))
+                        .child(self.theme_choice(t, tr("Dark"), true, cx))
+                        .child(pill(t, tr("Follow the system"), false)),
                 ))
                 .child(setting_group(
                     t,
-                    "密度",
-                    "列表每行的高度。",
+                    tr("Density"),
+                    tr("How tall each row of the list is."),
                     h_flex().gap_1().children(
                         Density::ALL
                             .into_iter()
@@ -805,8 +852,8 @@ impl Shell {
                 .gap_4()
                 .child(setting_group(
                     t,
-                    "按类型分类保存",
-                    "每一类可以有自己的文件夹；「默认」表示跟随保存位置。",
+                    tr("A folder per file type"),
+                    tr("Each category can have a folder of its own; Default follows the save folder."),
                     v_flex().gap_2().children(
                         Category::ALL
                             .into_iter()
@@ -819,20 +866,20 @@ impl Shell {
                 .gap_4()
                 .child(setting_group(
                     t,
-                    "保存到",
-                    "新下载放进这个文件夹。",
+                    tr("Save to"),
+                    tr("New downloads are saved in this folder."),
                     v_flex()
                         .gap_3()
                         .child(field(
                             t,
-                            "当前",
+                            tr("Current"),
                             self.settings.save_to.display().to_string(),
                         ))
                         .child(
                             h_flex()
                                 .gap_1()
                                 .children(
-                                    [("下载", "Downloads"), ("桌面", "Desktop"), ("文稿", "Documents"), ("影片", "Movies")]
+                                    [(tr("Downloads"), "Downloads"), (tr("Desktop"), "Desktop"), (tr("Documents"), "Documents"), (tr("Movies"), "Movies")]
                                         .into_iter()
                                         .map(|(label, folder)| {
                                             let target = home_dir().join(folder);
@@ -848,8 +895,8 @@ impl Shell {
                 .gap_4()
                 .child(setting_group(
                     t,
-                    "同时下载",
-                    "同时进行的下载数量，其余的在列表里排队。",
+                    tr("Simultaneous downloads"),
+                    tr("How many downloads run at once; the rest wait in the list."),
                     h_flex()
                         .gap_2()
                         .items_center()
@@ -867,8 +914,8 @@ impl Shell {
                 ))
                 .child(setting_group(
                     t,
-                    "限速",
-                    "整个程序的下行速度上限，对正在下载的也立即生效。",
+                    tr("Speed limit"),
+                    tr("The whole program's download limit; it applies to running downloads at once."),
                     h_flex().gap_1().children(
                         mdm_core::settings::SPEED_CHOICES
                             .into_iter()
@@ -881,8 +928,8 @@ impl Shell {
                 .gap_4()
                 .child(setting_group(
                     t,
-                    "下载完成时",
-                    "一个下载完成时播放提示音。",
+                    tr("When a download finishes"),
+                    tr("A sound plays when a download finishes."),
                     h_flex()
                         .gap_1()
                         .child(self.sound_choice(t, true, cx))
@@ -893,8 +940,8 @@ impl Shell {
                 .gap_4()
                 .child(setting_group(
                     t,
-                    "自动解压",
-                    "zip、tar、tar.gz 等下载完成后解压到同名文件夹。",
+                    tr("Extract archives"),
+                    tr("Zip, tar, tar.gz and the like are extracted to a folder of the same name when they finish."),
                     h_flex()
                         .gap_1()
                         .child(self.on_off_choice(
@@ -916,8 +963,8 @@ impl Shell {
                 ))
                 .child(setting_group(
                     t,
-                    "原压缩包",
-                    "解压后是否保留下载的压缩包。",
+                    tr("The archive"),
+                    tr("Whether the archive stays after extracting."),
                     h_flex()
                         .gap_1()
                         .child(self.on_off_choice(
@@ -943,13 +990,13 @@ impl Shell {
                 .child(self.helper_group(
                     t,
                     mdm_core::helpers::HelperKind::YtDlp,
-                    "解析视频站点、列出画质并下载视频。",
+                    tr("Reads video sites, lists their qualities and downloads videos."),
                     cx,
                 ))
                 .child(self.helper_group(
                     t,
                     mdm_core::helpers::HelperKind::Ffmpeg,
-                    "合并视频与声音、转换格式；也可直接使用系统安装的版本。",
+                    tr("Joins picture and sound, and converts formats; a copy installed on the system works too."),
                     cx,
                 ))
                 .child(
@@ -962,16 +1009,16 @@ impl Shell {
             Section::Proxy => {
                 let mut page = v_flex().gap_4().child(setting_group(
                     t,
-                    "代理方式",
-                    "新下载从这里走网络；已经开始的保持原样。",
+                    tr("Proxy mode"),
+                    tr("New downloads take this route; the ones already going stay as they are."),
                     v_flex()
                         .gap_2()
                         .child(h_flex().gap_1().children(
                             [
-                                (ProxyMode::None, "不使用代理"),
-                                (ProxyMode::System, "系统设置"),
-                                (ProxyMode::Manual, "手动配置"),
-                                (ProxyMode::Pac, "自动脚本"),
+                                (ProxyMode::None, tr("No proxy")),
+                                (ProxyMode::System, tr("System")),
+                                (ProxyMode::Manual, tr("Manual")),
+                                (ProxyMode::Pac, tr("Automatic")),
                             ]
                             .into_iter()
                             .map(|(mode, label)| self.proxy_mode(t, mode, label, cx))
@@ -980,12 +1027,12 @@ impl Shell {
                         .child({
                             let ready = self.settings.proxy.ready();
                             let note = match self.settings.proxy.mode {
-                                ProxyMode::None => "直接连接，不经过代理。",
-                                ProxyMode::System => "沿用系统网络设置里的代理。",
-                                ProxyMode::Manual if ready => "地址可用，新下载会走这个代理。",
-                                ProxyMode::Manual => "请填写带端口的地址，并至少勾选一种协议。",
-                                ProxyMode::Pac if ready => "脚本已就绪，按地址决定走哪个代理。",
-                                ProxyMode::Pac => "脚本需要包含 FindProxyForURL 函数。",
+                                ProxyMode::None => tr("Straight to the network, no proxy."),
+                                ProxyMode::System => tr("The proxy the system's network settings give."),
+                                ProxyMode::Manual if ready => tr("The address works; new downloads go through this proxy."),
+                                ProxyMode::Manual => tr("Fill in an address with a port, and tick at least one scheme."),
+                                ProxyMode::Pac if ready => tr("The script is ready; it decides the proxy for each address."),
+                                ProxyMode::Pac => tr("The script needs a FindProxyForURL function."),
                             };
                             div()
                                 .text_xs()
@@ -996,13 +1043,13 @@ impl Shell {
                 if self.settings.proxy.mode == ProxyMode::Manual {
                     page = page.child(setting_group(
                         t,
-                        "手动配置",
-                        "地址写成 http://主机:端口 或 socks5h://主机:端口。",
+                        tr("Manual"),
+                        tr("Write it as http://host:port or socks5h://host:port."),
                         v_flex()
                             .gap_3()
-                            .child(self.proxy_input(t, "地址", &self.proxy_url))
-                            .child(self.proxy_input(t, "用户名", &self.proxy_user))
-                            .child(self.proxy_input(t, "密码", &self.proxy_password))
+                            .child(self.proxy_input(t, tr("Address"), &self.proxy_url))
+                            .child(self.proxy_input(t, tr("Username"), &self.proxy_user))
+                            .child(self.proxy_input(t, tr("Password"), &self.proxy_password))
                             .child(
                                 h_flex()
                                     .gap_2()
@@ -1013,7 +1060,7 @@ impl Shell {
                                             .flex_shrink_0()
                                             .text_xs()
                                             .text_color(t.text_tertiary)
-                                            .child("用于"),
+                                            .child(tr("For")),
                                     )
                                     .child(self.proxy_toggle(t, ProxyToggle::Http, cx))
                                     .child(self.proxy_toggle(t, ProxyToggle::Https, cx)),
@@ -1023,9 +1070,9 @@ impl Shell {
                 if self.settings.proxy.mode == ProxyMode::Pac {
                     page = page.child(setting_group(
                         t,
-                        "自动配置脚本",
-                        "粘贴 PAC 脚本内容，由它按地址决定走哪个代理。",
-                        v_flex().gap_3().child(self.proxy_input(t, "脚本", &self.proxy_script)),
+                        tr("Automatic configuration script"),
+                        tr("Paste the PAC script; it decides the proxy for each address."),
+                        v_flex().gap_3().child(self.proxy_input(t, tr("Script"), &self.proxy_script)),
                     ));
                 }
                 page.into_any_element()
@@ -1034,8 +1081,8 @@ impl Shell {
                 .gap_4()
                 .child(setting_group(
                     t,
-                    "连接数",
-                    "一个下载最多同时开几条连接（1–32）。",
+                    tr("Connections"),
+                    tr("How many connections one download may open at once (1–32)."),
                     h_flex()
                         .gap_2()
                         .items_center()
@@ -1053,17 +1100,17 @@ impl Shell {
                 ))
                 .child(setting_group(
                     t,
-                    "站点规则",
-                    "直接编辑表格；站点可用域名或 *.example.com，先列出的规则优先。",
+                    tr("Site rules"),
+                    tr("Edit the table directly; a site is a domain or *.example.com, and the first rule wins."),
                     v_flex()
                         .gap_2()
                         .child(
                             h_flex()
                                 .gap_1()
-                                .child(div().flex_1().min_w_0().text_xs().text_color(t.text_tertiary).child("站点"))
-                                .child(div().w(px(48.)).text_xs().text_color(t.text_tertiary).child("连接"))
+                                .child(div().flex_1().min_w_0().text_xs().text_color(t.text_tertiary).child(tr("Site")))
+                                .child(div().w(px(48.)).text_xs().text_color(t.text_tertiary).child(tr("Connection")))
                                 .child(div().flex_1().min_w_0().text_xs().text_color(t.text_tertiary).child("User-Agent"))
-                                .child(div().flex_1().min_w_0().text_xs().text_color(t.text_tertiary).child("请求头（每行 Name: value）"))
+                                .child(div().flex_1().min_w_0().text_xs().text_color(t.text_tertiary).child(tr("Headers (Name: value, one per line)")))
                                 .child(div().w(px(24.))),
                         )
                         .children(
@@ -1073,7 +1120,7 @@ impl Shell {
                         )
                         .child(
                             Button::new("site-rule-add")
-                                .label("新增规则")
+                                .label(tr("Add a rule"))
                                 .small()
                                 .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                                     this.add_site_rule(window, cx);
@@ -1086,7 +1133,7 @@ impl Shell {
                 .child(setting_group(
                     t,
                     section.label(),
-                    "这一页的选项在 M3 迁入。",
+                    tr("This page's options arrive with M3."),
                     div().child(""),
                 ))
                 .into_any_element(),
@@ -1106,10 +1153,10 @@ impl Shell {
 
         let home = home_dir();
         for (label, folder) in [
-            ("下载", "Downloads"),
-            ("桌面", "Desktop"),
-            ("文稿", "Documents"),
-            ("影片", "Movies"),
+            (tr("Downloads"), "Downloads"),
+            (tr("Desktop"), "Desktop"),
+            (tr("Documents"), "Documents"),
+            (tr("Movies"), "Movies"),
         ] {
             let target = home.join(folder);
             let active = current.as_ref() == Some(&target);
@@ -1142,7 +1189,7 @@ impl Shell {
             .rules
             .iter()
             .all(|rule| rule.category != category);
-        self.rule_chip_active(t, category, target, "默认", active, cx)
+        self.rule_chip_active(t, category, target, tr("Default"), active, cx)
     }
 
     fn rule_chip_active(
@@ -1343,7 +1390,7 @@ impl Shell {
     ) -> AnyElement {
         let active = active_value == on;
         Button::new(ElementId::Name(format!("{id}-{on}").into()))
-            .label(if on { "开" } else { "关" })
+            .label(if on { tr("On") } else { tr("Off") })
             .when(active, |b| b.primary())
             .when(!active, |b| b.ghost())
             .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
@@ -1402,7 +1449,7 @@ impl Shell {
             .unwrap_or(0);
         let active = current == bytes;
         let label = if bytes == 0 {
-            "跟随".to_string()
+            tr("Follow").to_string()
         } else {
             format!("{} MB/s", bytes / 1_000_000)
         };
@@ -1435,7 +1482,7 @@ impl Shell {
     fn speed_choice(&self, t: &Tokens, bytes: u64, cx: &mut Context<Self>) -> AnyElement {
         let active = self.settings.speed_limit == bytes;
         let label = if bytes == 0 {
-            "不限".to_string()
+            tr("No limit").to_string()
         } else {
             format!("{} MB/s", bytes / 1_000_000)
         };
@@ -1473,7 +1520,7 @@ impl Shell {
 
     fn host_button(&self, _t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let registered = self.host_registered;
-        let label = if registered { "移除" } else { "注册" };
+        let label = if registered { tr("Remove") } else { tr("Register") };
         Button::new("host-toggle")
             .label(label)
             .primary()
@@ -1498,7 +1545,7 @@ impl Shell {
         if let Ok(output) = outcome {
             if !output.status.success() {
                 eprintln!(
-                    "浏览器联动 {} 失败：{}",
+                    "browser helper {} failed: {}",
                     flag,
                     String::from_utf8_lossy(&output.stderr)
                 );
@@ -1529,7 +1576,7 @@ impl Shell {
             .child(div().flex_1().min_w_0().child(Input::new(&inputs.headers).small()))
             .child(
                 Button::new(ElementId::Name(format!("site-rule-browser-{at}").into()))
-                    .label("仿浏览器")
+                    .label(tr("Browser-like"))
                     .when(on, |b| b.primary())
                     .when(!on, |b| b.ghost())
                     .small()

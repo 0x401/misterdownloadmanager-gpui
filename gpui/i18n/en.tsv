@@ -1,0 +1,351 @@
+# Mister Download Manager: every English text the GPUI interface says (gpui/).
+# context	source	translation
+@id	language.name	English
+	(chosen)	(chosen)
+	(system)	(system)
+	12 hours	12 hours
+	24 hours	24 hours
+	A file of that name is downloading: {file}	A file of that name is downloading: {file}
+	A folder per file type	A folder per file type
+	A portable copy writes nothing outside its folder, so it can't start with the system.	A portable copy writes nothing outside its folder, so it can't start with the system.
+	A private window's downloads stay in the list after it closes.	A private window's downloads stay in the list after it closes.
+	A short sound plays when a download finishes.	A short sound plays when a download finishes.
+	A sound plays when a download finishes.	A sound plays when a download finishes.
+	Accounts	Accounts
+	Add a rule	Add a rule
+	Add-on	Add-on
+	Added	Added
+	Address	Address
+	Agent written, but launchctl could not run: {why}	Agent written, but launchctl could not run: {why}
+	Agent written, but launchctl did not load it: {why}	Agent written, but launchctl did not load it: {why}
+	All Downloads	All Downloads
+	An unexpected exit writes the error to the crashes folder.	An unexpected exit writes the error to the crashes folder.
+	Appearance	Appearance
+	Archives	Archives
+	Ask before moving a download to the Trash.	Ask before moving a download to the Trash.
+	At that time the queue's downloads start, and they all stop again at the stop time.	At that time the queue's downloads start, and they all stop again at the stop time.
+	Audio {count}	Audio {count}
+	Automatic	Automatic
+	Automatic configuration script	Automatic configuration script
+	Browser capture	Browser capture
+	Browser-like	Browser-like
+	Browse…	Browse…
+	Cancel	Cancel
+	Category	Category
+	Checksum	Checksum
+	Choose the folder to save in	Choose the folder to save in
+	Choose the quality again after a restart	Choose the quality again after a restart
+	Compact	Compact
+	Compressed	Compressed
+	Confirm	Confirm
+	Confirm before deleting	Confirm before deleting
+	Connecting	Connecting
+	Connecting…	Connecting…
+	Connection	Connection
+	Connection lost	Connection lost
+	Connections	Connections
+	Connections per download	Connections per download
+	Copy link	Copy link
+	Could not connect to the server	Could not connect to the server
+	Could not make the folder: {why}	Could not make the folder: {why}
+	Could not move it to the Trash: {why}	Could not move it to the Trash: {why}
+	Could not restore it: {why}	Could not restore it: {why}
+	Could not run the extractor: {why}	Could not run the extractor: {why}
+	Could not set it: {why}	Could not set it: {why}
+	Couldn't extract it: {why}	Couldn't extract it: {why}
+	Cozy	Cozy
+	Crash reports	Crash reports
+	Current	Current
+	Dark	Dark
+	Date added	Date added
+	Days	Days
+	Default	Default
+	Delete	Delete
+	Delete "{name}"?	Delete "{name}"?
+	Density	Density
+	Desktop	Desktop
+	Documents	Documents
+	Downloaded	Downloaded
+	Downloading	Downloading
+	Downloading videos needs yt-dlp	Downloading videos needs yt-dlp
+	Downloads	Downloads
+	Downloads and settings travel with the program's folder.	Downloads and settings travel with the program's folder.
+	Downloads at a time	Downloads at a time
+	Each category can have a folder of its own.	Each category can have a folder of its own.
+	Each category can have a folder of its own; Default follows the save folder.	Each category can have a folder of its own; Default follows the save folder.
+	Edit the table directly; a site is a domain or *.example.com, and the first rule wins.	Edit the table directly; a site is a domain or *.example.com, and the first rule wins.
+	Errors are written to the crashes folder.	Errors are written to the crashes folder.
+	Every window's language. Follow the system uses the one the system is set to.	Every window's language. Follow the system uses the one the system is set to.
+	Extension	Extension
+	Extension registered	Extension registered
+	Extensions found	Extensions found
+	Extract	Extract
+	Extract archives	Extract archives
+	Extract failed	Extract failed
+	Extracted to {folder}	Extracted to {folder}
+	Failed	Failed
+	File name	File name
+	File name (editable)	File name (editable)
+	File types	File types
+	Fill in an address with a port, and tick at least one scheme.	Fill in an address with a port, and tick at least one scheme.
+	Fill in the program's path first	Fill in the program's path first
+	Finished	Finished
+	Folder	Folder
+	Follow	Follow
+	Follow the global limit	Follow the global limit
+	Follow the system	Follow the system
+	Follow the system, or fix one.	Follow the system, or fix one.
+	For	For
+	General	General
+	Headers	Headers
+	Headers (Name: value, one per line)	Headers (Name: value, one per line)
+	How many connections one download may open at once (1–32).	How many connections one download may open at once (1–32).
+	How many downloads run at once; the rest wait in the list.	How many downloads run at once; the rest wait in the list.
+	How many downloads run at once; the rest wait.	How many downloads run at once; the rest wait.
+	How setting the launch at startup went last time.	How setting the launch at startup went last time.
+	How tall each row of the list is.	How tall each row of the list is.
+	Install	Install
+	Install / Update	Install / Update
+	Install our browser extension and register the local service, and the page's downloads and videos come here.	Install our browser extension and register the local service, and the page's downloads and videos come here.
+	Install yt-dlp	Install yt-dlp
+	Installing yt-dlp…	Installing yt-dlp…
+	Installing {name}…	Installing {name}…
+	Installing…	Installing…
+	Joins picture and sound, and converts formats.	Joins picture and sound, and converts formats.
+	Joins picture and sound, and converts formats; a copy installed on the system works too.	Joins picture and sound, and converts formats; a copy installed on the system works too.
+	Keep	Keep
+	Keep private downloads	Keep private downloads
+	Keep the archive	Keep the archive
+	Language	Language
+	Latest	Latest
+	Launch at startup	Launch at startup
+	Launch at startup status	Launch at startup status
+	Light	Light
+	Link	Link
+	List density	List density
+	Looking up the video's qualities…	Looking up the video's qualities…
+	Make a folder named data beside the program, restart, and the list travels with it.	Make a folder named data beside the program, restart, and the list travels with it.
+	Manual	Manual
+	Mister Download Manager crash report	Mister Download Manager crash report
+	Move to Trash	Move to Trash
+	Move “{name}” and its file to the Trash?	Move “{name}” and its file to the Trash?
+	Movies	Movies
+	Music	Music
+	New download	New download
+	New downloads are saved in this folder.	New downloads are saved in this folder.
+	New downloads take this route; the ones already going stay as they are.	New downloads take this route; the ones already going stay as they are.
+	No crash recorded	No crash recorded
+	No download link in the clipboard	No download link in the clipboard
+	No downloads in this category yet	No downloads in this category yet
+	No downloads yet	No downloads yet
+	No home folder was found.	No home folder was found.
+	No limit	No limit
+	No longer starts with the system.	No longer starts with the system.
+	No matching downloads	No matching downloads
+	No proxy	No proxy
+	None found	None found
+	Not registered · press the button below	Not registered · press the button below
+	Not set	Not set
+	Nothing is downloading	Nothing is downloading
+	Off	Off
+	On	On
+	On startup	On startup
+	On: the download list, settings and queues live in the data folder beside the program.	On: the download list, settings and queues live in the data folder beside the program.
+	Only on these days.	Only on these days.
+	Open file	Open file
+	Open folder	Open folder
+	Other	Other
+	Password	Password
+	Password (optional)	Password (optional)
+	Paste a link, or press “＋ New” at the top right	Paste a link, or press “＋ New” at the top right
+	Paste or type a link	Paste or type a link
+	Paste the PAC script.	Paste the PAC script.
+	Paste the PAC script; it decides the proxy for each address.	Paste the PAC script; it decides the proxy for each address.
+	Paste the checksum the file's page publishes. A finished file is checked now; one still downloading, when it ends.	Paste the checksum the file's page publishes. A finished file is checked now; one still downloading, when it ends.
+	Paused	Paused
+	Paused · {done}	Paused · {done}
+	Per site: connections, user agent, headers, browser-like connections.	Per site: connections, user agent, headers, browser-like connections.
+	Play a sound	Play a sound
+	Play a sound when a download finishes	Play a sound when a download finishes
+	Portable mode	Portable mode
+	Programs	Programs
+	Progress	Progress
+	Proxy	Proxy
+	Proxy / Socks	Proxy / Socks
+	Proxy mode	Proxy mode
+	Proxy status	Proxy status
+	Quality	Quality
+	Queue	Queue
+	Queued	Queued
+	Queues	Queues
+	Read the clipboard again	Read the clipboard again
+	Reads video sites and lists their qualities.	Reads video sites and lists their qualities.
+	Reads video sites, lists their qualities and downloads videos.	Reads video sites, lists their qualities and downloads videos.
+	Ready	Ready
+	Receiver	Receiver
+	Redownload	Redownload
+	Regional	Regional
+	Register	Register
+	Registered	Registered
+	Regular	Regular
+	Remember the window's place	Remember the window's place
+	Remote control	Remote control
+	Remove	Remove
+	Remove from list	Remove from list
+	Restore default	Restore default
+	Result	Result
+	Run a queue on a schedule	Run a queue on a schedule
+	Save To	Save To
+	Save to	Save to
+	Scheduler	Scheduler
+	Script	Script
+	Search downloads	Search downloads
+	Segments	Segments
+	Settings	Settings
+	Settings · {page}	Settings · {page}
+	Show on startup	Show on startup
+	Simultaneous downloads	Simultaneous downloads
+	Site	Site
+	Site logins	Site logins
+	Site rules	Site rules
+	Size	Size
+	Size unknown	Size unknown
+	Sounds	Sounds
+	Speed	Speed
+	Speed limit	Speed limit
+	Speed limit · {limit}	Speed limit · {limit}
+	Standard mode	Standard mode
+	Start	Start
+	Start download	Start download
+	Start this program with the system.	Start this program with the system.
+	Starts with the system from now on.	Starts with the system from now on.
+	Startup page	Startup page
+	Startup writes a LaunchAgent for you; how private downloads are cleared; what deleting asks first.	Startup writes a LaunchAgent for you; how private downloads are cleared; what deleting asks first.
+	Status	Status
+	Stop	Stop
+	Stop the downloads at that time; empty runs on.	Stop the downloads at that time; empty runs on.
+	Stopped · press Space to retry	Stopped · press Space to retry
+	Straight to the network, no proxy.	Straight to the network, no proxy.
+	System	System
+	The address works; new downloads go through this proxy.	The address works; new downloads go through this proxy.
+	The archive	The archive
+	The archive downloaded stays after extracting.	The archive downloaded stays after extracting.
+	The clipboard can't be read	The clipboard can't be read
+	The connection closed early; Resume can carry on	The connection closed early; Resume can carry on
+	The connection timed out	The connection timed out
+	The disk is full	The disk is full
+	The disk or network place is gone	The disk or network place is gone
+	The extension hands downloads to this program.	The extension hands downloads to this program.
+	The file changed on the server; it has to be downloaded again	The file changed on the server; it has to be downloaded again
+	The file isn't finished downloading yet	The file isn't finished downloading yet
+	The folder to extract into is unclear	The folder to extract into is unclear
+	The folder {folder} is already there	The folder {folder} is already there
+	The interface's colours.	The interface's colours.
+	The launch setting hasn't been changed yet	The launch setting hasn't been changed yet
+	The proxy the system's network settings give.	The proxy the system's network settings give.
+	The queue is empty	The queue is empty
+	The queue starts at this time every day.	The queue starts at this time every day.
+	The resume state can't be read: {why}	The resume state can't be read: {why}
+	The save folder can't be used: {folder}	The save folder can't be used: {folder}
+	The script is ready; it decides the proxy for each address.	The script is ready; it decides the proxy for each address.
+	The script needs a FindProxyForURL function.	The script needs a FindProxyForURL function.
+	The server answered {status}	The server answered {status}
+	The server doesn't support segmented downloads	The server doesn't support segmented downloads
+	The server is busy ({status}); try again later	The server is busy ({status}); try again later
+	The server sent something else than the file	The server sent something else than the file
+	The site's bot check refused this request	The site's bot check refused this request
+	The video download could not start	The video download could not start
+	The whole program's download limit; it applies to running downloads at once.	The whole program's download limit; it applies to running downloads at once.
+	The window opens where and as large as it was last time.	The window opens where and as large as it was last time.
+	The window opens where and as large as you left it.	The window opens where and as large as you left it.
+	Theme	Theme
+	This is a playlist: {title} (downloading all of it isn't supported yet)	This is a playlist: {title} (downloading all of it isn't supported yet)
+	This isn't a checksum this can read	This isn't a checksum this can read
+	This isn't an archive this can extract	This isn't an archive this can extract
+	This page has no downloadable quality	This page has no downloadable quality
+	This page's options arrive with M3.	This page's options arrive with M3.
+	This platform has no launch at startup yet.	This platform has no launch at startup yet.
+	Thread: {thread}\nWhere: {where}\n\n{payload}\n\n{backtrace}	Thread: {thread}\nWhere: {where}\n\n{payload}\n\n{backtrace}
+	Time: {time}	Time: {time}
+	Tools	Tools
+	Total speed ↓ {rate}	Total speed ↓ {rate}
+	Trash	Trash
+	Try another word, or press Esc to clear the search	Try another word, or press Esc to clear the search
+	Type a command or a setting…	Type a command or a setting…
+	Unfinished	Unfinished
+	Use this program	Use this program
+	Username	Username
+	Username (optional)	Username (optional)
+	Verify	Verify
+	Verify checksum	Verify checksum
+	Verify checksum…	Verify checksum…
+	Video	Video
+	Video {count}	Video {count}
+	Waiting	Waiting
+	When a download finishes	When a download finishes
+	Whether the archive stays after extracting.	Whether the archive stays after extracting.
+	Whether the proxy as set can be used.	Whether the proxy as set can be used.
+	Which page the program opens on.	Which page the program opens on.
+	Window position	Window position
+	Write it as http://host:port or socks5h://host:port.	Write it as http://host:port or socks5h://host:port.
+	Write it as http://host:port.	Write it as http://host:port.
+	Writing to the disk failed: {why}	Writing to the disk failed: {why}
+	Your own ffmpeg (optional)	Your own ffmpeg (optional)
+	Your own yt-dlp (optional)	Your own yt-dlp (optional)
+	Zip, tar and the like are extracted to a folder of the same name when they finish.	Zip, tar and the like are extracted to a folder of the same name when they finish.
+	Zip, tar, tar.gz and the like are extracted to a folder of the same name when they finish.	Zip, tar, tar.gz and the like are extracted to a folder of the same name when they finish.
+	autostart	autostart
+	concurrent	concurrent
+	convert	convert
+	count	count
+	crash	crash
+	date	date
+	default folder	default folder
+	delete confirmation	delete confirmation
+	download count	download count
+	join	join
+	just now	just now
+	language	language
+	login	login
+	memory	memory
+	pairing	pairing
+	phone	phone
+	port	port
+	portable	portable
+	private	private
+	queue	queue
+	remote	remote
+	sha256:… or paste the hex digest	sha256:… or paste the hex digest
+	site	site
+	sound	sound
+	system proxy	system proxy
+	time	time
+	{active} at a time · {waiting} waiting	{active} at a time · {waiting} waiting
+	{active} downloading · {queued} queued	{active} downloading · {queued} queued
+	{algorithm} doesn't match: the file is kept, so try again or download it anew	{algorithm} doesn't match: the file is kept, so try again or download it anew
+	{hours} h {minutes} min	{hours} h {minutes} min
+	{name} could not be installed: {why}	{name} could not be installed: {why}
+	{name} uses its default program again	{name} uses its default program again
+	{name} {version} is installed	{name} {version} is installed
+	{name} {version} is installed: choose the quality again	{name} {version} is installed: choose the quality again
+	{name} {version} is the program now	{name} {version} is the program now
+	{name}: not installed	{name}: not installed
+	{rate} · {connections}	{rate} · {connections}
+	{rate} · {left} left · {connections}	{rate} · {left} left · {connections}
+	{shown} shown · {selected} selected	{shown} shown · {selected} selected
+	{size} · waiting	{size} · waiting
+	{why} · press Space to retry	{why} · press Space to retry
+	⌘F to search the settings	⌘F to search the settings
+	✓ Matches: the file is the one the checksum names	✓ Matches: the file is the one the checksum names
+	✗ Mismatch: the file's is {got}	✗ Mismatch: the file's is {got}
+	＋ New	＋ New
+@plural	{n} day|{n} days	{n} day|{n} days
+@plural	{n} day ago|{n} days ago	{n} day ago|{n} days ago
+@plural	{n} file|{n} files	{n} file|{n} files
+@plural	{n} hour ago|{n} hours ago	{n} hour ago|{n} hours ago
+@plural	{n} minute|{n} minutes	{n} minute|{n} minutes
+@plural	{n} minute ago|{n} minutes ago	{n} minute ago|{n} minutes ago
+@plural	{n} month ago|{n} months ago	{n} month ago|{n} months ago
+@plural	{n} second|{n} seconds	{n} second|{n} seconds
+@plural	{n} connection|{n} connections	{n} connection|{n} connections
+@plural	Move the {n} chosen download and its file to the Trash?|Move the {n} chosen downloads and their files to the Trash?	Move the {n} chosen download and its file to the Trash?|Move the {n} chosen downloads and their files to the Trash?

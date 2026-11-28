@@ -156,6 +156,10 @@ pub struct Settings {
     /// Keep running after the window is closed. The GPUI build has no tray,
     /// so this only keeps the download runtime alive in the background.
     pub close_to_tray: bool,
+    /// The interface's language, a catalog's code (`zh-hans`, `de`…). `None`
+    /// follows the system's own display language; English when none matches.
+    #[serde(default)]
+    pub lang: Option<String>,
 }
 
 /// Sites the browser keeps by default (system updates and such).
@@ -216,6 +220,7 @@ impl Default for Settings {
             launch_on_startup: false,
             keep_private_downloads: false,
             close_to_tray: false,
+            lang: None,
         }
     }
 }
@@ -344,6 +349,7 @@ mod tests {
             launch_on_startup: true,
             keep_private_downloads: true,
             close_to_tray: true,
+            lang: Some("zh-hans".into()),
         };
         save_to(&file, &settings).expect("saved");
         assert_eq!(load_from(&file).expect("loaded"), settings);

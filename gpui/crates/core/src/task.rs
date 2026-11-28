@@ -59,13 +59,14 @@ impl Category {
     ];
 
     pub fn label(self) -> &'static str {
+        use crate::i18n::t;
         match self {
-            Category::Video => "视频",
-            Category::Music => "音乐",
-            Category::Documents => "文档",
-            Category::Programs => "程序",
-            Category::Compressed => "压缩包",
-            Category::Other => "其他",
+            Category::Video => t("Video"),
+            Category::Music => t("Music"),
+            Category::Documents => t("Documents"),
+            Category::Programs => t("Programs"),
+            Category::Compressed => t("Compressed"),
+            Category::Other => t("Other"),
         }
     }
 
@@ -297,28 +298,36 @@ pub fn rate(bytes_per_second: u64) -> String {
 
 /// How long ago something joined the list, in the words a list uses.
 pub fn ago(added: u64) -> String {
+    use crate::i18n::{t, tn};
     let now = now_seconds();
     let seconds = now.saturating_sub(added);
     match seconds {
-        0..=59 => "刚刚".to_string(),
-        60..=3599 => format!("{} 分钟前", seconds / 60),
-        3600..=86_399 => format!("{} 小时前", seconds / 3600),
-        86_400..=2_591_999 => format!("{} 天前", seconds / 86_400),
-        _ => format!("{} 个月前", seconds / 2_592_000),
+        0..=59 => t("just now").to_owned(),
+        60..=3599 => tn(seconds / 60, "{n} minute ago", "{n} minutes ago"),
+        3600..=86_399 => tn(seconds / 3600, "{n} hour ago", "{n} hours ago"),
+        86_400..=2_591_999 => tn(seconds / 86_400, "{n} day ago", "{n} days ago"),
+        _ => tn(seconds / 2_592_000, "{n} month ago", "{n} months ago"),
     }
 }
 
 /// How long is left at `rate`, or `None` when it cannot be told.
 pub fn eta(remaining: u64, rate: u64) -> Option<String> {
+    use crate::i18n::{fmt, integer, t, tn};
     if rate == 0 {
         return None;
     }
     let seconds = remaining / rate;
     Some(match seconds {
-        0..=59 => format!("{seconds} 秒"),
-        60..=3599 => format!("{} 分", seconds / 60),
-        3600..=86_399 => format!("{} 时 {} 分", seconds / 3600, (seconds % 3600) / 60),
-        _ => format!("{} 天", seconds / 86_400),
+        0..=59 => tn(seconds, "{n} second", "{n} seconds"),
+        60..=3599 => tn(seconds / 60, "{n} minute", "{n} minutes"),
+        3600..=86_399 => fmt(
+            t("{hours} h {minutes} min"),
+            &[
+                ("hours", &integer(seconds / 3600)),
+                ("minutes", &integer((seconds % 3600) / 60)),
+            ],
+        ),
+        _ => tn(seconds / 86_400, "{n} day", "{n} days"),
     })
 }
 
@@ -354,10 +363,10 @@ mod tests {
     #[test]
     fn age_reads_in_the_largest_unit() {
         let now = now_seconds();
-        assert_eq!(ago(now), "刚刚");
-        assert_eq!(ago(now - 120), "2 分钟前");
-        assert_eq!(ago(now - 3 * 3600), "3 小时前");
-        assert_eq!(ago(now - 2 * 86_400), "2 天前");
+        assert_eq!(ago(now), "just now");
+        assert_eq!(ago(now - 120), "2 minutes ago");
+        assert_eq!(ago(now - 3 * 3600), "3 hours ago");
+        assert_eq!(ago(now - 2 * 86_400), "2 days ago");
     }
 
     #[test]
@@ -369,8 +378,8 @@ mod tests {
 
     #[test]
     fn time_left_reads_in_the_largest_unit() {
-        assert_eq!(eta(100, 10), Some("10 秒".into()));
-        assert_eq!(eta(600, 10), Some("1 分".into()));
+        assert_eq!(eta(100, 10), Some("10 seconds".into()));
+        assert_eq!(eta(600, 10), Some("1 minute".into()));
         assert_eq!(eta(0, 0), None);
     }
 

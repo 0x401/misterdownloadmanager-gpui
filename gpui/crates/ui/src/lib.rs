@@ -50,6 +50,8 @@ const WINDOW_MIN_H: f32 = 520.0;
 pub fn open_main_window(cx: &mut App) {
     // Where the window was last time, if it was saved and still sensible.
     let settings = mdm_core::settings::load().unwrap_or_default();
+    // The interface's language: the one chosen last time, else the system's.
+    mdm_core::i18n::set_lang(settings.lang.as_deref());
     let bounds = match settings.window {
         Some((x, y, w, h))
             if settings.restore_window && w >= WINDOW_MIN_W && h >= WINDOW_MIN_H =>

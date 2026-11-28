@@ -236,31 +236,55 @@ fn engine_proxy(p: &ProxySettings) -> Proxy {
 
 /// Why a download failed, in the interface's words. The engine words its
 /// failures in English (it is also a command line); the failure it carries as
-/// data is what lets a window say the same thing in Chinese.
+/// data is what lets a window say the same thing in the interface's language.
 fn describe(failure: Option<&Error>, english: Option<&String>) -> Option<String> {
+    use mdm_core::i18n::{fmt, t};
     let text = match failure? {
-        Error::Status(code) => format!("服务器返回 {}", code.as_u16()),
-        Error::BotCheck => "站点的人机校验拒绝了这次请求".to_string(),
-        Error::Throttled(code, _) => format!("服务器繁忙（{}），稍后再试", code.as_u16()),
-        Error::ShortBody => "连接提前中断，可重试续传".to_string(),
-        Error::FileChanged => "文件在服务器上已变化，需要重新下载".to_string(),
-        Error::NoRanges => "服务器不支持分段下载".to_string(),
-        Error::DiskFull => "磁盘空间不足".to_string(),
-        Error::ChecksumMismatch(algo) => {
-            format!("{algo} 校验不符：文件已保留，可重试或重新下载")
+        Error::Status(code) => fmt(
+            t("The server answered {status}"),
+            &[("status", &code.as_u16().to_string())],
+        ),
+        Error::BotCheck => t("The site's bot check refused this request").to_owned(),
+        Error::Throttled(code, _) => fmt(
+            t("The server is busy ({status}); try again later"),
+            &[("status", &code.as_u16().to_string())],
+        ),
+        Error::ShortBody => t("The connection closed early; Resume can carry on").to_owned(),
+        Error::FileChanged => {
+            t("The file changed on the server; it has to be downloaded again").to_owned()
         }
-        Error::DriveGone => "磁盘或网络位置已断开".to_string(),
-        Error::DestinationUnavailable(at) => format!("保存位置不可用：{}", at.display()),
-        Error::InUse(at) => format!("同名文件正在下载：{}", at.display()),
-        Error::BadState(why) => format!("续传状态无法读取：{why}"),
-        Error::Io(why) => format!("写入磁盘失败：{why}"),
-        Error::BadRange(_) | Error::GotWebPage => "服务器返回了预期之外的内容".to_string(),
+        Error::NoRanges => t("The server doesn't support segmented downloads").to_owned(),
+        Error::DiskFull => t("The disk is full").to_owned(),
+        Error::ChecksumMismatch(algo) => fmt(
+            t("{algorithm} doesn't match: the file is kept, so try again or download it anew"),
+            &[("algorithm", algo)],
+        ),
+        Error::DriveGone => t("The disk or network place is gone").to_owned(),
+        Error::DestinationUnavailable(at) => fmt(
+            t("The save folder can't be used: {folder}"),
+            &[("folder", &at.display().to_string())],
+        ),
+        Error::InUse(at) => fmt(
+            t("A file of that name is downloading: {file}"),
+            &[("file", &at.display().to_string())],
+        ),
+        Error::BadState(why) => fmt(
+            t("The resume state can't be read: {why}"),
+            &[("why", &why.to_string())],
+        ),
+        Error::Io(why) => fmt(
+            t("Writing to the disk failed: {why}"),
+            &[("why", &why.to_string())],
+        ),
+        Error::BadRange(_) | Error::GotWebPage => {
+            t("The server sent something else than the file").to_owned()
+        }
         Error::Cancelled => return None,
         Error::Http(why) => {
             if why.is_connect() {
-                "无法连接到服务器".to_string()
+                t("Could not connect to the server").to_owned()
             } else if why.is_timeout() {
-                "连接超时".to_string()
+                t("The connection timed out").to_owned()
             } else {
                 english.cloned().unwrap_or_else(|| why.to_string())
             }

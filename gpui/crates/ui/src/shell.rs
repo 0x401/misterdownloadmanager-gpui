@@ -21,6 +21,8 @@ use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{Sizable as _, TitleBar, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+// The look-up is `tr`, not `t`: in this crate `t` is the theme's tokens.
+use mdm_core::i18n::{self, fmt, tn, t as tr};
 use mdm_core::settings::{ProxyMode, StartupView};
 use mdm_core::{Category, Pick, Selection, Settings, Status, Task, ago, bytes, eta, rate};
 use mdm_jobs::{Job, Runner};
@@ -38,10 +40,10 @@ pub enum View {
 impl View {
     pub fn label(self) -> &'static str {
         match self {
-            View::All => "全部下载",
-            View::Unfinished => "未完成",
-            View::Done => "已完成",
-            View::Failed => "出错",
+            View::All => tr("All Downloads"),
+            View::Unfinished => tr("Unfinished"),
+            View::Done => tr("Finished"),
+            View::Failed => tr("Failed"),
             View::Category(category) => category.label(),
         }
     }
@@ -60,8 +62,8 @@ impl View {
     /// What the list says when this view has nothing.
     pub fn empty_hint(self) -> &'static str {
         match self {
-            View::All => "粘贴一个链接，或点右上角「＋ 新建」",
-            _ => "这个分类下还没有下载",
+            View::All => tr("Paste a link, or press “＋ New” at the top right"),
+            _ => tr("No downloads in this category yet"),
         }
     }
 }
@@ -115,20 +117,20 @@ impl Section {
 
     pub fn label(self) -> &'static str {
         match self {
-            Section::General => "通用",
-            Section::Appearance => "外观",
-            Section::FileTypes => "文件类型",
-            Section::SaveTo => "保存位置",
-            Section::Downloads => "下载",
-            Section::Connection => "连接",
-            Section::Proxy => "代理 / Socks",
-            Section::Logins => "站点登录",
-            Section::Accounts => "账户",
-            Section::Sounds => "声音",
-            Section::Regional => "区域",
-            Section::Archives => "压缩包",
-            Section::Helpers => "工具",
-            Section::Remote => "远程控制",
+            Section::General => tr("General"),
+            Section::Appearance => tr("Appearance"),
+            Section::FileTypes => tr("File types"),
+            Section::SaveTo => tr("Save To"),
+            Section::Downloads => tr("Downloads"),
+            Section::Connection => tr("Connection"),
+            Section::Proxy => tr("Proxy / Socks"),
+            Section::Logins => tr("Site logins"),
+            Section::Accounts => tr("Accounts"),
+            Section::Sounds => tr("Sounds"),
+            Section::Regional => tr("Regional"),
+            Section::Archives => tr("Archives"),
+            Section::Helpers => tr("Tools"),
+            Section::Remote => tr("Remote control"),
         }
     }
 }
@@ -145,9 +147,9 @@ pub enum Density {
 impl Density {
     pub(crate) fn label(self) -> &'static str {
         match self {
-            Density::Compact => "紧凑",
-            Density::Regular => "标准",
-            Density::Cozy => "舒适",
+            Density::Compact => tr("Compact"),
+            Density::Regular => tr("Regular"),
+            Density::Cozy => tr("Cozy"),
         }
     }
 
@@ -272,8 +274,8 @@ pub(crate) struct AddSheet {
 fn clipboard_link() -> (String, Option<String>) {
     match read_clipboard() {
         Some(text) if looks_like_link(&text) => (text.trim().to_string(), None),
-        Some(_) => (String::new(), Some("剪贴板里没有可下载的链接".into())),
-        None => (String::new(), Some("读不到剪贴板".into())),
+        Some(_) => (String::new(), Some(tr("No download link in the clipboard").into())),
+        None => (String::new(), Some(tr("The clipboard can't be read").into())),
     }
 }
 
@@ -289,23 +291,65 @@ enum CommandKind {
     Settings(Section),
 }
 
-const COMMANDS: &[(&str, CommandKind)] = &[
-    ("全部下载", CommandKind::All),
-    ("未完成", CommandKind::Unfinished),
-    ("已完成", CommandKind::Done),
-    ("出错", CommandKind::Failed),
-    ("下载队列", CommandKind::Queues),
-    ("计划任务", CommandKind::Scheduler),
-    ("设置 · 通用", CommandKind::Settings(Section::General)),
-    ("设置 · 外观", CommandKind::Settings(Section::Appearance)),
-    ("设置 · 文件类型", CommandKind::Settings(Section::FileTypes)),
-    ("设置 · 保存位置", CommandKind::Settings(Section::SaveTo)),
-    ("设置 · 下载", CommandKind::Settings(Section::Downloads)),
-    ("设置 · 连接", CommandKind::Settings(Section::Connection)),
-    ("设置 · 代理", CommandKind::Settings(Section::Proxy)),
-    ("设置 · 声音", CommandKind::Settings(Section::Sounds)),
-    ("设置 · 压缩包", CommandKind::Settings(Section::Archives)),
-    ("设置 · 工具", CommandKind::Settings(Section::Helpers)),
+impl CommandKind {
+    /// The palette row's name, in the interface's language.
+    fn label(self) -> String {
+        match self {
+            CommandKind::All => tr("All Downloads").to_owned(),
+            CommandKind::Unfinished => tr("Unfinished").to_owned(),
+            CommandKind::Done => tr("Finished").to_owned(),
+            CommandKind::Failed => tr("Failed").to_owned(),
+            CommandKind::Queues => tr("Queues").to_owned(),
+            CommandKind::Scheduler => tr("Scheduler").to_owned(),
+            CommandKind::Settings(section) => fmt(
+                tr("Settings · {page}"),
+                &[("page", tr(section.label()))],
+            ),
+        }
+    }
+}
+
+/// `value` as data inside a translated sentence (a number, a path, a reason): a
+/// left-to-right isolate, so an Arabic or Hebrew window keeps it in order.
+fn data(value: impl std::fmt::Display) -> String {
+    i18n::ltr(&value.to_string())
+}
+
+/// A weekday chip's letters: the day's name in the interface's language, short
+/// enough for a 30 px chip — one character where the script is Chinese,
+/// Japanese or Korean, three where it is not (`Sun`, `Mon`…).
+fn weekday_label(day: usize) -> String {
+    const DAYS: [&str; 7] = [
+        "Sunday",
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+    ];
+    let name = tr(DAYS[day.min(6)]);
+    let take = if i18n::cjk() { 1 } else { 3 };
+    name.chars().take(take).collect()
+}
+
+const COMMANDS: &[CommandKind] = &[
+    CommandKind::All,
+    CommandKind::Unfinished,
+    CommandKind::Done,
+    CommandKind::Failed,
+    CommandKind::Queues,
+    CommandKind::Scheduler,
+    CommandKind::Settings(Section::General),
+    CommandKind::Settings(Section::Appearance),
+    CommandKind::Settings(Section::FileTypes),
+    CommandKind::Settings(Section::SaveTo),
+    CommandKind::Settings(Section::Downloads),
+    CommandKind::Settings(Section::Connection),
+    CommandKind::Settings(Section::Proxy),
+    CommandKind::Settings(Section::Sounds),
+    CommandKind::Settings(Section::Archives),
+    CommandKind::Settings(Section::Helpers),
 ];
 
 /// Whether a browser's manifest points at our helper. Read the files
@@ -410,11 +454,11 @@ impl SortKey {
 
     pub fn label(self) -> &'static str {
         match self {
-            SortKey::Added => "添加时间",
-            SortKey::Name => "文件名",
-            SortKey::Size => "大小",
-            SortKey::Progress => "进度",
-            SortKey::Status => "状态",
+            SortKey::Added => tr("Date added"),
+            SortKey::Name => tr("File name"),
+            SortKey::Size => tr("Size"),
+            SortKey::Progress => tr("Progress"),
+            SortKey::Status => tr("Status"),
         }
     }
 }
@@ -556,7 +600,7 @@ impl Shell {
             if task.video_id.is_some() && task.status.is_active() {
                 task.status = Status::Paused;
                 task.rate = 0;
-                task.error = Some("重启后需重新选择画质下载".into());
+                task.error = Some(tr("Choose the quality again after a restart").into());
             }
         }
         let mut selection = Selection::default();
@@ -566,7 +610,7 @@ impl Shell {
         let next_id = tasks.iter().map(|t| t.id).max().unwrap_or(0);
         let search = _cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("搜索下载")
+                .placeholder(tr("Search downloads"))
                 .clean_on_escape()
         });
         // Typing has to re-run the filter, so the field's changes wake the shell.
@@ -586,7 +630,7 @@ impl Shell {
         let initial_query = std::env::var("MDM_SETTINGS_QUERY").unwrap_or_default();
         let section_search = _cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("⌘F 搜索设置")
+                .placeholder(tr("⌘F to search the settings"))
                 .clean_on_escape()
                 .default_value(initial_query.clone())
         });
@@ -611,12 +655,12 @@ impl Shell {
         });
         let proxy_user = _cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("用户名（可选）")
+                .placeholder(tr("Username (optional)"))
                 .default_value(settings.proxy.user.clone())
         });
         let proxy_password = _cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("密码（可选）")
+                .placeholder(tr("Password (optional)"))
                 .default_value(settings.proxy.password.clone())
         });
         let proxy_script = _cx.new(|cx| {
@@ -642,10 +686,10 @@ impl Shell {
             ));
         }
         let helper_ytdlp_path = _cx.new(|cx| {
-            InputState::new(window, cx).placeholder("自己的 yt-dlp 程序路径（可选）")
+            InputState::new(window, cx).placeholder(tr("Your own yt-dlp (optional)"))
         });
         let helper_ffmpeg_path = _cx.new(|cx| {
-            InputState::new(window, cx).placeholder("自己的 ffmpeg 程序路径（可选）")
+            InputState::new(window, cx).placeholder(tr("Your own ffmpeg (optional)"))
         });
         let site_inputs = settings
             .site_rules
@@ -1011,7 +1055,7 @@ impl Shell {
         let (url, error) = clipboard_link();
         let input = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("粘贴或输入链接")
+                .placeholder(tr("Paste or type a link"))
                 .default_value(url.clone())
         });
         // The field's changes drive the button's state, so they come back here.
@@ -1037,7 +1081,7 @@ impl Shell {
         let filename: String = raw_hint.chars().take(SUGGESTED_STEM_MAX + 8).collect();
         let filename_input = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder("文件名（可修改）")
+                .placeholder(tr("File name (editable)"))
                 .default_value(filename.clone())
         });
         let filename_subscription = cx.subscribe_in(
@@ -1083,7 +1127,7 @@ impl Shell {
         self.video_install = false;
         if looks_like_video(url) {
             hub.lookup(url.to_string());
-            self.video_state = "正在查询视频画质…".into();
+            self.video_state = tr("Looking up the video's qualities…").into();
         }
     }
 
@@ -1308,7 +1352,11 @@ impl Shell {
         if self.settings.confirm_delete {
             let count = self.selection.ids().len();
             self.confirm_dialog = Some(ConfirmDialog {
-                text: format!("确定把选中的 {count} 个下载及其文件移入废纸篓吗？"),
+                text: tn(
+                    count as u64,
+                    "Move the {n} chosen download and its file to the Trash?",
+                    "Move the {n} chosen downloads and their files to the Trash?",
+                ),
                 action: ConfirmAction::TrashSelection,
             });
             cx.notify();
@@ -1345,7 +1393,10 @@ impl Shell {
             Err(why) => {
                 eprintln!("could not put {} in the trash: {why}", path.display());
                 if let Some(slot) = self.tasks.get_mut(at) {
-                    slot.error = Some(format!("移入废纸篓失败：{why}"));
+                    slot.error = Some(fmt(
+                        tr("Could not move it to the Trash: {why}"),
+                        &[("why", &data(why))],
+                    ));
                 }
             }
         }
@@ -1671,7 +1722,7 @@ fn queue_row(t: &Tokens, task: &Task, position: Option<usize>) -> AnyElement {
                 .flex_shrink_0()
                 .text_xs()
                 .text_color(t.text_tertiary)
-                .child(task.size.map(bytes).unwrap_or_else(|| "大小未知".into())),
+                .child(task.size.map(bytes).unwrap_or_else(|| tr("Size unknown").into())),
         )
         .into_any_element()
 }
@@ -1868,7 +1919,7 @@ impl Shell {
                     )
                     .child(
                         Button::new("new-download")
-                            .label("＋ 新建")
+                            .label(tr("＋ New"))
                             .primary()
                             .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                                 this.open_add(window, cx);
@@ -1907,7 +1958,7 @@ impl Shell {
             .child(self.nav_filter(t, View::Done, self.count(|s| s == Status::Done), cx))
             .child(self.nav_filter(t, View::Failed, self.count(|s| s == Status::Failed), cx))
             .child(divider(t))
-            .child(nav_group(t, "分类"))
+            .child(nav_group(t, tr("Category")))
             .children(
                 Category::ALL
                     .into_iter()
@@ -1921,10 +1972,10 @@ impl Shell {
                     })
                     .collect::<Vec<_>>(),
             )
-            .child(nav_group(t, "队列"))
+            .child(nav_group(t, tr("Queue")))
             .child(self.nav_row(
                 t,
-                "下载队列",
+                tr("Queues"),
                 self.tasks
                     .iter()
                     .filter(|task| task.status == Status::Queued)
@@ -1936,10 +1987,10 @@ impl Shell {
             ))
             .child(self.nav_row(
                 t,
-                "计划任务",
+                tr("Scheduler"),
                 match self.settings.schedule.start_at {
                     Some((h, m, _)) => format!("{h:02}:{m:02}"),
-                    None => "关".to_string(),
+                    None => tr("Off").to_string(),
                 },
                 matches!(self.route, Route::Scheduler),
                 cx,
@@ -1948,7 +1999,7 @@ impl Shell {
             .child(divider(t))
             .child(self.nav_row(
                 t,
-                "设置",
+                tr("Settings"),
                 "⌘,".into(),
                 matches!(self.route, Route::Settings(_)),
                 cx,
@@ -2094,7 +2145,7 @@ impl Shell {
             .as_ref()
             .and_then(|hub| hub.start(url.clone(), selector, dir.clone(), name.clone()));
         let Some(video_id) = started else {
-            self.video_state = "无法开始视频下载".into();
+            self.video_state = tr("The video download could not start").into();
             cx.notify();
             return;
         };
@@ -2164,7 +2215,7 @@ impl Shell {
                 }
                 mdm_core::video::Event::Lookup(Ok(lookup)) => {
                     if lookup.qualities.is_empty() {
-                        self.video_state = "该页面没有可下载的画质".into();
+                        self.video_state = tr("This page has no downloadable quality").into();
                     } else {
                         // The best match comes first. Name the file after the
                         // page title with that format's extension, and select
@@ -2188,7 +2239,7 @@ impl Shell {
                     self.video_lookup = None;
                 }
                 mdm_core::video::Event::NeedInstall => {
-                    self.video_state = "需要安装 yt-dlp 才能下载视频".into();
+                    self.video_state = tr("Downloading videos needs yt-dlp").into();
                     self.video_install = true;
                     // A browser quality-menu look-up cannot finish without the
                     // tool either; fail it instead of leaving the menu pending.
@@ -2204,13 +2255,22 @@ impl Shell {
                     self.helper_busy = None;
                     match result {
                         Ok(version) => {
-                            self.helper_status = format!("{name} {version} 已安装");
-                            self.video_state = format!("{name} {version} 已安装，可重新选择画质");
+                            self.helper_status = fmt(
+                                tr("{name} {version} is installed"),
+                                &[("name", tr(name)), ("version", &data(&version))],
+                            );
+                            self.video_state = fmt(
+                                tr("{name} {version} is installed: choose the quality again"),
+                                &[("name", tr(name)), ("version", &data(&version))],
+                            );
                             self.video_install = false;
                         }
                         Err(why) => {
-                            self.helper_status = format!("{name} 安装失败：{why}");
-                            self.video_state = format!("{name} 安装失败：{why}");
+                            self.helper_status = fmt(
+                                tr("{name} could not be installed: {why}"),
+                                &[("name", tr(name)), ("why", &data(why))],
+                            );
+                            self.video_state = self.helper_status.clone();
                             self.video_install = false;
                         }
                     }
@@ -2808,12 +2868,20 @@ impl Shell {
                         if let Some(task) = shell.tasks.iter_mut().find(|task| task.id == id) {
                             match outcome {
                                 Ok(dir) => {
-                                    task.extract = Some(format!("已解压到 {}", dir.display()));
+                                    task.extract = Some(fmt(
+                                        tr("Extracted to {folder}"),
+                                        &[("folder", &data(dir.display()))],
+                                    ));
                                     if !keep {
                                         let _ = std::fs::remove_file(&path);
                                     }
                                 }
-                                Err(why) => task.extract = Some(format!("解压失败：{why}")),
+                                Err(why) => {
+                                    task.extract = Some(fmt(
+                                        tr("Couldn't extract it: {why}"),
+                                        &[("why", &data(why))],
+                                    ));
+                                }
                             }
                             shell.persist();
                             cx.notify();
@@ -2857,10 +2925,12 @@ impl Shell {
                                     .gap_3()
                                     .items_center()
                                     .child(
-                                        div().text_xs().text_color(t.text_tertiary).child(format!(
-                                            "{} 项 · 已选 {}",
-                                            visible.len(),
-                                            self.selection.ids().len()
+                                        div().text_xs().text_color(t.text_tertiary).child(fmt(
+                                            tr("{shown} shown · {selected} selected"),
+                                            &[
+                                                ("shown", &data(visible.len())),
+                                                ("selected", &data(self.selection.ids().len())),
+                                            ],
                                         )),
                                     )
                                     .child(
@@ -2892,9 +2962,9 @@ impl Shell {
                     )
                     .child(if visible.is_empty() {
                         let searching = !self.query.trim().is_empty();
-                        let title = if searching { "没有匹配的下载" } else { "还没有下载" };
+                        let title = if searching { tr("No matching downloads") } else { tr("No downloads yet") };
                         let hint = if searching {
-                            "换个关键词，或按 Esc 清空搜索"
+                            tr("Try another word, or press Esc to clear the search")
                         } else {
                             view.empty_hint()
                         };
@@ -2908,7 +2978,7 @@ impl Shell {
                             .when(!searching, |this| {
                                 this.child(
                                     Button::new("empty-new")
-                                        .label("新建下载")
+                                        .label(tr("New download"))
                                         .primary()
                                         .mt_2()
                                         .on_click(cx.listener(
@@ -2933,17 +3003,38 @@ impl Shell {
                             .border_color(t.border)
                             .bg(t.surface_sunken)
                             .child(
-                                div().text_xs().text_color(t.text_tertiary).child(format!(
-                                    "{} 个下载中 · {} 排队",
-                                    self.tasks.iter().filter(|t| t.status.is_active()).count(),
-                                    self.tasks.iter().filter(|t| t.status == Status::Queued).count()
+                                div().text_xs().text_color(t.text_tertiary).child(fmt(
+                                    tr("{active} downloading · {queued} queued"),
+                                    &[
+                                        (
+                                            "active",
+                                            &data(
+                                                self.tasks
+                                                    .iter()
+                                                    .filter(|t| t.status.is_active())
+                                                    .count(),
+                                            ),
+                                        ),
+                                        (
+                                            "queued",
+                                            &data(
+                                                self.tasks
+                                                    .iter()
+                                                    .filter(|t| t.status == Status::Queued)
+                                                    .count(),
+                                            ),
+                                        ),
+                                    ],
                                 )),
                             )
                             .child(
                                 div()
                                     .text_xs()
                                     .text_color(t.text_tertiary)
-                                    .child(format!("总速度 ↓ {}", rate(self.total_rate()))),
+                                    .child(fmt(
+                                        tr("Total speed ↓ {rate}"),
+                                        &[("rate", &data(rate(self.total_rate())))],
+                                    )),
                             ),
                     ),
             )
@@ -3113,7 +3204,7 @@ impl Shell {
             }
             MenuAction::VerifyChecksum => {
                 let input = cx.new(|cx| {
-                    InputState::new(window, cx).placeholder("sha256:…（或直接粘贴十六进制）")
+                    InputState::new(window, cx).placeholder(tr("sha256:… or paste the hex digest"))
                 });
                 if !task.checksum.is_empty() {
                     let known = task.checksum.clone();
@@ -3128,7 +3219,10 @@ impl Shell {
             MenuAction::Trash => {
                 if self.settings.confirm_delete {
                     self.confirm_dialog = Some(ConfirmDialog {
-                        text: format!("确定把「{}」及其文件移入废纸篓吗？", task.name),
+                        text: fmt(
+                            tr("Move “{name}” and its file to the Trash?"),
+                            &[("name", &i18n::isolate(&task.name))],
+                        ),
                         action: ConfirmAction::TrashRow(row),
                     });
                 } else {
@@ -3157,7 +3251,7 @@ impl Shell {
                     .items_center()
                     .border_b_1()
                     .border_color(t.border)
-                    .child(div().font_semibold().child("计划任务")),
+                    .child(div().font_semibold().child(tr("Scheduler"))),
             )
             .child(
                 v_flex()
@@ -3165,8 +3259,8 @@ impl Shell {
                     .gap_4()
                     .child(setting_group(
                         t,
-                        "按时间运行队列",
-                        "到点时把停在队列里的下载全部放行，到停止时间再全部停下。",
+                        tr("Run a queue on a schedule"),
+                        tr("At that time the queue's downloads start, and they all stop again at the stop time."),
                         h_flex()
                             .gap_1()
                             .child(self.schedule_toggle(t, true, cx))
@@ -3174,14 +3268,14 @@ impl Shell {
                     ))
                     .child(setting_group(
                         t,
-                        "开始",
-                        "每天这个时间放开队列。",
+                        tr("Start"),
+                        tr("The queue starts at this time every day."),
                         self.time_row(t, Which::Start, start, cx),
                     ))
                     .child(setting_group(
                         t,
-                        "停止",
-                        "到点停下手上的下载；留空则一直跑。",
+                        tr("Stop"),
+                        tr("Stop the downloads at that time; empty runs on."),
                         h_flex()
                             .gap_2()
                             .items_center()
@@ -3189,7 +3283,7 @@ impl Shell {
                             .when(stop.is_some(), |this| {
                                 this.child(
                                     Button::new("stop-clear")
-                                        .label("不设")
+                                        .label(tr("Not set"))
                                         .ghost()
                                         .small()
                                         .on_click(cx.listener(
@@ -3204,8 +3298,8 @@ impl Shell {
                     ))
                     .child(setting_group(
                         t,
-                        "星期",
-                        "只在这些天生效。",
+                        tr("Days"),
+                        tr("Only on these days."),
                         h_flex().gap_1().children(
                             (0..7)
                                 .map(|day| self.weekday_chip(t, day, days[day], cx))
@@ -3218,7 +3312,7 @@ impl Shell {
     fn schedule_toggle(&self, _t: &Tokens, on: bool, cx: &mut Context<Self>) -> AnyElement {
         let active = self.settings.schedule.start_at.is_some() == on;
         Button::new(ElementId::Name(format!("schedule-{on}").into()))
-            .label(if on { "开" } else { "关" })
+            .label(if on { tr("On") } else { tr("Off") })
             .when(active, |b| b.primary())
             .when(!active, |b| b.ghost())
             .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
@@ -3240,7 +3334,7 @@ impl Shell {
             return div()
                 .text_xs()
                 .text_color(t.text_tertiary)
-                .child("未设置")
+                .child(tr("Not set"))
                 .into_any_element();
         };
         h_flex()
@@ -3307,7 +3401,7 @@ impl Shell {
         on: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        const NAMES: [&str; 7] = ["日", "一", "二", "三", "四", "五", "六"];
+        let name = weekday_label(day);
         div()
             .w(px(30.))
             .h(px(26.))
@@ -3330,7 +3424,7 @@ impl Shell {
                 this.persist_settings();
                 cx.notify();
             }))
-            .child(NAMES[day])
+            .child(name)
             .into_any_element()
     }
 
@@ -3362,12 +3456,14 @@ impl Shell {
                     .justify_between()
                     .border_b_1()
                     .border_color(t.border)
-                    .child(div().font_semibold().child("队列"))
+                    .child(div().font_semibold().child(tr("Queue")))
                     .child(
-                        div().text_xs().text_color(t.text_tertiary).child(format!(
-                            "同时下载 {} · 排队 {}",
-                            self.settings.active(),
-                            waiting.len()
+                        div().text_xs().text_color(t.text_tertiary).child(fmt(
+                            tr("{active} at a time · {waiting} waiting"),
+                            &[
+                                ("active", &data(self.settings.active())),
+                                ("waiting", &data(waiting.len())),
+                            ],
                         )),
                     ),
             )
@@ -3375,12 +3471,12 @@ impl Shell {
                 v_flex()
                     .p_4()
                     .gap_3()
-                    .child(nav_group(t, "正在下载"))
+                    .child(nav_group(t, tr("Downloading")))
                     .child(if running.is_empty() {
                         div()
                             .text_xs()
                             .text_color(t.text_tertiary)
-                            .child("没有正在下载的任务")
+                            .child(tr("Nothing is downloading"))
                             .into_any_element()
                     } else {
                         v_flex()
@@ -3390,12 +3486,12 @@ impl Shell {
                             }))
                             .into_any_element()
                     })
-                    .child(nav_group(t, "等待中"))
+                    .child(nav_group(t, tr("Waiting")))
                     .child(if waiting.is_empty() {
                         div()
                             .text_xs()
                             .text_color(t.text_tertiary)
-                            .child("队列是空的")
+                            .child(tr("The queue is empty"))
                             .into_any_element()
                     } else {
                         v_flex()
@@ -3428,15 +3524,21 @@ impl Shell {
         let state = match &status {
             Some(info) => {
                 let source = if info.chosen {
-                    "（指定）"
+                    tr("(chosen)")
                 } else if info.system {
-                    "（系统）"
+                    tr("(system)")
                 } else {
                     ""
                 };
-                format!("{} {}{}\n{}", name, info.version, source, info.path.display())
+                format!(
+                    "{} {}{}\n{}",
+                    name,
+                    data(&info.version),
+                    source,
+                    data(info.path.display())
+                )
             }
-            None => format!("{name}：未安装"),
+            None => fmt(tr("{name}: not installed"), &[("name", tr(name))]),
         };
         let busy = self.helper_busy == Some(kind);
         let field = match kind {
@@ -3466,11 +3568,12 @@ impl Shell {
                                 .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                                     let Some(hub) = &this.video else { return };
                                     this.helper_busy = Some(kind);
-                                    this.helper_status = format!("正在安装 {name}…");
+                                    this.helper_status =
+                                        fmt(tr("Installing {name}…"), &[("name", tr(name))]);
                                     hub.install_helper(kind, &this.settings.proxy);
                                     cx.notify();
                                 }))
-                                .child(if busy { "安装中…" } else { "安装 / 更新" }),
+                                .child(if busy { tr("Installing…") } else { tr("Install / Update") }),
                         )
                         .when(status.as_ref().is_some_and(|s| s.chosen), |this| {
                             this.child(
@@ -3488,12 +3591,22 @@ impl Shell {
                                     .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                                         if let Some(hub) = &this.video {
                                             this.helper_status = hub.forget_helper(kind)
-                                                .map(|_| format!("已恢复 {name} 的默认程序"))
-                                                .unwrap_or_else(|e| format!("恢复失败：{e}"));
+                                                .map(|_| {
+                                                    fmt(
+                                                        tr("{name} uses its default program again"),
+                                                        &[("name", tr(name))],
+                                                    )
+                                                })
+                                                .unwrap_or_else(|e| {
+                                                    fmt(
+                                                        tr("Could not restore it: {why}"),
+                                                        &[("why", &data(e))],
+                                                    )
+                                                });
                                         }
                                         cx.notify();
                                     }))
-                                    .child("恢复默认"),
+                                    .child(tr("Restore default")),
                             )
                         }),
                 )
@@ -3519,16 +3632,26 @@ impl Shell {
                                     this.helper_ffmpeg_path.read(cx).value().to_string(),
                             };
                             if path.is_empty() {
-                                this.helper_status = "请先填写程序路径".into();
+                                this.helper_status = tr("Fill in the program's path first").into();
                             } else if let Some(hub) = &this.video {
                                 this.helper_status = hub.choose_helper(kind, path.into())
-                                    .map(|v| format!("{name} {v} 已设为指定程序"))
-                                    .unwrap_or_else(|e| format!("设置失败：{e}"));
+                                    .map(|v| {
+                                        fmt(
+                                            tr("{name} {version} is the program now"),
+                                            &[("name", tr(name)), ("version", &data(v))],
+                                        )
+                                    })
+                                    .unwrap_or_else(|e| {
+                                        fmt(
+                                            tr("Could not set it: {why}"),
+                                            &[("why", &data(e))],
+                                        )
+                                    });
                             }
                             let _ = window;
                             cx.notify();
                         }))
-                        .child("使用此程序"),
+                        .child(tr("Use this program")),
                 ),
         )
     }
@@ -3548,12 +3671,12 @@ impl Shell {
         if self.video_install {
             column = column.child(
                 Button::new("install-ytdlp")
-                    .label("安装 yt-dlp")
+                    .label(tr("Install yt-dlp"))
                     .primary()
                     .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
                         if let Some(hub) = &this.video {
                             hub.install(&this.settings.proxy);
-                            this.video_state = "正在安装 yt-dlp…".into();
+                            this.video_state = tr("Installing yt-dlp…").into();
                             this.video_install = false;
                         }
                         cx.notify();
@@ -3582,8 +3705,14 @@ impl Shell {
                 TabBar::new("quality-tabs")
                     .outline()
                     .small()
-                    .child(Tab::new().small().label(format!("视频 {video_count}")))
-                    .child(Tab::new().small().label(format!("音频 {audio_count}")))
+                    .child(Tab::new().small().label(fmt(
+                        tr("Video {count}"),
+                        &[("count", &data(video_count))],
+                    )))
+                    .child(Tab::new().small().label(fmt(
+                        tr("Audio {count}"),
+                        &[("count", &data(audio_count))],
+                    )))
                     .selected_index(if tab == QualityTab::Video { 0 } else { 1 })
                     .on_click(cx.listener(|this, ix: &usize, window, cx| {
                         let tab = if *ix == 0 { QualityTab::Video } else { QualityTab::Audio };
@@ -3706,10 +3835,10 @@ impl Shell {
                         h_flex()
                             .justify_between()
                             .items_center()
-                            .child(div().text_size(px(16.)).font_semibold().child("新建下载"))
+                            .child(div().text_size(px(16.)).font_semibold().child(tr("New download")))
                             .child(
                                 Button::new("reload-clipboard")
-                                    .label("重新读取剪贴板")
+                                    .label(tr("Read the clipboard again"))
                                     .ghost()
                                     .small()
                                     .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
@@ -3721,7 +3850,7 @@ impl Shell {
                         div()
                             .text_xs()
                             .text_color(t.text_tertiary)
-                            .child("链接"),
+                            .child(tr("Link")),
                     )
                     .child(Input::new(&sheet.input).w_full())
                     .child(self.video_picker(t, sheet, cx))
@@ -3729,14 +3858,14 @@ impl Shell {
                         div()
                             .text_xs()
                             .text_color(t.text_tertiary)
-                            .child("文件名"),
+                            .child(tr("File name")),
                     )
                     .child(Input::new(&sheet.filename_input).w_full())
                     .child(
                         div()
                             .text_xs()
                             .text_color(t.text_tertiary)
-                            .child("保存到"),
+                            .child(tr("Save to")),
                     )
                     .child(
                         h_flex()
@@ -3758,7 +3887,7 @@ impl Shell {
                             )
                             .child(
                                 Button::new("add-browse-dir")
-                                    .label("浏览…")
+                                    .label(tr("Browse…"))
                                     .ghost()
                                     .small()
                                     .on_click(cx.listener(|_this: &mut Self, _: &ClickEvent, window, cx| {
@@ -3766,7 +3895,7 @@ impl Shell {
                                             files: false,
                                             directories: true,
                                             multiple: false,
-                                            prompt: Some("选择保存文件夹".into()),
+                                            prompt: Some(tr("Choose the folder to save in").into()),
                                         });
                                         let _ = window;
                                         cx.spawn(async move |this, cx| {
@@ -3793,7 +3922,7 @@ impl Shell {
                             .gap_2()
                             .child(
                                 Button::new("add-cancel")
-                                    .label("取消")
+                                    .label(tr("Cancel"))
                                     .ghost()
                                     .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
                                         this.close_add(cx);
@@ -3801,7 +3930,7 @@ impl Shell {
                             )
                             .child(
                                 Button::new("add-start")
-                                    .label("开始下载")
+                                    .label(tr("Start download"))
                                     .primary()
                                     .disabled(!has_link)
                                     .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
@@ -3860,22 +3989,22 @@ impl Shell {
                     .border_color(t.border_strong)
                     .bg(t.surface)
                     .occlude()
-                    .child(self.menu_item(t, MenuAction::Open, "打开文件", finished, menu.row, cx))
-                    .child(self.menu_item(t, MenuAction::Reveal, "打开所在文件夹", true, menu.row, cx))
+                    .child(self.menu_item(t, MenuAction::Open, tr("Open file"), finished, menu.row, cx))
+                    .child(self.menu_item(t, MenuAction::Reveal, tr("Open folder"), true, menu.row, cx))
                     .child(menu_divider(t))
-                    .child(self.menu_item(t, MenuAction::CopyLink, "复制链接", has_link, menu.row, cx))
-                    .child(self.menu_item(t, MenuAction::Redownload, "重新下载", has_link, menu.row, cx))
-                    .child(self.menu_item(t, MenuAction::VerifyChecksum, "验证校验和…", true, menu.row, cx))
+                    .child(self.menu_item(t, MenuAction::CopyLink, tr("Copy link"), has_link, menu.row, cx))
+                    .child(self.menu_item(t, MenuAction::Redownload, tr("Redownload"), has_link, menu.row, cx))
+                    .child(self.menu_item(t, MenuAction::VerifyChecksum, tr("Verify checksum…"), true, menu.row, cx))
                     .child(menu_divider(t))
                     .child(self.menu_item(
                         t,
                         MenuAction::Trash,
-                        "移到废纸篓",
+                        tr("Move to Trash"),
                         task.path().exists(),
                         menu.row,
                         cx,
                     ))
-                    .child(self.menu_item(t, MenuAction::Remove, "从列表移除", true, menu.row, cx)),
+                    .child(self.menu_item(t, MenuAction::Remove, tr("Remove from list"), true, menu.row, cx)),
             )
             .into_any_element()
     }
@@ -3924,13 +4053,13 @@ impl Shell {
                         div()
                             .text_size(px(16.))
                             .font_semibold()
-                            .child("验证校验和"),
+                            .child(tr("Verify checksum")),
                     )
                     .child(
                         div()
                             .text_xs()
                             .text_color(t.text_tertiary)
-                            .child("粘贴官方公布的文件哈希；已完成的文件会立即校验，未完成的在下载结束时校验。"),
+                            .child(tr("Paste the checksum the file's page publishes. A finished file is checked now; one still downloading, when it ends.")),
                     )
                     .child(Input::new(&dialog.input).w_full())
                     .when(!result.is_empty(), |this| {
@@ -3947,7 +4076,7 @@ impl Shell {
                             .gap_2()
                             .child(
                                 Button::new("checksum-cancel")
-                                    .label("取消")
+                                    .label(tr("Cancel"))
                                     .ghost()
                                     .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
                                         this.checksum_dialog = None;
@@ -3956,7 +4085,7 @@ impl Shell {
                             )
                             .child(
                                 Button::new("checksum-verify")
-                                    .label("验证")
+                                    .label(tr("Verify"))
                                     .primary()
                                     .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                                         let Some(dlg) = &this.checksum_dialog else { return };
@@ -3966,17 +4095,20 @@ impl Shell {
                                         let verdict = if path.is_file() {
                                             mdm_core::checksum::verify_file(&path, &text)
                                         } else {
-                                            mdm_core::checksum::Verdict::Unreadable("文件尚未下载完成".into())
+                                            mdm_core::checksum::Verdict::Unreadable(tr("The file isn't finished downloading yet").into())
                                         };
                                         let message = match verdict {
                                             mdm_core::checksum::Verdict::Match => {
-                                                "✓ 校验通过，文件与哈希一致".to_string()
+                                                tr("✓ Matches: the file is the one the checksum names").to_string()
                                             }
                                             mdm_core::checksum::Verdict::Mismatch(got) => {
-                                                format!("✗ 校验失败，文件实际为 {got}")
+                                                fmt(
+                                                    tr("✗ Mismatch: the file's is {got}"),
+                                                    &[("got", &data(got))],
+                                                )
                                             }
                                             mdm_core::checksum::Verdict::BadHash => {
-                                                "无法识别这个哈希，请检查格式".to_string()
+                                                tr("This isn't a checksum this can read").to_string()
                                             }
                                             mdm_core::checksum::Verdict::Unreadable(why) => why,
                                         };
@@ -4030,7 +4162,7 @@ impl Shell {
                     .border_1()
                     .border_color(t.border_strong)
                     .occlude()
-                    .child(div().text_size(px(15.)).font_semibold().child("移入废纸篓"))
+                    .child(div().text_size(px(15.)).font_semibold().child(tr("Move to Trash")))
                     .child(div().text_xs().text_color(t.text_tertiary).child(text))
                     .child(
                         h_flex()
@@ -4038,7 +4170,7 @@ impl Shell {
                             .gap_2()
                             .child(
                                 Button::new("confirm-cancel")
-                                    .label("取消")
+                                    .label(tr("Cancel"))
                                     .ghost()
                                     .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
                                         this.confirm_dialog = None;
@@ -4047,7 +4179,7 @@ impl Shell {
                             )
                             .child(
                                 Button::new("confirm-trash")
-                                    .label("移入废纸篓")
+                                    .label(tr("Move to Trash"))
                                     .primary()
                                     .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
                                         let Some(dlg) = this.confirm_dialog.take() else { return };
@@ -4099,7 +4231,7 @@ impl Shell {
         let shell = cx.entity();
         let items = COMMANDS
             .iter()
-            .map(|(label, _)| CommandItem::new().label(*label))
+            .map(|kind| CommandItem::new().label(kind.label()))
             .collect::<Vec<_>>();
         div()
             .absolute()
@@ -4120,11 +4252,11 @@ impl Shell {
                     .child(
                         Command::new(&self.command)
                             .items(items)
-                            .placeholder("输入命令或设置…")
+                            .placeholder(tr("Type a command or a setting…"))
                             .on_confirm({
                                 let shell = shell.clone();
                                 move |index, _, cx| {
-                                let Some((_, kind)) = COMMANDS.get(index.row) else {
+                                let Some(kind) = COMMANDS.get(index.row) else {
                                     return;
                                 };
                                 let kind = *kind;
@@ -4168,7 +4300,7 @@ impl Shell {
     }
 
     fn detail_body(&self, t: &Tokens, task: &Task, cx: &mut Context<Self>) -> AnyElement {
-        let size = task.size.map(bytes).unwrap_or_else(|| "大小未知".into());
+        let size = task.size.map(bytes).unwrap_or_else(|| tr("Size unknown").into());
         let cells = 12;
         // Each cell covers one slice of the file. Fill it by how much of that
         // slice the engine's segments have actually downloaded, so a row with
@@ -4196,7 +4328,7 @@ impl Shell {
             .child(
                 v_flex()
                     .gap_1()
-                    .child(div().text_xs().text_color(t.text_tertiary).child("分段"))
+                    .child(div().text_xs().text_color(t.text_tertiary).child(tr("Segments")))
                     .child(h_flex().gap_0p5().children((0..cells).map(move |i| {
                         div()
                             .flex_1()
@@ -4214,7 +4346,7 @@ impl Shell {
             )
             .child(field(
                 t,
-                "连接",
+                tr("Connection"),
                 if task.status.is_active() {
                     format!("{} / {}", task.connections, task.connections_max)
                 } else {
@@ -4223,7 +4355,7 @@ impl Shell {
             ))
             .child(field(
                 t,
-                "速度",
+                tr("Speed"),
                 if task.status.is_active() {
                     rate(task.rate)
                 } else {
@@ -4237,13 +4369,16 @@ impl Shell {
                         div()
                             .text_xs()
                             .text_color(t.text_tertiary)
-                            .child(format!(
-                                "限速 · {}",
-                                if task.speed_limit > 0 {
-                                    format!("{} MB/s", task.speed_limit / 1_000_000)
-                                } else {
-                                    "跟随全局".to_string()
-                                }
+                            .child(fmt(
+                                tr("Speed limit · {limit}"),
+                                &[(
+                                    "limit",
+                                    &if task.speed_limit > 0 {
+                                        data(format!("{} MB/s", task.speed_limit / 1_000_000))
+                                    } else {
+                                        tr("Follow the global limit").to_owned()
+                                    },
+                                )],
                             )),
                     )
                     .child(h_flex().gap_1().children(
@@ -4253,12 +4388,12 @@ impl Shell {
                             .collect::<Vec<_>>(),
                     )),
             )
-            .child(field(t, "已下载", bytes(task.done)))
+            .child(field(t, tr("Downloaded"), bytes(task.done)))
             .when(!task.checksum.is_empty(), |this| {
-                this.child(field(t, "校验和", shorten(&task.checksum, 32)))
+                this.child(field(t, tr("Checksum"), shorten(&task.checksum, 32)))
             })
             .when_some(task.extract.clone(), |this, note| {
-                let color = if note.starts_with("解压失败") {
+                let color = if note.starts_with(tr("Extract failed")) {
                     t.danger
                 } else {
                     t.success
@@ -4267,14 +4402,14 @@ impl Shell {
                     h_flex()
                         .justify_between()
                         .gap_3()
-                        .child(div().text_xs().text_color(t.text_tertiary).child("解压"))
+                        .child(div().text_xs().text_color(t.text_tertiary).child(tr("Extract")))
                         .child(div().min_w_0().truncate().text_xs().text_color(color).child(note)),
                 )
             })
-            .child(field(t, "分类", task.category.label().to_string()))
+            .child(field(t, tr("Category"), task.category.label().to_string()))
             .child(field(
                 t,
-                "加入",
+                tr("Added"),
                 if task.added == 0 {
                     // Written before rows carried a date.
                     "—".to_string()
@@ -4282,7 +4417,7 @@ impl Shell {
                     ago(task.added)
                 },
             ))
-            .child(field(t, "保存到", task.dir.display().to_string()))
+            .child(field(t, tr("Save to"), task.dir.display().to_string()))
             .into_any_element()
     }
 }
@@ -4316,12 +4451,12 @@ fn icon_button(
 
 fn status_look(t: &Tokens, status: Status) -> (&'static str, Rgba, Rgba) {
     match status {
-        Status::Running => ("下载中", t.accent_soft, t.accent),
-        Status::Connecting => ("连接中", t.accent_soft, t.accent),
-        Status::Done => ("已完成", t.success_soft, t.success),
-        Status::Queued => ("等待", t.neutral_soft, t.text_secondary),
-        Status::Paused => ("已暂停", t.neutral_soft, t.text_secondary),
-        Status::Failed => ("连接中断", t.danger_soft, t.danger),
+        Status::Running => (tr("Downloading"), t.accent_soft, t.accent),
+        Status::Connecting => (tr("Connecting"), t.accent_soft, t.accent),
+        Status::Done => (tr("Finished"), t.success_soft, t.success),
+        Status::Queued => (tr("Queued"), t.neutral_soft, t.text_secondary),
+        Status::Paused => (tr("Paused"), t.neutral_soft, t.text_secondary),
+        Status::Failed => (tr("Connection lost"), t.danger_soft, t.danger),
     }
 }
 
@@ -4330,26 +4465,39 @@ fn row_meta(task: &Task) -> String {
     match task.status {
         Status::Running => {
             let left = task.size.map(|s| s.saturating_sub(task.done)).unwrap_or(0);
+            let connections = tn(
+                u64::from(task.connections),
+                "{n} connection",
+                "{n} connections",
+            );
             match eta(left, task.rate) {
-                Some(left) => format!(
-                    "{} · 剩 {} · {} 连接",
-                    rate(task.rate),
-                    left,
-                    task.connections
+                Some(left) => fmt(
+                    tr("{rate} · {left} left · {connections}"),
+                    &[
+                        ("rate", &data(rate(task.rate))),
+                        ("left", &data(left)),
+                        ("connections", &connections),
+                    ],
                 ),
-                None => format!("{} · {} 连接", rate(task.rate), task.connections),
+                None => fmt(
+                    tr("{rate} · {connections}"),
+                    &[("rate", &data(rate(task.rate))), ("connections", &connections)],
+                ),
             }
         }
-        Status::Connecting => "正在连接…".into(),
+        Status::Connecting => tr("Connecting…").into(),
         Status::Done => task.size.map(bytes).unwrap_or_default(),
         Status::Queued => match task.size {
-            Some(size) => format!("{} · 等待中", bytes(size)),
-            None => "等待中".into(),
+            Some(size) => fmt(tr("{size} · waiting"), &[("size", &data(bytes(size)))]),
+            None => tr("Waiting").into(),
         },
-        Status::Paused => format!("已暂停 · {}", bytes(task.done)),
+        Status::Paused => fmt(tr("Paused · {done}"), &[("done", &data(bytes(task.done)))]),
         Status::Failed => match &task.error {
-            Some(why) => format!("{} · 按空格重试", shorten(why, 48)),
-            None => "已停止 · 按空格重试".into(),
+            Some(why) => fmt(
+                tr("{why} · press Space to retry"),
+                &[("why", &data(shorten(why, 48)))],
+            ),
+            None => tr("Stopped · press Space to retry").into(),
         },
     }
 }

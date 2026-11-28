@@ -199,9 +199,12 @@ impl VideoHub {
                             needs_js_runtime: video.needs_js_runtime,
                         })
                     }
-                    Ok(mdm_tools::resolve::Looked::List(list)) => {
-                        Err(format!("这是一个播放列表：{}（暂不支持批量下载）", list.title))
-                    }
+                    Ok(mdm_tools::resolve::Looked::List(list)) => Err(crate::i18n::fmt(
+                        crate::i18n::t(
+                            "This is a playlist: {title} (downloading all of it isn't supported yet)",
+                        ),
+                        &[("title", &list.title)],
+                    )),
                     Err(e) => Err(e.to_string()),
                 }
             })

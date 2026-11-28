@@ -64,9 +64,25 @@ pub fn install() {
             chrono::Local::now().format("%Y%m%d-%H%M%S")
         ));
         let mut text = String::new();
-        text.push_str("Mister Download Manager 崩溃报告\n");
-        text.push_str(&format!("时间：{}\n", chrono::Local::now().format("%Y-%m-%d %H:%M:%S")));
-        text.push_str(&format!("线程：{thread}\n位置：{where_}\n\n{payload}\n\n{backtrace}"));
+        text.push_str(crate::i18n::t("Mister Download Manager crash report"));
+        text.push('\n');
+        text.push_str(&crate::i18n::fmt(
+            crate::i18n::t("Time: {time}"),
+            &[(
+                "time",
+                &chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string(),
+            )],
+        ));
+        text.push('\n');
+        text.push_str(&crate::i18n::fmt(
+            crate::i18n::t("Thread: {thread}\nWhere: {where}\n\n{payload}\n\n{backtrace}"),
+            &[
+                ("thread", &thread),
+                ("where", &where_),
+                ("payload", &payload),
+                ("backtrace", &backtrace.to_string()),
+            ],
+        ));
         if let Err(why) = write_report(&file, &text) {
             eprintln!("could not write the crash report: {why}");
         }

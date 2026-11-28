@@ -56,12 +56,18 @@ pub fn target(path: &Path) -> Option<PathBuf> {
 
 /// Unpack `path` into its sibling folder. Returns the folder on success.
 pub fn unpack(path: &Path) -> Result<PathBuf, String> {
-    let kind = kind(path).ok_or_else(|| "不是可解压的压缩包".to_string())?;
-    let into = target(path).ok_or_else(|| "无法确定解压目录".to_string())?;
+    use crate::i18n::{fmt, t};
+    let kind = kind(path)
+        .ok_or_else(|| t("This isn't an archive this can extract").to_string())?;
+    let into = target(path).ok_or_else(|| t("The folder to extract into is unclear").to_string())?;
     if into.exists() {
-        return Err(format!("目标文件夹已存在：{}", into.display()));
+        return Err(fmt(
+            t("The folder {folder} is already there"),
+            &[("folder", &into.display().to_string())],
+        ));
     }
-    std::fs::create_dir_all(&into).map_err(|e| format!("创建文件夹失败：{e}"))?;
+    std::fs::create_dir_all(&into)
+        .map_err(|e| fmt(t("Could not make the folder: {why}"), &[("why", &e.to_string())]))?;
 
     let (mut command, flag, dir_flag): (Command, &str, &str) = match kind {
         Kind::Zip => (Command::new("unzip"), "-q", "-d"),
@@ -72,13 +78,19 @@ pub fn unpack(path: &Path) -> Result<PathBuf, String> {
     };
     command.arg(flag).arg(path).arg(dir_flag).arg(&into);
 
-    let result = command
-        .output()
-        .map_err(|e| format!("无法运行解压工具：{e}"))?;
+    let result = command.output().map_err(|e| {
+        fmt(
+            t("Could not run the extractor: {why}"),
+            &[("why", &e.to_string())],
+        )
+    })?;
     if !result.status.success() {
         let _ = std::fs::remove_dir_all(&into);
         let why = String::from_utf8_lossy(&result.stderr).trim().to_string();
-        return Err(format!("解压失败：{}", why.chars().take(160).collect::<String>()));
+        return Err(fmt(
+            t("Couldn't extract it: {why}"),
+            &[("why", &why.chars().take(160).collect::<String>())],
+        ));
     }
     Ok(into)
 }

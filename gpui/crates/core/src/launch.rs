@@ -34,16 +34,19 @@ fn agent_path() -> Option<PathBuf> {
 /// it.
 pub fn set(enabled: bool) -> Result<String, String> {
     if crate::store::portable_dir().is_some() {
-        return Err("便携模式不写系统目录，无法设置开机启动。".into());
+        let why = crate::i18n::t(
+            "A portable copy writes nothing outside its folder, so it can't start with the system.",
+        );
+        return Err(why.into());
     }
     #[cfg(not(target_os = "macos"))]
     {
         let _ = enabled;
-        Err("这个平台尚未接入开机启动。".into())
+        Err(crate::i18n::t("This platform has no launch at startup yet.").into())
     }
     #[cfg(target_os = "macos")]
     {
-        let path = agent_path().ok_or("找不到用户主目录。")?;
+        let path = agent_path().ok_or_else(|| crate::i18n::t("No home folder was found."))?;
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| format!("{e}"))?;
         }
@@ -54,7 +57,7 @@ pub fn set(enabled: bool) -> Result<String, String> {
             if path.exists() {
                 std::fs::remove_file(&path).map_err(|e| format!("{e}"))?;
             }
-            return Ok("已取消开机启动。".into());
+            return Ok(crate::i18n::t("No longer starts with the system.").into());
         }
         let exe = std::env::current_exe().map_err(|e| format!("{e}"))?;
         let exe = exe.to_string_lossy();
@@ -73,12 +76,17 @@ pub fn set(enabled: bool) -> Result<String, String> {
             .args(["load", &path.to_string_lossy()])
             .output();
         match result {
-            Ok(out) if out.status.success() => Ok("已设置开机启动。".into()),
-            Ok(out) => Ok(format!(
-                "配置已写入，但 launchctl 没有立即加载：{}",
-                String::from_utf8_lossy(&out.stderr).trim()
+            Ok(out) if out.status.success() => {
+                Ok(crate::i18n::t("Starts with the system from now on.").into())
+            }
+            Ok(out) => Ok(crate::i18n::fmt(
+                crate::i18n::t("Agent written, but launchctl did not load it: {why}"),
+                &[("why", &String::from_utf8_lossy(&out.stderr).trim())],
             )),
-            Err(e) => Ok(format!("配置已写入，但无法调用 launchctl：{e}")),
+            Err(e) => Ok(crate::i18n::fmt(
+                crate::i18n::t("Agent written, but launchctl could not run: {why}"),
+                &[("why", &e.to_string())],
+            )),
         }
     }
 }

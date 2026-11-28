@@ -280,13 +280,11 @@ fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
 fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<SettingItem> {
     match section {
         Section::Appearance => vec![
-            block_item(entity.clone(), "主题", "跟随系统，或固定其一。", vec!["浅色", "深色", "外观"], |shell, t, cx| {
-                h_flex().gap_1()
-                    .child(shell.theme_choice(t, "浅色", false, cx))
-                    .child(shell.theme_choice(t, "深色", true, cx))
-                    .child(pill(t, "跟随系统", false))
-                    .into_any_element()
-            }),
+            dropdown_item(entity.clone(), "主题", "选择界面的配色。", vec!["浅色", "深色", "外观"],
+                vec![("浅色", "light"), ("深色", "dark")],
+                |shell| if shell.dark { "dark" } else { "light" },
+                |shell, value| shell.dark = value == "dark",
+            ),
             dropdown_item(entity, "列表密度", "下载列表每行的高度。", vec!["紧凑", "舒适", "密度"],
                 vec![("紧凑", "compact"), ("标准", "regular"), ("舒适", "cozy")],
                 |shell| match shell.density { Density::Compact => "compact", Density::Regular => "regular", Density::Cozy => "cozy" },
@@ -367,40 +365,77 @@ fn complex_items(section: Section, entity: Entity<Shell>) -> Vec<SettingItem> {
             }),
         ],
         Section::Proxy => {
-            let items = vec![block_item(entity.clone(), "代理方式", "新下载从这里走网络。", vec!["Socks", "PAC", "系统代理"], |shell, t, cx| {
-                v_flex().gap_2()
-                    .child(h_flex().gap_1().children(
-                        [(ProxyMode::None, "不使用代理"), (ProxyMode::System, "系统设置"), (ProxyMode::Manual, "手动配置"), (ProxyMode::Pac, "自动脚本")]
-                            .into_iter().map(|(mode, label)| shell.proxy_mode(t, mode, label, cx)).collect::<Vec<_>>(),
-                    ))
-                    .child({
-                        let ready = shell.settings.proxy.ready();
-                        let note = match shell.settings.proxy.mode {
-                            ProxyMode::None => "直接连接，不经过代理。",
-                            ProxyMode::System => "沿用系统网络设置里的代理。",
-                            ProxyMode::Manual if ready => "地址可用，新下载会走这个代理。",
-                            ProxyMode::Manual => "请填写带端口的地址，并至少勾选一种协议。",
-                            ProxyMode::Pac if ready => "脚本已就绪，按地址决定走哪个代理。",
-                            ProxyMode::Pac => "脚本需要包含 FindProxyForURL 函数。",
-                        };
-                        div().text_xs().text_color(if ready { t.text_tertiary } else { t.danger }).child(note)
-                    })
-                    .when(shell.settings.proxy.mode == ProxyMode::Manual, |this| this.child(
-                        v_flex().gap_3()
-                            .child(shell.proxy_input(t, "地址", &shell.proxy_url))
-                            .child(shell.proxy_input(t, "用户名", &shell.proxy_user))
-                            .child(shell.proxy_input(t, "密码", &shell.proxy_password))
-                            .child(h_flex().gap_2().items_center()
-                                .child(div().w(px(64.)).flex_shrink_0().text_xs().text_color(t.text_tertiary).child("用于"))
-                                .child(shell.proxy_toggle(t, ProxyToggle::Http, cx))
-                                .child(shell.proxy_toggle(t, ProxyToggle::Https, cx)))
-                    ))
-                    .when(shell.settings.proxy.mode == ProxyMode::Pac, |this| this.child(
-                        v_flex().gap_3().child(shell.proxy_input(t, "脚本", &shell.proxy_script))
-                    ))
+            // Setter needs to clear the proxy note on change, so build the
+            // dropdown directly instead of through dropdown_item.
+            let getter = entity.clone();
+            let setter = entity.clone();
+            let mode_item = SettingItem::new(
+                "代理方式",
+                SettingField::dropdown(
+                    vec![
+                        ("不使用代理".into(), "none".into()),
+                        ("系统设置".into(), "system".into()),
+                        ("手动配置".into(), "manual".into()),
+                        ("自动脚本".into(), "pac".into()),
+                    ],
+                    move |app: &App| {
+                        let m = app.read_entity(&getter, |shell, _| shell.settings.proxy.mode);
+                        gpui_kit::SharedString::from(match m {
+                            ProxyMode::None => "none", ProxyMode::System => "system",
+                            ProxyMode::Manual => "manual", ProxyMode::Pac => "pac",
+                        })
+                    },
+                    move |value: gpui_kit::SharedString, app: &mut App| {
+                        app.update_entity(&setter, |shell, cx| {
+                            shell.settings.proxy.mode = match value.as_ref() {
+                                "system" => ProxyMode::System, "manual" => ProxyMode::Manual,
+                                "pac" => ProxyMode::Pac, _ => ProxyMode::None,
+                            };
+                            shell.persist_settings();
+                            cx.notify();
+                        });
+                    },
+                ),
+            )
+            .description("新下载从这里走网络；已经开始的保持原样。")
+            .keywords(["代理", "Socks", "PAC", "系统代理"]);
+            let note_item = block_item(entity.clone(), "代理状态", "当前代理配置是否可用。", vec!["代理", "状态"], |shell, t, _cx| {
+                let ready = shell.settings.proxy.ready();
+                let note = match shell.settings.proxy.mode {
+                    ProxyMode::None => "直接连接，不经过代理。",
+                    ProxyMode::System => "沿用系统网络设置里的代理。",
+                    ProxyMode::Manual if ready => "地址可用，新下载会走这个代理。",
+                    ProxyMode::Manual => "请填写带端口的地址，并至少勾选一种协议。",
+                    ProxyMode::Pac if ready => "脚本已就绪，按地址决定走哪个代理。",
+                    ProxyMode::Pac => "脚本需要包含 FindProxyForURL 函数。",
+                };
+                div().text_xs().text_color(if ready { t.text_tertiary } else { t.danger }).child(note).into_any_element()
+            });
+            let manual_item = block_item(entity.clone(), "手动配置", "地址写成 http://主机:端口。", vec!["地址", "用户名", "密码", "HTTP", "Socks"], |shell, t, cx| {
+                if shell.settings.proxy.mode != ProxyMode::Manual {
+                    return div().into_any_element();
+                }
+                v_flex().gap_3()
+                    .child(shell.proxy_input(t, "地址", &shell.proxy_url))
+                    .child(shell.proxy_input(t, "用户名", &shell.proxy_user))
+                    .child(shell.proxy_input(t, "密码", &shell.proxy_password))
+                    .child(h_flex().gap_2().items_center()
+                        .child(div().w(px(64.)).flex_shrink_0().text_xs().text_color(t.text_tertiary).child("用于"))
+                        .child(Button::new("proxy-http").label("HTTP")
+                            .when(shell.settings.proxy.http, |b| b.primary()).when(!shell.settings.proxy.http, |b| b.ghost())
+                            .on_click(cx.listener(|this, _, _, cx| { this.settings.proxy.http = !this.settings.proxy.http; this.persist_settings(); cx.notify(); })))
+                        .child(Button::new("proxy-https").label("HTTPS")
+                            .when(shell.settings.proxy.https, |b| b.primary()).when(!shell.settings.proxy.https, |b| b.ghost())
+                            .on_click(cx.listener(|this, _, _, cx| { this.settings.proxy.https = !this.settings.proxy.https; this.persist_settings(); cx.notify(); }))))
                     .into_any_element()
-            })];
-            items
+            });
+            let pac_item = block_item(entity, "自动配置脚本", "粘贴 PAC 脚本内容。", vec!["PAC", "脚本", "FindProxyForURL"], |shell, t, _cx| {
+                if shell.settings.proxy.mode != ProxyMode::Pac {
+                    return div().into_any_element();
+                }
+                v_flex().gap_3().child(shell.proxy_input(t, "脚本", &shell.proxy_script)).into_any_element()
+            });
+            vec![mode_item, note_item, manual_item, pac_item]
         }
         Section::Helpers => vec![
             block_item(entity.clone(), "yt-dlp", "解析视频站点、列出画质。", vec!["视频", "画质", "安装"], |shell, t, cx| {

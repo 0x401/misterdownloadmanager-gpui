@@ -1,10 +1,8 @@
-//! The command channel the browser's native-messaging host talks to.
+//! The command channel between our browser extension's native host and the app.
 //!
-//! The extension installed from the store sends a download to its helper
-//! (`com.misterdownloadmanager.host`), and the helper reads `ipc.json` in the
-//! original program's data folder to find a running app. By writing that same
-//! file and speaking the same one-line JSON protocol, our app receives those
-//! downloads without a modified extension.
+//! Our helper (`com.misterdownloadmanager.gpui.host`) reads our own
+//! `browser-port.json` to find a running app. The extension's message format
+//! is unchanged — only the host name and the endpoint file are ours.
 //!
 //! Besides the plain "add a download" command, the browser's quality menu and
 //! its popup ask questions that need a JSON answer. Those requests carry a
@@ -23,23 +21,18 @@ use serde::{Deserialize, Serialize};
 /// How long the socket thread waits for the UI's answer before giving up.
 const REPLY_WAIT: Duration = Duration::from_secs(5);
 
-/// The folder the stock helper looks for `ipc.json` in. Non-portable installs
-/// use `<data dir>/misterdownloadmanager`; the file must go there even though
-/// our own list lives in a folder of its own.
+/// Our own data folder, where the helper finds our endpoint file. Never the
+/// stock app's folder: that belongs to another program.
 pub fn endpoint_dir() -> PathBuf {
     if let Some(dir) = std::env::var_os("MDM_IPC_DIR") {
         return PathBuf::from(dir);
     }
-    #[cfg(target_os = "macos")]
-    let base = std::env::var_os("HOME").map(PathBuf::from).map(|h| h.join("Library/Application Support"));
-    #[cfg(target_os = "windows")]
-    let base = std::env::var_os("APPDATA").map(PathBuf::from);
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    let base = std::env::var_os("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")));
-    base.map(|dir| dir.join("misterdownloadmanager"))
-        .unwrap_or_else(|| PathBuf::from("."))
+    crate::store::data_dir()
+}
+
+/// The file our helper reads to find the running app.
+fn endpoint_file() -> PathBuf {
+    endpoint_dir().join("browser-port.json")
 }
 
 /// A link captured by the browser, with the bits worth keeping.
@@ -209,7 +202,7 @@ impl BrowserIpc {
         let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0))).ok()?;
         let port = listener.local_addr().ok()?.port();
         let token = make_token();
-        let endpoint = endpoint_dir().join("ipc.json");
+        let endpoint = endpoint_file();
         if let Some(dir) = endpoint.parent() {
             std::fs::create_dir_all(dir).ok()?;
         }
@@ -236,11 +229,11 @@ impl BrowserIpc {
     }
 
     /// Re-publish our endpoint if something overwrote it with a stale one.
-    /// Another copy's crash can leave an `ipc.json` naming a dead port; until
+    /// Another copy's crash can leave a `browser-port.json` naming a dead port; until
     /// it is fixed the browser hands downloads to a socket nobody owns (and
     /// they end up in the browser's own list).
     pub fn repair(&self) {
-        let path = endpoint_dir().join("ipc.json");
+        let path = endpoint_file();
         let stale = std::fs::read(&path)
             .ok()
             .and_then(|bytes| serde_json::from_slice::<Endpoint>(&bytes).ok())
@@ -267,7 +260,7 @@ impl Drop for BrowserIpc {
 /// Remove our endpoint, but never one that belongs to another copy of the
 /// app (or the stock one): another process may have published it after us.
 fn clear_endpoint_if_ours(token: Option<&str>) {
-    let path = endpoint_dir().join("ipc.json");
+    let path = endpoint_file();
     let ours = std::fs::read(&path)
         .ok()
         .and_then(|bytes| serde_json::from_slice::<Endpoint>(&bytes).ok())
@@ -314,7 +307,7 @@ pub fn deliver_or_start(url: &str, referer: Option<&str>, name: Option<&str>) ->
     }
     // `deliver` already failed, so nothing is listening at that port. A
     // second app would be stopped by the single-instance lock, so it is safe
-    // to start one even if a stale `ipc.json` was left by a crash.
+    // to start one even if a stale `browser-port.json` was left by a crash.
     let Some(app) = main_program() else {
         return false;
     };
@@ -342,7 +335,7 @@ pub fn deliver_or_start(url: &str, referer: Option<&str>, name: Option<&str>) ->
     if command.spawn().is_err() {
         return false;
     }
-    // The new app writes ipc.json as it comes up; retry while it does.
+    // The new app writes browser-port.json as it comes up; retry while it does.
     let started = std::time::Instant::now();
     while started.elapsed() < std::time::Duration::from_secs(20) {
         std::thread::sleep(std::time::Duration::from_millis(150));
@@ -353,25 +346,11 @@ pub fn deliver_or_start(url: &str, referer: Option<&str>, name: Option<&str>) ->
     false
 }
 
-/// Send one download to the running app through `ipc.json`. Used by our own
+/// Send one download to the running app through `browser-port.json`. Used by our own
 /// native-messaging helper, in the same way the stock helper does.
 /// `None` means no app is listening (or it refused the link).
 pub fn deliver(url: &str, referer: Option<&str>, name: Option<&str>) -> bool {
-    let json = match std::fs::read(endpoint_dir().join("ipc.json")) {
-        Ok(bytes) => bytes,
-        Err(_) => return false,
-    };
-    let Ok(endpoint) = serde_json::from_slice::<Endpoint>(&json) else {
-        return false;
-    };
-    let Ok(mut stream) = TcpStream::connect_timeout(
-        &SocketAddr::from((Ipv4Addr::LOCALHOST, endpoint.port)),
-        std::time::Duration::from_millis(500),
-    ) else {
-        return false;
-    };
     let mut body = serde_json::Map::new();
-    body.insert("token".into(), serde_json::json!(endpoint.token));
     body.insert("url".into(), serde_json::json!(url));
     if let Some(referer) = referer {
         body.insert("referer".into(), serde_json::json!(referer));
@@ -379,17 +358,30 @@ pub fn deliver(url: &str, referer: Option<&str>, name: Option<&str>) -> bool {
     if let Some(name) = name {
         body.insert("name".into(), serde_json::json!(name));
     }
-    if stream
+    let line = serde_json::Value::Object(body).to_string();
+    deliver_line(&line).is_some_and(|answer| answer == "ok")
+}
+
+/// Send one already-built JSON line (with the token added here) to the app and
+/// return its one-line answer. The helper passes a popup or quality-menu
+/// question through this, unchanged apart from the token.
+pub fn deliver_line(line: &str) -> Option<String> {
+    let json = std::fs::read(endpoint_file()).ok()?;
+    let endpoint: Endpoint = serde_json::from_slice(&json).ok()?;
+    let mut stream = TcpStream::connect_timeout(
+        &SocketAddr::from((Ipv4Addr::LOCALHOST, endpoint.port)),
+        std::time::Duration::from_millis(500),
+    )
+    .ok()?;
+    let mut body: serde_json::Map<String, serde_json::Value> =
+        serde_json::from_str(line).ok()?;
+    body.insert("token".into(), serde_json::json!(endpoint.token));
+    stream
         .write_all(format!("{}\n", serde_json::Value::Object(body)).as_bytes())
-        .is_err()
-    {
-        return false;
-    }
+        .ok()?;
     let mut answer = String::new();
-    if BufReader::new(&stream).read_line(&mut answer).is_err() {
-        return false;
-    }
-    answer.trim() == "ok"
+    BufReader::new(&stream).read_line(&mut answer).ok()?;
+    Some(answer.trim().to_owned())
 }
 
 fn make_token() -> String {

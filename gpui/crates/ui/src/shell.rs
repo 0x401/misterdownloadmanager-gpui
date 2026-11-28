@@ -259,7 +259,7 @@ fn query_host_status() -> bool {
     }
     let support = home.join("Library/Application Support");
     for folder in ["Google/Chrome", "Vivaldi", "Mozilla", "Chromium", "Microsoft Edge"] {
-        let manifest = support.join(folder).join("NativeMessagingHosts/com.misterdownloadmanager.host.json");
+        let manifest = support.join(folder).join("NativeMessagingHosts/com.misterdownloadmanager.gpui.host.json");
         let Ok(text) = std::fs::read_to_string(manifest) else {
             continue;
         };
@@ -669,9 +669,8 @@ impl Shell {
                         for url in crate::take_links() {
                             shell.start_download(url, String::new(), cx);
                         }
-                        // Only own the browser endpoint while we are the
-                        // registered helper; otherwise the stock app's helper
-                        // would read our ipc.json and hand downloads to us.
+                        // Only listen for our extension while our host is
+                        // registered; unregistering drops the endpoint too.
                         shell.sync_browser_ipc();
                         shell.take_video_events(window, cx);
                         shell.take_requests(cx);
@@ -1938,9 +1937,8 @@ impl Shell {
         self.pump(cx);
     }
 
-    /// Own the browser's IPC endpoint only while registered. Dropping the
-    /// listener removes our `ipc.json`, so the stock helper (active again
-    /// after "remove") talks to its own app, not ours.
+    /// Own our extension's endpoint only while the host is registered.
+    /// Dropping the listener removes our `browser-port.json` too.
     fn sync_browser_ipc(&mut self) {
         if std::env::var_os("MDM_NO_BROWSER_IPC").is_some() {
             self.browser_ipc = None;
@@ -2133,27 +2131,32 @@ impl Shell {
                     );
                 }
                 mdm_core::browser_ipc::Request::Recent { ask, reply } => {
+                    use mdm_core::browser_reply::RecentReply;
                     let speed = self.total_rate();
                     let answer = mdm_core::browser_reply::RecentAnswer::of(
                         &self.tasks, &ask.filter, &ask.search, ask.limit, speed,
                     );
-                    let _ = reply.send(json_line(&answer));
+                    let _ = reply.send(json_line(&RecentReply::from(answer)));
                 }
                 mdm_core::browser_ipc::Request::RecentAct { act, reply } => {
+                    use mdm_core::browser_reply::RecentActReply;
                     let answer = self.recent_act(&act, cx);
-                    let _ = reply.send(json_line(&answer));
+                    let _ = reply.send(json_line(&RecentActReply::from(answer)));
                 }
                 mdm_core::browser_ipc::Request::VideoLookup { lookup, reply } => {
+                    use mdm_core::browser_reply::VideoReply;
                     let answer = self.browser_lookup(&lookup);
-                    let _ = reply.send(json_line(&answer));
+                    let _ = reply.send(json_line(&VideoReply::from(answer)));
                 }
                 mdm_core::browser_ipc::Request::VideoPoll { token, reply } => {
+                    use mdm_core::browser_reply::VideoReply;
                     let answer = self.browser_poll(&token);
-                    let _ = reply.send(json_line(&answer));
+                    let _ = reply.send(json_line(&VideoReply::from(answer)));
                 }
                 mdm_core::browser_ipc::Request::VideoPick { pick, reply } => {
+                    use mdm_core::browser_reply::VideoReply;
                     let answer = self.browser_pick(&pick, cx);
-                    let _ = reply.send(json_line(&answer));
+                    let _ = reply.send(json_line(&VideoReply::from(answer)));
                 }
             }
         }

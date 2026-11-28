@@ -204,6 +204,45 @@ pub struct VideoLookupAnswer {
     pub message: Option<String>,
 }
 
+/// The envelope our extension reads. It expects the answer nested under the
+/// name of the question (`recent`, `act`, `lookup`) plus an `ok` flag, so wrap
+/// each answer here rather than adding a translation layer in the helper.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct RecentReply {
+    pub ok: bool,
+    pub recent: RecentAnswer,
+}
+
+impl From<RecentAnswer> for RecentReply {
+    fn from(answer: RecentAnswer) -> Self {
+        Self { ok: true, recent: answer }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct RecentActReply {
+    pub ok: bool,
+    pub act: RecentActAnswer,
+}
+
+impl From<RecentActAnswer> for RecentActReply {
+    fn from(answer: RecentActAnswer) -> Self {
+        Self { ok: answer.done, act: answer }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct VideoReply {
+    pub ok: bool,
+    pub lookup: VideoLookupAnswer,
+}
+
+impl From<VideoLookupAnswer> for VideoReply {
+    fn from(answer: VideoLookupAnswer) -> Self {
+        Self { ok: true, lookup: answer }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -272,6 +311,29 @@ mod tests {
         assert_eq!(json["token"], "abc");
         assert!(json.get("reason").is_none());
         assert!(json.get("choices").is_none());
+    }
+
+    #[test]
+    fn replies_nest_the_answer_under_the_questions_name() {
+        let t = Task::new(1, "a.zip", "/tmp");
+        let recent = RecentReply::from(RecentAnswer::of(std::slice::from_ref(&t), "all", "", 10, 0));
+        let json = serde_json::to_value(&recent).unwrap();
+        assert_eq!(json["ok"], true);
+        assert!(json["recent"]["downloads"].is_array());
+        assert!(json["recent"]["counts"]["all"].is_number());
+
+        let act = RecentActReply::from(RecentActAnswer::done());
+        let json = serde_json::to_value(&act).unwrap();
+        assert_eq!(json["ok"], true);
+        assert_eq!(json["act"]["done"], true);
+
+        let lookup = VideoReply::from(VideoLookupAnswer {
+            state: lookup::PENDING.into(),
+            ..Default::default()
+        });
+        let json = serde_json::to_value(&lookup).unwrap();
+        assert_eq!(json["ok"], true);
+        assert_eq!(json["lookup"]["state"], "pending");
     }
 
     #[test]

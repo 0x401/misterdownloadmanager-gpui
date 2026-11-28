@@ -172,9 +172,6 @@ struct AddSheet {
     input: Entity<InputState>,
     /// What the field holds right now, kept in step by its subscription.
     url: String,
-    /// An optional expected hash, pasted as hex (with or without `sha256:`).
-    checksum: String,
-    checksum_input: Entity<InputState>,
     /// The name to save as, editable; empty means the link's own name.
     filename: String,
     filename_input: Entity<InputState>,
@@ -182,6 +179,8 @@ struct AddSheet {
     error: Option<String>,
     /// Video or audio qualities in the picker.
     quality_tab: QualityTab,
+    /// The chosen quality; None means the engine's best match (index 0).
+    quality_index: Option<usize>,
 }
 
 /// What the clipboard offered: a link, and why there is none when there isn't.
@@ -342,6 +341,14 @@ struct RowMenu {
     row: usize,
 }
 
+/// The "Verify checksum…" dialog on a task: paste the published hash, see
+/// whether the saved file matches it.
+struct ChecksumDialog {
+    row: usize,
+    input: Entity<InputState>,
+    result: String,
+}
+
 pub struct Shell {
     route: Route,
     dark: bool,
@@ -356,10 +363,11 @@ pub struct Shell {
     add: Option<AddSheet>,
     /// Keeps the Add sheet's field subscriptions alive.
     _add_subscription: Option<Subscription>,
-    _add_checksum_subscription: Option<Subscription>,
     _add_filename_subscription: Option<Subscription>,
     /// The row menu, while it is open: where it was asked for, and of which row.
     menu: Option<RowMenu>,
+    /// The checksum dialog, while it is open.
+    checksum_dialog: Option<ChecksumDialog>,
     settings: Settings,
     sort: SortKey,
     /// Seconds into the day at the last tick, for spotting a scheduled time.
@@ -539,9 +547,9 @@ impl Shell {
             next_id,
             add: None,
             _add_subscription: None,
-            _add_checksum_subscription: None,
             _add_filename_subscription: None,
             menu: None,
+            checksum_dialog: None,
             search,
             query: String::new(),
             _search_subscription: subscription,
@@ -605,7 +613,7 @@ impl Shell {
                     .timer(std::time::Duration::from_millis(120))
                     .await;
                 if this
-                    .update(cx, |shell, cx| {
+                    .update_in(cx, |shell, window, cx| {
                         // Links from another launch join the queue like any
                         // other download; the shell owns the whole pipeline.
                         for url in crate::take_links() {
@@ -615,7 +623,7 @@ impl Shell {
                         // registered helper; otherwise the stock app's helper
                         // would read our ipc.json and hand downloads to us.
                         shell.sync_browser_ipc();
-                        shell.take_video_events(cx);
+                        shell.take_video_events(window, cx);
                         shell.take_captures(cx);
                         if let Some(ipc) = &shell.browser_ipc {
                             ipc.repair();
@@ -900,23 +908,6 @@ impl Shell {
         );
         self._add_subscription = Some(subscription);
 
-        let checksum_input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder("校验和（可选，如 sha256:…）")
-        });
-        let checksum_subscription = cx.subscribe_in(
-            &checksum_input,
-            window,
-            |this: &mut Self, state, event: &InputEvent, _window, cx| {
-                if matches!(event, InputEvent::Change)
-                    && let Some(add) = &mut this.add
-                {
-                    add.checksum = state.read(cx).value().to_string();
-                    cx.notify();
-                }
-            },
-        );
-        self._add_checksum_subscription = Some(checksum_subscription);
-
         let filename = file_hint(&url);
         let filename_input = cx.new(|cx| {
             InputState::new(window, cx)
@@ -942,13 +933,12 @@ impl Shell {
         self.add = Some(AddSheet {
             input,
             url: url.clone(),
-            checksum: String::new(),
-            checksum_input,
             filename,
             filename_input,
             dir: self.settings.save_to.clone(),
             error,
             quality_tab: QualityTab::Video,
+            quality_index: None,
         });
         self.video_lookup = None;
         self.video_state.clear();
@@ -985,12 +975,32 @@ impl Shell {
             self.add = Some(sheet);
             return;
         }
-        let name = if sheet.filename.trim().is_empty() {
-            None
+        // A video page downloads through the video engine, with the quality
+        // chosen in the picker (or the best match by default). A plain link
+        // goes to the ordinary download queue.
+        if let Some(lookup) = self.video_lookup.clone() {
+            let ix = sheet.quality_index.unwrap_or(0).min(lookup.qualities.len() - 1);
+            let quality = &lookup.qualities[ix];
+            let name = if sheet.filename.trim().is_empty() {
+                format!("{}.{}", safe_stem(&lookup.title), quality.ext)
+            } else {
+                sheet.filename.trim().to_string()
+            };
+            self.start_video(
+                lookup.url.clone(),
+                quality.selector.clone(),
+                sheet.dir.clone(),
+                name,
+                cx,
+            );
         } else {
-            Some(sheet.filename.trim().to_string())
-        };
-        self.queue_download(sheet.url, sheet.checksum, Some(sheet.dir), name, cx);
+            let name = if sheet.filename.trim().is_empty() {
+                None
+            } else {
+                Some(sheet.filename.trim().to_string())
+            };
+            self.queue_download(sheet.url, String::new(), Some(sheet.dir), name, cx);
+        }
     }
 
     /// The list's focus handle, for the window to hand it the keys at startup.
@@ -1233,6 +1243,11 @@ impl Shell {
             cx.notify();
             return;
         }
+        if key == "escape" && self.checksum_dialog.is_some() {
+            self.checksum_dialog = None;
+            cx.notify();
+            return;
+        }
 
         // While the Add sheet is open it owns the keys.
         if self.add.is_some() {
@@ -1285,6 +1300,10 @@ impl Render for Shell {
         let menu = self
             .menu
             .map(|menu| self.row_menu(&t, menu, viewport, cx));
+        let checksum_dialog = self
+            .checksum_dialog
+            .as_ref()
+            .map(|dialog| self.checksum_dialog_view(&t, dialog, cx));
         v_flex()
             .relative()
             .size_full()
@@ -1315,6 +1334,7 @@ impl Render for Shell {
                     .child(self.content(&t, cx)),
             )
             .when_some(menu, |this, menu| this.child(menu))
+            .when_some(checksum_dialog, |this, dialog| this.child(dialog))
             .when_some(sheet, |this, sheet| this.child(sheet))
             .when(self.command_open, |this| this.child(self.command_palette(&t, cx)))
     }
@@ -1391,6 +1411,7 @@ enum MenuAction {
     Reveal,
     CopyLink,
     Redownload,
+    VerifyChecksum,
     Trash,
     Remove,
 }
@@ -1893,7 +1914,7 @@ impl Shell {
     }
 
     /// Receive the video engine's answers on the UI thread.
-    fn take_video_events(&mut self, cx: &mut Context<Self>) {
+    fn take_video_events(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(hub) = &self.video else {
             return;
         };
@@ -1907,6 +1928,19 @@ impl Shell {
                     if lookup.qualities.is_empty() {
                         self.video_state = "该页面没有可下载的画质".into();
                     } else {
+                        // The best match comes first. Name the file after the
+                        // page title with that format's extension, and select
+                        // it so the single Download button knows what to get.
+                        let best = lookup.qualities.first();
+                        let suggested = best
+                            .map(|q| format!("{}.{}", safe_stem(&lookup.title), q.ext))
+                            .unwrap_or_else(|| safe_stem(&lookup.title));
+                        if let Some(sheet) = &mut self.add {
+                            sheet.quality_index = Some(0);
+                            sheet.filename = suggested.clone();
+                            let input = sheet.filename_input.clone();
+                            input.update(cx, |state, cx| state.set_value(suggested, window, cx));
+                        }
                         self.video_state.clear();
                         self.video_lookup = Some(lookup);
                     }
@@ -2504,7 +2538,7 @@ impl Shell {
     }
 
     /// Runs a row menu's action on `row`.
-    fn menu_do(&mut self, action: MenuAction, row: usize, cx: &mut Context<Self>) {
+    fn menu_do(&mut self, action: MenuAction, row: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.menu = None;
         let Some(task) = self.tasks.get(row).cloned() else {
             cx.notify();
@@ -2520,6 +2554,20 @@ impl Shell {
             }
             MenuAction::Redownload => {
                 self.start_download(task.source.clone(), task.checksum.clone(), cx)
+            }
+            MenuAction::VerifyChecksum => {
+                let input = cx.new(|cx| {
+                    InputState::new(window, cx).placeholder("sha256:…（或直接粘贴十六进制）")
+                });
+                if !task.checksum.is_empty() {
+                    let known = task.checksum.clone();
+                    input.update(cx, |state, cx| state.set_value(known, window, cx));
+                }
+                self.checksum_dialog = Some(ChecksumDialog {
+                    row,
+                    input,
+                    result: String::new(),
+                });
             }
             MenuAction::Trash => {
                 let path = task.path();
@@ -3084,18 +3132,8 @@ impl Shell {
                     continue;
                 }
                 let label = quality.text();
-                let (id, selector, ext) = (
-                    lookup.url.clone(),
-                    quality.selector.clone(),
-                    quality.ext.clone(),
-                );
-                let dir = sheet.dir.clone();
-                let stem = if sheet.filename.trim().is_empty() {
-                    safe_stem(&lookup.title)
-                } else {
-                    safe_stem(&sheet.filename)
-                };
-                let name = format!("{stem}.{ext}");
+                let ext = quality.ext.clone();
+                let selected = sheet.quality_index.unwrap_or(0) == index;
                 list = list.child(
                     div()
                         .px_2()
@@ -3105,11 +3143,30 @@ impl Shell {
                         .justify_between()
                         .rounded(layout::RADIUS_SM)
                         .border_1()
-                        .border_color(t.border)
-                        .hover(|s| s.bg(t.accent_soft))
+                        .when(selected, |this| {
+                            this.border_color(t.accent).bg(t.accent_soft)
+                        })
+                        .when(!selected, |this| {
+                            this.border_color(t.border).hover(|s| s.bg(t.surface_sunken))
+                        })
                         .id(("video-quality", index as u32))
-                        .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                            this.start_video(id.clone(), selector.clone(), dir.clone(), name.clone(), cx);
+                        .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                            // Choosing a quality only selects it; the single
+                            // Download button starts the download. Keep the
+                            // file name's extension in step with the choice.
+                            let Some(sheet) = &mut this.add else { return };
+                            sheet.quality_index = Some(index);
+                            let stem = if sheet.filename.trim().is_empty() {
+                                "download".to_string()
+                            } else {
+                                safe_stem(&sheet.filename)
+                            };
+                            sheet.filename = format!("{stem}.{ext}");
+                            let input = sheet.filename_input.clone();
+                            input.update(cx, |state, cx| {
+                                state.set_value(sheet.filename.clone(), window, cx)
+                            });
+                            cx.notify();
                         }))
                         .child(div().text_xs().child(label))
                         .child(
@@ -3256,13 +3313,6 @@ impl Shell {
                         this.child(div().text_xs().text_color(t.danger).child(error))
                     })
                     .child(
-                        div()
-                            .text_xs()
-                            .text_color(t.text_tertiary)
-                            .child("校验和（可选，下载完成后核对文件）"),
-                    )
-                    .child(Input::new(&sheet.checksum_input).w_full())
-                    .child(
                         h_flex()
                             .justify_end()
                             .gap_2()
@@ -3283,31 +3333,29 @@ impl Shell {
                                     }))
                                     .child("取消"),
                             )
-                            .when(self.video_lookup.is_none(), |this| {
-                                this.child(
-                                    div()
-                                        .px_4()
-                                        .h(px(30.))
-                                        .flex()
-                                        .items_center()
-                                        .rounded(layout::RADIUS_MD)
-                                        .when(has_link, |this| {
-                                            this.bg(t.accent).text_color(t.accent_fg)
-                                        })
-                                        .when(!has_link, |this| {
-                                            this.bg(t.neutral_soft).text_color(t.text_tertiary)
-                                        })
-                                        .id("add-start")
-                                        .when(has_link, |this| {
-                                            this.on_click(cx.listener(
-                                                |this, _: &ClickEvent, _window, cx| {
-                                                    this.confirm_add(cx);
-                                                },
-                                            ))
-                                        })
-                                        .child("开始下载"),
-                                )
-                            }),
+                            .child(
+                                div()
+                                    .px_4()
+                                    .h(px(30.))
+                                    .flex()
+                                    .items_center()
+                                    .rounded(layout::RADIUS_MD)
+                                    .when(has_link, |this| {
+                                        this.bg(t.accent).text_color(t.accent_fg)
+                                    })
+                                    .when(!has_link, |this| {
+                                        this.bg(t.neutral_soft).text_color(t.text_tertiary)
+                                    })
+                                    .id("add-start")
+                                    .when(has_link, |this| {
+                                        this.on_click(cx.listener(
+                                            |this, _: &ClickEvent, _window, cx| {
+                                                this.confirm_add(cx);
+                                            },
+                                        ))
+                                    })
+                                    .child("开始下载"),
+                            ),
                     ),
             )
             .into_any_element()
@@ -3329,7 +3377,7 @@ impl Shell {
 
         // Kept inside the window: a menu that opens off the edge is useless.
         let width = px(184.);
-        let height = px(228.);
+        let height = px(256.);
         let x = menu.at.x.min(viewport.width - width - px(8.)).max(px(8.));
         let y = menu.at.y.min(viewport.height - height - px(8.)).max(px(8.));
 
@@ -3363,6 +3411,7 @@ impl Shell {
                     .child(menu_divider(t))
                     .child(self.menu_item(t, MenuAction::CopyLink, "复制链接", has_link, menu.row, cx))
                     .child(self.menu_item(t, MenuAction::Redownload, "重新下载", has_link, menu.row, cx))
+                    .child(self.menu_item(t, MenuAction::VerifyChecksum, "验证校验和…", true, menu.row, cx))
                     .child(menu_divider(t))
                     .child(self.menu_item(
                         t,
@@ -3373,6 +3422,138 @@ impl Shell {
                         cx,
                     ))
                     .child(self.menu_item(t, MenuAction::Remove, "从列表移除", true, menu.row, cx)),
+            )
+            .into_any_element()
+    }
+
+    /// The checksum dialog: paste a published hash, check the saved file, or
+    /// keep it on the task so the engine checks when the download ends.
+    fn checksum_dialog_view(&self, t: &Tokens, dialog: &ChecksumDialog, cx: &mut Context<Self>) -> AnyElement {
+        let row = dialog.row;
+        let result = dialog.result.clone();
+        let result_color = if result.starts_with("✓") {
+            t.accent
+        } else if result.is_empty() {
+            t.text_tertiary
+        } else {
+            t.danger
+        };
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .bg(rgba(0x00000059))
+                    .id("checksum-scrim")
+                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                        this.checksum_dialog = None;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                v_flex()
+                    .w(px(400.))
+                    .p_5()
+                    .gap_3()
+                    .rounded(layout::RADIUS_XL)
+                    .bg(t.surface)
+                    .border_1()
+                    .border_color(t.border_strong)
+                    .child(
+                        div()
+                            .text_size(px(16.))
+                            .font_semibold()
+                            .child("验证校验和"),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child("粘贴官方公布的文件哈希；已完成的文件会立即校验，未完成的在下载结束时校验。"),
+                    )
+                    .child(Input::new(&dialog.input).w_full())
+                    .when(!result.is_empty(), |this| {
+                        this.child(
+                            div()
+                                .text_xs()
+                                .text_color(result_color)
+                                .child(result.clone()),
+                        )
+                    })
+                    .child(
+                        h_flex()
+                            .justify_end()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .px_3()
+                                    .h(px(30.))
+                                    .flex()
+                                    .items_center()
+                                    .rounded(layout::RADIUS_MD)
+                                    .border_1()
+                                    .border_color(t.border)
+                                    .text_color(t.text_secondary)
+                                    .id("checksum-cancel")
+                                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                                        this.checksum_dialog = None;
+                                        cx.notify();
+                                    }))
+                                    .child("取消"),
+                            )
+                            .child(
+                                div()
+                                    .px_4()
+                                    .h(px(30.))
+                                    .flex()
+                                    .items_center()
+                                    .rounded(layout::RADIUS_MD)
+                                    .bg(t.accent)
+                                    .text_color(t.accent_fg)
+                                    .id("checksum-verify")
+                                    .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                                        let Some(dlg) = &this.checksum_dialog else { return };
+                                        let text = dlg.input.read(cx).value().to_string();
+                                        let Some(task) = this.tasks.get(row).cloned() else { return };
+                                        let path = task.path();
+                                        let verdict = if path.is_file() {
+                                            mdm_core::checksum::verify_file(&path, &text)
+                                        } else {
+                                            mdm_core::checksum::Verdict::Unreadable("文件尚未下载完成".into())
+                                        };
+                                        let message = match verdict {
+                                            mdm_core::checksum::Verdict::Match => {
+                                                "✓ 校验通过，文件与哈希一致".to_string()
+                                            }
+                                            mdm_core::checksum::Verdict::Mismatch(got) => {
+                                                format!("✗ 校验失败，文件实际为 {got}")
+                                            }
+                                            mdm_core::checksum::Verdict::BadHash => {
+                                                "无法识别这个哈希，请检查格式".to_string()
+                                            }
+                                            mdm_core::checksum::Verdict::Unreadable(why) => why,
+                                        };
+                                        // Keep a valid hash on the task so the engine
+                                        // checks it when a running download ends.
+                                        if mdm_core::checksum::hash_valid(&text) {
+                                            if let Some(slot) = this.tasks.iter_mut().find(|t| t.id == task.id) {
+                                                slot.checksum = text;
+                                            }
+                                            this.persist();
+                                        }
+                                        if let Some(dlg) = &mut this.checksum_dialog {
+                                            dlg.result = message;
+                                        }
+                                        cx.notify();
+                                    }))
+                                    .child("验证"),
+                            ),
+                    ),
             )
             .into_any_element()
     }
@@ -3400,8 +3581,8 @@ impl Shell {
             .when(!enabled, |this| this.text_color(t.text_tertiary))
             .when(enabled, |this| {
                 this.hover(|s| s.bg(t.accent_soft))
-                    .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                        this.menu_do(action, row, cx);
+                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                        this.menu_do(action, row, window, cx);
                     }))
             })
             .child(label)

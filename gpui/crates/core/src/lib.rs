@@ -8,6 +8,7 @@
 //! list shows, and grows as the panels that read its other fields arrive.
 
 pub mod browser_ipc;
+pub mod checksum;
 pub mod crash;
 pub mod extension_seen;
 pub mod extract;

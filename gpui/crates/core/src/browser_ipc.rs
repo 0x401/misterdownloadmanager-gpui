@@ -153,6 +153,10 @@ struct Envelope {
     hide_site: Option<String>,
     #[serde(default)]
     panel: Option<serde_json::Value>,
+    #[serde(default, alias = "excludeSite")]
+    exclude_site: Option<String>,
+    #[serde(default, alias = "includeSite")]
+    include_site: Option<String>,
     // Acknowledged but not implemented: an automation query, a pair request,
     // or any of the other commands beyond IDM. Recognising them lets us answer
     // honestly instead of mistaking them for a download.
@@ -179,6 +183,8 @@ impl Envelope {
             || self.show_site.is_some()
             || self.hide_site.is_some()
             || self.panel.is_some()
+            || self.exclude_site.is_some()
+            || self.include_site.is_some()
             || self.query.is_some()
             || self.api.is_some()
             || self.action.is_some()
@@ -233,6 +239,10 @@ fn classify(env: Envelope, reply: SyncSender<String>) -> Option<Request> {
         Some(("hide-site", None))
     } else if env.panel.is_some() {
         Some(("panel", None))
+    } else if let Some(host) = env.exclude_site {
+        Some(("exclude-site", Some(host)))
+    } else if let Some(host) = env.include_site {
+        Some(("include-site", Some(host)))
     } else {
         None
     };

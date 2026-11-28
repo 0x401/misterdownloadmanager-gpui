@@ -2285,6 +2285,20 @@ impl Shell {
                     }
                 }
             }
+            "exclude-site" => {
+                if let Some(host) = value
+                    && self.settings.exclude_site(host)
+                {
+                    self.persist_settings();
+                }
+            }
+            "include-site" => {
+                if let Some(host) = value
+                    && self.settings.include_site(host)
+                {
+                    self.persist_settings();
+                }
+            }
             // No per-site button rules yet: let the extension keep its defaults.
             "show-site" | "hide-site" | "panel" => {}
             _ => {}

@@ -133,6 +133,9 @@ pub struct Settings {
     /// Per-site overrides for connections and User-Agent.
     #[serde(default)]
     pub site_rules: Vec<crate::siterules::SiteRule>,
+    /// Sites whose downloads the browser keeps (space-separated patterns).
+    #[serde(default = "default_excluded_sites")]
+    pub excluded_sites: String,
     /// How downloads reach the network.
     pub proxy: ProxySettings,
     /// Which page opens at startup.
@@ -142,6 +145,42 @@ pub struct Settings {
     /// The window's last place and size: `(x, y, width, height)` in logical
     /// pixels. None until the window has been moved or resized once.
     pub window: Option<(f32, f32, f32, f32)>,
+}
+
+/// Sites the browser keeps by default (system updates and such).
+pub fn default_excluded_sites() -> String {
+    "*.update.microsoft.com download.windowsupdate.com *.download.windowsupdate.com siteseal.thawte.com ecom.cimetz.com *.voice2page.com".into()
+}
+
+impl Settings {
+    /// Stop handing this host's downloads to us, as the extension's toolbar
+    /// button asks. Returns true when the list changed.
+    pub fn exclude_site(&mut self, host: &str) -> bool {
+        let host = host.trim().to_ascii_lowercase();
+        if host.is_empty()
+            || !host.chars().all(|c| c.is_alphanumeric() || matches!(c, '.' | '-' | '_' | ':' | '[' | ']'))
+            || self.excluded_sites.split_whitespace().any(|p| p.eq_ignore_ascii_case(&host))
+        {
+            return false;
+        }
+        if !self.excluded_sites.is_empty() {
+            self.excluded_sites.push(' ');
+        }
+        self.excluded_sites.push_str(&host);
+        true
+    }
+
+    /// Undo the toolbar button: take this host off the list. Patterns that
+    /// cover more than one host are left alone.
+    pub fn include_site(&mut self, host: &str) -> bool {
+        let before = self.excluded_sites.clone();
+        self.excluded_sites = before
+            .split_whitespace()
+            .filter(|p| !p.eq_ignore_ascii_case(host.trim()))
+            .collect::<Vec<_>>()
+            .join(" ");
+        before != self.excluded_sites
+    }
 }
 
 impl Default for Settings {
@@ -157,6 +196,7 @@ impl Default for Settings {
             schedule: Schedule::default(),
             rules: Vec::new(),
             site_rules: Vec::new(),
+            excluded_sites: default_excluded_sites(),
             proxy: ProxySettings::default(),
             startup_view: StartupView::All,
             restore_window: true,
@@ -252,6 +292,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn excluding_and_including_a_site() {
+        let mut settings = Settings::default();
+        assert!(!settings.excluded_sites.contains("example.org"));
+        assert!(settings.exclude_site("Example.Org"));
+        assert!(settings.excluded_sites.split_whitespace().any(|p| p == "example.org"));
+        // Adding the same host twice is a no-op.
+        assert!(!settings.exclude_site("example.org"));
+        assert!(settings.include_site("example.org"));
+        assert!(!settings.excluded_sites.split_whitespace().any(|p| p == "example.org"));
+    }
+
+    #[test]
     fn settings_survive_a_round_trip() {
         let dir = std::env::temp_dir().join(format!("mdm-settings-{}", std::process::id()));
         let file = dir.join("settings.json");
@@ -268,6 +320,7 @@ mod tests {
             schedule: Schedule::default(),
             rules: Vec::new(),
             site_rules: Vec::new(),
+            excluded_sites: default_excluded_sites(),
             proxy: ProxySettings::default(),
             startup_view: StartupView::Unfinished,
             restore_window: false,

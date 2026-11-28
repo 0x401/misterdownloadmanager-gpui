@@ -53,6 +53,10 @@ struct Message {
     #[serde(alias = "hideSite")]
     hide_site: Option<String>,
     panel: Option<serde_json::Value>,
+    #[serde(alias = "excludeSite")]
+    exclude_site: Option<String>,
+    #[serde(alias = "includeSite")]
+    include_site: Option<String>,
     /// The extension's version, stamped on every message.
     #[serde(default)]
     v: Option<String>,
@@ -101,6 +105,8 @@ impl Message {
             || self.show_site.is_some()
             || self.hide_site.is_some()
             || self.panel.is_some()
+            || self.exclude_site.is_some()
+            || self.include_site.is_some()
     }
 
     /// Forward a question in the field names the app's IPC expects. The
@@ -142,6 +148,12 @@ impl Message {
         }
         if let Some(v) = &self.panel {
             body.insert("panel".into(), v.clone());
+        }
+        if let Some(v) = &self.exclude_site {
+            body.insert("exclude_site".into(), serde_json::json!(v));
+        }
+        if let Some(v) = &self.include_site {
+            body.insert("include_site".into(), serde_json::json!(v));
         }
         if body.is_empty() {
             return None;
@@ -255,6 +267,11 @@ pub fn serve() -> usize {
             // `rules` / `hello`: the extension treats a reply without a
             // `types` string as "the app isn't installed" and opens its help
             // page. Say what we capture and which extras we really support.
+            // Read the settings file so the popup sees the same excluded
+            // sites the app uses, including ones set from this very button.
+            let excluded = mdm_core::settings::load()
+                .map(|s| s.excluded_sites)
+                .unwrap_or_else(|_| mdm_core::settings::default_excluded_sites());
             reply(serde_json::json!({
                 "ok": true,
                 "version": env!("CARGO_PKG_VERSION"),
@@ -263,6 +280,7 @@ pub fn serve() -> usize {
                 "opened": true,
                 "torrents": false,
                 "videoLookup": true,
+                "excludedSites": excluded,
             }));
             continue;
         }

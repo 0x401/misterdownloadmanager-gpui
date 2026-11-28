@@ -69,7 +69,12 @@ fn main() {
         return;
     };
 
-    gpui_kit::application().run(|cx| {
+    // The icons are files the kit bundles: without an asset source every
+    // `Icon` and `svg()` draws nothing, and an icon-only button reads as an
+    // empty square.
+    gpui_kit::application()
+        .with_assets(gpui_kit::assets::AllAssets)
+        .run(|cx| {
         gpui_kit::init(cx);
         // The kit's own components paint from its theme; the interface's tokens
         // point it at this design in one place (theme::apply).

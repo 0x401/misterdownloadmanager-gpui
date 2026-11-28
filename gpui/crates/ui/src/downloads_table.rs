@@ -14,7 +14,7 @@ use std::rc::Rc;
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::component::table::{Column, ColumnSort, DataTable, TableDelegate, TableState};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Sizable as _, h_flex};
+use gpui_kit::component::{Icon, Sizable as _, h_flex};
 use gpui_kit::assets::IconName;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -34,6 +34,7 @@ const COL_SPEED: usize = 4;
 const COL_LEFT: usize = 5;
 const COL_CATEGORY: usize = 6;
 const COL_ADDED: usize = 7;
+const COL_ACTIONS: usize = 8;
 
 /// One row as the cells draw it: what a [`Task`] says, copied out when the
 /// shell renders. The table reads these while it paints, which must not borrow
@@ -184,16 +185,18 @@ impl TableDelegate for DownloadsTable {
         // Fixed widths, chosen once: the list is read as a table, and a column
         // that can be dragged narrower only ever hides what it holds. The
         // total fits the window beside the sidebar.
+        // The total fits the list's width at the window's default size, so the
+        // table never opens with a horizontal scrollbar.
         let width = match col_ix {
-            COL_NAME => 280.,
+            COL_NAME => 236.,
             COL_STATUS => 92.,
-            COL_PROGRESS => 112.,
+            COL_PROGRESS => 108.,
             COL_SIZE => 88.,
             COL_SPEED => 84.,
-            COL_LEFT => 92.,
+            COL_LEFT => 88.,
             COL_CATEGORY => 80.,
-            COL_ADDED => 96.,
-            _ => 64.,
+            COL_ADDED => 92.,
+            _ => 72.,
         };
         let column = Column::new(col_key(col_ix), column_name(col_ix))
             .width(px(width))
@@ -318,6 +321,9 @@ impl TableDelegate for DownloadsTable {
             _ => actions_cell(&row, self.shell.clone(), cx),
         };
         let (pad_y, _) = density.padding();
+        // The actions lane holds two icon buttons, so it spends its width on
+        // them instead of on the inset a text cell needs.
+        let pad_x = if self.logical(col_ix) == COL_ACTIONS { 4. } else { 10. };
         // The column's edge, drawn by the cell: the table rules the rows and
         // the header, and with columns at a fixed width the vertical rules are
         // what make it read as a table.
@@ -326,7 +332,7 @@ impl TableDelegate for DownloadsTable {
             .w_full()
             .flex()
             .items_center()
-            .px(px(10.))
+            .px(px(pad_x))
             .py(px((pad_y - 4.0).max(0.0)))
             .when(col_ix > 0, |this| this.border_l_1().border_color(t.border))
             .when(row.selected, |this| this.text_color(t.text_primary))
@@ -502,14 +508,17 @@ fn name_cell(t: &Tokens, row: &Row) -> AnyElement {
         _ => t.text_tertiary,
     };
     let mut line = h_flex().items_center().gap_2().min_w_0().child(
+        // A fixed slot: the icon says what the file is, and a row whose kind
+        // has no icon keeps the same leading edge as its neighbours.
         div()
             .w(px(20.))
             .h(px(20.))
             .flex_shrink_0()
-            .rounded(layout::RADIUS_SM)
-            .bg(t.surface_sunken)
-            .border_1()
-            .border_color(t.border),
+            .flex()
+            .items_center()
+            .justify_center()
+            .text_color(t.text_tertiary)
+            .child(Icon::new(kind_icon(row.category))),
     );
     line = line.child(
         div()
@@ -531,6 +540,18 @@ fn name_cell(t: &Tokens, row: &Row) -> AnyElement {
         );
     }
     line.into_any_element()
+}
+
+/// The icon a category's row leads with.
+fn kind_icon(category: Category) -> IconName {
+    match category {
+        Category::Video => IconName::Film,
+        Category::Music => IconName::Music,
+        Category::Documents => IconName::FileText,
+        Category::Programs => IconName::FileCog,
+        Category::Compressed => IconName::FileArchive,
+        Category::Other => IconName::File,
+    }
 }
 
 fn status_cell(t: &Tokens, row: &Row) -> AnyElement {

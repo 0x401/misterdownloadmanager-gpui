@@ -28,6 +28,10 @@ struct Message {
     final_url: Option<String>,
     /// A form POST body, when the browser captured one.
     post: Option<String>,
+    /// The proxy/PAC the browser used for this address.
+    proxy: Option<String>,
+    #[serde(alias = "proxyPac")]
+    proxy_pac: Option<String>,
     /// Sent by the browser's download interception, for diagnostics.
     mime: Option<String>,
     size: Option<u64>,
@@ -215,6 +219,8 @@ fn download_line(message: &Message) -> String {
         ("cookies", message.cookies.as_ref()),
         ("final_url", message.final_url.as_ref()),
         ("post", message.post.as_ref()),
+        ("proxy", message.proxy.as_ref()),
+        ("proxy_pac", message.proxy_pac.as_ref()),
     ] {
         if let Some(value) = value {
             body.insert(key.into(), serde_json::json!(value));

@@ -1052,7 +1052,7 @@ impl Shell {
             } else {
                 Some(sheet.filename.trim().to_string())
             };
-            self.queue_download(sheet.url, String::new(), Some(sheet.dir), name, None, None, None, cx);
+            self.queue_download(sheet.url, String::new(), Some(sheet.dir), name, None, None, None, None, None, cx);
         }
     }
 
@@ -1910,7 +1910,7 @@ impl Shell {
     /// Adds a download to the list. It runs when a slot is free: the list may
     /// hold more downloads than the settings let run at once.
     fn start_download(&mut self, url: String, checksum: String, cx: &mut Context<Self>) {
-        self.queue_download(url, checksum, None, None, None, None, None, cx);
+        self.queue_download(url, checksum, None, None, None, None, None, None, None, cx);
     }
 
     /// Queue a link, with an optional folder and name from the browser.
@@ -1923,6 +1923,8 @@ impl Shell {
         cookies: Option<String>,
         final_url: Option<String>,
         post: Option<String>,
+        proxy: Option<String>,
+        proxy_pac: Option<String>,
         cx: &mut Context<Self>,
     ) {
         self.next_id += 1;
@@ -1937,6 +1939,8 @@ impl Shell {
         row.cookies = cookies;
         row.final_url = final_url;
         row.post = post;
+        row.proxy = proxy;
+        row.proxy_pac = proxy_pac;
         row.source = url;
         row.host = host_of(&row.source);
         row.status = Status::Queued;
@@ -2139,6 +2143,8 @@ impl Shell {
                         capture.cookies,
                         capture.final_url,
                         capture.post,
+                        capture.proxy,
+                        capture.proxy_pac,
                         cx,
                     );
                 }
@@ -2304,7 +2310,7 @@ impl Shell {
         let mut sent = 0;
         for url in ready {
             if url.starts_with("http://") || url.starts_with("https://") {
-                self.queue_download(url, String::new(), None, None, None, None, None, cx);
+                self.queue_download(url, String::new(), None, None, None, None, None, None, None, cx);
                 sent += 1;
             }
         }
@@ -2458,7 +2464,7 @@ impl Shell {
             if active >= limit {
                 break;
             }
-            let (id, url, dir, limit, checksum, applied, cookies, post) = {
+            let (id, url, dir, limit, checksum, applied, cookies, post, browser_proxy) = {
                 let task = &self.tasks[ix];
                 (
                     task.id,
@@ -2472,6 +2478,21 @@ impl Shell {
                     ),
                     task.cookies.clone(),
                     task.post.clone(),
+                    match (&task.proxy, &task.proxy_pac) {
+                        (Some(url), _) if !url.is_empty() => Some(mdm_core::settings::ProxySettings {
+                            mode: ProxyMode::Manual,
+                            url: url.clone(),
+                            http: true,
+                            https: true,
+                            ..Default::default()
+                        }),
+                        (_, Some(pac)) if !pac.is_empty() => Some(mdm_core::settings::ProxySettings {
+                            mode: ProxyMode::Pac,
+                            script: pac.clone(),
+                            ..Default::default()
+                        }),
+                        _ => None,
+                    },
                 )
             };
             match self.runner.start(
@@ -2479,7 +2500,7 @@ impl Shell {
                 &url,
                 dir,
                 connections,
-                &self.settings.proxy,
+                browser_proxy.as_ref().unwrap_or(&self.settings.proxy),
                 &checksum,
                 &applied,
                 cookies.as_deref(),

@@ -144,6 +144,11 @@ pub struct Task {
     /// A form POST body, when the browser captured one.
     #[serde(default)]
     pub post: Option<String>,
+    /// The proxy the browser used for this address.
+    #[serde(default)]
+    pub proxy: Option<String>,
+    #[serde(default)]
+    pub proxy_pac: Option<String>,
     /// Where an archive was unpacked, or why it could not be.
     #[serde(default)]
     pub extract: Option<String>,
@@ -186,6 +191,8 @@ impl Task {
             cookies: None,
             final_url: None,
             post: None,
+            proxy: None,
+            proxy_pac: None,
             extract: None,
             priority: 0,
             connections: 0,

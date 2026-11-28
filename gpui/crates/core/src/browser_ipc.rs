@@ -49,6 +49,9 @@ pub struct Capture {
     pub final_url: Option<String>,
     /// A form POST's body, when the browser captured one.
     pub post: Option<String>,
+    /// The proxy the browser used for this address, if any.
+    pub proxy: Option<String>,
+    pub proxy_pac: Option<String>,
 }
 
 /// What we write for the helper to find us.
@@ -177,6 +180,10 @@ struct Envelope {
     #[serde(default)]
     post: Option<String>,
     #[serde(default)]
+    proxy: Option<String>,
+    #[serde(default, alias = "proxyPac")]
+    proxy_pac: Option<String>,
+    #[serde(default)]
     recent: Option<RecentAsk>,
     #[serde(default)]
     recent_act: Option<RecentAct>,
@@ -255,6 +262,8 @@ impl Envelope {
             cookies: self.cookies.clone(),
             final_url: self.final_url.clone(),
             post: self.post.clone(),
+            proxy: self.proxy.clone(),
+            proxy_pac: self.proxy_pac.clone(),
         })
     }
 }
@@ -612,6 +621,8 @@ mod tests {
                 cookies: None,
                 final_url: None,
                 post: None,
+                proxy: None,
+                proxy_pac: None,
             })
         );
     }

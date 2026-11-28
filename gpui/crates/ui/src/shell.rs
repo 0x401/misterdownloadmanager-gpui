@@ -454,6 +454,8 @@ pub struct Shell {
     video_install: bool,
     /// The browser extension's quality-menu look-up, while one is in flight.
     browser_lookup: Option<BrowserLookup>,
+    /// Part lists from the extension's "download all links", keyed by batch.
+    link_batches: std::collections::HashMap<String, (usize, usize, Vec<String>)>,
     /// Helpers page: status line and which tool is installing.
     helper_status: String,
     helper_busy: Option<mdm_core::helpers::HelperKind>,
@@ -620,6 +622,7 @@ impl Shell {
             video_state: String::new(),
             video_install: false,
             browser_lookup: None,
+            link_batches: std::collections::HashMap::new(),
             helper_status: String::new(),
             helper_busy: None,
             helper_ytdlp_path,
@@ -2171,6 +2174,10 @@ impl Shell {
                     self.ui_control(&kind, value.as_deref(), cx);
                     let _ = reply.send(json_line(&serde_json::json!({ "ok": true })));
                 }
+                mdm_core::browser_ipc::Request::Links { urls, part, reply, .. } => {
+                    let answer = self.take_link_batch(urls, part, cx);
+                    let _ = reply.send(json_line(&answer));
+                }
             }
         }
     }
@@ -2263,6 +2270,45 @@ impl Shell {
             state: STARTED.into(),
             ..Default::default()
         }
+    }
+
+    /// Collect the parts of links the extension sent and queue them once the
+    /// whole list is in. A single message has no part and goes straight in.
+    fn take_link_batch(
+        &mut self,
+        urls: Vec<String>,
+        part: Option<mdm_core::browser_ipc::LinksPart>,
+        cx: &mut Context<Self>,
+    ) -> serde_json::Value {
+        let ready: Vec<String> = match part {
+            None => urls,
+            Some(part) if !part.valid() => {
+                return serde_json::json!({ "ok": false, "why": "bad-part" });
+            }
+            Some(part) => {
+                let entry = self
+                    .link_batches
+                    .entry(part.batch.clone())
+                    .or_insert((part.count, 0, Vec::new()));
+                entry.1 += 1;
+                entry.2.extend(urls);
+                if entry.1 >= entry.0 {
+                    let (_, _, links) = self.link_batches.remove(&part.batch).unwrap();
+                    links
+                } else {
+                    // Every part must be acknowledged before the next is sent.
+                    return serde_json::json!({ "ok": true, "sent": 0 });
+                }
+            }
+        };
+        let mut sent = 0;
+        for url in ready {
+            if url.starts_with("http://") || url.starts_with("https://") {
+                self.queue_download(url, String::new(), None, None, None, None, None, cx);
+                sent += 1;
+            }
+        }
+        serde_json::json!({ "ok": true, "sent": sent })
     }
 
     /// Buttons in the extension that ask the app to show itself or a row.

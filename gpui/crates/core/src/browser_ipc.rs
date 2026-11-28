@@ -76,6 +76,26 @@ pub struct RecentAct {
     pub id: u64,
 }
 
+/// One part of a long list of links from a page.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct LinksPart {
+    pub batch: String,
+    pub index: usize,
+    pub count: usize,
+}
+
+impl LinksPart {
+    /// A part we can place: a batch name and a position below its count.
+    pub fn valid(&self) -> bool {
+        !self.batch.is_empty()
+            && self.batch.len() <= 64
+            && self.batch.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+            && self.count > 0
+            && self.index < self.count
+    }
+}
+
 /// A page the browser's quality menu wants looked up.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
@@ -109,6 +129,14 @@ pub enum Request {
     /// A button in the extension: open/show a window, reveal a download, or
     /// ask about the video button's panel rules.
     UiControl { kind: String, value: Option<String>, reply: SyncSender<String> },
+    /// Links from a page, possibly one part of a longer list.
+    Links {
+        urls: Vec<String>,
+        referer: Option<String>,
+        cookies: Option<String>,
+        part: Option<LinksPart>,
+        reply: SyncSender<String>,
+    },
 }
 
 /// One line from the helper: the token plus a flattened command.
@@ -157,6 +185,10 @@ struct Envelope {
     exclude_site: Option<String>,
     #[serde(default, alias = "includeSite")]
     include_site: Option<String>,
+    #[serde(default)]
+    links: Vec<String>,
+    #[serde(default, alias = "linksPart")]
+    links_part: Option<LinksPart>,
     // Acknowledged but not implemented: an automation query, a pair request,
     // or any of the other commands beyond IDM. Recognising them lets us answer
     // honestly instead of mistaking them for a download.
@@ -185,6 +217,7 @@ impl Envelope {
             || self.panel.is_some()
             || self.exclude_site.is_some()
             || self.include_site.is_some()
+            || !self.links.is_empty()
             || self.query.is_some()
             || self.api.is_some()
             || self.action.is_some()
@@ -226,6 +259,15 @@ fn classify(env: Envelope, reply: SyncSender<String>) -> Option<Request> {
     }
     if let Some(pick) = env.video_pick {
         return Some(Request::VideoPick { pick, reply });
+    }
+    if !env.links.is_empty() {
+        return Some(Request::Links {
+            urls: env.links,
+            referer: env.referer,
+            cookies: env.cookies,
+            part: env.links_part,
+            reply,
+        });
     }
     let control = if env.open.unwrap_or(false) {
         Some(("open", None))
@@ -506,6 +548,20 @@ fn handle(conn: TcpStream, token: &str, tx: &Sender<Request>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_link_part_is_placed_only_with_a_sane_batch() {
+        let good: LinksPart = serde_json::from_str(
+            r#"{"batch":"abc-123","index":1,"count":3}"#,
+        )
+        .unwrap();
+        assert!(good.valid());
+        let bad: LinksPart = serde_json::from_str(
+            r#"{"batch":"","index":0,"count":1}"#,
+        )
+        .unwrap();
+        assert!(!bad.valid());
+    }
 
     #[test]
     fn a_download_reply_needs_only_ok() {

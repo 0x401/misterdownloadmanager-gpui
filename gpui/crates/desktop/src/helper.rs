@@ -57,6 +57,9 @@ struct Message {
     exclude_site: Option<String>,
     #[serde(alias = "includeSite")]
     include_site: Option<String>,
+    links: Vec<String>,
+    #[serde(alias = "linksPart")]
+    links_part: Option<serde_json::Value>,
     /// The extension's version, stamped on every message.
     #[serde(default)]
     v: Option<String>,
@@ -107,6 +110,7 @@ impl Message {
             || self.panel.is_some()
             || self.exclude_site.is_some()
             || self.include_site.is_some()
+            || !self.links.is_empty()
     }
 
     /// Forward a question in the field names the app's IPC expects. The
@@ -154,6 +158,12 @@ impl Message {
         }
         if let Some(v) = &self.include_site {
             body.insert("include_site".into(), serde_json::json!(v));
+        }
+        if !self.links.is_empty() {
+            body.insert("links".into(), serde_json::json!(self.links));
+        }
+        if let Some(v) = &self.links_part {
+            body.insert("links_part".into(), v.clone());
         }
         if body.is_empty() {
             return None;

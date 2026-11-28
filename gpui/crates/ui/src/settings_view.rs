@@ -37,9 +37,12 @@ where
     SettingItem::render(move |_options, _window, app| {
         app.update_entity(&getter, |shell, cx| {
             let t = shell.tokens();
-            render(shell, &t, cx)
+            // Keep the original card (title + hint + border) around the control.
+            // Without it the fields would float loose on the page.
+            setting_group(&t, title, hint, render(shell, &t, cx)).into_any_element()
         })
     })
+    .layout(gpui_kit::Axis::Vertical)
     .keywords(
         std::iter::once(title)
             .chain(std::iter::once(hint))

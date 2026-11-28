@@ -162,6 +162,91 @@ impl Density {
     }
 }
 
+/// One editable row of the site-rule table. The fields are kept in step with
+/// the saved rule by subscriptions, so editing a cell changes the rule at once.
+struct SiteRuleInputs {
+    site: Entity<InputState>,
+    connections: Entity<InputState>,
+    agent: Entity<InputState>,
+    headers: Entity<InputState>,
+    _subs: Vec<Subscription>,
+}
+
+impl SiteRuleInputs {
+    /// Build one row from a saved rule. Each field writes back into the rule
+    /// at `at` as it changes, so there is no separate save step.
+    fn new(
+        rule: &mdm_core::siterules::SiteRule,
+        at: usize,
+        window: &mut Window,
+        cx: &mut Context<Shell>,
+    ) -> Self {
+        let site = cx.new(|cx| InputState::new(window, cx).default_value(rule.site.clone()));
+        let connections = cx.new(|cx| {
+            InputState::new(window, cx).default_value(rule.connections.to_string())
+        });
+        let agent = cx.new(|cx| InputState::new(window, cx).default_value(rule.user_agent.clone()));
+        let headers = cx.new(|cx| {
+            InputState::new(window, cx).default_value(
+                rule.headers
+                    .iter()
+                    .map(|(name, value)| format!("{name}: {value}"))
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+            )
+        });
+        let mut subs = Vec::new();
+
+        subs.push(cx.subscribe_in(&site, window, move |this, state, _event: &InputEvent, _window, cx| {
+            let value = state.read(cx).value().to_string();
+            if let Some(rule) = this.settings.site_rules.get_mut(at) {
+                rule.site = value;
+                this.persist_settings();
+                cx.notify();
+            }
+        }));
+        subs.push(cx.subscribe_in(&connections, window, move |this, state, _event: &InputEvent, _window, cx| {
+            let value = state.read(cx).value().trim().parse::<u32>().unwrap_or(0).clamp(
+                mdm_core::settings::MIN_CONNECTIONS,
+                mdm_core::settings::MAX_CONNECTIONS,
+            );
+            if let Some(rule) = this.settings.site_rules.get_mut(at) {
+                rule.connections = value;
+                this.persist_settings();
+                cx.notify();
+            }
+        }));
+        subs.push(cx.subscribe_in(&agent, window, move |this, state, _event: &InputEvent, _window, cx| {
+            let value = state.read(cx).value().trim().to_string();
+            if let Some(rule) = this.settings.site_rules.get_mut(at) {
+                rule.user_agent = value;
+                this.persist_settings();
+                cx.notify();
+            }
+        }));
+        subs.push(cx.subscribe_in(&headers, window, move |this, state, _event: &InputEvent, _window, cx| {
+            let headers = state
+                .read(cx)
+                .value()
+                .lines()
+                .filter_map(|line| {
+                    let (name, value) = line.split_once(':')?;
+                    let name = name.trim();
+                    let value = value.trim();
+                    (!name.is_empty() && !value.is_empty())
+                        .then(|| (name.to_owned(), value.to_owned()))
+                })
+                .collect();
+            if let Some(rule) = this.settings.site_rules.get_mut(at) {
+                rule.headers = headers;
+                this.persist_settings();
+                cx.notify();
+            }
+        }));
+        Self { site, connections, agent, headers, _subs: subs }
+    }
+}
+
 /// Which group of video qualities the Add sheet shows.
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 enum QualityTab {
@@ -438,12 +523,8 @@ pub struct Shell {
     proxy_password: Entity<InputState>,
     proxy_script: Entity<InputState>,
     _proxy_subscriptions: Vec<Subscription>,
-    /// The form for a new per-site rule.
-    site_pattern: Entity<InputState>,
-    site_connections: Entity<InputState>,
-    site_agent: Entity<InputState>,
-    site_headers: Entity<InputState>,
-    site_browser_like: bool,
+    /// One editable input set per saved site rule.
+    site_inputs: Vec<SiteRuleInputs>,
     /// The ⌘K command palette; kept alive so its input keeps focus state.
     command: Entity<CommandState>,
     command_open: bool,
@@ -580,18 +661,12 @@ impl Shell {
         let helper_ffmpeg_path = _cx.new(|cx| {
             InputState::new(window, cx).placeholder("自己的 ffmpeg 程序路径（可选）")
         });
-        let site_pattern = _cx.new(|cx| {
-            InputState::new(window, cx).placeholder("例如 *.example.com")
-        });
-        let site_connections = _cx.new(|cx| {
-            InputState::new(window, cx).default_value("8")
-        });
-        let site_agent = _cx.new(|cx| {
-            InputState::new(window, cx).placeholder("留空则跟随默认")
-        });
-        let site_headers = _cx.new(|cx| {
-            InputState::new(window, cx).placeholder("每行 Name: value，可选")
-        });
+        let site_inputs = settings
+            .site_rules
+            .iter()
+            .enumerate()
+            .map(|(at, rule)| SiteRuleInputs::new(rule, at, window, _cx))
+            .collect();
         let command = _cx.new(|cx| CommandState::new(window, cx));
         let mut shell = Self {
             route: start_route(),
@@ -617,11 +692,7 @@ impl Shell {
             proxy_password,
             proxy_script,
             _proxy_subscriptions: proxy_subscriptions,
-            site_pattern,
-            site_connections,
-            site_agent,
-            site_headers,
-            site_browser_like: false,
+            site_inputs,
             command,
             command_open: std::env::var_os("MDM_COMMAND_PALETTE").is_some(),
             video: mdm_core::video::VideoHub::new(),
@@ -4675,51 +4746,30 @@ impl Shell {
                 .child(setting_group(
                     t,
                     "站点规则",
-                    "按域名覆盖连接数、User-Agent 与请求头；先列出的规则优先。",
+                    "直接编辑表格；站点可用域名或 *.example.com，先列出的规则优先。",
                     v_flex()
                         .gap_2()
                         .child(
                             h_flex()
                                 .gap_1()
-                                .child(div().flex_1().min_w_0().child(Input::new(&self.site_pattern).small()))
-                                .child(div().w(px(48.)).child(Input::new(&self.site_connections).small()))
-                                .child(div().flex_1().min_w_0().child(Input::new(&self.site_agent).small()))
-                                .child(
-                                    Button::new("site-rule-add")
-                                        .label("添加")
-                                        .primary()
-                                        .small()
-                                        .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
-                                            this.add_site_rule(cx);
-                                        })),
-                                ),
-                        )
-                        .child(
-                            h_flex()
-                                .gap_1()
-                                .child(div().flex_1().min_w_0().child(Input::new(&self.site_headers).small()))
-                                .child(
-                                    Button::new("site-rule-browser")
-                                        .label("仿浏览器连接")
-                                        .when(self.site_browser_like, |b| b.primary())
-                                        .when(!self.site_browser_like, |b| b.ghost())
-                                        .small()
-                                        .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
-                                            this.site_browser_like = !this.site_browser_like;
-                                            cx.notify();
-                                        })),
-                                ),
-                        )
-                        .child(
-                            div().text_xs().text_color(t.text_tertiary).child("站点 · 连接 · User-Agent ｜ 请求头每行 Name: value ｜ 仿浏览器连接"),
+                                .child(div().flex_1().min_w_0().text_xs().text_color(t.text_tertiary).child("站点"))
+                                .child(div().w(px(48.)).text_xs().text_color(t.text_tertiary).child("连接"))
+                                .child(div().flex_1().min_w_0().text_xs().text_color(t.text_tertiary).child("User-Agent"))
+                                .child(div().flex_1().min_w_0().text_xs().text_color(t.text_tertiary).child("请求头（每行 Name: value）"))
+                                .child(div().w(px(24.))),
                         )
                         .children(
-                            self.settings
-                                .site_rules
-                                .iter()
-                                .enumerate()
-                                .map(|(ix, _)| self.site_rule_row(t, ix, cx))
+                            (0..self.settings.site_rules.len())
+                                .map(|ix| self.site_rule_row(t, ix, cx))
                                 .collect::<Vec<_>>(),
+                        )
+                        .child(
+                            Button::new("site-rule-add")
+                                .label("新增规则")
+                                .small()
+                                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                    this.add_site_rule(window, cx);
+                                })),
                         ),
                 ))
                 .into_any_element(),
@@ -5161,30 +5211,38 @@ impl Shell {
         cx.notify();
     }
 
-    /// One saved site rule, with a button to remove it.
+    /// One editable row of the site-rule table. Each cell writes straight
+    /// into the saved rule; the toggle and remove button do the same.
     fn site_rule_row(&self, t: &Tokens, at: usize, cx: &mut Context<Self>) -> AnyElement {
-        let rule = &self.settings.site_rules[at];
-        let extras = [
-            rule.browser_like.then(|| "仿浏览器".to_owned()),
-            (!rule.headers.is_empty()).then(|| format!("{} 个请求头", rule.headers.len())),
-        ]
-        .into_iter()
-        .flatten()
-        .collect::<Vec<_>>()
-        .join(" · ");
-        let label = format!(
-            "{} · {} · {}{}{}",
-            rule.site,
-            rule.connections,
-            if rule.user_agent.is_empty() { "默认" } else { &rule.user_agent },
-            if extras.is_empty() { "" } else { " · " },
-            extras
-        );
+        let Some(inputs) = self.site_inputs.get(at) else {
+            return div().into_any_element();
+        };
+        let on = self
+            .settings
+            .site_rules
+            .get(at)
+            .is_some_and(|rule| rule.browser_like);
         h_flex()
-            .justify_between()
+            .gap_1()
             .items_center()
-            .gap_2()
-            .child(div().min_w_0().truncate().text_xs().child(label))
+            .child(div().flex_1().min_w_0().child(Input::new(&inputs.site).small()))
+            .child(div().w(px(48.)).child(Input::new(&inputs.connections).small()))
+            .child(div().flex_1().min_w_0().child(Input::new(&inputs.agent).small()))
+            .child(div().flex_1().min_w_0().child(Input::new(&inputs.headers).small()))
+            .child(
+                Button::new(ElementId::Name(format!("site-rule-browser-{at}").into()))
+                    .label("仿浏览器")
+                    .when(on, |b| b.primary())
+                    .when(!on, |b| b.ghost())
+                    .small()
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                        if let Some(rule) = this.settings.site_rules.get_mut(at) {
+                            rule.browser_like = !rule.browser_like;
+                            this.persist_settings();
+                            cx.notify();
+                        }
+                    })),
+            )
             .child(
                 div()
                     .w(px(24.))
@@ -5197,9 +5255,12 @@ impl Shell {
                     .text_color(t.text_secondary)
                     .hover(|s| s.bg(t.danger_soft).text_color(t.danger))
                     .id(ElementId::Name(format!("site-rule-remove-{at}").into()))
-                    .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                         if at < this.settings.site_rules.len() {
                             this.settings.site_rules.remove(at);
+                            // Later rows now point at the old indices: rebuild them.
+                            let rules = this.settings.site_rules.clone();
+                            this.rebuild_site_inputs(&rules, window, cx);
                             this.persist_settings();
                             cx.notify();
                         }
@@ -5209,55 +5270,34 @@ impl Shell {
             .into_any_element()
     }
 
-    /// Add a per-site rule from the form, after checking the pattern and cap.
-    fn add_site_rule(&mut self, cx: &mut Context<Self>) {
-        let pattern = self.site_pattern.read(cx).value().trim().to_string();
-        let connections = self
-            .site_connections
-            .read(cx)
-            .value()
-            .trim()
-            .parse::<u32>()
-            .unwrap_or(0)
-            .clamp(mdm_core::settings::MIN_CONNECTIONS, mdm_core::settings::MAX_CONNECTIONS);
-        let agent = self.site_agent.read(cx).value().trim().to_string();
-        let headers: Vec<(String, String)> = self
-            .site_headers
-            .read(cx)
-            .value()
-            .lines()
-            .filter_map(|line| {
-                let (name, value) = line.split_once(':')?;
-                let name = name.trim();
-                let value = value.trim();
-                (!name.is_empty() && !value.is_empty()).then(|| (name.to_owned(), value.to_owned()))
-            })
-            .collect();
-        if pattern.is_empty() {
-            return;
-        }
-        if let Some(rule) = self
-            .settings
-            .site_rules
-            .iter_mut()
-            .find(|rule| rule.site.eq_ignore_ascii_case(&pattern))
-        {
-            rule.connections = connections;
-            rule.user_agent = agent;
-            rule.headers = headers;
-            rule.browser_like = self.site_browser_like;
-        } else {
-            self.settings.site_rules.push(mdm_core::siterules::SiteRule {
-                site: pattern,
-                connections,
-                user_agent: agent,
-                headers,
-                browser_like: self.site_browser_like,
-                ..Default::default()
-            });
-        }
+    /// Add one blank row; the user fills it in place.
+    fn add_site_rule(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.settings.site_rules.push(mdm_core::siterules::SiteRule {
+            connections: mdm_core::settings::DEFAULT_CONNECTIONS,
+            ..Default::default()
+        });
+        let at = self.settings.site_rules.len() - 1;
+        let inputs = SiteRuleInputs::new(&self.settings.site_rules[at], at, window, cx);
+        self.site_inputs.push(inputs);
         self.persist_settings();
         cx.notify();
+    }
+
+    /// Recreate every row's inputs after a removal so their subscriptions
+    /// address the right index again.
+    fn rebuild_site_inputs(
+        &mut self,
+        rules: &[mdm_core::siterules::SiteRule],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // The removed row's entities must stay alive until new callbacks exist.
+        let _old = std::mem::take(&mut self.site_inputs);
+        self.site_inputs = rules
+            .iter()
+            .enumerate()
+            .map(|(at, rule)| SiteRuleInputs::new(rule, at, window, cx))
+            .collect();
     }
 
     fn step_button(&self, t: &Tokens, glyph: &'static str, by: i32, cx: &mut Context<Self>) -> AnyElement {

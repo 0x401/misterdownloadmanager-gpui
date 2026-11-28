@@ -149,6 +149,10 @@ pub struct Task {
     #[serde(default)]
     pub segments: Vec<Segment>,
     pub category: Category,
+    /// Set when this row is a video download owned by the video engine, not
+    /// the ordinary download runner. The id is the hub's job id.
+    #[serde(default)]
+    pub video_id: Option<u64>,
 }
 
 impl Task {
@@ -175,6 +179,7 @@ impl Task {
             connections: 0,
             connections_max: 32,
             segments: Vec::new(),
+            video_id: None,
         }
     }
 

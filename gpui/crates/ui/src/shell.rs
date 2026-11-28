@@ -399,8 +399,6 @@ pub struct Shell {
     /// Path fields for the Helpers page (kept alive across repaints).
     helper_ytdlp_path: Entity<InputState>,
     helper_ffmpeg_path: Entity<InputState>,
-    /// Video downloads started from the Add sheet, keyed by hub id.
-    videos: Vec<(u64, String)>,
     /// Receives downloads from the store-bought browser extension.
     browser_ipc: Option<mdm_core::browser_ipc::BrowserIpc>,
     /// Whether our native-host manifests are installed (queried once at start).
@@ -415,10 +413,20 @@ pub struct Shell {
 impl Shell {
     pub fn new(window: &mut Window, _cx: &mut Context<Self>) -> Self {
         // The list comes back from the last run: what was moving is paused now.
-        let tasks = mdm_core::store::load().unwrap_or_else(|why| {
+        let mut tasks = mdm_core::store::load().unwrap_or_else(|why| {
             eprintln!("the download list could not be read: {why}");
             Vec::new()
         });
+        // A video job lives only in the engine while the app runs; a saved
+        // video row has no job to poll after a restart. Mark it stopped so it
+        // doesn't spin as "running" forever.
+        for task in &mut tasks {
+            if task.video_id.is_some() && task.status.is_active() {
+                task.status = Status::Paused;
+                task.rate = 0;
+                task.error = Some("重启后需重新选择画质下载".into());
+            }
+        }
         let mut selection = Selection::default();
         if let Some(first) = tasks.first() {
             selection.set(first.id);
@@ -553,7 +561,6 @@ impl Shell {
             helper_busy: None,
             helper_ytdlp_path,
             helper_ffmpeg_path,
-            videos: Vec::new(),
             browser_ipc: None, // started below once the registration is known
             host_registered: query_host_status(),
             extension_browsers: mdm_core::extension_seen::browsers(),
@@ -630,6 +637,7 @@ impl Shell {
                                 }
                             }
                         }
+                        shell.poll_videos(cx);
                         shell.poll_jobs(cx);
                         shell.tick_schedule(cx);
                         shell.save_bounds_if_dirty();
@@ -1025,6 +1033,11 @@ impl Shell {
             self.jobs[pos].cancel();
             self.jobs.remove(pos);
         }
+        if let Some(video_id) = task.video_id {
+            if let Some(hub) = &self.video {
+                hub.stop(video_id);
+            }
+        }
         if let Some(slot) = self.tasks.get_mut(at) {
             if slot.status.is_active() || slot.status == Status::Queued {
                 slot.status = Status::Paused;
@@ -1148,9 +1161,15 @@ impl Shell {
         }
         let before = self.row_ids();
         let id = self.tasks[at].id;
+        let video_id = self.tasks[at].video_id;
         if let Some(pos) = self.jobs.iter().position(|job| job.id() == id) {
             self.jobs[pos].cancel();
             self.jobs.remove(pos);
+        }
+        if let Some(video_id) = video_id {
+            if let Some(hub) = &self.video {
+                hub.stop(video_id);
+            }
         }
         self.tasks.remove(at);
         let after = self.row_ids();
@@ -1807,7 +1826,8 @@ impl Shell {
         }
     }
 
-    /// Start a video download from the quality the user picked.
+    /// Start a video download from the quality the user picked. The row goes
+    /// into the same list as ordinary downloads; only its engine differs.
     fn start_video(
         &mut self,
         url: String,
@@ -1816,12 +1836,27 @@ impl Shell {
         name: String,
         cx: &mut Context<Self>,
     ) {
-        let started = self.video.as_ref().and_then(|hub| {
-            hub.start(url, selector, dir, name)
-        });
-        if started.is_none() {
+        let started = self
+            .video
+            .as_ref()
+            .and_then(|hub| hub.start(url.clone(), selector, dir.clone(), name.clone()));
+        let Some(video_id) = started else {
             self.video_state = "无法开始视频下载".into();
-        }
+            cx.notify();
+            return;
+        };
+        // The hub's id is unique on its own; the list's ids are separate.
+        self.next_id += 1;
+        let id = self.next_id;
+        let mut row = Task::new(id, name, dir);
+        row.source = url;
+        row.host = host_of(&row.source);
+        row.status = Status::Running;
+        row.video_id = Some(video_id);
+        self.selection.set(id);
+        self.tasks.insert(0, row);
+        self.persist();
+        self.add = None;
         cx.notify();
     }
 
@@ -1868,17 +1903,16 @@ impl Shell {
                         }
                     }
                 }
-                mdm_core::video::Event::Started { id } => {
-                    let name = self
-                        .video_lookup
-                        .as_ref()
-                        .map(|l| l.title.clone())
-                        .unwrap_or_else(|| "视频".into());
-                    self.videos.push((id, name));
-                    self.video_state = "已开始下载视频".into();
-                    self.add = None;
+                mdm_core::video::Event::Started { .. } => {
+                    // The row was already created in `start_video` from the
+                    // synchronous return value.
                 }
-                mdm_core::video::Event::Failed { why, .. } => {
+                mdm_core::video::Event::Failed { id, why } => {
+                    if let Some(task) = self.tasks.iter_mut().find(|t| t.video_id == Some(id)) {
+                        task.status = Status::Failed;
+                        task.error = Some(why.clone());
+                        self.persist();
+                    }
                     self.video_state = why;
                 }
             }
@@ -1986,6 +2020,77 @@ impl Shell {
             self.persist();
         }
         cx.notify();
+    }
+
+    /// Copy the video engine's progress into the matching rows.
+    fn poll_videos(&mut self, cx: &mut Context<Self>) {
+        let Some(hub) = &self.video else {
+            return;
+        };
+        // Collect first: the hub is borrowed immutably while rows are changed.
+        let updates: Vec<(u64, mdm_core::video::Progress)> = self
+            .tasks
+            .iter()
+            .filter_map(|task| {
+                task.video_id
+                    .and_then(|id| hub.progress(id).map(|p| (task.id, p)))
+            })
+            .collect();
+        if updates.is_empty() {
+            return;
+        }
+        let mut changed = false;
+        let mut settled = false;
+        let mut completed: Vec<(u64, String)> = Vec::new();
+        for (task_id, progress) in updates {
+            let Some(slot) = self.tasks.iter_mut().find(|t| t.id == task_id) else {
+                continue;
+            };
+            let status = match progress.state {
+                mdm_core::video::State::Running => Status::Running,
+                mdm_core::video::State::Done(path) => {
+                    completed.push((task_id, path.to_string_lossy().into_owned()));
+                    Status::Done
+                }
+                mdm_core::video::State::Failed(why) => {
+                    slot.error = Some(why);
+                    Status::Failed
+                }
+                mdm_core::video::State::Stopped => Status::Paused,
+            };
+            if slot.status != status {
+                settled = true;
+                changed = true;
+                slot.status = status;
+            }
+            if slot.done != progress.downloaded || slot.rate != progress.speed as u64 {
+                changed = true;
+                slot.done = progress.downloaded;
+                slot.rate = progress.speed as u64;
+            }
+            if slot.size != progress.total {
+                changed = true;
+                slot.size = progress.total;
+            }
+        }
+        for (id, path) in completed {
+            let slot = self.tasks.iter_mut().find(|t| t.id == id);
+            if let Some(slot) = slot {
+                // The engine reports the saved file; keep the row's name honest.
+                if let Some(name) = std::path::Path::new(&path).file_name() {
+                    slot.name = name.to_string_lossy().into_owned();
+                }
+            }
+            if self.settings.sound_on_done {
+                play_done_sound();
+            }
+        }
+        if settled {
+            self.persist();
+        }
+        if changed {
+            cx.notify();
+        }
     }
 
     /// Takes each running download's state and puts it in its row.
@@ -2206,18 +2311,11 @@ impl Shell {
                             .border_color(t.border)
                             .bg(t.surface_sunken)
                             .child(
-                                div().text_xs().text_color(t.text_tertiary).child({
-                                    let text = format!(
-                                        "{} 个下载中 · {} 排队",
-                                        self.tasks.iter().filter(|t| t.status.is_active()).count(),
-                                        self.tasks.iter().filter(|t| t.status == Status::Queued).count()
-                                    );
-                                    if self.videos.is_empty() {
-                                        text
-                                    } else {
-                                        format!("{text} · {} 个视频", self.videos.len())
-                                    }
-                                }),
+                                div().text_xs().text_color(t.text_tertiary).child(format!(
+                                    "{} 个下载中 · {} 排队",
+                                    self.tasks.iter().filter(|t| t.status.is_active()).count(),
+                                    self.tasks.iter().filter(|t| t.status == Status::Queued).count()
+                                )),
                             )
                             .child(
                                 div()

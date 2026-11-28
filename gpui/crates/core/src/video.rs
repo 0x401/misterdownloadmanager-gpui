@@ -143,7 +143,12 @@ impl VideoHub {
             let answer = tokio::task::spawn_blocking(move || {
                 match mdm_tools::resolve::look_up(&exe, &url, &from) {
                     Ok(mdm_tools::resolve::Looked::Video(video)) => {
-                        let can_merge = mdm_tools::ffmpeg::available();
+                        // A video with separate picture/sound streams is only
+                        // a usable quality when ffmpeg can join them. `available()`
+                        // only means "we download our own build" (Windows), so
+                        // ask for the actual program instead: a chosen copy, our
+                        // install, or the system's (Homebrew on macOS).
+                        let can_merge = mdm_tools::ffmpeg::installed(&tools).is_some();
                         let qualities = mdm_tools::resolve::choices(&video, can_merge)
                             .into_iter()
                             .map(|c| Quality {
@@ -194,8 +199,9 @@ impl VideoHub {
             let _ = self.tx.send(Event::NeedInstall);
             return None;
         };
-        // yt-dlp finds ffmpeg/ffprobe on PATH itself (Homebrew's, or the
-        // engine's installed copy), so no explicit path is passed here.
+        // Join picture and sound with the same ffmpeg the picker assumed was
+        // available: a chosen copy, our install, or the system's.
+        let ffmpeg = mdm_tools::ffmpeg::installed(&tools);
         let from = mdm_tools::proc::FromBrowser::default();
         let subs = mdm_tools::video::Subs::default();
         let stem = strip_extension(&name);
@@ -206,7 +212,7 @@ impl VideoHub {
             &dir,
             &stem,
             None,
-            None,
+            ffmpeg.as_ref().map(|f| f.exe.as_path()),
             None,
             &from,
             &subs,

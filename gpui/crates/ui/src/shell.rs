@@ -3041,6 +3041,7 @@ impl Shell {
             // Tab strip: the count keeps the hidden group discoverable.
             column = column.child(
                 TabBar::new("quality-tabs")
+                    .pill()
                     .child(Tab::new().label(format!("视频 {video_count}")))
                     .child(Tab::new().label(format!("音频 {audio_count}")))
                     .selected_index(if tab == QualityTab::Video { 0 } else { 1 })

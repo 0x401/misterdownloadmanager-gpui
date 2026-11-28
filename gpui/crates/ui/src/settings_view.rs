@@ -13,7 +13,7 @@ use crate::theme::{Tokens, layout};
 use gpui_kit::StatefulInteractiveElement as _;
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::setting::SettingItem;
+use gpui_kit::component::setting::{SettingField, SettingItem};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -50,17 +50,187 @@ where
     )
 }
 
+/// A choice setting with gpui-kit's native Dropdown field. Values are plain
+/// strings so any enum can be mapped in the get/set closures.
+fn dropdown_item<F, G>(
+    entity: Entity<Shell>,
+    title: &'static str,
+    hint: &'static str,
+    keywords: Vec<&'static str>,
+    options: Vec<(&'static str, &'static str)>,
+    get: F,
+    set: G,
+) -> SettingItem
+where
+    F: Fn(&Shell) -> &'static str + 'static,
+    G: Fn(&mut Shell, &str) + 'static,
+{
+    let getter = entity.clone();
+    let setter = entity.clone();
+    let opts: Vec<(gpui_kit::SharedString, gpui_kit::SharedString)> = options
+        .into_iter()
+        .map(|(label, value)| (label.into(), value.into()))
+        .collect();
+    SettingItem::new(
+        title,
+        SettingField::dropdown(
+            opts,
+            move |app: &App| {
+                gpui_kit::SharedString::from(
+                    app.read_entity(&getter, |shell, _| get(shell)).to_owned(),
+                )
+            },
+            move |value: gpui_kit::SharedString, app: &mut App| {
+                app.update_entity(&setter, |shell, cx| {
+                    set(shell, &value);
+                    shell.persist_settings();
+                    cx.notify();
+                });
+            },
+        ),
+    )
+    .description(hint)
+    .keywords(
+        std::iter::once(title)
+            .chain(std::iter::once(hint))
+            .chain(keywords.into_iter()),
+    )
+}
+
+/// A bounded integer setting with gpui-kit's native NumberInput field.
+fn number_item<F, G>(
+    entity: Entity<Shell>,
+    title: &'static str,
+    hint: &'static str,
+    keywords: Vec<&'static str>,
+    min: f64,
+    max: f64,
+    get: F,
+    set: G,
+) -> SettingItem
+where
+    F: Fn(&Shell) -> f64 + 'static,
+    G: Fn(&mut Shell, u32) + 'static,
+{
+    use gpui_kit::component::setting::NumberFieldOptions;
+    let getter = entity.clone();
+    let setter = entity.clone();
+    SettingItem::new(
+        title,
+        SettingField::number_input(
+            NumberFieldOptions { min, max, step: 1.0 },
+            move |app: &App| app.read_entity(&getter, |shell, _| get(shell)),
+            move |value: f64, app: &mut App| {
+                app.update_entity(&setter, |shell, cx| {
+                    set(shell, value as u32);
+                    shell.persist_settings();
+                    cx.notify();
+                });
+            },
+        ),
+    )
+    .description(hint)
+    .keywords(
+        std::iter::once(title)
+            .chain(std::iter::once(hint))
+            .chain(keywords.into_iter()),
+    )
+}
+
+/// Global speed cap as a native Dropdown, applying the new cap to live jobs.
+fn speed_item(entity: Entity<Shell>) -> SettingItem {
+    let getter = entity.clone();
+    let setter = entity.clone();
+    let labels: Vec<(gpui_kit::SharedString, gpui_kit::SharedString)> =
+        mdm_core::settings::SPEED_CHOICES
+            .iter()
+            .map(|b| {
+                let label = if *b == 0 { "不限".to_string() } else { format!("{} MB/s", b / 1_000_000) };
+                (label.into(), b.to_string().into())
+            })
+            .collect();
+    SettingItem::new(
+        "全局限速",
+        SettingField::dropdown(
+            labels,
+            move |app: &App| {
+                let speed = app.read_entity(&getter, |shell, _| shell.settings.speed_limit);
+                speed.to_string().into()
+            },
+            move |value: gpui_kit::SharedString, app: &mut App| {
+                app.update_entity(&setter, |shell, cx| {
+                    if let Ok(bytes) = value.parse::<u64>() {
+                        shell.settings.speed_limit = bytes;
+                        shell.persist_settings();
+                        for task in shell.tasks.clone() {
+                            if let Some(pos) = shell.jobs.iter().position(|job| job.id() == task.id) {
+                                let limit = shell.limit_for(&task);
+                                shell.jobs[pos].set_limit(limit);
+                            }
+                        }
+                        cx.notify();
+                    }
+                });
+            },
+        ),
+    )
+    .description("整个程序的下行速度上限，对正在下载的也立即生效。")
+    .keywords(["限速", "速度", "MB", "KB", "下载"])
+}
+
+/// A boolean setting with gpui-kit's native Switch field. The getter and
+/// setter reach the Shell through its entity, so there is no mirror state.
+fn switch_item<F, G>(
+    entity: Entity<Shell>,
+    title: &'static str,
+    hint: &'static str,
+    keywords: Vec<&'static str>,
+    get: F,
+    set: G,
+) -> SettingItem
+where
+    F: Fn(&Shell) -> bool + 'static,
+    G: Fn(&mut Shell, bool) + 'static,
+{
+    let getter = entity.clone();
+    let setter = entity.clone();
+    SettingItem::new(
+        title,
+        SettingField::switch(
+            move |app: &App| app.read_entity(&getter, |shell, _| get(shell)),
+            move |on: bool, app: &mut App| {
+                app.update_entity(&setter, |shell, cx| {
+                    set(shell, on);
+                    shell.persist_settings();
+                    cx.notify();
+                });
+            },
+        ),
+    )
+    .description(hint)
+    .keywords(
+        std::iter::once(title)
+            .chain(std::iter::once(hint))
+            .chain(keywords.into_iter()),
+    )
+}
+
 /// One Independent SettingItem per block on the General page.
 fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
     vec![
-        block_item(entity.clone(), "启动时", "打开程序后先显示哪一页。", vec!["启动页"], |shell, t, cx| {
-            h_flex().gap_1().children(
-                [(StartupView::All, "全部下载"), (StartupView::Unfinished, "未完成"), (StartupView::Queues, "下载队列")]
-                    .into_iter()
-                    .map(|(view, label)| shell.startup_choice(t, view, label, cx))
-                    .collect::<Vec<_>>(),
-            ).into_any_element()
-        }),
+        dropdown_item(entity.clone(), "启动时显示", "打开程序后先显示哪一页。", vec!["启动页", "全部下载", "未完成", "队列"],
+            vec![("全部下载", "all"), ("未完成", "unfinished"), ("下载队列", "queues")],
+            |shell| match shell.settings.startup_view {
+                StartupView::All => "all", StartupView::Unfinished => "unfinished", StartupView::Queues => "queues",
+            },
+            |shell, value| {
+                shell.settings.startup_view = match value {
+                    "unfinished" => StartupView::Unfinished,
+                    "queues" => StartupView::Queues,
+                    _ => StartupView::All,
+                };
+            },
+        ),
         block_item(entity.clone(), "便携模式", "下载、设置随程序目录走。", vec!["data", "随身携带"], |_shell, t, _cx| {
             field(t, "当前", if mdm_core::store::portable_dir().is_some() { "便携模式".to_string() } else { "标准模式".to_string() }).into_any_element()
         }),
@@ -77,28 +247,30 @@ fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
         block_item(entity.clone(), "崩溃报告", "错误写进 crashes 文件夹。", vec!["crashes", "异常"], |_shell, t, _cx| {
             field(t, "最近", mdm_core::crash::latest().map(|path| path.file_name().unwrap_or_default().to_string_lossy().into_owned()).unwrap_or_else(|| "没有崩溃记录".to_string())).into_any_element()
         }),
-        block_item(entity.clone(), "窗口位置", "记住离开时的位置和大小。", vec!["大小", "记忆"], |shell, t, cx| {
-            h_flex().gap_1()
-                .child(shell.on_off_choice(t, "restore-window", true, shell.settings.restore_window, cx, |this, on| this.settings.restore_window = on))
-                .child(shell.on_off_choice(t, "restore-window", false, shell.settings.restore_window, cx, |this, on| this.settings.restore_window = on))
-                .into_any_element()
-        }),
-        block_item(entity, "系统联动", "开机启动、隐身下载、删除确认。", vec!["开机启动", "隐身", "删除确认", "LaunchAgent"], |shell, t, cx| {
-            let _ = cx;
-            v_flex().gap_2()
-                .child(h_flex().gap_2().items_center()
-                    .child(div().w(px(96.)).text_xs().text_color(t.text_secondary).child("开机启动"))
-                    .child(shell.on_off_choice(t, "launch-startup", true, shell.settings.launch_on_startup, cx, |this, on| { match mdm_core::launch::set(on) { Ok(m) => { this.settings.launch_on_startup = on; this.general_note = m; } Err(e) => this.general_note = e } }))
-                    .child(shell.on_off_choice(t, "launch-startup", false, shell.settings.launch_on_startup, cx, |this, on| { match mdm_core::launch::set(on) { Ok(m) => { this.settings.launch_on_startup = on; this.general_note = m; } Err(e) => this.general_note = e } })))
-                .child(h_flex().gap_2().items_center()
-                    .child(div().w(px(96.)).text_xs().text_color(t.text_secondary).child("保留隐身下载"))
-                    .child(shell.on_off_choice(t, "keep-private", true, shell.settings.keep_private_downloads, cx, |this, on| this.settings.keep_private_downloads = on))
-                    .child(shell.on_off_choice(t, "keep-private", false, shell.settings.keep_private_downloads, cx, |this, on| this.settings.keep_private_downloads = on)))
-                .child(h_flex().gap_2().items_center()
-                    .child(div().w(px(96.)).text_xs().text_color(t.text_secondary).child("删除前确认"))
-                    .child(shell.on_off_choice(t, "confirm-delete", true, shell.settings.confirm_delete, cx, |this, on| this.settings.confirm_delete = on))
-                    .child(shell.on_off_choice(t, "confirm-delete", false, shell.settings.confirm_delete, cx, |this, on| this.settings.confirm_delete = on)))
-                .when(!shell.general_note.is_empty(), |this| this.child(div().text_xs().text_color(t.text_tertiary).child(shell.general_note.clone())))
+        switch_item(entity.clone(), "记住窗口位置", "下次打开时回到上次的位置和大小。", vec!["窗口位置", "大小", "记忆"],
+            |shell| shell.settings.restore_window,
+            |shell, on| shell.settings.restore_window = on,
+        ),
+        switch_item(entity.clone(), "开机启动", "随系统启动本程序。", vec!["系统联动", "LaunchAgent", "自启动"],
+            |shell| shell.settings.launch_on_startup,
+            |shell, on| {
+                match mdm_core::launch::set(on) {
+                    Ok(message) => { shell.settings.launch_on_startup = on; shell.general_note = message; }
+                    Err(why) => shell.general_note = why,
+                }
+            },
+        ),
+        switch_item(entity.clone(), "保留隐身下载", "关闭隐身窗口后仍保留其下载记录。", vec!["系统联动", "隐身", "无痕"],
+            |shell| shell.settings.keep_private_downloads,
+            |shell, on| shell.settings.keep_private_downloads = on,
+        ),
+        switch_item(entity.clone(), "删除前确认", "移入废纸篓前先询问。", vec!["系统联动", "确认", "废纸篓"],
+            |shell| shell.settings.confirm_delete,
+            |shell, on| shell.settings.confirm_delete = on,
+        ),
+        block_item(entity, "开机启动状态", "最近一次设置开机启动的结果。", vec!["系统联动", "结果"], |shell, t, _cx| {
+            div().text_xs().text_color(t.text_tertiary)
+                .child(if shell.general_note.is_empty() { "尚未更改开机启动设置".to_string() } else { shell.general_note.clone() })
                 .into_any_element()
         }),
     ]
@@ -115,43 +287,39 @@ fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<SettingItem> {
                     .child(pill(t, "跟随系统", false))
                     .into_any_element()
             }),
-            block_item(entity, "密度", "列表每行的高度。", vec!["紧凑", "舒适"], |shell, t, cx| {
-                h_flex().gap_1().children(Density::ALL.into_iter().map(|d| shell.density_choice(t, d, cx)).collect::<Vec<_>>()).into_any_element()
-            }),
+            dropdown_item(entity, "列表密度", "下载列表每行的高度。", vec!["紧凑", "舒适", "密度"],
+                vec![("紧凑", "compact"), ("标准", "regular"), ("舒适", "cozy")],
+                |shell| match shell.density { Density::Compact => "compact", Density::Regular => "regular", Density::Cozy => "cozy" },
+                |shell, value| {
+                    shell.density = match value {
+                        "compact" => Density::Compact, "cozy" => Density::Cozy, _ => Density::Regular,
+                    };
+                },
+            ),
         ],
         Section::Downloads => vec![
-            block_item(entity.clone(), "同时下载", "同时进行的下载数量。", vec!["并发", "数量", "排队"], |shell, t, cx| {
-                h_flex().gap_2().items_center()
-                    .child(shell.active_step(t, "−", -1, cx))
-                    .child(div().w(px(36.)).flex().justify_center().text_size(px(15.)).font_semibold().child(shell.settings.active().to_string()))
-                    .child(shell.active_step(t, "＋", 1, cx))
-                    .into_any_element()
-            }),
-            block_item(entity, "限速", "整个程序的下行速度上限。", vec!["速度", "KB", "MB"], |shell, t, cx| {
-                h_flex().gap_1().children(mdm_core::settings::SPEED_CHOICES.into_iter().map(|b| shell.speed_choice(t, b, cx)).collect::<Vec<_>>()).into_any_element()
-            }),
+            number_item(entity.clone(), "同时下载数", "同时进行的下载数量，其余的排队。", vec!["并发", "数量", "排队"],
+                mdm_core::settings::MIN_ACTIVE as f64, mdm_core::settings::MAX_ACTIVE as f64,
+                |shell| shell.settings.active() as f64,
+                |shell, value| shell.settings.max_active = value,
+            ),
+            speed_item(entity),
         ],
         Section::Sounds => vec![
-            block_item(entity, "下载完成时", "播放提示音。", vec!["声音", "提示音", "音效"], |shell, t, cx| {
-                h_flex().gap_1()
-                    .child(shell.sound_choice(t, true, cx))
-                    .child(shell.sound_choice(t, false, cx))
-                    .into_any_element()
-            }),
+            switch_item(entity, "下载完成时播放提示音", "一个下载完成时播放短提示音。", vec!["声音", "提示音", "音效"],
+                |shell| shell.settings.sound_on_done,
+                |shell, on| shell.settings.sound_on_done = on,
+            ),
         ],
         Section::Archives => vec![
-            block_item(entity.clone(), "自动解压", "完成后解压到同名文件夹。", vec!["zip", "tar", "压缩包"], |shell, t, cx| {
-                h_flex().gap_1()
-                    .child(shell.on_off_choice(t, "auto-extract", true, shell.settings.auto_extract, cx, |this, on| this.settings.auto_extract = on))
-                    .child(shell.on_off_choice(t, "auto-extract", false, shell.settings.auto_extract, cx, |this, on| this.settings.auto_extract = on))
-                    .into_any_element()
-            }),
-            block_item(entity, "原压缩包", "解压后是否保留压缩包。", vec!["保留", "删除"], |shell, t, cx| {
-                h_flex().gap_1()
-                    .child(shell.on_off_choice(t, "keep-archive", true, shell.settings.keep_archive, cx, |this, on| this.settings.keep_archive = on))
-                    .child(shell.on_off_choice(t, "keep-archive", false, shell.settings.keep_archive, cx, |this, on| this.settings.keep_archive = on))
-                    .into_any_element()
-            }),
+            switch_item(entity.clone(), "自动解压", "zip、tar 等下载完成后解压到同名文件夹。", vec!["zip", "tar", "压缩包"],
+                |shell| shell.settings.auto_extract,
+                |shell, on| shell.settings.auto_extract = on,
+            ),
+            switch_item(entity, "保留原压缩包", "解压后保留下载到的压缩包文件。", vec!["保留", "删除"],
+                |shell| shell.settings.keep_archive,
+                |shell, on| shell.settings.keep_archive = on,
+            ),
         ],
         Section::FileTypes => vec![
             block_item(entity, "按类型分类保存", "每一类可以有自己的文件夹。", vec!["分类", "目录", "文件夹"], |shell, t, cx| {
@@ -179,13 +347,11 @@ fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<SettingItem> {
 fn complex_items(section: Section, entity: Entity<Shell>) -> Vec<SettingItem> {
     match section {
         Section::Connection => vec![
-            block_item(entity.clone(), "连接数", "一个下载最多开几条连接（1–32）。", vec!["分段", "并发"], |shell, t, cx| {
-                h_flex().gap_2().items_center()
-                    .child(shell.step_button(t, "−", -1, cx))
-                    .child(div().w(px(36.)).flex().justify_center().text_size(px(15.)).font_semibold().child(shell.settings.connections().to_string()))
-                    .child(shell.step_button(t, "＋", 1, cx))
-                    .into_any_element()
-            }),
+            number_item(entity.clone(), "每个下载的连接数", "一个下载最多同时开几条连接（1–32）。", vec!["分段", "并发", "连接"],
+                mdm_core::settings::MIN_CONNECTIONS as f64, mdm_core::settings::MAX_CONNECTIONS as f64,
+                |shell| shell.settings.connections() as f64,
+                |shell, value| shell.settings.max_connections = value,
+            ),
             block_item(entity, "站点规则", "按域名覆盖连接数、UA、请求头、仿浏览器。", vec!["请求头", "仿浏览器", "User-Agent", "域名"], |shell, t, cx| {
                 v_flex().gap_2()
                     .child(h_flex().gap_1()
@@ -285,7 +451,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         use gpui_kit::component::setting::{
-            SettingField, SettingGroup, SettingPage, Settings, SelectIndex,
+            SettingGroup, SettingPage, Settings, SelectIndex,
         };
         let shell = cx.entity();
         let selected = Section::ALL.iter().position(|s| *s == section).unwrap_or(0);

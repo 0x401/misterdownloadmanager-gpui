@@ -330,7 +330,7 @@ pub fn serve() -> usize {
             // through unchanged apart from the few renamed fields, and hand
             // the app's JSON answer straight back to the extension.
             if let Some(line) = message.question_line() {
-                let answer = mdm_core::browser_ipc::deliver_line(&line);
+                let answer = mdm_core::browser_ipc::deliver_or_start_line_reply(&line);
                 match answer {
                     Some(text) => reply(serde_json::from_str::<serde_json::Value>(&text)
                         .unwrap_or_else(|_| serde_json::json!({ "ok": false, "why": text }))),

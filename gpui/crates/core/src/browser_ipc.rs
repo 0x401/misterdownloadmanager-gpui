@@ -440,24 +440,32 @@ fn main_program() -> Option<std::path::PathBuf> {
 /// opened the manager by hand. The app is started detached, outside the
 /// browser's process tree (browsers kill a host's whole tree).
 pub fn deliver_or_start_line(line: &str) -> bool {
-    if deliver_line(line).is_some_and(|answer| answer == "ok") {
-        return true;
+    deliver_or_start_line_reply(line).is_some_and(|answer| answer == "ok")
+}
+
+/// Send one line, starting the app first when it isn't running. Unlike
+/// [`deliver_or_start_line`] this returns the app's answer whatever it is, so
+/// a popup question (which answers with JSON) survives an app that was not
+/// open yet.
+pub fn deliver_or_start_line_reply(line: &str) -> Option<String> {
+    if let Some(answer) = deliver_line(line) {
+        return Some(answer);
     }
     // Nothing is listening at our port. Starting a second copy would be
     // stopped by the single-instance lock, so this is safe even after a crash
     // left a stale endpoint file.
     if !start_app() {
-        return false;
+        return None;
     }
     // The new app writes browser-port.json as it comes up; retry while it does.
     let started = std::time::Instant::now();
     while started.elapsed() < std::time::Duration::from_secs(20) {
         std::thread::sleep(std::time::Duration::from_millis(150));
-        if deliver_line(line).is_some_and(|answer| answer == "ok") {
-            return true;
+        if let Some(answer) = deliver_line(line) {
+            return Some(answer);
         }
     }
-    false
+    None
 }
 
 /// Start the app detached, outside the browser's process tree (browsers kill

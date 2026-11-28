@@ -10,7 +10,7 @@
 //! label(t("Open folder"))                 // a label
 //! tc("menu", t("Remove"))                 // the same English, another meaning
 //! tn(n, "{n} file", "{n} files")          // counts, with the language's plurals
-//! fmt(t("Delete \"{name}\"?"), &[("name", &isolate(&name))])
+//! fmt(t("Move “{name}” and its file to the Trash?"), &[("name", &isolate(&name))])
 //! ```
 //!
 //! Text that is data (file names, addresses, paths, sizes) is never looked up;

@@ -66,7 +66,7 @@ impl Category {
             Category::Documents => t("Documents"),
             Category::Programs => t("Programs"),
             Category::Compressed => t("Compressed"),
-            Category::Other => t("Other"),
+            Category::Other => crate::i18n::tc("extension", "Other"),
         }
     }
 
@@ -298,11 +298,11 @@ pub fn rate(bytes_per_second: u64) -> String {
 
 /// How long ago something joined the list, in the words a list uses.
 pub fn ago(added: u64) -> String {
-    use crate::i18n::{t, tn};
+    use crate::i18n::tn;
     let now = now_seconds();
     let seconds = now.saturating_sub(added);
     match seconds {
-        0..=59 => t("just now").to_owned(),
+        0..=59 => crate::i18n::tc("extension", "just now").to_owned(),
         60..=3599 => tn(seconds / 60, "{n} minute ago", "{n} minutes ago"),
         3600..=86_399 => tn(seconds / 3600, "{n} hour ago", "{n} hours ago"),
         86_400..=2_591_999 => tn(seconds / 86_400, "{n} day ago", "{n} days ago"),

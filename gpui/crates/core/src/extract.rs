@@ -67,7 +67,7 @@ pub fn unpack(path: &Path) -> Result<PathBuf, String> {
         ));
     }
     std::fs::create_dir_all(&into)
-        .map_err(|e| fmt(t("Could not make the folder: {why}"), &[("why", &e.to_string())]))?;
+        .map_err(|e| fmt(t("The folder could not be created: {error}"), &[("error", &e.to_string())]))?;
 
     let (mut command, flag, dir_flag): (Command, &str, &str) = match kind {
         Kind::Zip => (Command::new("unzip"), "-q", "-d"),

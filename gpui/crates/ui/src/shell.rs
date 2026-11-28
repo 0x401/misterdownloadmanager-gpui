@@ -22,7 +22,7 @@ use gpui_kit::component::{Sizable as _, TitleBar, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 // The look-up is `tr`, not `t`: in this crate `t` is the theme's tokens.
-use mdm_core::i18n::{self, fmt, tn, t as tr};
+use mdm_core::i18n::{self, fmt, tc, tn, t as tr};
 use mdm_core::settings::{ProxyMode, StartupView};
 use mdm_core::{Category, Pick, Selection, Settings, Status, Task, ago, bytes, eta, rate};
 use mdm_jobs::{Job, Runner};
@@ -43,7 +43,7 @@ impl View {
             View::All => tr("All Downloads"),
             View::Unfinished => tr("Unfinished"),
             View::Done => tr("Finished"),
-            View::Failed => tr("Failed"),
+            View::Failed => tc("extension", "Failed"),
             View::Category(category) => category.label(),
         }
     }
@@ -63,7 +63,7 @@ impl View {
     pub fn empty_hint(self) -> &'static str {
         match self {
             View::All => tr("Paste a link, or press “＋ New” at the top right"),
-            _ => tr("No downloads in this category yet"),
+            _ => tr("This category or queue holds no downloads yet."),
         }
     }
 }
@@ -298,7 +298,7 @@ impl CommandKind {
             CommandKind::All => tr("All Downloads").to_owned(),
             CommandKind::Unfinished => tr("Unfinished").to_owned(),
             CommandKind::Done => tr("Finished").to_owned(),
-            CommandKind::Failed => tr("Failed").to_owned(),
+            CommandKind::Failed => tc("extension", "Failed").to_owned(),
             CommandKind::Queues => tr("Queues").to_owned(),
             CommandKind::Scheduler => tr("Scheduler").to_owned(),
             CommandKind::Settings(section) => fmt(
@@ -610,7 +610,7 @@ impl Shell {
         let next_id = tasks.iter().map(|t| t.id).max().unwrap_or(0);
         let search = _cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder(tr("Search downloads"))
+                .placeholder(tc("extension", "Search downloads"))
                 .clean_on_escape()
         });
         // Typing has to re-run the filter, so the field's changes wake the shell.
@@ -1081,7 +1081,7 @@ impl Shell {
         let filename: String = raw_hint.chars().take(SUGGESTED_STEM_MAX + 8).collect();
         let filename_input = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder(tr("File name (editable)"))
+                .placeholder(tr("File name"))
                 .default_value(filename.clone())
         });
         let filename_subscription = cx.subscribe_in(
@@ -1127,7 +1127,7 @@ impl Shell {
         self.video_install = false;
         if looks_like_video(url) {
             hub.lookup(url.to_string());
-            self.video_state = tr("Looking up the video's qualities…").into();
+            self.video_state = tr("Looking up the qualities…").into();
         }
     }
 
@@ -1722,7 +1722,7 @@ fn queue_row(t: &Tokens, task: &Task, position: Option<usize>) -> AnyElement {
                 .flex_shrink_0()
                 .text_xs()
                 .text_color(t.text_tertiary)
-                .child(task.size.map(bytes).unwrap_or_else(|| tr("Size unknown").into())),
+                .child(task.size.map(bytes).unwrap_or_else(|| tr("size unknown").into())),
         )
         .into_any_element()
 }
@@ -1919,7 +1919,7 @@ impl Shell {
                     )
                     .child(
                         Button::new("new-download")
-                            .label(tr("＋ New"))
+                            .label(format!("＋ {}", tr("New")))
                             .primary()
                             .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                                 this.open_add(window, cx);
@@ -1972,7 +1972,7 @@ impl Shell {
                     })
                     .collect::<Vec<_>>(),
             )
-            .child(nav_group(t, tr("Queue")))
+            .child(nav_group(t, tc("column", "Queue")))
             .child(self.nav_row(
                 t,
                 tr("Queues"),
@@ -1999,7 +1999,7 @@ impl Shell {
             .child(divider(t))
             .child(self.nav_row(
                 t,
-                tr("Settings"),
+                tc("extension", "Settings"),
                 "⌘,".into(),
                 matches!(self.route, Route::Settings(_)),
                 cx,
@@ -2267,8 +2267,8 @@ impl Shell {
                         }
                         Err(why) => {
                             self.helper_status = fmt(
-                                tr("{name} could not be installed: {why}"),
-                                &[("name", tr(name)), ("why", &data(why))],
+                                tr("{what} could not be installed: {error}"),
+                                &[("what", tr(name)), ("error", &data(why))],
                             );
                             self.video_state = self.helper_status.clone();
                             self.video_install = false;
@@ -2978,7 +2978,7 @@ impl Shell {
                             .when(!searching, |this| {
                                 this.child(
                                     Button::new("empty-new")
-                                        .label(tr("New download"))
+                                        .label(tr("Add new download"))
                                         .primary()
                                         .mt_2()
                                         .on_click(cx.listener(
@@ -3456,7 +3456,7 @@ impl Shell {
                     .justify_between()
                     .border_b_1()
                     .border_color(t.border)
-                    .child(div().font_semibold().child(tr("Queue")))
+                    .child(div().font_semibold().child(tc("column", "Queue")))
                     .child(
                         div().text_xs().text_color(t.text_tertiary).child(fmt(
                             tr("{active} at a time · {waiting} waiting"),
@@ -3835,7 +3835,7 @@ impl Shell {
                         h_flex()
                             .justify_between()
                             .items_center()
-                            .child(div().text_size(px(16.)).font_semibold().child(tr("New download")))
+                            .child(div().text_size(px(16.)).font_semibold().child(tr("Add new download")))
                             .child(
                                 Button::new("reload-clipboard")
                                     .label(tr("Read the clipboard again"))
@@ -3887,7 +3887,7 @@ impl Shell {
                             )
                             .child(
                                 Button::new("add-browse-dir")
-                                    .label(tr("Browse…"))
+                                    .label(tr("Browse..."))
                                     .ghost()
                                     .small()
                                     .on_click(cx.listener(|_this: &mut Self, _: &ClickEvent, window, cx| {
@@ -3930,7 +3930,7 @@ impl Shell {
                             )
                             .child(
                                 Button::new("add-start")
-                                    .label(tr("Start download"))
+                                    .label(tr("Start Download"))
                                     .primary()
                                     .disabled(!has_link)
                                     .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
@@ -3992,9 +3992,9 @@ impl Shell {
                     .child(self.menu_item(t, MenuAction::Open, tr("Open file"), finished, menu.row, cx))
                     .child(self.menu_item(t, MenuAction::Reveal, tr("Open folder"), true, menu.row, cx))
                     .child(menu_divider(t))
-                    .child(self.menu_item(t, MenuAction::CopyLink, tr("Copy link"), has_link, menu.row, cx))
+                    .child(self.menu_item(t, MenuAction::CopyLink, tc("extension", "Copy link"), has_link, menu.row, cx))
                     .child(self.menu_item(t, MenuAction::Redownload, tr("Redownload"), has_link, menu.row, cx))
-                    .child(self.menu_item(t, MenuAction::VerifyChecksum, tr("Verify checksum…"), true, menu.row, cx))
+                    .child(self.menu_item(t, MenuAction::VerifyChecksum, tr("Verify checksum"), true, menu.row, cx))
                     .child(menu_divider(t))
                     .child(self.menu_item(
                         t,
@@ -4004,7 +4004,7 @@ impl Shell {
                         menu.row,
                         cx,
                     ))
-                    .child(self.menu_item(t, MenuAction::Remove, tr("Remove from list"), true, menu.row, cx)),
+                    .child(self.menu_item(t, MenuAction::Remove, tc("extension", "Remove from list"), true, menu.row, cx)),
             )
             .into_any_element()
     }
@@ -4108,7 +4108,7 @@ impl Shell {
                                                 )
                                             }
                                             mdm_core::checksum::Verdict::BadHash => {
-                                                tr("This isn't a checksum this can read").to_string()
+                                                tr("Not a checksum this can read").to_string()
                                             }
                                             mdm_core::checksum::Verdict::Unreadable(why) => why,
                                         };
@@ -4300,7 +4300,7 @@ impl Shell {
     }
 
     fn detail_body(&self, t: &Tokens, task: &Task, cx: &mut Context<Self>) -> AnyElement {
-        let size = task.size.map(bytes).unwrap_or_else(|| tr("Size unknown").into());
+        let size = task.size.map(bytes).unwrap_or_else(|| tr("size unknown").into());
         let cells = 12;
         // Each cell covers one slice of the file. Fill it by how much of that
         // slice the engine's segments have actually downloaded, so a row with
@@ -4452,7 +4452,7 @@ fn icon_button(
 fn status_look(t: &Tokens, status: Status) -> (&'static str, Rgba, Rgba) {
     match status {
         Status::Running => (tr("Downloading"), t.accent_soft, t.accent),
-        Status::Connecting => (tr("Connecting"), t.accent_soft, t.accent),
+        Status::Connecting => (tr("Connecting..."), t.accent_soft, t.accent),
         Status::Done => (tr("Finished"), t.success_soft, t.success),
         Status::Queued => (tr("Queued"), t.neutral_soft, t.text_secondary),
         Status::Paused => (tr("Paused"), t.neutral_soft, t.text_secondary),
@@ -4485,7 +4485,7 @@ fn row_meta(task: &Task) -> String {
                 ),
             }
         }
-        Status::Connecting => tr("Connecting…").into(),
+        Status::Connecting => tr("Connecting...").into(),
         Status::Done => task.size.map(bytes).unwrap_or_default(),
         Status::Queued => match task.size {
             Some(size) => fmt(tr("{size} · waiting"), &[("size", &data(bytes(size)))]),

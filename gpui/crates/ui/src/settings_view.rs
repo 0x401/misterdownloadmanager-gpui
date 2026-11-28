@@ -19,7 +19,7 @@ use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 // The look-up is `tr`, not `t`: in this crate `t` is the theme's tokens.
-use mdm_core::i18n::{self, t as tr};
+use mdm_core::i18n::{self, tc, t as tr};
 use mdm_core::settings::{ProxyMode, StartupView};
 use mdm_core::Category;
 
@@ -92,7 +92,7 @@ fn language_item(entity: Entity<Shell>) -> SettingItem {
     .description(tr(
         "Every window's language. Follow the system uses the one the system is set to.",
     ))
-    .keywords([tr("Language"), tr("language"), tr("Regional")])
+    .keywords(["Language", "language", "Regional"])
 }
 
 /// A choice setting with gpui-kit's native Dropdown field. Values are plain
@@ -221,7 +221,7 @@ fn speed_item(entity: Entity<Shell>) -> SettingItem {
         ),
     )
     .description(tr("The whole program's download limit; it applies to running downloads at once."))
-    .keywords([tr("Speed limit"), tr("Speed"), "MB", "KB", tr("Downloads")])
+    .keywords(["Speed limit", "Speed", "MB", "KB", "Downloads"])
 }
 
 /// A boolean setting with gpui-kit's native Switch field. The getter and
@@ -264,7 +264,7 @@ where
 /// One Independent SettingItem per block on the General page.
 fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
     vec![
-        dropdown_item(entity.clone(), tr("Show on startup"), tr("Which page the program opens on."), vec![tr("Startup page"), tr("All Downloads"), tr("Unfinished"), tr("Queue")],
+        dropdown_item(entity.clone(), tr("Show on startup"), tr("Which page the program opens on."), vec![tr("Startup page"), tr("All Downloads"), tr("Unfinished"), tc("column", "Queue")],
             vec![(tr("All Downloads"), "all"), (tr("Unfinished"), "unfinished"), (tr("Queues"), "queues")],
             |shell| match shell.settings.startup_view {
                 StartupView::All => "all", StartupView::Unfinished => "unfinished", StartupView::Queues => "queues",
@@ -326,7 +326,7 @@ fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
 fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<SettingItem> {
     match section {
         Section::Appearance => vec![
-            dropdown_item(entity.clone(), tr("Theme"), tr("The interface's colours."), vec![tr("Light"), tr("Dark"), tr("Appearance")],
+            dropdown_item(entity.clone(), tc("menu", "Theme"), tr("The interface's colours."), vec![tr("Light"), tr("Dark"), tr("Appearance")],
                 vec![(tr("Light"), "light"), (tr("Dark"), "dark")],
                 |shell| if shell.dark { "dark" } else { "light" },
                 |shell, value| shell.dark = value == "dark",
@@ -445,7 +445,7 @@ fn complex_items(section: Section, entity: Entity<Shell>) -> Vec<SettingItem> {
                 ),
             )
             .description(tr("New downloads take this route; the ones already going stay as they are."))
-            .keywords([tr("Proxy"), "Socks", "PAC", tr("system proxy")]);
+            .keywords(["Proxy", "Socks", "PAC", "system proxy"]);
             let note_item = block_item(entity.clone(), tr("Proxy status"), tr("Whether the proxy as set can be used."), vec![tr("Proxy"), tr("Status")], |shell, t, _cx| {
                 let ready = shell.settings.proxy.ready();
                 let note = match shell.settings.proxy.mode {
@@ -458,13 +458,13 @@ fn complex_items(section: Section, entity: Entity<Shell>) -> Vec<SettingItem> {
                 };
                 div().text_xs().text_color(if ready { t.text_tertiary } else { t.danger }).child(note).into_any_element()
             });
-            let manual_item = block_item(entity.clone(), tr("Manual"), tr("Write it as http://host:port."), vec![tr("Address"), tr("Username"), tr("Password"), "HTTP", "Socks"], |shell, t, cx| {
+            let manual_item = block_item(entity.clone(), tr("Manual"), tr("Write it as http://host:port."), vec![tr("Address"), tr("UserName"), tr("Password"), "HTTP", "Socks"], |shell, t, cx| {
                 if shell.settings.proxy.mode != ProxyMode::Manual {
                     return div().into_any_element();
                 }
                 v_flex().gap_3()
                     .child(shell.proxy_input(t, tr("Address"), &shell.proxy_url))
-                    .child(shell.proxy_input(t, tr("Username"), &shell.proxy_user))
+                    .child(shell.proxy_input(t, tr("UserName"), &shell.proxy_user))
                     .child(shell.proxy_input(t, tr("Password"), &shell.proxy_password))
                     .child(h_flex().gap_2().items_center()
                         .child(div().w(px(64.)).flex_shrink_0().text_xs().text_color(t.text_tertiary).child(tr("For")))
@@ -503,21 +503,21 @@ fn complex_items(section: Section, entity: Entity<Shell>) -> Vec<SettingItem> {
 fn section_keywords(section: Section) -> Vec<&'static str> {
     match section {
         Section::General => vec![
-            tr("On startup"), tr("Startup page"), tr("Portable mode"), tr("Browser capture"), tr("Register"), tr("Extension"), tr("Crash reports"), tr("Window position"), tr("System"), tr("Launch at startup"), tr("private"), tr("delete confirmation"), tr("General"),
+            "On startup", "Startup page", "Portable mode", "Browser capture", "Register", "Extension", "Crash reports", "Window position", "System", "Launch at startup", "private", "delete confirmation", "General",
         ],
-        Section::Appearance => vec![tr("Theme"), tr("Light"), tr("Dark"), tr("Density"), tr("Appearance"), tr("Compact"), tr("Cozy")],
-        Section::FileTypes => vec![tr("File types"), tr("A folder per file type"), tr("Category"), tr("Folder"), tr("Folder")],
-        Section::SaveTo => vec![tr("Save to"), tr("Save To"), tr("default folder"), tr("Downloads"), tr("Desktop"), tr("Documents"), tr("Movies")],
-        Section::Downloads => vec![tr("Simultaneous downloads"), tr("concurrent"), tr("Speed limit"), tr("Speed"), tr("download count")],
-        Section::Connection => vec![tr("Connections"), tr("Segments"), tr("Site rules"), tr("Headers"), tr("Browser-like"), "User-Agent"],
-        Section::Proxy => vec![tr("Proxy"), "Socks", tr("Manual"), tr("Automatic configuration script"), "PAC", tr("Address"), tr("Username"), tr("Password")],
-        Section::Logins => vec![tr("Site logins"), tr("Username"), tr("Password"), tr("Site")],
-        Section::Accounts => vec![tr("Accounts"), "Debrid", tr("login")],
-        Section::Sounds => vec![tr("When a download finishes"), tr("Sounds"), tr("sound"), tr("sound")],
-        Section::Regional => vec![tr("Regional"), tr("date"), tr("time"), tr("12 hours"), tr("24 hours"), tr("language")],
-        Section::Archives => vec![tr("Extract archives"), tr("The archive"), tr("Archives"), tr("Extract"), "7z", "RAR"],
-        Section::Helpers => vec![tr("Tools"), "yt-dlp", "ffmpeg", tr("Video"), tr("Quality"), tr("Install")],
-        Section::Remote => vec![tr("Remote control"), tr("remote"), tr("pairing"), tr("port"), tr("phone")],
+        Section::Appearance => vec!["Theme", "Light", "Dark", "Density", "Appearance", "Compact", "Cozy"],
+        Section::FileTypes => vec!["File types", "A folder per file type", "Category", "Folder", "Folder"],
+        Section::SaveTo => vec!["Save to", "Save To", "default folder", "Downloads", "Desktop", "Documents", "Movies"],
+        Section::Downloads => vec!["Simultaneous downloads", "concurrent", "Speed limit", "Speed", "download count"],
+        Section::Connection => vec!["Connections", "Segments", "Site rules", "Headers", "Browser-like", "User-Agent"],
+        Section::Proxy => vec!["Proxy", "Socks", "Manual", "Automatic configuration script", "PAC", "Address", "Username", "Password"],
+        Section::Logins => vec!["Site logins", "Username", "Password", "Site"],
+        Section::Accounts => vec!["Accounts", "Debrid", "login"],
+        Section::Sounds => vec!["When a download finishes", "Sounds", "sound", "sound"],
+        Section::Regional => vec!["Regional", "date", "time", "12 hours", "24 hours", "language"],
+        Section::Archives => vec!["Extract archives", "The archive", "Archives", "Extract", "7z", "RAR"],
+        Section::Helpers => vec!["Tools", "yt-dlp", "ffmpeg", "Video", "Quality", "Install"],
+        Section::Remote => vec!["Remote control", "remote", "pairing", "port", "phone"],
     }
 }
 
@@ -828,7 +828,7 @@ impl Shell {
                 .gap_4()
                 .child(setting_group(
                     t,
-                    tr("Theme"),
+                    tc("menu", "Theme"),
                     tr("Follow the system, or fix one."),
                     h_flex()
                         .gap_1()
@@ -1048,7 +1048,7 @@ impl Shell {
                         v_flex()
                             .gap_3()
                             .child(self.proxy_input(t, tr("Address"), &self.proxy_url))
-                            .child(self.proxy_input(t, tr("Username"), &self.proxy_user))
+                            .child(self.proxy_input(t, tr("UserName"), &self.proxy_user))
                             .child(self.proxy_input(t, tr("Password"), &self.proxy_password))
                             .child(
                                 h_flex()

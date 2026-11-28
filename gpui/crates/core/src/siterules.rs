@@ -16,6 +16,10 @@ pub struct SiteRule {
     pub connections: u32,
     /// User-Agent for these sites; empty keeps the engine's own.
     pub user_agent: String,
+    /// Ask these sites the way a browser connects from the first request.
+    pub browser_like: bool,
+    /// Extra request headers (name, value), replacing ones the download has.
+    pub headers: Vec<(String, String)>,
 }
 
 /// What applies to one address.
@@ -23,6 +27,8 @@ pub struct SiteRule {
 pub struct Applied {
     pub connections: Option<u32>,
     pub user_agent: Option<String>,
+    pub browser_like: bool,
+    pub headers: Vec<(String, String)>,
 }
 
 /// Whether `pattern` names the host of `url`.
@@ -95,6 +101,12 @@ pub fn for_url(rules: &[SiteRule], url: &str) -> Applied {
         if out.user_agent.is_none() && !rule.user_agent.trim().is_empty() {
             out.user_agent = Some(rule.user_agent.trim().to_string());
         }
+        out.browser_like |= rule.browser_like;
+        for (name, value) in &rule.headers {
+            if !out.headers.iter().any(|(n, _)| n.eq_ignore_ascii_case(name)) {
+                out.headers.push((name.clone(), value.clone()));
+            }
+        }
     }
     out
 }
@@ -102,6 +114,31 @@ pub fn for_url(rules: &[SiteRule], url: &str) -> Applied {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn browser_like_and_headers_come_from_the_first_matching_rule() {
+        let rules = vec![
+            SiteRule {
+                site: "example.com".into(),
+                browser_like: true,
+                headers: vec![("X-Test".into(), "one".into())],
+                ..Default::default()
+            },
+            SiteRule {
+                site: "*.example.com".into(),
+                headers: vec![("X-Test".into(), "two".into()), ("X-Other".into(), "yes".into())],
+                ..Default::default()
+            },
+        ];
+        let applied = for_url(&rules, "https://dl.example.com/a.zip");
+        // The first rule doesn't match this host; only the wildcard does.
+        assert!(!applied.browser_like);
+        assert_eq!(applied.headers[0], ("X-Test".into(), "two".into()));
+        assert_eq!(applied.headers[1], ("X-Other".into(), "yes".into()));
+        let root = for_url(&rules, "https://example.com/a.zip");
+        assert!(root.browser_like);
+        assert_eq!(root.headers[0], ("X-Test".into(), "one".into()));
+    }
 
     #[test]
     fn patterns_match_hosts_schemes_and_ports() {
@@ -123,11 +160,13 @@ mod tests {
                 site: "*.example.com".into(),
                 connections: 4,
                 user_agent: String::new(),
+                ..Default::default()
             },
             SiteRule {
                 site: "dl.example.com".into(),
                 connections: 12,
                 user_agent: "MyAgent".into(),
+                ..Default::default()
             },
         ];
         let a = for_url(&rules, "https://dl.example.com/a");

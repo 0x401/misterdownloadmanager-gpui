@@ -442,6 +442,8 @@ pub struct Shell {
     site_pattern: Entity<InputState>,
     site_connections: Entity<InputState>,
     site_agent: Entity<InputState>,
+    site_headers: Entity<InputState>,
+    site_browser_like: bool,
     /// The ⌘K command palette; kept alive so its input keeps focus state.
     command: Entity<CommandState>,
     command_open: bool,
@@ -587,6 +589,9 @@ impl Shell {
         let site_agent = _cx.new(|cx| {
             InputState::new(window, cx).placeholder("留空则跟随默认")
         });
+        let site_headers = _cx.new(|cx| {
+            InputState::new(window, cx).placeholder("每行 Name: value，可选")
+        });
         let command = _cx.new(|cx| CommandState::new(window, cx));
         let mut shell = Self {
             route: start_route(),
@@ -615,6 +620,8 @@ impl Shell {
             site_pattern,
             site_connections,
             site_agent,
+            site_headers,
+            site_browser_like: false,
             command,
             command_open: std::env::var_os("MDM_COMMAND_PALETTE").is_some(),
             video: mdm_core::video::VideoHub::new(),
@@ -4668,7 +4675,7 @@ impl Shell {
                 .child(setting_group(
                     t,
                     "站点规则",
-                    "按域名覆盖连接数与 User-Agent；第一条匹配的规则生效。",
+                    "按域名覆盖连接数、User-Agent 与请求头；先列出的规则优先。",
                     v_flex()
                         .gap_2()
                         .child(
@@ -4688,7 +4695,23 @@ impl Shell {
                                 ),
                         )
                         .child(
-                            div().text_xs().text_color(t.text_tertiary).child("站点 · 连接 · User-Agent"),
+                            h_flex()
+                                .gap_1()
+                                .child(div().flex_1().min_w_0().child(Input::new(&self.site_headers).small()))
+                                .child(
+                                    Button::new("site-rule-browser")
+                                        .label("仿浏览器连接")
+                                        .when(self.site_browser_like, |b| b.primary())
+                                        .when(!self.site_browser_like, |b| b.ghost())
+                                        .small()
+                                        .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                                            this.site_browser_like = !this.site_browser_like;
+                                            cx.notify();
+                                        })),
+                                ),
+                        )
+                        .child(
+                            div().text_xs().text_color(t.text_tertiary).child("站点 · 连接 · User-Agent ｜ 请求头每行 Name: value ｜ 仿浏览器连接"),
                         )
                         .children(
                             self.settings
@@ -5141,15 +5164,21 @@ impl Shell {
     /// One saved site rule, with a button to remove it.
     fn site_rule_row(&self, t: &Tokens, at: usize, cx: &mut Context<Self>) -> AnyElement {
         let rule = &self.settings.site_rules[at];
+        let extras = [
+            rule.browser_like.then(|| "仿浏览器".to_owned()),
+            (!rule.headers.is_empty()).then(|| format!("{} 个请求头", rule.headers.len())),
+        ]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" · ");
         let label = format!(
-            "{} · {} · {}",
+            "{} · {} · {}{}{}",
             rule.site,
             rule.connections,
-            if rule.user_agent.is_empty() {
-                "默认"
-            } else {
-                &rule.user_agent
-            }
+            if rule.user_agent.is_empty() { "默认" } else { &rule.user_agent },
+            if extras.is_empty() { "" } else { " · " },
+            extras
         );
         h_flex()
             .justify_between()
@@ -5192,6 +5221,18 @@ impl Shell {
             .unwrap_or(0)
             .clamp(mdm_core::settings::MIN_CONNECTIONS, mdm_core::settings::MAX_CONNECTIONS);
         let agent = self.site_agent.read(cx).value().trim().to_string();
+        let headers: Vec<(String, String)> = self
+            .site_headers
+            .read(cx)
+            .value()
+            .lines()
+            .filter_map(|line| {
+                let (name, value) = line.split_once(':')?;
+                let name = name.trim();
+                let value = value.trim();
+                (!name.is_empty() && !value.is_empty()).then(|| (name.to_owned(), value.to_owned()))
+            })
+            .collect();
         if pattern.is_empty() {
             return;
         }
@@ -5203,11 +5244,16 @@ impl Shell {
         {
             rule.connections = connections;
             rule.user_agent = agent;
+            rule.headers = headers;
+            rule.browser_like = self.site_browser_like;
         } else {
             self.settings.site_rules.push(mdm_core::siterules::SiteRule {
                 site: pattern,
                 connections,
                 user_agent: agent,
+                headers,
+                browser_like: self.site_browser_like,
+                ..Default::default()
             });
         }
         self.persist_settings();

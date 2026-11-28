@@ -9,9 +9,10 @@ publish = false
 
 [dependencies]
 mdm-core = { path = "../core" }
-# No `browser-connection`: that feature pulls wreq and BoringSSL's C sources.
-# It comes back when the interface offers the per-site choice the engine has.
-mdm-engine = { path = "../../../crates/engine", default-features = false }
+# `browser-connection` (on by default) is needed by the per-site "connect like
+# a browser" rule. It pulls wreq/BoringSSL's C sources; a build needs CMake,
+# a C compiler and libclang.
+mdm-engine = { path = "../../../crates/engine" }
 tokio = { version = "1", features = ["rt-multi-thread", "time", "net"] }
 url = "2"
 

@@ -56,6 +56,9 @@ impl Job {
         if let Some(cookies) = cookies {
             headers.push(("Cookie".into(), cookies.to_owned()));
         }
+        // Site rules are appended last so they replace a header the browser
+        // handed over (a rule's Referer wins over the captured one).
+        headers.extend(applied.headers.iter().cloned());
         let req = Request::with_headers(parsed, Destination::Dir(dir.clone()), &headers);
         let connections = applied.connections.unwrap_or(connections);
         let mut options = Options {
@@ -68,6 +71,13 @@ impl Job {
             options.user_agent = agent.clone();
             options.automatic_agent = false;
         }
+        // A User-Agent named as a header wins like any other header; keep the
+        // options' agent in step since the browser-like client reads it too.
+        if let Some((_, agent)) = applied.headers.iter().find(|(name, _)| name.eq_ignore_ascii_case("user-agent")) {
+            options.user_agent = agent.clone();
+            options.automatic_agent = false;
+        }
+        options.browser_first = applied.browser_like;
         if let Some(body) = post {
             mdm_engine::download::set_post(&mut options, body);
         }

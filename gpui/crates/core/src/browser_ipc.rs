@@ -102,6 +102,23 @@ impl LinksPart {
 pub struct VideoLookup {
     pub address: String,
     pub title: Option<String>,
+    /// The page the button was on, and the stream its player plays.
+    pub page: Option<String>,
+    pub src: Option<String>,
+}
+
+impl VideoLookup {
+    /// yt-dlp looks up the stream when there is one, else the page.
+    pub fn target(&self) -> &str {
+        for candidate in [self.src.as_deref(), self.page.as_deref(), Some(self.address.as_str())] {
+            if let Some(value) = candidate
+                && !value.is_empty()
+            {
+                return value;
+            }
+        }
+        ""
+    }
 }
 
 /// A choice made in the browser's quality menu.
@@ -548,6 +565,20 @@ fn handle(conn: TcpStream, token: &str, tx: &Sender<Request>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_video_lookup_uses_the_stream_then_the_page() {
+        let lookup: VideoLookup = serde_json::from_str(
+            r#"{"page":"https://site.test/watch","src":"https://cdn.test/v.mp4"}"#,
+        )
+        .unwrap();
+        assert_eq!(lookup.target(), "https://cdn.test/v.mp4");
+        let page_only: VideoLookup = serde_json::from_str(
+            r#"{"page":"https://site.test/watch"}"#,
+        )
+        .unwrap();
+        assert_eq!(page_only.target(), "https://site.test/watch");
+    }
 
     #[test]
     fn a_link_part_is_placed_only_with_a_sane_batch() {

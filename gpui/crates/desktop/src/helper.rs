@@ -33,6 +33,9 @@ struct Message {
     /// Only asking for rules / saying hello: nothing for us to download.
     rules: bool,
     hello: bool,
+    /// "Open the download-video window": it carries a page url too, but is
+    /// not a file download. Never hand it to the plain download path.
+    video: bool,
     /// Popup / quality-menu questions are passed through to the app untouched.
     recent: Option<serde_json::Value>,
     #[serde(alias = "downloadAct")]
@@ -93,7 +96,7 @@ impl Message {
 
 impl Message {
     fn is_download(&self) -> bool {
-        !self.url.is_empty() && !self.rules && !self.hello && !self.is_question()
+        !self.url.is_empty() && !self.rules && !self.hello && !self.video && !self.is_question()
     }
 
     /// Popup / quality-menu questions go to the app; only `rules` / `hello`
@@ -253,6 +256,13 @@ pub fn serve() -> usize {
             message.url,
             message.browser()
         ));
+        if message.video {
+            // The extension wants the video's own download window. We have no
+            // separate one: its quality menu (video_lookup) is the way to add
+            // a video. Never treat this page url as a file to download.
+            reply(serde_json::json!({ "ok": false, "why": "use-window" }));
+            continue;
+        }
         if let Some(declined) = &message.declined {
             mdm_core::extension_seen::note(&format!("declined: {declined}"));
             reply(serde_json::json!({ "ok": true }));

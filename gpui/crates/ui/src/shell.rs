@@ -3042,8 +3042,9 @@ impl Shell {
             column = column.child(
                 TabBar::new("quality-tabs")
                     .pill()
-                    .child(Tab::new().label(format!("视频 {video_count}")))
-                    .child(Tab::new().label(format!("音频 {audio_count}")))
+                    .small()
+                    .child(Tab::new().small().label(format!("视频 {video_count}")))
+                    .child(Tab::new().small().label(format!("音频 {audio_count}")))
                     .selected_index(if tab == QualityTab::Video { 0 } else { 1 })
                     .on_click(cx.listener(|this, ix: &usize, window, cx| {
                         let tab = if *ix == 0 { QualityTab::Video } else { QualityTab::Audio };

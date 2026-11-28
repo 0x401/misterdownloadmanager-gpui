@@ -302,6 +302,17 @@ pub fn serve() -> usize {
             "{} url={:?} name={:?} mime={:?} size={:?}",
             kind, message.url, message.filename, message.mime, message.size
         ));
+        if message.open.unwrap_or(false) {
+            // "Open Mister Download Manager": wake the running window, or
+            // start the app when none is running. Wake goes through the
+            // single-instance socket, whose owner calls activate(true).
+            let woken = crate::single_instance::wake();
+            if !woken {
+                mdm_core::browser_ipc::start_app();
+            }
+            reply(serde_json::json!({ "ok": true }));
+            continue;
+        }
         if message.video {
             // The extension wants the video's own download window. We have no
             // separate one: its quality menu (video_lookup) is the way to add

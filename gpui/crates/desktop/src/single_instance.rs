@@ -93,3 +93,16 @@ fn send(message: &Message) -> std::io::Result<()> {
         }
     }
 }
+
+/// Ask the running copy to show its window. Used by the browser helper when
+/// the extension's "Open Mister Download Manager" button is clicked.
+pub fn wake() -> bool {
+    #[cfg(unix)]
+    {
+        send(&Message::Wake).is_ok()
+    }
+    #[cfg(not(unix))]
+    {
+        false
+    }
+}

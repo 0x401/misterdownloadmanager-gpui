@@ -443,9 +443,27 @@ pub fn deliver_or_start_line(line: &str) -> bool {
     if deliver_line(line).is_some_and(|answer| answer == "ok") {
         return true;
     }
-    // `deliver` already failed, so nothing is listening at that port. A
-    // second app would be stopped by the single-instance lock, so it is safe
-    // to start one even if a stale `browser-port.json` was left by a crash.
+    // Nothing is listening at our port. Starting a second copy would be
+    // stopped by the single-instance lock, so this is safe even after a crash
+    // left a stale endpoint file.
+    if !start_app() {
+        return false;
+    }
+    // The new app writes browser-port.json as it comes up; retry while it does.
+    let started = std::time::Instant::now();
+    while started.elapsed() < std::time::Duration::from_secs(20) {
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        if deliver_line(line).is_some_and(|answer| answer == "ok") {
+            return true;
+        }
+    }
+    false
+}
+
+/// Start the app detached, outside the browser's process tree (browsers kill
+/// a native host's whole tree). Also used by the extension's "Open" button
+/// when no copy is running yet.
+pub fn start_app() -> bool {
     let Some(app) = main_program() else {
         return false;
     };
@@ -460,7 +478,6 @@ pub fn deliver_or_start_line(line: &str) -> bool {
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt as _;
-        // A new session: the browser must not take the app down with us.
         command.process_group(0);
     }
     #[cfg(windows)]
@@ -470,18 +487,7 @@ pub fn deliver_or_start_line(line: &str) -> bool {
         const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
         command.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
     }
-    if command.spawn().is_err() {
-        return false;
-    }
-    // The new app writes browser-port.json as it comes up; retry while it does.
-    let started = std::time::Instant::now();
-    while started.elapsed() < std::time::Duration::from_secs(20) {
-        std::thread::sleep(std::time::Duration::from_millis(150));
-        if deliver_line(line).is_some_and(|answer| answer == "ok") {
-            return true;
-        }
-    }
-    false
+    command.spawn().is_ok()
 }
 
 /// Send one already-built JSON line (with the token added here) to the app and

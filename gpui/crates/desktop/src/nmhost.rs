@@ -7,6 +7,10 @@
 
 #[path = "helper.rs"]
 mod helper;
+// The host only sends a wake; the listening half is compiled but unused here.
+#[allow(dead_code)]
+#[path = "single_instance.rs"]
+mod single_instance;
 
 fn main() {
     helper::serve();

@@ -23,6 +23,11 @@ struct Message {
     filename: Option<String>,
     /// The browser's `Cookie` header for this download.
     cookies: Option<String>,
+    /// The address after redirects, when it differs from `url`.
+    #[serde(alias = "finalUrl")]
+    final_url: Option<String>,
+    /// A form POST body, when the browser captured one.
+    post: Option<String>,
     /// A right-click "Download with MDM" is never filtered by the extension.
     explicit: bool,
     /// Only asking for rules / saying hello: nothing for us to download.
@@ -135,6 +140,25 @@ fn reply(value: serde_json::Value) {
     }
 }
 
+/// Build the download message for the app, keeping the extension's own field
+/// names and spelling so nothing has to be translated at either end.
+fn download_line(message: &Message) -> String {
+    let mut body = serde_json::Map::new();
+    body.insert("url".into(), serde_json::json!(message.url));
+    for (key, value) in [
+        ("referer", message.referrer.as_ref()),
+        ("name", message.filename.as_ref()),
+        ("cookies", message.cookies.as_ref()),
+        ("final_url", message.final_url.as_ref()),
+        ("post", message.post.as_ref()),
+    ] {
+        if let Some(value) = value {
+            body.insert(key.into(), serde_json::json!(value));
+        }
+    }
+    serde_json::Value::Object(body).to_string()
+}
+
 /// Serve messages until the browser closes stdin. Returns the number of
 /// downloads handed to the app; the CLI prints it for the registration check.
 pub fn serve() -> usize {
@@ -208,12 +232,7 @@ pub fn serve() -> usize {
             }));
             continue;
         }
-        let ok = mdm_core::browser_ipc::deliver_or_start(
-            &message.url,
-            message.referrer.as_deref(),
-            message.filename.as_deref(),
-            message.cookies.as_deref(),
-        );
+        let ok = mdm_core::browser_ipc::deliver_or_start_line(&download_line(&message));
         if ok {
             delivered += 1;
         }

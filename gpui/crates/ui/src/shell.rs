@@ -1049,7 +1049,7 @@ impl Shell {
             } else {
                 Some(sheet.filename.trim().to_string())
             };
-            self.queue_download(sheet.url, String::new(), Some(sheet.dir), name, None, cx);
+            self.queue_download(sheet.url, String::new(), Some(sheet.dir), name, None, None, None, cx);
         }
     }
 
@@ -1907,7 +1907,7 @@ impl Shell {
     /// Adds a download to the list. It runs when a slot is free: the list may
     /// hold more downloads than the settings let run at once.
     fn start_download(&mut self, url: String, checksum: String, cx: &mut Context<Self>) {
-        self.queue_download(url, checksum, None, None, None, cx);
+        self.queue_download(url, checksum, None, None, None, None, None, cx);
     }
 
     /// Queue a link, with an optional folder and name from the browser.
@@ -1918,6 +1918,8 @@ impl Shell {
         dir: Option<std::path::PathBuf>,
         name: Option<String>,
         cookies: Option<String>,
+        final_url: Option<String>,
+        post: Option<String>,
         cx: &mut Context<Self>,
     ) {
         self.next_id += 1;
@@ -1930,6 +1932,8 @@ impl Shell {
         let mut row = Task::new(id, hint, dir);
         row.checksum = checksum;
         row.cookies = cookies;
+        row.final_url = final_url;
+        row.post = post;
         row.source = url;
         row.host = host_of(&row.source);
         row.status = Status::Queued;
@@ -2130,6 +2134,8 @@ impl Shell {
                         dir,
                         capture.name,
                         capture.cookies,
+                        capture.final_url,
+                        capture.post,
                         cx,
                     );
                 }
@@ -2362,11 +2368,11 @@ impl Shell {
             if active >= limit {
                 break;
             }
-            let (id, url, dir, limit, checksum, applied, cookies) = {
+            let (id, url, dir, limit, checksum, applied, cookies, post) = {
                 let task = &self.tasks[ix];
                 (
                     task.id,
-                    task.source.clone(),
+                    task.final_url.clone().unwrap_or_else(|| task.source.clone()),
                     task.dir.clone(),
                     self.limit_for(task),
                     task.checksum.clone(),
@@ -2375,6 +2381,7 @@ impl Shell {
                         &task.source,
                     ),
                     task.cookies.clone(),
+                    task.post.clone(),
                 )
             };
             match self.runner.start(
@@ -2386,6 +2393,7 @@ impl Shell {
                 &checksum,
                 &applied,
                 cookies.as_deref(),
+                post.as_deref(),
             ) {
                 Ok(job) => {
                     job.set_limit(limit);

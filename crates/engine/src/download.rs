@@ -399,6 +399,12 @@ impl Request {
     }
 }
 
+/// Set a form POST body on `options` from a plain string, for interfaces that
+/// don't depend on `bytes` themselves.
+pub fn set_post(options: &mut Options, body: &str) {
+    options.post = Some(Bytes::from(body.to_owned()));
+}
+
 /// Cloneable (the network and disk errors it wraps are shared), so a snapshot can carry the
 /// failure itself for an interface to word in its own language (`Snapshot::failure`).
 #[derive(Clone, Debug, thiserror::Error)]

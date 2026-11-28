@@ -41,6 +41,7 @@ impl Job {
         checksum: &str,
         applied: &Applied,
         cookies: Option<&str>,
+        post: Option<&str>,
     ) -> Result<Job, String> {
         let parsed = url::Url::parse(url).map_err(|e| format!("{e}"))?;
         let hint = parsed
@@ -66,6 +67,9 @@ impl Job {
         if let Some(agent) = &applied.user_agent {
             options.user_agent = agent.clone();
             options.automatic_agent = false;
+        }
+        if let Some(body) = post {
+            mdm_engine::download::set_post(&mut options, body);
         }
         let download = Download::start(req, options);
         Ok(Job {
@@ -312,9 +316,10 @@ impl Runner {
         checksum: &str,
         applied: &Applied,
         cookies: Option<&str>,
+        post: Option<&str>,
     ) -> Result<Job, String> {
         let _inside = self.rt.enter();
-        Job::start(id, url, dir, connections, proxy, checksum, applied, cookies)
+        Job::start(id, url, dir, connections, proxy, checksum, applied, cookies, post)
     }
 
     /// Continues a stopped download from its state file.

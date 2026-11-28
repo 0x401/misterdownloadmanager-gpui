@@ -138,6 +138,12 @@ pub struct Task {
     /// The browser's `Cookie` header, for downloads that need a login.
     #[serde(default)]
     pub cookies: Option<String>,
+    /// The address after redirects: what the engine actually fetches.
+    #[serde(default)]
+    pub final_url: Option<String>,
+    /// A form POST body, when the browser captured one.
+    #[serde(default)]
+    pub post: Option<String>,
     /// Where an archive was unpacked, or why it could not be.
     #[serde(default)]
     pub extract: Option<String>,
@@ -178,6 +184,8 @@ impl Task {
             speed_limit: 0,
             checksum: String::new(),
             cookies: None,
+            final_url: None,
+            post: None,
             extract: None,
             priority: 0,
             connections: 0,

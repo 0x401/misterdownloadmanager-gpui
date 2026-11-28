@@ -3229,6 +3229,16 @@ impl Shell {
             .items_center()
             .justify_center()
             .bg(rgba(0x00000059))
+            .id("add-scrim")
+            .on_mouse_move(cx.listener(|_, _: &MouseMoveEvent, _, cx| {
+                cx.stop_propagation();
+            }))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|_, _: &MouseDownEvent, _, cx| {
+                    cx.stop_propagation();
+                }),
+            )
             .child(
                 v_flex()
                     .w(px(480.))
@@ -3425,6 +3435,9 @@ impl Shell {
                     .absolute()
                     .inset_0()
                     .id("menu-scrim")
+                    .on_mouse_move(cx.listener(|_, _: &MouseMoveEvent, _, cx| {
+                        cx.stop_propagation();
+                    }))
                     .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
                         this.menu = None;
                         cx.notify();
@@ -3486,6 +3499,9 @@ impl Shell {
                     .inset_0()
                     .bg(rgba(0x00000059))
                     .id("checksum-scrim")
+                    .on_mouse_move(cx.listener(|_, _: &MouseMoveEvent, _, cx| {
+                        cx.stop_propagation();
+                    }))
                     .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
                         this.checksum_dialog = None;
                         cx.notify();

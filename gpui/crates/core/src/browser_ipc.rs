@@ -106,6 +106,9 @@ pub enum Request {
     VideoPoll { token: String, reply: SyncSender<String> },
     /// The quality menu picks one of the qualities.
     VideoPick { pick: VideoPick, reply: SyncSender<String> },
+    /// A button in the extension: open/show a window, reveal a download, or
+    /// ask about the video button's panel rules.
+    UiControl { kind: String, value: Option<String>, reply: SyncSender<String> },
 }
 
 /// One line from the helper: the token plus a flattened command.
@@ -138,6 +141,18 @@ struct Envelope {
     video_poll: Option<String>,
     #[serde(default)]
     video_pick: Option<VideoPick>,
+    #[serde(default)]
+    open: Option<bool>,
+    #[serde(default, alias = "openOptions")]
+    open_options: Option<serde_json::Value>,
+    #[serde(default, alias = "showDownload")]
+    show_download: Option<String>,
+    #[serde(default, alias = "showSite")]
+    show_site: Option<String>,
+    #[serde(default, alias = "hideSite")]
+    hide_site: Option<String>,
+    #[serde(default)]
+    panel: Option<serde_json::Value>,
     // Acknowledged but not implemented: an automation query, a pair request,
     // or any of the other commands beyond IDM. Recognising them lets us answer
     // honestly instead of mistaking them for a download.
@@ -158,6 +173,12 @@ impl Envelope {
             || self.video_lookup.is_some()
             || self.video_poll.is_some()
             || self.video_pick.is_some()
+            || self.open.unwrap_or(false)
+            || self.open_options.is_some()
+            || self.show_download.is_some()
+            || self.show_site.is_some()
+            || self.hide_site.is_some()
+            || self.panel.is_some()
             || self.query.is_some()
             || self.api.is_some()
             || self.action.is_some()
@@ -199,6 +220,24 @@ fn classify(env: Envelope, reply: SyncSender<String>) -> Option<Request> {
     }
     if let Some(pick) = env.video_pick {
         return Some(Request::VideoPick { pick, reply });
+    }
+    let control = if env.open.unwrap_or(false) {
+        Some(("open", None))
+    } else if env.open_options.is_some() {
+        Some(("open-options", None))
+    } else if let Some(addr) = env.show_download {
+        Some(("show-download", Some(addr)))
+    } else if env.show_site.is_some() {
+        Some(("show-site", None))
+    } else if env.hide_site.is_some() {
+        Some(("hide-site", None))
+    } else if env.panel.is_some() {
+        Some(("panel", None))
+    } else {
+        None
+    };
+    if let Some((kind, value)) = control {
+        return Some(Request::UiControl { kind: kind.into(), value, reply });
     }
     None
 }

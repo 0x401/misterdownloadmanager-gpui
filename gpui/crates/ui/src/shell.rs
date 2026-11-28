@@ -2167,6 +2167,10 @@ impl Shell {
                     let answer = self.browser_pick(&pick, cx);
                     let _ = reply.send(json_line(&VideoReply::from(answer)));
                 }
+                mdm_core::browser_ipc::Request::UiControl { kind, value, reply } => {
+                    self.ui_control(&kind, value.as_deref(), cx);
+                    let _ = reply.send(json_line(&serde_json::json!({ "ok": true })));
+                }
             }
         }
     }
@@ -2258,6 +2262,32 @@ impl Shell {
         mdm_core::browser_reply::VideoLookupAnswer {
             state: STARTED.into(),
             ..Default::default()
+        }
+    }
+
+    /// Buttons in the extension that ask the app to show itself or a row.
+    /// The ones about the video button's panel have no setting of ours yet;
+    /// answering `ok` lets the extension use its own defaults.
+    fn ui_control(&mut self, kind: &str, value: Option<&str>, cx: &mut Context<Self>) {
+        match kind {
+            "open" => cx.notify(),
+            "open-options" => self.go(Route::Settings(Section::General), cx),
+            "show-download" => {
+                if let Some(addr) = value {
+                    let found = self
+                        .tasks
+                        .iter()
+                        .find(|task| task.source == addr || task.final_url.as_deref() == Some(addr))
+                        .map(|task| task.id);
+                    if let Some(id) = found {
+                        self.selection.set(id);
+                        self.go(Route::Downloads(View::All), cx);
+                    }
+                }
+            }
+            // No per-site button rules yet: let the extension keep its defaults.
+            "show-site" | "hide-site" | "panel" => {}
+            _ => {}
         }
     }
 

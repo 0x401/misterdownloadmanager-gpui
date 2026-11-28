@@ -43,6 +43,16 @@ struct Message {
     video_poll: Option<serde_json::Value>,
     #[serde(alias = "videoPick")]
     video_pick: Option<serde_json::Value>,
+    open: Option<bool>,
+    #[serde(alias = "openOptions")]
+    open_options: Option<serde_json::Value>,
+    #[serde(alias = "showDownload")]
+    show_download: Option<String>,
+    #[serde(alias = "showSite")]
+    show_site: Option<String>,
+    #[serde(alias = "hideSite")]
+    hide_site: Option<String>,
+    panel: Option<serde_json::Value>,
     /// The extension's version, stamped on every message.
     #[serde(default)]
     v: Option<String>,
@@ -85,6 +95,12 @@ impl Message {
             || self.video_lookup.is_some()
             || self.video_poll.is_some()
             || self.video_pick.is_some()
+            || self.open.unwrap_or(false)
+            || self.open_options.is_some()
+            || self.show_download.is_some()
+            || self.show_site.is_some()
+            || self.hide_site.is_some()
+            || self.panel.is_some()
     }
 
     /// Forward a question in the field names the app's IPC expects. The
@@ -108,6 +124,24 @@ impl Message {
             // The extension sends `{token}`; the app expects the bare token.
             let token = v.get("token").and_then(|t| t.as_str()).unwrap_or_default();
             body.insert("video_poll".into(), serde_json::json!(token));
+        }
+        if self.open.unwrap_or(false) {
+            body.insert("open".into(), serde_json::json!(true));
+        }
+        if let Some(v) = &self.open_options {
+            body.insert("open_options".into(), v.clone());
+        }
+        if let Some(v) = &self.show_download {
+            body.insert("show_download".into(), serde_json::json!(v));
+        }
+        if let Some(v) = &self.show_site {
+            body.insert("show_site".into(), serde_json::json!(v));
+        }
+        if let Some(v) = &self.hide_site {
+            body.insert("hide_site".into(), serde_json::json!(v));
+        }
+        if let Some(v) = &self.panel {
+            body.insert("panel".into(), v.clone());
         }
         if body.is_empty() {
             return None;

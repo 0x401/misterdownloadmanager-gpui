@@ -10,6 +10,7 @@
 	A private window's downloads stay in the list after it closes.	A private window's downloads stay in the list after it closes.
 	A short sound plays when a download finishes.	A short sound plays when a download finishes.
 	A sound plays when a download finishes.	A sound plays when a download finishes.
+	Actions	Actions
 	Add a rule	Add a rule
 	Add-on	Add-on
 	Added	Added
@@ -117,7 +118,6 @@
 	Paste the PAC script.	Paste the PAC script.
 	Paste the PAC script; it decides the proxy for each address.	Paste the PAC script; it decides the proxy for each address.
 	Paste the checksum the file's page publishes. A finished file is checked now; one still downloading, when it ends.	Paste the checksum the file's page publishes. A finished file is checked now; one still downloading, when it ends.
-	Paused · {done}	Paused · {done}
 	Per site: connections, user agent, headers, browser-like connections.	Per site: connections, user agent, headers, browser-like connections.
 	Play a sound	Play a sound
 	Play a sound when a download finishes	Play a sound when a download finishes
@@ -154,7 +154,6 @@
 	Startup page	Startup page
 	Startup writes a LaunchAgent for you; how private downloads are cleared; what deleting asks first.	Startup writes a LaunchAgent for you; how private downloads are cleared; what deleting asks first.
 	Stop the downloads at that time; empty runs on.	Stop the downloads at that time; empty runs on.
-	Stopped · press Space to retry	Stopped · press Space to retry
 	Straight to the network, no proxy.	Straight to the network, no proxy.
 	System	System
 	The address works; new downloads go through this proxy.	The address works; new downloads go through this proxy.
@@ -238,16 +237,11 @@
 	{name} {version} is installed: choose the quality again	{name} {version} is installed: choose the quality again
 	{name} {version} is the program now	{name} {version} is the program now
 	{name}: not installed	{name}: not installed
-	{rate} · {connections}	{rate} · {connections}
-	{rate} · {left} left · {connections}	{rate} · {left} left · {connections}
 	{shown} shown · {selected} selected	{shown} shown · {selected} selected
-	{size} · waiting	{size} · waiting
-	{why} · press Space to retry	{why} · press Space to retry
 	⌘F to search the settings	⌘F to search the settings
 	✓ Matches: the file is the one the checksum names	✓ Matches: the file is the one the checksum names
 	✗ Mismatch: the file's is {got}	✗ Mismatch: the file's is {got}
 @plural	Move the {n} chosen download and its file to the Trash?|Move the {n} chosen downloads and their files to the Trash?	Move the {n} chosen download and its file to the Trash?|Move the {n} chosen downloads and their files to the Trash?
-@plural	{n} connection|{n} connections	{n} connection|{n} connections
 @plural	{n} day|{n} days	{n} day|{n} days
 @plural	{n} day ago|{n} days ago	{n} day ago|{n} days ago
 @plural	{n} hour ago|{n} hours ago	{n} hour ago|{n} hours ago

@@ -11,6 +11,7 @@
 	A private window's downloads stay in the list after it closes.	关闭隐身窗口后仍保留其下载记录。
 	A short sound plays when a download finishes.	一个下载完成时播放短提示音。
 	A sound plays when a download finishes.	一个下载完成时播放提示音。
+	Actions	操作
 	Add a rule	新增规则
 	Add-on	插件
 	Added	加入
@@ -118,7 +119,6 @@
 	Paste the PAC script.	粘贴 PAC 脚本内容。
 	Paste the PAC script; it decides the proxy for each address.	粘贴 PAC 脚本内容，由它按地址决定走哪个代理。
 	Paste the checksum the file's page publishes. A finished file is checked now; one still downloading, when it ends.	粘贴官方公布的文件哈希；已完成的文件会立即校验，未完成的在下载结束时校验。
-	Paused · {done}	已暂停 · {done}
 	Per site: connections, user agent, headers, browser-like connections.	按域名覆盖连接数、UA、请求头、仿浏览器。
 	Play a sound	播放提示音
 	Play a sound when a download finishes	下载完成时播放提示音
@@ -155,7 +155,6 @@
 	Startup page	启动页
 	Startup writes a LaunchAgent for you; how private downloads are cleared; what deleting asks first.	开机启动写入用户 LaunchAgent；隐身下载的清空方式；删除前的确认。
 	Stop the downloads at that time; empty runs on.	到点停下手上的下载；留空则一直跑。
-	Stopped · press Space to retry	已停止 · 按空格重试
 	Straight to the network, no proxy.	直接连接，不经过代理。
 	System	系统设置
 	The address works; new downloads go through this proxy.	地址可用，新下载会走这个代理。
@@ -239,16 +238,11 @@
 	{name} {version} is installed: choose the quality again	{name} {version} 已安装，可重新选择画质
 	{name} {version} is the program now	{name} {version} 已设为指定程序
 	{name}: not installed	{name}：未安装
-	{rate} · {connections}	{rate} · {connections}
-	{rate} · {left} left · {connections}	{rate} · 剩 {left} · {connections}
 	{shown} shown · {selected} selected	{shown} 项 · 已选 {selected}
-	{size} · waiting	{size} · 等待中
-	{why} · press Space to retry	{why} · 按空格重试
 	⌘F to search the settings	⌘F 搜索设置
 	✓ Matches: the file is the one the checksum names	✓ 校验通过，文件与哈希一致
 	✗ Mismatch: the file's is {got}	✗ 校验失败，文件实际为 {got}
 @plural	Move the {n} chosen download and its file to the Trash?|Move the {n} chosen downloads and their files to the Trash?	确定把选中的 {n} 个下载及其文件移入废纸篓吗？
-@plural	{n} connection|{n} connections	{n} 条连接
 @plural	{n} day|{n} days	{n} 天
 @plural	{n} day ago|{n} days ago	{n} 天前
 @plural	{n} hour ago|{n} hours ago	{n} 小时前

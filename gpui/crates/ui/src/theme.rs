@@ -99,10 +99,8 @@ pub mod layout {
     pub const TITLE_H: Pixels = px(56.);
     pub const SIDEBAR_W: Pixels = px(248.);
     /// The settings section column, beside the sidebar (PLAN.md §2.2).
-    pub const DETAIL_W: Pixels = px(340.);
 
     pub const RADIUS_SM: Pixels = px(4.);
     pub const RADIUS_MD: Pixels = px(6.);
-    pub const RADIUS_LG: Pixels = px(8.);
     pub const RADIUS_XL: Pixels = px(12.);
 }

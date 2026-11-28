@@ -7,6 +7,7 @@
 //! The rows come from [`mdm_core`]; this file paints them and turns clicks into
 //! [`Pick`]s. No rule about what a download *is* lives here.
 
+use crate::downloads_table::{self, DownloadsTable, Row, Shared};
 use crate::settings_view::setting_group;
 use crate::theme::{self, Tokens, layout};
 use chrono::{Datelike as _, Timelike as _};
@@ -14,6 +15,7 @@ use gpui_kit::StatefulInteractiveElement as _;
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::tab::{Tab, TabBar};
+use gpui_kit::component::table::{TableState};
 use gpui_kit::component::Disableable as _;
 use gpui_kit::component::command::{Command, CommandItem, CommandState};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -24,7 +26,7 @@ use gpui_kit::*;
 // The look-up is `tr`, not `t`: in this crate `t` is the theme's tokens.
 use mdm_core::i18n::{self, fmt, tc, tn, t as tr};
 use mdm_core::settings::{ProxyMode, StartupView};
-use mdm_core::{Category, Pick, Selection, Settings, Status, Task, ago, bytes, eta, rate};
+use mdm_core::{Category, Pick, Selection, Settings, Status, Task, ago, bytes, rate};
 use mdm_jobs::{Job, Runner};
 
 /// Which downloads the list shows: the sidebar's rows.
@@ -156,7 +158,7 @@ impl Density {
     pub const ALL: [Density; 3] = [Density::Compact, Density::Regular, Density::Cozy];
 
     /// The row's inner padding and the gap between its two lines.
-    fn padding(self) -> (f32, f32) {
+    pub(crate) fn padding(self) -> (f32, f32) {
         match self {
             Density::Compact => (8.0, 4.0),
             Density::Regular => (12.0, 8.0),
@@ -443,32 +445,6 @@ pub enum SortKey {
     Status,
 }
 
-impl SortKey {
-    pub const ALL: [SortKey; 5] = [
-        SortKey::Added,
-        SortKey::Name,
-        SortKey::Size,
-        SortKey::Progress,
-        SortKey::Status,
-    ];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            SortKey::Added => tr("Date added"),
-            SortKey::Name => tr("File name"),
-            SortKey::Size => tr("Size"),
-            SortKey::Progress => tr("Progress"),
-            SortKey::Status => tr("Status"),
-        }
-    }
-}
-
-/// The row menu: a right click's position, and the row it was on.
-#[derive(Clone, Copy)]
-pub(crate) struct RowMenu {
-    at: Point<Pixels>,
-    row: usize,
-}
 
 /// A quality-menu look-up the browser's extension asked for. One at a time:
 /// the menu can only show one page's choices, and a new request replaces the
@@ -544,7 +520,6 @@ pub struct Shell {
     pub(crate) add: Option<AddSheet>,
     pub(crate) _add_subscription: Option<Subscription>,
     pub(crate) _add_filename_subscription: Option<Subscription>,
-    pub(crate) menu: Option<RowMenu>,
     pub(crate) checksum_dialog: Option<ChecksumDialog>,
     pub(crate) confirm_dialog: Option<ConfirmDialog>,
     pub(crate) general_note: String,
@@ -584,10 +559,16 @@ pub struct Shell {
     pub(crate) extension_poll: u32,
     pub(crate) tasks: Vec<Task>,
     pub(crate) selection: Selection,
+    /// The downloads table, built on the first frame (it needs this shell's
+    /// entity) and kept: its columns remember their widths across frames.
+    pub(crate) table: Option<Entity<TableState<DownloadsTable>>>,
+    /// What the table paints: written here before it paints, read by its
+    /// delegate while it does.
+    pub(crate) table_data: Shared,
 }
 
 impl Shell {
-    pub fn new(window: &mut Window, _cx: &mut Context<Self>) -> Self {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         // The list comes back from the last run: what was moving is paused now.
         let mut tasks = mdm_core::store::load().unwrap_or_else(|why| {
             eprintln!("the download list could not be read: {why}");
@@ -608,13 +589,13 @@ impl Shell {
             selection.set(first.id);
         }
         let next_id = tasks.iter().map(|t| t.id).max().unwrap_or(0);
-        let search = _cx.new(|cx| {
+        let search = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder(tc("extension", "Search downloads"))
                 .clean_on_escape()
         });
         // Typing has to re-run the filter, so the field's changes wake the shell.
-        let subscription = _cx.subscribe_in(
+        let subscription = cx.subscribe_in(
             &search,
             window,
             |this: &mut Self, state, event: &InputEvent, _window, cx| {
@@ -628,13 +609,13 @@ impl Shell {
         // A route can be picked from the environment for screenshots; the
         // same trick starts the settings search with a term already in it.
         let initial_query = std::env::var("MDM_SETTINGS_QUERY").unwrap_or_default();
-        let section_search = _cx.new(|cx| {
+        let section_search = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder(tr("⌘F to search the settings"))
                 .clean_on_escape()
                 .default_value(initial_query.clone())
         });
-        let section_search_subscription = _cx.subscribe_in(
+        let section_search_subscription = cx.subscribe_in(
             &section_search,
             window,
             |this: &mut Self, state, event: &InputEvent, _window, cx| {
@@ -648,22 +629,22 @@ impl Shell {
             eprintln!("the settings could not be read: {why}");
             Settings::default()
         });
-        let proxy_url = _cx.new(|cx| {
+        let proxy_url = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder("http://127.0.0.1:8080")
                 .default_value(settings.proxy.url.clone())
         });
-        let proxy_user = _cx.new(|cx| {
+        let proxy_user = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder(tr("Username (optional)"))
                 .default_value(settings.proxy.user.clone())
         });
-        let proxy_password = _cx.new(|cx| {
+        let proxy_password = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder(tr("Password (optional)"))
                 .default_value(settings.proxy.password.clone())
         });
-        let proxy_script = _cx.new(|cx| {
+        let proxy_script = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder("function FindProxyForURL(url, host) { ... }")
                 .default_value(settings.proxy.script.clone())
@@ -675,7 +656,7 @@ impl Shell {
             (ProxyField::Password, &proxy_password),
             (ProxyField::Script, &proxy_script),
         ] {
-            proxy_subscriptions.push(_cx.subscribe_in(
+            proxy_subscriptions.push(cx.subscribe_in(
                 input,
                 window,
                 move |this: &mut Self, state, event: &InputEvent, _window, cx| {
@@ -685,31 +666,30 @@ impl Shell {
                 },
             ));
         }
-        let helper_ytdlp_path = _cx.new(|cx| {
+        let helper_ytdlp_path = cx.new(|cx| {
             InputState::new(window, cx).placeholder(tr("Your own yt-dlp (optional)"))
         });
-        let helper_ffmpeg_path = _cx.new(|cx| {
+        let helper_ffmpeg_path = cx.new(|cx| {
             InputState::new(window, cx).placeholder(tr("Your own ffmpeg (optional)"))
         });
         let site_inputs = settings
             .site_rules
             .iter()
             .enumerate()
-            .map(|(at, rule)| SiteRuleInputs::new(rule, at, window, _cx))
+            .map(|(at, rule)| SiteRuleInputs::new(rule, at, window, cx))
             .collect();
-        let command = _cx.new(|cx| CommandState::new(window, cx));
+        let command = cx.new(|cx| CommandState::new(window, cx));
         let mut shell = Self {
             route: start_route(),
             dark: std::env::var_os("MDM_DARK").is_some(),
             density: Density::default(),
-            focus: _cx.focus_handle(),
+            focus: cx.focus_handle(),
             runner: Runner::new().expect("could not start the download runtime"),
             jobs: Vec::new(),
             next_id,
             add: None,
             _add_subscription: None,
             _add_filename_subscription: None,
-            menu: None,
             checksum_dialog: None,
             confirm_dialog: None,
             general_note: String::new(),
@@ -749,14 +729,18 @@ impl Shell {
             bounds_saved: std::time::Instant::now(),
             tasks,
             selection,
+            table: None,
+            table_data: std::rc::Rc::new(std::cell::RefCell::new(
+                downloads_table::Snapshot::default(),
+            )),
         };
 
         if shell.command_open {
             let palette = shell.command.clone();
-            palette.update(_cx, |state, cx| state.focus(window, cx));
+            palette.update(cx, |state, cx| state.focus(window, cx));
         }
 
-        let _bounds = _cx.observe_window_bounds(window, |this, window, cx| {
+        let _bounds = cx.observe_window_bounds(window, |this, window, cx| {
             let bounds = window.bounds();
             this.settings.window = Some((
                 bounds.origin.x.into(),
@@ -770,7 +754,7 @@ impl Shell {
 
         // The rows the engine drives are refreshed on this loop; nothing else
         // wakes the window while a download runs.
-        _cx.spawn(async move |this, cx| {
+        cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor()
                     .timer(std::time::Duration::from_millis(120))
@@ -827,11 +811,11 @@ impl Shell {
 
         if let Ok(url) = std::env::var("MDM_ADD_URL") {
             let checksum = std::env::var("MDM_ADD_CHECKSUM").unwrap_or_default();
-            shell.start_download(url, checksum, _cx);
+            shell.start_download(url, checksum, cx);
         }
         // Rows that were waiting when the program closed keep waiting only
         // until there is a slot for them.
-        shell.pump(_cx);
+        shell.pump(cx);
         shell
     }
 
@@ -979,7 +963,7 @@ impl Shell {
     }
 
     /// Indices, into `tasks`, of the rows this view shows.
-    fn visible(&self) -> Vec<usize> {
+    pub(crate) fn visible(&self) -> Vec<usize> {
         let view = self.view();
         let query = self.query.trim().to_lowercase();
         let mut rows: Vec<usize> = self
@@ -1022,7 +1006,7 @@ impl Shell {
             .collect()
     }
 
-    fn select(&mut self, pick: Pick, cx: &mut Context<Self>) {
+    pub(crate) fn select(&mut self, pick: Pick, cx: &mut Context<Self>) {
         let rows = self.row_ids();
         self.selection.apply(pick, &rows);
         cx.notify();
@@ -1051,7 +1035,7 @@ impl Shell {
             .sum()
     }
 
-    fn open_add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn open_add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (url, error) = clipboard_link();
         let input = cx.new(|cx| {
             InputState::new(window, cx)
@@ -1309,7 +1293,7 @@ impl Shell {
     }
 
     /// One key on one row: the row under the keyboard.
-    fn toggle_at(&mut self, at: usize, cx: &mut Context<Self>) {
+    pub(crate) fn toggle_at(&mut self, at: usize, cx: &mut Context<Self>) {
         let Some(task) = self.tasks.get(at) else {
             return;
         };
@@ -1403,7 +1387,7 @@ impl Shell {
     }
 
     /// Take the row at `at` out of the list.
-    fn remove_at(&mut self, at: usize, cx: &mut Context<Self>) {
+    pub(crate) fn remove_at(&mut self, at: usize, cx: &mut Context<Self>) {
         if at >= self.tasks.len() {
             return;
         }
@@ -1444,8 +1428,7 @@ impl Shell {
         let shift = event.keystroke.modifiers.shift;
         let command = event.keystroke.modifiers.platform || event.keystroke.modifiers.control;
 
-        if key == "escape" && self.menu.is_some() {
-            self.menu = None;
+        if key == "escape" && false {
             cx.notify();
             return;
         }
@@ -1505,12 +1488,22 @@ impl Shell {
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // The table is built on the first frame: its delegate holds this
+        // shell's entity, which only exists once the shell does.
+        if self.table.is_none() {
+            let shell = cx.entity();
+            let data = self.table_data.clone();
+            self.table = Some(cx.new(|cx| {
+                TableState::new(DownloadsTable::new(shell, data), window, cx)
+                    .sortable(true)
+                    .col_resizable(true)
+                    .col_movable(false)
+                    .row_selectable(false)
+                    .cell_selectable(false)
+            }));
+        }
         let t = self.tokens();
         let sheet = self.add.as_ref().map(|s| self.add_sheet(&t, s, cx));
-        let viewport = window.bounds().size;
-        let menu = self
-            .menu
-            .map(|menu| self.row_menu(&t, menu, viewport, cx));
         let checksum_dialog = self
             .checksum_dialog
             .as_ref()
@@ -1548,7 +1541,6 @@ impl Render for Shell {
                     .child(self.sidebar(&t, cx))
                     .child(self.content(&t, window, cx)),
             )
-            .when_some(menu, |this, menu| this.child(menu))
             .when_some(checksum_dialog, |this, dialog| this.child(dialog))
             .when_some(confirm_dialog, |this, dialog| this.child(dialog))
             .when_some(sheet, |this, sheet| this.child(sheet))
@@ -1622,7 +1614,7 @@ pub(crate) fn home_dir() -> std::path::PathBuf {
 
 /// What a row menu can do.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum MenuAction {
+pub(crate) enum MenuAction {
     Open,
     Reveal,
     CopyLink,
@@ -1638,7 +1630,7 @@ fn json_line<T: serde::Serialize>(answer: &T) -> String {
     serde_json::to_string(answer).unwrap_or_else(|_| "{}".into())
 }
 
-fn open_with(path: &std::path::Path, reveal: bool) {
+pub(crate) fn open_with(path: &std::path::Path, reveal: bool) {
     let mut command = std::process::Command::new("open");
     if reveal {
         command.arg("-R");
@@ -1767,10 +1759,6 @@ impl Shell {
             )
             .into_any_element()
     }
-}
-
-fn menu_divider(_t: &Tokens) -> impl IntoElement {
-    gpui_kit::component::separator::Separator::horizontal()
 }
 
 /// The text on the clipboard, if it can be read.
@@ -2893,17 +2881,41 @@ impl Shell {
         }
     }
 
+    /// Hands the table what it draws this frame: the rows `visible` names, the
+    /// tokens and row height, and what the empty state says.
+    fn fill_table(&self, t: &Tokens, view: View, visible: &[usize]) {
+        let mut snap = self.table_data.borrow_mut();
+        snap.tokens = *t;
+        snap.density = self.density;
+        snap.rows.clear();
+        snap.rows.reserve(visible.len());
+        for &ix in visible {
+            if let Some(task) = self.tasks.get(ix) {
+                snap.rows
+                    .push(Row::of(task, ix, self.selection.contains(task.id)));
+            }
+        }
+        let searching = !self.query.trim().is_empty();
+        snap.empty_title = if searching {
+            tr("No matching downloads").to_owned()
+        } else {
+            tr("No downloads yet").to_owned()
+        };
+        snap.empty_hint = if searching {
+            tr("Try another word, or press Esc to clear the search").to_owned()
+        } else {
+            view.empty_hint().to_owned()
+        };
+        snap.show_new = !searching;
+    }
+
     fn downloads(&self, t: &Tokens, view: View, cx: &mut Context<Self>) -> impl IntoElement {
         let visible = self.visible();
-        let rows: Vec<_> = visible
-            .iter()
-            .enumerate()
-            .map(|(pos, &ix)| self.task_row(t, ix, pos, cx))
-            .collect();
-        h_flex()
+        self.fill_table(t, view, &visible);
+        let table = self.table.clone();
+        v_flex()
             .flex_1()
             .min_w_0()
-            .items_stretch()
             .child(
                 v_flex()
                     .flex_1()
@@ -2932,66 +2944,17 @@ impl Shell {
                                                 ("selected", &data(self.selection.ids().len())),
                                             ],
                                         )),
-                                    )
-                                    .child(
-                                        Button::new("sort")
-                                            .label(format!(
-                                                "{} {}",
-                                                self.sort.label(),
-                                                if self.descending { "↓" } else { "↑" }
-                                            ))
-                                            .ghost()
-                                            .small()
-                                            .on_click(cx.listener(
-                                                |this, event: &ClickEvent, _window, cx| {
-                                                    if event.modifiers().shift {
-                                                        this.descending = !this.descending;
-                                                    } else {
-                                                        let at = SortKey::ALL
-                                                            .iter()
-                                                            .position(|k| *k == this.sort)
-                                                            .unwrap_or(0);
-                                                        this.sort =
-                                                            SortKey::ALL[(at + 1) % SortKey::ALL.len()];
-                                                    }
-                                                    cx.notify();
-                                                },
-                                            )),
                                     ),
                             ),
                     )
-                    .child(if visible.is_empty() {
-                        let searching = !self.query.trim().is_empty();
-                        let title = if searching { tr("No matching downloads") } else { tr("No downloads yet") };
-                        let hint = if searching {
-                            tr("Try another word, or press Esc to clear the search")
-                        } else {
-                            view.empty_hint()
-                        };
-                        v_flex()
-                            .flex_1()
-                            .items_center()
-                            .justify_center()
-                            .gap_2()
-                            .child(div().text_color(t.text_secondary).child(title))
-                            .child(div().text_xs().text_color(t.text_tertiary).child(hint))
-                            .when(!searching, |this| {
-                                this.child(
-                                    Button::new("empty-new")
-                                        .label(tr("Add new download"))
-                                        .primary()
-                                        .mt_2()
-                                        .on_click(cx.listener(
-                                            |this, _: &ClickEvent, window, cx| {
-                                                this.open_add(window, cx);
-                                            },
-                                        )),
-                                )
-                            })
-                            .into_any_element()
-                    } else {
-                        v_flex().flex_1().p_3().gap_1().children(rows).into_any_element()
+                    .child(match table {
+                        Some(state) => downloads_table::element(&state, self.density),
+                        None => div().flex_1().into_any_element(),
                     })
+                    // The selected download's properties sit under the list, above
+                    // the status bar: the counts and the total speed stay at the
+                    // window's bottom edge, where they have always been.
+                    .when(self.shown().is_some(), |this| this.child(self.detail(t, cx)))
                     .child(
                         h_flex()
                             .h(px(28.))
@@ -3038,155 +3001,10 @@ impl Shell {
                             ),
                     ),
             )
-            .when(self.shown().is_some(), |this| this.child(self.detail(t, cx)))
-    }
-
-    /// One row: `ix` indexes `tasks`, `pos` is where it shows in the list (the
-    /// selection works by position, the actions by task).
-    fn task_row(&self, t: &Tokens, ix: usize, pos: usize, cx: &mut Context<Self>) -> AnyElement {
-        let task = &self.tasks[ix];
-        let selected = self.selection.contains(task.id);
-        let (label, chip_bg, chip_fg) = status_look(t, task.status);
-        let progress = task.progress().unwrap_or(0.0);
-        let bar = if task.status == Status::Done {
-            t.success
-        } else if task.status == Status::Failed {
-            t.text_tertiary
-        } else {
-            t.accent
-        };
-
-        let (pad, gap) = self.density.padding();
-        v_flex()
-            .p(px(pad))
-            .gap(px(gap))
-            .rounded(layout::RADIUS_LG)
-            .border_1()
-            .border_color(if selected { t.accent } else { t.border })
-            .bg(if selected { t.accent_soft } else { t.surface })
-            .hover(|s| s.border_color(t.border_strong))
-            .group("row")
-            .id(ElementId::Name(format!("row-{ix}").into()))
-            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
-                let focus = this.focus.clone();
-                window.focus(&focus, cx);
-                // A double click opens what it is on, as a file manager does.
-                if event.click_count() == 2 {
-                    if let Some(task) = this.tasks.get(ix)
-                        && task.status == Status::Done
-                    {
-                        open_with(&task.path(), false);
-                    }
-                    return;
-                }
-                let modifiers = event.modifiers();
-                let pick = if modifiers.shift {
-                    Pick::Range {
-                        to: pos,
-                        add: modifiers.platform || modifiers.control,
-                    }
-                } else if modifiers.platform || modifiers.control {
-                    Pick::Toggle(pos)
-                } else {
-                    Pick::Only(pos)
-                };
-                this.select(pick, cx);
-            }))
-            .on_mouse_down(
-                MouseButton::Right,
-                cx.listener(move |this, event: &MouseDownEvent, _window, cx| {
-                    this.selection.set(this.tasks[ix].id);
-                    this.menu = Some(RowMenu {
-                        at: event.position,
-                        row: ix,
-                    });
-                    cx.notify();
-                }),
-            )
-            .child(
-                h_flex()
-                    .items_center()
-                    .gap_2()
-                    .child(
-                        div()
-                            .w(px(24.))
-                            .h(px(24.))
-                            .flex_shrink_0()
-                            .rounded(layout::RADIUS_MD)
-                            .bg(t.surface_sunken)
-                            .border_1()
-                            .border_color(t.border),
-                    )
-                    .child(div().flex_1().min_w_0().truncate().child(task.name.clone()))
-                    .child(self.row_actions(t, ix, task.status, cx))
-                    .child(
-                        div()
-                            .px_2()
-                            .flex_shrink_0()
-                            .rounded(layout::RADIUS_SM)
-                            .bg(chip_bg)
-                            .text_color(chip_fg)
-                            .text_xs()
-                            .child(label),
-                    ),
-            )
-            .child(
-                h_flex()
-                    .items_center()
-                    .gap_3()
-                    .child(
-                        div()
-                            .flex_1()
-                            .h(px(4.))
-                            .rounded_full()
-                            .bg(t.track)
-                            .child(div().h_full().w(relative(progress)).rounded_full().bg(bar)),
-                    )
-                    .child(
-                        div()
-                            .flex_shrink_0()
-                            .text_xs()
-                            .text_color(t.text_tertiary)
-                            .child(row_meta(task)),
-                    ),
-            )
-            .into_any_element()
-    }
-
-    /// The row's hover actions: stop or start it, take it out of the list.
-    fn row_actions(
-        &self,
-        t: &Tokens,
-        ix: usize,
-        status: Status,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let glyph = if status.is_active() { "⏸" } else { "▶" };
-        h_flex()
-            .gap_1()
-            .flex_shrink_0()
-            .opacity(0.)
-            .group_hover("row", |s| s.opacity(1.))
-            .child(icon_button(
-                t,
-                format!("pause-{ix}"),
-                glyph,
-                move |this, cx| this.toggle_at(ix, cx),
-                cx,
-            ))
-            .child(icon_button(
-                t,
-                format!("remove-{ix}"),
-                "✕",
-                move |this, cx| this.remove_at(ix, cx),
-                cx,
-            ))
-            .into_any_element()
     }
 
     /// Runs a row menu's action on `row`.
-    fn menu_do(&mut self, action: MenuAction, row: usize, window: &mut Window, cx: &mut Context<Self>) {
-        self.menu = None;
+    pub(crate) fn menu_do(&mut self, action: MenuAction, row: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(task) = self.tasks.get(row).cloned() else {
             cx.notify();
             return;
@@ -3942,73 +3760,6 @@ impl Shell {
             .into_any_element()
     }
 
-    /// A right click's menu: what can be done with the row under the pointer.
-    fn row_menu(
-        &self,
-        t: &Tokens,
-        menu: RowMenu,
-        viewport: Size<Pixels>,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let Some(task) = self.tasks.get(menu.row) else {
-            return div().into_any_element();
-        };
-        let finished = task.status == Status::Done;
-        let has_link = !task.source.is_empty();
-
-        // Kept inside the window: a menu that opens off the edge is useless.
-        let width = px(184.);
-        let height = px(256.);
-        let x = menu.at.x.min(viewport.width - width - px(8.)).max(px(8.));
-        let y = menu.at.y.min(viewport.height - height - px(8.)).max(px(8.));
-
-        div()
-            .absolute()
-            .inset_0()
-            .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .id("menu-scrim")
-                    .occlude()
-                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
-                        this.menu = None;
-                        cx.notify();
-                    })),
-            )
-            .child(
-                v_flex()
-                    .absolute()
-                    .left(x)
-                    .top(y)
-                    .w(width)
-                    .p_1()
-                    .gap_0p5()
-                    .rounded(layout::RADIUS_LG)
-                    .border_1()
-                    .border_color(t.border_strong)
-                    .bg(t.surface)
-                    .occlude()
-                    .child(self.menu_item(t, MenuAction::Open, tr("Open file"), finished, menu.row, cx))
-                    .child(self.menu_item(t, MenuAction::Reveal, tr("Open folder"), true, menu.row, cx))
-                    .child(menu_divider(t))
-                    .child(self.menu_item(t, MenuAction::CopyLink, tc("extension", "Copy link"), has_link, menu.row, cx))
-                    .child(self.menu_item(t, MenuAction::Redownload, tr("Redownload"), has_link, menu.row, cx))
-                    .child(self.menu_item(t, MenuAction::VerifyChecksum, tr("Verify checksum"), true, menu.row, cx))
-                    .child(menu_divider(t))
-                    .child(self.menu_item(
-                        t,
-                        MenuAction::Trash,
-                        tr("Move to Trash"),
-                        task.path().exists(),
-                        menu.row,
-                        cx,
-                    ))
-                    .child(self.menu_item(t, MenuAction::Remove, tc("extension", "Remove from list"), true, menu.row, cx)),
-            )
-            .into_any_element()
-    }
-
     /// The checksum dialog: paste a published hash, check the saved file, or
     /// keep it on the task so the engine checks when the download ends.
     fn checksum_dialog_view(&self, t: &Tokens, dialog: &ChecksumDialog, cx: &mut Context<Self>) -> AnyElement {
@@ -4195,37 +3946,6 @@ impl Shell {
             .into_any_element()
     }
 
-    fn menu_item(
-        &self,
-        t: &Tokens,
-        action: MenuAction,
-        label: &'static str,
-        enabled: bool,
-        row: usize,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let danger = matches!(action, MenuAction::Remove);
-        div()
-            .h(px(28.))
-            .px_2()
-            .flex()
-            .items_center()
-            .rounded(layout::RADIUS_SM)
-            .text_size(px(12.))
-            .id(ElementId::Name(format!("menu-{label}").into()))
-            .when(enabled && danger, |this| this.text_color(t.danger))
-            .when(enabled && !danger, |this| this.text_color(t.text_primary))
-            .when(!enabled, |this| this.text_color(t.text_tertiary))
-            .when(enabled, |this| {
-                this.hover(|s| s.bg(t.accent_soft))
-                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
-                        this.menu_do(action, row, window, cx);
-                    }))
-            })
-            .child(label)
-            .into_any_element()
-    }
-
     /// The ⌘K palette: a searchable list of places to go.
     fn command_palette(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let shell = cx.entity();
@@ -4286,16 +4006,20 @@ impl Shell {
             .into_any_element()
     }
 
+    /// The selected download's properties, as a strip along the bottom of the
+    /// list: what it is and how its segments stand on the left, its numbers in
+    /// columns on the right.
     fn detail(&self, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let body = self.shown().map(|task| self.detail_body(t, task, cx));
         v_flex()
-            .w(layout::DETAIL_W)
-            .h_full()
+            .w_full()
             .flex_shrink_0()
-            .border_l_1()
+            .border_t_1()
             .border_color(t.border)
-            .p_4()
-            .gap_3()
+            .bg(t.surface)
+            .px_4()
+            .py_3()
+            .gap_2()
             .when_some(body, |this, body| this.child(body))
     }
 
@@ -4312,10 +4036,20 @@ impl Shell {
         } else {
             task.host.clone()
         };
+        let active = task.status.is_active();
 
-        v_flex()
-            .gap_3()
-            .child(div().font_semibold().child(task.name.clone()))
+        // The left block: what the file is, and how its pieces stand.
+        let identity = v_flex()
+            .flex_1()
+            .min_w_0()
+            .gap_1()
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .font_semibold()
+                    .child(task.name.clone()),
+            )
             .child(
                 div()
                     .text_xs()
@@ -4323,7 +4057,14 @@ impl Shell {
                     .child(format!("{size} · {host}")),
             )
             .when_some(task.error.clone(), |this, error| {
-                this.child(div().text_xs().text_color(t.danger).child(error))
+                this.child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .text_xs()
+                        .text_color(t.danger)
+                        .child(error),
+                )
             })
             .child(
                 v_flex()
@@ -4332,7 +4073,7 @@ impl Shell {
                     .child(h_flex().gap_0p5().children((0..cells).map(move |i| {
                         div()
                             .flex_1()
-                            .h(px(14.))
+                            .h(px(10.))
                             .rounded(layout::RADIUS_SM)
                             .bg(t.track)
                             .child(
@@ -4343,113 +4084,115 @@ impl Shell {
                                     .bg(t.accent),
                             )
                     }))),
-            )
-            .child(field(
-                t,
-                tr("Connection"),
-                if task.status.is_active() {
-                    format!("{} / {}", task.connections, task.connections_max)
-                } else {
-                    "—".to_string()
-                },
-            ))
-            .child(field(
-                t,
-                tr("Speed"),
-                if task.status.is_active() {
-                    rate(task.rate)
-                } else {
-                    "—".to_string()
-                },
-            ))
-            .child(
-                v_flex()
-                    .gap_1()
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(t.text_tertiary)
-                            .child(fmt(
-                                tr("Speed limit · {limit}"),
-                                &[(
-                                    "limit",
-                                    &if task.speed_limit > 0 {
-                                        data(format!("{} MB/s", task.speed_limit / 1_000_000))
-                                    } else {
-                                        tr("Follow the global limit").to_owned()
-                                    },
-                                )],
-                            )),
-                    )
-                    .child(h_flex().gap_1().children(
-                        [0, 1_000_000, 5_000_000, 10_000_000]
-                            .into_iter()
-                            .map(|bytes| self.row_limit_choice(t, task.id, bytes, cx))
-                            .collect::<Vec<_>>(),
+            );
+
+        // The right block: the numbers, three to a row.
+        let mut numbers = v_flex().w(px(560.)).flex_shrink_0().gap_1();
+        numbers = numbers.child(
+            h_flex()
+                .gap_6()
+                .child(
+                    div().flex_1().min_w_0().child(field(
+                        t,
+                        tr("Connection"),
+                        if active {
+                            format!("{} / {}", task.connections, task.connections_max)
+                        } else {
+                            "—".to_string()
+                        },
                     )),
-            )
-            .child(field(t, tr("Downloaded"), bytes(task.done)))
-            .when(!task.checksum.is_empty(), |this| {
-                this.child(field(t, tr("Checksum"), shorten(&task.checksum, 32)))
-            })
-            .when_some(task.extract.clone(), |this, note| {
-                let color = if note.starts_with(tr("Extract failed")) {
-                    t.danger
-                } else {
-                    t.success
-                };
-                this.child(
-                    h_flex()
-                        .justify_between()
-                        .gap_3()
-                        .child(div().text_xs().text_color(t.text_tertiary).child(tr("Extract")))
-                        .child(div().min_w_0().truncate().text_xs().text_color(color).child(note)),
                 )
-            })
-            .child(field(t, tr("Category"), task.category.label().to_string()))
-            .child(field(
-                t,
-                tr("Added"),
-                if task.added == 0 {
-                    // Written before rows carried a date.
-                    "—".to_string()
-                } else {
-                    ago(task.added)
-                },
-            ))
-            .child(field(t, tr("Save to"), task.dir.display().to_string()))
+                .child(
+                    div().flex_1().min_w_0().child(field(
+                        t,
+                        tr("Speed"),
+                        if active { rate(task.rate) } else { "—".to_string() },
+                    )),
+                )
+                .child(div().flex_1().min_w_0().child(field(t, tr("Downloaded"), bytes(task.done)))),
+        );
+        numbers = numbers.child(
+            h_flex()
+                .gap_6()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(field(t, tr("Category"), task.category.label().to_string())),
+                )
+                .child(
+                    div().flex_1().min_w_0().child(field(
+                        t,
+                        tr("Added"),
+                        if task.added == 0 {
+                            // Written before rows carried a date.
+                            "—".to_string()
+                        } else {
+                            ago(task.added)
+                        },
+                    )),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(field(t, tr("Save to"), task.dir.display().to_string())),
+                ),
+        );
+        numbers = numbers.child(
+            v_flex()
+                .gap_1()
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(t.text_tertiary)
+                        .child(fmt(
+                            tr("Speed limit · {limit}"),
+                            &[(
+                                "limit",
+                                &if task.speed_limit > 0 {
+                                    data(format!("{} MB/s", task.speed_limit / 1_000_000))
+                                } else {
+                                    tr("Follow the global limit").to_owned()
+                                },
+                            )],
+                        )),
+                )
+                .child(h_flex().gap_1().children(
+                    [0, 1_000_000, 5_000_000, 10_000_000]
+                        .into_iter()
+                        .map(|bytes| self.row_limit_choice(t, task.id, bytes, cx))
+                        .collect::<Vec<_>>(),
+                )),
+        );
+        numbers = numbers.when(!task.checksum.is_empty(), |this| {
+            this.child(field(t, tr("Checksum"), shorten(&task.checksum, 40)))
+        });
+        numbers = numbers.when_some(task.extract.clone(), |this, note| {
+            let color = if note.starts_with(tr("Extract failed")) {
+                t.danger
+            } else {
+                t.success
+            };
+            this.child(
+                h_flex()
+                    .justify_between()
+                    .gap_3()
+                    .child(div().flex_shrink_0().text_xs().text_color(t.text_tertiary).child(tr("Extract")))
+                    .child(div().min_w_0().truncate().text_xs().text_color(color).child(note)),
+            )
+        });
+
+        h_flex()
+            .items_start()
+            .gap_6()
+            .child(identity)
+            .child(numbers)
             .into_any_element()
     }
 }
 
-/// A 22px square button for the row's hover actions.
-fn icon_button(
-    t: &Tokens,
-    id: String,
-    glyph: &'static str,
-    action: impl Fn(&mut Shell, &mut Context<Shell>) + 'static,
-    cx: &mut Context<Shell>,
-) -> AnyElement {
-    div()
-        .id(ElementId::Name(id.into()))
-        .w(px(22.))
-        .h(px(22.))
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(layout::RADIUS_SM)
-        .text_size(px(11.))
-        .text_color(t.text_secondary)
-        .hover(|s| s.bg(t.surface_sunken).text_color(t.accent))
-        .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-            cx.stop_propagation();
-            action(this, cx);
-        }))
-        .child(glyph)
-        .into_any_element()
-}
-
-fn status_look(t: &Tokens, status: Status) -> (&'static str, Rgba, Rgba) {
+pub(crate) fn status_look(t: &Tokens, status: Status) -> (&'static str, Rgba, Rgba) {
     match status {
         Status::Running => (tr("Downloading"), t.accent_soft, t.accent),
         Status::Connecting => (tr("Connecting..."), t.accent_soft, t.accent),
@@ -4457,48 +4200,6 @@ fn status_look(t: &Tokens, status: Status) -> (&'static str, Rgba, Rgba) {
         Status::Queued => (tr("Queued"), t.neutral_soft, t.text_secondary),
         Status::Paused => (tr("Paused"), t.neutral_soft, t.text_secondary),
         Status::Failed => (tr("Connection lost"), t.danger_soft, t.danger),
-    }
-}
-
-/// The row's second line: what it is doing, in the words the list uses.
-fn row_meta(task: &Task) -> String {
-    match task.status {
-        Status::Running => {
-            let left = task.size.map(|s| s.saturating_sub(task.done)).unwrap_or(0);
-            let connections = tn(
-                u64::from(task.connections),
-                "{n} connection",
-                "{n} connections",
-            );
-            match eta(left, task.rate) {
-                Some(left) => fmt(
-                    tr("{rate} · {left} left · {connections}"),
-                    &[
-                        ("rate", &data(rate(task.rate))),
-                        ("left", &data(left)),
-                        ("connections", &connections),
-                    ],
-                ),
-                None => fmt(
-                    tr("{rate} · {connections}"),
-                    &[("rate", &data(rate(task.rate))), ("connections", &connections)],
-                ),
-            }
-        }
-        Status::Connecting => tr("Connecting...").into(),
-        Status::Done => task.size.map(bytes).unwrap_or_default(),
-        Status::Queued => match task.size {
-            Some(size) => fmt(tr("{size} · waiting"), &[("size", &data(bytes(size)))]),
-            None => tr("Waiting").into(),
-        },
-        Status::Paused => fmt(tr("Paused · {done}"), &[("done", &data(bytes(task.done)))]),
-        Status::Failed => match &task.error {
-            Some(why) => fmt(
-                tr("{why} · press Space to retry"),
-                &[("why", &data(shorten(why, 48)))],
-            ),
-            None => tr("Stopped · press Space to retry").into(),
-        },
     }
 }
 

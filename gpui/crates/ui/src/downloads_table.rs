@@ -1,0 +1,598 @@
+//! The downloads list, as a table (PLAN.md §2.3): a header whose columns sort,
+//! widths a drag can change, and only the rows on screen drawn — the table
+//! virtualizes its rows, so a list of 100 000 still paints a frame's worth.
+//!
+//! The table is gpui-kit's (`component::table`). It owns the layout and the
+//! scrolling; this module owns what a cell says and what a click does. Selection
+//! stays [`mdm_core::Selection`]'s — the table's own single-row selection is
+//! turned off, because a download list is multi-selected with ⌘ and Shift, and
+//! its rows keep their order while downloads run.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
+use gpui_kit::component::table::{Column, ColumnSort, DataTable, TableDelegate, TableState};
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::{Sizable as _, h_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use mdm_core::i18n::{self, t as tr};
+use mdm_core::{Category, Status, Task, ago, bytes, eta, rate};
+
+use crate::shell::{self, Density, MenuAction, Shell, SortKey};
+use crate::theme::{Tokens, layout};
+
+/// The columns, in the order they are drawn.
+pub(crate) const COLS: usize = 9;
+const COL_NAME: usize = 0;
+const COL_STATUS: usize = 1;
+const COL_PROGRESS: usize = 2;
+const COL_SIZE: usize = 3;
+const COL_SPEED: usize = 4;
+const COL_LEFT: usize = 5;
+const COL_CATEGORY: usize = 6;
+const COL_ADDED: usize = 7;
+
+/// One row as the cells draw it: what a [`Task`] says, copied out when the
+/// shell renders. The table reads these while it paints, which must not borrow
+/// the shell (it is being rendered at that moment).
+#[derive(Clone)]
+pub(crate) struct Row {
+    /// Where the task is in `Shell::tasks`.
+    pub(crate) index: usize,
+    pub(crate) name: String,
+    pub(crate) status: Status,
+    pub(crate) progress: Option<f32>,
+    pub(crate) size: Option<u64>,
+    pub(crate) rate: u64,
+    pub(crate) left: Option<String>,
+    pub(crate) category: Category,
+    pub(crate) added: u64,
+    pub(crate) selected: bool,
+    pub(crate) finished: bool,
+    pub(crate) has_link: bool,
+    pub(crate) note: Option<String>,
+}
+
+impl Row {
+    pub(crate) fn of(task: &Task, index: usize, selected: bool) -> Self {
+        let left = task
+            .size
+            .map(|size| size.saturating_sub(task.done))
+            .and_then(|left| eta(left, task.rate));
+        Self {
+            index,
+            name: task.name.clone(),
+            status: task.status,
+            progress: task.progress(),
+            size: task.size,
+            rate: task.rate,
+            left,
+            category: task.category,
+            added: task.added,
+            selected,
+            finished: task.status == Status::Done,
+            has_link: !task.source.is_empty(),
+            note: task.error.clone().or_else(|| task.extract.clone()),
+        }
+    }
+}
+
+/// What the table draws, and the colours it draws with: written by the shell
+/// before the table paints, read by the delegate while it does.
+pub(crate) struct Snapshot {
+    pub(crate) rows: Vec<Row>,
+    pub(crate) tokens: Tokens,
+    pub(crate) density: Density,
+    pub(crate) empty_title: String,
+    pub(crate) empty_hint: String,
+    pub(crate) show_new: bool,
+}
+
+impl Default for Snapshot {
+    fn default() -> Self {
+        Self {
+            rows: Vec::new(),
+            tokens: crate::theme::of(false),
+            density: Density::default(),
+            empty_title: String::new(),
+            empty_hint: String::new(),
+            show_new: false,
+        }
+    }
+}
+
+pub(crate) type Shared = Rc<RefCell<Snapshot>>;
+
+/// The table's data: the shell, for everything a click does, and the snapshot
+/// it paints.
+pub(crate) struct DownloadsTable {
+    shell: Entity<Shell>,
+    shared: Shared,
+}
+
+impl DownloadsTable {
+    pub(crate) fn new(shell: Entity<Shell>, shared: Shared) -> Self {
+        Self { shell, shared }
+    }
+
+    fn tokens(&self) -> Tokens {
+        self.shared.borrow().tokens
+    }
+
+    fn row(&self, row_ix: usize) -> Option<Row> {
+        self.shared.borrow().rows.get(row_ix).cloned()
+    }
+}
+
+/// A column's name, in the interface's language.
+fn column_name(col_ix: usize) -> &'static str {
+    match col_ix {
+        COL_NAME => tr("File name"),
+        COL_STATUS => tr("Status"),
+        COL_PROGRESS => tr("Progress"),
+        COL_SIZE => tr("Size"),
+        COL_SPEED => tr("Speed"),
+        COL_LEFT => tr("Time left"),
+        COL_CATEGORY => tr("Category"),
+        COL_ADDED => tr("Date added"),
+        _ => tr("Actions"),
+    }
+}
+
+/// The sort a column stands for, when its header is clicked; `None` for the
+/// columns that hold no order.
+fn column_sort(col_ix: usize) -> Option<SortKey> {
+    match col_ix {
+        COL_NAME => Some(SortKey::Name),
+        COL_STATUS => Some(SortKey::Status),
+        COL_PROGRESS => Some(SortKey::Progress),
+        COL_SIZE => Some(SortKey::Size),
+        COL_ADDED => Some(SortKey::Added),
+        _ => None,
+    }
+}
+
+impl TableDelegate for DownloadsTable {
+    fn columns_count(&self, _: &App) -> usize {
+        COLS
+    }
+
+    fn rows_count(&self, _: &App) -> usize {
+        self.shared.borrow().rows.len()
+    }
+
+    fn column(&self, col_ix: usize, _: &App) -> Column {
+        let width = match col_ix {
+            COL_NAME => 220.,
+            COL_STATUS => 78.,
+            COL_PROGRESS => 108.,
+            COL_SIZE => 78.,
+            COL_SPEED => 78.,
+            COL_LEFT => 84.,
+            COL_CATEGORY => 76.,
+            COL_ADDED => 88.,
+            _ => 76.,
+        };
+        let column = Column::new(col_key(col_ix), column_name(col_ix))
+            .width(px(width))
+            .min_width(px(48.));
+        // The name stays in view while the columns beside it scroll; the
+        // row's actions stay reachable at the right edge.
+        let column = match col_ix {
+            COL_NAME => column.fixed_left(),
+            8 => column.fixed_right(),
+            _ => column,
+        };
+        match column_sort(col_ix) {
+            Some(_) => column.sortable(),
+            None => column.resizable(true),
+        }
+    }
+
+    fn perform_sort(
+        &mut self,
+        col_ix: usize,
+        sort: ColumnSort,
+        _window: &mut Window,
+        cx: &mut Context<TableState<Self>>,
+    ) {
+        let Some(key) = column_sort(col_ix) else {
+            return;
+        };
+        self.shell.update(cx, |shell, cx| {
+            shell.sort = key;
+            shell.descending = sort == ColumnSort::Descending;
+            cx.notify();
+        });
+    }
+
+    /// A row: the table draws its height, its separators and its stripes; the
+    /// selection ring and the clicks are this interface's own.
+    fn render_tr(
+        &mut self,
+        row_ix: usize,
+        _window: &mut Window,
+        cx: &mut Context<TableState<Self>>,
+    ) -> Stateful<Div> {
+        let Some(row) = self.row(row_ix) else {
+            return div().id(("row", row_ix));
+        };
+        let t = self.tokens();
+        let shell = self.shell.clone();
+        let index = row.index;
+        div()
+            .id(("row", row_ix))
+            .group("row")
+            // The table sets the row's hover style itself; setting it here too
+            // panics ("hover style already set").
+            .when(row.selected, |this| {
+                this.bg(t.accent_soft).border_l_2().border_color(t.accent)
+            })
+            .on_click(cx.listener(move |_, event: &ClickEvent, window, cx| {
+                handle_click(shell.clone(), index, row_ix, event, window, cx);
+            }))
+    }
+
+    fn render_td(
+        &mut self,
+        row_ix: usize,
+        col_ix: usize,
+        _window: &mut Window,
+        cx: &mut Context<TableState<Self>>,
+    ) -> impl IntoElement {
+        let Some(row) = self.row(row_ix) else {
+            return div().into_any_element();
+        };
+        let t = self.tokens();
+        let density = self.shared.borrow().density;
+        let cell = match col_ix {
+            COL_NAME => name_cell(&t, &row),
+            COL_STATUS => status_cell(&t, &row),
+            COL_PROGRESS => progress_cell(&t, &row),
+            COL_SIZE => text_cell(&t, row.size.map(bytes).unwrap_or_else(|| tr("size unknown").to_owned())),
+            COL_SPEED => text_cell(
+                &t,
+                if row.rate > 0 { rate(row.rate) } else { "—".to_owned() },
+            ),
+            COL_LEFT => text_cell(&t, row.left.clone().unwrap_or_else(|| "—".to_owned())),
+            COL_CATEGORY => text_cell(&t, row.category.label().to_owned()),
+            COL_ADDED => text_cell(&t, ago(row.added)),
+            _ => actions_cell(&t, &row, self.shell.clone(), cx),
+        };
+        let (pad_y, _) = density.padding();
+        div()
+            .h_full()
+            .w_full()
+            .flex()
+            .items_center()
+            .px(px(10.))
+            .py(px((pad_y - 4.0).max(0.0)))
+            .overflow_hidden()
+            .child(cell)
+            .into_any_element()
+    }
+
+    fn context_menu(
+        &mut self,
+        row_ix: usize,
+        menu: PopupMenu,
+        _window: &mut Window,
+        _cx: &mut Context<TableState<Self>>,
+    ) -> PopupMenu {
+        let Some(row) = self.row(row_ix) else {
+            return menu;
+        };
+        let shell = self.shell.clone();
+        let index = row.index;
+        let finished = row.finished;
+        let has_link = row.has_link;
+        let menu = menu_item(menu, tr("Open file").to_owned(), finished, MenuAction::Open, index, shell.clone());
+        let menu = menu_item(menu, tr("Open folder").to_owned(), true, MenuAction::Reveal, index, shell.clone());
+        let menu = menu_item(
+            menu,
+            shell_tc("extension", "Copy link").to_owned(),
+            has_link,
+            MenuAction::CopyLink,
+            index,
+            shell.clone(),
+        );
+        let menu = menu_item(
+            menu,
+            tr("Redownload").to_owned(),
+            has_link,
+            MenuAction::Redownload,
+            index,
+            shell.clone(),
+        );
+        let menu = menu_item(
+            menu,
+            tr("Verify checksum").to_owned(),
+            true,
+            MenuAction::VerifyChecksum,
+            index,
+            shell.clone(),
+        );
+        let menu = menu.separator();
+        let menu = menu_item(menu, tr("Move to Trash").to_owned(), true, MenuAction::Trash, index, shell.clone());
+        menu_item(
+            menu,
+            shell_tc("extension", "Remove from list").to_owned(),
+            true,
+            MenuAction::Remove,
+            index,
+            shell,
+        )
+    }
+
+    fn render_empty(
+        &mut self,
+        _window: &mut Window,
+        cx: &mut Context<TableState<Self>>,
+    ) -> impl IntoElement {
+        let snap = self.shared.borrow();
+        let t = snap.tokens;
+        let title = snap.empty_title.clone();
+        let hint = snap.empty_hint.clone();
+        let show_new = snap.show_new;
+        drop(snap);
+        let shell = self.shell.clone();
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .gap_2()
+            .child(div().text_color(t.text_secondary).child(title))
+            .child(div().text_xs().text_color(t.text_tertiary).child(hint))
+            .when(show_new, |this| {
+                this.child(
+                    Button::new("empty-new")
+                        .label(tr("Add new download"))
+                        .primary()
+                        .mt_2()
+                        .on_click(cx.listener(move |_, _: &ClickEvent, window, cx| {
+                            let _ = shell.update(cx, |shell, cx| shell.open_add(window, cx));
+                        })),
+                )
+            })
+    }
+}
+
+/// A column's stable key (its identity across a drag, and for the width it
+/// remembers).
+fn col_key(col_ix: usize) -> &'static str {
+    match col_ix {
+        COL_NAME => "name",
+        COL_STATUS => "status",
+        COL_PROGRESS => "progress",
+        COL_SIZE => "size",
+        COL_SPEED => "speed",
+        COL_LEFT => "left",
+        COL_ADDED => "added",
+        _ => "actions",
+    }
+}
+
+fn shell_tc(context: &str, source: &'static str) -> &'static str {
+    mdm_core::i18n::tc(context, source)
+}
+
+/// One row menu entry: the action runs on the shell, and is greyed out when it
+/// can't be taken.
+fn menu_item(
+    menu: PopupMenu,
+    label: String,
+    enabled: bool,
+    action: MenuAction,
+    index: usize,
+    shell: Entity<Shell>,
+) -> PopupMenu {
+    menu.item(
+        PopupMenuItem::new(label)
+            .disabled(!enabled)
+            .on_click(move |_, window, cx| {
+                let _ = shell.update(cx, |shell, cx| shell.menu_do(action, index, window, cx));
+            }),
+    )
+}
+
+/// A click on a row: the shell's focus, its selection (⌘ toggles, Shift takes
+/// the range), and a double click opens what the row is on.
+fn handle_click(
+    shell: Entity<Shell>,
+    index: usize,
+    row_ix: usize,
+    event: &ClickEvent,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let _ = row_ix;
+    let modifiers = event.modifiers();
+    let double = event.click_count() == 2;
+    let _ = shell.update(cx, |shell, cx| {
+        window.focus(&shell.focus.clone(), cx);
+        if double {
+            if let Some(task) = shell.tasks.get(index)
+                && task.status == Status::Done
+            {
+                shell::open_with(&task.path(), false);
+            }
+            return;
+        }
+        let pos = shell.visible().iter().position(|&ix| ix == index).unwrap_or(0);
+        let pick = if modifiers.shift {
+            mdm_core::Pick::Range {
+                to: pos,
+                add: modifiers.platform || modifiers.control,
+            }
+        } else if modifiers.platform || modifiers.control {
+            mdm_core::Pick::Toggle(pos)
+        } else {
+            mdm_core::Pick::Only(pos)
+        };
+        shell.select(pick, cx);
+    });
+}
+
+fn name_cell(t: &Tokens, row: &Row) -> AnyElement {
+    let chip = match row.status {
+        Status::Failed => t.danger,
+        _ => t.text_tertiary,
+    };
+    let mut line = h_flex().items_center().gap_2().min_w_0().child(
+        div()
+            .w(px(20.))
+            .h(px(20.))
+            .flex_shrink_0()
+            .rounded(layout::RADIUS_SM)
+            .bg(t.surface_sunken)
+            .border_1()
+            .border_color(t.border),
+    );
+    line = line.child(
+        div()
+            .flex_1()
+            .min_w_0()
+            .truncate()
+            .text_size(px(13.))
+            .child(row.name.clone()),
+    );
+    if let Some(note) = &row.note {
+        line = line.child(
+            div()
+                .flex_shrink_0()
+                .text_xs()
+                .text_color(chip)
+                .max_w(px(140.))
+                .truncate()
+                .child(note.clone()),
+        );
+    }
+    line.into_any_element()
+}
+
+fn status_cell(t: &Tokens, row: &Row) -> AnyElement {
+    let (label, bg, fg) = crate::shell::status_look(t, row.status);
+    div()
+        .px_2()
+        .rounded(layout::RADIUS_SM)
+        .bg(bg)
+        .text_color(fg)
+        .text_xs()
+        .child(label)
+        .into_any_element()
+}
+
+fn progress_cell(t: &Tokens, row: &Row) -> AnyElement {
+    let Some(progress) = row.progress else {
+        return text_cell(t, "—".to_owned());
+    };
+    let bar = if row.status == Status::Done {
+        t.success
+    } else if row.status == Status::Failed {
+        t.text_tertiary
+    } else {
+        t.accent
+    };
+    h_flex()
+        .w_full()
+        .gap_2()
+        .items_center()
+        .child(
+            div()
+                .flex_1()
+                .h(px(4.))
+                .rounded_full()
+                .bg(t.track)
+                .child(
+                    div()
+                        .h_full()
+                        .w(relative(progress.clamp(0.0, 1.0)))
+                        .rounded_full()
+                        .bg(bar),
+                ),
+        )
+        .child(
+            div()
+                .flex_shrink_0()
+                .text_xs()
+                .text_color(t.text_tertiary)
+                .child(i18n::percent(progress as f64, 0)),
+        )
+        .into_any_element()
+}
+
+fn text_cell(t: &Tokens, text: String) -> AnyElement {
+    div()
+        .text_xs()
+        .text_color(t.text_secondary)
+        .truncate()
+        .child(text)
+        .into_any_element()
+}
+
+fn actions_cell(
+    t: &Tokens,
+    row: &Row,
+    shell: Entity<Shell>,
+    cx: &mut Context<TableState<DownloadsTable>>,
+) -> AnyElement {
+    let ix = row.index;
+    let glyph = if row.status.is_active() { "⏸" } else { "▶" };
+    let stop = shell.clone();
+    let remove = shell.clone();
+    h_flex()
+        .gap_1()
+        .opacity(0.)
+        .group_hover("row", |s| s.opacity(1.))
+        .child(
+            action_button(t, format!("pause-{ix}"), glyph)
+                .on_click(cx.listener(move |_, _: &ClickEvent, _window, cx| {
+                    cx.stop_propagation();
+                    let view = stop.clone();
+                    let _ = view.update(cx, |shell, cx| shell.toggle_at(ix, cx));
+                })),
+        )
+        .child(
+            action_button(t, format!("remove-{ix}"), "✕").on_click(cx.listener(
+                move |_, _: &ClickEvent, _window, cx| {
+                    cx.stop_propagation();
+                    let view = remove.clone();
+                    let _ = view.update(cx, |shell, cx| shell.remove_at(ix, cx));
+                },
+            )),
+        )
+        .into_any_element()
+}
+
+fn action_button(t: &Tokens, id: String, glyph: &'static str) -> Stateful<Div> {
+    div()
+        .id(ElementId::Name(id.into()))
+        .w(px(22.))
+        .h(px(22.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(layout::RADIUS_SM)
+        .text_size(px(11.))
+        .text_color(t.text_secondary)
+        .hover(|s| s.bg(t.surface_sunken).text_color(t.accent))
+        .child(glyph)
+}
+
+/// The table's element, for the shell's content area.
+pub(crate) fn element(state: &Entity<TableState<DownloadsTable>>, density: Density) -> AnyElement {
+    let table = DataTable::new(state)
+        .bordered(false)
+        .stripe(false)
+        .header_row_height(px(30.))
+        .scrollbar_visible(true, true);
+    match density {
+        Density::Compact => table.small().into_any_element(),
+        Density::Regular => table.into_any_element(),
+        Density::Cozy => table.large().into_any_element(),
+    }
+}

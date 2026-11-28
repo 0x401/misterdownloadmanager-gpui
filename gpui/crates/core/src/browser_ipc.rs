@@ -6,16 +6,22 @@
 //! file and speaking the same one-line JSON protocol, our app receives those
 //! downloads without a modified extension.
 //!
-//! Only the plain "add a download" command is handled here; the rest (video
-//! look-ups, remote control, the popup's recent list) is answered as not
-//! supported, which the helper treats as a declined command.
+//! Besides the plain "add a download" command, the browser's quality menu and
+//! its popup ask questions that need a JSON answer. Those requests carry a
+//! reply channel: the socket thread hands them to the UI, which writes the
+//! answer on its next tick. A request the UI never answers times out, so a
+//! busy window can never hang the helper.
 
 use std::io::{BufRead, BufReader, Write as _};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{Receiver, Sender, SyncSender, channel, sync_channel};
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
+
+/// How long the socket thread waits for the UI's answer before giving up.
+const REPLY_WAIT: Duration = Duration::from_secs(5);
 
 /// The folder the stock helper looks for `ipc.json` in. Non-portable installs
 /// use `<data dir>/misterdownloadmanager`; the file must go there even though
@@ -54,6 +60,55 @@ struct Endpoint {
     pid: u32,
 }
 
+/// The browser popup's list request: which downloads, and how many.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct RecentAsk {
+    pub filter: String,
+    pub search: String,
+    pub limit: usize,
+}
+
+/// One of the popup's buttons on a download.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct RecentAct {
+    pub act: String,
+    pub id: u64,
+}
+
+/// A page the browser's quality menu wants looked up.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct VideoLookup {
+    pub address: String,
+    pub title: Option<String>,
+}
+
+/// A choice made in the browser's quality menu.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct VideoPick {
+    pub token: String,
+    pub choice: usize,
+}
+
+/// One request from the helper, already sorted into its kind.
+pub enum Request {
+    /// A plain link to download, handled exactly as before.
+    Capture(Capture),
+    /// The popup asks for its list of downloads.
+    Recent { ask: RecentAsk, reply: SyncSender<String> },
+    /// The popup asks to act on one download.
+    RecentAct { act: RecentAct, reply: SyncSender<String> },
+    /// The quality menu asks us to look a page up.
+    VideoLookup { lookup: VideoLookup, reply: SyncSender<String> },
+    /// The quality menu asks how a look-up is going.
+    VideoPoll { token: String, reply: SyncSender<String> },
+    /// The quality menu picks one of the qualities.
+    VideoPick { pick: VideoPick, reply: SyncSender<String> },
+}
+
 /// One line from the helper: the token plus a flattened command.
 #[derive(Deserialize)]
 struct Envelope {
@@ -68,8 +123,19 @@ struct Envelope {
     referer: Option<String>,
     #[serde(default)]
     checksum: Option<String>,
-    // Flags that ask for a JSON answer rather than a plain `ok`. We don't
-    // support them, but must recognise them to answer honestly.
+    #[serde(default)]
+    recent: Option<RecentAsk>,
+    #[serde(default)]
+    recent_act: Option<RecentAct>,
+    #[serde(default)]
+    video_lookup: Option<VideoLookup>,
+    #[serde(default)]
+    video_poll: Option<String>,
+    #[serde(default)]
+    video_pick: Option<VideoPick>,
+    // Acknowledged but not implemented: an automation query, a pair request,
+    // or any of the other commands beyond IDM. Recognising them lets us answer
+    // honestly instead of mistaking them for a download.
     #[serde(default)]
     query: Option<serde_json::Value>,
     #[serde(default)]
@@ -78,29 +144,21 @@ struct Envelope {
     action: Option<serde_json::Value>,
     #[serde(default)]
     pair: bool,
-    #[serde(default)]
-    video_lookup: Option<serde_json::Value>,
-    #[serde(default)]
-    video_poll: Option<serde_json::Value>,
-    #[serde(default)]
-    video_pick: Option<serde_json::Value>,
-    #[serde(default)]
-    recent: Option<serde_json::Value>,
-    #[serde(default)]
-    recent_act: Option<serde_json::Value>,
 }
 
 impl Envelope {
     fn wants_reply(&self) -> bool {
-        self.query.is_some()
-            || self.api.is_some()
-            || self.action.is_some()
-            || self.pair
+        self.recent.is_some()
+            || self.recent_act.is_some()
             || self.video_lookup.is_some()
             || self.video_poll.is_some()
             || self.video_pick.is_some()
-            || self.recent.is_some()
-            || self.recent_act.is_some()
+            || self.query.is_some()
+            || self.api.is_some()
+            || self.action.is_some()
+            || self.pair
+            // A download whose checksum is expected gets an answer, so a bad
+            // hash can be reported instead of silently starting the download.
             || (self.url.is_some() && self.checksum.is_some())
     }
 
@@ -116,9 +174,30 @@ impl Envelope {
     }
 }
 
+/// Turn a parsed line into one of the requests we can answer. `Some` requests
+/// carry `reply`; the caller waits on its receiver for the UI's JSON answer.
+fn classify(env: Envelope, reply: SyncSender<String>) -> Option<Request> {
+    if let Some(ask) = env.recent {
+        return Some(Request::Recent { ask, reply });
+    }
+    if let Some(act) = env.recent_act {
+        return Some(Request::RecentAct { act, reply });
+    }
+    if let Some(lookup) = env.video_lookup {
+        return Some(Request::VideoLookup { lookup, reply });
+    }
+    if let Some(token) = env.video_poll {
+        return Some(Request::VideoPoll { token, reply });
+    }
+    if let Some(pick) = env.video_pick {
+        return Some(Request::VideoPick { pick, reply });
+    }
+    None
+}
+
 /// The listening end, kept alive for the app's lifetime.
 pub struct BrowserIpc {
-    rx: Receiver<Capture>,
+    rx: Receiver<Request>,
     port: u16,
     token: String,
 }
@@ -151,8 +230,8 @@ impl BrowserIpc {
         Some(Self { rx, port, token })
     }
 
-    /// The next captured link, if any.
-    pub fn take_capture(&self) -> Option<Capture> {
+    /// The next request from the browser, if any.
+    pub fn take(&self) -> Option<Request> {
         self.rx.try_recv().ok()
     }
 
@@ -327,7 +406,7 @@ fn make_token() -> String {
     )
 }
 
-fn accept_loop(listener: TcpListener, token: String, tx: Sender<Capture>) {
+fn accept_loop(listener: TcpListener, token: String, tx: Sender<Request>) {
     for conn in listener.incoming().flatten() {
         if !conn.peer_addr().is_ok_and(|addr| addr.ip().is_loopback()) {
             continue;
@@ -338,7 +417,7 @@ fn accept_loop(listener: TcpListener, token: String, tx: Sender<Capture>) {
     }
 }
 
-fn handle(conn: TcpStream, token: &str, tx: &Sender<Capture>) {
+fn handle(conn: TcpStream, token: &str, tx: &Sender<Request>) {
     let mut reader = BufReader::new(&conn);
     let mut line = String::new();
     if reader.read_line(&mut line).is_err() {
@@ -348,23 +427,38 @@ fn handle(conn: TcpStream, token: &str, tx: &Sender<Capture>) {
     if line.starts_with("GET ") || line.starts_with("POST ") {
         return;
     }
-    let answer = match serde_json::from_str::<Envelope>(&line) {
+    let mut conn = conn;
+    let answer: String = match serde_json::from_str::<Envelope>(&line) {
         Ok(env) if env.token == token => {
             if env.wants_reply() {
-                "not-supported"
+                // Questions that need a JSON line carry a reply channel. The
+                // UI answers on its next tick; a stuck UI times out.
+                let (rtx, rrx) = sync_channel(1);
+                match classify(env, rtx) {
+                    Some(request) => {
+                        if tx.send(request).is_err() {
+                            "gone".into()
+                        } else {
+                            rrx.recv_timeout(REPLY_WAIT)
+                                .unwrap_or_else(|_| "timeout".into())
+                        }
+                    }
+                    // Recognised but not implemented (automation query, pair,
+                    // a checksum add): answer honestly rather than pretending.
+                    None => "not-supported".into(),
+                }
             } else if let Some(capture) = env.capture() {
-                match tx.send(capture) {
-                    Ok(()) => "ok",
-                    Err(_) => "gone",
+                match tx.send(Request::Capture(capture)) {
+                    Ok(()) => "ok".into(),
+                    Err(_) => "gone".into(),
                 }
             } else {
-                "refused"
+                "refused".into()
             }
         }
-        Ok(_) => "refused",
-        Err(_) => "refused",
+        Ok(_) => "refused".into(),
+        Err(_) => "refused".into(),
     };
-    let mut conn = conn;
     let _ = writeln!(conn, "{answer}");
     let _ = conn.flush();
 }
@@ -393,11 +487,26 @@ mod tests {
     }
 
     #[test]
-    fn questions_are_recognised_as_needing_an_answer() {
+    fn questions_are_classified_into_requests() {
         let env: Envelope =
             serde_json::from_str(r#"{"token":"t","recent":{"limit":10}}"#).unwrap();
         assert!(env.wants_reply());
         assert!(env.capture().is_none());
+        let (tx, _rx) = sync_channel(1);
+        assert!(matches!(classify(env, tx), Some(Request::Recent { .. })));
+
+        let env: Envelope = serde_json::from_str(
+            r#"{"token":"t","video_lookup":{"address":"https://x.test/v"}}"#,
+        )
+        .unwrap();
+        let (tx, _rx) = sync_channel(1);
+        assert!(matches!(classify(env, tx), Some(Request::VideoLookup { .. })));
+
+        // An automation query is recognised but has no request handler.
+        let env: Envelope = serde_json::from_str(r#"{"token":"t","query":"list"}"#).unwrap();
+        assert!(env.wants_reply());
+        let (tx, _rx) = sync_channel(1);
+        assert!(classify(env, tx).is_none());
     }
 
     #[test]
@@ -418,6 +527,34 @@ mod tests {
         let mut answer = String::new();
         BufReader::new(client).read_line(&mut answer).unwrap();
         assert_eq!(answer.trim(), "ok");
-        assert_eq!(rx.recv().unwrap().url, "https://x.test/f");
+        assert!(matches!(rx.recv().unwrap(), Request::Capture(c) if c.url == "https://x.test/f"));
+    }
+
+    #[test]
+    fn a_question_gets_the_uis_answer() {
+        let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0))).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let (tx, rx) = channel();
+        std::thread::spawn(move || {
+            for conn in listener.incoming().flatten() {
+                handle(conn, "secret", &tx);
+                break;
+            }
+        });
+        // Stand in for the UI: answer the first question with a JSON line.
+        let ui = std::thread::spawn(move || match rx.recv().unwrap() {
+            Request::Recent { reply, .. } => {
+                reply.send(r#"{"downloads":[]}"#.into()).unwrap();
+            }
+            _ => panic!("expected a recent request"),
+        });
+        let mut client = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).unwrap();
+        client
+            .write_all(b"{\"token\":\"secret\",\"recent\":{\"limit\":10}}\n")
+            .unwrap();
+        let mut answer = String::new();
+        BufReader::new(client).read_line(&mut answer).unwrap();
+        assert_eq!(answer.trim(), r#"{"downloads":[]}"#);
+        ui.join().unwrap();
     }
 }

@@ -54,6 +54,9 @@ pub struct Lookup {
 #[derive(Clone, Debug)]
 pub enum Event {
     Lookup(Result<Lookup, String>),
+    /// A look-up the browser's quality menu asked for, carrying its token so
+    /// the UI can answer the right menu.
+    LookupTagged { token: String, result: Result<Lookup, String> },
     /// yt-dlp is missing: the UI offers to install it.
     NeedInstall,
     Installed {
@@ -128,6 +131,16 @@ impl VideoHub {
     /// Ask the engine what a page offers. Returns immediately; the answer
     /// arrives as [`Event::Lookup`].
     pub fn lookup(&self, url: String) {
+        self.spawn_lookup(url, None);
+    }
+
+    /// Look a page up for the browser's quality menu. The answer comes back
+    /// as [`Event::LookupTagged`] with the same token.
+    pub fn lookup_for_browser(&self, url: String, token: String) {
+        self.spawn_lookup(url, Some(token));
+    }
+
+    fn spawn_lookup(&self, url: String, token: Option<String>) {
         let tx = self.tx.clone();
         let tools = crate::store::data_dir().join("tools");
         // The stock app looks pages up with `yt-dlp -J`. The engine's HTTP
@@ -180,7 +193,11 @@ impl VideoHub {
             })
             .await
             .unwrap_or_else(|e| Err(e.to_string()));
-            let _ = tx.send(Event::Lookup(answer));
+            let event = match token {
+                Some(token) => Event::LookupTagged { token, result: answer },
+                None => Event::Lookup(answer),
+            };
+            let _ = tx.send(event);
         });
     }
 

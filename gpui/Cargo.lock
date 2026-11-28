@@ -4080,6 +4080,8 @@ dependencies = [
  "gpui-kit",
  "mdm-core",
  "mdm-jobs",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -344,6 +344,50 @@ struct RowMenu {
     row: usize,
 }
 
+/// A quality-menu look-up the browser's extension asked for. One at a time:
+/// the menu can only show one page's choices, and a new request replaces the
+/// old one. Kept for a few minutes so a slow menu can still pick a choice.
+struct BrowserLookup {
+    token: String,
+    created: std::time::Instant,
+    state: String,
+    title: Option<String>,
+    choices: Vec<mdm_core::browser_reply::VideoChoice>,
+    reason: Option<String>,
+    message: Option<String>,
+    lookup: Option<mdm_core::video::Lookup>,
+}
+
+impl BrowserLookup {
+    fn new(token: String) -> Self {
+        Self {
+            token,
+            created: std::time::Instant::now(),
+            state: mdm_core::browser_reply::lookup::PENDING.into(),
+            title: None,
+            choices: Vec::new(),
+            reason: None,
+            message: None,
+            lookup: None,
+        }
+    }
+
+    fn expired(&self) -> bool {
+        self.created.elapsed() > std::time::Duration::from_secs(600)
+    }
+
+    fn answer(&self) -> mdm_core::browser_reply::VideoLookupAnswer {
+        mdm_core::browser_reply::VideoLookupAnswer {
+            state: self.state.clone(),
+            token: Some(self.token.clone()),
+            title: self.title.clone(),
+            choices: self.choices.clone(),
+            reason: self.reason.clone(),
+            message: self.message.clone(),
+        }
+    }
+}
+
 /// The "Verify checksum…" dialog on a task: paste the published hash, see
 /// whether the saved file matches it.
 struct ChecksumDialog {
@@ -408,6 +452,8 @@ pub struct Shell {
     video_state: String,
     /// Whether to offer the "install yt-dlp" button.
     video_install: bool,
+    /// The browser extension's quality-menu look-up, while one is in flight.
+    browser_lookup: Option<BrowserLookup>,
     /// Helpers page: status line and which tool is installing.
     helper_status: String,
     helper_busy: Option<mdm_core::helpers::HelperKind>,
@@ -573,6 +619,7 @@ impl Shell {
             video_lookup: None,
             video_state: String::new(),
             video_install: false,
+            browser_lookup: None,
             helper_status: String::new(),
             helper_busy: None,
             helper_ytdlp_path,
@@ -627,7 +674,7 @@ impl Shell {
                         // would read our ipc.json and hand downloads to us.
                         shell.sync_browser_ipc();
                         shell.take_video_events(window, cx);
-                        shell.take_captures(cx);
+                        shell.take_requests(cx);
                         if let Some(ipc) = &shell.browser_ipc {
                             ipc.repair();
                         }
@@ -1421,6 +1468,11 @@ enum MenuAction {
 }
 
 /// Hands a file to the system: opened, or shown in its folder.
+/// Serialize a browser answer to the one JSON line its helper expects.
+fn json_line<T: serde::Serialize>(answer: &T) -> String {
+    serde_json::to_string(answer).unwrap_or_else(|_| "{}".into())
+}
+
 fn open_with(path: &std::path::Path, reveal: bool) {
     let mut command = std::process::Command::new("open");
     if reveal {
@@ -1947,6 +1999,44 @@ impl Shell {
         }
         for event in events {
             match event {
+                mdm_core::video::Event::LookupTagged { token, result } => {
+                    let Some(slot) = self.browser_lookup.as_mut() else { continue };
+                    if slot.token != token {
+                        continue;
+                    }
+                    use mdm_core::browser_reply::lookup::{ERROR, FAILED, NO_CHOICES, READY};
+                    match result {
+                        Ok(lookup) if lookup.qualities.is_empty() => {
+                            slot.state = FAILED.into();
+                            slot.reason = Some(NO_CHOICES.into());
+                            slot.lookup = Some(lookup);
+                        }
+                        Ok(lookup) => {
+                            slot.choices = lookup
+                                .qualities
+                                .iter()
+                                .map(|q| mdm_core::browser_reply::VideoChoice {
+                                    label: q.text(),
+                                    ext: q.ext.clone(),
+                                    size: q.size,
+                                    audio: q.height.is_none(),
+                                    height: q.height,
+                                    fps: q.fps,
+                                    codec: q.codec.clone(),
+                                    approx: q.approx,
+                                })
+                                .collect();
+                            slot.title = Some(lookup.title.clone());
+                            slot.state = READY.into();
+                            slot.lookup = Some(lookup);
+                        }
+                        Err(why) => {
+                            slot.state = FAILED.into();
+                            slot.reason = Some(ERROR.into());
+                            slot.message = Some(why);
+                        }
+                    }
+                }
                 mdm_core::video::Event::Lookup(Ok(lookup)) => {
                     if lookup.qualities.is_empty() {
                         self.video_state = "该页面没有可下载的画质".into();
@@ -1975,6 +2065,14 @@ impl Shell {
                 mdm_core::video::Event::NeedInstall => {
                     self.video_state = "需要安装 yt-dlp 才能下载视频".into();
                     self.video_install = true;
+                    // A browser quality-menu look-up cannot finish without the
+                    // tool either; fail it instead of leaving the menu pending.
+                    if let Some(slot) = self.browser_lookup.as_mut()
+                        && slot.state == mdm_core::browser_reply::lookup::PENDING
+                    {
+                        slot.state = mdm_core::browser_reply::lookup::FAILED.into();
+                        slot.reason = Some(mdm_core::browser_reply::lookup::NO_YTDLP.into());
+                    }
                 }
                 mdm_core::video::Event::Installed { kind, result } => {
                     let name = kind.label();
@@ -2009,27 +2107,218 @@ impl Shell {
         cx.notify();
     }
 
-    /// A download handed over by the browser extension.
-    fn take_captures(&mut self, cx: &mut Context<Self>) {
+    /// Requests handed over by the browser extension: plain downloads, the
+    /// popup's list and its buttons, and the quality menu's questions.
+    fn take_requests(&mut self, cx: &mut Context<Self>) {
         let Some(ipc) = &self.browser_ipc else {
             return;
         };
-        let mut captures = Vec::new();
-        while let Some(capture) = ipc.take_capture() {
-            captures.push(capture);
+        let mut requests = Vec::new();
+        while let Some(request) = ipc.take() {
+            requests.push(request);
         }
-        for capture in captures {
-            let dir = capture
-                .dir
-                .map(std::path::PathBuf::from)
-                .filter(|dir| dir.is_absolute());
-            self.queue_download(
-                capture.url,
-                capture.checksum.unwrap_or_default(),
-                dir,
-                capture.name,
-                cx,
-            );
+        for request in requests {
+            match request {
+                mdm_core::browser_ipc::Request::Capture(capture) => {
+                    let dir = capture
+                        .dir
+                        .map(std::path::PathBuf::from)
+                        .filter(|dir| dir.is_absolute());
+                    self.queue_download(
+                        capture.url,
+                        capture.checksum.unwrap_or_default(),
+                        dir,
+                        capture.name,
+                        cx,
+                    );
+                }
+                mdm_core::browser_ipc::Request::Recent { ask, reply } => {
+                    let speed = self.total_rate();
+                    let answer = mdm_core::browser_reply::RecentAnswer::of(
+                        &self.tasks, &ask.filter, &ask.search, ask.limit, speed,
+                    );
+                    let _ = reply.send(json_line(&answer));
+                }
+                mdm_core::browser_ipc::Request::RecentAct { act, reply } => {
+                    let answer = self.recent_act(&act, cx);
+                    let _ = reply.send(json_line(&answer));
+                }
+                mdm_core::browser_ipc::Request::VideoLookup { lookup, reply } => {
+                    let answer = self.browser_lookup(&lookup);
+                    let _ = reply.send(json_line(&answer));
+                }
+                mdm_core::browser_ipc::Request::VideoPoll { token, reply } => {
+                    let answer = self.browser_poll(&token);
+                    let _ = reply.send(json_line(&answer));
+                }
+                mdm_core::browser_ipc::Request::VideoPick { pick, reply } => {
+                    let answer = self.browser_pick(&pick, cx);
+                    let _ = reply.send(json_line(&answer));
+                }
+            }
+        }
+    }
+
+    /// Start a quality-menu look-up for the browser, or report the one in
+    /// flight. A new request replaces an expired one; a fresh one is `busy`.
+    fn browser_lookup(
+        &mut self,
+        req: &mdm_core::browser_ipc::VideoLookup,
+    ) -> mdm_core::browser_reply::VideoLookupAnswer {
+        use mdm_core::browser_reply::lookup::{BUSY, PENDING};
+
+        let active = self
+            .browser_lookup
+            .as_ref()
+            .is_some_and(|l| !l.expired() && l.state == PENDING);
+        if active {
+            return mdm_core::browser_reply::VideoLookupAnswer {
+                state: BUSY.into(),
+                ..Default::default()
+            };
+        }
+        let token = format!(
+            "{:x}{:x}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0),
+            self.next_id
+        );
+        let mut slot = BrowserLookup::new(token.clone());
+        slot.title = req.title.clone();
+        let answer = slot.answer();
+        self.browser_lookup = Some(slot);
+        if let Some(hub) = &self.video {
+            hub.lookup_for_browser(req.address.clone(), token);
+        }
+        answer
+    }
+
+    /// Where a quality-menu look-up has got to.
+    fn browser_poll(&mut self, token: &str) -> mdm_core::browser_reply::VideoLookupAnswer {
+        use mdm_core::browser_reply::lookup::GONE;
+        let expired = self.browser_lookup.as_ref().is_some_and(BrowserLookup::expired);
+        if expired {
+            self.browser_lookup = None;
+        }
+        match self.browser_lookup.as_ref() {
+            Some(slot) if slot.token == token => slot.answer(),
+            _ => mdm_core::browser_reply::VideoLookupAnswer {
+                state: GONE.into(),
+                ..Default::default()
+            },
+        }
+    }
+
+    /// Start the quality the browser menu picked.
+    fn browser_pick(
+        &mut self,
+        pick: &mdm_core::browser_ipc::VideoPick,
+        cx: &mut Context<Self>,
+    ) -> mdm_core::browser_reply::VideoLookupAnswer {
+        use mdm_core::browser_reply::lookup::{GONE, STARTED};
+        let ready = self.browser_lookup.as_ref().is_some_and(|l| {
+            !l.expired() && l.token == pick.token && l.state == mdm_core::browser_reply::lookup::READY
+        });
+        if !ready {
+            return mdm_core::browser_reply::VideoLookupAnswer {
+                state: GONE.into(),
+                ..Default::default()
+            };
+        }
+        let lookup = self.browser_lookup.as_ref().and_then(|l| l.lookup.clone());
+        let Some(lookup) = lookup else {
+            return mdm_core::browser_reply::VideoLookupAnswer {
+                state: "cant".into(),
+                ..Default::default()
+            };
+        };
+        let Some(quality) = lookup.qualities.get(pick.choice) else {
+            return mdm_core::browser_reply::VideoLookupAnswer {
+                state: "cant".into(),
+                ..Default::default()
+            };
+        };
+        let dir = self.settings.save_to.clone();
+        let name = suggested_filename(&lookup.title, &quality.ext);
+        self.start_video(lookup.url.clone(), quality.selector.clone(), dir, name, cx);
+        mdm_core::browser_reply::VideoLookupAnswer {
+            state: STARTED.into(),
+            ..Default::default()
+        }
+    }
+
+    /// Act on one download on behalf of the browser popup's buttons.
+    fn recent_act(
+        &mut self,
+        act: &mdm_core::browser_ipc::RecentAct,
+        cx: &mut Context<Self>,
+    ) -> mdm_core::browser_reply::RecentActAnswer {
+        use mdm_core::browser_reply::recent_why;
+        type Answer = mdm_core::browser_reply::RecentActAnswer;
+
+        let at = self.tasks.iter().position(|task| task.id == act.id);
+        match act.act.as_str() {
+            "clear-done" => {
+                self.tasks.retain(|task| task.status != Status::Done);
+                self.persist();
+                cx.notify();
+                return Answer::done();
+            }
+            "open" | "folder" | "copy-file" | "share" => {
+                let Some(at) = at else { return Answer::not(recent_why::GONE) };
+                let path = self.tasks[at].path();
+                if !path.exists() {
+                    return Answer::not(recent_why::MISSING);
+                }
+                match act.act.as_str() {
+                    "open" => open_with(&path, false),
+                    "folder" | "share" => open_with(&path, true),
+                    "copy-file" => {
+                        if let Ok(mut clipboard) = arboard::Clipboard::new()
+                            && clipboard.set_text(path.to_string_lossy().into_owned()).is_ok()
+                        {
+                            return Answer::done();
+                        }
+                        return Answer::not(recent_why::FAILED);
+                    }
+                    _ => unreachable!(),
+                }
+                return Answer::done();
+            }
+            "pause" => {
+                let Some(at) = at else { return Answer::not(recent_why::GONE) };
+                if !self.tasks[at].status.is_active() {
+                    return Answer::not(recent_why::CANT);
+                }
+                self.stop_at(at, cx);
+                return Answer::done();
+            }
+            "remove" => {
+                let Some(at) = at else { return Answer::not(recent_why::GONE) };
+                self.remove_at(at, cx);
+                return Answer::done();
+            }
+            "delete" => {
+                let Some(at) = at else { return Answer::not(recent_why::GONE) };
+                let path = self.tasks[at].path();
+                if path.exists() && trash(&path).is_err() {
+                    return Answer::not(recent_why::FAILED);
+                }
+                self.remove_at(at, cx);
+                return Answer::done();
+            }
+            // Resume and redownload need the engine to restart a stopped job
+            // from its saved state; that wiring isn't in the gpui port yet, so
+            // say so rather than pretending.
+            "resume" | "redownload" => {
+                if at.is_none() {
+                    return Answer::not(recent_why::GONE);
+                }
+                Answer::not(recent_why::UNSUPPORTED)
+            }
+            _ => Answer::not(recent_why::UNKNOWN),
         }
     }
 

@@ -20,6 +20,31 @@ use gpui_kit::*;
 use mdm_core::settings::{ProxyMode, StartupView};
 use mdm_core::Category;
 
+/// Search words for one section. gpui-kit searches only a SettingItem's
+/// title, description and keywords. Since each section's view is one custom
+/// item, list every block it holds here so a search for a block's name still
+/// finds its page.
+fn section_keywords(section: Section) -> Vec<&'static str> {
+    match section {
+        Section::General => vec![
+            "启动时", "启动页", "便携模式", "浏览器捕获", "注册", "扩展", "崩溃报告", "窗口位置", "系统联动", "开机启动", "隐身", "删除确认", "通用",
+        ],
+        Section::Appearance => vec!["主题", "浅色", "深色", "密度", "外观", "紧凑", "舒适"],
+        Section::FileTypes => vec!["文件类型", "按类型分类保存", "分类", "目录", "文件夹"],
+        Section::SaveTo => vec!["保存到", "保存位置", "默认目录", "下载", "桌面", "文稿", "影片"],
+        Section::Downloads => vec!["同时下载", "并发", "限速", "速度", "下载数量"],
+        Section::Connection => vec!["连接数", "分段", "站点规则", "请求头", "仿浏览器", "User-Agent"],
+        Section::Proxy => vec!["代理", "Socks", "手动配置", "自动配置脚本", "PAC", "地址", "用户名", "密码"],
+        Section::Logins => vec!["站点登录", "用户名", "密码", "站点"],
+        Section::Accounts => vec!["账户", "Debrid", "登录"],
+        Section::Sounds => vec!["下载完成时", "声音", "提示音", "音效"],
+        Section::Regional => vec!["区域", "日期", "时间", "12小时", "24小时", "语言"],
+        Section::Archives => vec!["自动解压", "原压缩包", "压缩包", "解压", "7z", "RAR"],
+        Section::Helpers => vec!["工具", "yt-dlp", "ffmpeg", "视频", "画质", "安装"],
+        Section::Remote => vec!["远程控制", "远程", "配对", "端口", "手机"],
+    }
+}
+
 impl Shell {
     /// The settings window: gpui-kit's Settings component supplies the
     /// section sidebar, search and group framing. Each Section is one page;
@@ -73,7 +98,11 @@ impl Shell {
                         })
                     },
                     )
-                    .keywords([which.label()]),
+                    .keywords(
+                        std::iter::once(which.label())
+                            .chain(section_keywords(which).into_iter())
+                            .collect::<Vec<_>>(),
+                    ),
                 ))
         });
         let settings = Settings::new("mdm-settings")

@@ -77,3 +77,33 @@ pub fn open_main_window(cx: &mut App) {
         })
         .expect("could not focus the downloads list");
 }
+
+#[cfg(test)]
+mod tests {
+    use super::shell::{SUGGESTED_STEM_MAX, file_stem, suggested_filename};
+
+    #[test]
+    fn file_stem_drops_one_extension_only() {
+        assert_eq!(file_stem("video.mp4"), "video");
+        assert_eq!(file_stem("a.b.c.mp4"), "a.b.c");
+        assert_eq!(file_stem("no_extension"), "no_extension");
+    }
+
+    #[test]
+    fn switching_quality_does_not_stack_extensions() {
+        let name = suggested_filename("一个视频标题", "mp4");
+        assert!(name.ends_with(".mp4"));
+        assert_eq!(file_stem(&name), "一个视频标题");
+        let next = format!("{}.{}", file_stem(&name), "m4a");
+        assert_eq!(next, "一个视频标题.m4a");
+    }
+
+    #[test]
+    fn suggested_name_caps_the_title() {
+        let long = "标".repeat(200);
+        let name = suggested_filename(&long, "mp4");
+        let stem = &name[..name.len() - ".mp4".len()];
+        assert_eq!(stem.chars().count(), SUGGESTED_STEM_MAX);
+        assert!(name.ends_with(".mp4"));
+    }
+}

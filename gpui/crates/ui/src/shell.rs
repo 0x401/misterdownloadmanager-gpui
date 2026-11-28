@@ -908,7 +908,8 @@ impl Shell {
         );
         self._add_subscription = Some(subscription);
 
-        let filename = file_hint(&url);
+        let raw_hint = file_hint(&url);
+        let filename: String = raw_hint.chars().take(SUGGESTED_STEM_MAX + 8).collect();
         let filename_input = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder("文件名（可修改）")
@@ -982,7 +983,7 @@ impl Shell {
             let ix = sheet.quality_index.unwrap_or(0).min(lookup.qualities.len() - 1);
             let quality = &lookup.qualities[ix];
             let name = if sheet.filename.trim().is_empty() {
-                format!("{}.{}", safe_stem(&lookup.title), quality.ext)
+                suggested_filename(&lookup.title, &quality.ext)
             } else {
                 sheet.filename.trim().to_string()
             };
@@ -1597,6 +1598,33 @@ fn safe_stem(title: &str) -> String {
     }
 }
 
+/// Longest title we put in an automatically suggested file name. The person
+/// can always type a longer name themselves.
+pub(crate) const SUGGESTED_STEM_MAX: usize = 80;
+
+/// A file name suggested from a page title: sanitized, capped in length, with
+/// the quality's extension on the end.
+pub(crate) fn suggested_filename(title: &str, ext: &str) -> String {
+    let safe = safe_stem(title);
+    let stem: String = safe.chars().take(SUGGESTED_STEM_MAX).collect();
+    let stem = stem.trim_end_matches(|c: char| c == '.' || c == ' ');
+    if stem.is_empty() {
+        format!("video.{ext}")
+    } else {
+        format!("{stem}.{ext}")
+    }
+}
+
+/// The usable stem of a file name: sanitize, then drop a trailing extension
+/// so switching quality never stacks `.mp4.mp4.mp4` onto the name.
+pub(crate) fn file_stem(name: &str) -> String {
+    let safe = safe_stem(name);
+    match safe.rsplit_once('.') {
+        Some((stem, ext)) if ext.len() <= 5 && !stem.is_empty() => stem.to_string(),
+        _ => safe,
+    }
+}
+
 /// A short size label for one quality line.
 fn quality_size(size: Option<u64>, approx: bool) -> String {
     match size {
@@ -1933,8 +1961,8 @@ impl Shell {
                         // it so the single Download button knows what to get.
                         let best = lookup.qualities.first();
                         let suggested = best
-                            .map(|q| format!("{}.{}", safe_stem(&lookup.title), q.ext))
-                            .unwrap_or_else(|| safe_stem(&lookup.title));
+                            .map(|q| suggested_filename(&lookup.title, &q.ext))
+                            .unwrap_or_else(|| suggested_filename(&lookup.title, "mp4"));
                         if let Some(sheet) = &mut self.add {
                             sheet.quality_index = Some(0);
                             sheet.filename = suggested.clone();
@@ -3159,7 +3187,7 @@ impl Shell {
                             let stem = if sheet.filename.trim().is_empty() {
                                 "download".to_string()
                             } else {
-                                safe_stem(&sheet.filename)
+                                file_stem(&sheet.filename)
                             };
                             sheet.filename = format!("{stem}.{ext}");
                             let input = sheet.filename_input.clone();
@@ -5077,3 +5105,4 @@ fn field(t: &Tokens, name: &'static str, value: String) -> impl IntoElement {
         )
         .child(div().min_w_0().truncate().text_xs().child(value))
 }
+

@@ -28,6 +28,9 @@ struct Message {
     final_url: Option<String>,
     /// A form POST body, when the browser captured one.
     post: Option<String>,
+    /// Sent by the browser's download interception, for diagnostics.
+    mime: Option<String>,
+    size: Option<u64>,
     /// A right-click "Download with MDM" is never filtered by the extension.
     explicit: bool,
     /// Only asking for rules / saying hello: nothing for us to download.
@@ -255,6 +258,24 @@ pub fn serve() -> usize {
             message.rules,
             message.url,
             message.browser()
+        ));
+        // Which message became a task: keep one line per message so a hover
+        // that creates a download can be told apart from a real click.
+        let kind = if message.rules { "rules" }
+            else if message.hello { "hello" }
+            else if message.video { "video" }
+            else if message.video_lookup.is_some() { "video-lookup" }
+            else if message.video_poll.is_some() { "video-poll" }
+            else if message.video_pick.is_some() { "video-pick" }
+            else if message.recent.is_some() { "recent" }
+            else if message.recent_act.is_some() { "recent-act" }
+            else if !message.links.is_empty() { "links" }
+            else if message.declined.is_some() { "declined" }
+            else if !message.url.is_empty() { "download" }
+            else { "other" };
+        mdm_core::extension_seen::trace(&format!(
+            "{} url={:?} name={:?} mime={:?} size={:?}",
+            kind, message.url, message.filename, message.mime, message.size
         ));
         if message.video {
             // The extension wants the video's own download window. We have no

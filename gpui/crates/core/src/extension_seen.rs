@@ -24,6 +24,24 @@ pub fn note(message: &str) {
     let _ = std::fs::write(path, message);
 }
 
+/// Append one line to the helper's trace, for working out which extension
+/// message created a task. Capped so a busy browser can't fill the disk.
+pub fn trace(line: &str) {
+    let path = data_dir().join("host-trace.log");
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    use std::io::Write as _;
+    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+        let _ = writeln!(file, "{}", line.replace('\n', " "));
+    }
+    if let Ok(meta) = std::fs::metadata(&path)
+        && meta.len() > 1024 * 1024
+    {
+        let _ = std::fs::remove_file(&path);
+    }
+}
+
 /// Called by the native helper when the extension says hello.
 pub fn mark(browser: Option<&str>, version: Option<&str>) {
     let path = path();

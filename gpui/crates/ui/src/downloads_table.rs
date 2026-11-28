@@ -177,30 +177,28 @@ impl TableDelegate for DownloadsTable {
     }
 
     fn column(&self, col_ix: usize, _: &App) -> Column {
+        // Fixed widths, chosen once: the list is read as a table, and a column
+        // that can be dragged narrower only ever hides what it holds. The
+        // total fits the window beside the sidebar.
         let width = match col_ix {
-            COL_NAME => 220.,
-            COL_STATUS => 78.,
-            COL_PROGRESS => 108.,
-            COL_SIZE => 78.,
-            COL_SPEED => 78.,
-            COL_LEFT => 84.,
-            COL_CATEGORY => 76.,
-            COL_ADDED => 88.,
-            _ => 76.,
+            COL_NAME => 280.,
+            COL_STATUS => 92.,
+            COL_PROGRESS => 112.,
+            COL_SIZE => 88.,
+            COL_SPEED => 84.,
+            COL_LEFT => 92.,
+            COL_CATEGORY => 80.,
+            COL_ADDED => 96.,
+            _ => 64.,
         };
         let column = Column::new(col_key(col_ix), column_name(col_ix))
             .width(px(width))
-            .min_width(px(48.));
-        // The name stays in view while the columns beside it scroll; the
-        // row's actions stay reachable at the right edge.
-        let column = match col_ix {
-            COL_NAME => column.fixed_left(),
-            8 => column.fixed_right(),
-            _ => column,
-        };
+            .min_width(px(width))
+            .max_width(px(width))
+            .resizable(false);
         match column_sort(col_ix) {
             Some(_) => column.sortable(),
-            None => column.resizable(true),
+            None => column,
         }
     }
 
@@ -305,6 +303,10 @@ impl TableDelegate for DownloadsTable {
             _ => actions_cell(&t, &row, self.shell.clone(), cx),
         };
         let (pad_y, _) = density.padding();
+        // The column's edge, drawn by the cell: the table rules the rows and
+        // the header, and with columns at a fixed width the vertical rules are
+        // what make it read as a table.
+        let last = col_ix + 1 == COLS;
         div()
             .h_full()
             .w_full()
@@ -312,6 +314,7 @@ impl TableDelegate for DownloadsTable {
             .items_center()
             .px(px(10.))
             .py(px((pad_y - 4.0).max(0.0)))
+            .when(!last, |this| this.border_r_1().border_color(t.border))
             .overflow_hidden()
             .child(cell)
             .into_any_element()
@@ -626,16 +629,25 @@ fn action_button(t: &Tokens, id: String, glyph: &'static str) -> Stateful<Div> {
         .child(glyph)
 }
 
-/// The table's element, for the shell's content area.
+/// The table's element, for the shell's content area. It is given the whole
+/// width the list has: a table left to size itself shrinks to the width of its
+/// first frame and stays there.
 pub(crate) fn element(state: &Entity<TableState<DownloadsTable>>, density: Density) -> AnyElement {
     let table = DataTable::new(state)
         .bordered(false)
         .stripe(false)
         .header_row_height(px(30.))
         .scrollbar_visible(true, true);
-    match density {
+    let table: AnyElement = match density {
         Density::Compact => table.small().into_any_element(),
         Density::Regular => table.into_any_element(),
         Density::Cozy => table.large().into_any_element(),
-    }
+    };
+    div()
+        .flex_1()
+        .w_full()
+        .min_w_0()
+        .h_full()
+        .child(table)
+        .into_any_element()
 }

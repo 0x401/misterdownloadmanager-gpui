@@ -97,7 +97,7 @@ pub mod layout {
 
     /// The unified title bar: traffic lights, search, speed, New.
     pub const TITLE_H: Pixels = px(56.);
-    pub const SIDEBAR_W: Pixels = px(248.);
+    pub const SIDEBAR_W: Pixels = px(196.);
     /// The settings section column, beside the sidebar (PLAN.md §2.2).
 
     pub const RADIUS_SM: Pixels = px(4.);

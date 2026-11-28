@@ -1494,7 +1494,7 @@ impl Render for Shell {
             self.table = Some(cx.new(|cx| {
                 TableState::new(DownloadsTable::new(shell, data), window, cx)
                     .sortable(true)
-                    .col_resizable(true)
+                    .col_resizable(false)
                     .col_movable(true)
                     .row_selectable(false)
                     .cell_selectable(false)

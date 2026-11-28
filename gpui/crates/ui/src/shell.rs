@@ -1600,7 +1600,7 @@ fn safe_stem(title: &str) -> String {
 
 /// Longest title we put in an automatically suggested file name. The person
 /// can always type a longer name themselves.
-pub(crate) const SUGGESTED_STEM_MAX: usize = 80;
+pub(crate) const SUGGESTED_STEM_MAX: usize = 20;
 
 /// A file name suggested from a page title: sanitized, capped in length, with
 /// the quality's extension on the end.
@@ -1615,14 +1615,22 @@ pub(crate) fn suggested_filename(title: &str, ext: &str) -> String {
     }
 }
 
-/// The usable stem of a file name: sanitize, then drop a trailing extension
-/// so switching quality never stacks `.mp4.mp4.mp4` onto the name.
+/// The usable stem of a file name: sanitize, then strip any trailing media
+/// extension. Older versions stacked `.mp4.mp4.mp3` on every switch, so strip
+/// repeatedly until no known extension is left.
 pub(crate) fn file_stem(name: &str) -> String {
-    let safe = safe_stem(name);
-    match safe.rsplit_once('.') {
-        Some((stem, ext)) if ext.len() <= 5 && !stem.is_empty() => stem.to_string(),
-        _ => safe,
+    const KNOWN: [&str; 12] = [
+        "mp4", "mkv", "webm", "mov", "avi", "flv", "m4a", "mp3", "flac", "aac", "opus", "wav",
+    ];
+    let mut stem = safe_stem(name);
+    loop {
+        let Some((head, ext)) = stem.rsplit_once('.') else { break };
+        if head.is_empty() || !KNOWN.contains(&ext.to_ascii_lowercase().as_str()) {
+            break;
+        }
+        stem = head.to_string();
     }
+    stem
 }
 
 /// A short size label for one quality line.

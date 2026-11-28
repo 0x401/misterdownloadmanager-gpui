@@ -87,6 +87,8 @@ mod tests {
         assert_eq!(file_stem("video.mp4"), "video");
         assert_eq!(file_stem("a.b.c.mp4"), "a.b.c");
         assert_eq!(file_stem("no_extension"), "no_extension");
+        // Already-stacked names from an earlier bug heal in one step.
+        assert_eq!(file_stem("title.mp4.mp4.mp3"), "title");
     }
 
     #[test]
@@ -96,6 +98,8 @@ mod tests {
         assert_eq!(file_stem(&name), "一个视频标题");
         let next = format!("{}.{}", file_stem(&name), "m4a");
         assert_eq!(next, "一个视频标题.m4a");
+        let again = format!("{}.{}", file_stem(&next), "mp4");
+        assert_eq!(again, "一个视频标题.mp4");
     }
 
     #[test]

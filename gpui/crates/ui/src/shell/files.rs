@@ -9,8 +9,14 @@ use super::*;
 pub(crate) fn clipboard_link() -> (String, Option<String>) {
     match read_clipboard() {
         Some(text) if looks_like_link(&text) => (text.trim().to_string(), None),
-        Some(_) => (String::new(), Some(tr("No download link in the clipboard").into())),
-        None => (String::new(), Some(tr("The clipboard can't be read").into())),
+        Some(_) => (
+            String::new(),
+            Some(tr("No download link in the clipboard").into()),
+        ),
+        None => (
+            String::new(),
+            Some(tr("The clipboard can't be read").into()),
+        ),
     }
 }
 
@@ -148,7 +154,13 @@ pub(crate) fn looks_like_video(url: &str) -> bool {
     if !(url.starts_with("http://") || url.starts_with("https://")) {
         return false;
     }
-    let last = url.rsplit('/').next().unwrap_or("").split(['?', '#']).next().unwrap_or("");
+    let last = url
+        .rsplit('/')
+        .next()
+        .unwrap_or("")
+        .split(['?', '#'])
+        .next()
+        .unwrap_or("");
     !last.contains('.')
 }
 
@@ -198,7 +210,9 @@ pub(crate) fn file_stem(name: &str) -> String {
     ];
     let mut stem = safe_stem(name);
     loop {
-        let Some((head, ext)) = stem.rsplit_once('.') else { break };
+        let Some((head, ext)) = stem.rsplit_once('.') else {
+            break;
+        };
         if head.is_empty() || !KNOWN.contains(&ext.to_ascii_lowercase().as_str()) {
             break;
         }

@@ -6,7 +6,7 @@ use gpui_kit::component::{h_flex, v_flex};
 use mdm_core::i18n::{fmt, t as tr};
 use mdm_core::{Status, Task, bytes};
 
-use crate::settings_view::setting_group;
+use super::settings::setting_group;
 use crate::theme::{Tokens, layout};
 
 use super::*;
@@ -37,7 +37,11 @@ pub(crate) fn queue_row(t: &Tokens, task: &Task, position: Option<usize>) -> Any
                 .w(px(22.))
                 .flex_shrink_0()
                 .text_xs()
-                .text_color(if task.priority > 0 { t.accent } else { t.text_tertiary })
+                .text_color(if task.priority > 0 {
+                    t.accent
+                } else {
+                    t.text_tertiary
+                })
                 .child(if task.priority > 0 { "↑" } else { "·" }),
         )
         .child(div().flex_1().min_w_0().truncate().child(task.name.clone()))
@@ -46,7 +50,11 @@ pub(crate) fn queue_row(t: &Tokens, task: &Task, position: Option<usize>) -> Any
                 .flex_shrink_0()
                 .text_xs()
                 .text_color(t.text_tertiary)
-                .child(task.size.map(bytes).unwrap_or_else(|| tr("size unknown").into())),
+                .child(
+                    task.size
+                        .map(bytes)
+                        .unwrap_or_else(|| tr("size unknown").into()),
+                ),
         )
         .into_any_element()
 }
@@ -165,7 +173,12 @@ impl Shell {
                     )),
             )
     }
-    pub(crate) fn schedule_toggle(&self, _t: &Tokens, on: bool, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn schedule_toggle(
+        &self,
+        _t: &Tokens,
+        on: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let active = self.settings.schedule.start_at.is_some() == on;
         Button::new(ElementId::Name(format!("schedule-{on}").into()))
             .label(if on { tr("On") } else { tr("Off") })
@@ -227,7 +240,9 @@ impl Shell {
             .text_xs()
             .text_color(t.text_secondary)
             .hover(|s| s.bg(t.surface_sunken).border_color(t.border_strong))
-            .id(ElementId::Name(format!("time-{label}-{}", which.label()).into()))
+            .id(ElementId::Name(
+                format!("time-{label}-{}", which.label()).into(),
+            ))
             .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                 this.bump_schedule(which, minutes);
                 this.persist_settings();
@@ -286,9 +301,7 @@ impl Shell {
             .iter()
             .filter(|task| task.status == Status::Queued)
             .collect();
-        waiting.sort_by_key(|task| {
-            (std::cmp::Reverse(task.priority), task.added, task.id)
-        });
+        waiting.sort_by_key(|task| (std::cmp::Reverse(task.priority), task.added, task.id));
         let running: Vec<&Task> = self
             .tasks
             .iter()
@@ -308,15 +321,13 @@ impl Shell {
                     .border_b_1()
                     .border_color(t.border)
                     .child(div().font_semibold().child(tc("column", "Queue")))
-                    .child(
-                        div().text_xs().text_color(t.text_tertiary).child(fmt(
-                            tr("{active} at a time · {waiting} waiting"),
-                            &[
-                                ("active", &data(self.settings.active())),
-                                ("waiting", &data(waiting.len())),
-                            ],
-                        )),
-                    ),
+                    .child(div().text_xs().text_color(t.text_tertiary).child(fmt(
+                        tr("{active} at a time · {waiting} waiting"),
+                        &[
+                            ("active", &data(self.settings.active())),
+                            ("waiting", &data(waiting.len())),
+                        ],
+                    ))),
             )
             .child(
                 v_flex()
@@ -332,9 +343,7 @@ impl Shell {
                     } else {
                         v_flex()
                             .gap_1()
-                            .children(running.into_iter().map(|task| {
-                                queue_row(t, task, None)
-                            }))
+                            .children(running.into_iter().map(|task| queue_row(t, task, None)))
                             .into_any_element()
                     })
                     .child(nav_group(t, tr("Waiting")))
@@ -351,9 +360,7 @@ impl Shell {
                                 waiting
                                     .into_iter()
                                     .enumerate()
-                                    .map(|(at, task)| {
-                                        self.waiting_row(t, task, at + 1, cx)
-                                    })
+                                    .map(|(at, task)| self.waiting_row(t, task, at + 1, cx))
                                     .collect::<Vec<_>>(),
                             )
                             .into_any_element()

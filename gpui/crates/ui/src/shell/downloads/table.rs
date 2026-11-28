@@ -11,11 +11,11 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::component::table::{Column, ColumnSort, DataTable, TableDelegate, TableState};
-use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Icon, Sizable as _, h_flex};
-use gpui_kit::assets::IconName;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use mdm_core::i18n::{self, t as tr, tc};
@@ -310,10 +310,19 @@ impl TableDelegate for DownloadsTable {
             COL_NAME => name_cell(&t, &row),
             COL_STATUS => status_cell(&t, &row),
             COL_PROGRESS => progress_cell(&t, &row),
-            COL_SIZE => text_cell(&t, row.size.map(bytes).unwrap_or_else(|| tr("size unknown").to_owned())),
+            COL_SIZE => text_cell(
+                &t,
+                row.size
+                    .map(bytes)
+                    .unwrap_or_else(|| tr("size unknown").to_owned()),
+            ),
             COL_SPEED => text_cell(
                 &t,
-                if row.rate > 0 { rate(row.rate) } else { "—".to_owned() },
+                if row.rate > 0 {
+                    rate(row.rate)
+                } else {
+                    "—".to_owned()
+                },
             ),
             COL_LEFT => text_cell(&t, row.left.clone().unwrap_or_else(|| "—".to_owned())),
             COL_CATEGORY => text_cell(&t, row.category.label().to_owned()),
@@ -323,7 +332,11 @@ impl TableDelegate for DownloadsTable {
         let (pad_y, _) = density.padding();
         // The actions lane holds two icon buttons, so it spends its width on
         // them instead of on the inset a text cell needs.
-        let pad_x = if self.logical(col_ix) == COL_ACTIONS { 4. } else { 10. };
+        let pad_x = if self.logical(col_ix) == COL_ACTIONS {
+            4.
+        } else {
+            10.
+        };
         // The column's edge, drawn by the cell: the table rules the rows and
         // the header, and with columns at a fixed width the vertical rules are
         // what make it read as a table.
@@ -355,8 +368,22 @@ impl TableDelegate for DownloadsTable {
         let index = row.index;
         let finished = row.finished;
         let has_link = row.has_link;
-        let menu = menu_item(menu, tr("Open file").to_owned(), finished, MenuAction::Open, index, shell.clone());
-        let menu = menu_item(menu, tr("Open folder").to_owned(), true, MenuAction::Reveal, index, shell.clone());
+        let menu = menu_item(
+            menu,
+            tr("Open file").to_owned(),
+            finished,
+            MenuAction::Open,
+            index,
+            shell.clone(),
+        );
+        let menu = menu_item(
+            menu,
+            tr("Open folder").to_owned(),
+            true,
+            MenuAction::Reveal,
+            index,
+            shell.clone(),
+        );
         let menu = menu_item(
             menu,
             shell_tc("extension", "Copy link").to_owned(),
@@ -382,7 +409,14 @@ impl TableDelegate for DownloadsTable {
             shell.clone(),
         );
         let menu = menu.separator();
-        let menu = menu_item(menu, tr("Move to Trash").to_owned(), true, MenuAction::Trash, index, shell.clone());
+        let menu = menu_item(
+            menu,
+            tr("Move to Trash").to_owned(),
+            true,
+            MenuAction::Trash,
+            index,
+            shell.clone(),
+        );
         menu_item(
             menu,
             shell_tc("extension", "Remove from list").to_owned(),
@@ -487,7 +521,11 @@ fn handle_click(
             }
             return;
         }
-        let pos = shell.visible().iter().position(|&ix| ix == index).unwrap_or(0);
+        let pos = shell
+            .visible()
+            .iter()
+            .position(|&ix| ix == index)
+            .unwrap_or(0);
         let pick = if modifiers.shift {
             mdm_core::Pick::Range {
                 to: pos,
@@ -582,18 +620,13 @@ fn progress_cell(t: &Tokens, row: &Row) -> AnyElement {
         .gap_2()
         .items_center()
         .child(
-            div()
-                .flex_1()
-                .h(px(4.))
-                .rounded_full()
-                .bg(t.track)
-                .child(
-                    div()
-                        .h_full()
-                        .w(relative(progress.clamp(0.0, 1.0)))
-                        .rounded_full()
-                        .bg(bar),
-                ),
+            div().flex_1().h(px(4.)).rounded_full().bg(t.track).child(
+                div()
+                    .h_full()
+                    .w(relative(progress.clamp(0.0, 1.0)))
+                    .rounded_full()
+                    .bg(bar),
+            ),
         )
         .child(
             div()

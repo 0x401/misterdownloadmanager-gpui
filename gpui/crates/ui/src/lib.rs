@@ -1,13 +1,11 @@
 //! Mister Download Manager's GPUI interface.
 //!
 //! The shape is fixed from here on (PLAN.md §2): one window, one sidebar, and a
-//! route in the content area. [`shell`] holds the window and its state, split
-//! by capability into a module per region, page, overlay and service;
-//! [`settings_view`] the preferences pages, [`downloads_table`] the list's
-//! rows, [`theme`] the tokens. Nothing else opens a window.
+//! route in the content area. [`shell`] holds the window and its state, and
+//! owns its two features as submodules: `shell::downloads` (the list) and
+//! `shell::settings` (the preferences pages). [`theme`] holds the tokens.
+//! Nothing else opens a window.
 
-mod downloads_table;
-mod settings_view;
 mod shell;
 mod theme;
 
@@ -60,13 +58,8 @@ pub fn open_main_window(cx: &mut App) {
     // The interface's language: the one chosen last time, else the system's.
     mdm_core::i18n::set_lang(settings.lang.as_deref());
     let bounds = match settings.window {
-        Some((x, y, w, h))
-            if settings.restore_window && w >= WINDOW_MIN_W && h >= WINDOW_MIN_H =>
-        {
-            Bounds::new(
-                point(px(x), px(y)),
-                size(px(w), px(h)),
-            )
+        Some((x, y, w, h)) if settings.restore_window && w >= WINDOW_MIN_W && h >= WINDOW_MIN_H => {
+            Bounds::new(point(px(x), px(y)), size(px(w), px(h)))
         }
         _ => Bounds::centered(None, size(px(WINDOW_W), px(WINDOW_H)), cx),
     };
@@ -75,8 +68,10 @@ pub fn open_main_window(cx: &mut App) {
         window_min_size: Some(size(px(WINDOW_MIN_W), px(WINDOW_MIN_H))),
         ..TitleBar::window_options()
     };
-    let (window, view) = gpui_kit::open_window(options, cx, |window, cx| cx.new(|cx| Shell::new(window, cx)))
-        .expect("could not open the main window");
+    let (window, view) = gpui_kit::open_window(options, cx, |window, cx| {
+        cx.new(|cx| Shell::new(window, cx))
+    })
+    .expect("could not open the main window");
 
     // The downloads list takes the keys from the start, as a list view does —
     // otherwise the first arrow key goes nowhere until the user clicks a row.

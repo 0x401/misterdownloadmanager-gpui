@@ -130,7 +130,11 @@ pub fn apply(cx: &mut App, dark: bool) {
     use gpui_kit::component::{Theme, ThemeMode};
 
     let t = of(dark);
-    let wanted = if dark { ThemeMode::Dark } else { ThemeMode::Light };
+    let wanted = if dark {
+        ThemeMode::Dark
+    } else {
+        ThemeMode::Light
+    };
     if Theme::global(cx).mode != wanted {
         // Loading a mode replaces the colours, so the palette goes in after it.
         Theme::update(cx, |theme| theme.mode = wanted);

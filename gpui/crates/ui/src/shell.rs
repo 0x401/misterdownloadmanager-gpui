@@ -14,28 +14,29 @@
 //! | ------------ | --------------------------------------------------------------- |
 //! | [`chrome`]   | the title bar, the sidebar, and the content area's route switch  |
 //! | [`downloads`]| the list's page, the properties strip, and the queue behind them  |
+//! | [`settings`] | the three-column preferences pages and their controls            |
 //! | [`pages`]    | the queue's running order and the scheduler's times              |
 //! | [`overlays`] | the Add sheet, the two dialogs, and the ⌘K palette               |
 //! | [`browser`]  | the extension's native host, its quality menu, and its links     |
 //! | [`files`]    | sizes, ages, file names, and the system's open / trash calls     |
 //! | [`widgets`]  | the key/value line, the status chip, the sidebar's rule          |
 
-use crate::downloads_table::{self, DownloadsTable, Shared};
 use crate::theme::{self, Tokens};
 use chrono::{Datelike as _, Timelike as _};
+use downloads::{DownloadsTable, Shared};
 use gpui_kit::StatefulInteractiveElement as _;
 use gpui_kit::base::StyledExt as _;
-use gpui_kit::component::button::ButtonVariants as _;
-use gpui_kit::component::table::TableState;
 use gpui_kit::component::Disableable as _;
+use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::command::CommandState;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui_kit::component::table::TableState;
 use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 // The look-up is `tr`, not `t`: in this crate `t` is the theme's tokens.
-use mdm_core::i18n::{fmt, tc, t as tr};
+use mdm_core::i18n::{fmt, t as tr, tc};
 use mdm_core::settings::{ProxyMode, StartupView};
 use mdm_core::{Category, Pick, Selection, Settings, Status, Task, rate};
 use mdm_jobs::{Job, Runner};
@@ -46,16 +47,17 @@ mod downloads;
 mod files;
 mod overlays;
 mod pages;
+mod settings;
 mod widgets;
 
 // What the window itself reaches for, from the modules that own it.
+use browser::BrowserLookup;
 pub(crate) use browser::query_host_status;
 pub(crate) use files::*;
-pub(crate) use widgets::*;
-use browser::BrowserLookup;
-use overlays::{AddSheet, ChecksumDialog};
 pub(crate) use overlays::ConfirmAction;
 use overlays::ConfirmDialog;
+use overlays::{AddSheet, ChecksumDialog};
+pub(crate) use widgets::*;
 
 /// Which downloads the list shows: the sidebar's rows.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -232,9 +234,8 @@ impl SiteRuleInputs {
         cx: &mut Context<Shell>,
     ) -> Self {
         let site = cx.new(|cx| InputState::new(window, cx).default_value(rule.site.clone()));
-        let connections = cx.new(|cx| {
-            InputState::new(window, cx).default_value(rule.connections.to_string())
-        });
+        let connections =
+            cx.new(|cx| InputState::new(window, cx).default_value(rule.connections.to_string()));
         let agent = cx.new(|cx| InputState::new(window, cx).default_value(rule.user_agent.clone()));
         let headers = cx.new(|cx| {
             InputState::new(window, cx).default_value(
@@ -247,53 +248,81 @@ impl SiteRuleInputs {
         });
         let mut subs = Vec::new();
 
-        subs.push(cx.subscribe_in(&site, window, move |this, state, _event: &InputEvent, _window, cx| {
-            let value = state.read(cx).value().to_string();
-            if let Some(rule) = this.settings.site_rules.get_mut(at) {
-                rule.site = value;
-                this.persist_settings();
-                cx.notify();
-            }
-        }));
-        subs.push(cx.subscribe_in(&connections, window, move |this, state, _event: &InputEvent, _window, cx| {
-            let value = state.read(cx).value().trim().parse::<u32>().unwrap_or(0).clamp(
-                mdm_core::settings::MIN_CONNECTIONS,
-                mdm_core::settings::MAX_CONNECTIONS,
-            );
-            if let Some(rule) = this.settings.site_rules.get_mut(at) {
-                rule.connections = value;
-                this.persist_settings();
-                cx.notify();
-            }
-        }));
-        subs.push(cx.subscribe_in(&agent, window, move |this, state, _event: &InputEvent, _window, cx| {
-            let value = state.read(cx).value().trim().to_string();
-            if let Some(rule) = this.settings.site_rules.get_mut(at) {
-                rule.user_agent = value;
-                this.persist_settings();
-                cx.notify();
-            }
-        }));
-        subs.push(cx.subscribe_in(&headers, window, move |this, state, _event: &InputEvent, _window, cx| {
-            let headers = state
-                .read(cx)
-                .value()
-                .lines()
-                .filter_map(|line| {
-                    let (name, value) = line.split_once(':')?;
-                    let name = name.trim();
-                    let value = value.trim();
-                    (!name.is_empty() && !value.is_empty())
-                        .then(|| (name.to_owned(), value.to_owned()))
-                })
-                .collect();
-            if let Some(rule) = this.settings.site_rules.get_mut(at) {
-                rule.headers = headers;
-                this.persist_settings();
-                cx.notify();
-            }
-        }));
-        Self { site, connections, agent, headers, _subs: subs }
+        subs.push(cx.subscribe_in(
+            &site,
+            window,
+            move |this, state, _event: &InputEvent, _window, cx| {
+                let value = state.read(cx).value().to_string();
+                if let Some(rule) = this.settings.site_rules.get_mut(at) {
+                    rule.site = value;
+                    this.persist_settings();
+                    cx.notify();
+                }
+            },
+        ));
+        subs.push(cx.subscribe_in(
+            &connections,
+            window,
+            move |this, state, _event: &InputEvent, _window, cx| {
+                let value = state
+                    .read(cx)
+                    .value()
+                    .trim()
+                    .parse::<u32>()
+                    .unwrap_or(0)
+                    .clamp(
+                        mdm_core::settings::MIN_CONNECTIONS,
+                        mdm_core::settings::MAX_CONNECTIONS,
+                    );
+                if let Some(rule) = this.settings.site_rules.get_mut(at) {
+                    rule.connections = value;
+                    this.persist_settings();
+                    cx.notify();
+                }
+            },
+        ));
+        subs.push(cx.subscribe_in(
+            &agent,
+            window,
+            move |this, state, _event: &InputEvent, _window, cx| {
+                let value = state.read(cx).value().trim().to_string();
+                if let Some(rule) = this.settings.site_rules.get_mut(at) {
+                    rule.user_agent = value;
+                    this.persist_settings();
+                    cx.notify();
+                }
+            },
+        ));
+        subs.push(cx.subscribe_in(
+            &headers,
+            window,
+            move |this, state, _event: &InputEvent, _window, cx| {
+                let headers = state
+                    .read(cx)
+                    .value()
+                    .lines()
+                    .filter_map(|line| {
+                        let (name, value) = line.split_once(':')?;
+                        let name = name.trim();
+                        let value = value.trim();
+                        (!name.is_empty() && !value.is_empty())
+                            .then(|| (name.to_owned(), value.to_owned()))
+                    })
+                    .collect();
+                if let Some(rule) = this.settings.site_rules.get_mut(at) {
+                    rule.headers = headers;
+                    this.persist_settings();
+                    cx.notify();
+                }
+            },
+        ));
+        Self {
+            site,
+            connections,
+            agent,
+            headers,
+            _subs: subs,
+        }
     }
 }
 
@@ -457,7 +486,9 @@ impl Render for Shell {
             .when_some(checksum_dialog, |this, dialog| this.child(dialog))
             .when_some(confirm_dialog, |this, dialog| this.child(dialog))
             .when_some(sheet, |this, sheet| this.child(sheet))
-            .when(self.command_open, |this| this.child(self.command_palette(&t, cx)))
+            .when(self.command_open, |this| {
+                this.child(self.command_palette(&t, cx))
+            })
     }
 }
 
@@ -601,12 +632,10 @@ impl Shell {
                 },
             ));
         }
-        let helper_ytdlp_path = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(tr("Your own yt-dlp (optional)"))
-        });
-        let helper_ffmpeg_path = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(tr("Your own ffmpeg (optional)"))
-        });
+        let helper_ytdlp_path =
+            cx.new(|cx| InputState::new(window, cx).placeholder(tr("Your own yt-dlp (optional)")));
+        let helper_ffmpeg_path =
+            cx.new(|cx| InputState::new(window, cx).placeholder(tr("Your own ffmpeg (optional)")));
         let site_inputs = settings
             .site_rules
             .iter()
@@ -665,9 +694,7 @@ impl Shell {
             tasks,
             selection,
             table: None,
-            table_data: std::rc::Rc::new(std::cell::RefCell::new(
-                downloads_table::Snapshot::default(),
-            )),
+            table_data: std::rc::Rc::new(std::cell::RefCell::new(downloads::Snapshot::default())),
         };
 
         if shell.command_open {
@@ -781,7 +808,11 @@ impl Shell {
         let to_save: Vec<Task> = if self.settings.keep_private_downloads {
             self.tasks.clone()
         } else {
-            self.tasks.iter().filter(|task| !task.private).cloned().collect()
+            self.tasks
+                .iter()
+                .filter(|task| !task.private)
+                .cloned()
+                .collect()
         };
         if let Err(why) = mdm_core::store::save(&to_save) {
             eprintln!("the download list could not be written: {why}");
@@ -864,7 +895,12 @@ impl Shell {
         }
     }
     /// A proxy input changed: keep the setting and the file in step.
-    pub(crate) fn set_proxy_field(&mut self, field: ProxyField, value: String, cx: &mut Context<Self>) {
+    pub(crate) fn set_proxy_field(
+        &mut self,
+        field: ProxyField,
+        value: String,
+        cx: &mut Context<Self>,
+    ) {
         let proxy = &mut self.settings.proxy;
         match field {
             ProxyField::Url => proxy.url = value,
@@ -894,9 +930,7 @@ impl Shell {
             .iter()
             .enumerate()
             .filter(|(_, task)| view.matches(task))
-            .filter(|(_, task)| {
-                query.is_empty() || task.name.to_lowercase().contains(&query)
-            })
+            .filter(|(_, task)| query.is_empty() || task.name.to_lowercase().contains(&query))
             .map(|(ix, _)| ix)
             .collect();
 

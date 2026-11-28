@@ -5,7 +5,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::{Icon, TitleBar, h_flex, v_flex};
-use mdm_core::i18n::{tc, t as tr};
+use mdm_core::i18n::{t as tr, tc};
 
 use crate::theme::{self, Tokens, layout};
 
@@ -63,7 +63,11 @@ impl Shell {
                             tr("Switch to dark mode")
                         };
                         Button::new("theme-toggle")
-                            .icon(if self.dark { IconName::Sun } else { IconName::Moon })
+                            .icon(if self.dark {
+                                IconName::Sun
+                            } else {
+                                IconName::Moon
+                            })
                             .ghost()
                             .tooltip(label)
                             .accessibility_label(label)
@@ -107,19 +111,21 @@ impl Shell {
                     .collect::<Vec<_>>(),
             )
             .child(nav_group(t, tc("column", "Queue")))
-            .child(self.nav_row(
-                t,
-                "queues",
-                tr("Queues"),
-                self.tasks
-                    .iter()
-                    .filter(|task| task.status == Status::Queued)
-                    .count()
-                    .to_string(),
-                matches!(self.route, Route::Queues),
-                cx,
-                Route::Queues,
-            ))
+            .child(
+                self.nav_row(
+                    t,
+                    "queues",
+                    tr("Queues"),
+                    self.tasks
+                        .iter()
+                        .filter(|task| task.status == Status::Queued)
+                        .count()
+                        .to_string(),
+                    matches!(self.route, Route::Queues),
+                    cx,
+                    Route::Queues,
+                ),
+            )
             .child(self.nav_row(
                 t,
                 "scheduler",
@@ -144,7 +150,13 @@ impl Shell {
             ))
     }
     /// A sidebar row that chooses which downloads the list shows.
-    pub(crate) fn nav_filter(&self, t: &Tokens, view: View, trailing: String, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn nav_filter(
+        &self,
+        t: &Tokens,
+        view: View,
+        trailing: String,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let active = self.view() == view && matches!(self.route, Route::Downloads(_));
         let indented = matches!(view, View::Category(_));
         h_flex()
@@ -192,7 +204,12 @@ impl Shell {
             .child(div().child(label))
             .child(div().text_xs().text_color(t.text_tertiary).child(trailing))
     }
-    pub(crate) fn content(&self, t: &Tokens, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn content(
+        &self,
+        t: &Tokens,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         match self.route {
             Route::Settings(section) => self.settings(section, window, cx).into_any_element(),
             Route::Downloads(view) => self.downloads(t, view, cx).into_any_element(),

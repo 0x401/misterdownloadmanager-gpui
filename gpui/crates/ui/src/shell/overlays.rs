@@ -2,11 +2,11 @@
 //! trash dialogs, and the ⌘K command palette.
 
 use gpui_kit::assets::IconName;
+use gpui_kit::base::FocusTrapElement as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::command::{Command, CommandItem};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::tab::{Tab, TabBar};
-use gpui_kit::base::FocusTrapElement as _;
 use gpui_kit::component::{Icon, h_flex, v_flex};
 use mdm_core::i18n::{fmt, t as tr};
 
@@ -56,10 +56,9 @@ impl CommandKind {
             CommandKind::Failed => tc("extension", "Failed").to_owned(),
             CommandKind::Queues => tr("Queues").to_owned(),
             CommandKind::Scheduler => tr("Scheduler").to_owned(),
-            CommandKind::Settings(section) => fmt(
-                tr("Settings · {page}"),
-                &[("page", tr(section.label()))],
-            ),
+            CommandKind::Settings(section) => {
+                fmt(tr("Settings · {page}"), &[("page", tr(section.label()))])
+            }
         }
     }
 }
@@ -203,7 +202,10 @@ impl Shell {
         // chosen in the picker (or the best match by default). A plain link
         // goes to the ordinary download queue.
         if let Some(lookup) = self.video_lookup.clone() {
-            let ix = sheet.quality_index.unwrap_or(0).min(lookup.qualities.len() - 1);
+            let ix = sheet
+                .quality_index
+                .unwrap_or(0)
+                .min(lookup.qualities.len() - 1);
             let quality = &lookup.qualities[ix];
             let name = if sheet.filename.trim().is_empty() {
                 suggested_filename(&lookup.title, &quality.ext)
@@ -223,12 +225,29 @@ impl Shell {
             } else {
                 Some(sheet.filename.trim().to_string())
             };
-            self.queue_download(sheet.url, String::new(), Some(sheet.dir), name, None, None, None, false, None, None, cx);
+            self.queue_download(
+                sheet.url,
+                String::new(),
+                Some(sheet.dir),
+                name,
+                None,
+                None,
+                None,
+                false,
+                None,
+                None,
+                cx,
+            );
         }
     }
     /// The video section of the Add sheet: a lookup status, or the quality
     /// list when the page turned out to be a video.
-    pub(crate) fn video_picker(&self, t: &Tokens, sheet: &AddSheet, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn video_picker(
+        &self,
+        t: &Tokens,
+        sheet: &AddSheet,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let mut column = v_flex().gap_1();
         if !self.video_state.is_empty() {
             column = column.child(
@@ -275,17 +294,23 @@ impl Shell {
                 TabBar::new("quality-tabs")
                     .outline()
                     .small()
-                    .child(Tab::new().small().label(fmt(
-                        tr("Video {count}"),
-                        &[("count", &data(video_count))],
-                    )))
-                    .child(Tab::new().small().label(fmt(
-                        tr("Audio {count}"),
-                        &[("count", &data(audio_count))],
-                    )))
+                    .child(
+                        Tab::new()
+                            .small()
+                            .label(fmt(tr("Video {count}"), &[("count", &data(video_count))])),
+                    )
+                    .child(
+                        Tab::new()
+                            .small()
+                            .label(fmt(tr("Audio {count}"), &[("count", &data(audio_count))])),
+                    )
                     .selected_index(if tab == QualityTab::Video { 0 } else { 1 })
                     .on_click(cx.listener(|this, ix: &usize, window, cx| {
-                        let tab = if *ix == 0 { QualityTab::Video } else { QualityTab::Audio };
+                        let tab = if *ix == 0 {
+                            QualityTab::Video
+                        } else {
+                            QualityTab::Audio
+                        };
                         if let Some(sheet) = &mut this.add {
                             sheet.quality_tab = tab;
                             // Keep the file name's extension in step with the group.
@@ -337,7 +362,8 @@ impl Shell {
                             this.border_color(t.accent).bg(t.accent_soft)
                         })
                         .when(!selected, |this| {
-                            this.border_color(t.border).hover(|s| s.bg(t.surface_sunken))
+                            this.border_color(t.border)
+                                .hover(|s| s.bg(t.surface_sunken))
                         })
                         .id(("video-quality", index as u32))
                         .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
@@ -373,7 +399,12 @@ impl Shell {
     }
     /// The Add sheet: a link from the clipboard, the folder it lands in, and
     /// two buttons. It covers the window; Escape closes it, Enter starts it.
-    pub(crate) fn add_sheet(&self, t: &Tokens, sheet: &AddSheet, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn add_sheet(
+        &self,
+        t: &Tokens,
+        sheet: &AddSheet,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let has_link = !sheet.url.is_empty();
         div()
             .absolute()
@@ -404,7 +435,12 @@ impl Shell {
                         h_flex()
                             .justify_between()
                             .items_center()
-                            .child(div().text_size(px(16.)).font_semibold().child(tr("Add new download")))
+                            .child(
+                                div()
+                                    .text_size(px(16.))
+                                    .font_semibold()
+                                    .child(tr("Add new download")),
+                            )
                             .child(
                                 Button::new("reload-clipboard")
                                     .label(tr("Read the clipboard again"))
@@ -459,27 +495,34 @@ impl Shell {
                                     .label(tr("Browse…"))
                                     .ghost()
                                     .small()
-                                    .on_click(cx.listener(|_this: &mut Self, _: &ClickEvent, window, cx| {
-                                        let receiver = cx.prompt_for_paths(gpui_kit::PathPromptOptions {
-                                            files: false,
-                                            directories: true,
-                                            multiple: false,
-                                            prompt: Some(tr("Choose the folder to save in").into()),
-                                        });
-                                        let _ = window;
-                                        cx.spawn(async move |this, cx| {
-                                            if let Ok(Ok(Some(paths))) = receiver.await
-                                                && let Some(dir) = paths.into_iter().next()
-                                            {
-                                                this.update(cx, |this, cx| {
-                                                    if let Some(sheet) = &mut this.add {
-                                                        sheet.dir = dir;
-                                                    }
-                                                    cx.notify();
-                                                }).ok();
-                                            }
-                                        }).detach();
-                                    })),
+                                    .on_click(cx.listener(
+                                        |_this: &mut Self, _: &ClickEvent, window, cx| {
+                                            let receiver =
+                                                cx.prompt_for_paths(gpui_kit::PathPromptOptions {
+                                                    files: false,
+                                                    directories: true,
+                                                    multiple: false,
+                                                    prompt: Some(
+                                                        tr("Choose the folder to save in").into(),
+                                                    ),
+                                                });
+                                            let _ = window;
+                                            cx.spawn(async move |this, cx| {
+                                                if let Ok(Ok(Some(paths))) = receiver.await
+                                                    && let Some(dir) = paths.into_iter().next()
+                                                {
+                                                    this.update(cx, |this, cx| {
+                                                        if let Some(sheet) = &mut this.add {
+                                                            sheet.dir = dir;
+                                                        }
+                                                        cx.notify();
+                                                    })
+                                                    .ok();
+                                                }
+                                            })
+                                            .detach();
+                                        },
+                                    )),
                             ),
                     )
                     .when_some(sheet.error.clone(), |this, error| {
@@ -512,7 +555,12 @@ impl Shell {
     }
     /// The checksum dialog: paste a published hash, check the saved file, or
     /// keep it on the task so the engine checks when the download ends.
-    pub(crate) fn checksum_dialog_view(&self, t: &Tokens, dialog: &ChecksumDialog, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn checksum_dialog_view(
+        &self,
+        t: &Tokens,
+        dialog: &ChecksumDialog,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let row = dialog.row;
         let result = dialog.result.clone();
         let result_color = if result.starts_with("✓") {
@@ -642,7 +690,11 @@ impl Shell {
     ) {
         let focus = cx.focus_handle();
         focus.focus(window, cx);
-        self.confirm_dialog = Some(ConfirmDialog { text, action, focus });
+        self.confirm_dialog = Some(ConfirmDialog {
+            text,
+            action,
+            focus,
+        });
         cx.notify();
     }
 
@@ -655,7 +707,12 @@ impl Shell {
 
     /// A destructive confirmation: the sentence names what goes, the button
     /// that takes it carries the danger styling, and Tab stays inside.
-    pub(crate) fn confirm_dialog_view(&self, t: &Tokens, dialog: &ConfirmDialog, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn confirm_dialog_view(
+        &self,
+        t: &Tokens,
+        dialog: &ConfirmDialog,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let text = dialog.text.clone();
         let action = dialog.action;
         div()
@@ -710,15 +767,21 @@ impl Shell {
                                 Button::new("confirm-trash")
                                     .label(tr("Move to Trash"))
                                     .danger()
-                                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
-                                        this.confirm_dialog = None;
-                                        match action {
-                                            ConfirmAction::TrashSelection => this.trash_selected_now(cx),
-                                            ConfirmAction::TrashRow(at) => this.trash_row(at, cx),
-                                        }
-                                        window.focus(&this.focus.clone(), cx);
-                                        cx.notify();
-                                    })),
+                                    .on_click(cx.listener(
+                                        move |this, _: &ClickEvent, window, cx| {
+                                            this.confirm_dialog = None;
+                                            match action {
+                                                ConfirmAction::TrashSelection => {
+                                                    this.trash_selected_now(cx)
+                                                }
+                                                ConfirmAction::TrashRow(at) => {
+                                                    this.trash_row(at, cx)
+                                                }
+                                            }
+                                            window.focus(&this.focus.clone(), cx);
+                                            cx.notify();
+                                        },
+                                    )),
                             ),
                     ),
             )
@@ -755,23 +818,27 @@ impl Shell {
                             .on_confirm({
                                 let shell = shell.clone();
                                 move |index, _, cx| {
-                                let Some(kind) = COMMANDS.get(index.row) else {
-                                    return;
-                                };
-                                let kind = *kind;
-                                let _ = shell.update(cx, |this, cx| {
-                                    this.command_open = false;
-                                    let route = match kind {
-                                        CommandKind::All => Route::Downloads(View::All),
-                                        CommandKind::Unfinished => Route::Downloads(View::Unfinished),
-                                        CommandKind::Done => Route::Downloads(View::Done),
-                                        CommandKind::Failed => Route::Downloads(View::Failed),
-                                        CommandKind::Queues => Route::Queues,
-                                        CommandKind::Scheduler => Route::Scheduler,
-                                        CommandKind::Settings(section) => Route::Settings(section),
+                                    let Some(kind) = COMMANDS.get(index.row) else {
+                                        return;
                                     };
-                                    this.go(route, cx);
-                                });
+                                    let kind = *kind;
+                                    let _ = shell.update(cx, |this, cx| {
+                                        this.command_open = false;
+                                        let route = match kind {
+                                            CommandKind::All => Route::Downloads(View::All),
+                                            CommandKind::Unfinished => {
+                                                Route::Downloads(View::Unfinished)
+                                            }
+                                            CommandKind::Done => Route::Downloads(View::Done),
+                                            CommandKind::Failed => Route::Downloads(View::Failed),
+                                            CommandKind::Queues => Route::Queues,
+                                            CommandKind::Scheduler => Route::Scheduler,
+                                            CommandKind::Settings(section) => {
+                                                Route::Settings(section)
+                                            }
+                                        };
+                                        this.go(route, cx);
+                                    });
                                 }
                             })
                             .on_cancel(move |_, cx| {

@@ -3,13 +3,16 @@
 
 use gpui_kit::component::input::InputState;
 use gpui_kit::component::{h_flex, v_flex};
-use mdm_core::i18n::{self, fmt, tn, t as tr};
+use mdm_core::i18n::{self, fmt, t as tr, tn};
 use mdm_core::{Pick, Status, Task, ago, bytes, rate};
 
-use crate::downloads_table::{self, Row};
+use self::table::Row;
 use crate::theme::{Tokens, layout};
 
 use super::*;
+
+mod table;
+pub(crate) use table::{DownloadsTable, Shared, Snapshot};
 
 impl Shell {
     /// Where the keyboard is: the focused row's index, or the top.
@@ -106,12 +109,7 @@ impl Shell {
         if mdm_jobs::can_resume(&task.path()) {
             match self
                 .runner
-                .resume(
-                    task.id,
-                    task.path(),
-                    &self.settings.proxy,
-                    &task.checksum,
-                )
+                .resume(task.id, task.path(), &self.settings.proxy, &task.checksum)
             {
                 Ok(job) => {
                     job.set_limit(self.limit_for(&task));
@@ -201,7 +199,9 @@ impl Shell {
     /// Move one row's file and state to the trash, then drop the row.
     pub(crate) fn trash_row(&mut self, at: usize, cx: &mut Context<Self>) {
         // `remove_at` changes indices; take the path first.
-        let Some(task) = self.tasks.get(at) else { return };
+        let Some(task) = self.tasks.get(at) else {
+            return;
+        };
         let path = task.path();
         match trash(&path) {
             Ok(()) => {
@@ -257,7 +257,12 @@ impl Shell {
         self.selection.after_removal(&before, &after);
         cx.notify();
     }
-    pub(crate) fn on_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn on_key(
+        &mut self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let key = event.keystroke.key.as_str();
         let shift = event.keystroke.modifiers.shift;
         let command = event.keystroke.modifiers.platform || event.keystroke.modifiers.control;
@@ -315,7 +320,9 @@ impl Shell {
     /// Adds a download to the list. It runs when a slot is free: the list may
     /// hold more downloads than the settings let run at once.
     pub(crate) fn start_download(&mut self, url: String, checksum: String, cx: &mut Context<Self>) {
-        self.queue_download(url, checksum, None, None, None, None, None, false, None, None, cx);
+        self.queue_download(
+            url, checksum, None, None, None, None, None, false, None, None, cx,
+        );
     }
     /// Queue a link, with an optional folder and name from the browser.
     pub(crate) fn queue_download(
@@ -426,29 +433,32 @@ impl Shell {
                 let task = &self.tasks[ix];
                 (
                     task.id,
-                    task.final_url.clone().unwrap_or_else(|| task.source.clone()),
+                    task.final_url
+                        .clone()
+                        .unwrap_or_else(|| task.source.clone()),
                     task.dir.clone(),
                     self.limit_for(task),
                     task.checksum.clone(),
-                    mdm_core::siterules::for_url(
-                        &self.settings.site_rules,
-                        &task.source,
-                    ),
+                    mdm_core::siterules::for_url(&self.settings.site_rules, &task.source),
                     task.cookies.clone(),
                     task.post.clone(),
                     match (&task.proxy, &task.proxy_pac) {
-                        (Some(url), _) if !url.is_empty() => Some(mdm_core::settings::ProxySettings {
-                            mode: ProxyMode::Manual,
-                            url: url.clone(),
-                            http: true,
-                            https: true,
-                            ..Default::default()
-                        }),
-                        (_, Some(pac)) if !pac.is_empty() => Some(mdm_core::settings::ProxySettings {
-                            mode: ProxyMode::Pac,
-                            script: pac.clone(),
-                            ..Default::default()
-                        }),
+                        (Some(url), _) if !url.is_empty() => {
+                            Some(mdm_core::settings::ProxySettings {
+                                mode: ProxyMode::Manual,
+                                url: url.clone(),
+                                http: true,
+                                https: true,
+                                ..Default::default()
+                            })
+                        }
+                        (_, Some(pac)) if !pac.is_empty() => {
+                            Some(mdm_core::settings::ProxySettings {
+                                mode: ProxyMode::Pac,
+                                script: pac.clone(),
+                                ..Default::default()
+                            })
+                        }
                         _ => None,
                     },
                 )
@@ -684,101 +694,101 @@ impl Shell {
         };
         snap.show_new = !searching;
     }
-    pub(crate) fn downloads(&self, t: &Tokens, view: View, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(crate) fn downloads(
+        &self,
+        t: &Tokens,
+        view: View,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let visible = self.visible();
         self.fill_table(t, view, &visible);
         let table = self.table.clone();
-        v_flex()
-            .flex_1()
-            .min_w_0()
-            .child(
-                v_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .h_full()
-                    .track_focus(&self.focus)
-                    .on_key_down(cx.listener(Self::on_key))
-                    .child(
-                        h_flex()
-                            .h(px(44.))
-                            .px_4()
-                            .items_center()
-                            .justify_between()
-                            .border_b_1()
-                            .border_color(t.border)
-                            .child(div().font_semibold().child(view.label()))
-                            .child(
-                                h_flex()
-                                    .gap_3()
-                                    .items_center()
-                                    .child(
-                                        div().text_xs().text_color(t.text_tertiary).child(fmt(
-                                            tr("{shown} shown · {selected} selected"),
-                                            &[
-                                                ("shown", &data(visible.len())),
-                                                ("selected", &data(self.selection.ids().len())),
-                                            ],
-                                        )),
+        v_flex().flex_1().min_w_0().child(
+            v_flex()
+                .flex_1()
+                .min_w_0()
+                .h_full()
+                .track_focus(&self.focus)
+                .on_key_down(cx.listener(Self::on_key))
+                .child(
+                    h_flex()
+                        .h(px(44.))
+                        .px_4()
+                        .items_center()
+                        .justify_between()
+                        .border_b_1()
+                        .border_color(t.border)
+                        .child(div().font_semibold().child(view.label()))
+                        .child(h_flex().gap_3().items_center().child(
+                            div().text_xs().text_color(t.text_tertiary).child(fmt(
+                                tr("{shown} shown · {selected} selected"),
+                                &[
+                                    ("shown", &data(visible.len())),
+                                    ("selected", &data(self.selection.ids().len())),
+                                ],
+                            )),
+                        )),
+                )
+                .child(match table {
+                    Some(state) => self::table::element(&state, self.density),
+                    None => div().flex_1().into_any_element(),
+                })
+                // The selected download's properties sit under the list, above
+                // the status bar: the counts and the total speed stay at the
+                // window's bottom edge, where they have always been.
+                .when(self.shown().is_some(), |this| {
+                    this.child(self.detail(t, cx))
+                })
+                .child(
+                    h_flex()
+                        .h(px(28.))
+                        .flex_shrink_0()
+                        .px_4()
+                        .items_center()
+                        .justify_between()
+                        .border_t_1()
+                        .border_color(t.border)
+                        .bg(t.surface_sunken)
+                        .child(
+                            div().text_xs().text_color(t.text_tertiary).child(fmt(
+                                tr("{active} downloading · {queued} queued"),
+                                &[
+                                    (
+                                        "active",
+                                        &data(
+                                            self.tasks
+                                                .iter()
+                                                .filter(|t| t.status.is_active())
+                                                .count(),
+                                        ),
                                     ),
-                            ),
-                    )
-                    .child(match table {
-                        Some(state) => downloads_table::element(&state, self.density),
-                        None => div().flex_1().into_any_element(),
-                    })
-                    // The selected download's properties sit under the list, above
-                    // the status bar: the counts and the total speed stay at the
-                    // window's bottom edge, where they have always been.
-                    .when(self.shown().is_some(), |this| this.child(self.detail(t, cx)))
-                    .child(
-                        h_flex()
-                            .h(px(28.))
-                            .flex_shrink_0()
-                            .px_4()
-                            .items_center()
-                            .justify_between()
-                            .border_t_1()
-                            .border_color(t.border)
-                            .bg(t.surface_sunken)
-                            .child(
-                                div().text_xs().text_color(t.text_tertiary).child(fmt(
-                                    tr("{active} downloading · {queued} queued"),
-                                    &[
-                                        (
-                                            "active",
-                                            &data(
-                                                self.tasks
-                                                    .iter()
-                                                    .filter(|t| t.status.is_active())
-                                                    .count(),
-                                            ),
+                                    (
+                                        "queued",
+                                        &data(
+                                            self.tasks
+                                                .iter()
+                                                .filter(|t| t.status == Status::Queued)
+                                                .count(),
                                         ),
-                                        (
-                                            "queued",
-                                            &data(
-                                                self.tasks
-                                                    .iter()
-                                                    .filter(|t| t.status == Status::Queued)
-                                                    .count(),
-                                            ),
-                                        ),
-                                    ],
-                                )),
-                            )
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(t.text_tertiary)
-                                    .child(fmt(
-                                        tr("Total speed ↓ {rate}"),
-                                        &[("rate", &data(rate(self.total_rate())))],
-                                    )),
-                            ),
-                    ),
-            )
+                                    ),
+                                ],
+                            )),
+                        )
+                        .child(div().text_xs().text_color(t.text_tertiary).child(fmt(
+                            tr("Total speed ↓ {rate}"),
+                            &[("rate", &data(rate(self.total_rate())))],
+                        ))),
+                ),
+        )
     }
     /// Runs a row menu's action on `row`.
-    pub(crate) fn menu_do(&mut self, action: MenuAction, row: usize, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn menu_do(
+        &mut self,
+        action: MenuAction,
+        row: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(task) = self.tasks.get(row).cloned() else {
             cx.notify();
             return;
@@ -839,8 +849,16 @@ impl Shell {
             .gap_2()
             .when_some(body, |this, body| this.child(body))
     }
-    pub(crate) fn detail_body(&self, t: &Tokens, task: &Task, cx: &mut Context<Self>) -> AnyElement {
-        let size = task.size.map(bytes).unwrap_or_else(|| tr("size unknown").into());
+    pub(crate) fn detail_body(
+        &self,
+        t: &Tokens,
+        task: &Task,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let size = task
+            .size
+            .map(bytes)
+            .unwrap_or_else(|| tr("size unknown").into());
         let cells = 12;
         // Each cell covers one slice of the file. Fill it by how much of that
         // slice the engine's segments have actually downloaded, so a row with
@@ -885,7 +903,12 @@ impl Shell {
             .child(
                 v_flex()
                     .gap_1()
-                    .child(div().text_xs().text_color(t.text_tertiary).child(tr("Segments")))
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child(tr("Segments")),
+                    )
                     .child(h_flex().gap_0p5().children((0..cells).map(move |i| {
                         div()
                             .flex_1()
@@ -907,79 +930,76 @@ impl Shell {
         numbers = numbers.child(
             h_flex()
                 .gap_6()
-                .child(
-                    div().flex_1().min_w_0().child(field(
-                        t,
-                        tr("Connection"),
-                        if active {
-                            format!("{} / {}", task.connections, task.connections_max)
-                        } else {
-                            "—".to_string()
-                        },
-                    )),
-                )
-                .child(
-                    div().flex_1().min_w_0().child(field(
-                        t,
-                        tr("Speed"),
-                        if active { rate(task.rate) } else { "—".to_string() },
-                    )),
-                )
-                .child(div().flex_1().min_w_0().child(field(t, tr("Downloaded"), bytes(task.done)))),
+                .child(div().flex_1().min_w_0().child(field(
+                    t,
+                    tr("Connection"),
+                    if active {
+                        format!("{} / {}", task.connections, task.connections_max)
+                    } else {
+                        "—".to_string()
+                    },
+                )))
+                .child(div().flex_1().min_w_0().child(field(
+                    t,
+                    tr("Speed"),
+                    if active {
+                        rate(task.rate)
+                    } else {
+                        "—".to_string()
+                    },
+                )))
+                .child(div().flex_1().min_w_0().child(field(
+                    t,
+                    tr("Downloaded"),
+                    bytes(task.done),
+                ))),
         );
         numbers = numbers.child(
             h_flex()
                 .gap_6()
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .child(field(t, tr("Category"), task.category.label().to_string())),
-                )
-                .child(
-                    div().flex_1().min_w_0().child(field(
-                        t,
-                        tr("Added"),
-                        if task.added == 0 {
-                            // Written before rows carried a date.
-                            "—".to_string()
-                        } else {
-                            ago(task.added)
-                        },
-                    )),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .child(field(t, tr("Save to"), task.dir.display().to_string())),
-                ),
+                .child(div().flex_1().min_w_0().child(field(
+                    t,
+                    tr("Category"),
+                    task.category.label().to_string(),
+                )))
+                .child(div().flex_1().min_w_0().child(field(
+                    t,
+                    tr("Added"),
+                    if task.added == 0 {
+                        // Written before rows carried a date.
+                        "—".to_string()
+                    } else {
+                        ago(task.added)
+                    },
+                )))
+                .child(div().flex_1().min_w_0().child(field(
+                    t,
+                    tr("Save to"),
+                    task.dir.display().to_string(),
+                ))),
         );
         numbers = numbers.child(
             v_flex()
                 .gap_1()
+                .child(div().text_xs().text_color(t.text_tertiary).child(fmt(
+                    tr("Speed limit · {limit}"),
+                    &[(
+                        "limit",
+                        &if task.speed_limit > 0 {
+                            data(format!("{} MB/s", task.speed_limit / 1_000_000))
+                        } else {
+                            tr("Follow the global limit").to_owned()
+                        },
+                    )],
+                )))
                 .child(
-                    div()
-                        .text_xs()
-                        .text_color(t.text_tertiary)
-                        .child(fmt(
-                            tr("Speed limit · {limit}"),
-                            &[(
-                                "limit",
-                                &if task.speed_limit > 0 {
-                                    data(format!("{} MB/s", task.speed_limit / 1_000_000))
-                                } else {
-                                    tr("Follow the global limit").to_owned()
-                                },
-                            )],
-                        )),
-                )
-                .child(h_flex().gap_1().children(
-                    [0, 1_000_000, 5_000_000, 10_000_000]
-                        .into_iter()
-                        .map(|bytes| self.row_limit_choice(t, task.id, bytes, cx))
-                        .collect::<Vec<_>>(),
-                )),
+                    h_flex().gap_1().children(
+                        [0, 1_000_000, 5_000_000, 10_000_000]
+                            .into_iter()
+                            .map(|bytes| self.row_limit_choice(t, task.id, bytes, cx))
+                            .collect::<Vec<_>>(),
+                    ),
+                ),
         );
         numbers = numbers.when(!task.checksum.is_empty(), |this| {
             this.child(field(t, tr("Checksum"), shorten(&task.checksum, 40)))
@@ -994,8 +1014,21 @@ impl Shell {
                 h_flex()
                     .justify_between()
                     .gap_3()
-                    .child(div().flex_shrink_0().text_xs().text_color(t.text_tertiary).child(tr("Extract")))
-                    .child(div().min_w_0().truncate().text_xs().text_color(color).child(note)),
+                    .child(
+                        div()
+                            .flex_shrink_0()
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child(tr("Extract")),
+                    )
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .text_xs()
+                            .text_color(color)
+                            .child(note),
+                    ),
             )
         });
 

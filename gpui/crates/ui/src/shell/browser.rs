@@ -22,23 +22,37 @@ pub(crate) fn query_host_status() -> bool {
     let mut ours: Vec<String> = Vec::new();
     if let Some(dir) = built {
         ours.push(
-            dir.join(format!("misterdownloadmanager-nmhost{}", std::env::consts::EXE_SUFFIX))
-                .to_string_lossy()
-                .to_string(),
+            dir.join(format!(
+                "misterdownloadmanager-nmhost{}",
+                std::env::consts::EXE_SUFFIX
+            ))
+            .to_string_lossy()
+            .to_string(),
         );
     }
     if let Some(home) = std::env::var_os("HOME") {
         ours.push(
             std::path::PathBuf::from(home)
                 .join(".local/bin")
-                .join(format!("misterdownloadmanager-nmhost{}", std::env::consts::EXE_SUFFIX))
+                .join(format!(
+                    "misterdownloadmanager-nmhost{}",
+                    std::env::consts::EXE_SUFFIX
+                ))
                 .to_string_lossy()
                 .to_string(),
         );
     }
     let support = home.join("Library/Application Support");
-    for folder in ["Google/Chrome", "Vivaldi", "Mozilla", "Chromium", "Microsoft Edge"] {
-        let manifest = support.join(folder).join("NativeMessagingHosts/com.misterdownloadmanager.gpui.host.json");
+    for folder in [
+        "Google/Chrome",
+        "Vivaldi",
+        "Mozilla",
+        "Chromium",
+        "Microsoft Edge",
+    ] {
+        let manifest = support
+            .join(folder)
+            .join("NativeMessagingHosts/com.misterdownloadmanager.gpui.host.json");
         let Ok(text) = std::fs::read_to_string(manifest) else {
             continue;
         };
@@ -123,7 +137,9 @@ impl Shell {
         for event in events {
             match event {
                 mdm_core::video::Event::LookupTagged { token, result } => {
-                    let Some(slot) = self.browser_lookup.as_mut() else { continue };
+                    let Some(slot) = self.browser_lookup.as_mut() else {
+                        continue;
+                    };
                     if slot.token != token {
                         continue;
                     }
@@ -273,7 +289,11 @@ impl Shell {
                     use mdm_core::browser_reply::RecentReply;
                     let speed = self.total_rate();
                     let answer = mdm_core::browser_reply::RecentAnswer::of(
-                        &self.tasks, &ask.filter, &ask.search, ask.limit, speed,
+                        &self.tasks,
+                        &ask.filter,
+                        &ask.search,
+                        ask.limit,
+                        speed,
                     );
                     let _ = reply.send(json_line(&RecentReply::from(answer)));
                 }
@@ -301,7 +321,9 @@ impl Shell {
                     let hidden = self.ui_control(&kind, value.as_deref(), cx);
                     let _ = reply.send(json_line(&serde_json::json!({ "ok": !hidden })));
                 }
-                mdm_core::browser_ipc::Request::Links { urls, part, reply, .. } => {
+                mdm_core::browser_ipc::Request::Links {
+                    urls, part, reply, ..
+                } => {
                     let answer = self.take_link_batch(urls, part, cx);
                     let _ = reply.send(json_line(&answer));
                 }
@@ -349,9 +371,15 @@ impl Shell {
         answer
     }
     /// Where a quality-menu look-up has got to.
-    pub(crate) fn browser_poll(&mut self, token: &str) -> mdm_core::browser_reply::VideoLookupAnswer {
+    pub(crate) fn browser_poll(
+        &mut self,
+        token: &str,
+    ) -> mdm_core::browser_reply::VideoLookupAnswer {
         use mdm_core::browser_reply::lookup::GONE;
-        let expired = self.browser_lookup.as_ref().is_some_and(BrowserLookup::expired);
+        let expired = self
+            .browser_lookup
+            .as_ref()
+            .is_some_and(BrowserLookup::expired);
         if expired {
             self.browser_lookup = None;
         }
@@ -371,7 +399,9 @@ impl Shell {
     ) -> mdm_core::browser_reply::VideoLookupAnswer {
         use mdm_core::browser_reply::lookup::{GONE, STARTED};
         let ready = self.browser_lookup.as_ref().is_some_and(|l| {
-            !l.expired() && l.token == pick.token && l.state == mdm_core::browser_reply::lookup::READY
+            !l.expired()
+                && l.token == pick.token
+                && l.state == mdm_core::browser_reply::lookup::READY
         });
         if !ready {
             return mdm_core::browser_reply::VideoLookupAnswer {
@@ -414,10 +444,11 @@ impl Shell {
                 return serde_json::json!({ "ok": false, "why": "bad-part" });
             }
             Some(part) => {
-                let entry = self
-                    .link_batches
-                    .entry(part.batch.clone())
-                    .or_insert((part.count, 0, Vec::new()));
+                let entry = self.link_batches.entry(part.batch.clone()).or_insert((
+                    part.count,
+                    0,
+                    Vec::new(),
+                ));
                 entry.1 += 1;
                 entry.2.extend(urls);
                 if entry.1 >= entry.0 {
@@ -432,7 +463,19 @@ impl Shell {
         let mut sent = 0;
         for url in ready {
             if url.starts_with("http://") || url.starts_with("https://") {
-                self.queue_download(url, String::new(), None, None, None, None, None, false, None, None, cx);
+                self.queue_download(
+                    url,
+                    String::new(),
+                    None,
+                    None,
+                    None,
+                    None,
+                    None,
+                    false,
+                    None,
+                    None,
+                    cx,
+                );
                 sent += 1;
             }
         }
@@ -442,7 +485,12 @@ impl Shell {
     /// The ones about the video button's panel have no setting of ours yet;
     /// answering `ok` lets the extension use its own defaults.
     /// Returns whether the button should be hidden for this site.
-    pub(crate) fn ui_control(&mut self, kind: &str, value: Option<&str>, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn ui_control(
+        &mut self,
+        kind: &str,
+        value: Option<&str>,
+        cx: &mut Context<Self>,
+    ) -> bool {
         match kind {
             "open" => cx.notify(),
             "open-options" => self.go(Route::Settings(Section::General), cx),
@@ -506,7 +554,9 @@ impl Shell {
                 return Answer::done();
             }
             "open" | "folder" | "copy-file" | "share" => {
-                let Some(at) = at else { return Answer::not(recent_why::GONE) };
+                let Some(at) = at else {
+                    return Answer::not(recent_why::GONE);
+                };
                 let path = self.tasks[at].path();
                 if !path.exists() {
                     return Answer::not(recent_why::MISSING);
@@ -516,7 +566,9 @@ impl Shell {
                     "folder" | "share" => open_with(&path, true),
                     "copy-file" => {
                         if let Ok(mut clipboard) = arboard::Clipboard::new()
-                            && clipboard.set_text(path.to_string_lossy().into_owned()).is_ok()
+                            && clipboard
+                                .set_text(path.to_string_lossy().into_owned())
+                                .is_ok()
                         {
                             return Answer::done();
                         }
@@ -527,7 +579,9 @@ impl Shell {
                 return Answer::done();
             }
             "pause" => {
-                let Some(at) = at else { return Answer::not(recent_why::GONE) };
+                let Some(at) = at else {
+                    return Answer::not(recent_why::GONE);
+                };
                 if !self.tasks[at].status.is_active() {
                     return Answer::not(recent_why::CANT);
                 }
@@ -535,12 +589,16 @@ impl Shell {
                 return Answer::done();
             }
             "remove" => {
-                let Some(at) = at else { return Answer::not(recent_why::GONE) };
+                let Some(at) = at else {
+                    return Answer::not(recent_why::GONE);
+                };
                 self.remove_at(at, cx);
                 return Answer::done();
             }
             "delete" => {
-                let Some(at) = at else { return Answer::not(recent_why::GONE) };
+                let Some(at) = at else {
+                    return Answer::not(recent_why::GONE);
+                };
                 let path = self.tasks[at].path();
                 if path.exists() && trash(&path).is_err() {
                     return Answer::not(recent_why::FAILED);

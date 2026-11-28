@@ -137,7 +137,15 @@ impl Message {
             body.insert("recent_act".into(), v.clone());
         }
         if let Some(v) = &self.video_lookup {
-            body.insert("video_lookup".into(), v.clone());
+            // The extension sends cookies at the top level; the app's
+            // VideoLookup expects them alongside the page and stream.
+            let mut lookup = v.clone();
+            if let Some(cookies) = &self.cookies {
+                if let Some(obj) = lookup.as_object_mut() {
+                    obj.insert("cookies".into(), serde_json::json!(cookies));
+                }
+            }
+            body.insert("video_lookup".into(), lookup);
         }
         if let Some(v) = &self.video_pick {
             body.insert("video_pick".into(), v.clone());

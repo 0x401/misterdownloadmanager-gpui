@@ -108,6 +108,8 @@ pub struct VideoLookup {
     /// The page the button was on, and the stream its player plays.
     pub page: Option<String>,
     pub src: Option<String>,
+    /// The page's `Cookie` header, for look-ups that need a login.
+    pub cookies: Option<String>,
 }
 
 impl VideoLookup {

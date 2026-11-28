@@ -4,6 +4,7 @@
 //! route in the content area. [`shell`] holds the routes and the views,
 //! [`theme`] the tokens; nothing else opens a window.
 
+mod settings_view;
 mod shell;
 mod theme;
 

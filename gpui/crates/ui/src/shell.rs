@@ -7,6 +7,7 @@
 //! The rows come from [`mdm_core`]; this file paints them and turns clicks into
 //! [`Pick`]s. No rule about what a download *is* lives here.
 
+use crate::settings_view::setting_group;
 use crate::theme::{self, Tokens, layout};
 use chrono::{Datelike as _, Timelike as _};
 use gpui_kit::StatefulInteractiveElement as _;
@@ -142,7 +143,7 @@ pub enum Density {
 }
 
 impl Density {
-    fn label(self) -> &'static str {
+    pub(crate) fn label(self) -> &'static str {
         match self {
             Density::Compact => "紧凑",
             Density::Regular => "标准",
@@ -164,18 +165,18 @@ impl Density {
 
 /// One editable row of the site-rule table. The fields are kept in step with
 /// the saved rule by subscriptions, so editing a cell changes the rule at once.
-struct SiteRuleInputs {
-    site: Entity<InputState>,
-    connections: Entity<InputState>,
-    agent: Entity<InputState>,
-    headers: Entity<InputState>,
-    _subs: Vec<Subscription>,
+pub(crate) struct SiteRuleInputs {
+    pub(crate) site: Entity<InputState>,
+    pub(crate) connections: Entity<InputState>,
+    pub(crate) agent: Entity<InputState>,
+    pub(crate) headers: Entity<InputState>,
+    pub(crate) _subs: Vec<Subscription>,
 }
 
 impl SiteRuleInputs {
     /// Build one row from a saved rule. Each field writes back into the rule
     /// at `at` as it changes, so there is no separate save step.
-    fn new(
+    pub(crate) fn new(
         rule: &mdm_core::siterules::SiteRule,
         at: usize,
         window: &mut Window,
@@ -256,18 +257,14 @@ enum QualityTab {
 }
 
 /// The Add sheet: the link, editable, and where it will land.
-struct AddSheet {
+pub(crate) struct AddSheet {
     input: Entity<InputState>,
-    /// What the field holds right now, kept in step by its subscription.
     url: String,
-    /// The name to save as, editable; empty means the link's own name.
     filename: String,
     filename_input: Entity<InputState>,
     dir: std::path::PathBuf,
     error: Option<String>,
-    /// Video or audio qualities in the picker.
     quality_tab: QualityTab,
-    /// The chosen quality; None means the engine's best match (index 0).
     quality_index: Option<usize>,
 }
 
@@ -314,7 +311,7 @@ const COMMANDS: &[(&str, CommandKind)] = &[
 /// Whether a browser's manifest points at our helper. Read the files
 /// directly: this runs on the settings page's polling loop, and spawning our
 /// own binary every two seconds would be far too heavy.
-fn query_host_status() -> bool {
+pub(crate) fn query_host_status() -> bool {
     let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
     let Some(home) = home else {
         return false;
@@ -360,7 +357,7 @@ fn query_host_status() -> bool {
 
 /// Which proxy field an input box edits.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum ProxyField {
+pub(crate) enum ProxyField {
     Url,
     User,
     Password,
@@ -369,7 +366,7 @@ enum ProxyField {
 
 /// Which protocol the manual proxy applies to.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum ProxyToggle {
+pub(crate) enum ProxyToggle {
     Http,
     Https,
 }
@@ -424,7 +421,7 @@ impl SortKey {
 
 /// The row menu: a right click's position, and the row it was on.
 #[derive(Clone, Copy)]
-struct RowMenu {
+pub(crate) struct RowMenu {
     at: Point<Pixels>,
     row: usize,
 }
@@ -432,7 +429,7 @@ struct RowMenu {
 /// A quality-menu look-up the browser's extension asked for. One at a time:
 /// the menu can only show one page's choices, and a new request replaces the
 /// old one. Kept for a few minutes so a slow menu can still pick a choice.
-struct BrowserLookup {
+pub(crate) struct BrowserLookup {
     token: String,
     created: std::time::Instant,
     state: String,
@@ -475,7 +472,7 @@ impl BrowserLookup {
 
 /// The "Verify checksum…" dialog on a task: paste the published hash, see
 /// whether the saved file matches it.
-struct ChecksumDialog {
+pub(crate) struct ChecksumDialog {
     row: usize,
     input: Entity<InputState>,
     result: String,
@@ -487,87 +484,62 @@ enum ConfirmAction {
     TrashRow(usize),
 }
 
-struct ConfirmDialog {
+pub(crate) struct ConfirmDialog {
     text: String,
     action: ConfirmAction,
 }
 
 pub struct Shell {
-    route: Route,
-    dark: bool,
-    density: Density,
-    /// The downloads list takes the keys after a click in it (and at startup).
-    focus: FocusHandle,
-    /// The engine's downloads, running on their own runtime.
-    runner: Runner,
-    jobs: Vec<Job>,
-    next_id: u64,
-    /// The Add sheet, while it is open.
-    add: Option<AddSheet>,
-    /// Keeps the Add sheet's field subscriptions alive.
-    _add_subscription: Option<Subscription>,
-    _add_filename_subscription: Option<Subscription>,
-    /// The row menu, while it is open: where it was asked for, and of which row.
-    menu: Option<RowMenu>,
-    /// The checksum dialog, while it is open.
-    checksum_dialog: Option<ChecksumDialog>,
-    confirm_dialog: Option<ConfirmDialog>,
-    /// Feedback from toggling launch-on-startup.
-    general_note: String,
-    settings: Settings,
-    sort: SortKey,
-    /// Seconds into the day at the last tick, for spotting a scheduled time.
-    last_tick: Option<u32>,
-    /// The window moved or resized since the settings were last written.
-    bounds_dirty: bool,
-    bounds_saved: std::time::Instant,
-    /// Large to small, newest first: what a list of downloads reads like.
-    descending: bool,
-    /// The search field in the title bar, and what it holds.
-    search: Entity<InputState>,
-    query: String,
-    _search_subscription: Subscription,
-    /// The settings' own search, in the section column.
-    section_search: Entity<InputState>,
-    section_query: String,
-    _section_search_subscription: Subscription,
-    /// Proxy fields, kept alive across the settings pages.
-    proxy_url: Entity<InputState>,
-    proxy_user: Entity<InputState>,
-    proxy_password: Entity<InputState>,
-    proxy_script: Entity<InputState>,
-    _proxy_subscriptions: Vec<Subscription>,
-    /// One editable input set per saved site rule.
-    site_inputs: Vec<SiteRuleInputs>,
-    /// The ⌘K command palette; kept alive so its input keeps focus state.
-    command: Entity<CommandState>,
-    command_open: bool,
-    /// The video engine (yt-dlp), created when the Add sheet is first opened.
-    video: Option<mdm_core::video::VideoHub>,
-    /// The page currently looked up for the Add sheet, and its qualities.
-    video_lookup: Option<mdm_core::video::Lookup>,
-    video_state: String,
-    /// Whether to offer the "install yt-dlp" button.
-    video_install: bool,
-    /// The browser extension's quality-menu look-up, while one is in flight.
-    browser_lookup: Option<BrowserLookup>,
-    /// Part lists from the extension's "download all links", keyed by batch.
-    link_batches: std::collections::HashMap<String, (usize, usize, Vec<String>)>,
-    /// Helpers page: status line and which tool is installing.
-    helper_status: String,
-    helper_busy: Option<mdm_core::helpers::HelperKind>,
-    /// Path fields for the Helpers page (kept alive across repaints).
-    helper_ytdlp_path: Entity<InputState>,
-    helper_ffmpeg_path: Entity<InputState>,
-    /// Receives downloads from the store-bought browser extension.
-    browser_ipc: Option<mdm_core::browser_ipc::BrowserIpc>,
-    /// Whether our native-host manifests are installed (queried once at start).
-    host_registered: bool,
-    /// Browsers whose extension has contacted us: `(name, version)`.
-    extension_browsers: Vec<(String, String)>,
-    extension_poll: u32,
-    tasks: Vec<Task>,
-    selection: Selection,
+    pub(crate) route: Route,
+    pub(crate) dark: bool,
+    pub(crate) density: Density,
+    pub(crate) focus: FocusHandle,
+    pub(crate) runner: Runner,
+    pub(crate) jobs: Vec<Job>,
+    pub(crate) next_id: u64,
+    pub(crate) add: Option<AddSheet>,
+    pub(crate) _add_subscription: Option<Subscription>,
+    pub(crate) _add_filename_subscription: Option<Subscription>,
+    pub(crate) menu: Option<RowMenu>,
+    pub(crate) checksum_dialog: Option<ChecksumDialog>,
+    pub(crate) confirm_dialog: Option<ConfirmDialog>,
+    pub(crate) general_note: String,
+    pub(crate) settings: Settings,
+    pub(crate) sort: SortKey,
+    pub(crate) last_tick: Option<u32>,
+    pub(crate) bounds_dirty: bool,
+    pub(crate) bounds_saved: std::time::Instant,
+    pub(crate) descending: bool,
+    pub(crate) search: Entity<InputState>,
+    pub(crate) query: String,
+    pub(crate) _search_subscription: Subscription,
+    pub(crate) section_search: Entity<InputState>,
+    pub(crate) section_query: String,
+    pub(crate) _section_search_subscription: Subscription,
+    pub(crate) proxy_url: Entity<InputState>,
+    pub(crate) proxy_user: Entity<InputState>,
+    pub(crate) proxy_password: Entity<InputState>,
+    pub(crate) proxy_script: Entity<InputState>,
+    pub(crate) _proxy_subscriptions: Vec<Subscription>,
+    pub(crate) site_inputs: Vec<SiteRuleInputs>,
+    pub(crate) command: Entity<CommandState>,
+    pub(crate) command_open: bool,
+    pub(crate) video: Option<mdm_core::video::VideoHub>,
+    pub(crate) video_lookup: Option<mdm_core::video::Lookup>,
+    pub(crate) video_state: String,
+    pub(crate) video_install: bool,
+    pub(crate) browser_lookup: Option<BrowserLookup>,
+    pub(crate) link_batches: std::collections::HashMap<String, (usize, usize, Vec<String>)>,
+    pub(crate) helper_status: String,
+    pub(crate) helper_busy: Option<mdm_core::helpers::HelperKind>,
+    pub(crate) helper_ytdlp_path: Entity<InputState>,
+    pub(crate) helper_ffmpeg_path: Entity<InputState>,
+    pub(crate) browser_ipc: Option<mdm_core::browser_ipc::BrowserIpc>,
+    pub(crate) host_registered: bool,
+    pub(crate) extension_browsers: Vec<(String, String)>,
+    pub(crate) extension_poll: u32,
+    pub(crate) tasks: Vec<Task>,
+    pub(crate) selection: Selection,
 }
 
 impl Shell {
@@ -819,7 +791,7 @@ impl Shell {
         shell
     }
 
-    fn go(&mut self, route: Route, cx: &mut Context<Self>) {
+    pub(crate) fn go(&mut self, route: Route, cx: &mut Context<Self>) {
         self.route = route;
         self.sync_selection();
         cx.notify();
@@ -857,7 +829,7 @@ impl Shell {
     }
 
     /// A row's own cap wins; 0 means the global setting decides.
-    fn limit_for(&self, task: &Task) -> Option<u64> {
+    pub(crate) fn limit_for(&self, task: &Task) -> Option<u64> {
         if task.speed_limit > 0 {
             Some(task.speed_limit)
         } else {
@@ -866,7 +838,7 @@ impl Shell {
     }
 
     /// Push the current caps into a running job, and remember them on disk.
-    fn apply_limit(&mut self, at: usize, cx: &mut Context<Self>) {
+    pub(crate) fn apply_limit(&mut self, at: usize, cx: &mut Context<Self>) {
         let (id, limit) = {
             let task = &self.tasks[at];
             (task.id, self.limit_for(task))
@@ -931,7 +903,7 @@ impl Shell {
         self.persist_settings();
     }
 
-    fn persist_settings(&self) {
+    pub(crate) fn persist_settings(&self) {
         if let Err(why) = mdm_core::settings::save(&self.settings) {
             eprintln!("the settings could not be written: {why}");
         }
@@ -1591,7 +1563,7 @@ fn rank(status: Status) -> u8 {
 }
 
 /// The user's home folder, for the save-to shortcuts.
-fn home_dir() -> std::path::PathBuf {
+pub(crate) fn home_dir() -> std::path::PathBuf {
     std::env::var_os("HOME")
         .map(std::path::PathBuf::from)
         .unwrap_or_default()
@@ -2591,7 +2563,7 @@ impl Shell {
 
     /// Starts waiting downloads while there is room to run them. Called whenever
     /// the list changes: a new download, a finished one, a setting.
-    fn pump(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn pump(&mut self, cx: &mut Context<Self>) {
         let limit = self.settings.active();
         let mut active = self
             .tasks
@@ -3444,7 +3416,7 @@ impl Shell {
 
     /// One helper's card on the Helpers page: what is in use, an install
     /// button, and a field to point at a program the person already has.
-    fn helper_group(
+    pub(crate) fn helper_group(
         &self,
         t: &Tokens,
         kind: mdm_core::helpers::HelperKind,
@@ -4384,1250 +4356,8 @@ fn row_meta(task: &Task) -> String {
 
 // ---- settings (three columns) ----------------------------------------------------------
 
-impl Shell {
-    /// The settings: the sidebar stays, then a section column, then the page.
-    fn settings(&self, t: &Tokens, section: Section, cx: &mut Context<Self>) -> impl IntoElement {
-        h_flex()
-            .flex_1()
-            .min_w_0()
-            .items_stretch()
-            .child(
-                v_flex()
-                    .w(layout::SECTIONS_W)
-                    .h_full()
-                    .flex_shrink_0()
-                    .border_r_1()
-                    .border_color(t.border)
-                    .bg(t.surface)
-                    .p_2()
-                    .gap_0p5()
-                    .child(
-                        div()
-                            .mb_2()
-                            .child(Input::new(&self.section_search).w_full().small()),
-                    )
-                    .children({
-                        let needle = self.section_query.trim().to_lowercase();
-                        let found = Section::ALL
-                            .into_iter()
-                            .filter(|s| {
-                                needle.is_empty() || s.label().to_lowercase().contains(&needle)
-                            })
-                            .collect::<Vec<_>>();
-                        if found.is_empty() {
-                            vec![div()
-                                .px_2()
-                                .py_2()
-                                .text_xs()
-                                .text_color(t.text_tertiary)
-                                .child("没有匹配的设置项")
-                                .into_any_element()]
-                        } else {
-                            found
-                                .into_iter()
-                                .map(|s| {
-                                    h_flex()
-                                        .h(px(30.))
-                                        .px_2()
-                                        .rounded(layout::RADIUS_MD)
-                                        .items_center()
-                                        .when(s == section, |this| {
-                                            this.bg(t.accent_soft).text_color(t.accent)
-                                        })
-                                        .when(s != section, |this| {
-                                            this.text_color(t.text_secondary)
-                                        })
-                                        .hover(|st| st.bg(t.surface_sunken))
-                                        .id(s.label())
-                                        .on_click(cx.listener(
-                                            move |this, _: &ClickEvent, _window, cx| {
-                                                this.go(Route::Settings(s), cx);
-                                            },
-                                        ))
-                                        .child(s.label())
-                                        .into_any_element()
-                                })
-                                .collect::<Vec<_>>()
-                        }
-                    }),
-            )
-            .child(
-                v_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .h_full()
-                    .bg(t.canvas)
-                    .p_6()
-                    .gap_4()
-                    .child(div().text_size(px(20.)).font_semibold().child(section.label()))
-                    .child(self.page(t, section, cx)),
-            )
-    }
-}
-
-impl Shell {
-    /// The right-hand column's content: one section's options.
-    fn page(&self, t: &Tokens, section: Section, cx: &mut Context<Self>) -> AnyElement {
-        match section {
-            Section::General => v_flex()
-                .gap_4()
-                .child(setting_group(
-                    t,
-                    "启动时",
-                    "打开程序后先显示哪一页。",
-                    h_flex().gap_1().children(
-                        [
-                            (StartupView::All, "全部下载"),
-                            (StartupView::Unfinished, "未完成"),
-                            (StartupView::Queues, "下载队列"),
-                        ]
-                        .into_iter()
-                        .map(|(view, label)| self.startup_choice(t, view, label, cx))
-                        .collect::<Vec<_>>(),
-                    ),
-                ))
-                .child(setting_group(
-                    t,
-                    "便携模式",
-                    if mdm_core::store::portable_dir().is_some() {
-                        "已启用：下载列表、设置与队列都保存在程序旁的 data 文件夹。"
-                    } else {
-                        "在程序所在文件夹建一个名为 data 的目录，重启后即可随身携带下载记录。"
-                    },
-                    field(
-                        t,
-                        "当前",
-                        if mdm_core::store::portable_dir().is_some() {
-                            "便携模式".to_string()
-                        } else {
-                            "标准模式".to_string()
-                        },
-                    ),
-                ))
-                .child(setting_group(
-                    t,
-                    "浏览器捕获",
-                    "安装我们自己的浏览器扩展并注册本机服务后，网页里的下载与视频会交给本程序。",
-                    v_flex()
-                        .gap_2()
-                        .child(field(
-                            t,
-                            "接收",
-                            if self.browser_ipc.is_some() {
-                                "已就绪".to_string()
-                            } else {
-                                "未启用".to_string()
-                            },
-                        ))
-                        .child(field(
-                            t,
-                            "扩展注册",
-                            if self.host_registered {
-                                "已注册".to_string()
-                            } else {
-                                "未注册 · 点下方按钮".to_string()
-                            },
-                        ))
-                        .child(field(
-                            t,
-                            "已装扩展",
-                            if self.extension_browsers.is_empty() {
-                                "未检测到".to_string()
-                            } else {
-                                self.extension_browsers
-                                    .iter()
-                                    .map(|(name, version)| {
-                                        format!("{name}{}", if version.is_empty() {
-                                            String::new()
-                                        } else {
-                                            format!(" v{version}")
-                                        })
-                                    })
-                                    .collect::<Vec<_>>()
-                                    .join("、")
-                            },
-                        ))
-                        .child(self.host_button(t, cx)),
-                ))
-                .child(setting_group(
-                    t,
-                    "崩溃报告",
-                    "程序意外退出时把错误写进 crashes 文件夹。",
-                    field(
-                        t,
-                        "最近",
-                        mdm_core::crash::latest()
-                            .map(|path| {
-                                path.file_name()
-                                    .unwrap_or_default()
-                                    .to_string_lossy()
-                                    .into_owned()
-                            })
-                            .unwrap_or_else(|| "没有崩溃记录".to_string()),
-                    ),
-                ))
-                .child(setting_group(
-                    t,
-                    "窗口位置",
-                    "下次打开时回到上次离开的位置和大小。",
-                    h_flex()
-                        .gap_1()
-                        .child(self.on_off_choice(
-                            t,
-                            "restore-window",
-                            true,
-                            self.settings.restore_window,
-                            cx,
-                            |this, on| this.settings.restore_window = on,
-                        ))
-                        .child(self.on_off_choice(
-                            t,
-                            "restore-window",
-                            false,
-                            self.settings.restore_window,
-                            cx,
-                            |this, on| this.settings.restore_window = on,
-                        )),
-                ))
-                .child(setting_group(
-                    t,
-                    "系统联动",
-                    "开机启动写入用户 LaunchAgent；隐身下载的清空方式；删除前的确认。",
-                    v_flex()
-                        .gap_2()
-                        .child(
-                            h_flex()
-                                .gap_2()
-                                .items_center()
-                                .child(div().w(px(96.)).text_xs().text_color(t.text_secondary).child("开机启动"))
-                                .child(self.on_off_choice(
-                                    t,
-                                    "launch-startup",
-                                    true,
-                                    self.settings.launch_on_startup,
-                                    cx,
-                                    |this, on| {
-                                        match mdm_core::launch::set(on) {
-                                            Ok(message) => {
-                                                this.settings.launch_on_startup = on;
-                                                this.general_note = message;
-                                            }
-                                            Err(why) => this.general_note = why,
-                                        }
-                                    },
-                                ))
-                                .child(self.on_off_choice(
-                                    t,
-                                    "launch-startup",
-                                    false,
-                                    self.settings.launch_on_startup,
-                                    cx,
-                                    |this, on| {
-                                        match mdm_core::launch::set(on) {
-                                            Ok(message) => {
-                                                this.settings.launch_on_startup = on;
-                                                this.general_note = message;
-                                            }
-                                            Err(why) => this.general_note = why,
-                                        }
-                                    },
-                                )),
-                        )
-                        .child(
-                            h_flex()
-                                .gap_2()
-                                .items_center()
-                                .child(div().w(px(96.)).text_xs().text_color(t.text_secondary).child("保留隐身下载"))
-                                .child(self.on_off_choice(
-                                    t,
-                                    "keep-private",
-                                    true,
-                                    self.settings.keep_private_downloads,
-                                    cx,
-                                    |this, on| this.settings.keep_private_downloads = on,
-                                ))
-                                .child(self.on_off_choice(
-                                    t,
-                                    "keep-private",
-                                    false,
-                                    self.settings.keep_private_downloads,
-                                    cx,
-                                    |this, on| this.settings.keep_private_downloads = on,
-                                )),
-                        )
-                        .child(
-                            h_flex()
-                                .gap_2()
-                                .items_center()
-                                .child(div().w(px(96.)).text_xs().text_color(t.text_secondary).child("删除前确认"))
-                                .child(self.on_off_choice(
-                                    t,
-                                    "confirm-delete",
-                                    true,
-                                    self.settings.confirm_delete,
-                                    cx,
-                                    |this, on| this.settings.confirm_delete = on,
-                                ))
-                                .child(self.on_off_choice(
-                                    t,
-                                    "confirm-delete",
-                                    false,
-                                    self.settings.confirm_delete,
-                                    cx,
-                                    |this, on| this.settings.confirm_delete = on,
-                                )),
-                        )
-                        .when(!self.general_note.is_empty(), |this| {
-                            this.child(
-                                div()
-                                    .text_xs()
-                                    .text_color(t.text_tertiary)
-                                    .child(self.general_note.clone()),
-                            )
-                        }),
-                ))
-                .into_any_element(),
-            Section::Appearance => v_flex()
-                .gap_4()
-                .child(setting_group(
-                    t,
-                    "主题",
-                    "跟随系统，或固定其一。",
-                    h_flex()
-                        .gap_1()
-                        .child(self.theme_choice(t, "浅色", false, cx))
-                        .child(self.theme_choice(t, "深色", true, cx))
-                        .child(pill(t, "跟随系统", false)),
-                ))
-                .child(setting_group(
-                    t,
-                    "密度",
-                    "列表每行的高度。",
-                    h_flex().gap_1().children(
-                        Density::ALL
-                            .into_iter()
-                            .map(|d| self.density_choice(t, d, cx))
-                            .collect::<Vec<_>>(),
-                    ),
-                ))
-                .into_any_element(),
-            Section::FileTypes => v_flex()
-                .gap_4()
-                .child(setting_group(
-                    t,
-                    "按类型分类保存",
-                    "每一类可以有自己的文件夹；「默认」表示跟随保存位置。",
-                    v_flex().gap_2().children(
-                        Category::ALL
-                            .into_iter()
-                            .map(|category| self.rule_row(t, category, cx))
-                            .collect::<Vec<_>>(),
-                    ),
-                ))
-                .into_any_element(),
-            Section::SaveTo => v_flex()
-                .gap_4()
-                .child(setting_group(
-                    t,
-                    "保存到",
-                    "新下载放进这个文件夹。",
-                    v_flex()
-                        .gap_3()
-                        .child(field(
-                            t,
-                            "当前",
-                            self.settings.save_to.display().to_string(),
-                        ))
-                        .child(
-                            h_flex()
-                                .gap_1()
-                                .children(
-                                    [("下载", "Downloads"), ("桌面", "Desktop"), ("文稿", "Documents"), ("影片", "Movies")]
-                                        .into_iter()
-                                        .map(|(label, folder)| {
-                                            let target = home_dir().join(folder);
-                                            let active = self.settings.save_to == target;
-                                            self.folder_choice(t, label, target, active, cx)
-                                        })
-                                        .collect::<Vec<_>>(),
-                                ),
-                        ),
-                ))
-                .into_any_element(),
-            Section::Downloads => v_flex()
-                .gap_4()
-                .child(setting_group(
-                    t,
-                    "同时下载",
-                    "同时进行的下载数量，其余的在列表里排队。",
-                    h_flex()
-                        .gap_2()
-                        .items_center()
-                        .child(self.active_step(t, "−", -1, cx))
-                        .child(
-                            div()
-                                .w(px(36.))
-                                .flex()
-                                .justify_center()
-                                .text_size(px(15.))
-                                .font_semibold()
-                                .child(self.settings.active().to_string()),
-                        )
-                        .child(self.active_step(t, "＋", 1, cx)),
-                ))
-                .child(setting_group(
-                    t,
-                    "限速",
-                    "整个程序的下行速度上限，对正在下载的也立即生效。",
-                    h_flex().gap_1().children(
-                        mdm_core::settings::SPEED_CHOICES
-                            .into_iter()
-                            .map(|bytes| self.speed_choice(t, bytes, cx))
-                            .collect::<Vec<_>>(),
-                    ),
-                ))
-                .into_any_element(),
-            Section::Sounds => v_flex()
-                .gap_4()
-                .child(setting_group(
-                    t,
-                    "下载完成时",
-                    "一个下载完成时播放提示音。",
-                    h_flex()
-                        .gap_1()
-                        .child(self.sound_choice(t, true, cx))
-                        .child(self.sound_choice(t, false, cx)),
-                ))
-                .into_any_element(),
-            Section::Archives => v_flex()
-                .gap_4()
-                .child(setting_group(
-                    t,
-                    "自动解压",
-                    "zip、tar、tar.gz 等下载完成后解压到同名文件夹。",
-                    h_flex()
-                        .gap_1()
-                        .child(self.on_off_choice(
-                            t,
-                            "auto-extract",
-                            true,
-                            self.settings.auto_extract,
-                            cx,
-                            |this, on| this.settings.auto_extract = on,
-                        ))
-                        .child(self.on_off_choice(
-                            t,
-                            "auto-extract",
-                            false,
-                            self.settings.auto_extract,
-                            cx,
-                            |this, on| this.settings.auto_extract = on,
-                        )),
-                ))
-                .child(setting_group(
-                    t,
-                    "原压缩包",
-                    "解压后是否保留下载的压缩包。",
-                    h_flex()
-                        .gap_1()
-                        .child(self.on_off_choice(
-                            t,
-                            "keep-archive",
-                            true,
-                            self.settings.keep_archive,
-                            cx,
-                            |this, on| this.settings.keep_archive = on,
-                        ))
-                        .child(self.on_off_choice(
-                            t,
-                            "keep-archive",
-                            false,
-                            self.settings.keep_archive,
-                            cx,
-                            |this, on| this.settings.keep_archive = on,
-                        )),
-                ))
-                .into_any_element(),
-            Section::Helpers => v_flex()
-                .gap_4()
-                .child(self.helper_group(
-                    t,
-                    mdm_core::helpers::HelperKind::YtDlp,
-                    "解析视频站点、列出画质并下载视频。",
-                    cx,
-                ))
-                .child(self.helper_group(
-                    t,
-                    mdm_core::helpers::HelperKind::Ffmpeg,
-                    "合并视频与声音、转换格式；也可直接使用系统安装的版本。",
-                    cx,
-                ))
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(t.text_tertiary)
-                        .child(self.helper_status.clone()),
-                )
-                .into_any_element(),
-            Section::Proxy => {
-                let mut page = v_flex().gap_4().child(setting_group(
-                    t,
-                    "代理方式",
-                    "新下载从这里走网络；已经开始的保持原样。",
-                    v_flex()
-                        .gap_2()
-                        .child(h_flex().gap_1().children(
-                            [
-                                (ProxyMode::None, "不使用代理"),
-                                (ProxyMode::System, "系统设置"),
-                                (ProxyMode::Manual, "手动配置"),
-                                (ProxyMode::Pac, "自动脚本"),
-                            ]
-                            .into_iter()
-                            .map(|(mode, label)| self.proxy_mode(t, mode, label, cx))
-                            .collect::<Vec<_>>(),
-                        ))
-                        .child({
-                            let ready = self.settings.proxy.ready();
-                            let note = match self.settings.proxy.mode {
-                                ProxyMode::None => "直接连接，不经过代理。",
-                                ProxyMode::System => "沿用系统网络设置里的代理。",
-                                ProxyMode::Manual if ready => "地址可用，新下载会走这个代理。",
-                                ProxyMode::Manual => "请填写带端口的地址，并至少勾选一种协议。",
-                                ProxyMode::Pac if ready => "脚本已就绪，按地址决定走哪个代理。",
-                                ProxyMode::Pac => "脚本需要包含 FindProxyForURL 函数。",
-                            };
-                            div()
-                                .text_xs()
-                                .text_color(if ready { t.text_tertiary } else { t.danger })
-                                .child(note)
-                        }),
-                ));
-                if self.settings.proxy.mode == ProxyMode::Manual {
-                    page = page.child(setting_group(
-                        t,
-                        "手动配置",
-                        "地址写成 http://主机:端口 或 socks5h://主机:端口。",
-                        v_flex()
-                            .gap_3()
-                            .child(self.proxy_input(t, "地址", &self.proxy_url))
-                            .child(self.proxy_input(t, "用户名", &self.proxy_user))
-                            .child(self.proxy_input(t, "密码", &self.proxy_password))
-                            .child(
-                                h_flex()
-                                    .gap_2()
-                                    .items_center()
-                                    .child(
-                                        div()
-                                            .w(px(64.))
-                                            .flex_shrink_0()
-                                            .text_xs()
-                                            .text_color(t.text_tertiary)
-                                            .child("用于"),
-                                    )
-                                    .child(self.proxy_toggle(t, ProxyToggle::Http, cx))
-                                    .child(self.proxy_toggle(t, ProxyToggle::Https, cx)),
-                            ),
-                    ));
-                }
-                if self.settings.proxy.mode == ProxyMode::Pac {
-                    page = page.child(setting_group(
-                        t,
-                        "自动配置脚本",
-                        "粘贴 PAC 脚本内容，由它按地址决定走哪个代理。",
-                        v_flex().gap_3().child(self.proxy_input(t, "脚本", &self.proxy_script)),
-                    ));
-                }
-                page.into_any_element()
-            }
-            Section::Connection => v_flex()
-                .gap_4()
-                .child(setting_group(
-                    t,
-                    "连接数",
-                    "一个下载最多同时开几条连接（1–32）。",
-                    h_flex()
-                        .gap_2()
-                        .items_center()
-                        .child(self.step_button(t, "−", -1, cx))
-                        .child(
-                            div()
-                                .w(px(36.))
-                                .flex()
-                                .justify_center()
-                                .text_size(px(15.))
-                                .font_semibold()
-                                .child(self.settings.connections().to_string()),
-                        )
-                        .child(self.step_button(t, "＋", 1, cx)),
-                ))
-                .child(setting_group(
-                    t,
-                    "站点规则",
-                    "直接编辑表格；站点可用域名或 *.example.com，先列出的规则优先。",
-                    v_flex()
-                        .gap_2()
-                        .child(
-                            h_flex()
-                                .gap_1()
-                                .child(div().flex_1().min_w_0().text_xs().text_color(t.text_tertiary).child("站点"))
-                                .child(div().w(px(48.)).text_xs().text_color(t.text_tertiary).child("连接"))
-                                .child(div().flex_1().min_w_0().text_xs().text_color(t.text_tertiary).child("User-Agent"))
-                                .child(div().flex_1().min_w_0().text_xs().text_color(t.text_tertiary).child("请求头（每行 Name: value）"))
-                                .child(div().w(px(24.))),
-                        )
-                        .children(
-                            (0..self.settings.site_rules.len())
-                                .map(|ix| self.site_rule_row(t, ix, cx))
-                                .collect::<Vec<_>>(),
-                        )
-                        .child(
-                            Button::new("site-rule-add")
-                                .label("新增规则")
-                                .small()
-                                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                                    this.add_site_rule(window, cx);
-                                })),
-                        ),
-                ))
-                .into_any_element(),
-            _ => v_flex()
-                .gap_4()
-                .child(setting_group(
-                    t,
-                    section.label(),
-                    "这一页的选项在 M3 迁入。",
-                    div().child(""),
-                ))
-                .into_any_element(),
-        }
-    }
-
-    /// One category and the folders it may save to.
-    fn rule_row(&self, t: &Tokens, category: Category, cx: &mut Context<Self>) -> AnyElement {
-        let current = self
-            .settings
-            .rules
-            .iter()
-            .find(|rule| rule.category == category)
-            .map(|rule| rule.dir.clone());
-
-        let mut chips: Vec<AnyElement> = Vec::new();
-        chips.push(self.rule_chip(t, category, None, cx));
-
-        let home = home_dir();
-        for (label, folder) in [
-            ("下载", "Downloads"),
-            ("桌面", "Desktop"),
-            ("文稿", "Documents"),
-            ("影片", "Movies"),
-        ] {
-            let target = home.join(folder);
-            let active = current.as_ref() == Some(&target);
-            chips.push(self.rule_chip_active(t, category, Some(target), label, active, cx));
-        }
-
-        h_flex()
-            .gap_2()
-            .items_center()
-            .child(
-                div()
-                    .w(px(64.))
-                    .flex_shrink_0()
-                    .text_color(t.text_secondary)
-                    .child(category.label()),
-            )
-            .child(h_flex().gap_1().children(chips))
-            .into_any_element()
-    }
-
-    fn rule_chip(
-        &self,
-        t: &Tokens,
-        category: Category,
-        target: Option<std::path::PathBuf>,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let active = self
-            .settings
-            .rules
-            .iter()
-            .all(|rule| rule.category != category);
-        self.rule_chip_active(t, category, target, "默认", active, cx)
-    }
-
-    fn rule_chip_active(
-        &self,
-        t: &Tokens,
-        category: Category,
-        target: Option<std::path::PathBuf>,
-        label: &'static str,
-        active: bool,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        div()
-            .px_3()
-            .h(px(26.))
-            .flex()
-            .items_center()
-            .rounded(layout::RADIUS_MD)
-            .border_1()
-            .when(active, |this| {
-                this.border_color(t.accent)
-                    .bg(t.accent_soft)
-                    .text_color(t.accent)
-            })
-            .when(!active, |this| {
-                this.border_color(t.border).text_color(t.text_secondary)
-            })
-            .id(ElementId::Name(
-                format!("rule-{}-{label}", category.label()).into(),
-            ))
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                this.settings.set_rule(category, target.clone());
-                this.persist_settings();
-                cx.notify();
-            }))
-            .child(label)
-            .into_any_element()
-    }
-
-    /// One of the four ways of reaching the network.
-    fn startup_choice(
-        &self,
-        t: &Tokens,
-        view: StartupView,
-        label: &'static str,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let active = self.settings.startup_view == view;
-        div()
-            .px_3()
-            .h(px(26.))
-            .flex()
-            .items_center()
-            .rounded(layout::RADIUS_MD)
-            .border_1()
-            .when(active, |this| {
-                this.border_color(t.accent)
-                    .bg(t.accent_soft)
-                    .text_color(t.accent)
-            })
-            .when(!active, |this| {
-                this.border_color(t.border).text_color(t.text_secondary)
-            })
-            .id(ElementId::Name(format!("startup-{label}").into()))
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                this.settings.startup_view = view;
-                this.persist_settings();
-                cx.notify();
-            }))
-            .child(label)
-            .into_any_element()
-    }
-
-    fn proxy_mode(
-        &self,
-        t: &Tokens,
-        mode: ProxyMode,
-        label: &'static str,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let active = self.settings.proxy.mode == mode;
-        div()
-            .px_3()
-            .h(px(26.))
-            .flex()
-            .items_center()
-            .rounded(layout::RADIUS_MD)
-            .border_1()
-            .when(active, |this| {
-                this.border_color(t.accent)
-                    .bg(t.accent_soft)
-                    .text_color(t.accent)
-            })
-            .when(!active, |this| {
-                this.border_color(t.border).text_color(t.text_secondary)
-            })
-            .id(ElementId::Name(format!("proxy-mode-{label}").into()))
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                this.settings.proxy.mode = mode;
-                this.persist_settings();
-                cx.notify();
-            }))
-            .child(label)
-            .into_any_element()
-    }
-
-    /// A labelled input box on the proxy page.
-    fn proxy_input(
-        &self,
-        t: &Tokens,
-        label: &'static str,
-        input: &Entity<InputState>,
-    ) -> AnyElement {
-        h_flex()
-            .gap_3()
-            .items_center()
-            .child(
-                div()
-                    .w(px(64.))
-                    .flex_shrink_0()
-                    .text_xs()
-                    .text_color(t.text_tertiary)
-                    .child(label),
-            )
-            .child(div().flex_1().min_w_0().child(Input::new(input).w_full()))
-            .into_any_element()
-    }
-
-    /// Which schemes the manual proxy applies to.
-    fn proxy_toggle(
-        &self,
-        _t: &Tokens,
-        which: ProxyToggle,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let (label, on) = match which {
-            ProxyToggle::Http => ("HTTP", self.settings.proxy.http),
-            ProxyToggle::Https => ("HTTPS", self.settings.proxy.https),
-        };
-        Button::new(ElementId::Name(format!("proxy-toggle-{label}").into()))
-            .label(label)
-            .when(on, |b| b.primary())
-            .when(!on, |b| b.ghost())
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                match which {
-                    ProxyToggle::Http => this.settings.proxy.http = !this.settings.proxy.http,
-                    ProxyToggle::Https => this.settings.proxy.https = !this.settings.proxy.https,
-                }
-                this.persist_settings();
-                cx.notify();
-            }))
-            .into_any_element()
-    }
-
-    fn folder_choice(
-        &self,
-        t: &Tokens,
-        label: &'static str,
-        target: std::path::PathBuf,
-        active: bool,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        div()
-            .px_3()
-            .h(px(26.))
-            .flex()
-            .items_center()
-            .rounded(layout::RADIUS_MD)
-            .border_1()
-            .when(active, |this| {
-                this.border_color(t.accent)
-                    .bg(t.accent_soft)
-                    .text_color(t.accent)
-            })
-            .when(!active, |this| {
-                this.border_color(t.border).text_color(t.text_secondary)
-            })
-            .id(ElementId::Name(format!("folder-{label}").into()))
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                this.settings.save_to = target.clone();
-                this.persist_settings();
-                cx.notify();
-            }))
-            .child(label)
-            .into_any_element()
-    }
-
-    fn sound_choice(&self, t: &Tokens, on: bool, cx: &mut Context<Self>) -> AnyElement {
-        self.on_off_choice(t, "sound", on, self.settings.sound_on_done, cx, |this, on| {
-            this.settings.sound_on_done = on;
-        })
-    }
-
-    fn on_off_choice(
-        &self,
-        _t: &Tokens,
-        id: &'static str,
-        on: bool,
-        active_value: bool,
-        cx: &mut Context<Self>,
-        set: impl Fn(&mut Self, bool) + 'static,
-    ) -> AnyElement {
-        let active = active_value == on;
-        Button::new(ElementId::Name(format!("{id}-{on}").into()))
-            .label(if on { "开" } else { "关" })
-            .when(active, |b| b.primary())
-            .when(!active, |b| b.ghost())
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                set(this, on);
-                this.persist_settings();
-                cx.notify();
-            }))
-            .into_any_element()
-    }
-
-    fn active_step(
-        &self,
-        t: &Tokens,
-        glyph: &'static str,
-        by: i32,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        div()
-            .w(px(28.))
-            .h(px(28.))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(layout::RADIUS_MD)
-            .border_1()
-            .border_color(t.border)
-            .text_color(t.text_secondary)
-            .hover(|s| s.bg(t.surface_sunken).border_color(t.border_strong))
-            .id(ElementId::Name(format!("active-{by}").into()))
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                let next = this.settings.active() as i32 + by;
-                this.settings.max_active = next.clamp(
-                    mdm_core::settings::MIN_ACTIVE as i32,
-                    mdm_core::settings::MAX_ACTIVE as i32,
-                ) as u32;
-                this.persist_settings();
-                this.pump(cx);
-                cx.notify();
-            }))
-            .child(glyph)
-            .into_any_element()
-    }
-
-    /// One row's own speed cap, in the detail panel.
-    fn row_limit_choice(
-        &self,
-        t: &Tokens,
-        id: u64,
-        bytes: u64,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let current = self
-            .tasks
-            .iter()
-            .find(|task| task.id == id)
-            .map(|task| task.speed_limit)
-            .unwrap_or(0);
-        let active = current == bytes;
-        let label = if bytes == 0 {
-            "跟随".to_string()
-        } else {
-            format!("{} MB/s", bytes / 1_000_000)
-        };
-        div()
-            .px_2()
-            .h(px(24.))
-            .flex()
-            .items_center()
-            .rounded(layout::RADIUS_MD)
-            .border_1()
-            .when(active, |this| {
-                this.border_color(t.accent)
-                    .bg(t.accent_soft)
-                    .text_color(t.accent)
-            })
-            .when(!active, |this| {
-                this.border_color(t.border).text_color(t.text_secondary)
-            })
-            .id(ElementId::Name(format!("row-speed-{id}-{bytes}").into()))
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                if let Some(at) = this.tasks.iter().position(|task| task.id == id) {
-                    this.tasks[at].speed_limit = bytes;
-                    this.apply_limit(at, cx);
-                }
-            }))
-            .child(label)
-            .into_any_element()
-    }
-
-    fn speed_choice(&self, t: &Tokens, bytes: u64, cx: &mut Context<Self>) -> AnyElement {
-        let active = self.settings.speed_limit == bytes;
-        let label = if bytes == 0 {
-            "不限".to_string()
-        } else {
-            format!("{} MB/s", bytes / 1_000_000)
-        };
-        div()
-            .px_3()
-            .h(px(26.))
-            .flex()
-            .items_center()
-            .rounded(layout::RADIUS_MD)
-            .border_1()
-            .when(active, |this| {
-                this.border_color(t.accent)
-                    .bg(t.accent_soft)
-                    .text_color(t.accent)
-            })
-            .when(!active, |this| {
-                this.border_color(t.border).text_color(t.text_secondary)
-            })
-            .id(ElementId::Name(format!("speed-{bytes}").into()))
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                this.settings.speed_limit = bytes;
-                this.persist_settings();
-                // Takes effect now; rows with their own cap keep it.
-                for task in this.tasks.clone() {
-                    if let Some(pos) = this.jobs.iter().position(|job| job.id() == task.id) {
-                        let limit = this.limit_for(&task);
-                        this.jobs[pos].set_limit(limit);
-                    }
-                }
-                cx.notify();
-            }))
-            .child(label)
-            .into_any_element()
-    }
-
-    /// One button that registers or removes the browser link, depending on
-    /// the current state.
-    fn host_button(&self, _t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
-        let registered = self.host_registered;
-        let label = if registered { "移除" } else { "注册" };
-        Button::new("host-toggle")
-            .label(label)
-            .primary()
-            .small()
-            .w(px(60.))
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                this.toggle_browser_host(!registered, cx);
-            }))
-            .into_any_element()
-    }
-
-    /// Register or remove the browser host manifest, then refresh the status.
-    fn toggle_browser_host(&mut self, register: bool, cx: &mut Context<Self>) {
-        let Ok(exe) = std::env::current_exe() else {
-            return;
-        };
-        let flag = if register {
-            "--register"
-        } else {
-            "--unregister"
-        };
-        let outcome = std::process::Command::new(exe).arg(flag).output();
-        if let Ok(output) = outcome {
-            if !output.status.success() {
-                eprintln!(
-                    "浏览器联动 {} 失败：{}",
-                    flag,
-                    String::from_utf8_lossy(&output.stderr)
-                );
-            }
-        }
-        // Ask again rather than trusting the exit code: a manifest can be
-        // written yet still point somewhere else, and the label must match
-        // what the browser will actually do.
-        self.host_registered = query_host_status();
-        cx.notify();
-    }
-
-    /// One editable row of the site-rule table. Each cell writes straight
-    /// into the saved rule; the toggle and remove button do the same.
-    fn site_rule_row(&self, t: &Tokens, at: usize, cx: &mut Context<Self>) -> AnyElement {
-        let Some(inputs) = self.site_inputs.get(at) else {
-            return div().into_any_element();
-        };
-        let on = self
-            .settings
-            .site_rules
-            .get(at)
-            .is_some_and(|rule| rule.browser_like);
-        h_flex()
-            .gap_1()
-            .items_center()
-            .child(div().flex_1().min_w_0().child(Input::new(&inputs.site).small()))
-            .child(div().w(px(48.)).child(Input::new(&inputs.connections).small()))
-            .child(div().flex_1().min_w_0().child(Input::new(&inputs.agent).small()))
-            .child(div().flex_1().min_w_0().child(Input::new(&inputs.headers).small()))
-            .child(
-                Button::new(ElementId::Name(format!("site-rule-browser-{at}").into()))
-                    .label("仿浏览器")
-                    .when(on, |b| b.primary())
-                    .when(!on, |b| b.ghost())
-                    .small()
-                    .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                        if let Some(rule) = this.settings.site_rules.get_mut(at) {
-                            rule.browser_like = !rule.browser_like;
-                            this.persist_settings();
-                            cx.notify();
-                        }
-                    })),
-            )
-            .child(
-                div()
-                    .w(px(24.))
-                    .h(px(24.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded(layout::RADIUS_SM)
-                    .text_xs()
-                    .text_color(t.text_secondary)
-                    .hover(|s| s.bg(t.danger_soft).text_color(t.danger))
-                    .id(ElementId::Name(format!("site-rule-remove-{at}").into()))
-                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
-                        if at < this.settings.site_rules.len() {
-                            this.settings.site_rules.remove(at);
-                            // Later rows now point at the old indices: rebuild them.
-                            let rules = this.settings.site_rules.clone();
-                            this.rebuild_site_inputs(&rules, window, cx);
-                            this.persist_settings();
-                            cx.notify();
-                        }
-                    }))
-                    .child("×"),
-            )
-            .into_any_element()
-    }
-
-    /// Add one blank row; the user fills it in place.
-    fn add_site_rule(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.settings.site_rules.push(mdm_core::siterules::SiteRule {
-            connections: mdm_core::settings::DEFAULT_CONNECTIONS,
-            ..Default::default()
-        });
-        let at = self.settings.site_rules.len() - 1;
-        let inputs = SiteRuleInputs::new(&self.settings.site_rules[at], at, window, cx);
-        self.site_inputs.push(inputs);
-        self.persist_settings();
-        cx.notify();
-    }
-
-    /// Recreate every row's inputs after a removal so their subscriptions
-    /// address the right index again.
-    fn rebuild_site_inputs(
-        &mut self,
-        rules: &[mdm_core::siterules::SiteRule],
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        // The removed row's entities must stay alive until new callbacks exist.
-        let _old = std::mem::take(&mut self.site_inputs);
-        self.site_inputs = rules
-            .iter()
-            .enumerate()
-            .map(|(at, rule)| SiteRuleInputs::new(rule, at, window, cx))
-            .collect();
-    }
-
-    fn step_button(&self, t: &Tokens, glyph: &'static str, by: i32, cx: &mut Context<Self>) -> AnyElement {
-        div()
-            .w(px(28.))
-            .h(px(28.))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(layout::RADIUS_MD)
-            .border_1()
-            .border_color(t.border)
-            .text_color(t.text_secondary)
-            .hover(|s| s.bg(t.surface_sunken).border_color(t.border_strong))
-            .id(ElementId::Name(format!("conn-{by}").into()))
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                let next = this.settings.connections() as i32 + by;
-                this.settings.max_connections =
-                    next.clamp(mdm_core::settings::MIN_CONNECTIONS as i32, mdm_core::settings::MAX_CONNECTIONS as i32)
-                        as u32;
-                this.persist_settings();
-                cx.notify();
-            }))
-            .child(glyph)
-            .into_any_element()
-    }
-
-    fn theme_choice(
-        &self,
-        t: &Tokens,
-        label: &'static str,
-        dark: bool,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let active = self.dark == dark;
-        div()
-            .px_3()
-            .h(px(26.))
-            .flex()
-            .items_center()
-            .rounded(layout::RADIUS_MD)
-            .border_1()
-            .when(active, |this| {
-                this.border_color(t.accent)
-                    .bg(t.accent_soft)
-                    .text_color(t.accent)
-            })
-            .when(!active, |this| {
-                this.border_color(t.border).text_color(t.text_secondary)
-            })
-            .id(label)
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                this.dark = dark;
-                cx.notify();
-            }))
-            .child(label)
-            .into_any_element()
-    }
-
-    fn density_choice(
-        &self,
-        t: &Tokens,
-        density: Density,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let active = self.density == density;
-        div()
-            .px_3()
-            .h(px(26.))
-            .flex()
-            .items_center()
-            .rounded(layout::RADIUS_MD)
-            .border_1()
-            .when(active, |this| {
-                this.border_color(t.accent)
-                    .bg(t.accent_soft)
-                    .text_color(t.accent)
-            })
-            .when(!active, |this| {
-                this.border_color(t.border).text_color(t.text_secondary)
-            })
-            .id(density.label())
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                this.density = density;
-                cx.notify();
-            }))
-            .child(density.label())
-            .into_any_element()
-    }
-}
-
-
-fn setting_group(
-    t: &Tokens,
-    title: &'static str,
-    hint: &'static str,
-    control: impl IntoElement,
-) -> impl IntoElement {
-    v_flex()
-        .gap_2()
-        .p_4()
-        .rounded(layout::RADIUS_XL)
-        .border_1()
-        .border_color(t.border)
-        .bg(t.surface)
-        .child(div().font_semibold().child(title))
-        .child(div().text_xs().text_color(t.text_tertiary).child(hint))
-        .child(control)
-}
-
 /// A segmented control's option that changes nothing yet.
-fn pill(t: &Tokens, label: &'static str, active: bool) -> impl IntoElement {
+pub(crate) fn pill(t: &Tokens, label: &'static str, active: bool) -> impl IntoElement {
     div()
         .px_3()
         .h(px(26.))
@@ -5662,7 +4392,7 @@ fn divider(_t: &Tokens) -> impl IntoElement {
     gpui_kit::component::separator::Separator::horizontal()
 }
 
-fn field(t: &Tokens, name: &'static str, value: String) -> impl IntoElement {
+pub(crate) fn field(t: &Tokens, name: &'static str, value: String) -> impl IntoElement {
     h_flex()
         .justify_between()
         .items_center()

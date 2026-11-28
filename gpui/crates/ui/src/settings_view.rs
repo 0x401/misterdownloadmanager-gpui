@@ -32,12 +32,38 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         use gpui_kit::component::setting::{
-            SettingGroup, SettingItem, SettingPage, Settings, SelectIndex,
+            SettingField, SettingGroup, SettingItem, SettingPage, Settings, SelectIndex,
         };
         let shell = cx.entity();
         let selected = Section::ALL.iter().position(|s| *s == section).unwrap_or(0);
         let pages = Section::ALL.into_iter().map(|which| {
             let entity = shell.clone();
+            if which == Section::Sounds {
+                let getter = entity.clone();
+                let setter = entity.clone();
+                return SettingPage::new(which.label()).group(
+                    SettingGroup::new().title("下载完成时").item(
+                        SettingItem::new(
+                            "播放提示音",
+                            SettingField::switch(
+                                move |app: &App| {
+                                    app.read_entity(&getter, |shell, _| {
+                                        shell.settings.sound_on_done
+                                    })
+                                },
+                                move |on: bool, app: &mut App| {
+                                    app.update_entity(&setter, |shell, cx| {
+                                        shell.settings.sound_on_done = on;
+                                        shell.persist_settings();
+                                        cx.notify();
+                                    });
+                                },
+                            ),
+                        )
+                        .description("一个下载完成时播放提示音。"),
+                    ),
+                );
+            }
             SettingPage::new(which.label())
                 .group(SettingGroup::new().item(
                     SettingItem::render(move |_options, _window, app| {

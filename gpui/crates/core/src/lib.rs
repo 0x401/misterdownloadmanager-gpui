@@ -14,6 +14,7 @@ pub mod crash;
 pub mod extension_seen;
 pub mod extract;
 pub mod helpers;
+pub mod launch;
 pub mod queue;
 pub mod schedule;
 pub mod selection;

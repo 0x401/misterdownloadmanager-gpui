@@ -145,6 +145,17 @@ pub struct Settings {
     /// The window's last place and size: `(x, y, width, height)` in logical
     /// pixels. None until the window has been moved or resized once.
     pub window: Option<(f32, f32, f32, f32)>,
+    /// Ask before putting a download (and its file) in the trash.
+    pub confirm_delete: bool,
+    /// Start with the computer. On macOS this is a LaunchAgent; portable
+    /// installs can't register one, so the setting is ignored there.
+    pub launch_on_startup: bool,
+    /// Keep downloads from a browser's private window in the saved list.
+    /// Off: they live in memory only and go away when the app closes.
+    pub keep_private_downloads: bool,
+    /// Keep running after the window is closed. The GPUI build has no tray,
+    /// so this only keeps the download runtime alive in the background.
+    pub close_to_tray: bool,
 }
 
 /// Sites the browser keeps by default (system updates and such).
@@ -201,6 +212,10 @@ impl Default for Settings {
             startup_view: StartupView::All,
             restore_window: true,
             window: None,
+            confirm_delete: true,
+            launch_on_startup: false,
+            keep_private_downloads: false,
+            close_to_tray: false,
         }
     }
 }
@@ -325,6 +340,10 @@ mod tests {
             startup_view: StartupView::Unfinished,
             restore_window: false,
             window: Some((100.0, 80.0, 1180.0, 760.0)),
+            confirm_delete: false,
+            launch_on_startup: true,
+            keep_private_downloads: true,
+            close_to_tray: true,
         };
         save_to(&file, &settings).expect("saved");
         assert_eq!(load_from(&file).expect("loaded"), settings);

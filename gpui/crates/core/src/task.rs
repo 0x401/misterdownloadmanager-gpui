@@ -144,6 +144,9 @@ pub struct Task {
     /// A form POST body, when the browser captured one.
     #[serde(default)]
     pub post: Option<String>,
+    /// From a browser's private window.
+    #[serde(default)]
+    pub private: bool,
     /// The proxy the browser used for this address.
     #[serde(default)]
     pub proxy: Option<String>,
@@ -191,6 +194,7 @@ impl Task {
             cookies: None,
             final_url: None,
             post: None,
+            private: false,
             proxy: None,
             proxy_pac: None,
             extract: None,

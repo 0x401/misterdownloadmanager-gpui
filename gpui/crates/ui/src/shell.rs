@@ -481,6 +481,17 @@ struct ChecksumDialog {
     result: String,
 }
 
+/// What a "move to trash?" confirmation does once accepted.
+enum ConfirmAction {
+    TrashSelection,
+    TrashRow(usize),
+}
+
+struct ConfirmDialog {
+    text: String,
+    action: ConfirmAction,
+}
+
 pub struct Shell {
     route: Route,
     dark: bool,
@@ -500,6 +511,9 @@ pub struct Shell {
     menu: Option<RowMenu>,
     /// The checksum dialog, while it is open.
     checksum_dialog: Option<ChecksumDialog>,
+    confirm_dialog: Option<ConfirmDialog>,
+    /// Feedback from toggling launch-on-startup.
+    general_note: String,
     settings: Settings,
     sort: SortKey,
     /// Seconds into the day at the last tick, for spotting a scheduled time.
@@ -681,6 +695,8 @@ impl Shell {
             _add_filename_subscription: None,
             menu: None,
             checksum_dialog: None,
+            confirm_dialog: None,
+            general_note: String::new(),
             search,
             query: String::new(),
             _search_subscription: subscription,
@@ -828,7 +844,14 @@ impl Shell {
     /// Writes the list where the next run finds it. Cheap enough to do on every
     /// change: a few rows of JSON.
     fn persist(&self) {
-        if let Err(why) = mdm_core::store::save(&self.tasks) {
+        // A private window's downloads stay in memory unless asked to keep
+        // them; their cookies are never written either way.
+        let to_save: Vec<Task> = if self.settings.keep_private_downloads {
+            self.tasks.clone()
+        } else {
+            self.tasks.iter().filter(|task| !task.private).cloned().collect()
+        };
+        if let Err(why) = mdm_core::store::save(&to_save) {
             eprintln!("the download list could not be written: {why}");
         }
     }
@@ -1130,7 +1153,7 @@ impl Shell {
             } else {
                 Some(sheet.filename.trim().to_string())
             };
-            self.queue_download(sheet.url, String::new(), Some(sheet.dir), name, None, None, None, None, None, cx);
+            self.queue_download(sheet.url, String::new(), Some(sheet.dir), name, None, None, None, false, None, None, cx);
         }
     }
 
@@ -1310,21 +1333,50 @@ impl Shell {
 
     /// ⌘⌫: put the selected files in the Trash.
     fn trash_selected(&mut self, cx: &mut Context<Self>) {
+        if self.settings.confirm_delete {
+            let count = self.selection.ids().len();
+            self.confirm_dialog = Some(ConfirmDialog {
+                text: format!("确定把选中的 {count} 个下载及其文件移入废纸篓吗？"),
+                action: ConfirmAction::TrashSelection,
+            });
+            cx.notify();
+            return;
+        }
+        self.trash_selected_now(cx);
+    }
+
+    /// The actual deletion, after any confirmation.
+    fn trash_selected_now(&mut self, cx: &mut Context<Self>) {
         let ids = self.selection.ids().to_vec();
         for id in ids {
             let Some(at) = self.tasks.iter().position(|task| task.id == id) else {
                 continue;
             };
-            let path = self.tasks[at].path();
-            if path.exists() && trash(&path).is_ok() {
+            self.trash_row(at, cx);
+        }
+        cx.notify();
+    }
+
+    /// Move one row's file and state to the trash, then drop the row.
+    fn trash_row(&mut self, at: usize, cx: &mut Context<Self>) {
+        // `remove_at` changes indices; take the path first.
+        let Some(task) = self.tasks.get(at) else { return };
+        let path = task.path();
+        match trash(&path) {
+            Ok(()) => {
                 let state = mdm_jobs::state_path(&path);
                 if state.exists() {
                     let _ = trash(&state);
                 }
                 self.remove_at(at, cx);
             }
+            Err(why) => {
+                eprintln!("could not put {} in the trash: {why}", path.display());
+                if let Some(slot) = self.tasks.get_mut(at) {
+                    slot.error = Some(format!("移入废纸篓失败：{why}"));
+                }
+            }
         }
-        cx.notify();
     }
 
     /// Take the row at `at` out of the list.
@@ -1376,6 +1428,11 @@ impl Shell {
         }
         if key == "escape" && self.checksum_dialog.is_some() {
             self.checksum_dialog = None;
+            cx.notify();
+            return;
+        }
+        if key == "escape" && self.confirm_dialog.is_some() {
+            self.confirm_dialog = None;
             cx.notify();
             return;
         }
@@ -1435,6 +1492,10 @@ impl Render for Shell {
             .checksum_dialog
             .as_ref()
             .map(|dialog| self.checksum_dialog_view(&t, dialog, cx));
+        let confirm_dialog = self
+            .confirm_dialog
+            .as_ref()
+            .map(|dialog| self.confirm_dialog_view(&t, dialog, cx));
         v_flex()
             .relative()
             .size_full()
@@ -1466,6 +1527,7 @@ impl Render for Shell {
             )
             .when_some(menu, |this, menu| this.child(menu))
             .when_some(checksum_dialog, |this, dialog| this.child(dialog))
+            .when_some(confirm_dialog, |this, dialog| this.child(dialog))
             .when_some(sheet, |this, sheet| this.child(sheet))
             .when(self.command_open, |this| this.child(self.command_palette(&t, cx)))
     }
@@ -1988,7 +2050,7 @@ impl Shell {
     /// Adds a download to the list. It runs when a slot is free: the list may
     /// hold more downloads than the settings let run at once.
     fn start_download(&mut self, url: String, checksum: String, cx: &mut Context<Self>) {
-        self.queue_download(url, checksum, None, None, None, None, None, None, None, cx);
+        self.queue_download(url, checksum, None, None, None, None, None, false, None, None, cx);
     }
 
     /// Queue a link, with an optional folder and name from the browser.
@@ -2001,6 +2063,7 @@ impl Shell {
         cookies: Option<String>,
         final_url: Option<String>,
         post: Option<String>,
+        private: bool,
         proxy: Option<String>,
         proxy_pac: Option<String>,
         cx: &mut Context<Self>,
@@ -2017,6 +2080,7 @@ impl Shell {
         row.cookies = cookies;
         row.final_url = final_url;
         row.post = post;
+        row.private = private;
         row.proxy = proxy;
         row.proxy_pac = proxy_pac;
         row.source = url;
@@ -2221,6 +2285,7 @@ impl Shell {
                         capture.cookies,
                         capture.final_url,
                         capture.post,
+                        capture.private,
                         capture.proxy,
                         capture.proxy_pac,
                         cx,
@@ -2393,7 +2458,7 @@ impl Shell {
         let mut sent = 0;
         for url in ready {
             if url.starts_with("http://") || url.starts_with("https://") {
-                self.queue_download(url, String::new(), None, None, None, None, None, None, None, cx);
+                self.queue_download(url, String::new(), None, None, None, None, None, false, None, None, cx);
                 sent += 1;
             }
         }
@@ -3089,21 +3154,13 @@ impl Shell {
                 });
             }
             MenuAction::Trash => {
-                let path = task.path();
-                match trash(&path) {
-                    Ok(()) => {
-                        let state = mdm_jobs::state_path(&path);
-                        if state.exists() {
-                            let _ = trash(&state);
-                        }
-                        self.remove_at(row, cx);
-                    }
-                    Err(why) => {
-                        eprintln!("could not put {} in the trash: {why}", path.display());
-                        if let Some(slot) = self.tasks.get_mut(row) {
-                            slot.error = Some(format!("移入废纸篓失败：{why}"));
-                        }
-                    }
+                if self.settings.confirm_delete {
+                    self.confirm_dialog = Some(ConfirmDialog {
+                        text: format!("确定把「{}」及其文件移入废纸篓吗？", task.name),
+                        action: ConfirmAction::TrashRow(row),
+                    });
+                } else {
+                    self.trash_row(row, cx);
                 }
             }
             MenuAction::Remove => self.remove_at(row, cx),
@@ -3970,6 +4027,70 @@ impl Shell {
             .into_any_element()
     }
 
+    /// A small confirmation over the list: "move these to the trash?".
+    fn confirm_dialog_view(&self, t: &Tokens, dialog: &ConfirmDialog, cx: &mut Context<Self>) -> AnyElement {
+        let text = dialog.text.clone();
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .bg(rgba(0x00000059))
+                    .id("confirm-scrim")
+                    .occlude()
+                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                        this.confirm_dialog = None;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                v_flex()
+                    .w(px(360.))
+                    .p_5()
+                    .gap_3()
+                    .rounded(layout::RADIUS_XL)
+                    .bg(t.surface)
+                    .border_1()
+                    .border_color(t.border_strong)
+                    .occlude()
+                    .child(div().text_size(px(15.)).font_semibold().child("移入废纸篓"))
+                    .child(div().text_xs().text_color(t.text_tertiary).child(text))
+                    .child(
+                        h_flex()
+                            .justify_end()
+                            .gap_2()
+                            .child(
+                                Button::new("confirm-cancel")
+                                    .label("取消")
+                                    .ghost()
+                                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                                        this.confirm_dialog = None;
+                                        cx.notify();
+                                    })),
+                            )
+                            .child(
+                                Button::new("confirm-trash")
+                                    .label("移入废纸篓")
+                                    .primary()
+                                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                                        let Some(dlg) = this.confirm_dialog.take() else { return };
+                                        match dlg.action {
+                                            ConfirmAction::TrashSelection => this.trash_selected_now(cx),
+                                            ConfirmAction::TrashRow(at) => this.trash_row(at, cx),
+                                        }
+                                        cx.notify();
+                                    })),
+                            ),
+                    ),
+            )
+            .into_any_element()
+    }
+
     fn menu_item(
         &self,
         t: &Tokens,
@@ -4467,6 +4588,103 @@ impl Shell {
                             cx,
                             |this, on| this.settings.restore_window = on,
                         )),
+                ))
+                .child(setting_group(
+                    t,
+                    "系统联动",
+                    "开机启动写入用户 LaunchAgent；隐身下载的清空方式；删除前的确认。",
+                    v_flex()
+                        .gap_2()
+                        .child(
+                            h_flex()
+                                .gap_2()
+                                .items_center()
+                                .child(div().w(px(96.)).text_xs().text_color(t.text_secondary).child("开机启动"))
+                                .child(self.on_off_choice(
+                                    t,
+                                    "launch-startup",
+                                    true,
+                                    self.settings.launch_on_startup,
+                                    cx,
+                                    |this, on| {
+                                        match mdm_core::launch::set(on) {
+                                            Ok(message) => {
+                                                this.settings.launch_on_startup = on;
+                                                this.general_note = message;
+                                            }
+                                            Err(why) => this.general_note = why,
+                                        }
+                                    },
+                                ))
+                                .child(self.on_off_choice(
+                                    t,
+                                    "launch-startup",
+                                    false,
+                                    self.settings.launch_on_startup,
+                                    cx,
+                                    |this, on| {
+                                        match mdm_core::launch::set(on) {
+                                            Ok(message) => {
+                                                this.settings.launch_on_startup = on;
+                                                this.general_note = message;
+                                            }
+                                            Err(why) => this.general_note = why,
+                                        }
+                                    },
+                                )),
+                        )
+                        .child(
+                            h_flex()
+                                .gap_2()
+                                .items_center()
+                                .child(div().w(px(96.)).text_xs().text_color(t.text_secondary).child("保留隐身下载"))
+                                .child(self.on_off_choice(
+                                    t,
+                                    "keep-private",
+                                    true,
+                                    self.settings.keep_private_downloads,
+                                    cx,
+                                    |this, on| this.settings.keep_private_downloads = on,
+                                ))
+                                .child(self.on_off_choice(
+                                    t,
+                                    "keep-private",
+                                    false,
+                                    self.settings.keep_private_downloads,
+                                    cx,
+                                    |this, on| this.settings.keep_private_downloads = on,
+                                )),
+                        )
+                        .child(
+                            h_flex()
+                                .gap_2()
+                                .items_center()
+                                .child(div().w(px(96.)).text_xs().text_color(t.text_secondary).child("删除前确认"))
+                                .child(self.on_off_choice(
+                                    t,
+                                    "confirm-delete",
+                                    true,
+                                    self.settings.confirm_delete,
+                                    cx,
+                                    |this, on| this.settings.confirm_delete = on,
+                                ))
+                                .child(self.on_off_choice(
+                                    t,
+                                    "confirm-delete",
+                                    false,
+                                    self.settings.confirm_delete,
+                                    cx,
+                                    |this, on| this.settings.confirm_delete = on,
+                                )),
+                        )
+                        .when(!self.general_note.is_empty(), |this| {
+                            this.child(
+                                div()
+                                    .text_xs()
+                                    .text_color(t.text_tertiary)
+                                    .child(self.general_note.clone()),
+                            )
+                        }),
                 ))
                 .into_any_element(),
             Section::Appearance => v_flex()

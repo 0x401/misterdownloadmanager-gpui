@@ -75,6 +75,8 @@ struct Message {
     links_part: Option<serde_json::Value>,
     /// A download the extension left to the browser, for our diagnostic log.
     declined: Option<serde_json::Value>,
+    /// The browser's private window: not kept unless the app says so.
+    private: bool,
     /// The extension's version, stamped on every message.
     #[serde(default)]
     v: Option<String>,
@@ -232,6 +234,9 @@ fn reply(value: serde_json::Value) {
 fn download_line(message: &Message) -> String {
     let mut body = serde_json::Map::new();
     body.insert("url".into(), serde_json::json!(message.url));
+    if message.private {
+        body.insert("private".into(), serde_json::json!(true));
+    }
     for (key, value) in [
         ("referer", message.referrer.as_ref()),
         ("name", message.filename.as_ref()),

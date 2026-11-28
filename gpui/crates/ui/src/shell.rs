@@ -13,6 +13,7 @@ use gpui_kit::StatefulInteractiveElement as _;
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::component::command::{Command, CommandItem, CommandState};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{Sizable as _, TitleBar, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -158,6 +159,14 @@ impl Density {
     }
 }
 
+/// Which group of video qualities the Add sheet shows.
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+enum QualityTab {
+    #[default]
+    Video,
+    Audio,
+}
+
 /// The Add sheet: the link, editable, and where it will land.
 struct AddSheet {
     input: Entity<InputState>,
@@ -168,6 +177,8 @@ struct AddSheet {
     checksum_input: Entity<InputState>,
     dir: std::path::PathBuf,
     error: Option<String>,
+    /// Video or audio qualities in the picker.
+    quality_tab: QualityTab,
 }
 
 /// What the clipboard offered: a link, and why there is none when there isn't.
@@ -902,6 +913,7 @@ impl Shell {
             checksum_input,
             dir: self.settings.save_to.clone(),
             error,
+            quality_tab: QualityTab::Video,
         });
         self.video_lookup = None;
         self.video_state.clear();
@@ -2697,6 +2709,52 @@ impl Shell {
             )
     }
 
+    /// One tab in the quality picker: the group's name and how many choices
+    /// it holds.
+    fn quality_tab_button(
+        &self,
+        t: &Tokens,
+        label: &'static str,
+        count: usize,
+        active: bool,
+        tab: QualityTab,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let id = format!("quality-tab-{label}");
+        div()
+            .px_3()
+            .h(px(24.))
+            .flex()
+            .items_center()
+            .gap_1()
+            .rounded(layout::RADIUS_MD)
+            .border_1()
+            .when(active, |this| {
+                this.border_color(t.accent)
+                    .bg(t.accent_soft)
+                    .text_color(t.accent)
+            })
+            .when(!active, |this| {
+                this.border_color(t.border)
+                    .text_color(t.text_tertiary)
+                    .hover(|s| s.bg(t.surface_sunken))
+            })
+            .id(ElementId::Name(id.into()))
+            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                if let Some(sheet) = &mut this.add {
+                    sheet.quality_tab = tab;
+                }
+                cx.notify();
+            }))
+            .child(label)
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(t.text_tertiary)
+                    .child(count.to_string()),
+            )
+    }
+
     /// One helper's card on the Helpers page: what is in use, an install
     /// button, and a field to point at a program the person already has.
     fn helper_group(
@@ -2857,7 +2915,44 @@ impl Shell {
                     .text_color(t.text_secondary)
                     .child(lookup.title.clone()),
             );
+            // Split by whether a line has a picture: the separate sound-only
+            // choices are a different thing from a quality, so they get their
+            // own tab.
+            let video_count = lookup
+                .qualities
+                .iter()
+                .filter(|q| q.height.is_some())
+                .count();
+            let audio_count = lookup.qualities.len() - video_count;
+            let tab = sheet.quality_tab;
+            // Tab strip: the count keeps the hidden group discoverable.
+            column = column.child(
+                h_flex()
+                    .gap_1()
+                    .child(self.quality_tab_button(
+                        t,
+                        "视频",
+                        video_count,
+                        tab == QualityTab::Video,
+                        QualityTab::Video,
+                        cx,
+                    ))
+                    .child(self.quality_tab_button(
+                        t,
+                        "音频",
+                        audio_count,
+                        tab == QualityTab::Audio,
+                        QualityTab::Audio,
+                        cx,
+                    )),
+            );
+            // A capped, scrollable list so a long quality menu never pushes
+            // the sheet's buttons out of the window.
+            let mut list = v_flex().gap_1().max_h(px(220.)).overflow_y_scrollbar();
             for (index, quality) in lookup.qualities.iter().enumerate() {
+                if (quality.height.is_some()) != (tab == QualityTab::Video) {
+                    continue;
+                }
                 let label = quality.text();
                 let (id, selector, ext) = (
                     lookup.url.clone(),
@@ -2866,7 +2961,7 @@ impl Shell {
                 );
                 let dir = sheet.dir.clone();
                 let name = format!("{}.{}", safe_stem(&lookup.title), ext);
-                column = column.child(
+                list = list.child(
                     div()
                         .px_2()
                         .h(px(26.))
@@ -2890,6 +2985,7 @@ impl Shell {
                         ),
                 );
             }
+            column = column.child(list);
         }
         column.into_any_element()
     }

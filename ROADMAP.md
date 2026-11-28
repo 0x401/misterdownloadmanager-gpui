@@ -2399,6 +2399,9 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ All of MDM's Trendshift placements, not just the first: #1 Rust repository of the day and
   of the week, #3 repository of the week and #4 of the day among all languages; four badges in the
   README, and on the website's proof of delivery and press page, with the site's own stamp
+- ✅ Tests: the check that a restart at the same place waits for its old files no longer fails
+  now and then on a busy computer: it took a resume state gone for its download's files all
+  gone, and looked before the part file after it was; it now waits for the deletes to finish
 
 ## Being worked on
 

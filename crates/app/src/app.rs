@@ -18706,13 +18706,16 @@ mod start_disk_tests {
             "Redownload keeps the finished file until the new one is whole"
         );
         drop(held);
-        let end = Instant::now() + Duration::from_secs(10);
-        while state_path(&a).exists() || state_path(&b).exists() {
-            assert!(Instant::now() < end, "the deletes never came");
-            std::thread::sleep(Duration::from_millis(5));
-        }
+        // Every batch handed over done: the state file gone is not enough, its part file goes
+        // after it on the delete thread (b's was still to come now and then on a busy runner).
+        assert!(
+            app.deleter.finish(Duration::from_secs(10)),
+            "the deletes never came"
+        );
+        // A copy, so that a failed comparison doesn't poison the lock the delete thread records in.
+        let seen = seen.lock().unwrap().clone();
         assert_eq!(
-            *seen.lock().unwrap(),
+            seen,
             [
                 state_path(&a),
                 mdm_engine::naming::part_path(&a),

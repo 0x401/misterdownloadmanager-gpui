@@ -274,17 +274,31 @@ impl TableDelegate for DownloadsTable {
         let t = self.tokens();
         let shell = self.shell.clone();
         let index = row.index;
-        div()
+        let mut tr = div()
             .id(("row", row_ix))
             .group("row")
+            .relative()
             // The table sets the row's hover style itself; setting it here too
             // panics ("hover style already set").
-            .when(row.selected, |this| {
-                this.bg(t.accent_soft).border_l_2().border_color(t.accent)
-            })
+            .when(row.selected, |this| this.bg(t.accent_soft))
             .on_click(cx.listener(move |_, event: &ClickEvent, window, cx| {
                 handle_click(shell.clone(), index, row_ix, event, window, cx);
-            }))
+            }));
+        // The accent mark is painted over the row, not laid out in it: a border
+        // here would take 2px of width and shift this row's columns off the
+        // ones above and below.
+        if row.selected {
+            tr = tr.child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .top_0()
+                    .w(px(2.))
+                    .h_full()
+                    .bg(t.accent),
+            );
+        }
+        tr
     }
 
     fn render_td(

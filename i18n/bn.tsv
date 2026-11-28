@@ -893,7 +893,7 @@
 #. button in categories.rs; button in the Options window
 #. the trailing ... means it opens a window: keep it
 #, machine
-	Browse...	ব্রাউজ করুন...
+	Browse…	ব্রাউজ করুন…
 #. text in the Options window
 #. Site rules: column title: "Yes" when the rule asks the way a browser connects from the first request
 #, machine
@@ -1236,7 +1236,7 @@
 	Connected: downloads from your browser now come here.	সংযুক্ত: আপনার ব্রাউজার থেকে ডাউনলোডগুলো এখন এখানে আসে।
 #. text in a download's progress window
 #. the trailing ... means it is still going on: keep it
-	Connecting...	সংযোগ করা হচ্ছে...
+	Connecting…	সংযোগ করা হচ্ছে…
 #. text in the Options window
 #. tab title: connection settings
 #, machine

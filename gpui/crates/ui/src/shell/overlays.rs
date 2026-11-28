@@ -456,7 +456,7 @@ impl Shell {
                             )
                             .child(
                                 Button::new("add-browse-dir")
-                                    .label(tr("Browse..."))
+                                    .label(tr("Browse…"))
                                     .ghost()
                                     .small()
                                     .on_click(cx.listener(|_this: &mut Self, _: &ClickEvent, window, cx| {

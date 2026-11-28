@@ -715,7 +715,7 @@
 	Browse	Browse
 #. button in categories.rs; button in the Options window
 #. the trailing ... means it opens a window: keep it
-	Browse...	Browse...
+	Browse…	Browse…
 #. text in the Options window
 #. Site rules: column title: "Yes" when the rule asks the way a browser connects from the first request
 	Browser	Browser
@@ -991,7 +991,7 @@
 	Connected: downloads from your browser now come here.	Connected: downloads from your browser now come here.
 #. text in a download's progress window
 #. the trailing ... means it is still going on: keep it
-	Connecting...	Connecting...
+	Connecting…	Connecting…
 #. text in the Options window
 #. tab title: connection settings
 	Connection	Connection

@@ -782,7 +782,7 @@
 	Browse	استعراض
 #. button in categories.rs; button in the Options window
 #. the trailing ... means it opens a window: keep it
-	Browse...	استعراض...
+	Browse…	استعراض…
 #. text in the Options window
 #. Site rules: column title: "Yes" when the rule asks the way a browser connects from the first request
 #, machine
@@ -1074,7 +1074,7 @@
 	Connected: downloads from your browser now come here.	متصل: صارت تنزيلات مستعرضك تأتي إلى هنا.
 #. text in a download's progress window
 #. the trailing ... means it is still going on: keep it
-	Connecting...	قيد الاتصال...
+	Connecting…	قيد الاتصال…
 #. text in the Options window
 #. tab title: connection settings
 	Connection	الاتصال

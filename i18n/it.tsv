@@ -774,7 +774,7 @@
 	Browse	Sfoglia
 #. button in categories.rs; button in the Options window
 #. the trailing ... means it opens a window: keep it
-	Browse...	Sfoglia...
+	Browse…	Sfoglia…
 #. text in the Options window
 #. Site rules: column title: "Yes" when the rule asks the way a browser connects from the first request
 #, machine
@@ -1070,7 +1070,7 @@
 	Connected: downloads from your browser now come here.	Connesso: ora i download del browser arrivano qui.
 #. text in a download's progress window
 #. the trailing ... means it is still going on: keep it
-	Connecting...	Connessione in corso...
+	Connecting…	Connessione in corso…
 #. text in the Options window
 #. tab title: connection settings
 	Connection	Connessione

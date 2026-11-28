@@ -1579,7 +1579,7 @@ async fn resume_across_copies_without_a_digest_stops() {
 }
 
 /// The guarantee behind going on by the digest: a file that really changed (another digest on
-/// every copy) still stops the download, and the connections don't stay "Connecting...".
+/// every copy) still stops the download, and the connections don't stay "Connecting…".
 #[tokio::test]
 async fn resume_across_copies_stops_when_the_digest_changes() {
     let s = server("rate=1M&digest=1").await;

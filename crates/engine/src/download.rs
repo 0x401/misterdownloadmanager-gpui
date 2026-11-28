@@ -931,7 +931,7 @@ pub struct Snapshot {
     /// cookies or credentials.
     pub events: Vec<Event>,
     /// While a service account prepares the file's link (#44): the service, and how far it is
-    /// (0 to 1) when it says. The list shows it instead of "Connecting...".
+    /// (0 to 1) when it says. The list shows it instead of "Connecting…".
     pub at_service: Option<(String, Option<f32>)>,
     /// Where its server is, as its connections saw it (#140).
     pub server: Option<crate::Server>,
@@ -4822,7 +4822,7 @@ async fn stop_connections(ctx: &Ctx, set: &mut JoinSet<Result<(), Error>>) {
     ctx.cancel.cancel();
     while set.join_next().await.is_some() {}
     // None of them is connecting or receiving any more: a stopped download's list said
-    // "Connecting..." on every connection that was asking when it stopped (#1577).
+    // "Connecting…" on every connection that was asking when it stopped (#1577).
     for c in &mut ctx.shared.view.lock().unwrap().connections {
         c.finish();
     }
@@ -4905,7 +4905,7 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
                 ctx.shared.with_planner(|p| p.release(id));
                 if e.is_fatal() {
                     // What stopped the download shows on the connection that met it, not
-                    // "Connecting..." (#1577).
+                    // "Connecting…" (#1577).
                     if !matches!(e, Error::Cancelled) {
                         ctx.shared
                             .conn(id, |c| c.status = ConnStatus::Failed(e.clone()));

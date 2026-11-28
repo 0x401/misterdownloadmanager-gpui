@@ -934,7 +934,7 @@
 #. button in categories.rs; button in the Options window
 #. the trailing ... means it opens a window: keep it
 #, machine
-	Browse...	Күзәтү...
+	Browse…	Күзәтү…
 #. text in the Options window
 #. Site rules: column title: "Yes" when the rule asks the way a browser connects from the first request
 #, machine
@@ -1297,7 +1297,7 @@
 #. text in a download's progress window
 #. the trailing ... means it is still going on: keep it
 #, machine
-	Connecting...	Тоташу...
+	Connecting…	Тоташу…
 #. text in the Options window
 #. tab title: connection settings
 #, machine

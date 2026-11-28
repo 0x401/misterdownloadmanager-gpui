@@ -818,7 +818,7 @@
 #. button in categories.rs; button in the Options window
 #. the trailing ... means it opens a window: keep it
 #, machine
-	Browse...	ᏗᏯᏛᎯᏍᏗ...
+	Browse…	ᏗᏯᏛᎯᏍᏗ…
 #. text in setup.rs
 #. a step of the first start's setup window: the extension that hands the browser's downloads to MDM
 #, machine
@@ -1144,7 +1144,7 @@
 #. text in a download's progress window
 #. the trailing ... means it is still going on: keep it
 #, machine
-	Connecting...	ᏓᏓᏚᏓᎸᎢ...
+	Connecting…	ᏓᏓᏚᏓᎸᎢ…
 #. text in the Options window
 #. tab title: connection settings
 #, machine

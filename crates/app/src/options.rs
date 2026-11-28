@@ -3502,7 +3502,7 @@ impl OptionsDialog {
             ButtonKind::Disabled
         };
         // Both as wide as their labels in this language (#192), each around its English centre.
-        let browse_at = winui::button_around(&p, "Browse...", 106.0, 73.0, 21.0, 233.0);
+        let browse_at = winui::button_around(&p, "Browse…", 106.0, 73.0, 21.0, 233.0);
         let play_at = winui::button_around(
             &p,
             "Play",
@@ -3514,7 +3514,7 @@ impl OptionsDialog {
         let browse = winui::button_light(
             ui,
             r(o, browse_at.0, 371.0, browse_at.1, 21.0),
-            "Browse...",
+            "Browse…",
             kind,
             false,
         )

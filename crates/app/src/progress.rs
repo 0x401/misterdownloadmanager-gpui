@@ -1422,7 +1422,7 @@ impl Progress {
             // A torrent reading and checking its files says so, not "Receiving data" (#39).
             _ if let Some(checking) = item.torrent_checking() => checking,
             // After the last byte: the file checked, a video's streams joined (#736), as the
-            // list says, not "Connecting...".
+            // list says, not "Connecting…".
             _ if let Some(finishing) = item.finishing(false) => finishing,
             // A torrent its debrid service is downloading (#44).
             Status::Downloading if item.at_service().is_some() => {
@@ -1453,7 +1453,7 @@ impl Progress {
                 } else if receiving {
                     crate::i18n::t("Receiving data...")
                 } else {
-                    crate::i18n::t("Connecting...")
+                    crate::i18n::t("Connecting…")
                 }
                 .to_owned()
             }
@@ -2467,7 +2467,7 @@ pub(crate) fn pause_labels(live_stream: bool, endless: bool) -> &'static [&'stat
 }
 
 /// A live stream's status (yt-dlp says no progress as it records): being saved, or recording;
-/// before what any other download's says ("Receiving data...", "Connecting...").
+/// before what any other download's says ("Receiving data...", "Connecting…").
 fn live_status(live: Option<mdm_tools::video::LiveState>) -> Option<&'static str> {
     use mdm_tools::video::LiveState;
     match live? {
@@ -2595,7 +2595,7 @@ fn connections(ui: &mut Ui, p: &egui::Painter, o: Pos2, snap: Option<&Snapshot>)
             winui::TEXT(),
         );
         let info = match &c.status {
-            ConnStatus::Connecting => crate::i18n::t("Connecting...").to_owned(),
+            ConnStatus::Connecting => crate::i18n::t("Connecting…").to_owned(),
             ConnStatus::Receiving => crate::i18n::t("Receiving data...").to_owned(),
             ConnStatus::Retrying(e) => crate::i18n::fmt(
                 // i18n: a connection's state: it failed and tries again, with the reason
@@ -2767,7 +2767,7 @@ mod tests {
     }
 
     /// A live stream's status says it is saved, else that it records, before anything else
-    /// would ("Receiving data...", "Connecting..."); any other download has none of its own.
+    /// would ("Receiving data...", "Connecting…"); any other download has none of its own.
     #[test]
     fn a_live_stream_says_it_is_saved_or_recorded_first() {
         use mdm_tools::video::LiveState;

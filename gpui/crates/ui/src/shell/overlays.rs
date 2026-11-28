@@ -37,6 +37,9 @@ pub(crate) enum CommandKind {
 /// The Add sheet: the link, editable, and where it will land.
 pub(crate) struct AddSheet {
     pub(crate) input: Entity<InputState>,
+    /// The URL field's handle: the panel traps the keyboard around it while
+    /// the sheet is up, so Tab cannot wander into the list behind.
+    pub(crate) focus: FocusHandle,
     pub(crate) url: String,
     pub(crate) filename: String,
     pub(crate) filename_input: Entity<InputState>,
@@ -87,6 +90,8 @@ pub(crate) const COMMANDS: &[CommandKind] = &[
 pub(crate) struct ChecksumDialog {
     pub(crate) row: usize,
     pub(crate) input: Entity<InputState>,
+    /// The input's handle: the trap and the way back to the list both use it.
+    pub(crate) focus: FocusHandle,
     pub(crate) result: String,
 }
 
@@ -157,6 +162,7 @@ impl Shell {
         let focus = input.read(cx).focus_handle(cx);
         window.focus(&focus, cx);
         self.add = Some(AddSheet {
+            focus: focus.clone(),
             input,
             url: url.clone(),
             filename,
@@ -185,12 +191,13 @@ impl Shell {
             self.video_state = tr("Looking up the qualities…").into();
         }
     }
-    pub(crate) fn close_add(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn close_add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.add = None;
+        window.focus(&self.focus.clone(), cx);
         cx.notify();
     }
     /// Start what the sheet holds, or keep it open when there is nothing to start.
-    pub(crate) fn confirm_add(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn confirm_add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(sheet) = self.add.take() else {
             return;
         };
@@ -239,6 +246,7 @@ impl Shell {
                 cx,
             );
         }
+        window.focus(&self.focus.clone(), cx);
     }
     /// The video section of the Add sheet: a lookup status, or the quality
     /// list when the page turned out to be a video.
@@ -420,10 +428,12 @@ impl Shell {
                     .p_5()
                     .gap_3()
                     .occlude()
-                    .on_key_down(cx.listener(|this, event: &KeyDownEvent, _window, cx| {
+                    .track_focus(&sheet.focus)
+                    .focus_trap("add-sheet", &sheet.focus)
+                    .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                         match event.keystroke.key.as_str() {
-                            "escape" => this.close_add(cx),
-                            "enter" => this.confirm_add(cx),
+                            "escape" => this.close_add(window, cx),
+                            "enter" => this.confirm_add(window, cx),
                             _ => {}
                         }
                     }))
@@ -536,8 +546,8 @@ impl Shell {
                                 Button::new("add-cancel")
                                     .label(tr("Cancel"))
                                     .ghost()
-                                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
-                                        this.close_add(cx);
+                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                        this.close_add(window, cx);
                                     })),
                             )
                             .child(
@@ -545,8 +555,8 @@ impl Shell {
                                     .label(tr("Start Download"))
                                     .primary()
                                     .disabled(!has_link)
-                                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
-                                        this.confirm_add(cx);
+                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                        this.confirm_add(window, cx);
                                     })),
                             ),
                     ),
@@ -583,9 +593,8 @@ impl Shell {
                     .bg(t.scrim)
                     .id("checksum-scrim")
                     .occlude()
-                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
-                        this.checksum_dialog = None;
-                        cx.notify();
+                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                        this.close_checksum(window, cx);
                     })),
             )
             .child(
@@ -598,6 +607,8 @@ impl Shell {
                     .border_1()
                     .border_color(t.border_strong)
                     .occlude()
+                    .track_focus(&dialog.focus)
+                    .focus_trap("checksum-dialog", &dialog.focus)
                     .child(
                         div()
                             .text_size(px(16.))
@@ -695,6 +706,13 @@ impl Shell {
             action,
             focus,
         });
+        cx.notify();
+    }
+
+    /// Closes the checksum question and returns the keyboard to the list.
+    pub(crate) fn close_checksum(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.checksum_dialog = None;
+        window.focus(&self.focus.clone(), cx);
         cx.notify();
     }
 

@@ -268,8 +268,7 @@ impl Shell {
         let command = event.keystroke.modifiers.platform || event.keystroke.modifiers.control;
 
         if key == "escape" && self.checksum_dialog.is_some() {
-            self.checksum_dialog = None;
-            cx.notify();
+            self.close_checksum(window, cx);
             return;
         }
         if key == "escape" && self.confirm_dialog.is_some() {
@@ -280,8 +279,8 @@ impl Shell {
         // While the Add sheet is open it owns the keys.
         if self.add.is_some() {
             match key {
-                "escape" => self.close_add(cx),
-                "enter" => self.confirm_add(cx),
+                "escape" => self.close_add(window, cx),
+                "enter" => self.confirm_add(window, cx),
                 _ => {}
             }
             return;
@@ -812,8 +811,11 @@ impl Shell {
                     let known = task.checksum.clone();
                     input.update(cx, |state, cx| state.set_value(known, window, cx));
                 }
+                let focus = input.read(cx).focus_handle(cx);
+                focus.focus(window, cx);
                 self.checksum_dialog = Some(ChecksumDialog {
                     row,
+                    focus,
                     input,
                     result: String::new(),
                 });

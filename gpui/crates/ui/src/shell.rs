@@ -175,6 +175,9 @@ struct AddSheet {
     /// An optional expected hash, pasted as hex (with or without `sha256:`).
     checksum: String,
     checksum_input: Entity<InputState>,
+    /// The name to save as, editable; empty means the link's own name.
+    filename: String,
+    filename_input: Entity<InputState>,
     dir: std::path::PathBuf,
     error: Option<String>,
     /// Video or audio qualities in the picker.
@@ -354,6 +357,7 @@ pub struct Shell {
     /// Keeps the Add sheet's field subscriptions alive.
     _add_subscription: Option<Subscription>,
     _add_checksum_subscription: Option<Subscription>,
+    _add_filename_subscription: Option<Subscription>,
     /// The row menu, while it is open: where it was asked for, and of which row.
     menu: Option<RowMenu>,
     settings: Settings,
@@ -536,6 +540,7 @@ impl Shell {
             add: None,
             _add_subscription: None,
             _add_checksum_subscription: None,
+            _add_filename_subscription: None,
             menu: None,
             search,
             query: String::new(),
@@ -912,6 +917,26 @@ impl Shell {
         );
         self._add_checksum_subscription = Some(checksum_subscription);
 
+        let filename = file_hint(&url);
+        let filename_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("文件名（可修改）")
+                .default_value(filename.clone())
+        });
+        let filename_subscription = cx.subscribe_in(
+            &filename_input,
+            window,
+            |this: &mut Self, state, event: &InputEvent, _window, cx| {
+                if matches!(event, InputEvent::Change)
+                    && let Some(add) = &mut this.add
+                {
+                    add.filename = state.read(cx).value().to_string();
+                    cx.notify();
+                }
+            },
+        );
+        self._add_filename_subscription = Some(filename_subscription);
+
         let focus = input.read(cx).focus_handle(cx);
         window.focus(&focus, cx);
         self.add = Some(AddSheet {
@@ -919,6 +944,8 @@ impl Shell {
             url: url.clone(),
             checksum: String::new(),
             checksum_input,
+            filename,
+            filename_input,
             dir: self.settings.save_to.clone(),
             error,
             quality_tab: QualityTab::Video,
@@ -958,7 +985,12 @@ impl Shell {
             self.add = Some(sheet);
             return;
         }
-        self.start_download(sheet.url, sheet.checksum, cx);
+        let name = if sheet.filename.trim().is_empty() {
+            None
+        } else {
+            Some(sheet.filename.trim().to_string())
+        };
+        self.queue_download(sheet.url, sheet.checksum, Some(sheet.dir), name, cx);
     }
 
     /// The list's focus handle, for the window to hand it the keys at startup.
@@ -3058,7 +3090,12 @@ impl Shell {
                     quality.ext.clone(),
                 );
                 let dir = sheet.dir.clone();
-                let name = format!("{}.{}", safe_stem(&lookup.title), ext);
+                let stem = if sheet.filename.trim().is_empty() {
+                    safe_stem(&lookup.title)
+                } else {
+                    safe_stem(&sheet.filename)
+                };
+                let name = format!("{stem}.{ext}");
                 list = list.child(
                     div()
                         .px_2()
@@ -3146,18 +3183,85 @@ impl Shell {
                             .child("链接"),
                     )
                     .child(Input::new(&sheet.input).w_full())
+                    .child(self.video_picker(t, sheet, cx))
                     .child(
                         div()
                             .text_xs()
                             .text_color(t.text_tertiary)
-                            .child("校验和（可选）"),
+                            .child("文件名"),
                     )
-                    .child(Input::new(&sheet.checksum_input).w_full())
-                    .child(field(t, "保存到", sheet.dir.display().to_string()))
-                    .child(self.video_picker(t, sheet, cx))
+                    .child(Input::new(&sheet.filename_input).w_full())
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child("保存到"),
+                    )
+                    .child(
+                        h_flex()
+                            .gap_2()
+                            .items_center()
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .px_2()
+                                    .h(px(28.))
+                                    .flex()
+                                    .items_center()
+                                    .rounded(layout::RADIUS_SM)
+                                    .border_1()
+                                    .border_color(t.border)
+                                    .text_xs()
+                                    .text_color(t.text_secondary)
+                                    .child(sheet.dir.display().to_string()),
+                            )
+                            .child(
+                                div()
+                                    .px_3()
+                                    .h(px(28.))
+                                    .flex()
+                                    .items_center()
+                                    .rounded(layout::RADIUS_SM)
+                                    .border_1()
+                                    .border_color(t.border)
+                                    .text_xs()
+                                    .text_color(t.text_secondary)
+                                    .hover(|s| s.bg(t.surface_sunken))
+                                    .id("add-browse-dir")
+                                    .on_click(cx.listener(|_this: &mut Self, _: &ClickEvent, window, cx| {
+                                        let receiver = cx.prompt_for_paths(gpui_kit::PathPromptOptions {
+                                            files: false,
+                                            directories: true,
+                                            multiple: false,
+                                            prompt: Some("选择保存文件夹".into()),
+                                        });
+                                        let _ = window;
+                                        cx.spawn(async move |this, cx| {
+                                            if let Ok(Ok(Some(paths))) = receiver.await
+                                                && let Some(dir) = paths.into_iter().next()
+                                            {
+                                                this.update(cx, |this, cx| {
+                                                    if let Some(sheet) = &mut this.add {
+                                                        sheet.dir = dir;
+                                                    }
+                                                    cx.notify();
+                                                }).ok();
+                                            }
+                                        }).detach();
+                                    }))
+                                    .child("浏览…"),
+                            ),
+                    )
                     .when_some(sheet.error.clone(), |this, error| {
                         this.child(div().text_xs().text_color(t.danger).child(error))
                     })
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child("校验和（可选，下载完成后核对文件）"),
+                    )
+                    .child(Input::new(&sheet.checksum_input).w_full())
                     .child(
                         h_flex()
                             .justify_end()

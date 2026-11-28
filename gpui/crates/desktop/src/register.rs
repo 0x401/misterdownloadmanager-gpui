@@ -157,45 +157,52 @@ fn needs_copy(path: &Path) -> bool {
     text.starts_with("/Volumes/") || text.starts_with("/mnt/") || text.starts_with("/media/")
 }
 
-/// The path to put in the manifest, copying the helper when required. A copy
-/// is refreshed when the built one changes (an app update).
+/// Keep the helper copy the browsers launch in step with the built binary.
+/// Called on every start: a rebuild leaves the old copy in `~/.local/bin`,
+/// and the browser keeps using it until something refreshes it.
+pub fn refresh_helper() {
+    let Ok(built) = built_helper() else {
+        return;
+    };
+    if !needs_copy(&built) {
+        return;
+    }
+    let copy = safe_helper();
+    let stale = match (std::fs::metadata(&built), std::fs::metadata(&copy)) {
+        (Ok(source), Ok(dest)) => {
+            source.len() != dest.len() || source.modified().ok() > dest.modified().ok()
+        }
+        _ => true,
+    };
+    if stale {
+        if let Some(dir) = copy.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        if std::fs::copy(&built, &copy).is_ok() {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt as _;
+                let _ = std::fs::set_permissions(&copy, std::fs::Permissions::from_mode(0o755));
+            }
+        }
+    }
+    // Tell the copy where the main program is, so it can start us when a
+    // browser hands it a download.
+    if let Some(dir) = copy.parent()
+        && let Ok(exe) = std::fs::canonicalize(std::env::current_exe().unwrap_or_default())
+    {
+        let _ = std::fs::write(dir.join("app-path"), exe.to_string_lossy().as_bytes());
+    }
+}
+
+/// The path to put in the manifest, copying the helper when required.
 fn our_helper() -> Result<PathBuf, String> {
     let built = built_helper()?;
     if !needs_copy(&built) {
         return Ok(built);
     }
-    let copy = safe_helper();
-    if let Some(dir) = copy.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    }
-    let stale = match (std::fs::metadata(&built), std::fs::metadata(&copy)) {
-        (Ok(source), Ok(dest)) => {
-            source.len() != dest.len()
-                || source.modified().ok() > dest.modified().ok()
-        }
-        _ => true,
-    };
-    if stale {
-        std::fs::copy(&built, &copy)
-            .map_err(|e| format!("复制辅助程序到 {} 失败：{e}", copy.display()))?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt as _;
-            let _ = std::fs::set_permissions(&copy, std::fs::Permissions::from_mode(0o755));
-        }
-    }
-    // The copy lives elsewhere; tell it where the main program is so it can
-    // start the app when a browser hands it a download.
-    if let Some(dir) = copy.parent() {
-        let _ = std::fs::write(
-            dir.join("app-path"),
-            std::fs::canonicalize(std::env::current_exe().map_err(|e| e.to_string())?)
-                .unwrap_or_else(|_| std::env::current_exe().unwrap())
-                .to_string_lossy()
-                .as_bytes(),
-        );
-    }
-    Ok(copy)
+    refresh_helper();
+    Ok(safe_helper())
 }
 
 /// Remove a helper copy we made in the home folder.

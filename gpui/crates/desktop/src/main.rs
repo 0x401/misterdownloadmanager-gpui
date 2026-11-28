@@ -57,6 +57,9 @@ fn main() {
         return;
     }
     mdm_core::crash::install();
+    // A rebuild leaves an older copy of the host in ~/.local/bin, which is
+    // what the browsers actually launch. Refresh it before anything can ask.
+    register::refresh_helper();
     let message = match link_from_args() {
         Some(url) => Message::Download(url),
         None => Message::Wake,

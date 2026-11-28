@@ -11,6 +11,9 @@ use crate::theme::{self, Tokens, layout};
 use chrono::{Datelike as _, Timelike as _};
 use gpui_kit::StatefulInteractiveElement as _;
 use gpui_kit::base::StyledExt as _;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::tab::{Tab, TabBar};
+use gpui_kit::component::Disableable as _;
 use gpui_kit::component::command::{Command, CommandItem, CommandState};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement as _;
@@ -1549,8 +1552,8 @@ impl Shell {
     }
 }
 
-fn menu_divider(t: &Tokens) -> impl IntoElement {
-    div().h(px(1.)).my_1().mx_1().bg(t.border)
+fn menu_divider(_t: &Tokens) -> impl IntoElement {
+    gpui_kit::component::separator::Separator::horizontal()
 }
 
 /// The text on the clipboard, if it can be read.
@@ -1698,37 +1701,21 @@ impl Shell {
                             .child(format!("↓ {}", rate(self.total_rate()))),
                     )
                     .child(
-                        div()
-                            .px_3()
-                            .h(px(28.))
-                            .flex_shrink_0()
-                            .flex()
-                            .items_center()
-                            .rounded(layout::RADIUS_MD)
-                            .bg(t.accent)
-                            .text_color(t.accent_fg)
-                            .id("new-download")
+                        Button::new("new-download")
+                            .label("＋ 新建")
+                            .primary()
                             .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                                 this.open_add(window, cx);
-                            }))
-                            .child("＋ 新建"),
+                            })),
                     )
                     .child(
-                        div()
-                            .w(px(28.))
-                            .h(px(28.))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .rounded(layout::RADIUS_MD)
-                            .text_color(t.text_secondary)
-                            .hover(|s| s.bg(t.surface_sunken))
-                            .id("theme-toggle")
+                        Button::new("theme-toggle")
+                            .label(if self.dark { "☀" } else { "☾" })
+                            .ghost()
                             .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
                                 this.dark = !this.dark;
                                 cx.notify();
-                            }))
-                            .child(if self.dark { "☀" } else { "☾" }),
+                            })),
                     ),
             )
     }
@@ -2330,16 +2317,14 @@ impl Shell {
                                         )),
                                     )
                                     .child(
-                                        div()
-                                            .px_2()
-                                            .h(px(22.))
-                                            .flex()
-                                            .items_center()
-                                            .rounded(layout::RADIUS_SM)
-                                            .text_xs()
-                                            .text_color(t.text_secondary)
-                                            .hover(|s| s.bg(t.surface_sunken))
-                                            .id("sort")
+                                        Button::new("sort")
+                                            .label(format!(
+                                                "{} {}",
+                                                self.sort.label(),
+                                                if self.descending { "↓" } else { "↑" }
+                                            ))
+                                            .ghost()
+                                            .small()
                                             .on_click(cx.listener(
                                                 |this, event: &ClickEvent, _window, cx| {
                                                     if event.modifiers().shift {
@@ -2354,11 +2339,6 @@ impl Shell {
                                                     }
                                                     cx.notify();
                                                 },
-                                            ))
-                                            .child(format!(
-                                                "{} {}",
-                                                self.sort.label(),
-                                                if self.descending { "↓" } else { "↑" }
                                             )),
                                     ),
                             ),
@@ -2380,22 +2360,15 @@ impl Shell {
                             .child(div().text_xs().text_color(t.text_tertiary).child(hint))
                             .when(!searching, |this| {
                                 this.child(
-                                    div()
+                                    Button::new("empty-new")
+                                        .label("新建下载")
+                                        .primary()
                                         .mt_2()
-                                        .px_3()
-                                        .h(px(28.))
-                                        .flex()
-                                        .items_center()
-                                        .rounded(layout::RADIUS_MD)
-                                        .bg(t.accent)
-                                        .text_color(t.accent_fg)
-                                        .id("empty-new")
                                         .on_click(cx.listener(
                                             |this, _: &ClickEvent, window, cx| {
                                                 this.open_add(window, cx);
                                             },
-                                        ))
-                                        .child("新建下载"),
+                                        )),
                                 )
                             })
                             .into_any_element()
@@ -2676,25 +2649,17 @@ impl Shell {
                             .child(self.time_row(t, Which::Stop, stop, cx))
                             .when(stop.is_some(), |this| {
                                 this.child(
-                                    div()
-                                        .px_2()
-                                        .h(px(26.))
-                                        .flex()
-                                        .items_center()
-                                        .rounded(layout::RADIUS_MD)
-                                        .border_1()
-                                        .border_color(t.border)
-                                        .text_xs()
-                                        .text_color(t.text_secondary)
-                                        .id("stop-clear")
+                                    Button::new("stop-clear")
+                                        .label("不设")
+                                        .ghost()
+                                        .small()
                                         .on_click(cx.listener(
                                             |this, _: &ClickEvent, _window, cx| {
                                                 this.settings.schedule.stop_at = None;
                                                 this.persist_settings();
                                                 cx.notify();
                                             },
-                                        ))
-                                        .child("不设"),
+                                        )),
                                 )
                             }),
                     ))
@@ -2711,30 +2676,17 @@ impl Shell {
             )
     }
 
-    fn schedule_toggle(&self, t: &Tokens, on: bool, cx: &mut Context<Self>) -> AnyElement {
+    fn schedule_toggle(&self, _t: &Tokens, on: bool, cx: &mut Context<Self>) -> AnyElement {
         let active = self.settings.schedule.start_at.is_some() == on;
-        div()
-            .px_3()
-            .h(px(26.))
-            .flex()
-            .items_center()
-            .rounded(layout::RADIUS_MD)
-            .border_1()
-            .when(active, |this| {
-                this.border_color(t.accent)
-                    .bg(t.accent_soft)
-                    .text_color(t.accent)
-            })
-            .when(!active, |this| {
-                this.border_color(t.border).text_color(t.text_secondary)
-            })
-            .id(ElementId::Name(format!("schedule-{on}").into()))
+        Button::new(ElementId::Name(format!("schedule-{on}").into()))
+            .label(if on { "开" } else { "关" })
+            .when(active, |b| b.primary())
+            .when(!active, |b| b.ghost())
             .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                 this.settings.schedule.start_at = if on { Some((23, 0, 0)) } else { None };
                 this.persist_settings();
                 cx.notify();
             }))
-            .child(if on { "开" } else { "关" })
             .into_any_element()
     }
 
@@ -2923,52 +2875,6 @@ impl Shell {
             )
     }
 
-    /// One tab in the quality picker: the group's name and how many choices
-    /// it holds.
-    fn quality_tab_button(
-        &self,
-        t: &Tokens,
-        label: &'static str,
-        count: usize,
-        active: bool,
-        tab: QualityTab,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement {
-        let id = format!("quality-tab-{label}");
-        div()
-            .px_3()
-            .h(px(24.))
-            .flex()
-            .items_center()
-            .gap_1()
-            .rounded(layout::RADIUS_MD)
-            .border_1()
-            .when(active, |this| {
-                this.border_color(t.accent)
-                    .bg(t.accent_soft)
-                    .text_color(t.accent)
-            })
-            .when(!active, |this| {
-                this.border_color(t.border)
-                    .text_color(t.text_tertiary)
-                    .hover(|s| s.bg(t.surface_sunken))
-            })
-            .id(ElementId::Name(id.into()))
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                if let Some(sheet) = &mut this.add {
-                    sheet.quality_tab = tab;
-                }
-                cx.notify();
-            }))
-            .child(label)
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(t.text_tertiary)
-                    .child(count.to_string()),
-            )
-    }
-
     /// One helper's card on the Helpers page: what is in use, an install
     /// button, and a field to point at a program the person already has.
     fn helper_group(
@@ -3102,15 +3008,9 @@ impl Shell {
         }
         if self.video_install {
             column = column.child(
-                div()
-                    .px_3()
-                    .h(px(26.))
-                    .flex()
-                    .items_center()
-                    .rounded(layout::RADIUS_MD)
-                    .bg(t.accent)
-                    .text_color(t.accent_fg)
-                    .id("install-ytdlp")
+                Button::new("install-ytdlp")
+                    .label("安装 yt-dlp")
+                    .primary()
                     .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
                         if let Some(hub) = &this.video {
                             hub.install(&this.settings.proxy);
@@ -3118,8 +3018,7 @@ impl Shell {
                             this.video_install = false;
                         }
                         cx.notify();
-                    }))
-                    .child("安装 yt-dlp"),
+                    })),
             );
         }
         if let Some(lookup) = &self.video_lookup {
@@ -3141,24 +3040,39 @@ impl Shell {
             let tab = sheet.quality_tab;
             // Tab strip: the count keeps the hidden group discoverable.
             column = column.child(
-                h_flex()
-                    .gap_1()
-                    .child(self.quality_tab_button(
-                        t,
-                        "视频",
-                        video_count,
-                        tab == QualityTab::Video,
-                        QualityTab::Video,
-                        cx,
-                    ))
-                    .child(self.quality_tab_button(
-                        t,
-                        "音频",
-                        audio_count,
-                        tab == QualityTab::Audio,
-                        QualityTab::Audio,
-                        cx,
-                    )),
+                TabBar::new("quality-tabs")
+                    .child(Tab::new().label(format!("视频 {video_count}")))
+                    .child(Tab::new().label(format!("音频 {audio_count}")))
+                    .selected_index(if tab == QualityTab::Video { 0 } else { 1 })
+                    .on_click(cx.listener(|this, ix: &usize, window, cx| {
+                        let tab = if *ix == 0 { QualityTab::Video } else { QualityTab::Audio };
+                        if let Some(sheet) = &mut this.add {
+                            sheet.quality_tab = tab;
+                            // Keep the file name's extension in step with the group.
+                            let first = this.video_lookup.as_ref().and_then(|l| {
+                                l.qualities.iter().position(|q| {
+                                    (q.height.is_some()) == (tab == QualityTab::Video)
+                                })
+                            });
+                            if let Some(ix) = first
+                                && let Some(lookup) = &this.video_lookup
+                                && let Some(q) = lookup.qualities.get(ix)
+                            {
+                                sheet.quality_index = Some(ix);
+                                let stem = if sheet.filename.trim().is_empty() {
+                                    "download".to_string()
+                                } else {
+                                    file_stem(&sheet.filename)
+                                };
+                                sheet.filename = format!("{stem}.{}", q.ext);
+                                let input = sheet.filename_input.clone();
+                                input.update(cx, |state, cx| {
+                                    state.set_value(sheet.filename.clone(), window, cx)
+                                });
+                            }
+                        }
+                        cx.notify();
+                    })),
             );
             // A capped, scrollable list so a long quality menu never pushes
             // the sheet's buttons out of the window.
@@ -3253,22 +3167,13 @@ impl Shell {
                             .items_center()
                             .child(div().text_size(px(16.)).font_semibold().child("新建下载"))
                             .child(
-                                div()
-                                    .px_2()
-                                    .h(px(24.))
-                                    .flex()
-                                    .items_center()
-                                    .rounded(layout::RADIUS_SM)
-                                    .border_1()
-                                    .border_color(t.border)
-                                    .text_xs()
-                                    .text_color(t.text_secondary)
-                                    .hover(|s| s.bg(t.surface_sunken))
-                                    .id("reload-clipboard")
+                                Button::new("reload-clipboard")
+                                    .label("重新读取剪贴板")
+                                    .ghost()
+                                    .small()
                                     .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                                         this.open_add(window, cx);
-                                    }))
-                                    .child("重新读取剪贴板"),
+                                    })),
                             ),
                     )
                     .child(
@@ -3311,18 +3216,10 @@ impl Shell {
                                     .child(sheet.dir.display().to_string()),
                             )
                             .child(
-                                div()
-                                    .px_3()
-                                    .h(px(28.))
-                                    .flex()
-                                    .items_center()
-                                    .rounded(layout::RADIUS_SM)
-                                    .border_1()
-                                    .border_color(t.border)
-                                    .text_xs()
-                                    .text_color(t.text_secondary)
-                                    .hover(|s| s.bg(t.surface_sunken))
-                                    .id("add-browse-dir")
+                                Button::new("add-browse-dir")
+                                    .label("浏览…")
+                                    .ghost()
+                                    .small()
                                     .on_click(cx.listener(|_this: &mut Self, _: &ClickEvent, window, cx| {
                                         let receiver = cx.prompt_for_paths(gpui_kit::PathPromptOptions {
                                             files: false,
@@ -3343,8 +3240,7 @@ impl Shell {
                                                 }).ok();
                                             }
                                         }).detach();
-                                    }))
-                                    .child("浏览…"),
+                                    })),
                             ),
                     )
                     .when_some(sheet.error.clone(), |this, error| {
@@ -3355,44 +3251,21 @@ impl Shell {
                             .justify_end()
                             .gap_2()
                             .child(
-                                div()
-                                    .px_3()
-                                    .h(px(30.))
-                                    .flex()
-                                    .items_center()
-                                    .rounded(layout::RADIUS_MD)
-                                    .border_1()
-                                    .border_color(t.border)
-                                    .text_color(t.text_secondary)
-                                    .hover(|s| s.bg(t.surface_sunken))
-                                    .id("add-cancel")
+                                Button::new("add-cancel")
+                                    .label("取消")
+                                    .ghost()
                                     .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
                                         this.close_add(cx);
-                                    }))
-                                    .child("取消"),
+                                    })),
                             )
                             .child(
-                                div()
-                                    .px_4()
-                                    .h(px(30.))
-                                    .flex()
-                                    .items_center()
-                                    .rounded(layout::RADIUS_MD)
-                                    .when(has_link, |this| {
-                                        this.bg(t.accent).text_color(t.accent_fg)
-                                    })
-                                    .when(!has_link, |this| {
-                                        this.bg(t.neutral_soft).text_color(t.text_tertiary)
-                                    })
-                                    .id("add-start")
-                                    .when(has_link, |this| {
-                                        this.on_click(cx.listener(
-                                            |this, _: &ClickEvent, _window, cx| {
-                                                this.confirm_add(cx);
-                                            },
-                                        ))
-                                    })
-                                    .child("开始下载"),
+                                Button::new("add-start")
+                                    .label("开始下载")
+                                    .primary()
+                                    .disabled(!has_link)
+                                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                                        this.confirm_add(cx);
+                                    })),
                             ),
                     ),
             )
@@ -3532,32 +3405,18 @@ impl Shell {
                             .justify_end()
                             .gap_2()
                             .child(
-                                div()
-                                    .px_3()
-                                    .h(px(30.))
-                                    .flex()
-                                    .items_center()
-                                    .rounded(layout::RADIUS_MD)
-                                    .border_1()
-                                    .border_color(t.border)
-                                    .text_color(t.text_secondary)
-                                    .id("checksum-cancel")
+                                Button::new("checksum-cancel")
+                                    .label("取消")
+                                    .ghost()
                                     .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
                                         this.checksum_dialog = None;
                                         cx.notify();
-                                    }))
-                                    .child("取消"),
+                                    })),
                             )
                             .child(
-                                div()
-                                    .px_4()
-                                    .h(px(30.))
-                                    .flex()
-                                    .items_center()
-                                    .rounded(layout::RADIUS_MD)
-                                    .bg(t.accent)
-                                    .text_color(t.accent_fg)
-                                    .id("checksum-verify")
+                                Button::new("checksum-verify")
+                                    .label("验证")
+                                    .primary()
                                     .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                                         let Some(dlg) = &this.checksum_dialog else { return };
                                         let text = dlg.input.read(cx).value().to_string();
@@ -3592,8 +3451,7 @@ impl Shell {
                                             dlg.result = message;
                                         }
                                         cx.notify();
-                                    }))
-                                    .child("验证"),
+                                    })),
                             ),
                     ),
             )
@@ -4386,20 +4244,13 @@ impl Shell {
                                 .child(div().w(px(48.)).child(Input::new(&self.site_connections).small()))
                                 .child(div().flex_1().min_w_0().child(Input::new(&self.site_agent).small()))
                                 .child(
-                                    div()
-                                        .px_3()
-                                        .h(px(26.))
-                                        .flex()
-                                        .items_center()
-                                        .rounded(layout::RADIUS_MD)
-                                        .bg(t.accent)
-                                        .text_color(t.accent_fg)
-                                        .text_xs()
-                                        .id("site-rule-add")
+                                    Button::new("site-rule-add")
+                                        .label("添加")
+                                        .primary()
+                                        .small()
                                         .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
                                             this.add_site_rule(cx);
-                                        }))
-                                        .child("添加"),
+                                        })),
                                 ),
                         )
                         .child(
@@ -4608,7 +4459,7 @@ impl Shell {
     /// Which schemes the manual proxy applies to.
     fn proxy_toggle(
         &self,
-        t: &Tokens,
+        _t: &Tokens,
         which: ProxyToggle,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -4616,22 +4467,10 @@ impl Shell {
             ProxyToggle::Http => ("HTTP", self.settings.proxy.http),
             ProxyToggle::Https => ("HTTPS", self.settings.proxy.https),
         };
-        div()
-            .px_3()
-            .h(px(26.))
-            .flex()
-            .items_center()
-            .rounded(layout::RADIUS_MD)
-            .border_1()
-            .when(on, |this| {
-                this.border_color(t.accent)
-                    .bg(t.accent_soft)
-                    .text_color(t.accent)
-            })
-            .when(!on, |this| {
-                this.border_color(t.border).text_color(t.text_secondary)
-            })
-            .id(ElementId::Name(format!("proxy-toggle-{label}").into()))
+        Button::new(ElementId::Name(format!("proxy-toggle-{label}").into()))
+            .label(label)
+            .when(on, |b| b.primary())
+            .when(!on, |b| b.ghost())
             .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                 match which {
                     ProxyToggle::Http => this.settings.proxy.http = !this.settings.proxy.http,
@@ -4640,7 +4479,6 @@ impl Shell {
                 this.persist_settings();
                 cx.notify();
             }))
-            .child(label)
             .into_any_element()
     }
 
@@ -4685,7 +4523,7 @@ impl Shell {
 
     fn on_off_choice(
         &self,
-        t: &Tokens,
+        _t: &Tokens,
         id: &'static str,
         on: bool,
         active_value: bool,
@@ -4693,28 +4531,15 @@ impl Shell {
         set: impl Fn(&mut Self, bool) + 'static,
     ) -> AnyElement {
         let active = active_value == on;
-        div()
-            .px_3()
-            .h(px(26.))
-            .flex()
-            .items_center()
-            .rounded(layout::RADIUS_MD)
-            .border_1()
-            .when(active, |this| {
-                this.border_color(t.accent)
-                    .bg(t.accent_soft)
-                    .text_color(t.accent)
-            })
-            .when(!active, |this| {
-                this.border_color(t.border).text_color(t.text_secondary)
-            })
-            .id(ElementId::Name(format!("{id}-{on}").into()))
+        Button::new(ElementId::Name(format!("{id}-{on}").into()))
+            .label(if on { "开" } else { "关" })
+            .when(active, |b| b.primary())
+            .when(!active, |b| b.ghost())
             .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                 set(this, on);
                 this.persist_settings();
                 cx.notify();
             }))
-            .child(if on { "开" } else { "关" })
             .into_any_element()
     }
 
@@ -4838,23 +4663,17 @@ impl Shell {
 
     /// One button that registers or removes the browser link, depending on
     /// the current state.
-    fn host_button(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+    fn host_button(&self, _t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let registered = self.host_registered;
         let label = if registered { "移除" } else { "注册" };
-        div()
+        Button::new("host-toggle")
+            .label(label)
+            .primary()
+            .small()
             .w(px(60.))
-            .justify_center()
-            .h(px(26.))
-            .flex()
-            .items_center()
-            .rounded(layout::RADIUS_MD)
-            .bg(t.accent)
-            .text_color(t.accent_fg)
-            .id("host-toggle")
             .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                 this.toggle_browser_host(!registered, cx);
             }))
-            .child(label)
             .into_any_element()
     }
 
@@ -5101,8 +4920,8 @@ fn nav_group(t: &Tokens, label: &'static str) -> impl IntoElement {
         .child(label)
 }
 
-fn divider(t: &Tokens) -> impl IntoElement {
-    div().h(px(1.)).my_2().mx_1().bg(t.border)
+fn divider(_t: &Tokens) -> impl IntoElement {
+    gpui_kit::component::separator::Separator::horizontal()
 }
 
 fn field(t: &Tokens, name: &'static str, value: String) -> impl IntoElement {

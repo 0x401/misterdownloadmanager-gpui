@@ -68,6 +68,21 @@ fn main() {
 
     gpui_kit::application().run(|cx| {
         gpui_kit::init(cx);
+        // The kit's Button/other components paint from its own theme. Align
+        // its accents with our interface tokens so a primary button is the
+        // same blue as the rest of the window.
+        gpui_kit::component::theme::Theme::update(cx, |theme| {
+            let blue = gpui_kit::rgb(0x185fa5).into();
+            theme.colors.primary = blue;
+            theme.colors.primary_hover = gpui_kit::rgb(0x1470c0).into();
+            theme.colors.primary_active = gpui_kit::rgb(0x0f5494).into();
+            theme.colors.accent = blue;
+            // Buttons paint from their own button_* colors, not from primary.
+            theme.colors.button_primary = blue;
+            theme.colors.button_primary_hover = gpui_kit::rgb(0x1470c0).into();
+            theme.colors.button_primary_active = gpui_kit::rgb(0x0f5494).into();
+            theme.colors.button_primary_foreground = gpui_kit::rgb(0xffffff).into();
+        });
         // Notifications and the Dock need an identity; macOS also wants it for
         // the app's name in the menu bar.
         cx.set_app_identity(

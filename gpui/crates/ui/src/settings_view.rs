@@ -6,7 +6,7 @@
 //! read and write the same Shell fields as the ones left behind.
 
 use crate::shell::{
-    Density, ProxyToggle, Route, Section, Shell, SiteRuleInputs,
+    Density, ProxyToggle, Section, Shell, SiteRuleInputs,
     field, home_dir, pill, query_host_status,
 };
 use crate::theme::{Tokens, layout};
@@ -21,83 +21,44 @@ use mdm_core::settings::{ProxyMode, StartupView};
 use mdm_core::Category;
 
 impl Shell {
-    pub(crate) fn settings(&self, t: &Tokens, section: Section, cx: &mut Context<Self>) -> impl IntoElement {
-        h_flex()
-            .flex_1()
-            .min_w_0()
-            .items_stretch()
-            .child(
-                v_flex()
-                    .w(layout::SECTIONS_W)
-                    .h_full()
-                    .flex_shrink_0()
-                    .border_r_1()
-                    .border_color(t.border)
-                    .bg(t.surface)
-                    .p_2()
-                    .gap_0p5()
-                    .child(
-                        div()
-                            .mb_2()
-                            .child(Input::new(&self.section_search).w_full().small()),
+    /// The settings window: gpui-kit's Settings component supplies the
+    /// section sidebar, search and group framing. Each Section is one page;
+    /// its existing view is rendered through the Shell entity so every button
+    /// and field keeps its listener.
+    pub(crate) fn settings(
+        &self,
+        section: Section,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        use gpui_kit::component::setting::{
+            SettingGroup, SettingItem, SettingPage, Settings, SelectIndex,
+        };
+        let shell = cx.entity();
+        let selected = Section::ALL.iter().position(|s| *s == section).unwrap_or(0);
+        let pages = Section::ALL.into_iter().map(|which| {
+            let entity = shell.clone();
+            SettingPage::new(which.label())
+                .group(SettingGroup::new().item(
+                    SettingItem::render(move |_options, _window, app| {
+                        app.update_entity(&entity, |shell, cx| {
+                            let t = shell.tokens();
+                            shell.page(&t, which, cx).into_any_element()
+                        })
+                    },
                     )
-                    .children({
-                        let needle = self.section_query.trim().to_lowercase();
-                        let found = Section::ALL
-                            .into_iter()
-                            .filter(|s| {
-                                needle.is_empty() || s.label().to_lowercase().contains(&needle)
-                            })
-                            .collect::<Vec<_>>();
-                        if found.is_empty() {
-                            vec![div()
-                                .px_2()
-                                .py_2()
-                                .text_xs()
-                                .text_color(t.text_tertiary)
-                                .child("没有匹配的设置项")
-                                .into_any_element()]
-                        } else {
-                            found
-                                .into_iter()
-                                .map(|s| {
-                                    h_flex()
-                                        .h(px(30.))
-                                        .px_2()
-                                        .rounded(layout::RADIUS_MD)
-                                        .items_center()
-                                        .when(s == section, |this| {
-                                            this.bg(t.accent_soft).text_color(t.accent)
-                                        })
-                                        .when(s != section, |this| {
-                                            this.text_color(t.text_secondary)
-                                        })
-                                        .hover(|st| st.bg(t.surface_sunken))
-                                        .id(s.label())
-                                        .on_click(cx.listener(
-                                            move |this, _: &ClickEvent, _window, cx| {
-                                                this.go(Route::Settings(s), cx);
-                                            },
-                                        ))
-                                        .child(s.label())
-                                        .into_any_element()
-                                })
-                                .collect::<Vec<_>>()
-                        }
-                    }),
-            )
-            .child(
-                v_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .h_full()
-                    .bg(t.canvas)
-                    .p_6()
-                    .gap_4()
-                    .child(div().text_size(px(20.)).font_semibold().child(section.label()))
-                    .child(self.page(t, section, cx)),
-            )
+                    .keywords([which.label()]),
+                ))
+        });
+        let settings = Settings::new("mdm-settings")
+            .pages(pages)
+            .default_selected_index(SelectIndex {
+                page_ix: selected,
+                group_ix: None,
+            });
+        gpui_kit::RenderOnce::render(settings, window, cx)
     }
+
 
     fn page(&self, t: &Tokens, section: Section, cx: &mut Context<Self>) -> AnyElement {
         match section {

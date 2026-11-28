@@ -922,7 +922,7 @@ impl Shell {
         cx.notify();
     }
 
-    fn tokens(&self) -> Tokens {
+    pub(crate) fn tokens(&self) -> Tokens {
         theme::of(self.dark)
     }
 
@@ -1495,7 +1495,7 @@ impl Render for Shell {
                     .min_h_0()
                     .items_stretch()
                     .child(self.sidebar(&t, cx))
-                    .child(self.content(&t, cx)),
+                    .child(self.content(&t, window, cx)),
             )
             .when_some(menu, |this, menu| this.child(menu))
             .when_some(checksum_dialog, |this, dialog| this.child(dialog))
@@ -2006,9 +2006,9 @@ impl Shell {
             .child(div().text_xs().text_color(t.text_tertiary).child(trailing))
     }
 
-    fn content(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+    fn content(&self, t: &Tokens, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         match self.route {
-            Route::Settings(section) => self.settings(t, section, cx).into_any_element(),
+            Route::Settings(section) => self.settings(section, window, cx).into_any_element(),
             Route::Downloads(view) => self.downloads(t, view, cx).into_any_element(),
             Route::Queues => self.queue_page(t, cx).into_any_element(),
             Route::Scheduler => self.schedule_page(t, cx).into_any_element(),

@@ -110,6 +110,10 @@ pub struct VideoLookup {
     pub src: Option<String>,
     /// The page's `Cookie` header, for look-ups that need a login.
     pub cookies: Option<String>,
+    /// The browser's full cookie jar, so yt-dlp can send site cookies to
+    /// other hosts (a video stream on a different subdomain, for example).
+    #[serde(default, alias = "cookieJar")]
+    pub cookie_jar: Vec<mdm_ipc::BrowserCookie>,
 }
 
 impl VideoLookup {

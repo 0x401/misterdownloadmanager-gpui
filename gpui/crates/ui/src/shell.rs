@@ -2219,7 +2219,12 @@ impl Shell {
         let answer = slot.answer();
         self.browser_lookup = Some(slot);
         if let Some(hub) = &self.video {
-            hub.lookup_for_browser(req.target().to_owned(), token, req.cookies.clone());
+            hub.lookup_for_browser(
+                req.target().to_owned(),
+                token,
+                req.cookies.clone(),
+                req.cookie_jar.clone(),
+            );
         }
         answer
     }

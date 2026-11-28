@@ -131,16 +131,28 @@ impl VideoHub {
     /// Ask the engine what a page offers. Returns immediately; the answer
     /// arrives as [`Event::Lookup`].
     pub fn lookup(&self, url: String) {
-        self.spawn_lookup(url, None, None);
+        self.spawn_lookup(url, None, None, Vec::new());
     }
 
     /// Look a page up for the browser's quality menu. The answer comes back
     /// as [`Event::LookupTagged`] with the same token.
-    pub fn lookup_for_browser(&self, url: String, token: String, cookies: Option<String>) {
-        self.spawn_lookup(url, Some(token), cookies);
+    pub fn lookup_for_browser(
+        &self,
+        url: String,
+        token: String,
+        cookies: Option<String>,
+        jar: Vec<mdm_ipc::BrowserCookie>,
+    ) {
+        self.spawn_lookup(url, Some(token), cookies, jar);
     }
 
-    fn spawn_lookup(&self, url: String, token: Option<String>, cookies: Option<String>) {
+    fn spawn_lookup(
+        &self,
+        url: String,
+        token: Option<String>,
+        cookies: Option<String>,
+        jar: Vec<mdm_ipc::BrowserCookie>,
+    ) {
         let tx = self.tx.clone();
         let tools = crate::store::data_dir().join("tools");
         // The stock app looks pages up with `yt-dlp -J`. The engine's HTTP
@@ -153,6 +165,7 @@ impl VideoHub {
         self.runtime.spawn(async move {
             let mut from = mdm_tools::proc::FromBrowser::default();
             from.cookies = cookies;
+            from.jar = jar;
             let exe = installed.exe.clone();
             let answer = tokio::task::spawn_blocking(move || {
                 match mdm_tools::resolve::look_up(&exe, &url, &from) {

@@ -23,6 +23,9 @@ struct Message {
     filename: Option<String>,
     /// The browser's `Cookie` header for this download.
     cookies: Option<String>,
+    /// The browser's full cookie jar, for yt-dlp on other subdomains.
+    #[serde(alias = "cookieJar")]
+    cookie_jar: Option<serde_json::Value>,
     /// The address after redirects, when it differs from `url`.
     #[serde(alias = "finalUrl")]
     final_url: Option<String>,
@@ -140,9 +143,12 @@ impl Message {
             // The extension sends cookies at the top level; the app's
             // VideoLookup expects them alongside the page and stream.
             let mut lookup = v.clone();
-            if let Some(cookies) = &self.cookies {
-                if let Some(obj) = lookup.as_object_mut() {
+            if let Some(obj) = lookup.as_object_mut() {
+                if let Some(cookies) = &self.cookies {
                     obj.insert("cookies".into(), serde_json::json!(cookies));
+                }
+                if let Some(jar) = &self.cookie_jar {
+                    obj.insert("cookieJar".into(), jar.clone());
                 }
             }
             body.insert("video_lookup".into(), lookup);

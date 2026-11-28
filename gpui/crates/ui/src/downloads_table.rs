@@ -195,7 +195,11 @@ impl TableDelegate for DownloadsTable {
             .width(px(width))
             .min_width(px(width))
             .max_width(px(width))
-            .resizable(false);
+            .resizable(false)
+            // No padding of the component's own: this table draws its cell
+            // padding itself, so the column rule can sit exactly on the
+            // column's edge.
+            .p_0();
         match column_sort(col_ix) {
             Some(_) => column.sortable(),
             None => column,
@@ -244,6 +248,13 @@ impl TableDelegate for DownloadsTable {
         let t = self.tokens();
         let name = column_name(self.logical(col_ix));
         div()
+            .h_full()
+            .flex()
+            .items_center()
+            .px(px(10.))
+            // The rule on the column's left edge, like the body's: the sort
+            // icon lives at the right, so it stays clear of the line.
+            .when(col_ix > 0, |this| this.border_l_1().border_color(t.border))
             .text_xs()
             .text_color(t.text_tertiary)
             .child(name)
@@ -306,7 +317,6 @@ impl TableDelegate for DownloadsTable {
         // The column's edge, drawn by the cell: the table rules the rows and
         // the header, and with columns at a fixed width the vertical rules are
         // what make it read as a table.
-        let last = col_ix + 1 == COLS;
         div()
             .h_full()
             .w_full()
@@ -314,7 +324,7 @@ impl TableDelegate for DownloadsTable {
             .items_center()
             .px(px(10.))
             .py(px((pad_y - 4.0).max(0.0)))
-            .when(!last, |this| this.border_r_1().border_color(t.border))
+            .when(col_ix > 0, |this| this.border_l_1().border_color(t.border))
             .overflow_hidden()
             .child(cell)
             .into_any_element()

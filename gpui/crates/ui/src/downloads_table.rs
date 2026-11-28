@@ -15,9 +15,10 @@ use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::component::table::{Column, ColumnSort, DataTable, TableDelegate, TableState};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Sizable as _, h_flex};
+use gpui_kit::assets::IconName;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use mdm_core::i18n::{self, t as tr};
+use mdm_core::i18n::{self, t as tr, tc};
 use mdm_core::{Category, Status, Task, ago, bytes, eta, rate};
 
 use crate::shell::{self, Density, MenuAction, Shell, SortKey};
@@ -39,6 +40,8 @@ const COL_ADDED: usize = 7;
 /// the shell (it is being rendered at that moment).
 #[derive(Clone)]
 pub(crate) struct Row {
+    /// The task's own id: the row's identity, across sorting and filtering.
+    pub(crate) id: u64,
     /// Where the task is in `Shell::tasks`.
     pub(crate) index: usize,
     pub(crate) name: String,
@@ -62,6 +65,7 @@ impl Row {
             .map(|size| size.saturating_sub(task.done))
             .and_then(|left| eta(left, task.rate));
         Self {
+            id: task.id,
             index,
             name: task.name.clone(),
             status: task.status,
@@ -274,30 +278,16 @@ impl TableDelegate for DownloadsTable {
         let t = self.tokens();
         let shell = self.shell.clone();
         let index = row.index;
-        let mut tr = div()
-            .id(("row", row_ix))
+        let tr = div()
+            .id(("row", row.id))
             .group("row")
             .relative()
             // The table sets the row's hover style itself; setting it here too
             // panics ("hover style already set").
             .when(row.selected, |this| this.bg(t.accent_soft))
             .on_click(cx.listener(move |_, event: &ClickEvent, window, cx| {
-                handle_click(shell.clone(), index, row_ix, event, window, cx);
+                handle_click(shell.clone(), index, event, window, cx);
             }));
-        // The accent mark is painted over the row, not laid out in it: a border
-        // here would take 2px of width and shift this row's columns off the
-        // ones above and below.
-        if row.selected {
-            tr = tr.child(
-                div()
-                    .absolute()
-                    .left_0()
-                    .top_0()
-                    .w(px(2.))
-                    .h_full()
-                    .bg(t.accent),
-            );
-        }
         tr
     }
 
@@ -325,7 +315,7 @@ impl TableDelegate for DownloadsTable {
             COL_LEFT => text_cell(&t, row.left.clone().unwrap_or_else(|| "—".to_owned())),
             COL_CATEGORY => text_cell(&t, row.category.label().to_owned()),
             COL_ADDED => text_cell(&t, ago(row.added)),
-            _ => actions_cell(&t, &row, self.shell.clone(), cx),
+            _ => actions_cell(&row, self.shell.clone(), cx),
         };
         let (pad_y, _) = density.padding();
         // The column's edge, drawn by the cell: the table rules the rows and
@@ -339,6 +329,7 @@ impl TableDelegate for DownloadsTable {
             .px(px(10.))
             .py(px((pad_y - 4.0).max(0.0)))
             .when(col_ix > 0, |this| this.border_l_1().border_color(t.border))
+            .when(row.selected, |this| this.text_color(t.text_primary))
             .overflow_hidden()
             .child(cell)
             .into_any_element()
@@ -474,12 +465,10 @@ fn menu_item(
 fn handle_click(
     shell: Entity<Shell>,
     index: usize,
-    row_ix: usize,
     event: &ClickEvent,
     window: &mut Window,
     cx: &mut App,
 ) {
-    let _ = row_ix;
     let modifiers = event.modifiers();
     let double = event.click_count() == 2;
     let _ = shell.update(cx, |shell, cx| {
@@ -605,21 +594,33 @@ fn text_cell(t: &Tokens, text: String) -> AnyElement {
 }
 
 fn actions_cell(
-    t: &Tokens,
     row: &Row,
     shell: Entity<Shell>,
     cx: &mut Context<TableState<DownloadsTable>>,
 ) -> AnyElement {
     let ix = row.index;
-    let glyph = if row.status.is_active() { "⏸" } else { "▶" };
+    let id = row.id;
+    let running = row.status.is_active();
+    let (icon, label) = if running {
+        (IconName::Pause, tr("Pause"))
+    } else {
+        (IconName::Play, tr("Resume"))
+    };
     let stop = shell.clone();
     let remove = shell.clone();
+    // Both commands stay reachable without the pointer (Space and Delete, and
+    // the row menu), so the row may keep them quiet at rest; they are never
+    // hidden, which would leave an unlabelled glyph as the only cue.
     h_flex()
         .gap_1()
-        .opacity(0.)
-        .group_hover("row", |s| s.opacity(1.))
+        .items_center()
         .child(
-            action_button(t, format!("pause-{ix}"), glyph)
+            Button::new(("row-toggle", id))
+                .icon(icon)
+                .ghost()
+                .xsmall()
+                .tooltip(label)
+                .accessibility_label(label)
                 .on_click(cx.listener(move |_, _: &ClickEvent, _window, cx| {
                     cx.stop_propagation();
                     let view = stop.clone();
@@ -627,30 +628,19 @@ fn actions_cell(
                 })),
         )
         .child(
-            action_button(t, format!("remove-{ix}"), "✕").on_click(cx.listener(
-                move |_, _: &ClickEvent, _window, cx| {
+            Button::new(("row-remove", id))
+                .icon(IconName::X)
+                .ghost()
+                .xsmall()
+                .tooltip(tc("extension", "Remove from list"))
+                .accessibility_label(tc("extension", "Remove from list"))
+                .on_click(cx.listener(move |_, _: &ClickEvent, _window, cx| {
                     cx.stop_propagation();
                     let view = remove.clone();
                     let _ = view.update(cx, |shell, cx| shell.remove_at(ix, cx));
-                },
-            )),
+                })),
         )
         .into_any_element()
-}
-
-fn action_button(t: &Tokens, id: String, glyph: &'static str) -> Stateful<Div> {
-    div()
-        .id(ElementId::Name(id.into()))
-        .w(px(22.))
-        .h(px(22.))
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(layout::RADIUS_SM)
-        .text_size(px(11.))
-        .text_color(t.text_secondary)
-        .hover(|s| s.bg(t.surface_sunken).text_color(t.accent))
-        .child(glyph)
 }
 
 /// The table's element, for the shell's content area. It is given the whole

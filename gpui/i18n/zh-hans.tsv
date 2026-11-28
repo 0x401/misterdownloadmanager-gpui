@@ -156,6 +156,8 @@
 	Startup writes a LaunchAgent for you; how private downloads are cleared; what deleting asks first.	开机启动写入用户 LaunchAgent；隐身下载的清空方式；删除前的确认。
 	Stop the downloads at that time; empty runs on.	到点停下手上的下载；留空则一直跑。
 	Straight to the network, no proxy.	直接连接，不经过代理。
+	Switch to dark mode	切换到深色模式
+	Switch to light mode	切换到浅色模式
 	System	系统设置
 	The address works; new downloads go through this proxy.	地址可用，新下载会走这个代理。
 	The archive	原压缩包

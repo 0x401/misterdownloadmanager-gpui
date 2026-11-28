@@ -20,7 +20,8 @@ use gpui_kit::component::Disableable as _;
 use gpui_kit::component::command::{Command, CommandItem, CommandState};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::{Sizable as _, TitleBar, h_flex, v_flex};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::{Icon, Sizable as _, TitleBar, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 // The look-up is `tr`, not `t`: in this crate `t` is the theme's tokens.
@@ -66,6 +67,23 @@ impl View {
         match self {
             View::All => tr("Paste a link, or press “＋ New” at the top right"),
             _ => tr("This category or queue holds no downloads yet."),
+        }
+    }
+
+    /// The row's stable element id: a translated label is not an identity, it
+    /// changes with the language.
+    fn key(self) -> &'static str {
+        match self {
+            View::All => "nav-view-all",
+            View::Unfinished => "nav-view-unfinished",
+            View::Done => "nav-view-done",
+            View::Failed => "nav-view-failed",
+            View::Category(Category::Video) => "nav-category-video",
+            View::Category(Category::Music) => "nav-category-music",
+            View::Category(Category::Documents) => "nav-category-documents",
+            View::Category(Category::Programs) => "nav-category-programs",
+            View::Category(Category::Compressed) => "nav-category-compressed",
+            View::Category(Category::Other) => "nav-category-other",
         }
     }
 }
@@ -680,7 +698,7 @@ impl Shell {
         let command = cx.new(|cx| CommandState::new(window, cx));
         let mut shell = Self {
             route: start_route(),
-            dark: std::env::var_os("MDM_DARK").is_some(),
+            dark: theme::dark_from_env(),
             density: Density::default(),
             focus: cx.focus_handle(),
             runner: Runner::new().expect("could not start the download runtime"),
@@ -1426,10 +1444,6 @@ impl Shell {
         let shift = event.keystroke.modifiers.shift;
         let command = event.keystroke.modifiers.platform || event.keystroke.modifiers.control;
 
-        if key == "escape" && false {
-            cx.notify();
-            return;
-        }
         if key == "escape" && self.checksum_dialog.is_some() {
             self.checksum_dialog = None;
             cx.notify();
@@ -1501,7 +1515,6 @@ impl Render for Shell {
             }));
         }
         let t = self.tokens();
-        crate::theme::dress_table(cx, &t);
         let sheet = self.add.as_ref().map(|s| self.add_sheet(&t, s, cx));
         let checksum_dialog = self
             .checksum_dialog
@@ -1899,28 +1912,42 @@ impl Shell {
                     )
                     .child(div().flex_1())
                     .child(
-                        div()
+                        h_flex()
                             .flex_shrink_0()
+                            .gap_1()
+                            .items_center()
                             .text_color(t.accent)
-                            .child(format!("↓ {}", rate(self.total_rate()))),
+                            .child(Icon::new(IconName::ArrowDown))
+                            .child(rate(self.total_rate())),
                     )
                     .child(
                         Button::new("new-download")
-                            .label(format!("＋ {}", tr("New")))
+                            .icon(IconName::Plus)
+                            .label(tr("New"))
                             .primary()
                             .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                                 this.open_add(window, cx);
                             })),
                     )
-                    .child(
+                    .child({
+                        // The label names the change, not the current mode: a
+                        // button says what pressing it does.
+                        let label = if self.dark {
+                            tr("Switch to light mode")
+                        } else {
+                            tr("Switch to dark mode")
+                        };
                         Button::new("theme-toggle")
-                            .label(if self.dark { "☀" } else { "☾" })
+                            .icon(if self.dark { IconName::Sun } else { IconName::Moon })
                             .ghost()
+                            .tooltip(label)
+                            .accessibility_label(label)
                             .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
                                 this.dark = !this.dark;
+                                theme::apply(cx, this.dark);
                                 cx.notify();
-                            })),
-                    ),
+                            }))
+                    }),
             )
     }
 }
@@ -1962,6 +1989,7 @@ impl Shell {
             .child(nav_group(t, tc("column", "Queue")))
             .child(self.nav_row(
                 t,
+                "queues",
                 tr("Queues"),
                 self.tasks
                     .iter()
@@ -1974,6 +2002,7 @@ impl Shell {
             ))
             .child(self.nav_row(
                 t,
+                "scheduler",
                 tr("Scheduler"),
                 match self.settings.schedule.start_at {
                     Some((h, m, _)) => format!("{h:02}:{m:02}"),
@@ -1986,6 +2015,7 @@ impl Shell {
             .child(divider(t))
             .child(self.nav_row(
                 t,
+                "settings",
                 tc("extension", "Settings"),
                 "⌘,".into(),
                 matches!(self.route, Route::Settings(_)),
@@ -2009,7 +2039,7 @@ impl Shell {
             .when(active, |this| this.bg(t.accent_soft).text_color(t.accent))
             .when(!active, |this| this.text_color(t.text_secondary))
             .hover(|s| s.bg(t.accent_soft))
-            .id(view.label())
+            .id(view.key())
             .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                 this.go(Route::Downloads(view), cx);
             }))
@@ -2021,6 +2051,7 @@ impl Shell {
     fn nav_row(
         &self,
         t: &Tokens,
+        key: &'static str,
         label: &'static str,
         trailing: String,
         active: bool,
@@ -2036,7 +2067,7 @@ impl Shell {
             .when(active, |this| this.bg(t.accent_soft).text_color(t.accent))
             .when(!active, |this| this.text_color(t.text_secondary))
             .hover(|s| s.bg(t.accent_soft))
-            .id(label)
+            .id(key)
             .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                 this.go(route, cx);
             }))
@@ -3629,7 +3660,7 @@ impl Shell {
             .flex()
             .items_center()
             .justify_center()
-            .bg(rgba(0x00000059))
+            .bg(t.scrim)
             .occlude()
             .child(
                 v_flex()
@@ -3781,7 +3812,7 @@ impl Shell {
                 div()
                     .absolute()
                     .inset_0()
-                    .bg(rgba(0x00000059))
+                    .bg(t.scrim)
                     .id("checksum-scrim")
                     .occlude()
                     .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
@@ -3894,7 +3925,7 @@ impl Shell {
                 div()
                     .absolute()
                     .inset_0()
-                    .bg(rgba(0x00000059))
+                    .bg(t.scrim)
                     .id("confirm-scrim")
                     .occlude()
                     .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
@@ -3958,7 +3989,7 @@ impl Shell {
             .flex()
             .justify_center()
             .pt(px(72.))
-            .bg(rgba(0x00000040))
+            .bg(t.scrim)
             .child(
                 v_flex()
                     .w(px(460.))

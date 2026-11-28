@@ -25,6 +25,10 @@ pub struct Tokens {
     pub text_tertiary: Rgba,
     /// The platform accent: selection, progress, primary buttons.
     pub accent: Rgba,
+    /// The accent under the pointer: a primary button's hover.
+    pub accent_hover: Rgba,
+    /// The accent while a primary button is held.
+    pub accent_active: Rgba,
     /// The accent at ~12%: a selected row, an active chip.
     pub accent_soft: Rgba,
     /// Text and glyphs drawn on `accent`.
@@ -37,6 +41,8 @@ pub struct Tokens {
     pub neutral_soft: Rgba,
     /// The unfilled part of a progress bar.
     pub track: Rgba,
+    /// The dimming layer between the window and a modal surface.
+    pub scrim: Rgba,
 }
 
 /// Light: white paper, cool grey structure, one blue accent.
@@ -51,6 +57,8 @@ pub fn light() -> Tokens {
         text_secondary: rgb(0x5b6270),
         text_tertiary: rgb(0x8a909c),
         accent: rgb(0x185fa5),
+        accent_hover: rgb(0x1470c0),
+        accent_active: rgb(0x0f5494),
         accent_soft: rgb(0xe6f1fb),
         accent_fg: rgb(0xffffff),
         success: rgb(0x3b6d11),
@@ -59,6 +67,7 @@ pub fn light() -> Tokens {
         danger_soft: rgb(0xfcebeb),
         neutral_soft: rgb(0xf0f2f5),
         track: rgb(0xe8eaee),
+        scrim: rgba(0x00000059),
     }
 }
 
@@ -75,6 +84,8 @@ pub fn dark() -> Tokens {
         text_secondary: rgb(0xa2a9b6),
         text_tertiary: rgb(0x6f7683),
         accent: rgb(0x4c8dff),
+        accent_hover: rgb(0x6aa1ff),
+        accent_active: rgb(0x3b78db),
         accent_soft: rgb(0x1b2a44),
         accent_fg: rgb(0xffffff),
         success: rgb(0x6ec177),
@@ -83,6 +94,9 @@ pub fn dark() -> Tokens {
         danger_soft: rgb(0x2e1c1c),
         neutral_soft: rgb(0x252931),
         track: rgb(0x2a2e36),
+        // Near-black reads as a dimming layer on a dark ground less than on a
+        // light one, so the same occlusion needs less of it.
+        scrim: rgba(0x00000080),
     }
 }
 
@@ -105,14 +119,111 @@ pub mod layout {
     pub const RADIUS_XL: Pixels = px(12.);
 }
 
-/// Points gpui-kit's table colours at this design's tokens, so its row
-/// separators, header band and header text read like the rest of the window
-/// instead of the component's own greys.
-pub fn dress_table(cx: &mut App, t: &Tokens) {
-    let theme = gpui_kit::component::Theme::global_mut(cx);
-    theme.colors.table_row_border = t.border.into();
-    theme.colors.table_head = t.surface_sunken.into();
-    theme.colors.table_head_foreground = t.text_tertiary.into();
-    theme.colors.table_even = t.surface.into();
-    theme.colors.border = t.border.into();
+/// Points gpui-kit's own component theme at this design, so a menu, a dialog,
+/// an input or the table paints with the same palette as the rest of the
+/// window instead of the component library's own greys.
+///
+/// `Theme::update` is the write path that keeps `colors`, its renderable
+/// `tokens` and the base projection in step; it also refreshes every window,
+/// which is why this runs when the mode changes rather than on every frame.
+pub fn apply(cx: &mut App, dark: bool) {
+    use gpui_kit::component::{Theme, ThemeMode};
+
+    let t = of(dark);
+    let wanted = if dark { ThemeMode::Dark } else { ThemeMode::Light };
+    if Theme::global(cx).mode != wanted {
+        // Loading a mode replaces the colours, so the palette goes in after it.
+        Theme::update(cx, |theme| theme.mode = wanted);
+    }
+    Theme::update(cx, |theme| {
+        theme.radius = layout::RADIUS_MD;
+        let c = &mut theme.colors;
+        c.background = t.canvas.into();
+        c.foreground = t.text_primary.into();
+        c.border = t.border.into();
+        c.input = t.border.into();
+        c.ring = t.accent.into();
+        c.muted = t.neutral_soft.into();
+        c.muted_foreground = t.text_secondary.into();
+        c.popover = t.surface.into();
+        c.popover_foreground = t.text_primary.into();
+
+        c.primary = t.accent.into();
+        c.primary_hover = t.accent_hover.into();
+        c.primary_active = t.accent_active.into();
+        c.primary_foreground = t.accent_fg.into();
+        c.accent = t.accent.into();
+        c.accent_foreground = t.accent_fg.into();
+
+        c.danger = t.danger.into();
+        c.danger_foreground = t.accent_fg.into();
+        c.success = t.success.into();
+        c.success_foreground = t.accent_fg.into();
+
+        c.button = t.surface.into();
+        c.button_hover = t.surface_sunken.into();
+        c.button_active = t.surface_sunken.into();
+        c.button_foreground = t.text_primary.into();
+        c.button_primary = t.accent.into();
+        c.button_primary_hover = t.accent_hover.into();
+        c.button_primary_active = t.accent_active.into();
+        c.button_primary_foreground = t.accent_fg.into();
+        c.button_secondary = t.surface_sunken.into();
+        c.button_secondary_hover = t.neutral_soft.into();
+        c.button_secondary_active = t.neutral_soft.into();
+        c.button_secondary_foreground = t.text_primary.into();
+        c.button_danger = t.danger.into();
+        c.button_danger_hover = t.danger.into();
+        c.button_danger_active = t.danger.into();
+        c.button_danger_foreground = t.accent_fg.into();
+
+        c.sidebar = t.surface_sunken.into();
+        c.sidebar_foreground = t.text_secondary.into();
+        c.sidebar_border = t.border.into();
+        c.sidebar_accent = t.accent_soft.into();
+        c.sidebar_accent_foreground = t.accent.into();
+        c.title_bar = t.canvas.into();
+        c.title_bar_border = t.border.into();
+        c.status_bar = t.surface_sunken.into();
+        c.status_bar_border = t.border.into();
+
+        c.table = t.surface.into();
+        c.table_even = t.surface.into();
+        c.table_head = t.surface_sunken.into();
+        c.table_head_foreground = t.text_tertiary.into();
+        c.table_row_border = t.border.into();
+        c.table_hover = t.neutral_soft.into();
+        c.table_active = t.accent_soft.into();
+        c.table_active_border = t.accent.into();
+        c.list = t.surface.into();
+        c.list_even = t.surface.into();
+        c.list_head = t.surface_sunken.into();
+        c.list_hover = t.neutral_soft.into();
+        c.list_active = t.accent_soft.into();
+        c.list_active_border = t.accent.into();
+        c.list_highlight_foreground = t.text_primary.into();
+
+        c.tab = t.canvas.into();
+        c.tab_bar = t.surface_sunken.into();
+        c.tab_active = t.surface.into();
+        c.tab_active_foreground = t.text_primary.into();
+        c.tab_foreground = t.text_secondary.into();
+        c.tab_bar_segmented = t.surface_sunken.into();
+
+        c.selection = t.accent_soft.into();
+        c.progress_bar = t.accent.into();
+        c.skeleton = t.neutral_soft.into();
+        c.group_box = t.surface.into();
+        c.group_box_foreground = t.text_primary.into();
+        c.description_list_label = t.surface_sunken.into();
+        c.description_list_label_foreground = t.text_secondary.into();
+        c.scrollbar_thumb = t.border_strong.into();
+        c.scrollbar_thumb_hover = t.text_tertiary.into();
+    });
+}
+
+/// The mode the program starts in: the one the environment names, else light.
+/// The screenshot harness and quick hands-on checks set `MDM_DARK`.
+pub fn dark_from_env() -> bool {
+    std::env::var_os("MDM_DARK").is_some()
 }

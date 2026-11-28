@@ -70,6 +70,19 @@ impl Category {
         }
     }
 
+    /// The category's stable name: what an `ElementId` or a saved value uses,
+    /// never the label the window shows (that one changes with the language).
+    pub fn key(self) -> &'static str {
+        match self {
+            Category::Video => "video",
+            Category::Music => "music",
+            Category::Documents => "documents",
+            Category::Programs => "programs",
+            Category::Compressed => "compressed",
+            Category::Other => "other",
+        }
+    }
+
     /// The category a file name belongs to, by its extension.
     pub fn of(name: &str) -> Category {
         let ext = name

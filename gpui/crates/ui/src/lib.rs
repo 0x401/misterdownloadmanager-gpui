@@ -49,6 +49,10 @@ const WINDOW_MIN_H: f32 = 520.0;
 
 /// Opens the main window. Call after [`gpui_kit::init`].
 pub fn open_main_window(cx: &mut App) {
+    // The kit's components paint from its own theme: point it at this design
+    // before the first frame, so a menu or an input never flashes the library's
+    // greys.
+    theme::apply(cx, theme::dark_from_env());
     // Where the window was last time, if it was saved and still sensible.
     let settings = mdm_core::settings::load().unwrap_or_default();
     // The interface's language: the one chosen last time, else the system's.

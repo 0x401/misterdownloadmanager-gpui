@@ -155,6 +155,8 @@
 	Startup writes a LaunchAgent for you; how private downloads are cleared; what deleting asks first.	Startup writes a LaunchAgent for you; how private downloads are cleared; what deleting asks first.
 	Stop the downloads at that time; empty runs on.	Stop the downloads at that time; empty runs on.
 	Straight to the network, no proxy.	Straight to the network, no proxy.
+	Switch to dark mode	Switch to dark mode
+	Switch to light mode	Switch to light mode
 	System	System
 	The address works; new downloads go through this proxy.	The address works; new downloads go through this proxy.
 	The archive	The archive

@@ -21,6 +21,8 @@ struct Message {
     url: String,
     referrer: Option<String>,
     filename: Option<String>,
+    /// The browser's `Cookie` header for this download.
+    cookies: Option<String>,
     /// A right-click "Download with MDM" is never filtered by the extension.
     explicit: bool,
     /// Only asking for rules / saying hello: nothing for us to download.
@@ -210,6 +212,7 @@ pub fn serve() -> usize {
             &message.url,
             message.referrer.as_deref(),
             message.filename.as_deref(),
+            message.cookies.as_deref(),
         );
         if ok {
             delivered += 1;

@@ -381,6 +381,24 @@ pub struct Request {
     pub dest: Destination,
 }
 
+impl Request {
+    /// Build a request with extra headers supplied as plain name/value pairs.
+    /// A caller without a direct `reqwest` dependency (the GPUI interface)
+    /// uses this for the `Cookie` / `Referer` a browser handed over.
+    pub fn with_headers(url: Url, dest: Destination, headers: &[(String, String)]) -> Self {
+        let mut map = HeaderMap::new();
+        for (name, value) in headers {
+            if let (Ok(name), Ok(value)) = (
+                header::HeaderName::from_bytes(name.as_bytes()),
+                HeaderValue::from_str(value),
+            ) {
+                map.insert(name, value);
+            }
+        }
+        Self { url, headers: map, dest }
+    }
+}
+
 /// Cloneable (the network and disk errors it wraps are shared), so a snapshot can carry the
 /// failure itself for an interface to word in its own language (`Snapshot::failure`).
 #[derive(Clone, Debug, thiserror::Error)]

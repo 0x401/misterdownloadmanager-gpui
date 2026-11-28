@@ -43,6 +43,8 @@ pub struct Capture {
     pub name: Option<String>,
     pub referer: Option<String>,
     pub checksum: Option<String>,
+    /// The `Cookie` header from the browser, for downloads that need a login.
+    pub cookies: Option<String>,
 }
 
 /// What we write for the helper to find us.
@@ -117,6 +119,8 @@ struct Envelope {
     #[serde(default)]
     checksum: Option<String>,
     #[serde(default)]
+    cookies: Option<String>,
+    #[serde(default)]
     recent: Option<RecentAsk>,
     #[serde(default)]
     recent_act: Option<RecentAct>,
@@ -163,6 +167,7 @@ impl Envelope {
             name: self.name.clone(),
             referer: self.referer.clone(),
             checksum: self.checksum.clone(),
+            cookies: self.cookies.clone(),
         })
     }
 }
@@ -301,8 +306,8 @@ fn main_program() -> Option<std::path::PathBuf> {
 /// stock host does the same: an extension must work without the user having
 /// opened the manager by hand. The app is started detached, outside the
 /// browser's process tree (browsers kill a host's whole tree).
-pub fn deliver_or_start(url: &str, referer: Option<&str>, name: Option<&str>) -> bool {
-    if deliver(url, referer, name) {
+pub fn deliver_or_start(url: &str, referer: Option<&str>, name: Option<&str>, cookies: Option<&str>) -> bool {
+    if deliver(url, referer, name, cookies) {
         return true;
     }
     // `deliver` already failed, so nothing is listening at that port. A
@@ -339,7 +344,7 @@ pub fn deliver_or_start(url: &str, referer: Option<&str>, name: Option<&str>) ->
     let started = std::time::Instant::now();
     while started.elapsed() < std::time::Duration::from_secs(20) {
         std::thread::sleep(std::time::Duration::from_millis(150));
-        if deliver(url, referer, name) {
+        if deliver(url, referer, name, cookies) {
             return true;
         }
     }
@@ -349,7 +354,7 @@ pub fn deliver_or_start(url: &str, referer: Option<&str>, name: Option<&str>) ->
 /// Send one download to the running app through `browser-port.json`. Used by our own
 /// native-messaging helper, in the same way the stock helper does.
 /// `None` means no app is listening (or it refused the link).
-pub fn deliver(url: &str, referer: Option<&str>, name: Option<&str>) -> bool {
+pub fn deliver(url: &str, referer: Option<&str>, name: Option<&str>, cookies: Option<&str>) -> bool {
     let mut body = serde_json::Map::new();
     body.insert("url".into(), serde_json::json!(url));
     if let Some(referer) = referer {
@@ -357,6 +362,9 @@ pub fn deliver(url: &str, referer: Option<&str>, name: Option<&str>) -> bool {
     }
     if let Some(name) = name {
         body.insert("name".into(), serde_json::json!(name));
+    }
+    if let Some(cookies) = cookies {
+        body.insert("cookies".into(), serde_json::json!(cookies));
     }
     let line = serde_json::Value::Object(body).to_string();
     deliver_line(&line).is_some_and(|answer| answer == "ok")
@@ -474,6 +482,7 @@ mod tests {
                 name: None,
                 referer: Some("https://example.com/".into()),
                 checksum: None,
+                cookies: None,
             })
         );
     }

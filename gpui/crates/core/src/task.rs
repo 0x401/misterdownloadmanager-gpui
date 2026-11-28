@@ -135,6 +135,9 @@ pub struct Task {
     /// The hash the user expects, as typed; the engine checks it at the end.
     #[serde(default)]
     pub checksum: String,
+    /// The browser's `Cookie` header, for downloads that need a login.
+    #[serde(default)]
+    pub cookies: Option<String>,
     /// Where an archive was unpacked, or why it could not be.
     #[serde(default)]
     pub extract: Option<String>,
@@ -174,6 +177,7 @@ impl Task {
             rate: 0,
             speed_limit: 0,
             checksum: String::new(),
+            cookies: None,
             extract: None,
             priority: 0,
             connections: 0,

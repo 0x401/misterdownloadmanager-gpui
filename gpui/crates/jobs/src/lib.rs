@@ -40,6 +40,7 @@ impl Job {
         proxy: &ProxySettings,
         checksum: &str,
         applied: &Applied,
+        cookies: Option<&str>,
     ) -> Result<Job, String> {
         let parsed = url::Url::parse(url).map_err(|e| format!("{e}"))?;
         let hint = parsed
@@ -50,11 +51,11 @@ impl Job {
             .to_string();
         let host = parsed.host_str().unwrap_or_default().to_string();
 
-        let req = Request {
-            url: parsed,
-            headers: Default::default(),
-            dest: Destination::Dir(dir.clone()),
-        };
+        let mut headers = Vec::new();
+        if let Some(cookies) = cookies {
+            headers.push(("Cookie".into(), cookies.to_owned()));
+        }
+        let req = Request::with_headers(parsed, Destination::Dir(dir.clone()), &headers);
         let connections = applied.connections.unwrap_or(connections);
         let mut options = Options {
             max_connections: connections,
@@ -310,9 +311,10 @@ impl Runner {
         proxy: &ProxySettings,
         checksum: &str,
         applied: &Applied,
+        cookies: Option<&str>,
     ) -> Result<Job, String> {
         let _inside = self.rt.enter();
-        Job::start(id, url, dir, connections, proxy, checksum, applied)
+        Job::start(id, url, dir, connections, proxy, checksum, applied, cookies)
     }
 
     /// Continues a stopped download from its state file.

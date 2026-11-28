@@ -7,7 +7,7 @@
 
 use crate::shell::{
     Density, ProxyToggle, Section, Shell, SiteRuleInputs,
-    field, home_dir, pill, query_host_status,
+    data, field, home_dir, pill, query_host_status,
 };
 use crate::theme::{Tokens, layout};
 use gpui_kit::StatefulInteractiveElement as _;
@@ -19,7 +19,7 @@ use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 // The look-up is `tr`, not `t`: in this crate `t` is the theme's tokens.
-use mdm_core::i18n::{self, tc, t as tr};
+use mdm_core::i18n::{self, fmt, tc, t as tr};
 use mdm_core::settings::{ProxyMode, StartupView};
 use mdm_core::Category;
 
@@ -1748,4 +1748,152 @@ pub(crate) fn setting_group(
         .child(div().font_semibold().child(title))
         .child(div().text_xs().text_color(t.text_tertiary).child(hint))
         .child(control)
+}
+
+impl Shell {
+    /// One helper's card on the Helpers page: what is in use, an install
+    /// button, and a field to point at a program the person already has.
+    pub(crate) fn helper_group(
+        &self,
+        t: &Tokens,
+        kind: mdm_core::helpers::HelperKind,
+        hint: &'static str,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let name = kind.label();
+        let status = mdm_core::helpers::status(kind);
+        let state = match &status {
+            Some(info) => {
+                let source = if info.chosen {
+                    tr("(chosen)")
+                } else if info.system {
+                    tr("(system)")
+                } else {
+                    ""
+                };
+                format!(
+                    "{} {}{}\n{}",
+                    name,
+                    data(&info.version),
+                    source,
+                    data(info.path.display())
+                )
+            }
+            None => fmt(tr("{name}: not installed"), &[("name", tr(name))]),
+        };
+        let busy = self.helper_busy == Some(kind);
+        let field = match kind {
+            mdm_core::helpers::HelperKind::YtDlp => &self.helper_ytdlp_path,
+            mdm_core::helpers::HelperKind::Ffmpeg => &self.helper_ffmpeg_path,
+        };
+        setting_group(
+            t,
+            name,
+            hint,
+            v_flex()
+                .gap_2()
+                .child(div().text_xs().child(state))
+                .child(
+                    h_flex()
+                        .gap_1()
+                        .child(
+                            div()
+                                .px_3()
+                                .h(px(26.))
+                                .flex()
+                                .items_center()
+                                .rounded(layout::RADIUS_MD)
+                                .bg(if busy { t.neutral_soft } else { t.accent })
+                                .text_color(if busy { t.text_tertiary } else { t.accent_fg })
+                                .id(ElementId::Name(format!("helper-install-{name}").into()))
+                                .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                                    let Some(hub) = &this.video else { return };
+                                    this.helper_busy = Some(kind);
+                                    this.helper_status =
+                                        fmt(tr("Installing {name}…"), &[("name", tr(name))]);
+                                    hub.install_helper(kind, &this.settings.proxy);
+                                    cx.notify();
+                                }))
+                                .child(if busy { tr("Installing…") } else { tr("Install / Update") }),
+                        )
+                        .when(status.as_ref().is_some_and(|s| s.chosen), |this| {
+                            this.child(
+                                div()
+                                    .px_3()
+                                    .h(px(26.))
+                                    .flex()
+                                    .items_center()
+                                    .rounded(layout::RADIUS_MD)
+                                    .border_1()
+                                    .border_color(t.border)
+                                    .text_xs()
+                                    .text_color(t.text_secondary)
+                                    .id(ElementId::Name(format!("helper-forget-{name}").into()))
+                                    .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                                        if let Some(hub) = &this.video {
+                                            this.helper_status = hub.forget_helper(kind)
+                                                .map(|_| {
+                                                    fmt(
+                                                        tr("{name} uses its default program again"),
+                                                        &[("name", tr(name))],
+                                                    )
+                                                })
+                                                .unwrap_or_else(|e| {
+                                                    fmt(
+                                                        tr("Could not restore it: {why}"),
+                                                        &[("why", &data(e))],
+                                                    )
+                                                });
+                                        }
+                                        cx.notify();
+                                    }))
+                                    .child(tr("Restore default")),
+                            )
+                        }),
+                )
+                .child(Input::new(field).w_full())
+                .child(
+                    div()
+                        .w(px(90.))
+                        .px_3()
+                        .h(px(26.))
+                        .flex()
+                        .items_center()
+                        .rounded(layout::RADIUS_MD)
+                        .border_1()
+                        .border_color(t.border)
+                        .text_xs()
+                        .text_color(t.text_secondary)
+                        .id(ElementId::Name(format!("helper-choose-{name}").into()))
+                        .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                            let path = match kind {
+                                mdm_core::helpers::HelperKind::YtDlp =>
+                                    this.helper_ytdlp_path.read(cx).value().to_string(),
+                                mdm_core::helpers::HelperKind::Ffmpeg =>
+                                    this.helper_ffmpeg_path.read(cx).value().to_string(),
+                            };
+                            if path.is_empty() {
+                                this.helper_status = tr("Fill in the program's path first").into();
+                            } else if let Some(hub) = &this.video {
+                                this.helper_status = hub.choose_helper(kind, path.into())
+                                    .map(|v| {
+                                        fmt(
+                                            tr("{name} {version} is the program now"),
+                                            &[("name", tr(name)), ("version", &data(v))],
+                                        )
+                                    })
+                                    .unwrap_or_else(|e| {
+                                        fmt(
+                                            tr("Could not set it: {why}"),
+                                            &[("why", &data(e))],
+                                        )
+                                    });
+                            }
+                            let _ = window;
+                            cx.notify();
+                        }))
+                        .child(tr("Use this program")),
+                ),
+        )
+    }
 }

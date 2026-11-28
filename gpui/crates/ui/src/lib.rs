@@ -1,8 +1,10 @@
 //! Mister Download Manager's GPUI interface.
 //!
 //! The shape is fixed from here on (PLAN.md §2): one window, one sidebar, and a
-//! route in the content area. [`shell`] holds the routes and the views,
-//! [`theme`] the tokens; nothing else opens a window.
+//! route in the content area. [`shell`] holds the window and its state, split
+//! by capability into a module per region, page, overlay and service;
+//! [`settings_view`] the preferences pages, [`downloads_table`] the list's
+//! rows, [`theme`] the tokens. Nothing else opens a window.
 
 mod downloads_table;
 mod settings_view;

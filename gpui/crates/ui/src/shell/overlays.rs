@@ -1,0 +1,749 @@
+//! Everything that floats above the window: the Add sheet, the checksum and
+//! trash dialogs, and the ⌘K command palette.
+
+use gpui_kit::component::button::Button;
+use gpui_kit::component::command::{Command, CommandItem};
+use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::tab::{Tab, TabBar};
+use gpui_kit::component::{h_flex, v_flex};
+use mdm_core::i18n::{fmt, t as tr};
+
+use crate::theme::{Tokens, layout};
+
+use super::*;
+
+/// Which group of video qualities the Add sheet shows.
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum QualityTab {
+    #[default]
+    Video,
+    Audio,
+}
+
+/// What ⌘K can take you to.
+#[derive(Clone, Copy)]
+pub(crate) enum CommandKind {
+    All,
+    Unfinished,
+    Done,
+    Failed,
+    Queues,
+    Scheduler,
+    Settings(Section),
+}
+
+/// The Add sheet: the link, editable, and where it will land.
+pub(crate) struct AddSheet {
+    pub(crate) input: Entity<InputState>,
+    pub(crate) url: String,
+    pub(crate) filename: String,
+    pub(crate) filename_input: Entity<InputState>,
+    pub(crate) dir: std::path::PathBuf,
+    pub(crate) error: Option<String>,
+    pub(crate) quality_tab: QualityTab,
+    pub(crate) quality_index: Option<usize>,
+}
+
+impl CommandKind {
+    /// The palette row's name, in the interface's language.
+    fn label(self) -> String {
+        match self {
+            CommandKind::All => tr("All Downloads").to_owned(),
+            CommandKind::Unfinished => tr("Unfinished").to_owned(),
+            CommandKind::Done => tr("Finished").to_owned(),
+            CommandKind::Failed => tc("extension", "Failed").to_owned(),
+            CommandKind::Queues => tr("Queues").to_owned(),
+            CommandKind::Scheduler => tr("Scheduler").to_owned(),
+            CommandKind::Settings(section) => fmt(
+                tr("Settings · {page}"),
+                &[("page", tr(section.label()))],
+            ),
+        }
+    }
+}
+
+pub(crate) const COMMANDS: &[CommandKind] = &[
+    CommandKind::All,
+    CommandKind::Unfinished,
+    CommandKind::Done,
+    CommandKind::Failed,
+    CommandKind::Queues,
+    CommandKind::Scheduler,
+    CommandKind::Settings(Section::General),
+    CommandKind::Settings(Section::Appearance),
+    CommandKind::Settings(Section::FileTypes),
+    CommandKind::Settings(Section::SaveTo),
+    CommandKind::Settings(Section::Downloads),
+    CommandKind::Settings(Section::Connection),
+    CommandKind::Settings(Section::Proxy),
+    CommandKind::Settings(Section::Sounds),
+    CommandKind::Settings(Section::Archives),
+    CommandKind::Settings(Section::Helpers),
+];
+
+/// The "Verify checksum…" dialog on a task: paste the published hash, see
+/// whether the saved file matches it.
+pub(crate) struct ChecksumDialog {
+    pub(crate) row: usize,
+    pub(crate) input: Entity<InputState>,
+    pub(crate) result: String,
+}
+
+/// What a "move to trash?" confirmation does once accepted.
+pub(crate) enum ConfirmAction {
+    TrashSelection,
+    TrashRow(usize),
+}
+
+pub(crate) struct ConfirmDialog {
+    pub(crate) text: String,
+    pub(crate) action: ConfirmAction,
+}
+
+impl Shell {
+    pub(crate) fn open_add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (url, error) = clipboard_link();
+        let input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(tr("Paste or type a link"))
+                .default_value(url.clone())
+        });
+        // The field's changes drive the button's state, so they come back here.
+        let subscription = cx.subscribe_in(
+            &input,
+            window,
+            |this: &mut Self, state, event: &InputEvent, _window, cx| {
+                if matches!(event, InputEvent::Change)
+                    && let Some(add) = &mut this.add
+                {
+                    add.url = state.read(cx).value().to_string();
+                    // Whatever the clipboard did, the user has taken over.
+                    add.error = None;
+                    let url = add.url.clone();
+                    this.lookup_video(&url);
+                    cx.notify();
+                }
+            },
+        );
+        self._add_subscription = Some(subscription);
+
+        let raw_hint = file_hint(&url);
+        let filename: String = raw_hint.chars().take(SUGGESTED_STEM_MAX + 8).collect();
+        let filename_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(tr("File name"))
+                .default_value(filename.clone())
+        });
+        let filename_subscription = cx.subscribe_in(
+            &filename_input,
+            window,
+            |this: &mut Self, state, event: &InputEvent, _window, cx| {
+                if matches!(event, InputEvent::Change)
+                    && let Some(add) = &mut this.add
+                {
+                    add.filename = state.read(cx).value().to_string();
+                    cx.notify();
+                }
+            },
+        );
+        self._add_filename_subscription = Some(filename_subscription);
+
+        let focus = input.read(cx).focus_handle(cx);
+        window.focus(&focus, cx);
+        self.add = Some(AddSheet {
+            input,
+            url: url.clone(),
+            filename,
+            filename_input,
+            dir: self.settings.save_to.clone(),
+            error,
+            quality_tab: QualityTab::Video,
+            quality_index: None,
+        });
+        self.video_lookup = None;
+        self.video_state.clear();
+        self.lookup_video(&url);
+        cx.notify();
+    }
+    /// Ask the video engine about a page. Only video-ish links are worth the
+    /// lookup; a plain file goes straight to the normal download path.
+    pub(crate) fn lookup_video(&mut self, url: &str) {
+        let Some(hub) = &self.video else {
+            return;
+        };
+        self.video_lookup = None;
+        self.video_state.clear();
+        self.video_install = false;
+        if looks_like_video(url) {
+            hub.lookup(url.to_string());
+            self.video_state = tr("Looking up the qualities…").into();
+        }
+    }
+    pub(crate) fn close_add(&mut self, cx: &mut Context<Self>) {
+        self.add = None;
+        cx.notify();
+    }
+    /// Start what the sheet holds, or keep it open when there is nothing to start.
+    pub(crate) fn confirm_add(&mut self, cx: &mut Context<Self>) {
+        let Some(sheet) = self.add.take() else {
+            return;
+        };
+        if sheet.url.is_empty() {
+            self.add = Some(sheet);
+            return;
+        }
+        // A video page downloads through the video engine, with the quality
+        // chosen in the picker (or the best match by default). A plain link
+        // goes to the ordinary download queue.
+        if let Some(lookup) = self.video_lookup.clone() {
+            let ix = sheet.quality_index.unwrap_or(0).min(lookup.qualities.len() - 1);
+            let quality = &lookup.qualities[ix];
+            let name = if sheet.filename.trim().is_empty() {
+                suggested_filename(&lookup.title, &quality.ext)
+            } else {
+                sheet.filename.trim().to_string()
+            };
+            self.start_video(
+                lookup.url.clone(),
+                quality.selector.clone(),
+                sheet.dir.clone(),
+                name,
+                cx,
+            );
+        } else {
+            let name = if sheet.filename.trim().is_empty() {
+                None
+            } else {
+                Some(sheet.filename.trim().to_string())
+            };
+            self.queue_download(sheet.url, String::new(), Some(sheet.dir), name, None, None, None, false, None, None, cx);
+        }
+    }
+    /// The video section of the Add sheet: a lookup status, or the quality
+    /// list when the page turned out to be a video.
+    pub(crate) fn video_picker(&self, t: &Tokens, sheet: &AddSheet, cx: &mut Context<Self>) -> AnyElement {
+        let mut column = v_flex().gap_1();
+        if !self.video_state.is_empty() {
+            column = column.child(
+                div()
+                    .text_xs()
+                    .text_color(t.text_tertiary)
+                    .child(self.video_state.clone()),
+            );
+        }
+        if self.video_install {
+            column = column.child(
+                Button::new("install-ytdlp")
+                    .label(tr("Install yt-dlp"))
+                    .primary()
+                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                        if let Some(hub) = &this.video {
+                            hub.install(&this.settings.proxy);
+                            this.video_state = tr("Installing yt-dlp…").into();
+                            this.video_install = false;
+                        }
+                        cx.notify();
+                    })),
+            );
+        }
+        if let Some(lookup) = &self.video_lookup {
+            column = column.child(
+                div()
+                    .text_xs()
+                    .text_color(t.text_secondary)
+                    .child(lookup.title.clone()),
+            );
+            // Split by whether a line has a picture: the separate sound-only
+            // choices are a different thing from a quality, so they get their
+            // own tab.
+            let video_count = lookup
+                .qualities
+                .iter()
+                .filter(|q| q.height.is_some())
+                .count();
+            let audio_count = lookup.qualities.len() - video_count;
+            let tab = sheet.quality_tab;
+            // Tab strip: the count keeps the hidden group discoverable.
+            column = column.child(
+                TabBar::new("quality-tabs")
+                    .outline()
+                    .small()
+                    .child(Tab::new().small().label(fmt(
+                        tr("Video {count}"),
+                        &[("count", &data(video_count))],
+                    )))
+                    .child(Tab::new().small().label(fmt(
+                        tr("Audio {count}"),
+                        &[("count", &data(audio_count))],
+                    )))
+                    .selected_index(if tab == QualityTab::Video { 0 } else { 1 })
+                    .on_click(cx.listener(|this, ix: &usize, window, cx| {
+                        let tab = if *ix == 0 { QualityTab::Video } else { QualityTab::Audio };
+                        if let Some(sheet) = &mut this.add {
+                            sheet.quality_tab = tab;
+                            // Keep the file name's extension in step with the group.
+                            let first = this.video_lookup.as_ref().and_then(|l| {
+                                l.qualities.iter().position(|q| {
+                                    (q.height.is_some()) == (tab == QualityTab::Video)
+                                })
+                            });
+                            if let Some(ix) = first
+                                && let Some(lookup) = &this.video_lookup
+                                && let Some(q) = lookup.qualities.get(ix)
+                            {
+                                sheet.quality_index = Some(ix);
+                                let stem = if sheet.filename.trim().is_empty() {
+                                    "download".to_string()
+                                } else {
+                                    file_stem(&sheet.filename)
+                                };
+                                sheet.filename = format!("{stem}.{}", q.ext);
+                                let input = sheet.filename_input.clone();
+                                input.update(cx, |state, cx| {
+                                    state.set_value(sheet.filename.clone(), window, cx)
+                                });
+                            }
+                        }
+                        cx.notify();
+                    })),
+            );
+            // A capped, scrollable list so a long quality menu never pushes
+            // the sheet's buttons out of the window.
+            let mut list = v_flex().gap_1().max_h(px(220.)).overflow_y_scrollbar();
+            for (index, quality) in lookup.qualities.iter().enumerate() {
+                if (quality.height.is_some()) != (tab == QualityTab::Video) {
+                    continue;
+                }
+                let label = quality.text();
+                let ext = quality.ext.clone();
+                let selected = sheet.quality_index.unwrap_or(0) == index;
+                list = list.child(
+                    div()
+                        .px_2()
+                        .h(px(26.))
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .rounded(layout::RADIUS_SM)
+                        .border_1()
+                        .when(selected, |this| {
+                            this.border_color(t.accent).bg(t.accent_soft)
+                        })
+                        .when(!selected, |this| {
+                            this.border_color(t.border).hover(|s| s.bg(t.surface_sunken))
+                        })
+                        .id(("video-quality", index as u32))
+                        .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                            // Choosing a quality only selects it; the single
+                            // Download button starts the download. Keep the
+                            // file name's extension in step with the choice.
+                            let Some(sheet) = &mut this.add else { return };
+                            sheet.quality_index = Some(index);
+                            let stem = if sheet.filename.trim().is_empty() {
+                                "download".to_string()
+                            } else {
+                                file_stem(&sheet.filename)
+                            };
+                            sheet.filename = format!("{stem}.{ext}");
+                            let input = sheet.filename_input.clone();
+                            input.update(cx, |state, cx| {
+                                state.set_value(sheet.filename.clone(), window, cx)
+                            });
+                            cx.notify();
+                        }))
+                        .child(div().text_xs().child(label))
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(t.text_tertiary)
+                                .child(quality_size(quality.size, quality.approx)),
+                        ),
+                );
+            }
+            column = column.child(list);
+        }
+        column.into_any_element()
+    }
+    /// The Add sheet: a link from the clipboard, the folder it lands in, and
+    /// two buttons. It covers the window; Escape closes it, Enter starts it.
+    pub(crate) fn add_sheet(&self, t: &Tokens, sheet: &AddSheet, cx: &mut Context<Self>) -> AnyElement {
+        let has_link = !sheet.url.is_empty();
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(t.scrim)
+            .occlude()
+            .child(
+                v_flex()
+                    .w(px(480.))
+                    .p_5()
+                    .gap_3()
+                    .occlude()
+                    .on_key_down(cx.listener(|this, event: &KeyDownEvent, _window, cx| {
+                        match event.keystroke.key.as_str() {
+                            "escape" => this.close_add(cx),
+                            "enter" => this.confirm_add(cx),
+                            _ => {}
+                        }
+                    }))
+                    .rounded(layout::RADIUS_XL)
+                    .bg(t.surface)
+                    .border_1()
+                    .border_color(t.border_strong)
+                    .child(
+                        h_flex()
+                            .justify_between()
+                            .items_center()
+                            .child(div().text_size(px(16.)).font_semibold().child(tr("Add new download")))
+                            .child(
+                                Button::new("reload-clipboard")
+                                    .label(tr("Read the clipboard again"))
+                                    .ghost()
+                                    .small()
+                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                        this.open_add(window, cx);
+                                    })),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child(tr("Link")),
+                    )
+                    .child(Input::new(&sheet.input).w_full())
+                    .child(self.video_picker(t, sheet, cx))
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child(tr("File name")),
+                    )
+                    .child(Input::new(&sheet.filename_input).w_full())
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child(tr("Save to")),
+                    )
+                    .child(
+                        h_flex()
+                            .gap_2()
+                            .items_center()
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .px_2()
+                                    .h(px(28.))
+                                    .flex()
+                                    .items_center()
+                                    .rounded(layout::RADIUS_SM)
+                                    .border_1()
+                                    .border_color(t.border)
+                                    .text_xs()
+                                    .text_color(t.text_secondary)
+                                    .child(sheet.dir.display().to_string()),
+                            )
+                            .child(
+                                Button::new("add-browse-dir")
+                                    .label(tr("Browse..."))
+                                    .ghost()
+                                    .small()
+                                    .on_click(cx.listener(|_this: &mut Self, _: &ClickEvent, window, cx| {
+                                        let receiver = cx.prompt_for_paths(gpui_kit::PathPromptOptions {
+                                            files: false,
+                                            directories: true,
+                                            multiple: false,
+                                            prompt: Some(tr("Choose the folder to save in").into()),
+                                        });
+                                        let _ = window;
+                                        cx.spawn(async move |this, cx| {
+                                            if let Ok(Ok(Some(paths))) = receiver.await
+                                                && let Some(dir) = paths.into_iter().next()
+                                            {
+                                                this.update(cx, |this, cx| {
+                                                    if let Some(sheet) = &mut this.add {
+                                                        sheet.dir = dir;
+                                                    }
+                                                    cx.notify();
+                                                }).ok();
+                                            }
+                                        }).detach();
+                                    })),
+                            ),
+                    )
+                    .when_some(sheet.error.clone(), |this, error| {
+                        this.child(div().text_xs().text_color(t.danger).child(error))
+                    })
+                    .child(
+                        h_flex()
+                            .justify_end()
+                            .gap_2()
+                            .child(
+                                Button::new("add-cancel")
+                                    .label(tr("Cancel"))
+                                    .ghost()
+                                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                                        this.close_add(cx);
+                                    })),
+                            )
+                            .child(
+                                Button::new("add-start")
+                                    .label(tr("Start Download"))
+                                    .primary()
+                                    .disabled(!has_link)
+                                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                                        this.confirm_add(cx);
+                                    })),
+                            ),
+                    ),
+            )
+            .into_any_element()
+    }
+    /// The checksum dialog: paste a published hash, check the saved file, or
+    /// keep it on the task so the engine checks when the download ends.
+    pub(crate) fn checksum_dialog_view(&self, t: &Tokens, dialog: &ChecksumDialog, cx: &mut Context<Self>) -> AnyElement {
+        let row = dialog.row;
+        let result = dialog.result.clone();
+        let result_color = if result.starts_with("✓") {
+            t.accent
+        } else if result.is_empty() {
+            t.text_tertiary
+        } else {
+            t.danger
+        };
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .bg(t.scrim)
+                    .id("checksum-scrim")
+                    .occlude()
+                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                        this.checksum_dialog = None;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                v_flex()
+                    .w(px(400.))
+                    .p_5()
+                    .gap_3()
+                    .rounded(layout::RADIUS_XL)
+                    .bg(t.surface)
+                    .border_1()
+                    .border_color(t.border_strong)
+                    .occlude()
+                    .child(
+                        div()
+                            .text_size(px(16.))
+                            .font_semibold()
+                            .child(tr("Verify checksum")),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child(tr("Paste the checksum the file's page publishes. A finished file is checked now; one still downloading, when it ends.")),
+                    )
+                    .child(Input::new(&dialog.input).w_full())
+                    .when(!result.is_empty(), |this| {
+                        this.child(
+                            div()
+                                .text_xs()
+                                .text_color(result_color)
+                                .child(result.clone()),
+                        )
+                    })
+                    .child(
+                        h_flex()
+                            .justify_end()
+                            .gap_2()
+                            .child(
+                                Button::new("checksum-cancel")
+                                    .label(tr("Cancel"))
+                                    .ghost()
+                                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                                        this.checksum_dialog = None;
+                                        cx.notify();
+                                    })),
+                            )
+                            .child(
+                                Button::new("checksum-verify")
+                                    .label(tr("Verify"))
+                                    .primary()
+                                    .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                                        let Some(dlg) = &this.checksum_dialog else { return };
+                                        let text = dlg.input.read(cx).value().to_string();
+                                        let Some(task) = this.tasks.get(row).cloned() else { return };
+                                        let path = task.path();
+                                        let verdict = if path.is_file() {
+                                            mdm_core::checksum::verify_file(&path, &text)
+                                        } else {
+                                            mdm_core::checksum::Verdict::Unreadable(tr("The file isn't finished downloading yet").into())
+                                        };
+                                        let message = match verdict {
+                                            mdm_core::checksum::Verdict::Match => {
+                                                tr("✓ Matches: the file is the one the checksum names").to_string()
+                                            }
+                                            mdm_core::checksum::Verdict::Mismatch(got) => {
+                                                fmt(
+                                                    tr("✗ Mismatch: the file's is {got}"),
+                                                    &[("got", &data(got))],
+                                                )
+                                            }
+                                            mdm_core::checksum::Verdict::BadHash => {
+                                                tr("Not a checksum this can read").to_string()
+                                            }
+                                            mdm_core::checksum::Verdict::Unreadable(why) => why,
+                                        };
+                                        // Keep a valid hash on the task so the engine
+                                        // checks it when a running download ends.
+                                        if mdm_core::checksum::hash_valid(&text) {
+                                            if let Some(slot) = this.tasks.iter_mut().find(|t| t.id == task.id) {
+                                                slot.checksum = text;
+                                            }
+                                            this.persist();
+                                        }
+                                        if let Some(dlg) = &mut this.checksum_dialog {
+                                            dlg.result = message;
+                                        }
+                                        cx.notify();
+                                    })),
+                            ),
+                    ),
+            )
+            .into_any_element()
+    }
+    /// A small confirmation over the list: "move these to the trash?".
+    pub(crate) fn confirm_dialog_view(&self, t: &Tokens, dialog: &ConfirmDialog, cx: &mut Context<Self>) -> AnyElement {
+        let text = dialog.text.clone();
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .bg(t.scrim)
+                    .id("confirm-scrim")
+                    .occlude()
+                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                        this.confirm_dialog = None;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                v_flex()
+                    .w(px(360.))
+                    .p_5()
+                    .gap_3()
+                    .rounded(layout::RADIUS_XL)
+                    .bg(t.surface)
+                    .border_1()
+                    .border_color(t.border_strong)
+                    .occlude()
+                    .child(div().text_size(px(15.)).font_semibold().child(tr("Move to Trash")))
+                    .child(div().text_xs().text_color(t.text_tertiary).child(text))
+                    .child(
+                        h_flex()
+                            .justify_end()
+                            .gap_2()
+                            .child(
+                                Button::new("confirm-cancel")
+                                    .label(tr("Cancel"))
+                                    .ghost()
+                                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                                        this.confirm_dialog = None;
+                                        cx.notify();
+                                    })),
+                            )
+                            .child(
+                                Button::new("confirm-trash")
+                                    .label(tr("Move to Trash"))
+                                    .primary()
+                                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                                        let Some(dlg) = this.confirm_dialog.take() else { return };
+                                        match dlg.action {
+                                            ConfirmAction::TrashSelection => this.trash_selected_now(cx),
+                                            ConfirmAction::TrashRow(at) => this.trash_row(at, cx),
+                                        }
+                                        cx.notify();
+                                    })),
+                            ),
+                    ),
+            )
+            .into_any_element()
+    }
+    /// The ⌘K palette: a searchable list of places to go.
+    pub(crate) fn command_palette(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let shell = cx.entity();
+        let items = COMMANDS
+            .iter()
+            .map(|kind| CommandItem::new().label(kind.label()))
+            .collect::<Vec<_>>();
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .justify_center()
+            .pt(px(72.))
+            .bg(t.scrim)
+            .child(
+                v_flex()
+                    .w(px(460.))
+                    .max_h(px(420.))
+                    .rounded(layout::RADIUS_XL)
+                    .border_1()
+                    .border_color(t.border_strong)
+                    .bg(t.surface)
+                    .shadow_lg()
+                    .child(
+                        Command::new(&self.command)
+                            .items(items)
+                            .placeholder(tr("Type a command or a setting…"))
+                            .on_confirm({
+                                let shell = shell.clone();
+                                move |index, _, cx| {
+                                let Some(kind) = COMMANDS.get(index.row) else {
+                                    return;
+                                };
+                                let kind = *kind;
+                                let _ = shell.update(cx, |this, cx| {
+                                    this.command_open = false;
+                                    let route = match kind {
+                                        CommandKind::All => Route::Downloads(View::All),
+                                        CommandKind::Unfinished => Route::Downloads(View::Unfinished),
+                                        CommandKind::Done => Route::Downloads(View::Done),
+                                        CommandKind::Failed => Route::Downloads(View::Failed),
+                                        CommandKind::Queues => Route::Queues,
+                                        CommandKind::Scheduler => Route::Scheduler,
+                                        CommandKind::Settings(section) => Route::Settings(section),
+                                    };
+                                    this.go(route, cx);
+                                });
+                                }
+                            })
+                            .on_cancel(move |_, cx| {
+                                let _ = shell.clone().update(cx, |this, cx| {
+                                    this.command_open = false;
+                                    cx.notify();
+                                });
+                            }),
+                    ),
+            )
+            .into_any_element()
+    }
+}

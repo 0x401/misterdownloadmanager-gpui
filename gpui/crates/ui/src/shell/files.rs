@@ -1,0 +1,239 @@
+//! Sizes, ages, file names, and the system calls that open or trash a file:
+//! the conversions a row needs, with no state and no elements.
+
+use mdm_core::i18n::{self, t as tr};
+
+use super::*;
+
+/// What the clipboard offered: a link, and why there is none when there isn't.
+pub(crate) fn clipboard_link() -> (String, Option<String>) {
+    match read_clipboard() {
+        Some(text) if looks_like_link(&text) => (text.trim().to_string(), None),
+        Some(_) => (String::new(), Some(tr("No download link in the clipboard").into())),
+        None => (String::new(), Some(tr("The clipboard can't be read").into())),
+    }
+}
+
+/// `value` as data inside a translated sentence (a number, a path, a reason): a
+/// left-to-right isolate, so an Arabic or Hebrew window keeps it in order.
+pub(crate) fn data(value: impl std::fmt::Display) -> String {
+    i18n::ltr(&value.to_string())
+}
+
+/// A weekday chip's letters: the day's name in the interface's language, short
+/// enough for a 30 px chip — one character where the script is Chinese,
+/// Japanese or Korean, three where it is not (`Sun`, `Mon`…).
+pub(crate) fn weekday_label(day: usize) -> String {
+    const DAYS: [&str; 7] = [
+        "Sunday",
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+    ];
+    let name = tr(DAYS[day.min(6)]);
+    let take = if i18n::cjk() { 1 } else { 3 };
+    name.chars().take(take).collect()
+}
+
+/// The system's own completion chime, played without waiting for it.
+pub(crate) fn play_done_sound() {
+    let _ = std::process::Command::new("afplay")
+        .arg("/System/Library/Sounds/Glass.aiff")
+        .spawn();
+}
+
+/// An error message cut to what a row can show.
+pub(crate) fn shorten(text: &str, limit: usize) -> String {
+    if text.chars().count() <= limit {
+        return text.to_string();
+    }
+    let cut: String = text.chars().take(limit.saturating_sub(1)).collect();
+    format!("{cut}…")
+}
+
+/// Where a status sits in a list sorted by status: what needs attention first.
+pub(crate) fn rank(status: Status) -> u8 {
+    match status {
+        Status::Running | Status::Connecting => 0,
+        Status::Queued => 1,
+        Status::Paused => 2,
+        Status::Failed => 3,
+        Status::Done => 4,
+    }
+}
+
+/// The user's home folder, for the save-to shortcuts.
+pub(crate) fn home_dir() -> std::path::PathBuf {
+    std::env::var_os("HOME")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_default()
+}
+
+/// Hands a file to the system: opened, or shown in its folder.
+/// Serialize a browser answer to the one JSON line its helper expects.
+pub(crate) fn json_line<T: serde::Serialize>(answer: &T) -> String {
+    serde_json::to_string(answer).unwrap_or_else(|_| "{}".into())
+}
+
+pub(crate) fn open_with(path: &std::path::Path, reveal: bool) {
+    let mut command = std::process::Command::new("open");
+    if reveal {
+        command.arg("-R");
+    }
+    if let Err(why) = command.arg(path).spawn() {
+        eprintln!("could not open {}: {why}", path.display());
+    }
+}
+
+/// Puts a file in the Trash. Moving it there ourselves rather than asking the
+/// Finder: the Finder route needs Automation permission, and when it is refused
+/// it fails without saying so.
+pub(crate) fn trash(path: &std::path::Path) -> std::io::Result<()> {
+    let home = std::env::var_os("HOME")
+        .map(std::path::PathBuf::from)
+        .ok_or_else(|| std::io::Error::other("no home folder"))?;
+    let trash_dir = home.join(".Trash");
+    std::fs::create_dir_all(&trash_dir)?;
+
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "download".into());
+    let mut target = trash_dir.join(&name);
+    // The Trash may already hold something of that name: number past it, as
+    // the Finder would.
+    let mut spare = 1;
+    while target.exists() {
+        let (stem, extension) = name.rsplit_once('.').unwrap_or((&name, ""));
+        let numbered = if extension.is_empty() {
+            format!("{stem} ({spare})")
+        } else {
+            format!("{stem} ({spare}).{extension}")
+        };
+        target = trash_dir.join(numbered);
+        spare += 1;
+    }
+
+    match std::fs::rename(path, &target) {
+        Ok(()) => Ok(()),
+        // Another volume: copy across, then remove the original.
+        Err(_) => {
+            std::fs::copy(path, &target)?;
+            std::fs::remove_file(path)
+        }
+    }
+}
+
+/// The text on the clipboard, if it can be read.
+pub(crate) fn read_clipboard() -> Option<String> {
+    arboard::Clipboard::new().ok()?.get_text().ok()
+}
+
+/// Does this look like something the engine can fetch?
+pub(crate) fn looks_like_link(text: &str) -> bool {
+    let text = text.trim();
+    ["http://", "https://", "ftp://", "ftps://", "magnet:"]
+        .iter()
+        .any(|scheme| text.starts_with(scheme))
+}
+
+/// Whether a link is worth asking the video engine about. A page URL (a
+/// video site) has no file extension, while a direct file is better handled
+/// by the normal download path.
+pub(crate) fn looks_like_video(url: &str) -> bool {
+    let url = url.trim();
+    if !(url.starts_with("http://") || url.starts_with("https://")) {
+        return false;
+    }
+    let last = url.rsplit('/').next().unwrap_or("").split(['?', '#']).next().unwrap_or("");
+    !last.contains('.')
+}
+
+/// A file stem safe to use as a name on disk.
+pub(crate) fn safe_stem(title: &str) -> String {
+    let cleaned: String = title
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || c == ' ' || c == '-' || c == '_' || c == '.' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let cleaned = cleaned.trim().to_string();
+    if cleaned.is_empty() {
+        "video".into()
+    } else {
+        cleaned
+    }
+}
+
+/// Longest title we put in an automatically suggested file name. The person
+/// can always type a longer name themselves.
+pub(crate) const SUGGESTED_STEM_MAX: usize = 20;
+
+/// A file name suggested from a page title: sanitized, capped in length, with
+/// the quality's extension on the end.
+pub(crate) fn suggested_filename(title: &str, ext: &str) -> String {
+    let safe = safe_stem(title);
+    let stem: String = safe.chars().take(SUGGESTED_STEM_MAX).collect();
+    let stem = stem.trim_end_matches(|c: char| c == '.' || c == ' ');
+    if stem.is_empty() {
+        format!("video.{ext}")
+    } else {
+        format!("{stem}.{ext}")
+    }
+}
+
+/// The usable stem of a file name: sanitize, then strip any trailing media
+/// extension. Older versions stacked `.mp4.mp4.mp3` on every switch, so strip
+/// repeatedly until no known extension is left.
+pub(crate) fn file_stem(name: &str) -> String {
+    const KNOWN: [&str; 12] = [
+        "mp4", "mkv", "webm", "mov", "avi", "flv", "m4a", "mp3", "flac", "aac", "opus", "wav",
+    ];
+    let mut stem = safe_stem(name);
+    loop {
+        let Some((head, ext)) = stem.rsplit_once('.') else { break };
+        if head.is_empty() || !KNOWN.contains(&ext.to_ascii_lowercase().as_str()) {
+            break;
+        }
+        stem = head.to_string();
+    }
+    stem
+}
+
+/// A short size label for one quality line.
+pub(crate) fn quality_size(size: Option<u64>, approx: bool) -> String {
+    match size {
+        Some(bytes) => {
+            let prefix = if approx { "~" } else { "" };
+            format!("{}{}", prefix, mdm_core::bytes(bytes))
+        }
+        None => String::new(),
+    }
+}
+
+/// The name a URL suggests, before the engine settles the real one.
+pub(crate) fn file_hint(url: &str) -> String {
+    url.rsplit('/')
+        .next()
+        .filter(|last| !last.is_empty())
+        .map(|last| last.split(['?', '#']).next().unwrap_or(last).to_string())
+        .unwrap_or_else(|| "download".to_string())
+}
+
+/// The host of a URL, for the detail panel's server line.
+pub(crate) fn host_of(url: &str) -> String {
+    url.split("://")
+        .nth(1)
+        .unwrap_or(url)
+        .split(['/', '?', '#'])
+        .next()
+        .unwrap_or_default()
+        .to_string()
+}

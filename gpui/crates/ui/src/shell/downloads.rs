@@ -1,0 +1,1014 @@
+//! The download list and what keeps it true: the queue pump, the engine
+//! polling, selection, the keyboard, and the properties strip.
+
+use gpui_kit::component::input::InputState;
+use gpui_kit::component::{h_flex, v_flex};
+use mdm_core::i18n::{self, fmt, tn, t as tr};
+use mdm_core::{Pick, Status, Task, ago, bytes, rate};
+
+use crate::downloads_table::{self, Row};
+use crate::theme::{Tokens, layout};
+
+use super::*;
+
+impl Shell {
+    /// Where the keyboard is: the focused row's index, or the top.
+    pub(crate) fn focus_index(&self) -> usize {
+        let rows = self.row_ids();
+        self.selection
+            .focus()
+            .and_then(|id| rows.iter().position(|r| *r == id))
+            .unwrap_or(0)
+    }
+    /// The keyboard moved `by` rows. Shift takes the range, as every list does.
+    pub(crate) fn step(&mut self, by: isize, range: bool, cx: &mut Context<Self>) {
+        let last = self.tasks.len().saturating_sub(1);
+        let from = self.focus_index() as isize;
+        let to = (from + by).clamp(0, last as isize) as usize;
+        self.move_to(to, range, cx);
+    }
+    pub(crate) fn move_to(&mut self, to: usize, range: bool, cx: &mut Context<Self>) {
+        if self.tasks.is_empty() {
+            return;
+        }
+        let pick = if range {
+            Pick::Range { to, add: false }
+        } else {
+            Pick::Only(to)
+        };
+        self.select(pick, cx);
+    }
+    /// Space: starts or stops what is selected — one row, or all of them.
+    pub(crate) fn toggle_selected(&mut self, cx: &mut Context<Self>) {
+        let ids = self.selection.ids().to_vec();
+        if ids.is_empty() {
+            return;
+        }
+        // When anything selected is stopped, the key starts them all; otherwise
+        // it stops them all. That is what the same key does in a player.
+        let any_stopped = ids.iter().any(|id| {
+            self.tasks
+                .iter()
+                .find(|task| task.id == *id)
+                .is_some_and(|task| !task.status.is_active())
+        });
+        for id in ids {
+            let Some(at) = self.tasks.iter().position(|task| task.id == id) else {
+                continue;
+            };
+            if any_stopped {
+                self.start_at(at, cx);
+            } else {
+                self.stop_at(at, cx);
+            }
+        }
+        self.persist();
+        self.pump(cx);
+    }
+    /// Stops the row at `at`: a running download is cancelled (what arrived stays
+    /// on disk), a waiting one simply stops waiting.
+    pub(crate) fn stop_at(&mut self, at: usize, cx: &mut Context<Self>) {
+        let Some(task) = self.tasks.get(at).cloned() else {
+            return;
+        };
+        if let Some(pos) = self.jobs.iter().position(|job| job.id() == task.id) {
+            self.jobs[pos].cancel();
+            self.jobs.remove(pos);
+        }
+        if let Some(video_id) = task.video_id {
+            if let Some(hub) = &self.video {
+                hub.stop(video_id);
+            }
+        }
+        if let Some(slot) = self.tasks.get_mut(at) {
+            if slot.status.is_active() || slot.status == Status::Queued {
+                slot.status = Status::Paused;
+            }
+            slot.rate = 0;
+            slot.connections = 0;
+        }
+        cx.notify();
+    }
+    /// Starts the row at `at`: continues it from its resume state when there is
+    /// one, else puts it back in the queue to start from the beginning.
+    pub(crate) fn start_at(&mut self, at: usize, cx: &mut Context<Self>) {
+        let Some(task) = self.tasks.get(at).cloned() else {
+            return;
+        };
+        if self.jobs.iter().any(|job| job.id() == task.id) {
+            return;
+        }
+        // Nothing to fetch from: the row only says why.
+        if task.source.is_empty() && !mdm_jobs::can_resume(&task.path()) {
+            return;
+        }
+
+        if mdm_jobs::can_resume(&task.path()) {
+            match self
+                .runner
+                .resume(
+                    task.id,
+                    task.path(),
+                    &self.settings.proxy,
+                    &task.checksum,
+                )
+            {
+                Ok(job) => {
+                    job.set_limit(self.limit_for(&task));
+                    self.jobs.push(job);
+                    if let Some(slot) = self.tasks.get_mut(at) {
+                        slot.status = Status::Connecting;
+                    }
+                }
+                Err(why) => {
+                    eprintln!("could not resume {}: {why}", task.path().display());
+                    if let Some(slot) = self.tasks.get_mut(at) {
+                        slot.status = Status::Failed;
+                        slot.error = Some(why);
+                    }
+                }
+            }
+            return;
+        }
+
+        if let Some(slot) = self.tasks.get_mut(at) {
+            slot.status = Status::Queued;
+        }
+        self.pump(cx);
+    }
+    /// One key on one row: the row under the keyboard.
+    pub(crate) fn toggle_at(&mut self, at: usize, cx: &mut Context<Self>) {
+        let Some(task) = self.tasks.get(at) else {
+            return;
+        };
+        if task.status.is_active() || task.status == Status::Queued {
+            self.stop_at(at, cx);
+        } else {
+            self.start_at(at, cx);
+        }
+        self.persist();
+    }
+    /// ⌘C: the selected rows' addresses, one per line.
+    pub(crate) fn copy_link(&mut self, cx: &mut Context<Self>) {
+        let links: Vec<String> = self
+            .selection
+            .ids()
+            .iter()
+            .filter_map(|id| self.tasks.iter().find(|task| task.id == *id))
+            .map(|task| task.source.clone())
+            .filter(|source| !source.is_empty())
+            .collect();
+        if links.is_empty() {
+            return;
+        }
+        if let Ok(mut clipboard) = arboard::Clipboard::new() {
+            let _ = clipboard.set_text(links.join("\n"));
+        }
+        cx.notify();
+    }
+    /// ⌘O / ⌘R: open the focused file, or show it in its folder.
+    pub(crate) fn open_selected(&mut self, reveal: bool) {
+        if let Some(task) = self.shown() {
+            open_with(&task.path(), reveal);
+        }
+    }
+    /// ⌘⌫: put the selected files in the Trash.
+    pub(crate) fn trash_selected(&mut self, cx: &mut Context<Self>) {
+        if self.settings.confirm_delete {
+            let count = self.selection.ids().len();
+            self.confirm_dialog = Some(ConfirmDialog {
+                text: tn(
+                    count as u64,
+                    "Move the {n} chosen download and its file to the Trash?",
+                    "Move the {n} chosen downloads and their files to the Trash?",
+                ),
+                action: ConfirmAction::TrashSelection,
+            });
+            cx.notify();
+            return;
+        }
+        self.trash_selected_now(cx);
+    }
+    /// The actual deletion, after any confirmation.
+    pub(crate) fn trash_selected_now(&mut self, cx: &mut Context<Self>) {
+        let ids = self.selection.ids().to_vec();
+        for id in ids {
+            let Some(at) = self.tasks.iter().position(|task| task.id == id) else {
+                continue;
+            };
+            self.trash_row(at, cx);
+        }
+        cx.notify();
+    }
+    /// Move one row's file and state to the trash, then drop the row.
+    pub(crate) fn trash_row(&mut self, at: usize, cx: &mut Context<Self>) {
+        // `remove_at` changes indices; take the path first.
+        let Some(task) = self.tasks.get(at) else { return };
+        let path = task.path();
+        match trash(&path) {
+            Ok(()) => {
+                let state = mdm_jobs::state_path(&path);
+                if state.exists() {
+                    let _ = trash(&state);
+                }
+                self.remove_at(at, cx);
+            }
+            Err(why) => {
+                eprintln!("could not put {} in the trash: {why}", path.display());
+                if let Some(slot) = self.tasks.get_mut(at) {
+                    slot.error = Some(fmt(
+                        tr("Could not move it to the Trash: {why}"),
+                        &[("why", &data(why))],
+                    ));
+                }
+            }
+        }
+    }
+    /// Take the row at `at` out of the list.
+    pub(crate) fn remove_at(&mut self, at: usize, cx: &mut Context<Self>) {
+        if at >= self.tasks.len() {
+            return;
+        }
+        let before = self.row_ids();
+        let id = self.tasks[at].id;
+        let video_id = self.tasks[at].video_id;
+        if let Some(pos) = self.jobs.iter().position(|job| job.id() == id) {
+            self.jobs[pos].cancel();
+            self.jobs.remove(pos);
+        }
+        if let Some(video_id) = video_id {
+            if let Some(hub) = &self.video {
+                hub.stop(video_id);
+            }
+        }
+        self.tasks.remove(at);
+        let after = self.row_ids();
+        self.selection.after_removal(&before, &after);
+        if after.is_empty() {
+            self.selection = Selection::default();
+        }
+        self.persist();
+        cx.notify();
+    }
+    /// Delete: the selected rows leave the list (no file is touched yet — the
+    /// engine owns the files, and it is not here until M2's second half).
+    pub(crate) fn remove_selected(&mut self, cx: &mut Context<Self>) {
+        let before = self.row_ids();
+        self.tasks.retain(|t| !self.selection.contains(t.id));
+        let after = self.row_ids();
+        self.selection.after_removal(&before, &after);
+        cx.notify();
+    }
+    pub(crate) fn on_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let key = event.keystroke.key.as_str();
+        let shift = event.keystroke.modifiers.shift;
+        let command = event.keystroke.modifiers.platform || event.keystroke.modifiers.control;
+
+        if key == "escape" && self.checksum_dialog.is_some() {
+            self.checksum_dialog = None;
+            cx.notify();
+            return;
+        }
+        if key == "escape" && self.confirm_dialog.is_some() {
+            self.confirm_dialog = None;
+            cx.notify();
+            return;
+        }
+
+        // While the Add sheet is open it owns the keys.
+        if self.add.is_some() {
+            match key {
+                "escape" => self.close_add(cx),
+                "enter" => self.confirm_add(cx),
+                _ => {}
+            }
+            return;
+        }
+
+        match (key, command) {
+            ("a", true) => self.select(Pick::All, cx),
+            ("n", true) => self.open_add(window, cx),
+            ("c", true) => self.copy_link(cx),
+            ("o", true) => self.open_selected(false),
+            ("r", true) => self.open_selected(true),
+            ("backspace", true) => self.trash_selected(cx),
+            ("k", true) => {
+                let focus = self.search.read(cx).focus_handle(cx);
+                window.focus(&focus, cx);
+            }
+            ("up", _) => self.step(-1, shift, cx),
+            ("down", _) => self.step(1, shift, cx),
+            ("home", _) => self.move_to(0, shift, cx),
+            ("end", _) => {
+                let last = self.tasks.len().saturating_sub(1);
+                self.move_to(last, shift, cx);
+            }
+            ("space", false) => self.toggle_selected(cx),
+            ("delete", _) | ("backspace", _) => self.remove_selected(cx),
+            _ => {}
+        }
+    }
+    pub(crate) fn count(&self, keep: impl Fn(Status) -> bool) -> String {
+        self.tasks
+            .iter()
+            .filter(|t| keep(t.status))
+            .count()
+            .to_string()
+    }
+    /// Adds a download to the list. It runs when a slot is free: the list may
+    /// hold more downloads than the settings let run at once.
+    pub(crate) fn start_download(&mut self, url: String, checksum: String, cx: &mut Context<Self>) {
+        self.queue_download(url, checksum, None, None, None, None, None, false, None, None, cx);
+    }
+    /// Queue a link, with an optional folder and name from the browser.
+    pub(crate) fn queue_download(
+        &mut self,
+        url: String,
+        checksum: String,
+        dir: Option<std::path::PathBuf>,
+        name: Option<String>,
+        cookies: Option<String>,
+        final_url: Option<String>,
+        post: Option<String>,
+        private: bool,
+        proxy: Option<String>,
+        proxy_pac: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
+        self.next_id += 1;
+        let id = self.next_id;
+        let hint = name.unwrap_or_else(|| file_hint(&url));
+        // The browser's folder wins; otherwise the category rules decide.
+        let dir = dir.unwrap_or_else(|| self.settings.destination_for(&hint));
+
+        // The row exists before anything is fetched, so the list shows it at once.
+        let mut row = Task::new(id, hint, dir);
+        row.checksum = checksum;
+        row.cookies = cookies;
+        row.final_url = final_url;
+        row.post = post;
+        row.private = private;
+        row.proxy = proxy;
+        row.proxy_pac = proxy_pac;
+        row.source = url;
+        row.host = host_of(&row.source);
+        row.status = Status::Queued;
+        self.selection.set(id);
+        self.tasks.insert(0, row);
+        self.persist();
+        self.pump(cx);
+    }
+    /// Start a video download from the quality the user picked. The row goes
+    /// into the same list as ordinary downloads; only its engine differs.
+    pub(crate) fn start_video(
+        &mut self,
+        url: String,
+        selector: String,
+        dir: std::path::PathBuf,
+        name: String,
+        cx: &mut Context<Self>,
+    ) {
+        let started = self
+            .video
+            .as_ref()
+            .and_then(|hub| hub.start(url.clone(), selector, dir.clone(), name.clone()));
+        let Some(video_id) = started else {
+            self.video_state = tr("The video download could not start").into();
+            cx.notify();
+            return;
+        };
+        // The hub's id is unique on its own; the list's ids are separate.
+        self.next_id += 1;
+        let id = self.next_id;
+        let mut row = Task::new(id, name, dir);
+        row.source = url;
+        row.host = host_of(&row.source);
+        row.status = Status::Running;
+        row.video_id = Some(video_id);
+        self.selection.set(id);
+        self.tasks.insert(0, row);
+        self.persist();
+        self.add = None;
+        cx.notify();
+    }
+    /// Starts waiting downloads while there is room to run them. Called whenever
+    /// the list changes: a new download, a finished one, a setting.
+    pub(crate) fn pump(&mut self, cx: &mut Context<Self>) {
+        let limit = self.settings.active();
+        let mut active = self
+            .tasks
+            .iter()
+            .filter(|task| task.status.is_active())
+            .count();
+        if active >= limit {
+            return;
+        }
+
+        // High priority first, oldest first within a priority. The list's
+        // display sort is separate from the order downloads actually start.
+        let mut waiting: Vec<usize> = self
+            .tasks
+            .iter()
+            .enumerate()
+            .filter(|(_, task)| task.status == Status::Queued && !task.source.is_empty())
+            .filter(|(_, task)| !self.jobs.iter().any(|job| job.id() == task.id))
+            .map(|(ix, _)| ix)
+            .collect();
+        waiting.sort_by_key(|ix| {
+            let task = &self.tasks[*ix];
+            (std::cmp::Reverse(task.priority), task.added, task.id)
+        });
+
+        let connections = self.settings.connections();
+        let mut started = false;
+        for ix in waiting {
+            if active >= limit {
+                break;
+            }
+            let (id, url, dir, limit, checksum, applied, cookies, post, browser_proxy) = {
+                let task = &self.tasks[ix];
+                (
+                    task.id,
+                    task.final_url.clone().unwrap_or_else(|| task.source.clone()),
+                    task.dir.clone(),
+                    self.limit_for(task),
+                    task.checksum.clone(),
+                    mdm_core::siterules::for_url(
+                        &self.settings.site_rules,
+                        &task.source,
+                    ),
+                    task.cookies.clone(),
+                    task.post.clone(),
+                    match (&task.proxy, &task.proxy_pac) {
+                        (Some(url), _) if !url.is_empty() => Some(mdm_core::settings::ProxySettings {
+                            mode: ProxyMode::Manual,
+                            url: url.clone(),
+                            http: true,
+                            https: true,
+                            ..Default::default()
+                        }),
+                        (_, Some(pac)) if !pac.is_empty() => Some(mdm_core::settings::ProxySettings {
+                            mode: ProxyMode::Pac,
+                            script: pac.clone(),
+                            ..Default::default()
+                        }),
+                        _ => None,
+                    },
+                )
+            };
+            match self.runner.start(
+                id,
+                &url,
+                dir,
+                connections,
+                browser_proxy.as_ref().unwrap_or(&self.settings.proxy),
+                &checksum,
+                &applied,
+                cookies.as_deref(),
+                post.as_deref(),
+            ) {
+                Ok(job) => {
+                    job.set_limit(limit);
+                    self.jobs.push(job);
+                    self.tasks[ix].status = Status::Connecting;
+                    active += 1;
+                    started = true;
+                }
+                Err(why) => {
+                    eprintln!("download did not start: {why}");
+                    self.tasks[ix].status = Status::Failed;
+                    self.tasks[ix].error = Some(why);
+                    started = true;
+                }
+            }
+        }
+        if started {
+            self.persist();
+        }
+        cx.notify();
+    }
+    /// Copy the video engine's progress into the matching rows.
+    pub(crate) fn poll_videos(&mut self, cx: &mut Context<Self>) {
+        let Some(hub) = &self.video else {
+            return;
+        };
+        // Collect first: the hub is borrowed immutably while rows are changed.
+        let updates: Vec<(u64, mdm_core::video::Progress)> = self
+            .tasks
+            .iter()
+            .filter_map(|task| {
+                task.video_id
+                    .and_then(|id| hub.progress(id).map(|p| (task.id, p)))
+            })
+            .collect();
+        if updates.is_empty() {
+            return;
+        }
+        let mut changed = false;
+        let mut settled = false;
+        let mut completed: Vec<(u64, String)> = Vec::new();
+        for (task_id, progress) in updates {
+            let Some(slot) = self.tasks.iter_mut().find(|t| t.id == task_id) else {
+                continue;
+            };
+            let status = match progress.state {
+                mdm_core::video::State::Running => Status::Running,
+                mdm_core::video::State::Done(path) => {
+                    completed.push((task_id, path.to_string_lossy().into_owned()));
+                    Status::Done
+                }
+                mdm_core::video::State::Failed(why) => {
+                    slot.error = Some(why);
+                    Status::Failed
+                }
+                mdm_core::video::State::Stopped => Status::Paused,
+            };
+            if slot.status != status {
+                settled = true;
+                changed = true;
+                slot.status = status;
+            }
+            if slot.done != progress.downloaded || slot.rate != progress.speed as u64 {
+                changed = true;
+                slot.done = progress.downloaded;
+                slot.rate = progress.speed as u64;
+            }
+            if slot.size != progress.total {
+                changed = true;
+                slot.size = progress.total;
+            }
+        }
+        for (id, path) in completed {
+            let slot = self.tasks.iter_mut().find(|t| t.id == id);
+            if let Some(slot) = slot {
+                // The engine reports the saved file; keep the row's name honest.
+                if let Some(name) = std::path::Path::new(&path).file_name() {
+                    slot.name = name.to_string_lossy().into_owned();
+                }
+            }
+            if self.settings.sound_on_done {
+                play_done_sound();
+            }
+        }
+        if settled {
+            self.persist();
+        }
+        if changed {
+            cx.notify();
+        }
+    }
+    /// Takes each running download's state and puts it in its row.
+    pub(crate) fn poll_jobs(&mut self, cx: &mut Context<Self>) {
+        if self.jobs.is_empty() {
+            return;
+        }
+        let updates: Vec<Task> = self.jobs.iter_mut().map(|job| job.poll()).collect();
+        let mut changed = false;
+        // A status is worth a write to disk; a byte count is not — that is 8
+        // times a second while a download runs.
+        let mut settled = false;
+        let mut to_extract: Vec<(u64, std::path::PathBuf)> = Vec::new();
+        for update in updates {
+            match self.tasks.iter_mut().find(|task| task.id == update.id) {
+                Some(slot) => {
+                    if slot.done != update.done
+                        || slot.status != update.status
+                        || slot.size != update.size
+                    {
+                        changed = true;
+                    }
+                    if slot.status != update.status {
+                        settled = true;
+                        if update.status == Status::Done {
+                            if self.settings.sound_on_done {
+                                play_done_sound();
+                            }
+                            if self.settings.auto_extract
+                                && mdm_core::extract::kind(&update.path()).is_some()
+                            {
+                                to_extract.push((update.id, update.path()));
+                            }
+                        }
+                    }
+                    // A fresh snapshot replaces the row, but the cap the user
+                    // set on this one belongs to the row, not to the engine.
+                    let own_limit = slot.speed_limit;
+                    let own_checksum = slot.checksum.clone();
+                    let own_extract = slot.extract.clone();
+                    let own_priority = slot.priority;
+                    *slot = update;
+                    slot.speed_limit = own_limit;
+                    slot.checksum = own_checksum;
+                    slot.extract = own_extract;
+                    slot.priority = own_priority;
+                }
+                None => {
+                    self.tasks.insert(0, update);
+                    changed = true;
+                }
+            }
+        }
+        // A job that is over gives its slot to whatever waits behind it.
+        let finished = self.jobs.iter().any(|job| job.is_over());
+        if finished {
+            self.jobs.retain(|job| !job.is_over());
+        }
+        if settled {
+            self.persist();
+        }
+        if changed {
+            cx.notify();
+        }
+        if finished {
+            self.pump(cx);
+        }
+
+        if !to_extract.is_empty() {
+            let keep = self.settings.keep_archive;
+            cx.spawn(async move |this, cx| {
+                for (id, path) in to_extract {
+                    let to_unpack = path.clone();
+                    let outcome = cx
+                        .background_executor()
+                        .spawn(async move { mdm_core::extract::unpack(&to_unpack) })
+                        .await;
+                    let _ = this.update(cx, |shell, cx| {
+                        if let Some(task) = shell.tasks.iter_mut().find(|task| task.id == id) {
+                            match outcome {
+                                Ok(dir) => {
+                                    task.extract = Some(fmt(
+                                        tr("Extracted to {folder}"),
+                                        &[("folder", &data(dir.display()))],
+                                    ));
+                                    if !keep {
+                                        let _ = std::fs::remove_file(&path);
+                                    }
+                                }
+                                Err(why) => {
+                                    task.extract = Some(fmt(
+                                        tr("Couldn't extract it: {why}"),
+                                        &[("why", &data(why))],
+                                    ));
+                                }
+                            }
+                            shell.persist();
+                            cx.notify();
+                        }
+                    });
+                }
+            })
+            .detach();
+        }
+    }
+    /// Hands the table what it draws this frame: the rows `visible` names, the
+    /// tokens and row height, and what the empty state says.
+    pub(crate) fn fill_table(&self, t: &Tokens, view: View, visible: &[usize]) {
+        let mut snap = self.table_data.borrow_mut();
+        snap.tokens = *t;
+        snap.density = self.density;
+        snap.rows.clear();
+        snap.rows.reserve(visible.len());
+        for &ix in visible {
+            if let Some(task) = self.tasks.get(ix) {
+                snap.rows
+                    .push(Row::of(task, ix, self.selection.contains(task.id)));
+            }
+        }
+        let searching = !self.query.trim().is_empty();
+        snap.empty_title = if searching {
+            tr("No matching downloads").to_owned()
+        } else {
+            tr("No downloads yet").to_owned()
+        };
+        snap.empty_hint = if searching {
+            tr("Try another word, or press Esc to clear the search").to_owned()
+        } else {
+            view.empty_hint().to_owned()
+        };
+        snap.show_new = !searching;
+    }
+    pub(crate) fn downloads(&self, t: &Tokens, view: View, cx: &mut Context<Self>) -> impl IntoElement {
+        let visible = self.visible();
+        self.fill_table(t, view, &visible);
+        let table = self.table.clone();
+        v_flex()
+            .flex_1()
+            .min_w_0()
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .track_focus(&self.focus)
+                    .on_key_down(cx.listener(Self::on_key))
+                    .child(
+                        h_flex()
+                            .h(px(44.))
+                            .px_4()
+                            .items_center()
+                            .justify_between()
+                            .border_b_1()
+                            .border_color(t.border)
+                            .child(div().font_semibold().child(view.label()))
+                            .child(
+                                h_flex()
+                                    .gap_3()
+                                    .items_center()
+                                    .child(
+                                        div().text_xs().text_color(t.text_tertiary).child(fmt(
+                                            tr("{shown} shown · {selected} selected"),
+                                            &[
+                                                ("shown", &data(visible.len())),
+                                                ("selected", &data(self.selection.ids().len())),
+                                            ],
+                                        )),
+                                    ),
+                            ),
+                    )
+                    .child(match table {
+                        Some(state) => downloads_table::element(&state, self.density),
+                        None => div().flex_1().into_any_element(),
+                    })
+                    // The selected download's properties sit under the list, above
+                    // the status bar: the counts and the total speed stay at the
+                    // window's bottom edge, where they have always been.
+                    .when(self.shown().is_some(), |this| this.child(self.detail(t, cx)))
+                    .child(
+                        h_flex()
+                            .h(px(28.))
+                            .flex_shrink_0()
+                            .px_4()
+                            .items_center()
+                            .justify_between()
+                            .border_t_1()
+                            .border_color(t.border)
+                            .bg(t.surface_sunken)
+                            .child(
+                                div().text_xs().text_color(t.text_tertiary).child(fmt(
+                                    tr("{active} downloading · {queued} queued"),
+                                    &[
+                                        (
+                                            "active",
+                                            &data(
+                                                self.tasks
+                                                    .iter()
+                                                    .filter(|t| t.status.is_active())
+                                                    .count(),
+                                            ),
+                                        ),
+                                        (
+                                            "queued",
+                                            &data(
+                                                self.tasks
+                                                    .iter()
+                                                    .filter(|t| t.status == Status::Queued)
+                                                    .count(),
+                                            ),
+                                        ),
+                                    ],
+                                )),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(t.text_tertiary)
+                                    .child(fmt(
+                                        tr("Total speed ↓ {rate}"),
+                                        &[("rate", &data(rate(self.total_rate())))],
+                                    )),
+                            ),
+                    ),
+            )
+    }
+    /// Runs a row menu's action on `row`.
+    pub(crate) fn menu_do(&mut self, action: MenuAction, row: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(task) = self.tasks.get(row).cloned() else {
+            cx.notify();
+            return;
+        };
+        match action {
+            MenuAction::Open => open_with(&task.path(), false),
+            MenuAction::Reveal => open_with(&task.path(), true),
+            MenuAction::CopyLink => {
+                if let Ok(mut clipboard) = arboard::Clipboard::new() {
+                    let _ = clipboard.set_text(task.source.clone());
+                }
+            }
+            MenuAction::Redownload => {
+                self.start_download(task.source.clone(), task.checksum.clone(), cx)
+            }
+            MenuAction::VerifyChecksum => {
+                let input = cx.new(|cx| {
+                    InputState::new(window, cx).placeholder(tr("sha256:… or paste the hex digest"))
+                });
+                if !task.checksum.is_empty() {
+                    let known = task.checksum.clone();
+                    input.update(cx, |state, cx| state.set_value(known, window, cx));
+                }
+                self.checksum_dialog = Some(ChecksumDialog {
+                    row,
+                    input,
+                    result: String::new(),
+                });
+            }
+            MenuAction::Trash => {
+                if self.settings.confirm_delete {
+                    self.confirm_dialog = Some(ConfirmDialog {
+                        text: fmt(
+                            tr("Move “{name}” and its file to the Trash?"),
+                            &[("name", &i18n::isolate(&task.name))],
+                        ),
+                        action: ConfirmAction::TrashRow(row),
+                    });
+                } else {
+                    self.trash_row(row, cx);
+                }
+            }
+            MenuAction::Remove => self.remove_at(row, cx),
+        }
+        cx.notify();
+    }
+    /// The selected download's properties, as a strip along the bottom of the
+    /// list: what it is and how its segments stand on the left, its numbers in
+    /// columns on the right.
+    pub(crate) fn detail(&self, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+        let body = self.shown().map(|task| self.detail_body(t, task, cx));
+        v_flex()
+            .w_full()
+            .flex_shrink_0()
+            .border_t_1()
+            .border_color(t.border)
+            .bg(t.surface)
+            .px_4()
+            .py_3()
+            .gap_2()
+            .when_some(body, |this, body| this.child(body))
+    }
+    pub(crate) fn detail_body(&self, t: &Tokens, task: &Task, cx: &mut Context<Self>) -> AnyElement {
+        let size = task.size.map(bytes).unwrap_or_else(|| tr("size unknown").into());
+        let cells = 12;
+        // Each cell covers one slice of the file. Fill it by how much of that
+        // slice the engine's segments have actually downloaded, so a row with
+        // two fast pieces and two slow ones reads as two full and two short
+        // bars — not as one even block of colour.
+        let fills = task.segment_fills(cells);
+        let host = if task.host.is_empty() {
+            "—".to_string()
+        } else {
+            task.host.clone()
+        };
+        let active = task.status.is_active();
+
+        // The left block: what the file is, and how its pieces stand.
+        let identity = v_flex()
+            .flex_1()
+            .min_w_0()
+            .gap_1()
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .font_semibold()
+                    .child(task.name.clone()),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(t.text_tertiary)
+                    .child(format!("{size} · {host}")),
+            )
+            .when_some(task.error.clone(), |this, error| {
+                this.child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .text_xs()
+                        .text_color(t.danger)
+                        .child(error),
+                )
+            })
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child(div().text_xs().text_color(t.text_tertiary).child(tr("Segments")))
+                    .child(h_flex().gap_0p5().children((0..cells).map(move |i| {
+                        div()
+                            .flex_1()
+                            .h(px(10.))
+                            .rounded(layout::RADIUS_SM)
+                            .bg(t.track)
+                            .child(
+                                div()
+                                    .h_full()
+                                    .w(relative(fills[i]))
+                                    .rounded(layout::RADIUS_SM)
+                                    .bg(t.accent),
+                            )
+                    }))),
+            );
+
+        // The right block: the numbers, three to a row.
+        let mut numbers = v_flex().w(px(560.)).flex_shrink_0().gap_1();
+        numbers = numbers.child(
+            h_flex()
+                .gap_6()
+                .child(
+                    div().flex_1().min_w_0().child(field(
+                        t,
+                        tr("Connection"),
+                        if active {
+                            format!("{} / {}", task.connections, task.connections_max)
+                        } else {
+                            "—".to_string()
+                        },
+                    )),
+                )
+                .child(
+                    div().flex_1().min_w_0().child(field(
+                        t,
+                        tr("Speed"),
+                        if active { rate(task.rate) } else { "—".to_string() },
+                    )),
+                )
+                .child(div().flex_1().min_w_0().child(field(t, tr("Downloaded"), bytes(task.done)))),
+        );
+        numbers = numbers.child(
+            h_flex()
+                .gap_6()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(field(t, tr("Category"), task.category.label().to_string())),
+                )
+                .child(
+                    div().flex_1().min_w_0().child(field(
+                        t,
+                        tr("Added"),
+                        if task.added == 0 {
+                            // Written before rows carried a date.
+                            "—".to_string()
+                        } else {
+                            ago(task.added)
+                        },
+                    )),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(field(t, tr("Save to"), task.dir.display().to_string())),
+                ),
+        );
+        numbers = numbers.child(
+            v_flex()
+                .gap_1()
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(t.text_tertiary)
+                        .child(fmt(
+                            tr("Speed limit · {limit}"),
+                            &[(
+                                "limit",
+                                &if task.speed_limit > 0 {
+                                    data(format!("{} MB/s", task.speed_limit / 1_000_000))
+                                } else {
+                                    tr("Follow the global limit").to_owned()
+                                },
+                            )],
+                        )),
+                )
+                .child(h_flex().gap_1().children(
+                    [0, 1_000_000, 5_000_000, 10_000_000]
+                        .into_iter()
+                        .map(|bytes| self.row_limit_choice(t, task.id, bytes, cx))
+                        .collect::<Vec<_>>(),
+                )),
+        );
+        numbers = numbers.when(!task.checksum.is_empty(), |this| {
+            this.child(field(t, tr("Checksum"), shorten(&task.checksum, 40)))
+        });
+        numbers = numbers.when_some(task.extract.clone(), |this, note| {
+            let color = if note.starts_with(tr("Extract failed")) {
+                t.danger
+            } else {
+                t.success
+            };
+            this.child(
+                h_flex()
+                    .justify_between()
+                    .gap_3()
+                    .child(div().flex_shrink_0().text_xs().text_color(t.text_tertiary).child(tr("Extract")))
+                    .child(div().min_w_0().truncate().text_xs().text_color(color).child(note)),
+            )
+        });
+
+        h_flex()
+            .items_start()
+            .gap_6()
+            .child(identity)
+            .child(numbers)
+            .into_any_element()
+    }
+}

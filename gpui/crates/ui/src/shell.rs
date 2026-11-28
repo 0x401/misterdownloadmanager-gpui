@@ -53,7 +53,9 @@ pub(crate) use browser::query_host_status;
 pub(crate) use files::*;
 pub(crate) use widgets::*;
 use browser::BrowserLookup;
-use overlays::{AddSheet, ChecksumDialog, ConfirmAction, ConfirmDialog};
+use overlays::{AddSheet, ChecksumDialog};
+pub(crate) use overlays::ConfirmAction;
+use overlays::ConfirmDialog;
 
 /// Which downloads the list shows: the sidebar's rows.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -414,15 +416,15 @@ impl Render for Shell {
             }));
         }
         let t = self.tokens();
+        let confirm_dialog = self
+            .confirm_dialog
+            .as_ref()
+            .map(|dialog| self.confirm_dialog_view(&t, dialog, cx));
         let sheet = self.add.as_ref().map(|s| self.add_sheet(&t, s, cx));
         let checksum_dialog = self
             .checksum_dialog
             .as_ref()
             .map(|dialog| self.checksum_dialog_view(&t, dialog, cx));
-        let confirm_dialog = self
-            .confirm_dialog
-            .as_ref()
-            .map(|dialog| self.confirm_dialog_view(&t, dialog, cx));
         v_flex()
             .relative()
             .size_full()

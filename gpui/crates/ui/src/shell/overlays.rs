@@ -1,11 +1,13 @@
 //! Everything that floats above the window: the Add sheet, the checksum and
 //! trash dialogs, and the ⌘K command palette.
 
+use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::command::{Command, CommandItem};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::tab::{Tab, TabBar};
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::base::FocusTrapElement as _;
+use gpui_kit::component::{Icon, h_flex, v_flex};
 use mdm_core::i18n::{fmt, t as tr};
 
 use crate::theme::{Tokens, layout};
@@ -89,15 +91,20 @@ pub(crate) struct ChecksumDialog {
     pub(crate) result: String,
 }
 
-/// What a "move to trash?" confirmation does once accepted.
+/// What a "move to trash?" confirmation does once it is accepted.
+#[derive(Clone, Copy)]
 pub(crate) enum ConfirmAction {
     TrashSelection,
     TrashRow(usize),
 }
 
+/// The question the window asks before a file leaves the list: the sentence
+/// that names what goes, the action the answer runs, and the handle that holds
+/// the keyboard inside the panel while it is up.
 pub(crate) struct ConfirmDialog {
     pub(crate) text: String,
     pub(crate) action: ConfirmAction,
+    pub(crate) focus: FocusHandle,
 }
 
 impl Shell {
@@ -624,9 +631,33 @@ impl Shell {
             )
             .into_any_element()
     }
-    /// A small confirmation over the list: "move these to the trash?".
+    /// Asks before the Trash. The panel traps the keyboard while it is up and
+    /// gives the list its focus back when it goes.
+    pub(crate) fn confirm_trash(
+        &mut self,
+        text: String,
+        action: ConfirmAction,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let focus = cx.focus_handle();
+        focus.focus(window, cx);
+        self.confirm_dialog = Some(ConfirmDialog { text, action, focus });
+        cx.notify();
+    }
+
+    /// Closes the question and returns the keyboard to the downloads list.
+    pub(crate) fn close_confirm(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.confirm_dialog = None;
+        window.focus(&self.focus.clone(), cx);
+        cx.notify();
+    }
+
+    /// A destructive confirmation: the sentence names what goes, the button
+    /// that takes it carries the danger styling, and Tab stays inside.
     pub(crate) fn confirm_dialog_view(&self, t: &Tokens, dialog: &ConfirmDialog, cx: &mut Context<Self>) -> AnyElement {
         let text = dialog.text.clone();
+        let action = dialog.action;
         div()
             .absolute()
             .inset_0()
@@ -640,23 +671,29 @@ impl Shell {
                     .bg(t.scrim)
                     .id("confirm-scrim")
                     .occlude()
-                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
-                        this.confirm_dialog = None;
-                        cx.notify();
+                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                        this.close_confirm(window, cx);
                     })),
             )
             .child(
                 v_flex()
-                    .w(px(360.))
+                    .w(px(380.))
                     .p_5()
-                    .gap_3()
+                    .gap_4()
                     .rounded(layout::RADIUS_XL)
                     .bg(t.surface)
                     .border_1()
                     .border_color(t.border_strong)
                     .occlude()
-                    .child(div().text_size(px(15.)).font_semibold().child(tr("Move to Trash")))
-                    .child(div().text_xs().text_color(t.text_tertiary).child(text))
+                    .track_focus(&dialog.focus)
+                    .focus_trap("confirm-dialog", &dialog.focus)
+                    .child(
+                        h_flex()
+                            .gap_2()
+                            .items_start()
+                            .child(Icon::new(IconName::Trash).text_color(t.danger))
+                            .child(div().text_size(px(15.)).font_semibold().child(text)),
+                    )
                     .child(
                         h_flex()
                             .justify_end()
@@ -665,21 +702,21 @@ impl Shell {
                                 Button::new("confirm-cancel")
                                     .label(tr("Cancel"))
                                     .ghost()
-                                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
-                                        this.confirm_dialog = None;
-                                        cx.notify();
+                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                        this.close_confirm(window, cx);
                                     })),
                             )
                             .child(
                                 Button::new("confirm-trash")
                                     .label(tr("Move to Trash"))
-                                    .primary()
-                                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
-                                        let Some(dlg) = this.confirm_dialog.take() else { return };
-                                        match dlg.action {
+                                    .danger()
+                                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                                        this.confirm_dialog = None;
+                                        match action {
                                             ConfirmAction::TrashSelection => this.trash_selected_now(cx),
                                             ConfirmAction::TrashRow(at) => this.trash_row(at, cx),
                                         }
+                                        window.focus(&this.focus.clone(), cx);
                                         cx.notify();
                                     })),
                             ),
@@ -687,6 +724,7 @@ impl Shell {
             )
             .into_any_element()
     }
+
     /// The ⌘K palette: a searchable list of places to go.
     pub(crate) fn command_palette(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let shell = cx.entity();

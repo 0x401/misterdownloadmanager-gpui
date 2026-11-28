@@ -173,18 +173,16 @@ impl Shell {
         }
     }
     /// ⌘⌫: put the selected files in the Trash.
-    pub(crate) fn trash_selected(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn trash_selected(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.settings.confirm_delete {
             let count = self.selection.ids().len();
-            self.confirm_dialog = Some(ConfirmDialog {
-                text: tn(
-                    count as u64,
-                    "Move the {n} chosen download and its file to the Trash?",
-                    "Move the {n} chosen downloads and their files to the Trash?",
-                ),
-                action: ConfirmAction::TrashSelection,
-            });
-            cx.notify();
+            let title = tn(
+                count as u64,
+                "Move the {n} chosen download and its file to the Trash?",
+                "Move the {n} chosen downloads and their files to the Trash?",
+            )
+            .to_string();
+            self.confirm_trash(title, ConfirmAction::TrashSelection, window, cx);
             return;
         }
         self.trash_selected_now(cx);
@@ -270,8 +268,7 @@ impl Shell {
             return;
         }
         if key == "escape" && self.confirm_dialog.is_some() {
-            self.confirm_dialog = None;
-            cx.notify();
+            self.close_confirm(window, cx);
             return;
         }
 
@@ -291,7 +288,7 @@ impl Shell {
             ("c", true) => self.copy_link(cx),
             ("o", true) => self.open_selected(false),
             ("r", true) => self.open_selected(true),
-            ("backspace", true) => self.trash_selected(cx),
+            ("backspace", true) => self.trash_selected(window, cx),
             ("k", true) => {
                 let focus = self.search.read(cx).focus_handle(cx);
                 window.focus(&focus, cx);
@@ -813,13 +810,11 @@ impl Shell {
             }
             MenuAction::Trash => {
                 if self.settings.confirm_delete {
-                    self.confirm_dialog = Some(ConfirmDialog {
-                        text: fmt(
-                            tr("Move “{name}” and its file to the Trash?"),
-                            &[("name", &i18n::isolate(&task.name))],
-                        ),
-                        action: ConfirmAction::TrashRow(row),
-                    });
+                    let title = fmt(
+                        tr("Move “{name}” and its file to the Trash?"),
+                        &[("name", &i18n::isolate(&task.name))],
+                    );
+                    self.confirm_trash(title, ConfirmAction::TrashRow(row), window, cx);
                 } else {
                     self.trash_row(row, cx);
                 }

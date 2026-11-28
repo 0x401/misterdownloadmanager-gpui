@@ -308,7 +308,7 @@ fn classify(env: Envelope, reply: SyncSender<String>) -> Option<Request> {
     } else if env.hide_site.is_some() {
         Some(("hide-site", None))
     } else if env.panel.is_some() {
-        Some(("panel", None))
+        Some(("panel", env.url.clone()))
     } else if let Some(host) = env.exclude_site {
         Some(("exclude-site", Some(host)))
     } else if let Some(host) = env.include_site {

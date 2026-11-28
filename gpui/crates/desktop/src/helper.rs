@@ -172,6 +172,11 @@ impl Message {
         }
         if let Some(v) = &self.panel {
             body.insert("panel".into(), v.clone());
+            // The panel question names the page at the top level; the app
+            // needs it to decide whether this site's button should show.
+            if !self.url.is_empty() {
+                body.insert("url".into(), serde_json::json!(self.url));
+            }
         }
         if let Some(v) = &self.exclude_site {
             body.insert("exclude_site".into(), serde_json::json!(v));

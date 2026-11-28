@@ -2177,8 +2177,8 @@ impl Shell {
                     let _ = reply.send(json_line(&VideoReply::from(answer)));
                 }
                 mdm_core::browser_ipc::Request::UiControl { kind, value, reply } => {
-                    self.ui_control(&kind, value.as_deref(), cx);
-                    let _ = reply.send(json_line(&serde_json::json!({ "ok": true })));
+                    let hidden = self.ui_control(&kind, value.as_deref(), cx);
+                    let _ = reply.send(json_line(&serde_json::json!({ "ok": !hidden })));
                 }
                 mdm_core::browser_ipc::Request::Links { urls, part, reply, .. } => {
                     let answer = self.take_link_batch(urls, part, cx);
@@ -2320,7 +2320,8 @@ impl Shell {
     /// Buttons in the extension that ask the app to show itself or a row.
     /// The ones about the video button's panel have no setting of ours yet;
     /// answering `ok` lets the extension use its own defaults.
-    fn ui_control(&mut self, kind: &str, value: Option<&str>, cx: &mut Context<Self>) {
+    /// Returns whether the button should be hidden for this site.
+    fn ui_control(&mut self, kind: &str, value: Option<&str>, cx: &mut Context<Self>) -> bool {
         match kind {
             "open" => cx.notify(),
             "open-options" => self.go(Route::Settings(Section::General), cx),
@@ -2351,10 +2352,20 @@ impl Shell {
                     self.persist_settings();
                 }
             }
-            // No per-site button rules yet: let the extension keep its defaults.
-            "show-site" | "hide-site" | "panel" => {}
+            "panel" => {
+                // An excluded site keeps its downloads in the browser: hide
+                // the video button there too.
+                let url = value.unwrap_or_default();
+                return self
+                    .settings
+                    .excluded_sites
+                    .split_whitespace()
+                    .any(|pattern| mdm_core::siterules::matches(url, pattern));
+            }
+            "show-site" | "hide-site" => {}
             _ => {}
         }
+        false
     }
 
     /// Act on one download on behalf of the browser popup's buttons.

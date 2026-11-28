@@ -60,6 +60,8 @@ struct Message {
     links: Vec<String>,
     #[serde(alias = "linksPart")]
     links_part: Option<serde_json::Value>,
+    /// A download the extension left to the browser, for our diagnostic log.
+    declined: Option<serde_json::Value>,
     /// The extension's version, stamped on every message.
     #[serde(default)]
     v: Option<String>,
@@ -251,6 +253,11 @@ pub fn serve() -> usize {
             message.url,
             message.browser()
         ));
+        if let Some(declined) = &message.declined {
+            mdm_core::extension_seen::note(&format!("declined: {declined}"));
+            reply(serde_json::json!({ "ok": true }));
+            continue;
+        }
         if message.is_question() {
             // The popup / quality menu asks the app a question. Pass it
             // through unchanged apart from the few renamed fields, and hand

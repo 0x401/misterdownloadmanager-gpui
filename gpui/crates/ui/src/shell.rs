@@ -584,10 +584,9 @@ impl Shell {
                 task.error = Some(tr("Choose the quality again after a restart").into());
             }
         }
-        let mut selection = Selection::default();
-        if let Some(first) = tasks.first() {
-            selection.set(first.id);
-        }
+        // Nothing is selected at start-up: the list opens with no row marked,
+        // and the properties strip under it stays out of the way until one is.
+        let selection = Selection::default();
         let next_id = tasks.iter().map(|t| t.id).max().unwrap_or(0);
         let search = cx.new(|cx| {
             InputState::new(window, cx)
@@ -833,7 +832,7 @@ impl Shell {
             .selection
             .focus()
             .is_some_and(|id| visible.iter().any(|ix| self.tasks[*ix].id == id));
-        if !focus_shown {
+        if !focus_shown && !self.selection.ids().is_empty() {
             match visible.first() {
                 Some(ix) => self.selection.set(self.tasks[*ix].id),
                 None => self.selection = Selection::default(),
@@ -1014,17 +1013,16 @@ impl Shell {
 
     /// The task the detail panel describes: the focused row when it is in the
     /// view, else the first row that is.
+    /// The row the properties strip describes: the one the selection has
+    /// focused, and nothing when no row is marked — the strip is for a download
+    /// the user picked, not for whatever happens to be first.
     fn shown(&self) -> Option<&Task> {
         let visible = self.visible();
-        let focus = self.selection.focus();
-        focus
-            .and_then(|id| {
-                visible
-                    .iter()
-                    .find(|ix| self.tasks[**ix].id == id)
-                    .map(|ix| &self.tasks[*ix])
-            })
-            .or_else(|| visible.first().map(|ix| &self.tasks[*ix]))
+        let focus = self.selection.focus()?;
+        visible
+            .iter()
+            .find(|ix| self.tasks[**ix].id == focus)
+            .map(|ix| &self.tasks[*ix])
     }
 
     fn total_rate(&self) -> u64 {
@@ -1497,12 +1495,13 @@ impl Render for Shell {
                 TableState::new(DownloadsTable::new(shell, data), window, cx)
                     .sortable(true)
                     .col_resizable(true)
-                    .col_movable(false)
+                    .col_movable(true)
                     .row_selectable(false)
                     .cell_selectable(false)
             }));
         }
         let t = self.tokens();
+        crate::theme::dress_table(cx, &t);
         let sheet = self.add.as_ref().map(|s| self.add_sheet(&t, s, cx));
         let checksum_dialog = self
             .checksum_dialog

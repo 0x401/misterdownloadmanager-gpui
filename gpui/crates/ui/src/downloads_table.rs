@@ -110,11 +110,24 @@ pub(crate) type Shared = Rc<RefCell<Snapshot>>;
 pub(crate) struct DownloadsTable {
     shell: Entity<Shell>,
     shared: Shared,
+    /// Which column is drawn where: `order[position]` is the column's own
+    /// number. The table moves columns by position and then asks for a cell by
+    /// position, so the delegate has to keep the mapping itself.
+    order: Vec<usize>,
 }
 
 impl DownloadsTable {
     pub(crate) fn new(shell: Entity<Shell>, shared: Shared) -> Self {
-        Self { shell, shared }
+        Self {
+            shell,
+            shared,
+            order: (0..COLS).collect(),
+        }
+    }
+
+    /// The column that is drawn at `position`.
+    fn logical(&self, position: usize) -> usize {
+        self.order.get(position).copied().unwrap_or(position)
     }
 
     fn tokens(&self) -> Tokens {
@@ -198,7 +211,7 @@ impl TableDelegate for DownloadsTable {
         _window: &mut Window,
         cx: &mut Context<TableState<Self>>,
     ) {
-        let Some(key) = column_sort(col_ix) else {
+        let Some(key) = column_sort(self.logical(col_ix)) else {
             return;
         };
         self.shell.update(cx, |shell, cx| {
@@ -206,6 +219,36 @@ impl TableDelegate for DownloadsTable {
             shell.descending = sort == ColumnSort::Descending;
             cx.notify();
         });
+    }
+
+    fn move_column(
+        &mut self,
+        col_ix: usize,
+        to_ix: usize,
+        _window: &mut Window,
+        _cx: &mut Context<TableState<Self>>,
+    ) {
+        if col_ix >= self.order.len() || to_ix >= self.order.len() || col_ix == to_ix {
+            return;
+        }
+        let logical = self.order.remove(col_ix);
+        self.order.insert(to_ix, logical);
+    }
+
+    /// A header cell: the table draws the band, the resize handle, the drag
+    /// affordance and the sort icon; this says which column's name goes there.
+    fn render_th(
+        &mut self,
+        col_ix: usize,
+        _window: &mut Window,
+        _cx: &mut Context<TableState<Self>>,
+    ) -> impl IntoElement {
+        let t = self.tokens();
+        let name = column_name(self.logical(col_ix));
+        div()
+            .text_xs()
+            .text_color(t.text_tertiary)
+            .child(name)
     }
 
     /// A row: the table draws its height, its separators and its stripes; the
@@ -247,7 +290,7 @@ impl TableDelegate for DownloadsTable {
         };
         let t = self.tokens();
         let density = self.shared.borrow().density;
-        let cell = match col_ix {
+        let cell = match self.logical(col_ix) {
             COL_NAME => name_cell(&t, &row),
             COL_STATUS => status_cell(&t, &row),
             COL_PROGRESS => progress_cell(&t, &row),

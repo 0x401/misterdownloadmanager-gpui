@@ -104,3 +104,15 @@ pub mod layout {
     pub const RADIUS_MD: Pixels = px(6.);
     pub const RADIUS_XL: Pixels = px(12.);
 }
+
+/// Points gpui-kit's table colours at this design's tokens, so its row
+/// separators, header band and header text read like the rest of the window
+/// instead of the component's own greys.
+pub fn dress_table(cx: &mut App, t: &Tokens) {
+    let theme = gpui_kit::component::Theme::global_mut(cx);
+    theme.colors.table_row_border = t.border.into();
+    theme.colors.table_head = t.surface_sunken.into();
+    theme.colors.table_head_foreground = t.text_tertiary.into();
+    theme.colors.table_even = t.surface.into();
+    theme.colors.border = t.border.into();
+}

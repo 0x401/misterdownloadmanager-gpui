@@ -459,7 +459,7 @@ impl Render for Shell {
             .size_full()
             .bg(t.canvas)
             .text_color(t.text_primary)
-            .text_size(px(13.))
+            .text_size(rems(0.8125))
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                 let key = event.keystroke.key.as_str();
                 let with_cmd =

@@ -563,7 +563,7 @@ fn name_cell(t: &Tokens, row: &Row) -> AnyElement {
             .flex_1()
             .min_w_0()
             .truncate()
-            .text_size(px(13.))
+            .text_size(rems(0.8125))
             .child(row.name.clone()),
     );
     if let Some(note) = &row.note {

@@ -447,7 +447,7 @@ impl Shell {
                             .items_center()
                             .child(
                                 div()
-                                    .text_size(px(16.))
+                                    .text_size(rems(1.0))
                                     .font_semibold()
                                     .child(tr("Add new download")),
                             )
@@ -611,7 +611,7 @@ impl Shell {
                     .focus_trap("checksum-dialog", &dialog.focus)
                     .child(
                         div()
-                            .text_size(px(16.))
+                            .text_size(rems(1.0))
                             .font_semibold()
                             .child(tr("Verify checksum")),
                     )
@@ -767,7 +767,7 @@ impl Shell {
                             .gap_2()
                             .items_start()
                             .child(Icon::new(IconName::Trash).text_color(t.danger))
-                            .child(div().text_size(px(15.)).font_semibold().child(text)),
+                            .child(div().text_size(rems(0.9375)).font_semibold().child(text)),
                     )
                     .child(
                         h_flex()

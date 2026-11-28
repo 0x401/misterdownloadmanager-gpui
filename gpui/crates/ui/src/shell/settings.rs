@@ -430,7 +430,7 @@ impl Shell {
                                 .w(px(36.))
                                 .flex()
                                 .justify_center()
-                                .text_size(px(15.))
+                                .text_size(rems(0.9375))
                                 .font_semibold()
                                 .child(self.settings.active().to_string()),
                         )
@@ -616,7 +616,7 @@ impl Shell {
                                 .w(px(36.))
                                 .flex()
                                 .justify_center()
-                                .text_size(px(15.))
+                                .text_size(rems(0.9375))
                                 .font_semibold()
                                 .child(self.settings.connections().to_string()),
                         )

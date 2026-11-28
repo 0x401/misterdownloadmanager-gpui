@@ -214,7 +214,7 @@ impl Shell {
                     .w(px(56.))
                     .flex()
                     .justify_center()
-                    .text_size(px(15.))
+                    .text_size(rems(0.9375))
                     .font_semibold()
                     .child(format!("{hour:02}:{minute:02}")),
             )

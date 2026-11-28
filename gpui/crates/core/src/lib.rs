@@ -14,6 +14,7 @@ pub mod crash;
 pub mod extension_seen;
 pub mod extract;
 pub mod helpers;
+pub mod i18n;
 pub mod launch;
 pub mod queue;
 pub mod schedule;
@@ -24,6 +25,7 @@ pub mod store;
 pub mod task;
 pub mod video;
 
+pub use i18n::{mark, t, tc, tn};
 pub use schedule::{Action, due};
 pub use selection::{Pick, Selection};
 pub use settings::Settings;

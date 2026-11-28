@@ -16,6 +16,14 @@ mdm-engine.workspace = true
 mdm-tools.workspace = true
 mdm-ipc = { path = "../../../crates/ipc" }
 tokio.workspace = true
+# The interface's language: every English text of the UI is looked up here
+# (i18n.rs), the catalogs unpacked from the program's own bytes.
+craft-i18n.workspace = true
+brotli-decompressor.workspace = true
+
+[build-dependencies]
+# Packing the catalogs into the library (build.rs).
+brotli.workspace = true
 
 [lints]
 workspace = true

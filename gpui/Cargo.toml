@@ -40,6 +40,7 @@ brotli-decompressor = "6.3"
 # installs live there. Its own dependencies resolve in this workspace's lock.
 mdm-engine = { path = "../crates/engine", default-features = false }
 mdm-tools = { path = "../crates/tools" }
+mdm-extract = { path = "../crates/extract" }
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "time"] }
 
 # The catalogs are packed with brotli at its best quality in mdm-core's build

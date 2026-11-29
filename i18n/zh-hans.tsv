@@ -2763,7 +2763,7 @@
 	Latvia	拉脱维亚
 #. text in the Options window
 #, machine
-	Launch Mister Download Manager on startup	启动时运行 Mister Download Manager
+	Launch Mister Download Manager on startup	开机时运行 Mister Download Manager
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Lebanon	黎巴嫩

@@ -3030,7 +3030,7 @@
 	Latvia	拉脫維亞
 #. text in the Options window
 #, machine
-	Launch Mister Download Manager on startup	啟動時執行 Mister Download Manager
+	Launch Mister Download Manager on startup	開機時執行 Mister Download Manager
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine

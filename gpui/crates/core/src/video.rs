@@ -103,6 +103,57 @@ pub fn same_store(looked_up: Option<&str>, picked: Option<&str>) -> bool {
     looked_up.unwrap_or("") == picked.unwrap_or("")
 }
 
+/// Turn yt-dlp's English failure into a word the person can act on, the way
+/// the original program does. GPUI has no "Options → Sites Logins" browser
+/// choice, so only the advice that holds here is given; the rest keeps
+/// yt-dlp's own text. `cookies` is whether the page's browser context sent
+/// any, and `private` whether it came from a private window.
+pub fn lookup_error(e: &str, cookies: bool, private: bool) -> String {
+    let lower = e.to_ascii_lowercase();
+    let auth = [
+        "sign in",
+        "log in",
+        "login",
+        "private video",
+        "members-only",
+        "members only",
+        "authentication",
+        "anti-bot",
+        "not a bot",
+        "confirm your age",
+    ]
+    .iter()
+    .any(|s| lower.contains(s));
+    if private && auth {
+        let hint = crate::i18n::t(
+            "Private-window downloads do not use Cookies for video sites from Options. Open the page in a private window, sign in there, and use its Download video button again.",
+        );
+        return format!("{e}\n\n{hint}");
+    }
+    let advice = if lower.contains("anti-bot") {
+        if cookies {
+            "The site's bot check (Cloudflare) refused yt-dlp, even with your browser's cookies for this page. Try again later, or from another browser."
+        } else {
+            "The site's bot check (Cloudflare) refused yt-dlp. If the page opens in your browser, use its Download video button over the video, or try again later."
+        }
+    } else if mdm_tools::proc::untrusted_certificate(e) {
+        "The site's certificate isn't trusted, by yt-dlp nor by this computer: an antivirus's web filter or a proxy that reads HTTPS may be in the way. Turn its HTTPS scanning off, or add its certificate to the computer's, then look the page up again."
+    } else if lower.contains("drm") {
+        "This video is protected (DRM): no tool can save it."
+    } else if lower.contains("unsupported url") {
+        "No video found on this page. Play the video, then use the Download video button over it."
+    } else if lower.contains("sign in") || lower.contains("login") || lower.contains("private video") {
+        if cookies {
+            "The site wants you signed in, even with your browser's cookies for this page. Sign in to it in your browser, then try again."
+        } else {
+            "This video needs you to be signed in. Use the Download video button over it in your browser, which passes your sign-in on, then try again."
+        }
+    } else {
+        return e.to_owned();
+    };
+    format!("{e}\n\n{}", crate::i18n::t(advice))
+}
+
 /// What yt-dlp needs from the browser's request, in the engine's own form.
 /// The stock app's `videodlg::from_browser` does the same; that crate isn't a
 /// dependency here, so the small mapping lives in the shared core instead.
@@ -252,7 +303,11 @@ impl VideoHub {
                 let info = keep.then(|| mdm_tools::video::InfoSlot::new(born));
                 let (looked, out) = match mdm_tools::resolve::look_up_kept(&exe, &url, &from) {
                     Ok(pair) => pair,
-                    Err(e) => return Err(e.to_string()),
+                    Err(e) => {
+                        let sent = !from.jar.is_empty()
+                            || from.cookies.as_deref().is_some_and(|c| !c.trim().is_empty());
+                        return Err(lookup_error(&e.to_string(), sent, from.private));
+                    }
                 };
                 match looked {
                     mdm_tools::resolve::Looked::Video(video) => {
@@ -397,9 +452,11 @@ impl VideoHub {
         ) {
             Ok(job) => job,
             Err(e) => {
+                let sent = !from.jar.is_empty()
+                    || from.cookies.as_deref().is_some_and(|c| !c.trim().is_empty());
                 let _ = self.tx.send(Event::Failed {
                     id,
-                    why: e.to_string(),
+                    why: lookup_error(&e.to_string(), sent, from.private),
                 });
                 return None;
             }
@@ -622,6 +679,18 @@ mod tests {
         assert_eq!(from.user_agent.as_deref(), Some("Browser/1"));
         assert_eq!(from.cookies.as_deref(), Some("sid=secret"));
         assert_eq!(from.jar, jar);
+    }
+
+    #[test]
+    fn lookup_errors_are_explained_in_words() {
+        let drm = lookup_error("ERROR: this is DRM protected", false, false);
+        assert!(drm.contains("DRM"));
+        let sign_in = lookup_error("Sign in to view this video", false, false);
+        assert!(sign_in.contains("signed in"));
+        let private = lookup_error("Private video", true, true);
+        assert!(private.contains("Private-window"));
+        let unknown = "some obscure yt-dlp failure";
+        assert_eq!(lookup_error(unknown, false, false), unknown);
     }
 
     #[test]

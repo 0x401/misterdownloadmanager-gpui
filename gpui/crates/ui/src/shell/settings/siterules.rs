@@ -1,6 +1,5 @@
 //! The site-login rules page's rows and their editing state.
 
-use gpui_kit::component::button::Button;
 use gpui_kit::component::input::Input;
 use mdm_core::i18n::t as tr;
 
@@ -47,20 +46,17 @@ impl Shell {
                     .min_w_0()
                     .child(Input::new(&inputs.headers).small()),
             )
-            .child(
-                Button::new(ElementId::Name(format!("site-rule-browser-{at}").into()))
-                    .label(tr("Browser-like"))
-                    .when(on, |b| b.primary())
-                    .when(!on, |b| b.ghost())
-                    .small()
-                    .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                        if let Some(rule) = this.settings.site_rules.get_mut(at) {
-                            rule.browser_like = !rule.browser_like;
-                            this.persist_settings();
-                            cx.notify();
-                        }
-                    })),
-            )
+            .child(self.bool_switch_named(
+                ElementId::Name(format!("site-rule-browser-{at}").into()),
+                tr("Browser-like"),
+                on,
+                cx,
+                move |this, on| {
+                    if let Some(rule) = this.settings.site_rules.get_mut(at) {
+                        rule.browser_like = on;
+                    }
+                },
+            ))
             .child(
                 div()
                     .w(px(24.))

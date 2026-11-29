@@ -3,6 +3,7 @@
 
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::component::switch::Switch;
 use mdm_core::Category;
 use mdm_core::i18n::t as tr;
 use mdm_core::settings::{ProxyMode, StartupView};
@@ -184,6 +185,29 @@ impl Shell {
             .child(div().flex_1().min_w_0().child(Input::new(input).w_full()))
             .into_any_element()
     }
+    /// A boolean that takes effect as soon as it changes. A controlled
+    /// `Switch` carries its own checked state, focus ring, keyboard activation
+    /// and accessible name — a primary/ghost pair only looked selected and
+    /// could not be reached by Tab (§Forms, §Interaction states).
+    pub(crate) fn bool_switch(
+        &self,
+        id: &'static str,
+        label: &str,
+        checked: bool,
+        cx: &mut Context<Self>,
+        set: impl Fn(&mut Self, bool) + 'static,
+    ) -> AnyElement {
+        Switch::new(id)
+            .label(label.to_owned())
+            .checked(checked)
+            .on_change(cx.listener(move |this, on: &bool, _, cx| {
+                set(this, *on);
+                this.persist_settings();
+                cx.notify();
+            }))
+            .into_any_element()
+    }
+
     pub(crate) fn proxy_toggle(
         &self,
         _t: &Tokens,
@@ -194,19 +218,19 @@ impl Shell {
             ProxyToggle::Http => ("HTTP", self.settings.proxy.http),
             ProxyToggle::Https => ("HTTPS", self.settings.proxy.https),
         };
-        Button::new(ElementId::Name(format!("proxy-toggle-{label}").into()))
-            .label(label)
-            .when(on, |b| b.primary())
-            .when(!on, |b| b.ghost())
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                match which {
-                    ProxyToggle::Http => this.settings.proxy.http = !this.settings.proxy.http,
-                    ProxyToggle::Https => this.settings.proxy.https = !this.settings.proxy.https,
-                }
-                this.persist_settings();
-                cx.notify();
-            }))
-            .into_any_element()
+        self.bool_switch(
+            match which {
+                ProxyToggle::Http => "proxy-toggle-http",
+                ProxyToggle::Https => "proxy-toggle-https",
+            },
+            label,
+            on,
+            cx,
+            move |this, on| match which {
+                ProxyToggle::Http => this.settings.proxy.http = on,
+                ProxyToggle::Https => this.settings.proxy.https = on,
+            },
+        )
     }
     pub(crate) fn folder_choice(
         &self,
@@ -240,11 +264,12 @@ impl Shell {
             .child(label)
             .into_any_element()
     }
-    pub(crate) fn sound_choice(&self, t: &Tokens, on: bool, cx: &mut Context<Self>) -> AnyElement {
+    /// The sound-on-finish boolean, as one switch.
+    pub(crate) fn sound_choice(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         self.on_off_choice(
             t,
             "sound",
-            on,
+            tr("Play a sound"),
             self.settings.sound_on_done,
             cx,
             |this, on| {
@@ -252,26 +277,42 @@ impl Shell {
             },
         )
     }
-    pub(crate) fn on_off_choice(
+
+    /// A boolean setting shown as one `Switch`, replacing the old On/Off
+    /// button pair. `label` names the setting, so the control has an
+    /// accessible name even when it sits beside an existing caption.
+    /// A switch whose meaning comes from the row's caption, not its own text.
+    /// The caption is announced through `accessibility_label` instead of being
+    /// painted twice; the checked state itself stays visible on the track.
+    pub(crate) fn bool_switch_named(
         &self,
-        _t: &Tokens,
-        id: &'static str,
-        on: bool,
-        active_value: bool,
+        id: impl Into<ElementId>,
+        name: &str,
+        checked: bool,
         cx: &mut Context<Self>,
         set: impl Fn(&mut Self, bool) + 'static,
     ) -> AnyElement {
-        let active = active_value == on;
-        Button::new(ElementId::Name(format!("{id}-{on}").into()))
-            .label(if on { tr("On") } else { tr("Off") })
-            .when(active, |b| b.primary())
-            .when(!active, |b| b.ghost())
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                set(this, on);
+        Switch::new(id)
+            .accessibility_label(name.to_owned())
+            .checked(checked)
+            .on_change(cx.listener(move |this, on: &bool, _, cx| {
+                set(this, *on);
                 this.persist_settings();
                 cx.notify();
             }))
             .into_any_element()
+    }
+
+    pub(crate) fn on_off_choice(
+        &self,
+        _t: &Tokens,
+        id: &'static str,
+        label: &str,
+        active_value: bool,
+        cx: &mut Context<Self>,
+        set: impl Fn(&mut Self, bool) + 'static,
+    ) -> AnyElement {
+        self.bool_switch_named(id, label, active_value, cx, set)
     }
     pub(crate) fn active_step(
         &self,

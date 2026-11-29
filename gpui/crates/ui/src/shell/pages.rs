@@ -126,10 +126,7 @@ impl Shell {
                         t,
                         tr("Run a queue on a schedule"),
                         tr("At that time the queue's downloads start, and they all stop again at the stop time."),
-                        h_flex()
-                            .gap_1()
-                            .child(self.schedule_toggle(t, true, cx))
-                            .child(self.schedule_toggle(t, false, cx)),
+                        self.schedule_toggle(t, cx),
                     ))
                     .child(setting_group(
                         t,
@@ -173,23 +170,20 @@ impl Shell {
                     )),
             )
     }
-    pub(crate) fn schedule_toggle(
-        &self,
-        _t: &Tokens,
-        on: bool,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let active = self.settings.schedule.start_at.is_some() == on;
-        Button::new(ElementId::Name(format!("schedule-{on}").into()))
-            .label(if on { tr("On") } else { tr("Off") })
-            .when(active, |b| b.primary())
-            .when(!active, |b| b.ghost())
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+    /// The schedule's on/off state as a single `Switch`. The caption beside
+    /// it names the setting, so the control announces that name to assistive
+    /// technology and is reachable by Tab and Space (§Forms, §Accessibility).
+    pub(crate) fn schedule_toggle(&self, _t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let on = self.settings.schedule.start_at.is_some();
+        self.bool_switch_named(
+            "schedule-on",
+            tr("Run a queue on a schedule"),
+            on,
+            cx,
+            |this, on| {
                 this.settings.schedule.start_at = if on { Some((23, 0, 0)) } else { None };
-                this.persist_settings();
-                cx.notify();
-            }))
-            .into_any_element()
+            },
+        )
     }
     pub(crate) fn time_row(
         &self,

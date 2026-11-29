@@ -755,28 +755,20 @@ pub(crate) fn complex_items(section: Section, entity: Entity<Shell>) -> Vec<Sett
                                         .text_color(t.text_tertiary)
                                         .child(tr("For")),
                                 )
-                                .child(
-                                    Button::new("proxy-http")
-                                        .label("HTTP")
-                                        .when(shell.settings.proxy.http, |b| b.primary())
-                                        .when(!shell.settings.proxy.http, |b| b.ghost())
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.settings.proxy.http = !this.settings.proxy.http;
-                                            this.persist_settings();
-                                            cx.notify();
-                                        })),
-                                )
-                                .child(
-                                    Button::new("proxy-https")
-                                        .label("HTTPS")
-                                        .when(shell.settings.proxy.https, |b| b.primary())
-                                        .when(!shell.settings.proxy.https, |b| b.ghost())
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.settings.proxy.https = !this.settings.proxy.https;
-                                            this.persist_settings();
-                                            cx.notify();
-                                        })),
-                                ),
+                                .child(shell.bool_switch(
+                                    "proxy-http",
+                                    "HTTP",
+                                    shell.settings.proxy.http,
+                                    cx,
+                                    |this, on| this.settings.proxy.http = on,
+                                ))
+                                .child(shell.bool_switch(
+                                    "proxy-https",
+                                    "HTTPS",
+                                    shell.settings.proxy.https,
+                                    cx,
+                                    |this, on| this.settings.proxy.https = on,
+                                )),
                         )
                         .into_any_element()
                 },

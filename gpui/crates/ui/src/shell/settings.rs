@@ -236,15 +236,7 @@ impl Shell {
                         .child(self.on_off_choice(
                             t,
                             "restore-window",
-                            true,
-                            self.settings.restore_window,
-                            cx,
-                            |this, on| this.settings.restore_window = on,
-                        ))
-                        .child(self.on_off_choice(
-                            t,
-                            "restore-window",
-                            false,
+                            tr("Restore window position"),
                             self.settings.restore_window,
                             cx,
                             |this, on| this.settings.restore_window = on,
@@ -264,23 +256,7 @@ impl Shell {
                                 .child(self.on_off_choice(
                                     t,
                                     "launch-startup",
-                                    true,
-                                    self.settings.launch_on_startup,
-                                    cx,
-                                    |this, on| {
-                                        match mdm_core::launch::set(on) {
-                                            Ok(message) => {
-                                                this.settings.launch_on_startup = on;
-                                                this.general_note = message;
-                                            }
-                                            Err(why) => this.general_note = why,
-                                        }
-                                    },
-                                ))
-                                .child(self.on_off_choice(
-                                    t,
-                                    "launch-startup",
-                                    false,
+                                    tr("Launch at startup"),
                                     self.settings.launch_on_startup,
                                     cx,
                                     |this, on| {
@@ -302,15 +278,7 @@ impl Shell {
                                 .child(self.on_off_choice(
                                     t,
                                     "keep-private",
-                                    true,
-                                    self.settings.keep_private_downloads,
-                                    cx,
-                                    |this, on| this.settings.keep_private_downloads = on,
-                                ))
-                                .child(self.on_off_choice(
-                                    t,
-                                    "keep-private",
-                                    false,
+                                    tr("Keep private downloads"),
                                     self.settings.keep_private_downloads,
                                     cx,
                                     |this, on| this.settings.keep_private_downloads = on,
@@ -324,15 +292,7 @@ impl Shell {
                                 .child(self.on_off_choice(
                                     t,
                                     "confirm-delete",
-                                    true,
-                                    self.settings.confirm_delete,
-                                    cx,
-                                    |this, on| this.settings.confirm_delete = on,
-                                ))
-                                .child(self.on_off_choice(
-                                    t,
-                                    "confirm-delete",
-                                    false,
+                                    tr("Confirm before deleting"),
                                     self.settings.confirm_delete,
                                     cx,
                                     |this, on| this.settings.confirm_delete = on,
@@ -454,10 +414,7 @@ impl Shell {
                     t,
                     tr("When a download finishes"),
                     tr("A sound plays when a download finishes."),
-                    h_flex()
-                        .gap_1()
-                        .child(self.sound_choice(t, true, cx))
-                        .child(self.sound_choice(t, false, cx)),
+                    self.sound_choice(t, cx),
                 ))
                 .into_any_element(),
             Section::Archives => v_flex()
@@ -471,15 +428,7 @@ impl Shell {
                         .child(self.on_off_choice(
                             t,
                             "auto-extract",
-                            true,
-                            self.settings.auto_extract,
-                            cx,
-                            |this, on| this.settings.auto_extract = on,
-                        ))
-                        .child(self.on_off_choice(
-                            t,
-                            "auto-extract",
-                            false,
+                            tr("Extract archives"),
                             self.settings.auto_extract,
                             cx,
                             |this, on| this.settings.auto_extract = on,
@@ -494,15 +443,7 @@ impl Shell {
                         .child(self.on_off_choice(
                             t,
                             "keep-archive",
-                            true,
-                            self.settings.keep_archive,
-                            cx,
-                            |this, on| this.settings.keep_archive = on,
-                        ))
-                        .child(self.on_off_choice(
-                            t,
-                            "keep-archive",
-                            false,
+                            tr("Keep the archive"),
                             self.settings.keep_archive,
                             cx,
                             |this, on| this.settings.keep_archive = on,

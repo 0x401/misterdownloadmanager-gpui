@@ -188,6 +188,66 @@ pub struct VideoChoice {
     pub approx: bool,
 }
 
+/// What the menu says when a look-up lacked something (#852: YouTube without
+/// a JavaScript runtime). Matches the original program's protocol verbatim.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct VideoNotice {
+    pub text: String,
+    pub link: String,
+    pub url: String,
+}
+
+impl VideoNotice {
+    /// The note a look-up without a JavaScript runtime needs, in the
+    /// interface's language. The extension only opens links on our own site,
+    /// so the help page is built here the way the original program builds it.
+    pub fn js_runtime() -> Self {
+        Self {
+            text: crate::i18n::t(
+                "YouTube needs a JavaScript runtime to list its video qualities: install Node.js or Deno, then look it up again",
+            )
+            .to_owned(),
+            link: crate::i18n::t("How to install one").to_owned(),
+            url: js_runtime_help(crate::i18n::code()),
+        }
+    }
+}
+
+/// Our help page's address for a JavaScript runtime, in `lang`. English lives
+/// at the root, the other catalogs under their folder, as on the website.
+pub fn js_runtime_help(lang: &str) -> String {
+    let folder = match lang.to_ascii_lowercase().as_str() {
+        "zh-hans" | "de" | "fr" | "es" | "pt-br" | "ru" | "ar" | "ja" | "ko" | "tr" | "it"
+        | "id" | "vi" | "hi" | "fa" | "pl" | "uk" | "nl" | "th" | "bn" => {
+            format!("/{}", lang.to_ascii_lowercase())
+        }
+        "pt" => "/pt-br".to_owned(),
+        _ => String::new(),
+    };
+    format!("https://misterdownloadmanager.com{folder}/help/video.html#javascript-runtime")
+}
+
+#[cfg(test)]
+mod notice_tests {
+    use super::*;
+
+    #[test]
+    fn js_runtime_help_is_on_our_site_in_the_language() {
+        assert_eq!(
+            js_runtime_help(""),
+            "https://misterdownloadmanager.com/help/video.html#javascript-runtime"
+        );
+        assert_eq!(
+            js_runtime_help("zh-hans"),
+            "https://misterdownloadmanager.com/zh-hans/help/video.html#javascript-runtime"
+        );
+        assert_eq!(
+            js_runtime_help("pt"),
+            "https://misterdownloadmanager.com/pt-br/help/video.html#javascript-runtime"
+        );
+    }
+}
+
 /// The answer to a quality-menu question.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct VideoLookupAnswer {
@@ -202,6 +262,8 @@ pub struct VideoLookupAnswer {
     pub reason: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notice: Option<VideoNotice>,
 }
 
 /// The envelope our extension reads. It expects the answer nested under the

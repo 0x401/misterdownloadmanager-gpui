@@ -464,6 +464,12 @@ impl Shell {
                     tr("Joins picture and sound, and converts formats; a copy installed on the system works too."),
                     cx,
                 ))
+                .child(self.helper_group(
+                    t,
+                    mdm_core::helpers::HelperKind::JsRuntime,
+                    tr("Runs JavaScript for sites like YouTube so all video qualities are listed."),
+                    cx,
+                ))
                 .child(
                     div()
                         .text_xs()
@@ -638,6 +644,7 @@ impl Shell {
         let field = match kind {
             mdm_core::helpers::HelperKind::YtDlp => &self.helper_ytdlp_path,
             mdm_core::helpers::HelperKind::Ffmpeg => &self.helper_ffmpeg_path,
+            mdm_core::helpers::HelperKind::JsRuntime => &self.helper_runtime_path,
         };
         setting_group(
             t,
@@ -731,6 +738,9 @@ impl Shell {
                                 }
                                 mdm_core::helpers::HelperKind::Ffmpeg => {
                                     this.helper_ffmpeg_path.read(cx).value().to_string()
+                                }
+                                mdm_core::helpers::HelperKind::JsRuntime => {
+                                    this.helper_runtime_path.read(cx).value().to_string()
                                 }
                             };
                             if path.is_empty() {

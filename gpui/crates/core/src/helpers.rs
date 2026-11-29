@@ -1,4 +1,5 @@
-//! The external tools video downloads need: yt-dlp and ffmpeg.
+//! The external tools video downloads need: yt-dlp, ffmpeg and a JavaScript
+//! runtime (Node.js or Deno) for sites like YouTube.
 //!
 //! State is read straight from the upstream engine's install folders, the
 //! same places the stock app uses, so a copy installed by either program is
@@ -7,11 +8,13 @@
 
 use std::path::PathBuf;
 
-/// The two helpers our video path actually uses.
+/// The helpers our video path uses. The JavaScript runtime is a third one:
+/// yt-dlp needs it to list every quality on sites like YouTube (#852).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HelperKind {
     YtDlp,
     Ffmpeg,
+    JsRuntime,
 }
 
 impl HelperKind {
@@ -19,7 +22,15 @@ impl HelperKind {
         match self {
             HelperKind::YtDlp => "yt-dlp",
             HelperKind::Ffmpeg => "ffmpeg",
+            HelperKind::JsRuntime => "Node.js",
         }
+    }
+
+    /// Whether this helper can be pointed at a program the person already has.
+    /// yt-dlp and ffmpeg use the shared `chosen` store; a runtime is chosen
+    /// through the `jsruntime` module instead.
+    pub fn has_chosen_program(self) -> bool {
+        !matches!(self, HelperKind::JsRuntime)
     }
 }
 
@@ -42,17 +53,33 @@ fn upstream_kind(kind: HelperKind) -> mdm_tools::chosen::Helper {
     match kind {
         HelperKind::YtDlp => mdm_tools::chosen::Helper::YtDlp,
         HelperKind::Ffmpeg => mdm_tools::chosen::Helper::Ffmpeg,
+        HelperKind::JsRuntime => unreachable!("a runtime is chosen through jsruntime"),
     }
 }
 
 /// The helper in use now: a program the person chose, our own install, or
-/// one on the system PATH.
+/// one on the system PATH. A runtime is found the way yt-dlp finds one; that
+/// lookup may have to ask a program for its version, so it may take a moment.
 pub fn status(kind: HelperKind) -> Option<HelperInfo> {
     let dir = tools_dir();
+    if kind == HelperKind::JsRuntime {
+        let tools = mdm_tools::installed(&dir);
+        let runtime = mdm_tools::jsruntime::current(
+            Some(&dir),
+            tools.as_ref().map(|t| t.exe.as_path()),
+        )?;
+        return Some(HelperInfo {
+            version: runtime.version.clone().unwrap_or_default(),
+            path: runtime.exe,
+            chosen: matches!(runtime.from, mdm_tools::jsruntime::Origin::Chosen),
+            system: matches!(runtime.from, mdm_tools::jsruntime::Origin::System),
+        });
+    }
     let chosen = mdm_tools::chosen::chosen(&dir, upstream_kind(kind));
     let installed = match kind {
         HelperKind::YtDlp => mdm_tools::installed(&dir),
         HelperKind::Ffmpeg => mdm_tools::ffmpeg::installed(&dir),
+        HelperKind::JsRuntime => unreachable!(),
     };
     // `installed()` already prefers the chosen copy; find out which one it is
     // by comparing the two paths.
@@ -67,6 +94,12 @@ pub fn status(kind: HelperKind) -> Option<HelperInfo> {
     })
 }
 
+/// Whether a JavaScript runtime yt-dlp can use is available on this computer.
+/// Wrapped so the UI never has to name the upstream runtime module.
+pub fn js_runtime_available() -> bool {
+    mdm_tools::jsruntime::available()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -75,5 +108,13 @@ mod tests {
     fn labels() {
         assert_eq!(HelperKind::YtDlp.label(), "yt-dlp");
         assert_eq!(HelperKind::Ffmpeg.label(), "ffmpeg");
+        assert_eq!(HelperKind::JsRuntime.label(), "Node.js");
+    }
+
+    #[test]
+    fn a_runtime_is_chosen_through_its_own_module() {
+        assert!(HelperKind::YtDlp.has_chosen_program());
+        assert!(HelperKind::Ffmpeg.has_chosen_program());
+        assert!(!HelperKind::JsRuntime.has_chosen_program());
     }
 }

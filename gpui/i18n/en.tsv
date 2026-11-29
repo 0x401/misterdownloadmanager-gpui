@@ -255,3 +255,11 @@
 	Decrease	Decrease
 	Toggle priority	Toggle priority
 	Remove site rule	Remove site rule
+	YouTube needs a JavaScript runtime to list its video qualities: install Node.js or Deno, then look it up again	YouTube needs a JavaScript runtime to list its video qualities: install Node.js or Deno, then look it up again
+	How to install one	How to install one
+	Install Node.js	Install Node.js
+	Install a JavaScript runtime	Install a JavaScript runtime
+	Runs JavaScript for sites like YouTube so all video qualities are listed.	Runs JavaScript for sites like YouTube so all video qualities are listed.
+	Runs JavaScript for video sites like YouTube.	Runs JavaScript for video sites like YouTube.
+	Your own Node.js or Deno (optional)	Your own Node.js or Deno (optional)
+	Installing Node.js…	Installing Node.js…

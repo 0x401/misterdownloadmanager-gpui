@@ -77,6 +77,8 @@ pub(crate) struct BrowserLookup {
     pub(crate) choices: Vec<mdm_core::browser_reply::VideoChoice>,
     pub(crate) reason: Option<String>,
     pub(crate) message: Option<String>,
+    /// What the look-up lacked, e.g. YouTube without a JavaScript runtime.
+    pub(crate) notice: Option<mdm_core::browser_reply::VideoNotice>,
     pub(crate) lookup: Option<mdm_core::video::Lookup>,
     /// Firefox's cookie store, so a choice is only taken from the store the
     /// look-up ran in.
@@ -93,6 +95,7 @@ impl BrowserLookup {
             choices: Vec::new(),
             reason: None,
             message: None,
+            notice: None,
             lookup: None,
             store_id,
         }
@@ -110,6 +113,7 @@ impl BrowserLookup {
             choices: self.choices.clone(),
             reason: self.reason.clone(),
             message: self.message.clone(),
+            notice: self.notice.clone(),
         }
     }
 }
@@ -152,9 +156,15 @@ impl Shell {
                         Ok(lookup) if lookup.qualities.is_empty() => {
                             slot.state = FAILED.into();
                             slot.reason = Some(NO_CHOICES.into());
+                            slot.notice = lookup
+                                .needs_js_runtime
+                                .then(mdm_core::browser_reply::VideoNotice::js_runtime);
                             slot.lookup = Some(lookup);
                         }
                         Ok(lookup) => {
+                            slot.notice = lookup
+                                .needs_js_runtime
+                                .then(mdm_core::browser_reply::VideoNotice::js_runtime);
                             slot.choices = lookup
                                 .qualities
                                 .iter()
@@ -181,6 +191,7 @@ impl Shell {
                     }
                 }
                 mdm_core::video::Event::Lookup(Ok(lookup)) => {
+                    self.video_runtime_missing = lookup.needs_js_runtime;
                     if lookup.qualities.is_empty() {
                         self.video_state = tr("This page has no downloadable quality").into();
                     } else {
@@ -231,6 +242,9 @@ impl Shell {
                                 &[("name", tr(name)), ("version", &data(&version))],
                             );
                             self.video_install = false;
+                            if kind == mdm_core::helpers::HelperKind::JsRuntime {
+                                self.video_runtime_missing = false;
+                            }
                         }
                         Err(why) => {
                             self.helper_status = fmt(

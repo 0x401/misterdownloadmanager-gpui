@@ -337,6 +337,9 @@ impl VideoHub {
                     crate::helpers::HelperKind::Ffmpeg => {
                         mdm_tools::ffmpeg::install_latest(&tools, &options, None).await
                     }
+                    crate::helpers::HelperKind::JsRuntime => {
+                        mdm_tools::jsruntime::install_latest(&tools, &options, None).await
+                    }
                 }
                 .map(|installed| installed.version.to_string())
                 .map_err(|e| e.to_string())
@@ -358,9 +361,15 @@ impl VideoHub {
         path: std::path::PathBuf,
     ) -> Result<String, String> {
         let dir = crate::store::data_dir().join("tools");
+        if kind == crate::helpers::HelperKind::JsRuntime {
+            return mdm_tools::jsruntime::choose(&dir, &path)
+                .map(|r| r.version.unwrap_or_default())
+                .map_err(|e| e.to_string());
+        }
         let which = match kind {
             crate::helpers::HelperKind::YtDlp => mdm_tools::chosen::Helper::YtDlp,
             crate::helpers::HelperKind::Ffmpeg => mdm_tools::chosen::Helper::Ffmpeg,
+            crate::helpers::HelperKind::JsRuntime => unreachable!(),
         };
         mdm_tools::chosen::choose(&dir, which, &path)
             .map(|i| i.version)
@@ -369,9 +378,13 @@ impl VideoHub {
 
     pub fn forget_helper(&self, kind: crate::helpers::HelperKind) -> Result<(), String> {
         let dir = crate::store::data_dir().join("tools");
+        if kind == crate::helpers::HelperKind::JsRuntime {
+            return mdm_tools::jsruntime::forget(&dir).map_err(|e| e.to_string());
+        }
         let which = match kind {
             crate::helpers::HelperKind::YtDlp => mdm_tools::chosen::Helper::YtDlp,
             crate::helpers::HelperKind::Ffmpeg => mdm_tools::chosen::Helper::Ffmpeg,
+            crate::helpers::HelperKind::JsRuntime => unreachable!(),
         };
         mdm_tools::chosen::forget(&dir, which).map_err(|e| e.to_string())
     }

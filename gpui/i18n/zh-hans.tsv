@@ -256,3 +256,11 @@
 	Decrease	减小
 	Toggle priority	切换优先级
 	Remove site rule	移除站点规则
+	YouTube 需要 JavaScript 运行时才能列出全部视频画质：安装 Node.js 或 Deno 后重新查询	YouTube 需要 JavaScript 运行时才能列出全部视频画质：安装 Node.js 或 Deno 后重新查询
+	查看安装方法	查看安装方法
+	安装 Node.js	安装 Node.js
+	安装 JavaScript 运行时	安装 JavaScript 运行时
+	为 YouTube 等网站运行 JavaScript，以列出全部视频画质。	为 YouTube 等网站运行 JavaScript，以列出全部视频画质。
+	为 YouTube 等视频网站运行 JavaScript。	为 YouTube 等视频网站运行 JavaScript。
+	你自己的 Node.js 或 Deno（可选）	你自己的 Node.js 或 Deno（可选）
+	正在安装 Node.js…	正在安装 Node.js…

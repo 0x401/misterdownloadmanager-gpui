@@ -218,6 +218,7 @@ impl Shell {
         self.video_lookup = None;
         self.video_state.clear();
         self.video_install = false;
+        self.video_runtime_missing = false;
         if looks_like_video(url) {
             hub.lookup(url.to_string());
             self.video_state = tr("Looking up the qualities…").into();
@@ -309,6 +310,29 @@ impl Shell {
                             hub.install(&this.settings.proxy);
                             this.video_state = tr("Installing yt-dlp…").into();
                             this.video_install = false;
+                        }
+                        cx.notify();
+                    })),
+            );
+        }
+        if self.video_runtime_missing {
+            column = column.child(
+                div()
+                    .text_xs()
+                    .text_color(t.text_tertiary)
+                    .child(tr("YouTube needs a JavaScript runtime to list its video qualities: install Node.js or Deno, then look it up again")),
+            );
+            column = column.child(
+                Button::new("install-runtime")
+                    .label(tr("Install Node.js"))
+                    .primary()
+                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                        if let Some(hub) = &this.video {
+                            hub.install_helper(
+                                mdm_core::helpers::HelperKind::JsRuntime,
+                                &this.settings.proxy,
+                            );
+                            this.video_state = tr("Installing Node.js…").into();
                         }
                         cx.notify();
                     })),

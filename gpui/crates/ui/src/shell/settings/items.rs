@@ -802,12 +802,21 @@ pub(crate) fn complex_items(section: Section, entity: Entity<Shell>) -> Vec<Sett
                     },
                 ),
                 block_item(
-                    entity,
+                    entity.clone(),
                     "ffmpeg",
                     tr("Joins picture and sound, and converts formats."),
                     vec![tr("join"), tr("convert")],
                     |shell, t, cx| {
                         shell.helper_group(t, mdm_core::helpers::HelperKind::Ffmpeg, tr("Joins picture and sound, and converts formats; a copy installed on the system works too."), cx).into_any_element()
+                    },
+                ),
+                block_item(
+                    entity,
+                    "Node.js",
+                    tr("Runs JavaScript for video sites like YouTube."),
+                    vec![tr("JavaScript"), tr("runtime"), tr("YouTube")],
+                    |shell, t, cx| {
+                        shell.helper_group(t, mdm_core::helpers::HelperKind::JsRuntime, tr("Runs JavaScript for sites like YouTube so all video qualities are listed."), cx).into_any_element()
                     },
                 ),
             ]

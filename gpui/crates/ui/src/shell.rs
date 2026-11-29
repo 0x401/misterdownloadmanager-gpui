@@ -426,12 +426,16 @@ pub struct Shell {
     pub(crate) video_lookup: Option<mdm_core::video::Lookup>,
     pub(crate) video_state: String,
     pub(crate) video_install: bool,
+    /// The look-up said the site needs a JavaScript runtime (#852), so the
+    /// Add sheet offers to install one and to look the page up again.
+    pub(crate) video_runtime_missing: bool,
     pub(crate) browser_lookup: Option<BrowserLookup>,
     pub(crate) link_batches: std::collections::HashMap<String, (usize, usize, Vec<String>)>,
     pub(crate) helper_status: String,
     pub(crate) helper_busy: Option<mdm_core::helpers::HelperKind>,
     pub(crate) helper_ytdlp_path: Entity<InputState>,
     pub(crate) helper_ffmpeg_path: Entity<InputState>,
+    pub(crate) helper_runtime_path: Entity<InputState>,
     pub(crate) browser_ipc: Option<mdm_core::browser_ipc::BrowserIpc>,
     pub(crate) host_registered: bool,
     pub(crate) extension_browsers: Vec<(String, String)>,
@@ -652,6 +656,9 @@ impl Shell {
             cx.new(|cx| InputState::new(window, cx).placeholder(tr("Your own yt-dlp (optional)")));
         let helper_ffmpeg_path =
             cx.new(|cx| InputState::new(window, cx).placeholder(tr("Your own ffmpeg (optional)")));
+        let helper_runtime_path = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(tr("Your own Node.js or Deno (optional)"))
+        });
         let site_inputs = settings
             .site_rules
             .iter()
@@ -693,12 +700,14 @@ impl Shell {
             video_lookup: None,
             video_state: String::new(),
             video_install: false,
+            video_runtime_missing: false,
             browser_lookup: None,
             link_batches: std::collections::HashMap::new(),
             helper_status: String::new(),
             helper_busy: None,
             helper_ytdlp_path,
             helper_ffmpeg_path,
+            helper_runtime_path,
             browser_ipc: None, // started below once the registration is known
             host_registered: query_host_status(),
             extension_browsers: mdm_core::extension_seen::browsers(),

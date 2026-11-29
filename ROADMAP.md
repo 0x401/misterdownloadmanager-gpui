@@ -644,6 +644,8 @@ Everything below ships together, in version 0.6.0, the next release.
   adapter chosen in Options → Connection, and don't start while it isn't connected
   ([#2050](https://github.com/anefzaoui/misterdownloadmanager/issues/2050); thanks to
   [@abdul-karim-mia](https://github.com/abdul-karim-mia))
+- ✅ macOS: a download from the browser brings up its Download File Info window alone, not the
+  main window with it
 - ✅ The video button follows the pointer smoothly while dragged and stays where it is dropped
   (it snapped back to its corner or middle from up to 100 px away on a wide player)
 - ✅ Every pull request and every change to main is scanned for signs of a tampered commit: code

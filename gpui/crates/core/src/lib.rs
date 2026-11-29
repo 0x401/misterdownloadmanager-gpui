@@ -7,6 +7,7 @@
 //! [`queue`] (unchanged but for its i18n markers). [`task`] is the row the
 //! list shows, and grows as the panels that read its other fields arrive.
 
+pub mod address;
 pub mod browser_ipc;
 pub mod browser_reply;
 pub mod checksum;

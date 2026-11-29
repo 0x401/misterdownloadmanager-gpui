@@ -33,6 +33,62 @@ QUEUE_FILES=5
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
+# Whatever step fails, what the system and the app said is kept (the logs below were only saved
+# at the end of each edition's part, so an early failure left none). Two failures seen in CI had
+# nothing to read: `adb uninstall` answering "Failure calling service package: Broken pipe (32)"
+# (Binder's DEAD_OBJECT, the package service gone in the middle of the call) after every check had
+# passed, and a black screen 15 s after the start, the download never asked for.
+keep_evidence() {
+  local status=$?
+  [ "$status" -eq 0 ] && return 0
+  set +e
+  echo "== the test failed (exit $status): keeping the evidence in $OUT/failed-*"
+  sleep 5
+  adb logcat -b all -d > "$OUT/failed-logcat.txt" 2>&1
+  echo "-- the crash buffer:"
+  adb logcat -b crash -d 2>&1 | tail -n 80
+  adb shell run-as "$PKG" cat files/mdm/logs/mdm.log > "$OUT/failed-app.log" 2>&1
+  adb shell pidof "$PKG" > "$OUT/failed-state.txt" 2>&1
+  {
+    echo "-- boot completed / system_server pid"
+    adb shell getprop sys.boot_completed
+    adb shell pidof system_server
+    echo "-- activities"
+    adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity|mFocusedApp'
+    echo "-- the app's jobs"
+    adb shell dumpsys jobscheduler | grep -F -A 12 "$PKG"
+    echo "-- the app's frames"
+    adb shell dumpsys gfxinfo "$PKG" | head -40
+  } >> "$OUT/failed-state.txt" 2>&1
+  adb exec-out screencap -p > "$OUT/failed-screen.png" 2>/dev/null
+  echo "-- the end of the app's log:"
+  tail -n 40 "$OUT/failed-app.log"
+}
+trap keep_evidence EXIT
+
+# MDM's transfer job (a user-initiated data transfer job, TransferJob) stays for a few seconds
+# after its last download (IDLE_AFTER in crates/app/src/android/notices.rs) and then ends itself.
+# Uninstalling the app while it still runs crashed the emulator's system process (Android 14,
+# API 34): JobNotificationCoordinator.removeNotificationAssociation cancels the job's notification
+# for a package already gone ("SecurityException: Caller ... cannot post for pkg ..."), so
+# `adb uninstall` answered "Failure calling service package: Broken pipe (32)" (CI run
+# 46252670770). An Android bug, not MDM's; the test waits as a user would for the job to end, and
+# a job that never ends fails it. Only a registered job's own line counts (`JOB #u0a192/1: 3e8d627
+# <package>/<service>`): the same dump lists the job's history too, which names it long after it
+# ended (CI run 46255814918 failed on that).
+transfer_job() {
+  adb shell dumpsys jobscheduler "$PKG" \
+    | grep -qE "^ *JOB #[^ ]+: [0-9a-f]+ ${PKG//./\\.}/com\\.misterdownloadmanager\\.android\\.TransferJob"
+}
+no_transfer_job() { ! transfer_job; }
+uninstall_app() {
+  wait_for 30 no_transfer_job || {
+    adb shell dumpsys jobscheduler "$PKG" > "$OUT/$1-jobs-at-uninstall.txt" 2>&1 || true
+    fail "MDM's transfer job still runs 30 s after the $1 edition's last download (see $1-jobs-at-uninstall.txt)"
+  }
+  adb uninstall "$PKG" || fail "adb uninstall failed after the $1 edition's checks"
+}
+
 # `$1` as one argument of a command `adb shell` hands the device's shell: in single quotes.
 device_arg() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
 
@@ -181,7 +237,7 @@ shot 09-queue-done-in-background
 adb shell cmd statusbar collapse
 app_log > "$OUT/full-app.log"
 adb logcat -d > "$OUT/full-logcat.txt" || true
-adb uninstall "$PKG"
+uninstall_app full
 
 echo "== the Play edition: YouTube addresses refused, however they come in"
 adb install -r "$PLAY_APK"
@@ -205,5 +261,5 @@ adb logcat -d > "$OUT/play-logcat.txt" || true
 notes > "$OUT/play-notifications.txt"
 [ -s "$OUT/play-notifications.txt" ] && fail "the Play edition started a download for YouTube"
 adb shell pidof "$PKG" >/dev/null || fail "the Play edition ended"
-adb uninstall "$PKG"
+uninstall_app play
 echo "smoke test passed"

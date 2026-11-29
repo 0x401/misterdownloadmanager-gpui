@@ -14035,6 +14035,9 @@ impl App {
     /// from then on, and the browser extension's own window waits for a later start.
     fn first_start_setup(&mut self, ctx: &egui::Context) {
         if !self.setup_weighed {
+            if self.hidden || ctx.input(|i| i.viewport().minimized == Some(true)) {
+                return;
+            }
             self.setup_weighed = true;
             if crate::setup::due(self.settings.language_asked, self.settings.helpers_asked) {
                 let need = crate::setup::Need {
@@ -19307,6 +19310,49 @@ mod start_disk_tests {
         assert!(
             !app_session.tray_wait_browser,
             "Start::Session was not started from browser"
+        );
+    }
+
+    #[test]
+    fn session_start_waits_for_an_open_window_before_asking_about_language() {
+        let mut app = app_with_start(vec![], crate::Start::Session);
+        let ctx = egui::Context::default();
+        assert!(!app.settings.language_asked);
+
+        let mut frame = ctx.run_ui(egui::RawInput::default(), |ui| {
+            app.first_start_setup(ui.ctx());
+        });
+        frame.textures_delta.clear();
+        assert!(
+            !app.setup_weighed,
+            "a hidden start must leave setup pending"
+        );
+        assert!(app.setup.is_none());
+
+        app.hidden = false;
+        let mut minimized = egui::RawInput::default();
+        minimized
+            .viewports
+            .entry(egui::ViewportId::ROOT)
+            .or_default()
+            .minimized = Some(true);
+        let mut frame = ctx.run_ui(minimized, |ui| {
+            app.first_start_setup(ui.ctx());
+        });
+        frame.textures_delta.clear();
+        assert!(
+            !app.setup_weighed,
+            "a minimized start must leave setup pending"
+        );
+
+        let mut frame = ctx.run_ui(egui::RawInput::default(), |ui| {
+            app.first_start_setup(ui.ctx());
+        });
+        frame.textures_delta.clear();
+        assert!(app.setup_weighed);
+        assert!(
+            app.setup.is_some(),
+            "opening the window must offer language setup"
         );
     }
 

@@ -618,6 +618,7 @@ impl Shell {
             eprintln!("the settings could not be read: {why}");
             Settings::default()
         });
+        mdm_core::settings::share_helpers(&settings);
         let proxy_url = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder("http://127.0.0.1:8080")
@@ -921,6 +922,9 @@ impl Shell {
         self.persist_settings();
     }
     pub(crate) fn persist_settings(&self) {
+        // yt-dlp reads the proxy from a process-wide setting, not from the
+        // Options we give the engine: share it as soon as the UI changes it.
+        mdm_core::settings::share_helpers(&self.settings);
         if let Err(why) = mdm_core::settings::save(&self.settings) {
             eprintln!("the settings could not be written: {why}");
         }

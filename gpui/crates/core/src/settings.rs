@@ -317,6 +317,35 @@ pub fn save(settings: &Settings) -> io::Result<()> {
     save_to(&path(), settings)
 }
 
+/// The saved proxy choice, in the form the engine and yt-dlp expect. One
+/// mapping for both, so a helper can't drift from an ordinary download.
+pub fn engine_proxy(p: &ProxySettings) -> mdm_engine::Proxy {
+    match p.mode {
+        ProxyMode::None => mdm_engine::Proxy::None,
+        ProxyMode::System => mdm_engine::Proxy::System,
+        ProxyMode::Manual => mdm_engine::Proxy::Manual {
+            url: p.url.clone(),
+            login: (!p.user.is_empty() || !p.password.is_empty())
+                .then(|| (p.user.clone(), p.password.clone())),
+            http: p.http,
+            https: p.https,
+        },
+        ProxyMode::Pac => mdm_engine::Proxy::Pac {
+            script: p.script.clone().into(),
+        },
+    }
+}
+
+/// Keep yt-dlp on the same proxy as MDM's downloads. The stock app shares
+/// this with its helpers on every settings tick; without it a video look-up,
+/// a playlist listing or a fresh yt-dlp run goes straight to the network even
+/// when Options says otherwise.
+pub fn share_helpers(settings: &Settings) {
+    mdm_tools::proc::set_proxy(engine_proxy(&settings.proxy));
+    mdm_tools::video::set_chapters(settings.video_chapters);
+    mdm_tools::video::set_split_chapters(settings.video_split_chapters);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -437,6 +466,39 @@ mod tests {
         assert!(!proxy.ready());
         proxy.script = "function FindProxyForURL(u, h) { return 'DIRECT'; }".into();
         assert!(proxy.ready());
+    }
+
+    #[test]
+    fn saved_proxy_becomes_the_engine_and_helper_choice() {
+        let mut proxy = ProxySettings::default();
+        assert_eq!(engine_proxy(&proxy), mdm_engine::Proxy::None);
+
+        proxy.mode = ProxyMode::System;
+        assert_eq!(engine_proxy(&proxy), mdm_engine::Proxy::System);
+
+        proxy.mode = ProxyMode::Manual;
+        proxy.url = "http://proxy.test:8080".into();
+        proxy.user = "me".into();
+        proxy.password = "secret".into();
+        proxy.https = false;
+        assert_eq!(
+            engine_proxy(&proxy),
+            mdm_engine::Proxy::Manual {
+                url: "http://proxy.test:8080".into(),
+                login: Some(("me".into(), "secret".into())),
+                http: true,
+                https: false,
+            }
+        );
+
+        proxy.mode = ProxyMode::Pac;
+        proxy.script = "function FindProxyForURL(u, h) { return 'DIRECT'; }".into();
+        assert_eq!(
+            engine_proxy(&proxy),
+            mdm_engine::Proxy::Pac {
+                script: "function FindProxyForURL(u, h) { return 'DIRECT'; }".into(),
+            }
+        );
     }
 
     #[test]

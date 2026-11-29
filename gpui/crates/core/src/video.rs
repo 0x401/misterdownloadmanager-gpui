@@ -408,7 +408,7 @@ impl VideoHub {
         // the streams itself.
         let applied = crate::siterules::for_url(&settings.site_rules, &url);
         let mut opts = mdm_engine::Options::default();
-        opts.proxy = engine_proxy(&settings.proxy);
+        opts.proxy = crate::settings::engine_proxy(&settings.proxy);
         opts.speed_limit = settings.speed_limit_bytes();
         opts.max_connections = applied.connections.unwrap_or_else(|| settings.connections());
         opts.browser_first = applied.browser_like;
@@ -480,7 +480,7 @@ impl VideoHub {
         let tx = self.tx.clone();
         let tools = crate::store::data_dir().join("tools");
         let mut options = mdm_engine::Options::default();
-        options.proxy = engine_proxy(proxy);
+        options.proxy = crate::settings::engine_proxy(proxy);
         self.runtime.spawn(async move {
             let result = async {
                 match kind {
@@ -614,26 +614,6 @@ impl VideoHub {
 
 fn strip_extension(name: &str) -> &str {
     name.rsplit_once('.').map(|(stem, _)| stem).unwrap_or(name)
-}
-
-/// The saved proxy choice, in the form the upstream engine expects. Kept in
-/// step with mdm-jobs' own conversion.
-fn engine_proxy(p: &crate::settings::ProxySettings) -> mdm_engine::Proxy {
-    use crate::settings::ProxyMode;
-    match p.mode {
-        ProxyMode::None => mdm_engine::Proxy::None,
-        ProxyMode::System => mdm_engine::Proxy::System,
-        ProxyMode::Manual => mdm_engine::Proxy::Manual {
-            url: p.url.clone(),
-            login: (!p.user.is_empty() || !p.password.is_empty())
-                .then(|| (p.user.clone(), p.password.clone())),
-            http: p.http,
-            https: p.https,
-        },
-        ProxyMode::Pac => mdm_engine::Proxy::Pac {
-            script: p.script.clone().into(),
-        },
-    }
 }
 
 #[cfg(test)]

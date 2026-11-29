@@ -8,7 +8,7 @@
 use std::path::PathBuf;
 use std::time::Instant;
 
-use mdm_core::settings::{ProxyMode, ProxySettings};
+use mdm_core::settings::ProxySettings;
 use mdm_core::siterules::Applied;
 use mdm_core::{Category, Segment, Status, Task};
 use mdm_engine::download::State;
@@ -233,22 +233,10 @@ impl Job {
     }
 }
 
-/// The text the settings keep, turned into the choice the engine uses.
+/// The text the settings keep, turned into the choice the engine uses. The
+/// mapping lives in core so the engine and the video helpers cannot drift.
 fn engine_proxy(p: &ProxySettings) -> Proxy {
-    match p.mode {
-        ProxyMode::None => Proxy::None,
-        ProxyMode::System => Proxy::System,
-        ProxyMode::Manual => Proxy::Manual {
-            url: p.url.clone(),
-            login: (!p.user.is_empty() || !p.password.is_empty())
-                .then(|| (p.user.clone(), p.password.clone())),
-            http: p.http,
-            https: p.https,
-        },
-        ProxyMode::Pac => Proxy::Pac {
-            script: p.script.clone().into(),
-        },
-    }
+    mdm_core::settings::engine_proxy(p)
 }
 
 /// Why a download failed, in the interface's words. The engine words its
@@ -392,6 +380,7 @@ impl Runner {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mdm_core::settings::ProxyMode;
 
     #[test]
     fn saved_proxy_becomes_an_engine_choice() {

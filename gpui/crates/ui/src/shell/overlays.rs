@@ -113,6 +113,20 @@ pub(crate) struct ChecksumDialog {
     pub(crate) result: String,
 }
 
+/// Everything that floats above the list: the Add sheet, the two dialogs,
+/// and the ⌘K palette — plus the subscriptions that keep their fields in
+/// step with the shell. Grouped so the window's core state does not carry a
+/// dozen one-off fields, and every dismissal sits next to its surface.
+pub(crate) struct OverlayState {
+    pub(crate) add: Option<AddSheet>,
+    pub(crate) _add_subscription: Option<Subscription>,
+    pub(crate) _add_filename_subscription: Option<Subscription>,
+    pub(crate) checksum_dialog: Option<ChecksumDialog>,
+    pub(crate) confirm_dialog: Option<ConfirmDialog>,
+    pub(crate) command: Entity<CommandState>,
+    pub(crate) command_open: bool,
+}
+
 /// What a "move to trash?" confirmation does once it is accepted.
 #[derive(Clone, Copy)]
 pub(crate) enum ConfirmAction {
@@ -143,7 +157,7 @@ impl Shell {
             window,
             |this: &mut Self, state, event: &InputEvent, _window, cx| {
                 if matches!(event, InputEvent::Change)
-                    && let Some(add) = &mut this.add
+                    && let Some(add) = &mut this.surfaces.add
                 {
                     add.url = state.read(cx).value().to_string();
                     // Whatever the clipboard did, the user has taken over.
@@ -154,7 +168,7 @@ impl Shell {
                 }
             },
         );
-        self._add_subscription = Some(subscription);
+        self.surfaces._add_subscription = Some(subscription);
 
         let raw_hint = file_hint(&url);
         let filename: String = raw_hint.chars().take(SUGGESTED_STEM_MAX + 8).collect();
@@ -168,18 +182,18 @@ impl Shell {
             window,
             |this: &mut Self, state, event: &InputEvent, _window, cx| {
                 if matches!(event, InputEvent::Change)
-                    && let Some(add) = &mut this.add
+                    && let Some(add) = &mut this.surfaces.add
                 {
                     add.filename = state.read(cx).value().to_string();
                     cx.notify();
                 }
             },
         );
-        self._add_filename_subscription = Some(filename_subscription);
+        self.surfaces._add_filename_subscription = Some(filename_subscription);
 
         let focus = input.read(cx).focus_handle(cx);
         window.focus(&focus, cx);
-        self.add = Some(AddSheet {
+        self.surfaces.add = Some(AddSheet {
             focus: focus.clone(),
             input,
             url: url.clone(),
@@ -210,17 +224,17 @@ impl Shell {
         }
     }
     pub(crate) fn close_add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.add = None;
+        self.surfaces.add = None;
         window.focus(&self.focus.clone(), cx);
         cx.notify();
     }
     /// Start what the sheet holds, or keep it open when there is nothing to start.
     pub(crate) fn confirm_add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(sheet) = self.add.take() else {
+        let Some(sheet) = self.surfaces.add.take() else {
             return;
         };
         if sheet.url.is_empty() {
-            self.add = Some(sheet);
+            self.surfaces.add = Some(sheet);
             return;
         }
         // A video page downloads through the video engine, with the quality
@@ -337,7 +351,7 @@ impl Shell {
                         } else {
                             QualityTab::Audio
                         };
-                        if let Some(sheet) = &mut this.add {
+                        if let Some(sheet) = &mut this.surfaces.add {
                             sheet.quality_tab = tab;
                             // Keep the file name's extension in step with the group.
                             let first = this.video_lookup.as_ref().and_then(|l| {
@@ -396,7 +410,9 @@ impl Shell {
                             // Choosing a quality only selects it; the single
                             // Download button starts the download. Keep the
                             // file name's extension in step with the choice.
-                            let Some(sheet) = &mut this.add else { return };
+                            let Some(sheet) = &mut this.surfaces.add else {
+                                return;
+                            };
                             sheet.quality_index = Some(index);
                             let stem = if sheet.filename.trim().is_empty() {
                                 "download".to_string()
@@ -540,7 +556,8 @@ impl Shell {
                                                     && let Some(dir) = paths.into_iter().next()
                                                 {
                                                     this.update(cx, |this, cx| {
-                                                        if let Some(sheet) = &mut this.add {
+                                                        if let Some(sheet) = &mut this.surfaces.add
+                                                        {
                                                             sheet.dir = dir;
                                                         }
                                                         cx.notify();
@@ -657,7 +674,7 @@ impl Shell {
                                     .label(tr("Cancel"))
                                     .ghost()
                                     .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
-                                        this.checksum_dialog = None;
+                                        this.surfaces.checksum_dialog = None;
                                         cx.notify();
                                     })),
                             )
@@ -666,7 +683,7 @@ impl Shell {
                                     .label(tr("Verify"))
                                     .primary()
                                     .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                                        let Some(dlg) = &this.checksum_dialog else { return };
+                                        let Some(dlg) = &this.surfaces.checksum_dialog else { return };
                                         let text = dlg.input.read(cx).value().to_string();
                                         let Some(task) = this.tasks.get(row).cloned() else { return };
                                         let path = task.path();
@@ -698,7 +715,7 @@ impl Shell {
                                             }
                                             this.persist();
                                         }
-                                        if let Some(dlg) = &mut this.checksum_dialog {
+                                        if let Some(dlg) = &mut this.surfaces.checksum_dialog {
                                             dlg.result = message;
                                         }
                                         cx.notify();
@@ -719,7 +736,7 @@ impl Shell {
     ) {
         let focus = cx.focus_handle();
         focus.focus(window, cx);
-        self.confirm_dialog = Some(ConfirmDialog {
+        self.surfaces.confirm_dialog = Some(ConfirmDialog {
             text,
             action,
             focus,
@@ -729,14 +746,14 @@ impl Shell {
 
     /// Closes the checksum question and returns the keyboard to the list.
     pub(crate) fn close_checksum(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.checksum_dialog = None;
+        self.surfaces.checksum_dialog = None;
         window.focus(&self.focus.clone(), cx);
         cx.notify();
     }
 
     /// Closes the question and returns the keyboard to the downloads list.
     pub(crate) fn close_confirm(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.confirm_dialog = None;
+        self.surfaces.confirm_dialog = None;
         window.focus(&self.focus.clone(), cx);
         cx.notify();
     }
@@ -805,7 +822,7 @@ impl Shell {
                                     .danger()
                                     .on_click(cx.listener(
                                         move |this, _: &ClickEvent, window, cx| {
-                                            this.confirm_dialog = None;
+                                            this.surfaces.confirm_dialog = None;
                                             match action {
                                                 ConfirmAction::TrashSelection => {
                                                     this.trash_selected_now(cx)
@@ -848,7 +865,7 @@ impl Shell {
                     .bg(t.surface)
                     .shadow_lg()
                     .child(
-                        Command::new(&self.command)
+                        Command::new(&self.surfaces.command)
                             .items(items)
                             .placeholder(tr("Type a command or a setting…"))
                             .on_confirm({
@@ -859,7 +876,7 @@ impl Shell {
                                     };
                                     let kind = *kind;
                                     let _ = shell.update(cx, |this, cx| {
-                                        this.command_open = false;
+                                        this.surfaces.command_open = false;
                                         this.go(kind.route(), cx);
                                         // Escape/Enter dismisses the topmost
                                         // surface and hands the keyboard back
@@ -870,7 +887,7 @@ impl Shell {
                             })
                             .on_cancel(move |window, cx| {
                                 let _ = shell.clone().update(cx, |this, cx| {
-                                    this.command_open = false;
+                                    this.surfaces.command_open = false;
                                     window.focus(&this.focus.clone(), cx);
                                     cx.notify();
                                 });

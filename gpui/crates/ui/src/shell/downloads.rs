@@ -9,6 +9,7 @@ use mdm_core::{Pick, Status, Task, ago, bytes, rate};
 use self::table::Row;
 use crate::theme::{Tokens, layout};
 
+use super::overlays::ChecksumDialog;
 use super::*;
 
 mod table;
@@ -267,17 +268,17 @@ impl Shell {
         let shift = event.keystroke.modifiers.shift;
         let command = event.keystroke.modifiers.platform || event.keystroke.modifiers.control;
 
-        if key == "escape" && self.checksum_dialog.is_some() {
+        if key == "escape" && self.surfaces.checksum_dialog.is_some() {
             self.close_checksum(window, cx);
             return;
         }
-        if key == "escape" && self.confirm_dialog.is_some() {
+        if key == "escape" && self.surfaces.confirm_dialog.is_some() {
             self.close_confirm(window, cx);
             return;
         }
 
         // While the Add sheet is open it owns the keys.
-        if self.add.is_some() {
+        if self.surfaces.add.is_some() {
             match key {
                 "escape" => self.close_add(window, cx),
                 "enter" => self.confirm_add(window, cx),
@@ -391,7 +392,7 @@ impl Shell {
         self.selection.set(id);
         self.tasks.insert(0, row);
         self.persist();
-        self.add = None;
+        self.surfaces.add = None;
         cx.notify();
     }
     /// Starts waiting downloads while there is room to run them. Called whenever
@@ -813,7 +814,7 @@ impl Shell {
                 }
                 let focus = input.read(cx).focus_handle(cx);
                 focus.focus(window, cx);
-                self.checksum_dialog = Some(ChecksumDialog {
+                self.surfaces.checksum_dialog = Some(ChecksumDialog {
                     row,
                     focus,
                     input,

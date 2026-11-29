@@ -20,6 +20,10 @@
 //! | [`browser`]  | the extension's native host, its quality menu, and its links     |
 //! | [`files`]    | sizes, ages, file names, and the system's open / trash calls     |
 //! | [`widgets`]  | the key/value line, the status chip, the sidebar's rule          |
+//!
+//! [`Shell`] groups its state along the same lines: navigation, the download
+//! engine, preferences, the browser/video helpers, and one [`OverlayState`]
+//! for everything that floats above the list.
 
 use crate::theme::{self, Tokens};
 use chrono::{Datelike as _, Timelike as _};
@@ -55,8 +59,7 @@ use browser::BrowserLookup;
 pub(crate) use browser::query_host_status;
 pub(crate) use files::*;
 pub(crate) use overlays::ConfirmAction;
-use overlays::ConfirmDialog;
-use overlays::{AddSheet, ChecksumDialog};
+use overlays::OverlayState;
 pub(crate) use widgets::*;
 
 /// Which downloads the list shows: the sidebar's rows.
@@ -371,25 +374,39 @@ pub enum SortKey {
 }
 
 pub struct Shell {
+    // Navigation and window chrome — what route is on screen and how it looks.
     pub(crate) route: Route,
     pub(crate) dark: bool,
     pub(crate) density: Density,
     pub(crate) focus: FocusHandle,
+    pub(crate) bounds_dirty: bool,
+    pub(crate) bounds_saved: std::time::Instant,
+
+    // Floating surfaces — the Add sheet, the two dialogs, and the ⌘K palette.
+    // Their fields and subscriptions move together as one unit.
+    pub(crate) surfaces: OverlayState,
+
+    // The download engine — the rows, their jobs, and the table that paints
+    // them. `table_data` is the snapshot the delegate reads each frame.
     pub(crate) runner: Runner,
     pub(crate) jobs: Vec<Job>,
     pub(crate) next_id: u64,
-    pub(crate) add: Option<AddSheet>,
-    pub(crate) _add_subscription: Option<Subscription>,
-    pub(crate) _add_filename_subscription: Option<Subscription>,
-    pub(crate) checksum_dialog: Option<ChecksumDialog>,
-    pub(crate) confirm_dialog: Option<ConfirmDialog>,
-    pub(crate) general_note: String,
-    pub(crate) settings: Settings,
+    pub(crate) tasks: Vec<Task>,
+    pub(crate) selection: Selection,
     pub(crate) sort: SortKey,
-    pub(crate) last_tick: Option<u32>,
-    pub(crate) bounds_dirty: bool,
-    pub(crate) bounds_saved: std::time::Instant,
     pub(crate) descending: bool,
+    pub(crate) last_tick: Option<u32>,
+    /// The downloads table, built on the first frame (it needs this shell's
+    /// entity) and kept: its columns remember their widths across frames.
+    pub(crate) table: Option<Entity<TableState<DownloadsTable>>>,
+    /// What the table paints: written here before it paints, read by its
+    /// delegate while it does.
+    pub(crate) table_data: Shared,
+
+    // Preferences — the saved settings plus the live inputs and subscriptions
+    // that edit them: the two searches, the proxy fields, and the site rules.
+    pub(crate) settings: Settings,
+    pub(crate) general_note: String,
     pub(crate) search: Entity<InputState>,
     pub(crate) query: String,
     pub(crate) _search_subscription: Subscription,
@@ -402,8 +419,9 @@ pub struct Shell {
     pub(crate) proxy_script: Entity<InputState>,
     pub(crate) _proxy_subscriptions: Vec<Subscription>,
     pub(crate) site_inputs: Vec<SiteRuleInputs>,
-    pub(crate) command: Entity<CommandState>,
-    pub(crate) command_open: bool,
+
+    // Browser extension, video hub, and helper tools — everything reached
+    // through another process or the native-messaging host.
     pub(crate) video: Option<mdm_core::video::VideoHub>,
     pub(crate) video_lookup: Option<mdm_core::video::Lookup>,
     pub(crate) video_state: String,
@@ -418,14 +436,6 @@ pub struct Shell {
     pub(crate) host_registered: bool,
     pub(crate) extension_browsers: Vec<(String, String)>,
     pub(crate) extension_poll: u32,
-    pub(crate) tasks: Vec<Task>,
-    pub(crate) selection: Selection,
-    /// The downloads table, built on the first frame (it needs this shell's
-    /// entity) and kept: its columns remember their widths across frames.
-    pub(crate) table: Option<Entity<TableState<DownloadsTable>>>,
-    /// What the table paints: written here before it paints, read by its
-    /// delegate while it does.
-    pub(crate) table_data: Shared,
 }
 
 impl Render for Shell {
@@ -446,11 +456,17 @@ impl Render for Shell {
         }
         let t = self.tokens();
         let confirm_dialog = self
+            .surfaces
             .confirm_dialog
             .as_ref()
             .map(|dialog| self.confirm_dialog_view(&t, dialog, cx));
-        let sheet = self.add.as_ref().map(|s| self.add_sheet(&t, s, cx));
+        let sheet = self
+            .surfaces
+            .add
+            .as_ref()
+            .map(|s| self.add_sheet(&t, s, cx));
         let checksum_dialog = self
+            .surfaces
             .checksum_dialog
             .as_ref()
             .map(|dialog| self.checksum_dialog_view(&t, dialog, cx));
@@ -465,8 +481,8 @@ impl Render for Shell {
                 let with_cmd =
                     event.keystroke.modifiers.platform || event.keystroke.modifiers.control;
                 if key == "k" && with_cmd {
-                    this.command_open = true;
-                    let palette = this.command.clone();
+                    this.surfaces.command_open = true;
+                    let palette = this.surfaces.command.clone();
                     palette.update(cx, |state, cx| state.focus(window, cx));
                     cx.notify();
                 } else if key == "f" && with_cmd && matches!(this.route, Route::Settings(_)) {
@@ -486,7 +502,7 @@ impl Render for Shell {
             .when_some(checksum_dialog, |this, dialog| this.child(dialog))
             .when_some(confirm_dialog, |this, dialog| this.child(dialog))
             .when_some(sheet, |this, sheet| this.child(sheet))
-            .when(self.command_open, |this| {
+            .when(self.surfaces.command_open, |this| {
                 this.child(self.command_palette(&t, cx))
             })
     }
@@ -651,11 +667,15 @@ impl Shell {
             runner: Runner::new().expect("could not start the download runtime"),
             jobs: Vec::new(),
             next_id,
-            add: None,
-            _add_subscription: None,
-            _add_filename_subscription: None,
-            checksum_dialog: None,
-            confirm_dialog: None,
+            surfaces: OverlayState {
+                add: None,
+                _add_subscription: None,
+                _add_filename_subscription: None,
+                checksum_dialog: None,
+                confirm_dialog: None,
+                command,
+                command_open: std::env::var_os("MDM_COMMAND_PALETTE").is_some(),
+            },
             general_note: String::new(),
             search,
             query: String::new(),
@@ -669,8 +689,6 @@ impl Shell {
             proxy_script,
             _proxy_subscriptions: proxy_subscriptions,
             site_inputs,
-            command,
-            command_open: std::env::var_os("MDM_COMMAND_PALETTE").is_some(),
             video: mdm_core::video::VideoHub::new(),
             video_lookup: None,
             video_state: String::new(),
@@ -697,8 +715,8 @@ impl Shell {
             table_data: std::rc::Rc::new(std::cell::RefCell::new(downloads::Snapshot::default())),
         };
 
-        if shell.command_open {
-            let palette = shell.command.clone();
+        if shell.surfaces.command_open {
+            let palette = shell.surfaces.command.clone();
             palette.update(cx, |state, cx| state.focus(window, cx));
         }
 
@@ -1026,7 +1044,11 @@ mod tests {
             row(3, "paper.pdf", Status::Failed),
         ];
         assert_eq!(ids(&rows, View::All), vec![1, 2, 3]);
-        assert_eq!(ids(&rows, View::Unfinished), vec![2, 3], "done rows stay out");
+        assert_eq!(
+            ids(&rows, View::Unfinished),
+            vec![2, 3],
+            "done rows stay out"
+        );
         assert_eq!(ids(&rows, View::Done), vec![1]);
         assert_eq!(ids(&rows, View::Failed), vec![3]);
         assert_eq!(ids(&rows, View::Category(Category::Video)), vec![1]);
@@ -1062,7 +1084,10 @@ mod tests {
         let mut sections = std::collections::HashSet::new();
         for kind in COMMANDS {
             if let CommandKind::Settings(section) = kind {
-                assert!(sections.insert(*section), "duplicate command for {section:?}");
+                assert!(
+                    sections.insert(*section),
+                    "duplicate command for {section:?}"
+                );
             }
         }
         for section in Section::ALL {

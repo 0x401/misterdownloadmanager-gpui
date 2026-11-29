@@ -187,7 +187,7 @@ impl Shell {
                         let suggested = best
                             .map(|q| suggested_filename(&lookup.title, &q.ext))
                             .unwrap_or_else(|| suggested_filename(&lookup.title, "mp4"));
-                        if let Some(sheet) = &mut self.add {
+                        if let Some(sheet) = &mut self.surfaces.add {
                             sheet.quality_index = Some(0);
                             sheet.filename = suggested.clone();
                             let input = sheet.filename_input.clone();

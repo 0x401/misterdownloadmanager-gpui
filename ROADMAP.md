@@ -2450,6 +2450,11 @@ Everything below ships together, in version 0.6.0, the next release.
   dark site and light on a light one, whatever the system's setting, switching with the site's
   own theme switch ([#2168](https://github.com/anefzaoui/misterdownloadmanager/issues/2168), from
   [#949](https://github.com/anefzaoui/misterdownloadmanager/discussions/949))
+- ✅ The browser add-on's Download video button outside the player by default, never over the
+  picture: just above the video's top end corner, under its bottom end when there's no room above
+  or the page's own controls or header are there, inside only where neither fits (full screen); a
+  spot chosen for a site stays, and **Put the button back in its corner** returns it outside
+  ([#2170](https://github.com/anefzaoui/misterdownloadmanager/issues/2170))
 
 ## Being worked on
 

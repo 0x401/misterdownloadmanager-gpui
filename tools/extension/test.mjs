@@ -4029,10 +4029,51 @@ function videoButton({ stored = {}, location, iframes, videos, subframe = false,
     assert.ok(fn("position").includes("const p = spotAt(r, w, h, at, INSET, GAP, view());"), "position: inside or out, where it fits");
     assert.ok(fn("remember").includes("if (PRIVATE) return;"), "remember: never in a private window");
     assert.ok(/remember\("positions", place\);/.test(source), "a drag's spot kept for the site");
-    assert.ok(source.includes("const HOME = { x: rtl ? 0 : 1, y: 0 };"), "its corner: the top's end (the top left right to left)");
+    assert.ok(source.includes('const HOME = { x: rtl ? 0 : 1, y: 0, out: true, side: "top" };'), "its own place: above the top's end, outside the player (the top left right to left)");
+    assert.ok(source.includes('const UNDER = { x: rtl ? 0 : 1, y: 1, out: true, side: "bottom" };'), "else under the bottom's end");
+    assert.ok(source.includes("const INSIDE = { x: rtl ? 0 : 1, y: 0 };"), "else inside, its old corner");
+    assert.ok(source.includes("const ORDER = [HOME, UNDER, INSIDE, ...CORNERS];"), "in that order, then the other corners");
     assert.ok(source.includes("const CORNERS = rtl ? [{ x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }] : [{ x: 0, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }];"), "the other corners mirrored too");
     assert.ok(fn("look").includes('if (video && root.matches(":hover")) return;'), "on the button (outside its player, over the next post): it stays with its video");
     assert.ok(fn("openMenu").includes('item("home").hidden = !chosen;'), "Put the button back in its corner: once it was moved");
+    // #2170: its own place is outside the player, never over the picture: above its top's end,
+    // else under its bottom's end, else inside; a spot outside counts only where it fits in the
+    // window and covers no control of the page nor its header bar. The user's own spot wins.
+    {
+      const start = source.indexOf("  function spot(r, w, h) {");
+      const end = source.indexOf("\n  }\n", start) + 4;
+      assert.ok(start > 0 && end > start, "video.js has spot");
+      const ltr = { HOME: { x: 1, y: 0, out: true, side: "top" }, UNDER: { x: 1, y: 1, out: true, side: "bottom" }, INSIDE: { x: 1, y: 0 } };
+      const corners = [{ x: 0, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }];
+      const pick = ({ r, vw = 1280, vh = 800, control = () => false, bar = () => false, chosen = false, place = null }) => {
+        const f = new Function(
+          "spotAt", "onControl", "takenOutside", "view", "ORDER", "INSIDE", "chosen", "place",
+          `let menuOpen = false, auto = { v: null, at: null, t: 0 }; const video = {}; const AUTO_MS = 400, INSET = 8, GAP = 6; ${source.slice(start, end)}; return spot;`,
+        )(w.spotAt, (b) => control(b), (b) => bar(b), () => ({ width: vw, height: vh }), [ltr.HOME, ltr.UNDER, ltr.INSIDE, ...corners], ltr.INSIDE, chosen, place);
+        const at = f(r, 150, 30);
+        return { at, p: plain(w.spotAt(r, 150, 30, at, 8, 6, { width: vw, height: vh })) };
+      };
+      const mid = { left: 100, top: 200, right: 820, bottom: 605, width: 720, height: 405 };
+      let got = pick({ r: mid });
+      assert.equal(got.at, ltr.HOME, "room above: above the top's end");
+      assert.deepEqual(got.p, { left: 670, top: 164, out: true }, "6 px above the player, its end at the player's end: off the picture");
+      const atTop = { left: 100, top: 10, right: 820, bottom: 415, width: 720, height: 405 };
+      got = pick({ r: atTop });
+      assert.equal(got.at, ltr.UNDER, "a player at the window's top: under its bottom's end");
+      assert.deepEqual(got.p, { left: 670, top: 421, out: true }, "6 px under the player");
+      assert.equal(pick({ r: { left: 0, top: 0, right: 1280, bottom: 800, width: 1280, height: 800 } }).at, ltr.INSIDE, "a player filling the window (full screen): inside, its corner");
+      const above = (b) => b.bottom <= mid.top;
+      assert.equal(pick({ r: mid, control: above }).at, ltr.UNDER, "a control of the page right above the player (its tabs): under it instead");
+      assert.equal(pick({ r: mid, bar: above }).at, ltr.UNDER, "the page's header bar (or another video) above the player: under it instead");
+      assert.equal(pick({ r: mid, bar: (b) => b.bottom <= mid.top || b.top >= mid.bottom }).at, ltr.INSIDE, "other videos above and under (a feed's posts close together): inside");
+      assert.equal(pick({ r: mid, control: (b) => b.bottom <= mid.top || b.top >= mid.bottom }).at, ltr.INSIDE, "controls above and under (a thumbnail between rows of links): inside");
+      const covered = (b) => b.bottom <= mid.top || b.top >= mid.bottom || (b.top < mid.top + 50 && b.right > mid.right - 20);
+      assert.equal(pick({ r: mid, control: covered }).at, corners[0], "and inside, past a control in its corner, the next corner (#421)");
+      const theirs = { x: 0, y: 1 };
+      assert.equal(pick({ r: mid, chosen: true, place: theirs }).at, theirs, "a spot the user gave it on this site wins (#1735)");
+      assert.ok(fn("position").includes("spot(r, w, h)"), "position asks spot");
+      ok("#2170 video.js: the button's own place is outside the player, above (else under) its end, inside only where neither fits");
+    }
     // #1923: pixel-aware free interior placement (> 20 px from edges) vs. 20 px edge snap.
     const interior = plain(w.snap({ x: 0.94, y: 0.4 }, 1750, 1034)); // 105 px from right on 1080p (> 20 px)
     assert.deepEqual(interior, { x: 0.94, y: 0.4, free: true }, "105 px from edge on 1080p stays free");

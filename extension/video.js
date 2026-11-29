@@ -1198,9 +1198,15 @@
   })();
   const inFullscreen = () => pageFullscreen(document, typeof window !== "undefined" ? window : null, parentFullscreen);
   // A right-to-left language mirrors the button's corners as it mirrors its words: its own
-  // corner is the top's end (the top left), and the others follow from there.
+  // corner is the top's end (the top left), and the others follow from there. Its own place is
+  // outside the player, just above that corner, never over the picture (#2170): else just under
+  // the player's bottom end (no room above: a player at the top of the window); inside the corner
+  // only where neither fits or both are taken (full screen, a player filling the window, a
+  // thumbnail between rows of links). See spot.
   const rtl = (ext.i18n.getMessage("@@bidi_dir") || "ltr") === "rtl";
-  const HOME = { x: rtl ? 0 : 1, y: 0 };
+  const HOME = { x: rtl ? 0 : 1, y: 0, out: true, side: "top" };
+  const UNDER = { x: rtl ? 0 : 1, y: 1, out: true, side: "bottom" };
+  const INSIDE = { x: rtl ? 0 : 1, y: 0 };
   // Hidden while the page is fullscreen, when chosen in the popup or menu (#670, #1923).
   let hideFullscreen = false;
   try {
@@ -2258,15 +2264,48 @@ button:focus-visible { outline: none; }
     return false;
   }
 
-  // Where it goes now: the place the user gave it, else the default corner, or the next corner
-  // free of the page's own controls (a thumbnail's watch-later button at the top right, #421).
-  // Over the same video it only ever goes on to the next corner, never back to one it left: a
-  // hover-to-play preview (YouTube's thumbnails, #560) shows its sound and captions buttons while
-  // the pointer is over the video and hides them as the pointer reaches the button, so going back
-  // when they hide, then away again when they show, kept the button jumping from under the pointer.
-  // From its own corner (HOME, the top's end) on around the others, mirrored for right to left.
+  // Outside the player, another video under this spot (the next post's, in a feed), or a bar the
+  // page keeps in place over its content (a site's header, fixed or sticky): the button would
+  // cover that picture, or sit on the page's own bar. `b`: a viewport rectangle.
+  function takenOutside(b) {
+    // By their boxes first: a page's player can keep its video where the page's own look-up of
+    // what is at a point doesn't see it (in a shadow root, under a layer that takes no pointer).
+    // Nor right next to another one (within NEAR_PX): between two posts' videos it would read as
+    // the next one's button.
+    const NEAR_PX = 12;
+    for (const v of [...videos, ...shadowVideos(), ...siteVideos()]) {
+      if (v === video) continue;
+      const q = v.getBoundingClientRect();
+      if (q.width > 0 && q.height > 0 && b.left - NEAR_PX < q.right && q.left < b.right + NEAR_PX && b.top - NEAR_PX < q.bottom && q.top < b.bottom + NEAR_PX) return true;
+    }
+    const judged = new Set();
+    for (const [x, y] of probes(b, 24)) {
+      for (const el of document.elementsFromPoint(x, y)) {
+        if (el === root) continue;
+        if (el === video || el.contains(video)) break;
+        if (el.localName === "video") return true;
+        for (let e = el; e && !e.contains(video) && !judged.has(e); e = e.parentElement) {
+          judged.add(e);
+          const p = getComputedStyle(e).position;
+          if (p === "fixed" || p === "sticky") return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  // Where it goes now: the place the user gave it, else its own place outside the player (HOME,
+  // above the top's end; UNDER, below the bottom's end), else inside, the default corner or the
+  // next corner free of the page's own controls (a thumbnail's watch-later button at the top
+  // right, #421). A spot outside counts where it fits in the window (spotAt) and covers none of
+  // the page's controls, another video nor its header bar. Over the same video it only ever goes
+  // on to the next spot, never back to one it left: a hover-to-play preview (YouTube's thumbnails, #560) shows
+  // its sound and captions buttons while the pointer is over the video and hides them as the
+  // pointer reaches the button, so going back when they hide, then away again when they show,
+  // kept the button jumping from under the pointer. Mirrored for right to left.
   const CORNERS = rtl ? [{ x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }] : [{ x: 0, y: 0 }, { x: 0, y: 1 }, { x: 1, y: 1 }];
-  function spot(r, w, h, roomX, roomY) {
+  const ORDER = [HOME, UNDER, INSIDE, ...CORNERS];
+  function spot(r, w, h) {
     if (chosen) return place;
     // Still while its menu is open: the player's own controls come and go as the pointer moves
     // over the video, and the menu's rows would move away from under it.
@@ -2274,16 +2313,15 @@ button:focus-visible { outline: none; }
     const now = Date.now();
     const same = auto.v === video;
     if (same && now - auto.t < AUTO_MS) return auto.at;
-    const order = [place, ...CORNERS];
-    const from = same ? Math.max(0, order.indexOf(auto.at)) : 0;
-    let at = same ? auto.at : place;
-    for (const c of order.slice(from)) {
-      const left = r.left + INSET + c.x * roomX;
-      const top = r.top + INSET + c.y * roomY;
-      if (!onControl({ left, top, right: left + w, bottom: top + h }, video, r)) {
-        at = c;
-        break;
-      }
+    const from = same ? Math.max(0, ORDER.indexOf(auto.at)) : 0;
+    let at = same ? auto.at : INSIDE;
+    for (const c of ORDER.slice(from)) {
+      const p = spotAt(r, w, h, c, INSET, GAP, view());
+      if (c.out && !p.out) continue;
+      const b = { left: p.left, top: p.top, right: p.left + w, bottom: p.top + h };
+      if (onControl(b, video, r) || (c.out && takenOutside(b))) continue;
+      at = c;
+      break;
     }
     auto = { v: video, at, t: now };
     return at;
@@ -2298,7 +2336,7 @@ button:focus-visible { outline: none; }
     // Options: the round button and its menu only.
     const vr = held ? held.r : video.getBoundingClientRect();
     pill.classList.toggle("compact", compactFor(size, vr.width, vr.height, fullWidth, INSET, isFeed(video)));
-    const { r, w, roomX, roomY } = rects();
+    const { r, w } = rects();
     // The pointer on it (or its menu open): it stays where it is, whatever the video does
     // meanwhile. A preview that grows while the pointer is over it and shrinks back when the
     // pointer goes (#560) would otherwise take the button from under the pointer. Grown or
@@ -2317,7 +2355,7 @@ button:focus-visible { outline: none; }
     // Held for a video gone (#503): where it was, not a corner found anew over what the page
     // shows there now.
     const h = pill.offsetHeight || 30;
-    const at = dragging ? dragging.at : held && !chosen ? held.at : spot(r, w, h, roomX, roomY);
+    const at = dragging ? dragging.at : held && !chosen ? held.at : spot(r, w, h);
     const p = spotAt(r, w, h, at, INSET, GAP, view());
     const left = p.left;
     // Over the part of the video on screen: one scrolled half out keeps its button in view.

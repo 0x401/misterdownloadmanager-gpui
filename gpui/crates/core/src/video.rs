@@ -41,13 +41,30 @@ impl Quality {
 }
 
 /// A page's lookup result, ready for the picker.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub struct Lookup {
     pub url: String,
     pub title: String,
     pub duration: Option<f64>,
     pub qualities: Vec<Quality>,
     pub needs_js_runtime: bool,
+    /// The browser's request context, carried to the download so a site that
+    /// checks Referer, Origin or User-Agent still sees the page that played it.
+    pub context: mdm_ipc::Command,
+}
+
+/// What yt-dlp needs from the browser's request, in the engine's own form.
+/// The stock app's `videodlg::from_browser` does the same; that crate isn't a
+/// dependency here, so the small mapping lives in the shared core instead.
+pub fn from_browser(c: &mdm_ipc::Command) -> mdm_tools::proc::FromBrowser {
+    mdm_tools::proc::FromBrowser {
+        private: c.private,
+        referer: c.referer.clone(),
+        origin: c.origin.clone(),
+        user_agent: c.user_agent.clone(),
+        cookies: c.cookies.clone(),
+        jar: c.cookie_jar.clone(),
+    }
 }
 
 /// What the hub tells the UI through its channel.
@@ -131,27 +148,26 @@ impl VideoHub {
     /// Ask the engine what a page offers. Returns immediately; the answer
     /// arrives as [`Event::Lookup`].
     pub fn lookup(&self, url: String) {
-        self.spawn_lookup(url, None, None, Vec::new());
+        self.spawn_lookup(url, None, mdm_ipc::Command::default());
     }
 
     /// Look a page up for the browser's quality menu. The answer comes back
-    /// as [`Event::LookupTagged`] with the same token.
+    /// as [`Event::LookupTagged`] with the same token. `context` is the
+    /// browser's request, kept in the answer for the download it starts.
     pub fn lookup_for_browser(
         &self,
         url: String,
         token: String,
-        cookies: Option<String>,
-        jar: Vec<mdm_ipc::BrowserCookie>,
+        context: mdm_ipc::Command,
     ) {
-        self.spawn_lookup(url, Some(token), cookies, jar);
+        self.spawn_lookup(url, Some(token), context);
     }
 
     fn spawn_lookup(
         &self,
         url: String,
         token: Option<String>,
-        cookies: Option<String>,
-        jar: Vec<mdm_ipc::BrowserCookie>,
+        context: mdm_ipc::Command,
     ) {
         let tx = self.tx.clone();
         let tools = crate::store::data_dir().join("tools");
@@ -163,9 +179,7 @@ impl VideoHub {
             return;
         };
         self.runtime.spawn(async move {
-            let mut from = mdm_tools::proc::FromBrowser::default();
-            from.cookies = cookies;
-            from.jar = jar;
+            let from = from_browser(&context);
             let exe = installed.exe.clone();
             let answer = tokio::task::spawn_blocking(move || {
                 match mdm_tools::resolve::look_up(&exe, &url, &from) {
@@ -197,6 +211,7 @@ impl VideoHub {
                             duration: video.duration,
                             qualities,
                             needs_js_runtime: video.needs_js_runtime,
+                            context,
                         })
                     }
                     Ok(mdm_tools::resolve::Looked::List(list)) => Err(crate::i18n::fmt(
@@ -226,6 +241,8 @@ impl VideoHub {
         selector: String,
         dir: PathBuf,
         name: String,
+        context: mdm_ipc::Command,
+        proxy: &crate::settings::ProxySettings,
     ) -> Option<u64> {
         let id = self.next_id.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let tools = crate::store::data_dir().join("tools");
@@ -236,7 +253,20 @@ impl VideoHub {
         // Join picture and sound with the same ffmpeg the picker assumed was
         // available: a chosen copy, our install, or the system's.
         let ffmpeg = mdm_tools::ffmpeg::installed(&tools);
-        let from = mdm_tools::proc::FromBrowser::default();
+        let from = from_browser(&context);
+        // The streams yt-dlp finds are fetched by MDM's engine, so a saved
+        // Proxy choice and the page's User-Agent apply here too, as they do to
+        // ordinary downloads. Without an engine yt-dlp fetches them itself.
+        let mut opts = mdm_engine::Options::default();
+        opts.proxy = engine_proxy(proxy);
+        if let Some(agent) = &context.user_agent {
+            opts.user_agent = agent.clone();
+            opts.automatic_agent = false;
+        }
+        let engine = mdm_tools::streams::Engine {
+            handle: self.runtime.handle().clone(),
+            opts,
+        };
         let subs = mdm_tools::video::Subs::default();
         let stem = strip_extension(&name);
         let handle = match mdm_tools::video::VideoJob::start(
@@ -250,7 +280,7 @@ impl VideoHub {
             None,
             &from,
             &subs,
-            None,
+            Some(engine),
         ) {
             Ok(job) => job,
             Err(e) => {
@@ -389,6 +419,32 @@ mod tests {
         assert_eq!(strip_extension("movie.mkv"), "movie");
         assert_eq!(strip_extension("a.b.mp4"), "a.b");
         assert_eq!(strip_extension("noext"), "noext");
+    }
+
+    #[test]
+    fn browser_context_reaches_the_engine() {
+        let jar = vec![mdm_ipc::BrowserCookie {
+            name: "sid".into(),
+            value: "secret".into(),
+            domain: ".page.test".into(),
+            ..Default::default()
+        }];
+        let c = mdm_ipc::Command {
+            private: true,
+            referer: Some("https://page.test/watch".into()),
+            origin: Some("https://page.test".into()),
+            user_agent: Some("Browser/1".into()),
+            cookies: Some("sid=secret".into()),
+            cookie_jar: jar.clone(),
+            ..Default::default()
+        };
+        let from = from_browser(&c);
+        assert!(from.private);
+        assert_eq!(from.referer.as_deref(), Some("https://page.test/watch"));
+        assert_eq!(from.origin.as_deref(), Some("https://page.test"));
+        assert_eq!(from.user_agent.as_deref(), Some("Browser/1"));
+        assert_eq!(from.cookies.as_deref(), Some("sid=secret"));
+        assert_eq!(from.jar, jar);
     }
 
     #[test]

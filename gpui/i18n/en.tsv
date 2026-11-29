@@ -316,3 +316,20 @@
 	How long a finished torrent is shared before it stops.	How long a finished torrent is shared before it stops.
 	Combined upload cap (KB/s)	Combined upload cap (KB/s)
 	How fast all torrents together may send data; 0 means no cap.	How fast all torrents together may send data; 0 means no cap.
+	Add login	Add login
+	Disable	Disable
+	Enable	Enable
+	Checking the account…	Checking the account…
+	Account name (optional)	Account name (optional)
+	API key or user:password	API key or user:password
+	Check and add	Check and add
+	Sign in with a code	Sign in with a code
+	Type this code at:	Type this code at:
+	Asking the service for a code…	Asking the service for a code…
+	Account added.	Account added.
+	Fill in the site and user.	Fill in the site and user.
+	This service signs in with its API key.	This service signs in with its API key.
+	example.com or *.example.com/path	example.com or *.example.com/path
+	Password or access token	Password or access token
+	Needed by sites that ask for a name and password. Use the host, or *.example.com for subdomains, optionally with a path.	Needed by sites that ask for a name and password. Use the host, or *.example.com for subdomains, optionally with a path.
+	Your own account at a Debrid service turns a file-host link into a direct download.	Your own account at a Debrid service turns a file-host link into a direct download.

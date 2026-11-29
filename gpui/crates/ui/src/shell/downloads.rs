@@ -28,6 +28,24 @@ fn fetch_url(task: &Task) -> String {
 }
 
 impl Shell {
+    /// The Authorization header for a download, from a saved Sites Logins
+    /// entry. Hugging Face-style hosts take the password as a Bearer token.
+    fn download_auth(&self, url: &str) -> Option<(String, String)> {
+        let parsed = mdm_core::address::parse_address(url).ok()?;
+        let login = self.settings.site_login(&parsed)?;
+        let bearer = mdm_engine::hub::takes_token(&parsed);
+        mdm_core::credentials::authorization(Some(login), bearer)
+    }
+
+    /// The Debrid unlocker for a download, when an account takes its host.
+    fn download_unlocker(&self, url: &str) -> Option<std::sync::Arc<dyn mdm_engine::Unlocker>> {
+        if !self.settings.debrid_on {
+            return None;
+        }
+        let parsed = mdm_core::address::parse_address(url).ok()?;
+        self.debrid.unlocker_for(&parsed, true)
+    }
+
     /// Where the keyboard is: the focused row's index, or the top.
     pub(crate) fn focus_index(&self) -> usize {
         let rows = self.row_ids();
@@ -560,11 +578,14 @@ impl Shell {
             if active >= limit {
                 break;
             }
-            let (id, url, dir, limit, checksum, applied, cookies, referer, post, browser_proxy) = {
+            let (id, url, dir, limit, checksum, applied, cookies, referer, post, browser_proxy, auth, unlocker) = {
                 let task = &self.tasks[ix];
+                let url = fetch_url(task);
+                let auth = self.download_auth(&url);
+                let unlocker = self.download_unlocker(&url);
                 (
                     task.id,
-                    fetch_url(task),
+                    url,
                     task.dir.clone(),
                     self.limit_for(task),
                     task.checksum.clone(),
@@ -591,6 +612,8 @@ impl Shell {
                         }
                         _ => None,
                     },
+                    auth,
+                    unlocker,
                 )
             };
             match self.runner.start(
@@ -604,6 +627,8 @@ impl Shell {
                 cookies.as_deref(),
                 referer.as_deref(),
                 post.as_deref(),
+                auth,
+                unlocker,
             ) {
                 Ok(job) => {
                     job.set_limit(limit);

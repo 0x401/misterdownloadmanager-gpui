@@ -317,3 +317,20 @@
 	How long a finished torrent is shared before it stops.	下载完成后继续做种的时长。
 	Combined upload cap (KB/s)	总上传上限（KB/s）
 	How fast all torrents together may send data; 0 means no cap.	所有种子合计的上传速度上限；0 表示不限制。
+	Add login	添加登录
+	Disable	停用
+	Enable	启用
+	Checking the account…	正在检查账户…
+	Account name (optional)	账户名称（可选）
+	API key or user:password	API 密钥或 用户名:密码
+	Check and add	检查并添加
+	Sign in with a code	用验证码登录
+	Type this code at:	在此网址输入此代码：
+	Asking the service for a code…	正在向服务请求验证码…
+	Account added.	账户已添加。
+	Fill in the site and user.	请填写网站和用户名。
+	This service signs in with its API key.	此服务使用 API 密钥登录。
+	example.com or *.example.com/path	example.com 或 *.example.com/路径
+	Password or access token	密码或访问令牌
+	Needed by sites that ask for a name and password. Use the host, or *.example.com for subdomains, optionally with a path.	用于需要用户名密码的网站。填写主机，或用 *.example.com 表示子域名，可带路径。
+	Your own account at a Debrid service turns a file-host link into a direct download.	你在 Debrid 服务中的账户可把网盘链接转为直链下载。

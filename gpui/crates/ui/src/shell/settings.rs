@@ -11,6 +11,7 @@ use super::{
 };
 use crate::theme::{Tokens, layout};
 use gpui_kit::StatefulInteractiveElement as _;
+use gpui_kit::base::Selectable as _;
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
@@ -629,6 +630,8 @@ impl Shell {
                         ),
                 ))
                 .into_any_element(),
+            Section::Logins => self.logins_page(t, cx),
+            Section::Accounts => self.accounts_page(t, cx),
             _ => v_flex()
                 .gap_4()
                 .child(setting_group(
@@ -798,5 +801,258 @@ impl Shell {
                         .child(tr("Use this program")),
                 ),
         )
+    }
+
+    /// Sites Logins: saved site→user/password entries, and a row to add one.
+    pub(crate) fn logins_page(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let rows = self
+            .settings
+            .site_logins
+            .iter()
+            .enumerate()
+            .map(|(ix, entry)| {
+                h_flex()
+                    .gap_2()
+                    .items_center()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_xs()
+                            .child(entry.site.clone()),
+                    )
+                    .child(
+                        div()
+                            .w(rems(7.0))
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child(entry.user.clone()),
+                    )
+                    .child(
+                        Button::new(ElementId::Name(format!("login-del-{ix}").into()))
+                            .label(tr("Remove"))
+                            .small()
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                                this.remove_site_login(ix, cx);
+                            })),
+                    )
+                    .into_any_element()
+            })
+            .collect::<Vec<_>>();
+        v_flex()
+            .gap_4()
+            .child(setting_group(
+                t,
+                tr("Site logins"),
+                tr("Needed by sites that ask for a name and password. Use the host, or *.example.com for subdomains, optionally with a path."),
+                v_flex()
+                    .gap_2()
+                    .children(rows)
+                    .child(self.proxy_input(t, tr("Site"), &self.login_site))
+                    .child(self.proxy_input(t, tr("User"), &self.login_user))
+                    .child(self.proxy_input(t, tr("Password"), &self.login_password))
+                    .child(
+                        Button::new("login-add")
+                            .label(tr("Add login"))
+                            .small()
+                            .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                this.add_site_login(window, cx);
+                            })),
+                    ),
+            ))
+            .into_any_element()
+    }
+
+    /// The Debrid accounts page: a switch, the accounts, and the add form.
+    pub(crate) fn accounts_page(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        use mdm_core::debrid::ServiceKind;
+        let rows = self
+            .settings
+            .debrid_accounts
+            .iter()
+            .enumerate()
+            .map(|(ix, account)| {
+                h_flex()
+                    .gap_2()
+                    .items_center()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_xs()
+                            .child(format!("{} · {}", account.service.name(), account.user)),
+                    )
+                    .child(
+                        div()
+                            .w(rems(9.0))
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child(account.state.clone()),
+                    )
+                    .child(
+                        Button::new(ElementId::Name(format!("debrid-toggle-{ix}").into()))
+                            .label(if account.enabled { tr("Disable") } else { tr("Enable") })
+                            .small()
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                                this.toggle_debrid(ix, cx);
+                            })),
+                    )
+                    .child(
+                        Button::new(ElementId::Name(format!("debrid-del-{ix}").into()))
+                            .label(tr("Remove"))
+                            .small()
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                                this.remove_debrid(ix, cx);
+                            })),
+                    )
+                    .into_any_element()
+            })
+            .collect::<Vec<_>>();
+        let service = ServiceKind::ALL[self.debrid_service.min(4)];
+        let state = self.debrid_signin.clone().unwrap_or_default();
+        let state_text = match &state {
+            mdm_core::debrid::SignInState::Idle => String::new(),
+            mdm_core::debrid::SignInState::Starting => tr("Asking the service for a code…").to_string(),
+            mdm_core::debrid::SignInState::Waiting { code, page, .. } => {
+                format!("{} · {code} · {page}", tr("Type this code at:"))
+            }
+            mdm_core::debrid::SignInState::Checking => tr("Checking the account…").to_string(),
+            mdm_core::debrid::SignInState::Done { user, state, .. } => format!("{user}: {state}"),
+            mdm_core::debrid::SignInState::Failed(why) => why.clone(),
+        };
+        v_flex()
+            .gap_4()
+            .child(setting_group(
+                t,
+                tr("Debrid accounts"),
+                tr("Your own account at a Debrid service turns a file-host link into a direct download."),
+                v_flex()
+                    .gap_2()
+                    .children(rows)
+                    .child(h_flex().gap_1().items_center().children(
+                        ServiceKind::ALL.iter().enumerate().map(|(ix, kind)| {
+                            Button::new(ElementId::Name(format!("debrid-service-{ix}").into()))
+                                .label(kind.name())
+                                .small()
+                                .selected(ix == self.debrid_service)
+                                .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                                    this.debrid_service = ix;
+                                    cx.notify();
+                                }))
+                                .into_any_element()
+                        }).collect::<Vec<_>>(),
+                    ))
+                    .child(self.proxy_input(t, tr("API key or user:password"), &self.debrid_secret))
+                    .child(self.proxy_input(t, tr("Account name (optional)"), &self.debrid_user))
+                    .child(
+                        h_flex()
+                            .gap_2()
+                            .child(
+                                Button::new("debrid-check")
+                                    .label(tr("Check and add"))
+                                    .small()
+                                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                                        this.add_debrid_key(cx);
+                                    })),
+                            )
+                            .child(
+                                Button::new("debrid-code")
+                                    .label(tr("Sign in with a code"))
+                                    .small()
+                                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                                        this.debrid_by_code(cx);
+                                    })),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child(format!("{} {}", service.token_page(), state_text)),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child(self.debrid_note.clone()),
+                    ),
+            ))
+            .into_any_element()
+    }
+
+    fn persist_debrid(&mut self) {
+        self.debrid
+            .set_accounts(&self.settings.debrid_accounts, &self.settings.proxy);
+        self.persist_settings();
+    }
+
+    fn add_site_login(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let site = self.login_site.read(cx).value().to_string();
+        let user = self.login_user.read(cx).value().to_string();
+        let password = self.login_password.read(cx).value().to_string();
+        if site.trim().is_empty() || user.is_empty() {
+            self.general_note = tr("Fill in the site and user.").to_string();
+            cx.notify();
+            return;
+        }
+        self.settings.site_logins.push(mdm_core::credentials::SiteLogin { site, user, password });
+        self.login_site.update(cx, |input, cx| input.set_value("", window, cx));
+        self.login_user.update(cx, |input, cx| input.set_value("", window, cx));
+        self.login_password.update(cx, |input, cx| input.set_value("", window, cx));
+        self.persist_settings();
+        cx.notify();
+    }
+
+    fn remove_site_login(&mut self, ix: usize, cx: &mut Context<Self>) {
+        if ix < self.settings.site_logins.len() {
+            self.settings.site_logins.remove(ix);
+            self.persist_settings();
+            cx.notify();
+        }
+    }
+
+    fn toggle_debrid(&mut self, ix: usize, cx: &mut Context<Self>) {
+        if let Some(account) = self.settings.debrid_accounts.get_mut(ix) {
+            account.enabled = !account.enabled;
+            self.persist_debrid();
+            cx.notify();
+        }
+    }
+
+    fn remove_debrid(&mut self, ix: usize, cx: &mut Context<Self>) {
+        if ix < self.settings.debrid_accounts.len() {
+            self.settings.debrid_accounts.remove(ix);
+            self.persist_debrid();
+            cx.notify();
+        }
+    }
+
+    fn add_debrid_key(&mut self, cx: &mut Context<Self>) {
+        use mdm_core::debrid::{Credential, ServiceKind};
+        let service = ServiceKind::ALL[self.debrid_service.min(4)];
+        let secret = self.debrid_secret.read(cx).value().to_string();
+        let credential = if service.signs_in_with_password() {
+            let (user, password) = secret.split_once(':').unwrap_or((&secret, ""));
+            Credential::Login { user: user.into(), password: password.into() }
+        } else {
+            Credential::Token { token: secret }
+        };
+        let id = self.settings.next_debrid_id();
+        self.debrid.check_pasted(id, service, credential);
+        self.debrid_note = tr("Checking the account…").to_string();
+        cx.notify();
+    }
+
+    fn debrid_by_code(&mut self, cx: &mut Context<Self>) {
+        use mdm_core::debrid::ServiceKind;
+        let service = ServiceKind::ALL[self.debrid_service.min(4)];
+        if !service.signs_in_by_code() {
+            self.debrid_note = tr("This service signs in with its API key.").to_string();
+            cx.notify();
+            return;
+        }
+        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        self.debrid.sign_in_by_code(self.settings.next_debrid_id(), service, stop);
+        cx.notify();
     }
 }

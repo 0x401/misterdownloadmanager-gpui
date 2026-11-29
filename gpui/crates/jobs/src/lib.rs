@@ -43,6 +43,8 @@ impl Job {
         cookies: Option<&str>,
         referer: Option<&str>,
         post: Option<&str>,
+        auth: Option<(String, String)>,
+        unlocker: Option<std::sync::Arc<dyn mdm_engine::Unlocker>>,
     ) -> Result<Job, String> {
         // A site or the clipboard may hand over a bare host or a protocol-relative
         // link. Read it the way a browser would instead of failing on the url
@@ -73,6 +75,11 @@ impl Job {
         if let Some(referer) = referer.and_then(|r| mdm_core::address::sent_referrer(&parsed, r)) {
             headers.push(("Referer".into(), referer));
         }
+        // A Sites Logins entry for this host: Basic (or Bearer) authorization,
+        // scoped to this request so a redirect to another host drops it.
+        if let Some((name, value)) = auth {
+            headers.push((name, value));
+        }
         // Site rules are appended last so they replace a header the browser
         // handed over (a rule's Referer wins over the captured one).
         headers.extend(applied.headers.iter().cloned());
@@ -95,6 +102,7 @@ impl Job {
             options.automatic_agent = false;
         }
         options.browser_first = applied.browser_like;
+        options.unlocker = unlocker;
         if let Some(body) = post {
             mdm_engine::download::set_post(&mut options, body);
         }
@@ -357,10 +365,13 @@ impl Runner {
         cookies: Option<&str>,
         referer: Option<&str>,
         post: Option<&str>,
+        auth: Option<(String, String)>,
+        unlocker: Option<std::sync::Arc<dyn mdm_engine::Unlocker>>,
     ) -> Result<Job, String> {
         let _inside = self.rt.enter();
         Job::start(
-            id, url, dir, connections, proxy, checksum, applied, cookies, referer, post,
+            id, url, dir, connections, proxy, checksum, applied, cookies, referer, post, auth,
+            unlocker,
         )
     }
 

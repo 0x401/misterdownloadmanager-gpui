@@ -10,12 +10,14 @@ publish = false
 [dependencies]
 serde.workspace = true
 serde_json = "1"
+base64.workspace = true
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 url = "2"
 mdm-engine.workspace = true
 mdm-tools.workspace = true
 mdm-extract.workspace = true
 mdm-torrent.workspace = true
+mdm-debrid.workspace = true
 mdm-ipc = { path = "../../../crates/ipc" }
 tokio.workspace = true
 # The interface's language: every English text of the UI is looked up here

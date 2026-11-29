@@ -133,6 +133,15 @@ pub struct Settings {
     /// Per-site overrides for connections and User-Agent.
     #[serde(default)]
     pub site_rules: Vec<crate::siterules::SiteRule>,
+    /// Sites Logins: (site/path, user, password/token), most specific wins.
+    #[serde(default)]
+    pub site_logins: Vec<crate::credentials::SiteLogin>,
+    /// Route supported file-host links through the user's Debrid accounts.
+    #[serde(default = "default_debrid_on")]
+    pub debrid_on: bool,
+    /// The Debrid accounts, in priority order.
+    #[serde(default)]
+    pub debrid_accounts: Vec<crate::credentials::DebridAccount>,
     /// Sites whose downloads the browser keeps (space-separated patterns).
     #[serde(default = "default_excluded_sites")]
     pub excluded_sites: String,
@@ -201,6 +210,12 @@ pub fn default_torrent_upload() -> u32 {
     100
 }
 
+/// Debrid routing is on by default, as upstream has it: it only affects links
+/// whose host a configured account actually takes.
+pub fn default_debrid_on() -> bool {
+    true
+}
+
 /// Sites the browser keeps by default (system updates and such).
 pub fn default_excluded_sites() -> String {
     "*.update.microsoft.com download.windowsupdate.com *.download.windowsupdate.com siteseal.thawte.com ecom.cimetz.com *.voice2page.com".into()
@@ -250,6 +265,9 @@ impl Default for Settings {
             schedule: Schedule::default(),
             rules: Vec::new(),
             site_rules: Vec::new(),
+            site_logins: Vec::new(),
+            debrid_on: default_debrid_on(),
+            debrid_accounts: Vec::new(),
             excluded_sites: default_excluded_sites(),
             proxy: ProxySettings::default(),
             startup_view: StartupView::All,
@@ -306,6 +324,21 @@ impl Settings {
     /// The speed limit as the engine wants it: `None` when there is none.
     pub fn speed_limit_bytes(&self) -> Option<u64> {
         (self.speed_limit > 0).then_some(self.speed_limit)
+    }
+
+    /// The Sites Logins entry that covers `url`, most specific first.
+    pub fn site_login(&self, url: &url::Url) -> Option<&crate::credentials::SiteLogin> {
+        crate::credentials::site_login(&self.site_logins, url)
+    }
+
+    /// The next free Debrid account id.
+    pub fn next_debrid_id(&self) -> u64 {
+        self.debrid_accounts
+            .iter()
+            .map(|a| a.id)
+            .max()
+            .unwrap_or(0)
+            .saturating_add(1)
     }
 }
 
@@ -417,6 +450,9 @@ mod tests {
             schedule: Schedule::default(),
             rules: Vec::new(),
             site_rules: Vec::new(),
+            site_logins: Vec::new(),
+            debrid_on: default_debrid_on(),
+            debrid_accounts: Vec::new(),
             excluded_sites: default_excluded_sites(),
             proxy: ProxySettings::default(),
             startup_view: StartupView::Unfinished,

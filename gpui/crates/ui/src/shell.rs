@@ -422,6 +422,16 @@ pub struct Shell {
     pub(crate) proxy_script: Entity<InputState>,
     pub(crate) _proxy_subscriptions: Vec<Subscription>,
     pub(crate) site_inputs: Vec<SiteRuleInputs>,
+    // Sites Logins + Debrid accounts (Options → Site logins / Accounts).
+    pub(crate) login_site: Entity<InputState>,
+    pub(crate) login_user: Entity<InputState>,
+    pub(crate) login_password: Entity<InputState>,
+    pub(crate) debrid_service: usize,
+    pub(crate) debrid_secret: Entity<InputState>,
+    pub(crate) debrid_user: Entity<InputState>,
+    pub(crate) debrid_note: String,
+    pub(crate) debrid_signin: Option<mdm_core::debrid::SignInState>,
+    pub(crate) debrid: mdm_core::debrid::DebridHub,
 
     // Browser extension, video hub, and helper tools — everything reached
     // through another process or the native-messaging host.
@@ -677,6 +687,15 @@ impl Shell {
         let helper_gallery_path = cx.new(|cx| {
             InputState::new(window, cx).placeholder(tr("Your own gallery-dl (optional)"))
         });
+        let login_site = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(tr("example.com or *.example.com/path"))
+        });
+        let login_user = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Username")));
+        let login_password = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Password or access token")));
+        let debrid_secret = cx.new(|cx| InputState::new(window, cx).placeholder(tr("API key, or user:password")));
+        let debrid_user = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Account name (optional)")));
+        let mut debrid = mdm_core::debrid::DebridHub::new();
+        debrid.set_accounts(&settings.debrid_accounts, &settings.proxy);
         let site_inputs = settings
             .site_rules
             .iter()
@@ -714,6 +733,15 @@ impl Shell {
             proxy_script,
             _proxy_subscriptions: proxy_subscriptions,
             site_inputs,
+            login_site,
+            login_user,
+            login_password,
+            debrid_service: 0,
+            debrid_secret,
+            debrid_user,
+            debrid_note: String::new(),
+            debrid_signin: None,
+            debrid,
             video: mdm_core::video::VideoHub::new(),
             gallery: mdm_core::gallery::GalleryHub::new(),
             torrent: mdm_core::torrent::TorrentHub::new(&settings),
@@ -828,6 +856,7 @@ impl Shell {
                         shell.poll_videos(cx);
                         shell.poll_galleries(cx);
                         shell.poll_torrents(cx);
+                        shell.poll_debrid(cx);
                         shell.poll_jobs(cx);
                         shell.tick_schedule(cx);
                         shell.save_bounds_if_dirty();
@@ -969,6 +998,45 @@ impl Shell {
             eprintln!("the settings could not be written: {why}");
         }
     }
+    /// Take the Debrid sign-in events: show the state, and on success save the
+    /// account and refresh the engine's routing.
+    pub(crate) fn poll_debrid(&mut self, cx: &mut Context<Self>) {
+        use mdm_core::debrid::{Event, SignInState};
+        let events = self.debrid.take_events();
+        if events.is_empty() {
+            return;
+        }
+        let mut changed = false;
+        for event in events {
+            match event {
+                Event::Started(_) => {}
+                Event::State(_, state) => {
+                    if let SignInState::Done { user, state, secret } = state.clone() {
+                        let id = self.settings.next_debrid_id();
+                        let service = mdm_core::debrid::ServiceKind::ALL[self.debrid_service.min(4)];
+                        self.settings.debrid_accounts.push(mdm_core::credentials::DebridAccount {
+                            id,
+                            service,
+                            enabled: true,
+                            user,
+                            state,
+                            secret,
+                        });
+                        self.debrid_note = tr("Account added.").to_string();
+                        changed = true;
+                    }
+                    self.debrid_signin = Some(state);
+                }
+            }
+        }
+        if changed {
+            self.debrid
+                .set_accounts(&self.settings.debrid_accounts, &self.settings.proxy);
+            self.persist_settings();
+        }
+        cx.notify();
+    }
+
     /// A proxy input changed: keep the setting and the file in step.
     pub(crate) fn set_proxy_field(
         &mut self,

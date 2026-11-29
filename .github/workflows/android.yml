@@ -2,9 +2,11 @@
 # processor (x86_64), then run in an Android 14 emulator at a Pixel 6's density
 # (tools/android/smoke.sh): the app starts, downloads from the lab server with the app in the
 # background while its notification moves, turns and takes a tablet's screen, finishes a queue in
-# the background, and the Play edition refuses YouTube addresses. The APKs, the screenshots, the
-# notifications and the logs are the run's artifacts. The release pipeline runs too, unsigned
-# (the `release` job; the maintainer signs releases on their own computer, android/RELEASING.md).
+# the background, and the Play edition refuses YouTube addresses. Then the phone's screens
+# (tools/shots/android.sh): each in light and dark, in English, German and Arabic, and on a
+# tablet's screen. The APKs, the screenshots, the notifications and the logs are the run's
+# artifacts. The release pipeline runs too, unsigned (the `release` job; the maintainer signs
+# releases on their own computer, android/RELEASING.md).
 name: Android
 
 on:
@@ -17,6 +19,7 @@ on:
       - "Cargo.lock"
       - "i18n/*.tsv"
       - "tools/android/**"
+      - "tools/shots/android.sh"
       - ".github/workflows/android.yml"
   pull_request:
     paths:
@@ -26,6 +29,7 @@ on:
       - "Cargo.lock"
       - "i18n/*.tsv"
       - "tools/android/**"
+      - "tools/shots/android.sh"
       - ".github/workflows/android.yml"
   workflow_dispatch:
 
@@ -232,7 +236,10 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash tools/android/smoke.sh android/app/build/outputs/apk/full/debug/app-full-debug.apk android/app/build/outputs/apk/play/debug/app-play-debug.apk "$RUNNER_TEMP/smoke"
+          # Then the phone's screens, each in light and dark, in en, de and ar, and a tablet's.
+          script: |
+            bash tools/android/smoke.sh android/app/build/outputs/apk/full/debug/app-full-debug.apk android/app/build/outputs/apk/play/debug/app-play-debug.apk "$RUNNER_TEMP/smoke"
+            bash tools/shots/android.sh android/app/build/outputs/apk/full/debug/app-full-debug.apk "$RUNNER_TEMP/phone-shots"
 
       - name: Lab server's log
         if: always()
@@ -243,6 +250,13 @@ jobs:
         with:
           name: android-emulator-smoke
           path: ${{ runner.temp }}/smoke
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: android-phone-screens
+          path: ${{ runner.temp }}/phone-shots
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

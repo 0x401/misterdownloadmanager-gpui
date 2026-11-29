@@ -1226,6 +1226,8 @@ enum Popup {
     Node(Option<View>),
     /// The phone layout's "more" button: the commands its bars don't show (phone.rs).
     PhoneMore,
+    /// The phone's Settings page, Look: the themes (phone.rs).
+    PhoneLook,
 }
 
 // The main window in a phone's layout (Android).
@@ -3666,6 +3668,24 @@ impl App {
         let (window, tab) = name.split_once(':').unwrap_or((name, ""));
         match window {
             "addurl" => self.run(Cmd::AddUrl, None, ctx),
+            // The running download of that file name stopped, as its own Pause does
+            // (`pause:<file name>`; screenshots of a paused download beside running ones).
+            "pause" => {
+                if let Some(id) = self
+                    .items
+                    .iter()
+                    .find(|i| i.live.is_some() && i.file_name.eq_ignore_ascii_case(tab))
+                    .map(|i| i.id)
+                {
+                    self.stop_by_hand(id);
+                }
+            }
+            // The phone's layout on one of its pages (phone.rs): `phone-tab:settings`, ...
+            "phone-tab" => {
+                if let Some(t) = phone::Tab::named(tab) {
+                    phone::set_tab(ctx, t);
+                }
+            }
             // Zip preview (#1775) from the newest Download File Info, as its Preview opens it.
             "zip-preview" => self.zip_preview_asked = Some(tab.parse().unwrap_or(0)),
             // MDM_CRASH_TEST=1 only (crash.rs): the crash reports' own check.
@@ -11279,6 +11299,7 @@ impl App {
             ),
             Popup::Node(node) => (self.node_entries(node), None),
             Popup::PhoneMore => (self.phone_more_entries(), None),
+            Popup::PhoneLook => (vec![self.theme_menu()], None),
             Popup::DropTarget => (
                 vec![
                     MenuEntry::Item("Show Mister Download Manager", Cmd::ShowMain, true, false),

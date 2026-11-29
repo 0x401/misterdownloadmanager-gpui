@@ -372,10 +372,42 @@ static DEVICE_ZOOM: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32:
 /// configuration change (the screen turned, another display, the system's font size).
 pub fn display_changed(density: f32, font_scale: f32) {
     *DISPLAY.lock().unwrap_or_else(|e| e.into_inner()) = (density, font_scale);
+    CONFIG_GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     #[cfg(target_os = "android")]
     if let Some(ctx) = CONTEXT.get() {
         ctx.request_repaint();
     }
+}
+
+/// How many configuration changes [`display_changed`] has seen: the theme looks at the phone's
+/// light or dark setting again when it moves (`theme::system_changed`).
+static CONFIG_GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub fn config_generation() -> u64 {
+    CONFIG_GENERATION.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Whether the phone shows its dark theme (Android's night mode), as the activity's
+/// configuration says; None before the activity runs, or where nothing says.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub fn system_dark() -> Option<bool> {
+    #[cfg(target_os = "android")]
+    {
+        use egui_winit::winit::platform::android::activity::ndk::configuration::{
+            Configuration, UiModeNight,
+        };
+        // Read afresh from the app's resources: the activity's copy wasn't updated when the
+        // phone's dark theme was switched while the app ran (the emulator's screenshots).
+        let config = Configuration::from_asset_manager(&ACTIVITY.get()?.asset_manager());
+        match config.ui_mode_night() {
+            UiModeNight::Yes => Some(true),
+            UiModeNight::No => Some(false),
+            _ => None,
+        }
+    }
+    #[cfg(not(target_os = "android"))]
+    None
 }
 
 fn display() -> (f32, f32) {
@@ -442,7 +474,16 @@ pub fn file_given(path: &str) {
 
 /// The emulator's smoke test (android/README.md): `url` downloaded at once, with no Download File
 /// Info, as the desktop's `/n` does. `MainActivity` takes it only in a debug build.
+/// `show:<window>` instead opens that window, as the desktop's `/show <window>` does (the
+/// emulator's screenshots of each screen, tools/shots/android.sh).
 pub fn test_download(url: &str) {
+    if let Some(window) = url.strip_prefix("show:") {
+        hand(mdm_ipc::Command {
+            show: Some(window.to_owned()),
+            ..Default::default()
+        });
+        return;
+    }
     hand(mdm_ipc::Command {
         url: Some(url.to_owned()),
         silent: true,

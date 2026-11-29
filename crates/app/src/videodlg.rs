@@ -639,12 +639,23 @@ impl VideoDialog {
             self.confirmed = Some(now);
             ctx.request_repaint();
         }
-        let height = 422.0
-            + PART_ROWS
-            + self.split_row()
-            + self.sound_row()
-            + COVER_ROW
-            + phone_buttons_extra(ctx);
+        // A phone with a video looked up: the phone design's page ([`Self::phone_body`]).
+        let phone_page =
+            crate::app::phone::active(ctx) && self.video.is_some() && self.list.is_none();
+        let height = if phone_page {
+            let audio = self
+                .video
+                .as_ref()
+                .is_some_and(|(_, c)| c.get(self.chosen).is_some_and(mdm_tools::resolve::is_audio));
+            phone_video_height(self.phone_choices(audio).len().max(1))
+        } else {
+            422.0
+                + PART_ROWS
+                + self.split_row()
+                + self.sound_row()
+                + COVER_ROW
+                + phone_buttons_extra(ctx)
+        };
         let out = window(
             ctx,
             "video-page",
@@ -652,7 +663,13 @@ impl VideoDialog {
             [width(ctx), height],
             false,
             winui::BG(),
-            |ui, o| self.body(ui, o, rt),
+            |ui, o| {
+                if phone_page {
+                    self.phone_body(ui, o)
+                } else {
+                    self.body(ui, o, rt)
+                }
+            },
         );
         // A playlist's quality chosen, a list or a video looked up: Save to follows (#611).
         self.follow_sound();
@@ -1379,21 +1396,41 @@ impl VideoDialog {
                 r(o, helpers_at.0, buttons_y, helpers_at.1, 21.0),
             ]
         };
+        // A phone: the phone's buttons, Download Now in MDM's green (its go action).
+        let phone = crate::app::phone::active(ui.ctx());
+        let button = |ui: &mut Ui, at: egui::Rect, label: &str, k: ButtonKind, go: bool| {
+            if phone {
+                crate::app::phone::phone_button(
+                    ui,
+                    winui::rect(at),
+                    egui::Id::unique(("video-phone-button", label.to_owned())),
+                    crate::i18n::t(label),
+                    if go {
+                        crate::app::phone::Face::Go
+                    } else {
+                        crate::app::phone::Face::Standard
+                    },
+                    !matches!(k, ButtonKind::Disabled),
+                    16.0,
+                )
+            } else {
+                winui::button(ui, at, label, k, false, None)
+            }
+        };
         // Where yt-dlp and ffmpeg come from: MDM's own copies or the person's (#51).
-        if winui::button(
+        if button(
             ui,
             helpers_r,
             // i18n: button in Download video: where MDM takes yt-dlp and ffmpeg from
             "Helpers...",
             ButtonKind::Normal,
             false,
-            None,
         )
         .clicked()
         {
             self.open_helpers();
         }
-        let now = winui::button(ui, now_r, "Download Now", kind(true), false, None);
+        let now = button(ui, now_r, "Download Now", kind(true), true);
         // i18n: why Download Now is greyed: the page address was changed after the look-up
         let now = winui::why_disabled(now, stale, "Look up the new address first");
         // i18n: why Download Now is greyed: a playlist's videos are still being listed
@@ -1405,18 +1442,16 @@ impl VideoDialog {
             _ => now,
         };
         let now = now.clicked() || (ready && winui::enter_pressed(ui));
-        let later = winui::button(
+        let later = button(
             ui,
             later_r,
             // i18n: button: add it now, start downloading later
             "Later",
             kind(false),
             false,
-            None,
         )
         .clicked();
-        let cancel =
-            winui::button(ui, cancel_r, "Cancel", ButtonKind::Normal, false, None).clicked();
+        let cancel = button(ui, cancel_r, "Cancel", ButtonKind::Normal, false).clicked();
         // Escape answers the playlist's question first, when it's asked.
         let asking = self.list.as_ref().is_some_and(|l| l.asking());
         if cancel || (winui::escape_pressed(ui) && !asking) {
@@ -1436,6 +1471,423 @@ impl VideoDialog {
             && ready
         {
             self.start_now = Some(now);
+            return Outcome::Done(());
+        }
+        Outcome::Open
+    }
+}
+
+/// The phone's Download video page ([`VideoDialog::phone_body`]): its height for `rows` choices
+/// on the tab shown.
+fn phone_video_height(rows: usize) -> f32 {
+    PHONE_LIST_Y + rows as f32 * PHONE_ROW + 12.0 + 48.0 + 8.0 + 54.0 + 20.0
+}
+
+/// Where the phone page's list of choices starts, under the video's card and the tabs.
+const PHONE_LIST_Y: f32 = 96.0 + 46.0 + 10.0;
+/// A choice's row on the phone: two lines and a finger's room.
+const PHONE_ROW: f32 = 62.0;
+
+impl VideoDialog {
+    /// The choices on the phone's tab shown: the sound alone (`audio`) or the videos, as their
+    /// indexes in the video's choices.
+    fn phone_choices(&self, audio: bool) -> Vec<usize> {
+        self.video.as_ref().map_or_else(Vec::new, |(_, c)| {
+            c.iter()
+                .enumerate()
+                .filter(|(_, c)| mdm_tools::resolve::is_audio(c) == audio)
+                .map(|(i, _)| i)
+                .collect()
+        })
+    }
+
+    /// A video looked up, on a phone: the phone design's page. The video's card (its title, the
+    /// site and how many choices it has), Video / Audio only, the choices of that tab as rows a
+    /// finger picks (each its quality, what it is and its size), Subtitles under a video or the
+    /// thumbnail as the cover under a sound alone, then MDM's green Download with the choice
+    /// and its size. The rest of the desktop's window (Save to, the file's name, Part, the
+    /// chapters, Later, Helpers) keeps the settings it has.
+    fn phone_body(&mut self, ui: &mut Ui, o: Pos2) -> Outcome<()> {
+        use crate::app::phone::{Face, Ico, elide, font, font_bold, lead_text, phone_button};
+        let pal = crate::theme::colors();
+        let w = width(ui.ctx());
+        let pad = 16.0;
+        let inner = w - 2.0 * pad;
+        let at = |x: f32, y: f32, ww: f32, h: f32| {
+            egui::Rect::from_min_size(o + egui::vec2(x, y), egui::vec2(ww, h))
+        };
+        let Some((video, choices)) = self.video.clone() else {
+            return Outcome::Open;
+        };
+        let ffmpeg = self.tools.get_or_insert_with(tools).2.is_some();
+        let p = ui.painter().clone();
+
+        // The video's card: a still for its picture with its length, its title, its site.
+        let thumb = winui::rect(at(pad, 8.0, 128.0, 72.0));
+        p.rect_filled(thumb, 6.0, pal.phone_tile);
+        p.rect_stroke(
+            thumb,
+            6.0,
+            egui::Stroke::new(1.0, pal.phone_line),
+            egui::StrokeKind::Inside,
+        );
+        crate::app::phone::icon(&p, thumb.center(), 26.0, Ico::Play, pal.phone_muted, 1.8);
+        if let Some(secs) = whole_seconds(video.duration) {
+            let (h, m, sec) = (secs / 3600, secs / 60 % 60, secs % 60);
+            let length = if h > 0 {
+                format!("{h}:{m:02}:{sec:02}")
+            } else {
+                format!("{m}:{sec:02}")
+            };
+            let g = p.layout_no_wrap(length, font_bold(11.0), egui::Color32::WHITE);
+            let chip = egui::Rect::from_min_size(
+                thumb.max - egui::vec2(g.size().x + 10.0 + 5.0, 16.0 + 5.0),
+                egui::vec2(g.size().x + 10.0, 16.0),
+            );
+            p.rect_filled(chip, 3.0, egui::Color32::from_black_alpha(190));
+            p.galley(
+                chip.min + egui::vec2(5.0, (16.0 - g.size().y) / 2.0),
+                g,
+                egui::Color32::WHITE,
+            );
+        }
+        let tx = pad + 128.0 + 12.0;
+        let tw = w - pad - tx;
+        let mut job = egui::text::LayoutJob::simple(
+            crate::i18n::isolate(&video.title),
+            font_bold(16.0),
+            pal.phone_text,
+            tw,
+        );
+        job.wrap.max_rows = 2;
+        job.wrap.overflow_character = Some('…');
+        let title = p.layout_job(job);
+        let title_h = title.size().y;
+        let title_x = if winui::rtl() {
+            winui::mx(o.x + tx) - title.size().x
+        } else {
+            o.x + tx
+        };
+        p.galley(egui::pos2(title_x, o.y + 10.0), title, pal.phone_text);
+        let site = url::Url::parse(self.looked_up.trim())
+            .ok()
+            .and_then(|u| {
+                u.host_str()
+                    .map(|h| h.trim_start_matches("www.").to_owned())
+            })
+            .unwrap_or_default();
+        let count = crate::i18n::tn(
+            choices.len() as u64,
+            // i18n: the phone's Download video page: how many qualities and sounds the video offers
+            "{n} choice",
+            "{n} choices",
+        );
+        let line = if site.is_empty() {
+            count
+        } else {
+            format!("{} · {count}", crate::i18n::ltr(&site))
+        };
+        let line = elide(ui, &line, font(13.0), tw);
+        lead_text(
+            ui,
+            o + egui::vec2(tx, 10.0 + title_h + 12.0),
+            &line,
+            font(13.0),
+            pal.phone_muted,
+        );
+
+        // Video / Audio only.
+        let audio = choices
+            .get(self.chosen)
+            .is_some_and(mdm_tools::resolve::is_audio);
+        let seg = at(pad, 96.0, inner, 46.0);
+        let ss = winui::rect(seg);
+        p.rect_filled(ss, 6.0, pal.phone_track);
+        p.rect_stroke(
+            ss,
+            6.0,
+            egui::Stroke::new(1.0, pal.phone_line),
+            egui::StrokeKind::Inside,
+        );
+        let half = (inner - 6.0) / 2.0;
+        let mut tab_to = None;
+        for (k, (label, sound)) in [
+            (crate::i18n::t("Video"), false),
+            // i18n: the phone's Download video page: the tab of the choices that are the sound alone
+            (crate::i18n::t("Audio only"), true),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let cell = winui::rect(at(pad + 3.0 + k as f32 * half, 99.0, half, 40.0));
+            let on = sound == audio;
+            let r = ui.interact(
+                cell,
+                egui::Id::unique(("video-phone-tab", k)),
+                egui::Sense::click(),
+            );
+            if on {
+                p.rect_filled(cell, 4.0, pal.phone_surface);
+                p.rect_stroke(
+                    cell,
+                    4.0,
+                    egui::Stroke::new(1.0, pal.phone_line),
+                    egui::StrokeKind::Inside,
+                );
+            }
+            p.text(
+                cell.center(),
+                egui::Align2::CENTER_CENTER,
+                label,
+                if on { font_bold(14.0) } else { font(14.0) },
+                if on { pal.phone_text } else { pal.phone_muted },
+            );
+            winui::expose(&r, egui::Role::Tab, label, true, Some(on));
+            if r.clicked() && !on {
+                tab_to = Some(sound);
+            }
+        }
+        if let Some(sound) = tab_to {
+            // The tab's best: what the picker would choose among them, else its first.
+            let shown = self.phone_choices(sound);
+            let subset: Vec<mdm_tools::resolve::Choice> =
+                shown.iter().map(|i| choices[*i].clone()).collect();
+            let best = mdm_tools::resolve::pick(&subset, None).map_or(0, |p| p.index);
+            if let Some(i) = shown.get(best).or(shown.first()) {
+                self.chosen = *i;
+                self.name_from_choice();
+            }
+        }
+        let audio = choices
+            .get(self.chosen)
+            .is_some_and(mdm_tools::resolve::is_audio);
+
+        // The choices of the tab, one row each.
+        let shown = self.phone_choices(audio);
+        let list = at(
+            pad,
+            PHONE_LIST_Y,
+            inner,
+            shown.len().max(1) as f32 * PHONE_ROW,
+        );
+        crate::app::phone::card(&p, winui::rect(list));
+        for (k, i) in shown.iter().enumerate() {
+            let c = &choices[*i];
+            let row = at(pad, PHONE_LIST_Y + k as f32 * PHONE_ROW, inner, PHONE_ROW);
+            let rs = winui::rect(row).shrink(1.0);
+            let on = *i == self.chosen;
+            let r = ui.interact(
+                rs,
+                egui::Id::unique(("video-phone-choice", *i)),
+                egui::Sense::click(),
+            );
+            if on {
+                p.rect_filled(rs, 0.0, pal.phone_picked);
+            } else if r.is_pointer_button_down_on() {
+                p.rect_filled(rs, 0.0, pal.phone_grid);
+            }
+            if k > 0 {
+                p.hline(
+                    rs.x_range(),
+                    rs.min.y,
+                    egui::Stroke::new(1.0, pal.phone_grid),
+                );
+            }
+            // The radio: the accent ring round its dot when chosen.
+            let dot = winui::rect(at(pad + 12.0, row.min.y - o.y + 21.0, 20.0, 20.0)).center();
+            if on {
+                p.circle_filled(dot, 10.0, pal.phone_accent);
+                p.circle_filled(dot, 4.0, pal.phone_on_accent);
+            } else {
+                p.circle_stroke(dot, 9.5, egui::Stroke::new(1.0, pal.phone_paused));
+            }
+            let (size, said) = choice_size(c);
+            let size_w = p
+                .layout_no_wrap(size.clone(), font(14.0), pal.phone_muted)
+                .size()
+                .x;
+            let lx = pad + 12.0 + 20.0 + 12.0;
+            let room = inner - (lx - pad) - size_w - 24.0;
+            // Its quality on its own ("1080p", "2160p · HDR"), what it is on the line under it;
+            // the most compatible and the sound alone by their own names.
+            let label = match c.height {
+                Some(h) if !c.label.starts_with(mdm_tools::resolve::COMPATIBLE) => match &c.range {
+                    Some(range) => format!("{h}p · {range}"),
+                    None => format!("{h}p"),
+                },
+                _ => choice_label(&c.label),
+            };
+            let shown_label = elide(ui, &label, font_bold(16.0), room);
+            let y0 = row.min.y - o.y;
+            lead_text(
+                ui,
+                o + egui::vec2(lx, y0 + 21.0),
+                &shown_label,
+                font_bold(16.0),
+                pal.phone_text,
+            );
+            let mut detail: Vec<String> = vec![c.ext.to_uppercase()];
+            detail.extend(c.codec.clone());
+            if let Some(fps) = c.fps {
+                detail.push(crate::i18n::fmt(
+                    // i18n: frames a second of a video's choice, "24 fps"
+                    crate::i18n::t("{fps} fps"),
+                    &[("fps", &fps.to_string())],
+                ));
+            }
+            if c.height.is_none()
+                && let Some(kbps) = c.kbps
+            {
+                detail.push(format!("{kbps} kbps"));
+            }
+            let detail = elide(ui, &detail.join(" · "), font(13.0), room);
+            lead_text(
+                ui,
+                o + egui::vec2(lx, y0 + 42.0),
+                &detail,
+                font(13.0),
+                pal.phone_muted,
+            );
+            let sx = winui::rect(at(pad + inner - 12.0, y0 + 31.0, 0.0, 0.0)).min;
+            p.text(
+                sx,
+                if winui::rtl() {
+                    egui::Align2::LEFT_CENTER
+                } else {
+                    egui::Align2::RIGHT_CENTER
+                },
+                &size,
+                font(14.0),
+                pal.phone_muted,
+            );
+            winui::expose(
+                &r,
+                egui::Role::RadioButton,
+                &format!("{label}, {said}"),
+                true,
+                Some(on),
+            );
+            if r.clicked() && !on {
+                self.chosen = *i;
+                self.name_from_choice();
+            }
+        }
+
+        // Under a video its subtitles, under a sound alone its cover.
+        let mut y = list.max.y - o.y + 12.0;
+        let check = |ui: &mut Ui, y: f32, on: &mut bool, caption: &str, enabled: bool, id: &str| {
+            let rowr = winui::rect(at(pad, y, inner, 48.0));
+            let r = ui.interact(
+                rowr,
+                egui::Id::unique(("video-phone-check", id.to_owned())),
+                if enabled {
+                    egui::Sense::click()
+                } else {
+                    egui::Sense::hover()
+                },
+            );
+            let bx = winui::rect(at(pad + 2.0, y + 14.0, 20.0, 20.0));
+            let p = ui.painter();
+            if *on {
+                p.rect_filled(bx, 4.0, pal.phone_accent);
+                let c = bx.center();
+                let tick = [
+                    c + egui::vec2(-5.0, 0.0),
+                    c + egui::vec2(-1.5, 3.5),
+                    c + egui::vec2(5.0, -4.0),
+                ];
+                p.line_segment(
+                    [tick[0], tick[1]],
+                    egui::Stroke::new(2.0, pal.phone_on_accent),
+                );
+                p.line_segment(
+                    [tick[1], tick[2]],
+                    egui::Stroke::new(2.0, pal.phone_on_accent),
+                );
+            } else {
+                p.rect_stroke(
+                    bx,
+                    4.0,
+                    egui::Stroke::new(1.0, pal.phone_switch_off),
+                    egui::StrokeKind::Inside,
+                );
+            }
+            let shown = elide(ui, caption, font(15.0), inner - 34.0);
+            lead_text(
+                ui,
+                o + egui::vec2(pad + 34.0, y + 24.0),
+                &shown,
+                font(15.0),
+                if enabled {
+                    pal.phone_text
+                } else {
+                    pal.text_disabled
+                },
+            );
+            winui::expose(&r, egui::Role::CheckBox, caption, enabled, Some(*on));
+            if enabled && r.clicked() {
+                *on = !*on;
+            }
+        };
+        if audio {
+            let holds = choices
+                .get(self.chosen)
+                .is_some_and(|c| mdm_tools::cover::holds_cover(&c.ext));
+            let mut on = self.cover && ffmpeg && holds;
+            check(
+                ui,
+                y,
+                &mut on,
+                crate::i18n::t("Put the video's thumbnail in the audio file as its cover"),
+                ffmpeg && holds,
+                "cover",
+            );
+            if ffmpeg && holds {
+                self.cover = on;
+            }
+        } else if !self.subs.is_empty() && !self.part_on {
+            let items = sub_items(&self.subs, true);
+            let pick = if self.sub_pick > 0 {
+                self.sub_pick
+            } else {
+                pick_for(&self.subs, &self.pref).max(1)
+            };
+            let name = items.get(pick).map_or("", |s| crate::i18n::t(s)).to_owned();
+            let caption = format!("{} · {name}", crate::i18n::t("Subtitles"));
+            let mut on = self.sub_pick > 0;
+            check(ui, y, &mut on, &caption, true, "subs");
+            self.sub_pick = if on { pick } else { 0 };
+        }
+        y += 48.0 + 8.0;
+
+        // Download: the choice and its size.
+        let ready = self.lookup.is_none() && self.install.is_none() && !shown.is_empty();
+        let cta = choices.get(self.chosen).map_or_else(String::new, |c| {
+            let (size, _) = choice_size(c);
+            let quality = c
+                .height
+                .map_or_else(|| choice_label(&c.label), |h| format!("{h}p"));
+            crate::i18n::fmt(
+                // i18n: the phone's Download video page: its go button; {choice} the quality ("1080p") or the sound's kind, {size} its size
+                crate::i18n::t("Download {choice} · {size}"),
+                &[("choice", &quality), ("size", &size)],
+            )
+        });
+        let go = at(pad, y, inner, 54.0);
+        let r = phone_button(
+            ui,
+            go,
+            egui::Id::unique("video-phone-download"),
+            &cta,
+            Face::Go,
+            ready,
+            16.0,
+        );
+        if winui::escape_pressed(ui) {
+            return Outcome::Closed;
+        }
+        if ready && r.clicked() {
+            self.start_now = Some(true);
             return Outcome::Done(());
         }
         Outcome::Open

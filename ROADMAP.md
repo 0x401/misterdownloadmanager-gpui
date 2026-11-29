@@ -2454,7 +2454,11 @@ These ship in a later version, when they're ready.
   from [@pavan-98](https://github.com/pavan-98)'s work: the download list with selection, search
   and sort, every window as a page laid out for a phone, the notifications kept up to date with
   the app in the background, links and `.torrent` files shared to MDM, Open / Open with / Share
-  through Android's apps, Android's pickers, a full edition and a Google Play one); its release
+  through Android's apps, Android's pickers, a full edition and a Google Play one); the
+  phone's own design in MDM's colours (in review: the Downloads page with its summary, chips
+  and bottom bar, Settings, Add a link as a sheet, a download's page with the segment bar,
+  Download video's choices as rows, touch-sized everywhere, light and dark as the phone is;
+  the Browser page waits for the phone's browser); its release
   build and signing (in review: the Google Play edition's app bundle and the full edition's
   APKs for each processor, signed, their version code from git, checked as the stores read
   them, and built unsigned in CI); then its releases

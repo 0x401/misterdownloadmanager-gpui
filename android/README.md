@@ -131,18 +131,27 @@ orientation or resizing, on every release ([RELEASING.md](RELEASING.md)).
 
 ## What the app does
 
-- The download list in a phone layout (`crates/app/src/phone.rs`): under the top bar a card of
-  how the downloads go (their speed, how many run, a ring with how far they are) and chips for
-  All, Unfinished and Finished; rows for a finger with the file type's icon, a progress bar, the
-  status in its colour and the figures, each with its own Pause or Resume and ⋮ menu; a tap
-  opens a download (its page, or a finished one's file); a long press starts selection mode
-  (check circles, "N selected", Select all, the picked downloads' menu, Resume / Stop / Delete
-  at the bottom); out of it the bottom bar has Add URL, Video, Stop All and the
-  Scheduler; the drawer has the categories and queues, then the rest of the commands; the top
-  bar searches the list (by file name) and sorts it (the desktop's Arrange files); all in MDM's
-  theme colours
-- A download's page: its figures, the whole progress bar and under it each connection's part
-  (the desktop's split view), Pause / Cancel, Properties / Open folder, its connections
+- The phone's own layout (`crates/app/src/phone.rs`), in MDM's colours as the theme gives them
+  (`palette.rs`'s `phone.*` roles and its green `go`: Windows 11's light window, MDM's navy
+  board in dark, following the phone's light or dark setting): a bottom bar of four pages,
+  Downloads, Browser (a placeholder until the phone's browser comes), Queues and Settings, the
+  chosen one underlined in the accent. Downloads: a card of how the downloads go (their speed,
+  **Pause all**, a meter of them together, how many run and are paused, how far, how long),
+  the categories as chips with their counts, then rows for a finger with the file type's tile,
+  the name and its Web or Torrent chip, a progress bar and the figures, each with its own Pause,
+  Resume or folder button, and MDM's green **Add link** over the list's end. A tap opens a
+  download (its page, or a finished one's file); a long press starts selection mode (check
+  circles, "N selected", Select all, the picked downloads' menu, Resume / Stop / Delete at the
+  bottom); the top bar searches the list (by file name) and its ⋮ has the rest of the commands
+  (sorting first). Queues: the same with the queues as chips and Start / Stop queue. Settings:
+  the settings a phone changes most, each opening where it is set
+- **Add a link** and **Download File Info** rise from the bottom as a sheet: the address with
+  **Paste**, the file's card (its type, name and size; the pencil renames it), Save to (a tap
+  picks another category), Download later and the green Start download; a link already copied
+  goes straight to it
+- A download's page: a card of its figures, the classic segment bar of its connections over its
+  progress bar, Pause (or the green Resume) and Cancel, its address (copied by a tap) and where
+  it is saved, Properties / Open folder, its connections
 - Every window (Add URL, Download File Info, the progress window, Options, Add torrent...) as a
   page over the list, its title in a top bar whose × closes it, laid out for the phone's width
   with big buttons at the bottom (a few rarely used ones, such as Torrent settings, are drawn a

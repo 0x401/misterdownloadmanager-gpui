@@ -47,6 +47,11 @@ pub(crate) struct AddSheet {
     pub(crate) error: Option<String>,
     pub(crate) quality_tab: QualityTab,
     pub(crate) quality_index: Option<usize>,
+    /// Subtitle choice: 0 = none, 1 = all uploader languages, 2+ = the
+    /// language at `index - 2` in the lookup's `subtitles`.
+    pub(crate) subtitle_index: usize,
+    /// Put the subtitles into the video file rather than beside it.
+    pub(crate) embed_subs: bool,
 }
 
 impl CommandKind {
@@ -203,6 +208,8 @@ impl Shell {
             error,
             quality_tab: QualityTab::Video,
             quality_index: None,
+            subtitle_index: 0,
+            embed_subs: false,
         });
         self.video_lookup = None;
         self.video_state.clear();
@@ -259,7 +266,11 @@ impl Shell {
                 name,
                 mdm_core::video::VideoContext::default(),
                 lookup.info.clone(),
-                mdm_core::video::LookupSubs::default(),
+                mdm_core::video::chosen_subs(
+                    &lookup.subtitles,
+                    sheet.subtitle_index,
+                    sheet.embed_subs,
+                ),
                 cx,
             );
         } else {
@@ -464,6 +475,75 @@ impl Shell {
                 );
             }
             column = column.child(list);
+
+            // Subtitles: the languages this page actually offers, and whether
+            // to put them into the file (ffmpeg is needed for that).
+            if !lookup.subtitles.is_empty() {
+                let mut row = h_flex().gap_1().flex_wrap();
+                let options: Vec<(usize, String)> = std::iter::once((0usize, tr("No subtitles").to_owned()))
+                    .chain(std::iter::once((1usize, tr("All").to_owned())))
+                    .chain(
+                        lookup
+                            .subtitles
+                            .iter()
+                            .enumerate()
+                            .map(|(i, s)| (i + 2, s.name.clone())),
+                    )
+                    .collect();
+                for (index, label) in options {
+                    let selected = sheet.subtitle_index == index;
+                    row = row.child(
+                        div()
+                            .px_2()
+                            .h(rems(1.5))
+                            .flex()
+                            .items_center()
+                            .rounded(layout::RADIUS_SM)
+                            .border_1()
+                            .when(selected, |this| {
+                                this.border_color(t.accent).bg(t.accent_soft)
+                            })
+                            .when(!selected, |this| {
+                                this.border_color(t.border)
+                                    .hover(|s| s.bg(t.surface_sunken))
+                            })
+                            .id(("subtitle-choice", index as u32))
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                                if let Some(sheet) = &mut this.surfaces.add {
+                                    sheet.subtitle_index = index;
+                                }
+                                cx.notify();
+                            }))
+                            .child(div().text_xs().child(label)),
+                    );
+                }
+                column = column
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child(tr("Subtitles")),
+                    )
+                    .child(row);
+                if mdm_core::helpers::status(mdm_core::helpers::HelperKind::Ffmpeg).is_some() {
+                    column = column.child(
+                        Button::new("embed-subs")
+                            .label(if sheet.embed_subs {
+                                tr("Put subtitles into the video")
+                            } else {
+                                tr("Keep subtitles beside the video")
+                            })
+                            .ghost()
+                            .small()
+                            .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                                if let Some(sheet) = &mut this.surfaces.add {
+                                    sheet.embed_subs = !sheet.embed_subs;
+                                }
+                                cx.notify();
+                            })),
+                    );
+                }
+            }
         }
         column.into_any_element()
     }

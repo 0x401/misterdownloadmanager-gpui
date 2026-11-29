@@ -150,6 +150,14 @@ pub struct Settings {
     /// Start with the computer. On macOS this is a LaunchAgent; portable
     /// installs can't register one, so the setting is ignored there.
     pub launch_on_startup: bool,
+    /// Embed a video's chapters into the saved file (needs ffmpeg). The video
+    /// picker mirrors this when it opens; changing it here applies to the next
+    /// video started.
+    #[serde(default)]
+    pub video_chapters: bool,
+    /// Split a video into one file per chapter instead of one file with them.
+    #[serde(default)]
+    pub video_split_chapters: bool,
     /// Keep downloads from a browser's private window in the saved list.
     /// Off: they live in memory only and go away when the app closes.
     pub keep_private_downloads: bool,
@@ -218,6 +226,8 @@ impl Default for Settings {
             window: None,
             confirm_delete: true,
             launch_on_startup: false,
+            video_chapters: false,
+            video_split_chapters: false,
             keep_private_downloads: false,
             close_to_tray: false,
             lang: None,
@@ -347,6 +357,8 @@ mod tests {
             window: Some((100.0, 80.0, 1180.0, 760.0)),
             confirm_delete: false,
             launch_on_startup: true,
+            video_chapters: true,
+            video_split_chapters: true,
             keep_private_downloads: true,
             close_to_tray: true,
             lang: Some("zh-hans".into()),

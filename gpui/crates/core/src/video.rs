@@ -29,6 +29,26 @@ pub struct Quality {
     pub kbps: Option<u32>,
 }
 
+/// Turn the picker's subtitle selection into the engine's `Subs`. Index 0 is
+/// no subtitles, 1 every uploader language, 2+ the language at `index - 2`.
+pub fn chosen_subs(subtitles: &[Subtitle], index: usize, embed: bool) -> LookupSubs {
+    let mut subs = LookupSubs {
+        embed,
+        ..LookupSubs::default()
+    };
+    match index {
+        0 => {}
+        1 => subs.langs.push(mdm_tools::video::ALL_UPLOADERS.to_owned()),
+        n => {
+            if let Some(lang) = subtitles.get(n - 2) {
+                subs.langs.push(lang.code.clone());
+                subs.automatic = lang.automatic;
+            }
+        }
+    }
+    subs
+}
+
 impl Quality {
     /// The label shown in the picker: the engine's own short description.
     pub fn text(&self) -> String {
@@ -48,6 +68,8 @@ pub struct Lookup {
     pub duration: Option<f64>,
     pub qualities: Vec<Quality>,
     pub needs_js_runtime: bool,
+    /// Subtitle languages this page offers (uploader's first), for the picker.
+    pub subtitles: Vec<Subtitle>,
     /// The browser's request context, carried to the download so a site that
     /// checks Referer, Origin or User-Agent still sees the page that played it.
     pub context: mdm_ipc::Command,
@@ -66,6 +88,10 @@ pub type VideoContext = mdm_ipc::Command;
 /// engine's own form. Aliased so the UI never needs the engine crate.
 pub type LookupInfo = mdm_tools::video::InfoSlot;
 pub type LookupSubs = mdm_tools::video::Subs;
+
+/// One subtitle language a video offers, in the engine's own form (aliased
+/// so the UI never needs the engine crate).
+pub type Subtitle = mdm_tools::resolve::SubChoice;
 
 /// A menu choice only counts when it comes from the same cookie store as the
 /// look-up (Firefox containers). Older senders leave both unset: an empty
@@ -238,12 +264,17 @@ impl VideoHub {
                         if let Some(slot) = &info {
                             slot.fill(out.json, out.without_cookies);
                         }
+                        let subtitles = mdm_tools::resolve::sub_choices(
+                            &video,
+                            crate::i18n::code(),
+                        );
                         Ok(Lookup {
                             url,
                             title: video.title,
                             duration: video.duration,
                             qualities,
                             needs_js_runtime: video.needs_js_runtime,
+                            subtitles,
                             context,
                             info,
                         })
@@ -317,6 +348,10 @@ impl VideoHub {
             label: String::new(),
             merge: true,
         });
+        // Chapter handling is a global switch in yt-dlp's runner; set it from
+        // the saved preferences before starting, as the stock app does.
+        mdm_tools::video::set_chapters(settings.video_chapters);
+        mdm_tools::video::set_split_chapters(settings.video_split_chapters);
         let stem = strip_extension(&name);
         let handle = match mdm_tools::video::VideoJob::start_with(
             &installed.exe,
@@ -518,6 +553,22 @@ mod tests {
         assert_eq!(from.user_agent.as_deref(), Some("Browser/1"));
         assert_eq!(from.cookies.as_deref(), Some("sid=secret"));
         assert_eq!(from.jar, jar);
+    }
+
+    #[test]
+    fn subtitle_choice_maps_to_the_engine_form() {
+        let langs = vec![
+            Subtitle { code: "de".into(), name: "German".into(), automatic: false },
+            Subtitle { code: "en-orig".into(), name: "English".into(), automatic: true },
+        ];
+        let none = chosen_subs(&langs, 0, false);
+        assert!(none.langs.is_empty());
+        let all = chosen_subs(&langs, 1, false);
+        assert_eq!(all.langs, ["all"]);
+        let automatic = chosen_subs(&langs, 3, true);
+        assert_eq!(automatic.langs, ["en-orig"]);
+        assert!(automatic.automatic);
+        assert!(automatic.embed);
     }
 
     #[test]

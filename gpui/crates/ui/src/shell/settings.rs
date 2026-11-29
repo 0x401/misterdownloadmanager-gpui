@@ -407,6 +407,30 @@ impl Shell {
                             .collect::<Vec<_>>(),
                     ),
                 ))
+                .child(setting_group(
+                    t,
+                    tr("Video chapters"),
+                    tr("Keep a video's chapters in the saved file (needs ffmpeg)."),
+                    self.bool_switch(
+                        "video-chapters",
+                        tr("Embed chapters"),
+                        self.settings.video_chapters,
+                        cx,
+                        |this, on| this.settings.video_chapters = on,
+                    ),
+                ))
+                .child(setting_group(
+                    t,
+                    tr("Split chapters"),
+                    tr("Save one file per chapter instead of one with them all."),
+                    self.bool_switch(
+                        "video-split-chapters",
+                        tr("Split into chapters"),
+                        self.settings.video_split_chapters,
+                        cx,
+                        |this, on| this.settings.video_split_chapters = on,
+                    ),
+                ))
                 .into_any_element(),
             Section::Sounds => v_flex()
                 .gap_4()

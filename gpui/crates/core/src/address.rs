@@ -32,6 +32,27 @@ pub fn parse_address(typed: &str) -> Result<Url, ParseError> {
     }
 }
 
+/// The Referer a browser would send for `url` from page `referrer`: its default
+/// strict-origin-when-cross-origin policy — the whole address on the same site,
+/// only the origin across sites, nothing from https down to http.
+pub fn sent_referrer(url: &Url, referrer: &str) -> Option<String> {
+    let from = Url::parse(referrer).ok()?;
+    if !matches!(from.scheme(), "http" | "https") {
+        return None;
+    }
+    if from.scheme() == "https" && url.scheme() == "http" {
+        return None;
+    }
+    if from.origin() == url.origin() {
+        let mut full = from.clone();
+        full.set_fragment(None);
+        let _ = full.set_username("");
+        let _ = full.set_password(None);
+        return Some(full.to_string());
+    }
+    Some(format!("{}/", from.origin().ascii_serialization()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -57,5 +78,22 @@ mod tests {
             Err(ParseError::RelativeUrlWithoutBase)
         ));
         assert!(parse_address("").is_err());
+    }
+
+    #[test]
+    fn referer_follows_the_browsers_default_policy() {
+        let target = parse_address("https://cdn.example.com/a.bin").unwrap();
+        assert_eq!(
+            sent_referrer(&target, "https://cdn.example.com/watch?x=1#top"),
+            Some("https://cdn.example.com/watch?x=1".into())
+        );
+        assert_eq!(
+            sent_referrer(&target, "https://site.test/watch"),
+            Some("https://site.test/".into())
+        );
+        assert_eq!(sent_referrer(&target, "ftp://site.test/watch"), None);
+
+        let downgrade = parse_address("http://cdn.example.com/a.bin").unwrap();
+        assert_eq!(sent_referrer(&downgrade, "https://site.test/watch"), None);
     }
 }

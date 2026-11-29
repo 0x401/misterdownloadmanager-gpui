@@ -152,6 +152,10 @@ pub struct Task {
     /// The browser's `Cookie` header, for downloads that need a login.
     #[serde(default)]
     pub cookies: Option<String>,
+    /// The page the browser captured this link from, sent as `Referer` when
+    /// fetching: file hosts that check it answer 403 without it.
+    #[serde(default)]
+    pub referer: Option<String>,
     /// The address after redirects: what the engine actually fetches.
     #[serde(default)]
     pub final_url: Option<String>,
@@ -206,6 +210,7 @@ impl Task {
             speed_limit: 0,
             checksum: String::new(),
             cookies: None,
+            referer: None,
             final_url: None,
             post: None,
             private: false,

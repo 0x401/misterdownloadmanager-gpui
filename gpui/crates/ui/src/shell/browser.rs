@@ -449,6 +449,8 @@ impl Shell {
             dir,
             name,
             lookup.context.clone(),
+            lookup.info.clone(),
+            mdm_core::video::LookupSubs::default(),
             cx,
         );
         mdm_core::browser_reply::VideoLookupAnswer {

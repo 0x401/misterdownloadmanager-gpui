@@ -51,11 +51,21 @@ pub struct Lookup {
     /// The browser's request context, carried to the download so a site that
     /// checks Referer, Origin or User-Agent still sees the page that played it.
     pub context: mdm_ipc::Command,
+    /// yt-dlp's own answer for a browser quality-menu look-up, kept so the
+    /// chosen download starts without reading the page again (its links can
+    /// expire in the time the menu is open). Plain Add-sheet look-ups have
+    /// none.
+    pub info: Option<LookupInfo>,
 }
 
 /// The browser's request, in the form the stock app passes to its video
 /// helpers. Kept here so the UI doesn't need to depend on the IPC crate.
 pub type VideoContext = mdm_ipc::Command;
+
+/// A kept quality-menu look-up and the subtitles to save, both in the
+/// engine's own form. Aliased so the UI never needs the engine crate.
+pub type LookupInfo = mdm_tools::video::InfoSlot;
+pub type LookupSubs = mdm_tools::video::Subs;
 
 /// A menu choice only counts when it comes from the same cookie store as the
 /// look-up (Firefox containers). Older senders leave both unset: an empty
@@ -189,12 +199,21 @@ impl VideoHub {
             let _ = tx.send(Event::NeedInstall);
             return;
         };
+        let keep = token.is_some();
+        let born = std::time::Instant::now();
         self.runtime.spawn(async move {
             let from = from_browser(&context);
             let exe = installed.exe.clone();
             let answer = tokio::task::spawn_blocking(move || {
-                match mdm_tools::resolve::look_up(&exe, &url, &from) {
-                    Ok(mdm_tools::resolve::Looked::Video(video)) => {
+                // Keep yt-dlp's own answer for a browser menu look-up: the
+                // chosen download reuses it so it doesn't read the page again.
+                let info = keep.then(|| mdm_tools::video::InfoSlot::new(born));
+                let (looked, out) = match mdm_tools::resolve::look_up_kept(&exe, &url, &from) {
+                    Ok(pair) => pair,
+                    Err(e) => return Err(e.to_string()),
+                };
+                match looked {
+                    mdm_tools::resolve::Looked::Video(video) => {
                         // A video with separate picture/sound streams is only
                         // a usable quality when ffmpeg can join them. `available()`
                         // only means "we download our own build" (Windows), so
@@ -216,6 +235,9 @@ impl VideoHub {
                                 kbps: c.kbps,
                             })
                             .collect();
+                        if let Some(slot) = &info {
+                            slot.fill(out.json, out.without_cookies);
+                        }
                         Ok(Lookup {
                             url,
                             title: video.title,
@@ -223,15 +245,15 @@ impl VideoHub {
                             qualities,
                             needs_js_runtime: video.needs_js_runtime,
                             context,
+                            info,
                         })
                     }
-                    Ok(mdm_tools::resolve::Looked::List(list)) => Err(crate::i18n::fmt(
+                    mdm_tools::resolve::Looked::List(list) => Err(crate::i18n::fmt(
                         crate::i18n::t(
                             "This is a playlist: {title} (downloading all of it isn't supported yet)",
                         ),
                         &[("title", &list.title)],
                     )),
-                    Err(e) => Err(e.to_string()),
                 }
             })
             .await
@@ -253,6 +275,8 @@ impl VideoHub {
         dir: PathBuf,
         name: String,
         context: VideoContext,
+        info: Option<LookupInfo>,
+        subs: LookupSubs,
         settings: &crate::settings::Settings,
     ) -> Option<u64> {
         let id = self.next_id.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -284,9 +308,17 @@ impl VideoHub {
             handle: self.runtime.handle().clone(),
             opts,
         };
-        let subs = mdm_tools::video::Subs::default();
+        // The browser menu's look-up is reused for this one start, while its
+        // links are still fresh. Its selector must match the one chosen here
+        // (the engine checks that); a plain Add-sheet start has none.
+        let preloaded = info.map(|slot| mdm_tools::video::Preloaded {
+            slot,
+            selector: selector.clone(),
+            label: String::new(),
+            merge: true,
+        });
         let stem = strip_extension(&name);
-        let handle = match mdm_tools::video::VideoJob::start(
+        let handle = match mdm_tools::video::VideoJob::start_with(
             &installed.exe,
             &url,
             &selector,
@@ -297,7 +329,10 @@ impl VideoHub {
             None,
             &from,
             &subs,
+            preloaded,
             Some(engine),
+            None,
+            None,
         ) {
             Ok(job) => job,
             Err(e) => {

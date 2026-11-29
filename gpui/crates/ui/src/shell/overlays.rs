@@ -258,6 +258,8 @@ impl Shell {
                 sheet.dir.clone(),
                 name,
                 mdm_core::video::VideoContext::default(),
+                lookup.info.clone(),
+                mdm_core::video::LookupSubs::default(),
                 cx,
             );
         } else {

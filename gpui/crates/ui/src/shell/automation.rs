@@ -1,0 +1,264 @@
+//! The shell's automation side: commands from the shared IPC channel and the
+//! small amount of remote-control state the settings page draws.
+//!
+//! The wire types come from `mdm-ipc` and the row mapping from `mdm-core`;
+//! this module only decides what a command does to the one list this window
+//! owns. No second source of truth for downloads lives here.
+
+use gpui_kit::*;
+use mdm_core::i18n::{fmt, t as tr};
+use mdm_ipc::api::{ActAnswer, AddAnswer, ApiAnswer, ErrorAnswer, PairAnswer, line};
+
+use super::Shell;
+
+impl Shell {
+    /// Drain commands handed over by the listener thread. Answers go back on
+    /// the one-shot channel the IPC layer made; the UI owns the list, so this
+    /// must happen on the shell's tick, not on the listener's thread.
+    pub(crate) fn take_commands(&mut self, cx: &mut Context<Self>) {
+        for incoming in crate::take_commands() {
+            let answer = self.handle_command(incoming.cmd, cx);
+            if let Some(reply) = incoming.reply {
+                let _ = reply.send(answer);
+            }
+        }
+    }
+
+    /// Refresh what the Remote settings page shows. The server itself lives
+    /// in core; these are copies so rendering never reaches into its locks.
+    pub(crate) fn poll_remote(&mut self, cx: &mut Context<Self>) {
+        let status = mdm_core::remote::status();
+        let urls = mdm_core::remote::urls();
+        let fingerprint = mdm_core::remote::fingerprint();
+        let devices = mdm_core::remote::devices();
+        let (pair, paired) = mdm_core::remote::pairing();
+        let changed = status != self.remote_status
+            || urls != self.remote_urls
+            || fingerprint != self.remote_fingerprint
+            || devices != self.remote_devices
+            || pair != self.pair_code;
+        self.remote_status = status;
+        self.remote_urls = urls;
+        self.remote_fingerprint = fingerprint;
+        self.remote_devices = devices;
+        self.pair_code = pair;
+        if let Some(name) = paired {
+            let note = fmt(tr("Paired with {name}"), &[("name", &name)]);
+            if note != self.pair_note {
+                self.pair_note = note;
+            }
+        }
+        if changed {
+            cx.notify();
+        }
+    }
+
+    /// Apply a settings change to the server as well as to the saved file.
+    pub(crate) fn sync_remote(&self) {
+        mdm_core::remote::apply(&self.settings);
+    }
+
+    fn handle_command(&mut self, cmd: mdm_ipc::Command, cx: &mut Context<Self>) -> String {
+        if cmd.exit {
+            self.persist();
+            cx.quit();
+            return "ok".to_owned();
+        }
+        if cmd.start_queue {
+            self.start_queue(cx);
+        }
+        if cmd.url.is_some() {
+            let is_add = cmd.query.is_none()
+                && cmd.action.is_none()
+                && cmd.api.is_none()
+                && !cmd.pair
+                && cmd.video_lookup.is_none();
+            if is_add {
+                let id = self.add_from_command(&cmd, cx);
+                return line(&AddAnswer {
+                    id: Some(id),
+                    pending: false,
+                });
+            }
+        }
+        if cmd.pair && !cmd.remote {
+            return self.pair_answer(cx);
+        }
+        if !cmd.remote
+            && let Some(on) = cmd.api
+        {
+            self.settings.automation_api = on;
+            self.persist_settings();
+            return line(&ApiAnswer { api: on });
+        }
+        if cmd.remote && !self.settings.remote_on {
+            return line(&ErrorAnswer {
+                error: "the remote control is off".into(),
+                code: Some("remote-off".into()),
+            });
+        }
+        if !cmd.remote && !self.settings.automation_api {
+            return line(&ErrorAnswer {
+                error: "the automation API is off (misterdownloadmanager-cli api on)".into(),
+                code: Some(mdm_ipc::api::API_OFF.into()),
+            });
+        }
+        if let Some(action) = cmd.action.as_deref() {
+            return self.act(action, &cmd.ids, cx);
+        }
+        match cmd.query.as_deref() {
+            Some("list") => line(&mdm_core::automation::list_answer(&self.tasks, cmd.remote)),
+            other => line(&ErrorAnswer {
+                error: format!("unknown query {other:?}"),
+                code: None,
+            }),
+        }
+    }
+
+    /// Add a plain download from a command (CLI, MCP, remote or a second
+    /// launch). The list's own rules decide the folder unless the caller gave
+    /// one. Returns the id the new row got.
+    fn add_from_command(&mut self, cmd: &mdm_ipc::Command, cx: &mut Context<Self>) -> u64 {
+        let url = cmd.url.clone().unwrap_or_default();
+        let folder = cmd.dir.as_ref().map(std::path::PathBuf::from);
+        self.queue_download(
+            url,
+            cmd.checksum.clone().unwrap_or_default(),
+            folder,
+            cmd.name.clone(),
+            cmd.cookies.clone(),
+            cmd.referer.clone().or_else(|| cmd.page_url.clone()),
+            cmd.final_url.clone(),
+            cmd.post.clone(),
+            cmd.private,
+            cmd.proxy.clone(),
+            cmd.proxy_pac.clone(),
+            cx,
+        );
+        let id = self.next_id;
+        if cmd.later {
+            if let Some(at) = self.tasks.iter().position(|task| task.id == id) {
+                self.stop_at(at, cx);
+                if let Some(task) = self.tasks.get_mut(at) {
+                    task.status = mdm_core::Status::Queued;
+                }
+                self.persist();
+            }
+        }
+        id
+    }
+
+    /// The actions the automation API and a paired device share. The result is
+    /// the same `{"done": […], "skipped": […]}` the CLI and MCP read.
+    fn act(&mut self, action: &str, ids: &[u64], cx: &mut Context<Self>) -> String {
+        use mdm_ipc::api::Skipped;
+        if matches!(action, "start_queue" | "stop_queue") {
+            if action == "start_queue" {
+                self.start_queue(cx);
+            } else {
+                self.stop_queue(cx);
+            }
+            return line(&ActAnswer::default());
+        }
+        let mut done = Vec::new();
+        let mut skipped = Vec::new();
+        for id in ids {
+            let Some(at) = self.tasks.iter().position(|task| task.id == *id) else {
+                skipped.push(Skipped {
+                    id: *id,
+                    why: "no such download".into(),
+                });
+                continue;
+            };
+            let active = self.tasks[at].status.is_active();
+            match action {
+                "pause" if active => {
+                    self.stop_at(at, cx);
+                    done.push(*id);
+                }
+                "pause" => skipped.push(Skipped {
+                    id: *id,
+                    why: "not running".into(),
+                }),
+                "start" | "resume" if !active => {
+                    self.start_at(at, cx);
+                    done.push(*id);
+                }
+                "start" | "resume" => skipped.push(Skipped {
+                    id: *id,
+                    why: "already running".into(),
+                }),
+                "remove" => {
+                    self.remove_at(at, cx);
+                    done.push(*id);
+                }
+                "delete" if active => skipped.push(Skipped {
+                    id: *id,
+                    why: "running: pause it first".into(),
+                }),
+                "delete" => {
+                    self.trash_row(at, cx);
+                    done.push(*id);
+                }
+                other => {
+                    return line(&ErrorAnswer {
+                        error: format!("unknown action {other:?}"),
+                        code: None,
+                    });
+                }
+            }
+        }
+        if !done.is_empty() {
+            self.persist();
+        }
+        line(&ActAnswer { done, skipped })
+    }
+
+    fn start_queue(&mut self, cx: &mut Context<Self>) {
+        for task in &mut self.tasks {
+            if !task.status.is_active() && task.status != mdm_core::Status::Done {
+                task.status = mdm_core::Status::Queued;
+            }
+        }
+        self.persist();
+        self.pump(cx);
+    }
+
+    fn stop_queue(&mut self, cx: &mut Context<Self>) {
+        for at in 0..self.tasks.len() {
+            if self.tasks[at].status.is_active() {
+                self.stop_at(at, cx);
+            }
+        }
+        self.persist();
+        cx.notify();
+    }
+
+    /// A code for a phone to enter on the remote page. The QR field is left
+    /// empty: the settings page shows the code and the addresses directly.
+    fn pair_answer(&mut self, cx: &mut Context<Self>) -> String {
+        let Some(code) = mdm_core::remote::start_pairing() else {
+            return line(&ErrorAnswer {
+                error: "the remote control is off".into(),
+                code: Some("remote-off".into()),
+            });
+        };
+        self.poll_pair(cx);
+        let minutes = mdm_core::remote::pairing()
+            .0
+            .map(|(_, left)| left.max(1))
+            .unwrap_or(10);
+        line(&PairAnswer {
+            code,
+            minutes,
+            urls: mdm_core::remote::urls(),
+            qr: String::new(),
+        })
+    }
+
+    pub(crate) fn poll_pair(&mut self, cx: &mut Context<Self>) {
+        let (pair, _) = mdm_core::remote::pairing();
+        self.pair_code = pair;
+        cx.notify();
+    }
+}

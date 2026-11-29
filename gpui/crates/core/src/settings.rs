@@ -154,6 +154,19 @@ pub struct Settings {
     /// The window's last place and size: `(x, y, width, height)` in logical
     /// pixels. None until the window has been moved or resized once.
     pub window: Option<(f32, f32, f32, f32)>,
+    /// Let programs on this computer list and control downloads through the
+    /// command channel (the automation API, the CLI and MCP).
+    #[serde(default)]
+    pub automation_api: bool,
+    /// Serve the remote-control page on the local network.
+    #[serde(default)]
+    pub remote_on: bool,
+    /// The port the remote-control page listens on.
+    #[serde(default = "default_remote_port")]
+    pub remote_port: u16,
+    /// An address to listen on; empty means every local network address.
+    #[serde(default)]
+    pub remote_listen: String,
     /// Ask before putting a download (and its file) in the trash.
     pub confirm_delete: bool,
     /// Start with the computer. On macOS this is a LaunchAgent; portable
@@ -196,6 +209,10 @@ pub struct Settings {
     /// follows the system's own display language; English when none matches.
     #[serde(default)]
     pub lang: Option<String>,
+}
+
+pub fn default_remote_port() -> u16 {
+    mdm_remote::PORT
 }
 
 pub fn default_torrent_ratio() -> u32 {
@@ -286,6 +303,10 @@ impl Default for Settings {
             torrent_upload_kb: default_torrent_upload(),
             keep_private_downloads: false,
             close_to_tray: false,
+            automation_api: false,
+            remote_on: false,
+            remote_port: default_remote_port(),
+            remote_listen: String::new(),
             lang: None,
         }
     }
@@ -471,6 +492,10 @@ mod tests {
             torrent_upload_kb: 200,
             keep_private_downloads: true,
             close_to_tray: true,
+            automation_api: true,
+            remote_on: true,
+            remote_port: 9123,
+            remote_listen: "127.0.0.1".into(),
             lang: Some("zh-hans".into()),
         };
         save_to(&file, &settings).expect("saved");

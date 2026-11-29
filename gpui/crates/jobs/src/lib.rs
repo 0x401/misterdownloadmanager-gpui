@@ -351,6 +351,12 @@ impl Runner {
         })
     }
 
+    /// The runtime downloads run on. The remote-control server uses the same
+    /// one, so one process has one set of I/O threads.
+    pub fn handle(&self) -> tokio::runtime::Handle {
+        self.rt.handle().clone()
+    }
+
     /// Starts a download. `Job::start` has to run inside the runtime, which is
     /// what `enter` does on this thread for the one call that spawns it.
     pub fn start(

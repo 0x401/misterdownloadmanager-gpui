@@ -40,6 +40,42 @@ pub fn take_links() -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// Commands from the shared IPC channel: the CLI, MCP, paired devices and a
+/// second launch's automation requests. The listener thread hands them here;
+/// the shell reads them on its next tick, where it can safely change the list.
+static COMMANDS: OnceLock<Mutex<Vec<mdm_ipc::Incoming>>> = OnceLock::new();
+
+fn commands() -> &'static Mutex<Vec<mdm_ipc::Incoming>> {
+    COMMANDS.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+pub fn queue_command(command: mdm_ipc::Incoming) {
+    if let Ok(mut list) = commands().lock() {
+        list.push(command);
+    }
+}
+
+pub fn take_commands() -> Vec<mdm_ipc::Incoming> {
+    commands()
+        .lock()
+        .map(|mut list| std::mem::take(&mut *list))
+        .unwrap_or_default()
+}
+
+/// The download runtime's handle, published when the shell is built so the
+/// desktop entry point can start the remote server on the same threads.
+static RUNTIME: OnceLock<tokio::runtime::Handle> = OnceLock::new();
+
+/// Start the HTTPS remote page on the app's download runtime. Safe to call
+/// once the main window has opened.
+pub fn start_remote(sink: mdm_ipc::Sink) {
+    let Some(handle) = RUNTIME.get() else {
+        return;
+    };
+    let settings = mdm_core::settings::load().unwrap_or_default();
+    mdm_core::remote::start(handle, sink, &settings);
+}
+
 /// The window's default size, in logical pixels.
 const WINDOW_W: f32 = 1180.0;
 const WINDOW_H: f32 = 760.0;
@@ -75,6 +111,7 @@ pub fn open_main_window(cx: &mut App) {
         cx.new(|cx| Shell::new(window, cx))
     })
     .expect("could not open the main window");
+    let _ = RUNTIME.set(view.read(cx).runner_handle());
 
     // The downloads list takes the keys from the start, as a list view does —
     // otherwise the first arrow key goes nowhere until the user clicks a row.

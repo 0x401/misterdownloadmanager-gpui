@@ -58,7 +58,14 @@ mdm-extract = { path = "../crates/extract" }
 mdm-torrent = { path = "../crates/torrent" }
 # Debrid service accounts (Real-Debrid, TorBox, …) reuse upstream's own crate.
 mdm-debrid = { path = "../crates/debrid" }
+# The command channel, automation API and remote control reuse upstream's crates:
+# one wire format between the app, its CLI, its MCP server and paired devices.
+mdm-ipc = { path = "../crates/ipc" }
+mdm-remote = { path = "../crates/remote" }
+mdm-mcp = { path = "../crates/mcp" }
+mdm-cli = { path = "../crates/cli" }
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "time"] }
+rmcp = { version = "3.9.0", default-features = false, features = ["server", "macros", "transport-io"] }
 
 # The catalogs are packed with brotli at its best quality in mdm-core's build
 # script: unoptimised, that takes minutes instead of seconds. Build scripts are

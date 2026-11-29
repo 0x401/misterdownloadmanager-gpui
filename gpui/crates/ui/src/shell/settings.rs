@@ -13,8 +13,9 @@ use crate::theme::{Tokens, layout};
 use gpui_kit::StatefulInteractiveElement as _;
 use gpui_kit::base::Selectable as _;
 use gpui_kit::base::StyledExt as _;
+use gpui_kit::component::Disableable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::input::Input;
+use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::setting::{SettingField, SettingItem};
 use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -632,6 +633,7 @@ impl Shell {
                 .into_any_element(),
             Section::Logins => self.logins_page(t, cx),
             Section::Accounts => self.accounts_page(t, cx),
+            Section::Remote => self.remote_page(t, cx),
             _ => v_flex()
                 .gap_4()
                 .child(setting_group(
@@ -643,6 +645,131 @@ impl Shell {
                 .into_any_element(),
         }
     }
+    /// Remote control and the automation API. Both are off by default: the
+    /// first opens a local-network listener, the second lets local programs
+    /// list and change downloads.
+    pub(crate) fn remote_page(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let api = self.on_off_choice(
+            t,
+            "automation-api",
+            tr("Allow local programs to control downloads"),
+            self.settings.automation_api,
+            cx,
+            |this, on| {
+                this.settings.automation_api = on;
+                this.persist_settings();
+            },
+        );
+        let remote = self.on_off_choice(
+            t,
+            "remote-on",
+            tr("Serve the remote page on the local network"),
+            self.settings.remote_on,
+            cx,
+            |this, on| {
+                this.settings.remote_on = on;
+                this.persist_settings();
+            },
+        );
+        let mut page = v_flex().gap_4();
+        page = page.child(setting_group(
+            t,
+            tr("Automation API"),
+            tr("The command line, MCP assistants and paired devices use this to list and control downloads. Off by default."),
+            api,
+        ));
+        page = page.child(setting_group(
+            t,
+            tr("Remote control"),
+            tr("Open the page shown here on a phone, then pair it with the code below. The page is served over HTTPS on your local network only."),
+            v_flex()
+                .gap_2()
+                .child(remote)
+                .child(self.text_field(t, tr("Port"), &self.remote_port))
+                .child(self.text_field(t, tr("Listen address"), &self.remote_listen))
+                .child(field(t, tr("Status"), self.remote_status.clone()))
+                .child(field(
+                    t,
+                    tr("Address"),
+                    if self.remote_urls.is_empty() {
+                        tr("Not listening").to_string()
+                    } else {
+                        self.remote_urls.join("\n")
+                    },
+                ))
+                .when_some(self.remote_fingerprint.clone(), |this, fp| {
+                    this.child(field(t, tr("Certificate fingerprint"), fp))
+                }),
+        ));
+        let pair_enabled = self.settings.remote_on;
+        let mut pair_group = v_flex().gap_2().child(
+            Button::new("remote-pair")
+                .label(tr("Pair a device"))
+                .small()
+                .disabled(!pair_enabled)
+                .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                    mdm_core::remote::start_pairing();
+                    this.poll_pair(cx);
+                })),
+        );
+        if let Some((code, minutes)) = &self.pair_code {
+            pair_group = pair_group.child(
+                div()
+                    .text_2xl()
+                    .font_semibold()
+                    .child(data(code)),
+            ).child(
+                div().text_xs().text_color(t.text_tertiary).child(fmt(
+                    tr("Enter this code on the phone within {n} minutes."),
+                    &[("n", &minutes.to_string())],
+                )),
+            );
+        }
+        if !self.pair_note.is_empty() {
+            pair_group = pair_group.child(
+                div().text_xs().text_color(t.text_secondary).child(self.pair_note.clone()),
+            );
+        }
+        for device in &self.remote_devices {
+            let id = device.id.clone();
+            pair_group = pair_group.child(field(
+                t,
+                tr("Paired device"),
+                format!("{} · {}", device.name, id),
+            )).child(
+                Button::new(ElementId::Name(format!("remote-forget-{id}").into()))
+                    .label(tr("Forget"))
+                    .small()
+                    .ghost()
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                        mdm_core::remote::remove_device(&id);
+                        this.pair_note = tr("Device forgotten.").to_string();
+                        cx.notify();
+                    })),
+            );
+        }
+        page.child(setting_group(
+            t,
+            tr("Paired devices"),
+            tr("A phone or another computer on the local network can add downloads after pairing."),
+            pair_group,
+        ))
+        .into_any_element()
+    }
+
+    /// One labelled text field on a settings page.
+    fn text_field(
+        &self,
+        t: &Tokens,
+        label: &'static str,
+        input: &Entity<InputState>,
+    ) -> impl IntoElement {
+        v_flex()
+            .gap_1()
+            .child(div().text_xs().text_color(t.text_tertiary).child(label))
+            .child(Input::new(input).small().w_full())
+    }
+
     /// One helper's card on the Helpers page: what is in use, an install
     /// button, and a field to point at a program the person already has.
     pub(crate) fn helper_group(

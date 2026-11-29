@@ -333,3 +333,27 @@
 	Password or access token	Password or access token
 	Needed by sites that ask for a name and password. Use the host, or *.example.com for subdomains, optionally with a path.	Needed by sites that ask for a name and password. Use the host, or *.example.com for subdomains, optionally with a path.
 	Your own account at a Debrid service turns a file-host link into a direct download.	Your own account at a Debrid service turns a file-host link into a direct download.
+	Not started	Not started
+	Off	Off
+	Listening on {n} address	Listening on {n} address
+	Listening on {n} addresses	Listening on {n} addresses
+	Waiting for a local network address	Waiting for a local network address
+	Port {port} is in use	Port {port} is in use
+	Paired with {name}	Paired with {name}
+	Allow local programs to control downloads	Allow local programs to control downloads
+	Serve the remote page on the local network	Serve the remote page on the local network
+	Automation API	Automation API
+	The command line, MCP assistants and paired devices use this to list and control downloads. Off by default.	The command line, MCP assistants and paired devices use this to list and control downloads. Off by default.
+	Open the page shown here on a phone, then pair it with the code below. The page is served over HTTPS on your local network only.	Open the page shown here on a phone, then pair it with the code below. The page is served over HTTPS on your local network only.
+	All local addresses, or one address	All local addresses, or one address
+	Port	Port
+	Listen address	Listen address
+	Status	Status
+	Address	Address
+	Not listening	Not listening
+	Certificate fingerprint	Certificate fingerprint
+	Pair a device	Pair a device
+	Enter this code on the phone within {n} minutes.	Enter this code on the phone within {n} minutes.
+	Paired device	Paired device
+	Forget	Forget
+	Device forgotten.	Device forgotten.

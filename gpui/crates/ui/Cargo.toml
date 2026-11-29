@@ -11,12 +11,14 @@ publish = false
 mdm-core = { path = "../core" }
 mdm-jobs = { path = "../jobs" }
 mdm-engine.workspace = true
+mdm-ipc.workspace = true
 # The Add sheet's link comes from the clipboard: a link is copied in a browser,
 # never typed. (Typing arrives with a real text field, after M2.)
 arboard = "3"
 # The queue's schedule fires on the wall clock.
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 gpui-kit.workspace = true
+tokio.workspace = true
 serde.workspace = true
 serde_json = "1"
 

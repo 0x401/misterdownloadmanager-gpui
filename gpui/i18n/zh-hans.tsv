@@ -334,3 +334,27 @@
 	Password or access token	密码或访问令牌
 	Needed by sites that ask for a name and password. Use the host, or *.example.com for subdomains, optionally with a path.	用于需要用户名密码的网站。填写主机，或用 *.example.com 表示子域名，可带路径。
 	Your own account at a Debrid service turns a file-host link into a direct download.	你在 Debrid 服务中的账户可把网盘链接转为直链下载。
+	Not started	未启动
+	Off	关闭
+	Listening on {n} address	正在监听 {n} 个地址
+	Listening on {n} addresses	正在监听 {n} 个地址
+	Waiting for a local network address	正在等待本地网络地址
+	Port {port} is in use	端口 {port} 已被占用
+	Paired with {name}	已与 {name} 配对
+	Allow local programs to control downloads	允许本机程序控制下载
+	Serve the remote page on the local network	在本地网络提供远程控制页面
+	Automation API	自动化接口
+	The command line, MCP assistants and paired devices use this to list and control downloads. Off by default.	命令行、MCP 助手和已配对设备通过此接口查看和控制下载，默认关闭。
+	Open the page shown here on a phone, then pair it with the code below. The page is served over HTTPS on your local network only.	在手机上打开下方地址，再用下面的配对码完成配对。页面仅通过本地网络的 HTTPS 提供。
+	All local addresses, or one address	所有本地地址，或指定一个地址
+	Port	端口
+	Listen address	监听地址
+	Status	状态
+	Address	地址
+	Not listening	未监听
+	Certificate fingerprint	证书指纹
+	Pair a device	配对设备
+	Enter this code on the phone within {n} minutes.	请在 {n} 分钟内在手机上输入此配对码。
+	Paired device	已配对设备
+	Forget	移除
+	Device forgotten.	设备已移除。

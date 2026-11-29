@@ -16,10 +16,25 @@ path = "src/main.rs"
 name = "misterdownloadmanager-nmhost"
 path = "src/nmhost.rs"
 
+# The same command line and MCP server the egui program ships, pointed at this
+# build's data folder and command channel.
+[[bin]]
+name = "misterdownloadmanager-cli"
+path = "src/cli.rs"
+
+[[bin]]
+name = "misterdownloadmanager-mcp"
+path = "src/mcp.rs"
+
 [dependencies]
 mdm-core = { path = "../core" }
 mdm-ui = { path = "../ui" }
+mdm-ipc.workspace = true
+mdm-cli.workspace = true
+mdm-mcp.workspace = true
 gpui-kit.workspace = true
+rmcp.workspace = true
+tokio.workspace = true
 serde.workspace = true
 serde_json = "1"
 

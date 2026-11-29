@@ -18,7 +18,8 @@ mdm-tools.workspace = true
 mdm-extract.workspace = true
 mdm-torrent.workspace = true
 mdm-debrid.workspace = true
-mdm-ipc = { path = "../../../crates/ipc" }
+mdm-ipc.workspace = true
+mdm-remote.workspace = true
 tokio.workspace = true
 # The interface's language: every English text of the UI is looked up here
 # (i18n.rs), the catalogs unpacked from the program's own bytes.

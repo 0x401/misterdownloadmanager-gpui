@@ -45,6 +45,7 @@ use mdm_core::settings::{ProxyMode, StartupView};
 use mdm_core::{Category, Pick, Selection, Settings, Status, Task, rate};
 use mdm_jobs::{Job, Runner};
 
+mod automation;
 mod browser;
 mod chrome;
 mod downloads;
@@ -432,6 +433,17 @@ pub struct Shell {
     pub(crate) debrid_note: String,
     pub(crate) debrid_signin: Option<mdm_core::debrid::SignInState>,
     pub(crate) debrid: mdm_core::debrid::DebridHub,
+    // Remote control: the server lives in core; these are the values the page
+    // draws, refreshed on the shell's tick.
+    pub(crate) remote_status: String,
+    pub(crate) remote_port: Entity<InputState>,
+    pub(crate) remote_listen: Entity<InputState>,
+    pub(crate) _remote_subscriptions: Vec<Subscription>,
+    pub(crate) remote_urls: Vec<String>,
+    pub(crate) remote_fingerprint: Option<String>,
+    pub(crate) remote_devices: Vec<mdm_core::remote::Device>,
+    pub(crate) pair_code: Option<(String, u32)>,
+    pub(crate) pair_note: String,
 
     // Browser extension, video hub, and helper tools — everything reached
     // through another process or the native-messaging host.
@@ -677,6 +689,38 @@ impl Shell {
                 },
             ));
         }
+        let remote_port = cx.new(|cx| {
+            InputState::new(window, cx).default_value(settings.remote_port.to_string())
+        });
+        let remote_listen = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(tr("All local addresses, or one address"))
+                .default_value(settings.remote_listen.clone())
+        });
+        let mut remote_subscriptions = Vec::new();
+        for (is_port, input) in [(true, &remote_port), (false, &remote_listen)] {
+            remote_subscriptions.push(cx.subscribe_in(
+                input,
+                window,
+                move |this: &mut Self, state, event: &InputEvent, _window, cx| {
+                    if !matches!(event, InputEvent::Change) {
+                        return;
+                    }
+                    let value = state.read(cx).value().trim().to_string();
+                    if is_port {
+                        if let Ok(port) = value.parse::<u16>()
+                            && port > 0
+                        {
+                            this.settings.remote_port = port;
+                            this.persist_settings();
+                        }
+                    } else {
+                        this.settings.remote_listen = value;
+                        this.persist_settings();
+                    }
+                },
+            ));
+        }
         let helper_ytdlp_path =
             cx.new(|cx| InputState::new(window, cx).placeholder(tr("Your own yt-dlp (optional)")));
         let helper_ffmpeg_path =
@@ -742,6 +786,15 @@ impl Shell {
             debrid_note: String::new(),
             debrid_signin: None,
             debrid,
+            remote_status: tr("Not started").to_string(),
+            remote_port,
+            remote_listen,
+            _remote_subscriptions: remote_subscriptions,
+            remote_urls: Vec::new(),
+            remote_fingerprint: None,
+            remote_devices: Vec::new(),
+            pair_code: None,
+            pair_note: String::new(),
             video: mdm_core::video::VideoHub::new(),
             gallery: mdm_core::gallery::GalleryHub::new(),
             torrent: mdm_core::torrent::TorrentHub::new(&settings),
@@ -823,6 +876,10 @@ impl Shell {
                         for url in crate::take_links() {
                             shell.start_download(url, String::new(), cx);
                         }
+                        // The CLI, MCP, paired devices and automation programs
+                        // all arrive on the same channel.
+                        shell.take_commands(cx);
+                        shell.poll_remote(cx);
                         // Only listen for our extension while our host is
                         // registered; unregistering drops the endpoint too.
                         shell.sync_browser_ipc();
@@ -994,6 +1051,7 @@ impl Shell {
         if let Some(hub) = &self.torrent {
             hub.update_settings(&self.settings);
         }
+        self.sync_remote();
         if let Err(why) = mdm_core::settings::save(&self.settings) {
             eprintln!("the settings could not be written: {why}");
         }
@@ -1132,6 +1190,10 @@ impl Shell {
     /// The list's focus handle, for the window to hand it the keys at startup.
     pub fn focus_handle(&self) -> FocusHandle {
         self.focus.clone()
+    }
+    /// The runtime the downloads and the remote server share.
+    pub fn runner_handle(&self) -> tokio::runtime::Handle {
+        self.runner.handle()
     }
 }
 

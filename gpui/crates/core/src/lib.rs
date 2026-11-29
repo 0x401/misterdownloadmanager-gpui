@@ -8,6 +8,7 @@
 //! list shows, and grows as the panels that read its other fields arrive.
 
 pub mod address;
+pub mod automation;
 pub mod browser_ipc;
 pub mod browser_reply;
 pub mod checksum;
@@ -21,6 +22,7 @@ pub mod helpers;
 pub mod i18n;
 pub mod launch;
 pub mod queue;
+pub mod remote;
 pub mod schedule;
 pub mod selection;
 pub mod siterules;

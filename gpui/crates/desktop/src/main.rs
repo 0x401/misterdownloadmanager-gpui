@@ -57,6 +57,19 @@ fn main() {
         return;
     }
     mdm_core::crash::install();
+    // The command line, the MCP server, paired devices and the browser all
+    // speak through one channel under this build's data folder.
+    mdm_ipc::set_data_dir(mdm_core::store::data_dir());
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::Builder::new()
+        .name("mdm-commands".into())
+        .spawn(move || {
+            for incoming in rx {
+                mdm_ui::queue_command(incoming);
+            }
+        })
+        .expect("could not start the command listener");
+    let sink = mdm_ipc::Sink::new(tx.clone(), std::sync::Arc::new(|| {}));
     // A rebuild leaves an older copy of the host in ~/.local/bin, which is
     // what the browsers actually launch. Refresh it before anything can ask.
     register::refresh_helper();
@@ -68,6 +81,11 @@ fn main() {
         eprintln!("another copy is already running; handing it the link");
         return;
     };
+    // Only the winning process publishes an endpoint. A second launch that
+    // lost the lock must not overwrite ipc.json with a channel no one reads.
+    if let Err(why) = mdm_ipc::serve(tx, || {}) {
+        eprintln!("the command channel could not open: {why}");
+    }
 
     // The icons are files the kit bundles: without an asset source every
     // `Icon` and `svg()` draws nothing, and an icon-only button reads as an
@@ -88,9 +106,11 @@ fn main() {
         // Leave the browser's helper nothing stale to connect to on quit.
         cx.on_app_quit(|_| async {
             mdm_core::browser_ipc::clear_endpoint();
+            mdm_core::remote::stop();
         })
         .detach();
         mdm_ui::open_main_window(cx);
+        mdm_ui::start_remote(sink);
         // A first launch with a link: the window is open now, so queue it.
         if let Message::Download(url) = message {
             mdm_ui::queue_link(url);

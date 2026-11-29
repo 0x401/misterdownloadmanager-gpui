@@ -790,6 +790,94 @@ pub(crate) fn complex_items(section: Section, entity: Entity<Shell>) -> Vec<Sett
             );
             vec![mode_item, note_item, manual_item, pac_item]
         }
+        Section::Torrents => vec![
+            block_item(
+                entity.clone(),
+                tr("Peer-to-peer traffic"),
+                tr("Magnet links and .torrent files run in the same session as the original app."),
+                vec!["Magnet", ".torrent", "SOCKS5", "DHT"],
+                |shell, _t, cx| {
+                    v_flex()
+                        .gap_2()
+                        .child(shell.bool_switch(
+                            "torrent-proxy",
+                            tr("Send torrents through the manual SOCKS5 proxy"),
+                            shell.settings.torrent_proxy,
+                            cx,
+                            |this, on| this.settings.torrent_proxy = on,
+                        ))
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(_t.text_tertiary)
+                                .child(tr("Only a manual SOCKS5 proxy is used: an HTTP one would let UDP trackers and DHT go around it. Changing this takes effect at the next start.")),
+                        )
+                        .into_any_element()
+                },
+            ),
+            block_item(
+                entity.clone(),
+                tr("Sharing limits"),
+                tr("A finished torrent keeps sharing until one of these limits is reached; with none set it shares forever."),
+                vec![tr("Sharing"), tr("Ratio"), tr("Seed")],
+                |shell, _t, cx| {
+                    v_flex()
+                        .gap_2()
+                        .child(shell.bool_switch(
+                            "torrent-stop-ratio",
+                            tr("Stop at a share ratio"),
+                            shell.settings.torrent_stop_ratio_on,
+                            cx,
+                            |this, on| this.settings.torrent_stop_ratio_on = on,
+                        ))
+                        .child(shell.bool_switch(
+                            "torrent-stop-minutes",
+                            tr("Stop after this much time"),
+                            shell.settings.torrent_stop_minutes_on,
+                            cx,
+                            |this, on| this.settings.torrent_stop_minutes_on = on,
+                        ))
+                        .child(shell.bool_switch(
+                            "torrent-upload-cap",
+                            tr("Limit the combined upload speed"),
+                            shell.settings.torrent_upload_on,
+                            cx,
+                            |this, on| this.settings.torrent_upload_on = on,
+                        ))
+                        .into_any_element()
+                },
+            ),
+            number_item(
+                entity.clone(),
+                tr("Share ratio to stop at"),
+                tr("Sent bytes divided by the bytes received, as a percentage (200% = 2.0)."),
+                vec![tr("Ratio"), tr("Seed")],
+                100.0,
+                1000.0,
+                |shell| f64::from(shell.settings.torrent_stop_ratio),
+                |shell, value| shell.settings.torrent_stop_ratio = value,
+            ),
+            number_item(
+                entity.clone(),
+                tr("Minutes to share"),
+                tr("How long a finished torrent is shared before it stops."),
+                vec![tr("Time"), tr("Seed")],
+                1.0,
+                10080.0,
+                |shell| f64::from(shell.settings.torrent_stop_minutes),
+                |shell, value| shell.settings.torrent_stop_minutes = value,
+            ),
+            number_item(
+                entity,
+                tr("Combined upload cap (KB/s)"),
+                tr("How fast all torrents together may send data; 0 means no cap."),
+                vec![tr("Upload"), tr("Speed")],
+                1.0,
+                100_000.0,
+                |shell| f64::from(shell.settings.torrent_upload_kb),
+                |shell, value| shell.settings.torrent_upload_kb = value,
+            ),
+        ],
         Section::Helpers => {
             vec![
                 block_item(
@@ -920,6 +1008,16 @@ pub(crate) fn section_keywords(section: Section) -> Vec<&'static str> {
             "RAR",
         ],
         Section::Helpers => vec!["Tools", "yt-dlp", "ffmpeg", "Video", "Quality", "Install"],
+        Section::Torrents => vec![
+            "Torrents",
+            "Magnet",
+            ".torrent",
+            "SOCKS5",
+            "Sharing",
+            "Ratio",
+            "Seed",
+            "Upload",
+        ],
         Section::Remote => vec!["Remote control", "remote", "pairing", "port", "phone"],
     }
 }

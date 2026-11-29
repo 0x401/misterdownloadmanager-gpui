@@ -25,6 +25,7 @@ pub mod siterules;
 pub mod settings;
 pub mod store;
 pub mod task;
+pub mod torrent;
 pub mod video;
 
 pub use i18n::{mark, t, tc, tn};

@@ -15,6 +15,7 @@ url = "2"
 mdm-engine.workspace = true
 mdm-tools.workspace = true
 mdm-extract.workspace = true
+mdm-torrent.workspace = true
 mdm-ipc = { path = "../../../crates/ipc" }
 tokio.workspace = true
 # The interface's language: every English text of the UI is looked up here

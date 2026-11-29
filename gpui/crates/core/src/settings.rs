@@ -158,6 +158,25 @@ pub struct Settings {
     /// Split a video into one file per chapter instead of one file with them.
     #[serde(default)]
     pub video_split_chapters: bool,
+    /// Send peer-to-peer traffic through the manual SOCKS5 proxy, as upstream
+    /// does. HTTP proxies are ignored: UDP trackers and DHT would bypass them.
+    #[serde(default)]
+    pub torrent_proxy: bool,
+    /// Stop sharing a finished torrent at this ratio (in percent) and/or after
+    /// this many minutes. Both off: keep sharing.
+    #[serde(default)]
+    pub torrent_stop_ratio_on: bool,
+    #[serde(default = "default_torrent_ratio")]
+    pub torrent_stop_ratio: u32,
+    #[serde(default)]
+    pub torrent_stop_minutes_on: bool,
+    #[serde(default = "default_torrent_minutes")]
+    pub torrent_stop_minutes: u32,
+    /// Combined upload cap for every torrent, in KB/s. 0/unset means off.
+    #[serde(default)]
+    pub torrent_upload_on: bool,
+    #[serde(default = "default_torrent_upload")]
+    pub torrent_upload_kb: u32,
     /// Keep downloads from a browser's private window in the saved list.
     /// Off: they live in memory only and go away when the app closes.
     pub keep_private_downloads: bool,
@@ -168,6 +187,18 @@ pub struct Settings {
     /// follows the system's own display language; English when none matches.
     #[serde(default)]
     pub lang: Option<String>,
+}
+
+pub fn default_torrent_ratio() -> u32 {
+    200
+}
+
+pub fn default_torrent_minutes() -> u32 {
+    60
+}
+
+pub fn default_torrent_upload() -> u32 {
+    100
 }
 
 /// Sites the browser keeps by default (system updates and such).
@@ -228,6 +259,13 @@ impl Default for Settings {
             launch_on_startup: false,
             video_chapters: false,
             video_split_chapters: false,
+            torrent_proxy: false,
+            torrent_stop_ratio_on: false,
+            torrent_stop_ratio: default_torrent_ratio(),
+            torrent_stop_minutes_on: false,
+            torrent_stop_minutes: default_torrent_minutes(),
+            torrent_upload_on: false,
+            torrent_upload_kb: default_torrent_upload(),
             keep_private_downloads: false,
             close_to_tray: false,
             lang: None,
@@ -388,6 +426,13 @@ mod tests {
             launch_on_startup: true,
             video_chapters: true,
             video_split_chapters: true,
+            torrent_proxy: true,
+            torrent_stop_ratio_on: true,
+            torrent_stop_ratio: 250,
+            torrent_stop_minutes_on: true,
+            torrent_stop_minutes: 90,
+            torrent_upload_on: true,
+            torrent_upload_kb: 200,
             keep_private_downloads: true,
             close_to_tray: true,
             lang: Some("zh-hans".into()),

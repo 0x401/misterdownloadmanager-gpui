@@ -101,6 +101,11 @@ impl Shell {
                 hub.stop(gallery_id);
             }
         }
+        if let Some(torrent_id) = task.torrent_id {
+            if let Some(hub) = &self.torrent {
+                hub.stop(torrent_id);
+            }
+        }
         if let Some(slot) = self.tasks.get_mut(at) {
             if slot.status.is_active() || slot.status == Status::Queued {
                 slot.status = Status::Paused;
@@ -117,6 +122,19 @@ impl Shell {
             return;
         };
         if self.jobs.iter().any(|job| job.id() == task.id) {
+            return;
+        }
+        // A torrent resumes from librqbit's own saved state, not the HTTP
+        // runner's partial file.
+        if let Some(torrent_id) = task.torrent_id {
+            if let Some(hub) = &self.torrent {
+                hub.resume(torrent_id);
+            }
+            if let Some(slot) = self.tasks.get_mut(at) {
+                slot.status = Status::Running;
+                slot.error = None;
+            }
+            cx.notify();
             return;
         }
         // Nothing to fetch from: the row only says why.
@@ -221,6 +239,13 @@ impl Shell {
             return;
         };
         let path = task.path();
+        // A finished torrent keeps seeding until its row is removed; deleting
+        // the row also deletes what it wrote, as upstream's Trash does.
+        if let Some(torrent_id) = task.torrent_id
+            && let Some(hub) = &self.torrent
+        {
+            hub.remove(torrent_id, true);
+        }
         match trash(&path) {
             Ok(()) => {
                 let state = mdm_jobs::state_path(&path);
@@ -249,6 +274,7 @@ impl Shell {
         let id = self.tasks[at].id;
         let video_id = self.tasks[at].video_id;
         let gallery_id = self.tasks[at].gallery_id;
+        let torrent_id = self.tasks[at].torrent_id;
         if let Some(pos) = self.jobs.iter().position(|job| job.id() == id) {
             self.jobs[pos].cancel();
             self.jobs.remove(pos);
@@ -262,6 +288,12 @@ impl Shell {
             if let Some(hub) = &self.gallery {
                 hub.stop(gallery_id);
             }
+        }
+        if let Some(torrent_id) = torrent_id
+            && let Some(hub) = &self.torrent
+        {
+            // Removing the row stops sharing but keeps the files on disk.
+            hub.remove(torrent_id, false);
         }
         self.tasks.remove(at);
         let after = self.row_ids();
@@ -457,6 +489,36 @@ impl Shell {
         row.host = host_of(&row.source);
         row.status = Status::Running;
         row.gallery_id = Some(gallery_id);
+        self.selection.set(id);
+        self.tasks.insert(0, row);
+        self.persist();
+        self.surfaces.add = None;
+        cx.notify();
+    }
+
+    /// Start a magnet or a `.torrent` in the saved torrent session. The row
+    /// joins the same list; metadata lookup continues in the background.
+    pub(crate) fn start_torrent(
+        &mut self,
+        source: mdm_core::torrent::Source,
+        url: String,
+        dir: std::path::PathBuf,
+        name: String,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(hub) = &self.torrent else {
+            self.video_state = tr("The torrent session could not start").into();
+            cx.notify();
+            return;
+        };
+        let torrent_id = hub.start(source, dir.clone(), name.clone());
+        self.next_id += 1;
+        let id = self.next_id;
+        let mut row = Task::new(id, name, dir);
+        row.source = url;
+        row.host = host_of(&row.source);
+        row.status = Status::Running;
+        row.torrent_id = Some(torrent_id);
         self.selection.set(id);
         self.tasks.insert(0, row);
         self.persist();
@@ -693,6 +755,85 @@ impl Shell {
             cx.notify();
         }
     }
+    /// Copy the torrent session's progress into its rows. Seeding rows stay
+    /// active and show the upload speed until a sharing limit is reached.
+    pub(crate) fn poll_torrents(&mut self, cx: &mut Context<Self>) {
+        let Some(hub) = &self.torrent else {
+            return;
+        };
+        let updates: Vec<(u64, mdm_core::torrent::Progress)> = self
+            .tasks
+            .iter()
+            .filter_map(|task| {
+                task.torrent_id
+                    .and_then(|id| hub.progress(id).map(|p| (task.id, p)))
+            })
+            .collect();
+        if updates.is_empty() {
+            return;
+        }
+        use mdm_core::torrent::State as TorrentState;
+        let mut changed = false;
+        let mut settled = false;
+        let mut completed = false;
+        for (task_id, progress) in updates {
+            let Some(slot) = self.tasks.iter_mut().find(|t| t.id == task_id) else {
+                continue;
+            };
+            let status = match progress.state {
+                TorrentState::Metadata => Status::Connecting,
+                TorrentState::Running | TorrentState::Seeding => Status::Running,
+                TorrentState::Done => {
+                    completed = true;
+                    Status::Done
+                }
+                TorrentState::Failed(why) => {
+                    slot.error = Some(why);
+                    Status::Failed
+                }
+                TorrentState::Paused => Status::Paused,
+            };
+            if slot.status != status {
+                settled = true;
+                changed = true;
+                slot.status = status;
+            }
+            let speed = if status == Status::Running {
+                progress.up_speed.max(progress.down_speed) as u64
+            } else {
+                0
+            };
+            if slot.done != progress.done || slot.rate != speed {
+                changed = true;
+                slot.done = progress.done;
+                slot.rate = speed;
+            }
+            if slot.size != Some(progress.total) {
+                changed = true;
+                slot.size = Some(progress.total);
+            }
+            if let Some(hash) = progress.hash
+                && slot.torrent_hash.as_deref() != Some(&hash)
+            {
+                changed = true;
+                slot.torrent_hash = Some(hash);
+            }
+            if !progress.name.is_empty() && slot.name != progress.name {
+                changed = true;
+                slot.name = progress.name;
+            }
+        }
+        if completed && self.settings.sound_on_done {
+            play_done_sound();
+        }
+        if settled {
+            self.persist();
+        }
+        if changed {
+            cx.notify();
+        }
+    }
+
     /// Takes each running download's state and puts it in its row.
     pub(crate) fn poll_jobs(&mut self, cx: &mut Context<Self>) {
         if self.jobs.is_empty() {

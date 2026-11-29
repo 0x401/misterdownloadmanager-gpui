@@ -192,6 +192,13 @@ pub struct Task {
     /// engine. The id is the hub's job id.
     #[serde(default)]
     pub gallery_id: Option<u64>,
+    /// Set when this row is a magnet/`.torrent` download owned by the torrent
+    /// session. The id is the hub's job id.
+    #[serde(default)]
+    pub torrent_id: Option<u64>,
+    /// The info hash, saved so a restored session can be bridged to its row.
+    #[serde(default)]
+    pub torrent_hash: Option<String>,
 }
 
 impl Task {
@@ -227,6 +234,8 @@ impl Task {
             segments: Vec::new(),
             video_id: None,
             gallery_id: None,
+            torrent_id: None,
+            torrent_hash: None,
         }
     }
 

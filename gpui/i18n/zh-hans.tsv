@@ -298,3 +298,22 @@
 	Your own gallery-dl (optional)	自己的 gallery-dl（可选）
 	Downloads the images of a gallery page into one folder.	把图库页面中的图片下载到一个文件夹。
 	Downloads the images of a gallery page.	下载图库页面中的图片。
+	Torrent	种子
+	Torrents	种子
+	The torrent session could not start	种子会话无法启动
+	Start the torrent again after a restart	重启后请重新开始这个种子下载
+	Peer-to-peer traffic	P2P 流量
+	Magnet links and .torrent files run in the same session as the original app.	磁力链接和 .torrent 文件与原版一样在同一个会话中运行。
+	Send torrents through the manual SOCKS5 proxy	让种子流量走手动设置的 SOCKS5 代理
+	Only a manual SOCKS5 proxy is used: an HTTP one would let UDP trackers and DHT go around it. Changing this takes effect at the next start.	只使用手动 SOCKS5 代理：HTTP 代理会让 UDP tracker 和 DHT 绕过它。修改后下次启动生效。
+	Sharing limits	做种限制
+	A finished torrent keeps sharing until one of these limits is reached; with none set it shares forever.	下载完成的种子会继续做种，直到达到其中一项限制；都不设置则一直做种。
+	Stop at a share ratio	达到分享率后停止
+	Stop after this much time	做种达到此时长后停止
+	Limit the combined upload speed	限制总上传速度
+	Share ratio to stop at	停止时的分享率
+	Sent bytes divided by the bytes received, as a percentage (200% = 2.0).	上传字节数除以下载字节数，以百分比表示（200% 即 2.0）。
+	Minutes to share	做种分钟数
+	How long a finished torrent is shared before it stops.	下载完成后继续做种的时长。
+	Combined upload cap (KB/s)	总上传上限（KB/s）
+	How fast all torrents together may send data; 0 means no cap.	所有种子合计的上传速度上限；0 表示不限制。

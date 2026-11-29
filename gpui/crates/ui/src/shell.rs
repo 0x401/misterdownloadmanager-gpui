@@ -146,11 +146,12 @@ pub enum Section {
     Regional,
     Archives,
     Helpers,
+    Torrents,
     Remote,
 }
 
 impl Section {
-    pub const ALL: [Section; 14] = [
+    pub const ALL: [Section; 15] = [
         Section::General,
         Section::Appearance,
         Section::FileTypes,
@@ -164,6 +165,7 @@ impl Section {
         Section::Regional,
         Section::Archives,
         Section::Helpers,
+        Section::Torrents,
         Section::Remote,
     ];
 
@@ -182,6 +184,7 @@ impl Section {
             Section::Regional => tr("Regional"),
             Section::Archives => tr("Archives"),
             Section::Helpers => tr("Tools"),
+            Section::Torrents => tr("Torrents"),
             Section::Remote => tr("Remote control"),
         }
     }
@@ -433,6 +436,7 @@ pub struct Shell {
     /// download. None for a single video or a plain link.
     pub(crate) video_list: Option<PlaylistState>,
     pub(crate) gallery: Option<mdm_core::gallery::GalleryHub>,
+    pub(crate) torrent: Option<mdm_core::torrent::TorrentHub>,
     pub(crate) browser_lookup: Option<BrowserLookup>,
     pub(crate) link_batches: std::collections::HashMap<String, (usize, usize, Vec<String>)>,
     pub(crate) helper_status: String,
@@ -712,6 +716,7 @@ impl Shell {
             site_inputs,
             video: mdm_core::video::VideoHub::new(),
             gallery: mdm_core::gallery::GalleryHub::new(),
+            torrent: mdm_core::torrent::TorrentHub::new(&settings),
             video_lookup: None,
             video_state: String::new(),
             video_install: false,
@@ -740,6 +745,24 @@ impl Shell {
             table: None,
             table_data: std::rc::Rc::new(std::cell::RefCell::new(downloads::Snapshot::default())),
         };
+
+        // The session loads librqbit's saved torrents itself; bridge each
+        // restored row to its torrent so its progress keeps updating.
+        if let Some(hub) = &shell.torrent {
+            for task in &mut shell.tasks {
+                if let Some(hash) = task.torrent_hash.as_deref()
+                    && hub.has(hash)
+                {
+                    let job = hub.restore(hash.to_owned(), task.name.clone());
+                    task.torrent_id = Some(job);
+                    task.error = None;
+                } else if task.torrent_id.is_some() {
+                    task.status = Status::Paused;
+                    task.rate = 0;
+                    task.error = Some(tr("Start the torrent again after a restart").into());
+                }
+            }
+        }
 
         if shell.surfaces.command_open {
             let palette = shell.surfaces.command.clone();
@@ -804,6 +827,7 @@ impl Shell {
                         }
                         shell.poll_videos(cx);
                         shell.poll_galleries(cx);
+                        shell.poll_torrents(cx);
                         shell.poll_jobs(cx);
                         shell.tick_schedule(cx);
                         shell.save_bounds_if_dirty();
@@ -938,6 +962,9 @@ impl Shell {
         // yt-dlp reads the proxy from a process-wide setting, not from the
         // Options we give the engine: share it as soon as the UI changes it.
         mdm_core::settings::share_helpers(&self.settings);
+        if let Some(hub) = &self.torrent {
+            hub.update_settings(&self.settings);
+        }
         if let Err(why) = mdm_core::settings::save(&self.settings) {
             eprintln!("the settings could not be written: {why}");
         }

@@ -1,0 +1,555 @@
+//! BitTorrent and magnet downloads, driven by upstream `mdm-torrent`.
+//!
+//! The session (librqbit, trackers, DHT, peer filtering, resume data) is the
+//! original module: this file only gives the interface a small, pollable job
+//! handle, the way [`crate::video::VideoHub`] and [`crate::gallery::GalleryHub`]
+//! do for their engines. A magnet first asks the swarm for its file list, then
+//! the same session starts it; both steps run off the window's thread.
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+pub use mdm_torrent::{Meta, Phase, Source, Stats, TorrentError};
+
+use crate::settings::{ProxyMode, ProxySettings, Settings};
+
+/// What the list shows for one torrent.
+#[derive(Clone, Debug, PartialEq)]
+pub enum State {
+    /// A magnet is asking the swarm for its file list.
+    Metadata,
+    Running,
+    /// Everything is there and it is sharing, with no limit reached yet.
+    Seeding,
+    Done,
+    Paused,
+    Failed(String),
+}
+
+/// A snapshot the list can copy into its row.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Progress {
+    pub state: State,
+    /// The name from the torrent itself, once it is known.
+    pub name: String,
+    /// The info hash, once the swarm answered or a file was read.
+    pub hash: Option<String>,
+    pub done: u64,
+    pub total: u64,
+    /// Bytes sent to peers in this run.
+    pub uploaded: u64,
+    /// The share ratio, when there is something to measure.
+    pub ratio: f64,
+    pub down_speed: f64,
+    pub up_speed: f64,
+    pub peers: usize,
+}
+
+/// When a finished torrent stops being shared. Both limits off: share forever.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SharingLimits {
+    pub ratio: Option<f64>,
+    pub secs: Option<u64>,
+}
+
+impl SharingLimits {
+    pub fn of(settings: &Settings) -> Self {
+        Self {
+            ratio: settings
+                .torrent_stop_ratio_on
+                .then(|| f64::from(settings.torrent_stop_ratio.max(1)) / 100.0),
+            secs: settings
+                .torrent_stop_minutes_on
+                .then(|| u64::from(settings.torrent_stop_minutes.max(1)) * 60),
+        }
+    }
+
+    /// Whether a finished torrent has reached either limit.
+    pub fn reached(self, uploaded: u64, done: u64, secs: u64) -> bool {
+        if let Some(r) = self.ratio
+            && done > 0
+            && uploaded as f64 / done as f64 >= r
+        {
+            return true;
+        }
+        self.secs.is_some_and(|limit| secs >= limit)
+    }
+}
+
+/// Only a manual SOCKS5 proxy is usable for peers and trackers, as upstream
+/// does: HTTP proxies would leave UDP trackers and DHT going around them.
+pub fn torrent_proxy(p: &ProxySettings) -> Option<String> {
+    if p.mode != ProxyMode::Manual {
+        return None;
+    }
+    let scheme = p.url.split_once("://")?.0.to_ascii_lowercase();
+    if scheme != "socks5" && scheme != "socks5h" {
+        return None;
+    }
+    let mut url = url::Url::parse(&p.url).ok()?;
+    if !p.user.is_empty() {
+        url.set_username(&p.user).ok()?;
+    }
+    if !p.password.is_empty() {
+        url.set_password(Some(&p.password)).ok()?;
+    }
+    Some(url.to_string())
+}
+
+struct Job {
+    name: String,
+    hash: Option<String>,
+    /// Set once the metadata step is over; before that there is no hash to
+    /// pause, and stopping only drops the row's interest in the result.
+    dropped: bool,
+    paused: bool,
+    ended: bool,
+    failed: Option<String>,
+    /// A finished torrent's clock starts when librqbit first says "Finished".
+    finished: Option<Instant>,
+    /// librqbit restarts its upload counter on every resume, so keep a total.
+    uploaded_total: u64,
+    last_uploaded: u64,
+    last: Option<Stats>,
+}
+
+/// Owns one torrent session for the app's lifetime.
+pub struct TorrentHub {
+    runtime: tokio::runtime::Runtime,
+    session: Option<Arc<mdm_torrent::Torrents>>,
+    startup_error: Option<String>,
+    jobs: Arc<Mutex<HashMap<u64, Job>>>,
+    next_id: AtomicU64,
+    limits: Arc<Mutex<SharingLimits>>,
+}
+
+impl TorrentHub {
+    pub fn new(settings: &Settings) -> Option<Self> {
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .thread_name("mdm-torrent")
+            .enable_all()
+            .build()
+            .ok()?;
+        let mut cfg = mdm_torrent::Config::new(crate::store::data_dir().join("torrent"));
+        // GPUI hands the session its own output folder; it has no app-level
+        // storage grant to pass, so the storage factory must not ask for one.
+        cfg.require_authorization = false;
+        let proxy = settings
+            .torrent_proxy
+            .then(|| torrent_proxy(&settings.proxy))
+            .flatten();
+        cfg.proxy = proxy;
+        let (session, startup_error) = match runtime.block_on(mdm_torrent::Torrents::start(cfg)) {
+            Ok(session) => (Some(Arc::new(session)), None),
+            Err(why) => (None, Some(why.to_string())),
+        };
+        let limits = SharingLimits::of(settings);
+        if let Some(session) = &session {
+            session.set_upload_limit(upload_limit(settings));
+        }
+        Some(Self {
+            runtime,
+            session,
+            startup_error,
+            jobs: Arc::new(Mutex::new(HashMap::new())),
+            next_id: AtomicU64::new(1),
+            limits: Arc::new(Mutex::new(limits)),
+        })
+    }
+
+    /// Settings changed: sharing limits and the global upload cap take effect
+    /// at once. The SOCKS5 choice needs a new session and is read at startup.
+    pub fn update_settings(&self, settings: &Settings) {
+        *self.limits.lock().unwrap() = SharingLimits::of(settings);
+        if let Some(session) = &self.session {
+            session.set_upload_limit(upload_limit(settings));
+        }
+    }
+
+    /// A torrent the saved session already knows (resume data from last run).
+    pub fn has(&self, hash: &str) -> bool {
+        self.session
+            .as_ref()
+            .is_some_and(|session| session.has(hash))
+    }
+
+    /// Bridge a row restored from the list back to a torrent in the saved
+    /// session. Its progress is read again on the next tick.
+    pub fn restore(&self, hash: String, name: String) -> u64 {
+        let id = self.next_id.fetch_add(1, Ordering::Relaxed);
+        let job = Job {
+            name,
+            hash: Some(hash),
+            dropped: false,
+            paused: false,
+            ended: false,
+            failed: None,
+            finished: None,
+            uploaded_total: 0,
+            last_uploaded: 0,
+            last: None,
+        };
+        if let Ok(mut jobs) = self.jobs.lock() {
+            jobs.insert(id, job);
+        }
+        id
+    }
+
+    /// Read a local `.torrent` into the source the engine expects. A `file://`
+    /// URL and a plain path are both accepted.
+    pub fn file_source(text: &str) -> Option<Source> {
+        let path = text.strip_prefix("file://").unwrap_or(text);
+        let path = PathBuf::from(path);
+        if !path.is_file() {
+            return None;
+        }
+        let bytes = mdm_torrent::read_file(&path).ok()?;
+        Some(Source::File(bytes))
+    }
+
+    /// Start a magnet, or a `.torrent` whose bytes are already read.
+    /// Returns the job id immediately; metadata lookup continues in the
+    /// background and shows as [`State::Metadata`] until it finishes.
+    pub fn start(&self, source: Source, dir: PathBuf, name: String) -> u64 {
+        let id = self.next_id.fetch_add(1, Ordering::Relaxed);
+        let job = Job {
+            name: name.clone(),
+            hash: None,
+            dropped: false,
+            paused: false,
+            ended: false,
+            failed: self.startup_error.clone(),
+            finished: None,
+            uploaded_total: 0,
+            last_uploaded: 0,
+            last: None,
+        };
+        if let Ok(mut jobs) = self.jobs.lock() {
+            jobs.insert(id, job);
+        }
+        let Some(session) = self.session.clone() else {
+            return id;
+        };
+        let jobs = self.jobs.clone();
+        self.runtime.handle().spawn(async move {
+            // Metadata from the swarm can take a while; .torrent files answer
+            // at once. The same wait is used for both, like upstream's dialog.
+            let meta = match session.metadata(&source, Duration::from_secs(120), None).await {
+                Ok(meta) => meta,
+                Err(why) => {
+                    if let Ok(mut jobs) = jobs.lock()
+                        && let Some(job) = jobs.get_mut(&id)
+                    {
+                        job.failed = Some(why.to_string());
+                    }
+                    return;
+                }
+            };
+            {
+                let mut jobs = jobs.lock().unwrap();
+                let Some(job) = jobs.get_mut(&id) else {
+                    return;
+                };
+                if job.dropped {
+                    return;
+                }
+                job.name = meta.name.clone();
+                job.hash = Some(meta.info_hash.clone());
+            }
+            // Upstream's own Meta chooses the folder: a multi-file torrent
+            // gets a folder of its own, a single file lands directly in `dir`.
+            let dest = meta.folder_in(&dir);
+            let _ = std::fs::create_dir_all(&dest);
+            match session
+                .add(&meta.torrent, &dest, None, meta.peers.clone(), false)
+                .await
+            {
+                Ok(got) => {
+                    let paused = jobs
+                        .lock()
+                        .ok()
+                        .is_some_and(|jobs| jobs.get(&id).is_some_and(|job| job.paused));
+                    if let Ok(mut jobs) = jobs.lock()
+                        && let Some(job) = jobs.get_mut(&id)
+                    {
+                        job.hash = Some(got.clone());
+                    }
+                    // Stopping during the metadata wait should still stop the
+                    // torrent once it has something to stop.
+                    if paused {
+                        let _ = session.pause(&got).await;
+                    }
+                }
+                Err(why) => {
+                    if let Ok(mut jobs) = jobs.lock()
+                        && let Some(job) = jobs.get_mut(&id)
+                    {
+                        job.failed = Some(why.to_string());
+                    }
+                }
+            }
+        });
+        id
+    }
+
+    /// What the list should show now. Never waits on librqbit's state lock:
+    /// `seen` is the snapshot its watch thread keeps for interfaces.
+    pub fn progress(&self, id: u64) -> Option<Progress> {
+        let mut jobs = self.jobs.lock().ok()?;
+        let job = jobs.get_mut(&id)?;
+        let session = self.session.as_ref();
+        if let (Some(session), Some(hash)) = (session, job.hash.as_deref()) {
+            if let Some(stats) = session.seen(hash) {
+                // Uploads restart at zero on resume; count every new byte.
+                job.uploaded_total = job
+                    .uploaded_total
+                    .saturating_add(stats.uploaded.saturating_sub(job.last_uploaded));
+                job.last_uploaded = stats.uploaded;
+                if stats.phase == Phase::Finished && job.finished.is_none() {
+                    job.finished = Some(Instant::now());
+                }
+                job.last = Some(stats);
+            }
+        }
+        let stats = job.last.clone();
+        let name = job.name.clone();
+        let failed = job.failed.clone();
+        let paused = job.paused;
+        let ended = job.ended;
+        let limits = *self.limits.lock().ok()?;
+        if let Some(why) = failed {
+            return Some(Progress {
+                state: State::Failed(why),
+                name,
+                hash: job.hash.clone(),
+                done: job.done(),
+                total: job.total(),
+                uploaded: job.uploaded_total,
+                ratio: job.ratio(),
+                down_speed: 0.0,
+                up_speed: 0.0,
+                peers: 0,
+            });
+        }
+        if job.hash.is_none() {
+            return Some(Progress {
+                state: State::Metadata,
+                name,
+                hash: None,
+                done: 0,
+                total: 0,
+                uploaded: 0,
+                ratio: 0.0,
+                down_speed: 0.0,
+                up_speed: 0.0,
+                peers: 0,
+            });
+        }
+        let Some(stats) = stats else {
+            return Some(Progress {
+                state: if paused { State::Paused } else { State::Running },
+                name,
+                hash: job.hash.clone(),
+                done: job.done(),
+                total: job.total(),
+                uploaded: job.uploaded_total,
+                ratio: job.ratio(),
+                down_speed: 0.0,
+                up_speed: 0.0,
+                peers: 0,
+            });
+        };
+        if ended {
+            return Some(snapshot(job, name, State::Done));
+        }
+        let state = match stats.phase {
+            Phase::Error => State::Failed(
+                stats
+                    .error
+                    .clone()
+                    .unwrap_or_else(|| "The torrent stopped with an error".into()),
+            ),
+            Phase::Paused => {
+                if paused {
+                    State::Paused
+                } else {
+                    State::Failed(
+                        stats
+                            .error
+                            .clone()
+                            .unwrap_or_else(|| "The torrent is stopped".into()),
+                    )
+                }
+            }
+            Phase::Finished => {
+                let secs = job
+                    .finished
+                    .map(|at| at.elapsed().as_secs())
+                    .unwrap_or(0);
+                if limits.reached(job.uploaded_total, stats.done.max(1), secs) {
+                    job.ended = true;
+                    if let Some(session) = session {
+                        let hash = job.hash.clone().unwrap();
+                        let session = session.clone();
+                        self.runtime.handle().spawn(async move {
+                            let _ = session.pause(&hash).await;
+                        });
+                    }
+                    State::Done
+                } else {
+                    State::Seeding
+                }
+            }
+            _ if paused => State::Paused,
+            _ => State::Running,
+        };
+        Some(snapshot(job, name, state))
+    }
+
+    /// Stop sharing. The partial files stay on disk and the torrent resumes
+    /// from librqbit's saved state.
+    pub fn stop(&self, id: u64) {
+        let hash = {
+            let Ok(mut jobs) = self.jobs.lock() else {
+                return;
+            };
+            let Some(job) = jobs.get_mut(&id) else {
+                return;
+            };
+            job.paused = true;
+            job.hash.clone()
+        };
+        if let (Some(session), Some(hash)) = (&self.session, hash) {
+            let session = session.clone();
+            self.runtime.handle().spawn(async move {
+                let _ = session.pause(&hash).await;
+            });
+        }
+    }
+
+    /// Resume a torrent the user paused. A magnet still fetching metadata
+    /// keeps going on its own; there is nothing to resume yet.
+    pub fn resume(&self, id: u64) {
+        let hash = {
+            let Ok(mut jobs) = self.jobs.lock() else {
+                return;
+            };
+            let Some(job) = jobs.get_mut(&id) else {
+                return;
+            };
+            job.paused = false;
+            job.ended = false;
+            if job.failed.is_some() && job.hash.is_some() {
+                job.failed = None;
+            }
+            job.hash.clone()
+        };
+        if let (Some(session), Some(hash)) = (&self.session, hash) {
+            let session = session.clone();
+            self.runtime.handle().spawn(async move {
+                let _ = session.resume(&hash).await;
+            });
+        }
+    }
+
+    /// Forget the job. `delete_files` also removes what the torrent wrote.
+    pub fn remove(&self, id: u64, delete_files: bool) {
+        let job = {
+            let Ok(mut jobs) = self.jobs.lock() else {
+                return;
+            };
+            jobs.remove(&id)
+        };
+        let Some(job) = job else {
+            return;
+        };
+        if let (Some(session), Some(hash)) = (&self.session, job.hash) {
+            let session = session.clone();
+            self.runtime.handle().spawn(async move {
+                let _ = session.remove(&hash, delete_files).await;
+            });
+        }
+    }
+
+}
+
+impl Job {
+    fn done(&self) -> u64 {
+        self.last.as_ref().map_or(0, |s| s.done)
+    }
+    fn total(&self) -> u64 {
+        self.last.as_ref().map_or(0, |s| s.total)
+    }
+    fn ratio(&self) -> f64 {
+        let done = self.done();
+        if done == 0 {
+            0.0
+        } else {
+            self.uploaded_total as f64 / done as f64
+        }
+    }
+}
+
+fn snapshot(job: &Job, name: String, state: State) -> Progress {
+    let stats = job.last.as_ref();
+    Progress {
+        state,
+        name,
+        hash: job.hash.clone(),
+        done: job.done(),
+        total: job.total(),
+        uploaded: job.uploaded_total,
+        ratio: job.ratio(),
+        down_speed: stats.map_or(0.0, |s| s.down_speed),
+        up_speed: stats.map_or(0.0, |s| s.up_speed),
+        peers: stats.map_or(0, |s| s.peers_live),
+    }
+}
+
+fn upload_limit(settings: &Settings) -> Option<u64> {
+    settings
+        .torrent_upload_on
+        .then(|| u64::from(settings.torrent_upload_kb.max(1)) * 1024)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_socks5_manual_proxy_is_used_for_torrents() {
+        let mut proxy = ProxySettings::default();
+        assert_eq!(torrent_proxy(&proxy), None);
+        proxy.mode = ProxyMode::Manual;
+        proxy.url = "http://127.0.0.1:6152".into();
+        assert_eq!(torrent_proxy(&proxy), None, "HTTP peers would bypass UDP");
+        proxy.url = "socks5://127.0.0.1:1080".into();
+        assert!(torrent_proxy(&proxy)
+            .unwrap_or_default()
+            .starts_with("socks5://127.0.0.1:1080"));
+    }
+
+    #[test]
+    fn sharing_limits_stop_at_ratio_or_time() {
+        let limits = SharingLimits {
+            ratio: Some(2.0),
+            secs: Some(60),
+        };
+        assert!(!limits.reached(100, 100, 10));
+        assert!(limits.reached(200, 100, 10), "ratio reached");
+        assert!(!limits.reached(10, 0, 10), "nothing done yet");
+        assert!(limits.reached(10, 100, 60), "time reached");
+        assert!(!SharingLimits::default().reached(u64::MAX, 100, u64::MAX));
+    }
+
+    #[test]
+    fn magnet_links_are_recognised_by_the_engine() {
+        assert!(Source::magnet("magnet:?xt=urn:btih:abc").is_some());
+        assert!(Source::magnet("  MAGNET:?xt=urn:btih:abc ").is_some());
+        assert!(Source::magnet("https://example.com/file.torrent").is_none());
+    }
+}

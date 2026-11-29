@@ -128,6 +128,7 @@ pub(crate) const COMMANDS: &[CommandKind] = &[
     CommandKind::Settings(Section::Regional),
     CommandKind::Settings(Section::Archives),
     CommandKind::Settings(Section::Helpers),
+    CommandKind::Settings(Section::Torrents),
     CommandKind::Settings(Section::Remote),
 ];
 
@@ -273,6 +274,27 @@ impl Shell {
         // A playlist adds one download per ticked video, all with one quality.
         if let Some(list) = self.video_list.take() {
             self.add_playlist(&list, &sheet, cx);
+            self.close_add(window, cx);
+            return;
+        }
+        // A magnet link, or a local `.torrent` file typed as a path / file URL,
+        // runs in the torrent session rather than the HTTP queue.
+        let torrent_source = mdm_core::torrent::Source::magnet(&sheet.url)
+            .or_else(|| mdm_core::torrent::TorrentHub::file_source(&sheet.url));
+        if let Some(source) = torrent_source {
+            let name = if sheet.filename.trim().is_empty() {
+                if sheet.url.to_ascii_lowercase().ends_with(".torrent") {
+                    std::path::Path::new(sheet.url.trim_start_matches("file://"))
+                        .file_stem()
+                        .map(|stem| stem.to_string_lossy().into_owned())
+                        .unwrap_or_else(|| tr("Torrent").to_owned())
+                } else {
+                    tr("Torrent").to_owned()
+                }
+            } else {
+                sheet.filename.trim().to_owned()
+            };
+            self.start_torrent(source, sheet.url, sheet.dir, name, cx);
             self.close_add(window, cx);
             return;
         }

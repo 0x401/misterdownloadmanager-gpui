@@ -301,6 +301,14 @@
 	Torrents	Torrents
 	The torrent session could not start	The torrent session could not start
 	Start the torrent again after a restart	Start the torrent again after a restart
+	Reading the torrent…	Reading the torrent…
+	Looking for peers…	Looking for peers…
+	Looking for peers… {peers} peers, {connected} connected	Looking for peers… {peers} peers, {connected} connected
+	{count} of {total} files	{count} of {total} files
+	Create a folder for this torrent	Create a folder for this torrent
+	No files selected	No files selected
+	Download Now	Download Now
+	Later	Later
 	Peer-to-peer traffic	Peer-to-peer traffic
 	Magnet links and .torrent files run in the same session as the original app.	Magnet links and .torrent files run in the same session as the original app.
 	Send torrents through the manual SOCKS5 proxy	Send torrents through the manual SOCKS5 proxy

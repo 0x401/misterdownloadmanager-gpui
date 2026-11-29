@@ -12,7 +12,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-pub use mdm_torrent::{Meta, Phase, Source, Stats, TorrentError};
+pub use mdm_torrent::{
+    FileEntry, Lookup, LookupStatus, Meta, Phase, Source, Stats, TorrentError,
+};
 
 use crate::settings::{ProxyMode, ProxySettings, Settings};
 
@@ -116,6 +118,48 @@ struct Job {
     last: Option<Stats>,
 }
 
+/// A metadata lookup in progress, polled by the Add torrent sheet. The engine
+/// does the waiting off the window's thread; this handle only reads its slot.
+#[derive(Clone)]
+pub struct Probe {
+    result: Arc<Mutex<Option<Result<Meta, String>>>>,
+    progress: Arc<Lookup>,
+    started: Instant,
+    from_magnet: bool,
+}
+
+impl Probe {
+    /// The answer, once the swarm (or the file) has answered.
+    pub fn take(&self) -> Option<Result<Meta, String>> {
+        self.result.lock().ok()?.take()
+    }
+
+    pub fn status(&self) -> LookupStatus {
+        self.progress.status()
+    }
+
+    pub fn elapsed(&self) -> Duration {
+        self.started.elapsed()
+    }
+
+    pub fn from_magnet(&self) -> bool {
+        self.from_magnet
+    }
+}
+
+/// Turn the sheet's ticked rows into the indexes the engine takes. `None`
+/// means every file, as upstream's Add dialog passes when nothing was unticked.
+pub fn chosen_files(files: &[FileEntry], chosen: &[bool]) -> Option<Vec<usize>> {
+    let indexes: Vec<usize> = files
+        .iter()
+        .enumerate()
+        .filter(|(_, file)| !file.padding)
+        .filter_map(|(i, _)| chosen.get(i).copied().unwrap_or(false).then_some(i))
+        .collect();
+    let all = files.iter().filter(|file| !file.padding).count() == indexes.len();
+    (!all).then_some(indexes)
+}
+
 /// Owns one torrent session for the app's lifetime.
 pub struct TorrentHub {
     runtime: tokio::runtime::Runtime,
@@ -211,9 +255,82 @@ impl TorrentHub {
         Some(Source::File(bytes))
     }
 
-    /// Start a magnet, or a `.torrent` whose bytes are already read.
-    /// Returns the job id immediately; metadata lookup continues in the
-    /// background and shows as [`State::Metadata`] until it finishes.
+    /// Ask the session for a torrent's file list before adding it. The lookup
+    /// runs on the session's runtime; the Add sheet polls [`Probe`] each tick.
+    /// The same 180 seconds upstream's Add torrent dialog gives a magnet.
+    pub fn probe(&self, source: Source) -> Option<Probe> {
+        let session = self.session.clone()?;
+        let result = Arc::new(Mutex::new(None));
+        let progress = Arc::new(Lookup::default());
+        let from_magnet = matches!(&source, Source::Magnet(_));
+        let (out, watch) = (result.clone(), progress.clone());
+        self.runtime.handle().spawn(async move {
+            let answer = session
+                .metadata(&source, Duration::from_secs(180), Some(&watch))
+                .await
+                .map_err(|why| why.to_string());
+            if let Ok(mut slot) = out.lock() {
+                *slot = Some(answer);
+            }
+        });
+        Some(Probe {
+            result,
+            progress,
+            started: Instant::now(),
+            from_magnet,
+        })
+    }
+
+    /// Start from metadata the Add sheet already looked up, so answering the
+    /// swarm is not repeated after the user ticks the files. `files` indexes
+    /// into `meta.files`; `None` downloads everything. `paused` is the sheet's
+    /// "Later" choice — the torrent is added but does not start.
+    pub fn start_meta(
+        &self,
+        meta: Meta,
+        dir: PathBuf,
+        create_subfolder: bool,
+        files: Option<Vec<usize>>,
+        paused: bool,
+    ) -> u64 {
+        let id = self.next_id.fetch_add(1, Ordering::Relaxed);
+        let name = meta.name.clone();
+        let job = Job {
+            name: name.clone(),
+            hash: Some(meta.info_hash.clone()),
+            dropped: false,
+            paused,
+            ended: false,
+            failed: self.startup_error.clone(),
+            finished: None,
+            uploaded_total: 0,
+            last_uploaded: 0,
+            last: None,
+        };
+        if let Ok(mut jobs) = self.jobs.lock() {
+            jobs.insert(id, job);
+        }
+        let Some(session) = self.session.clone() else {
+            return id;
+        };
+        add_meta(
+            self.runtime.handle().clone(),
+            session,
+            self.jobs.clone(),
+            id,
+            meta,
+            dir,
+            create_subfolder,
+            files,
+            paused,
+        );
+        id
+    }
+
+    /// Start a magnet, or a `.torrent` whose bytes are already read, without
+    /// asking the user to choose files. Kept for links that arrive without the
+    /// Add sheet: metadata lookup continues in the background and shows as
+    /// [`State::Metadata`] until it finishes.
     pub fn start(&self, source: Source, dir: PathBuf, name: String) -> u64 {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let job = Job {
@@ -235,6 +352,7 @@ impl TorrentHub {
             return id;
         };
         let jobs = self.jobs.clone();
+        let handle = self.runtime.handle().clone();
         self.runtime.handle().spawn(async move {
             // Metadata from the swarm can take a while; .torrent files answer
             // at once. The same wait is used for both, like upstream's dialog.
@@ -260,38 +378,9 @@ impl TorrentHub {
                 job.name = meta.name.clone();
                 job.hash = Some(meta.info_hash.clone());
             }
-            // Upstream's own Meta chooses the folder: a multi-file torrent
-            // gets a folder of its own, a single file lands directly in `dir`.
-            let dest = meta.folder_in(&dir);
-            let _ = std::fs::create_dir_all(&dest);
-            match session
-                .add(&meta.torrent, &dest, None, meta.peers.clone(), false)
-                .await
-            {
-                Ok(got) => {
-                    let paused = jobs
-                        .lock()
-                        .ok()
-                        .is_some_and(|jobs| jobs.get(&id).is_some_and(|job| job.paused));
-                    if let Ok(mut jobs) = jobs.lock()
-                        && let Some(job) = jobs.get_mut(&id)
-                    {
-                        job.hash = Some(got.clone());
-                    }
-                    // Stopping during the metadata wait should still stop the
-                    // torrent once it has something to stop.
-                    if paused {
-                        let _ = session.pause(&got).await;
-                    }
-                }
-                Err(why) => {
-                    if let Ok(mut jobs) = jobs.lock()
-                        && let Some(job) = jobs.get_mut(&id)
-                    {
-                        job.failed = Some(why.to_string());
-                    }
-                }
-            }
+            add_meta(
+                handle, session, jobs, id, meta, dir, true, None, false,
+            );
         });
         id
     }
@@ -477,6 +566,54 @@ impl TorrentHub {
 
 }
 
+/// Add already-parsed metadata to the session. Shared by the Add sheet (which
+/// keeps the answer from its lookup) and by the plain magnet path.
+fn add_meta(
+    handle: tokio::runtime::Handle,
+    session: Arc<mdm_torrent::Torrents>,
+    jobs: Arc<Mutex<HashMap<u64, Job>>>,
+    id: u64,
+    meta: Meta,
+    dir: PathBuf,
+    create_subfolder: bool,
+    files: Option<Vec<usize>>,
+    paused: bool,
+) {
+    handle.spawn(async move {
+        // Upstream's own Meta chooses the folder: a multi-file torrent gets a
+        // folder of its own (unless the sheet unticked that), a single file
+        // lands directly in `dir`. Internal paths are always kept.
+        let dest = meta.folder_in_with_subfolder(&dir, create_subfolder);
+        let _ = std::fs::create_dir_all(&dest);
+        match session
+            .add(&meta.torrent, &dest, files, meta.peers.clone(), paused)
+            .await
+        {
+            Ok(got) => {
+                let stopped = jobs
+                    .lock()
+                    .ok()
+                    .is_some_and(|jobs| jobs.get(&id).is_some_and(|job| job.paused || job.dropped));
+                if let Ok(mut jobs) = jobs.lock()
+                    && let Some(job) = jobs.get_mut(&id)
+                {
+                    job.hash = Some(got.clone());
+                }
+                if stopped {
+                    let _ = session.pause(&got).await;
+                }
+            }
+            Err(why) => {
+                if let Ok(mut jobs) = jobs.lock()
+                    && let Some(job) = jobs.get_mut(&id)
+                {
+                    job.failed = Some(why.to_string());
+                }
+            }
+        }
+    });
+}
+
 impl Job {
     fn done(&self) -> u64 {
         self.last.as_ref().map_or(0, |s| s.done)
@@ -551,5 +688,34 @@ mod tests {
         assert!(Source::magnet("magnet:?xt=urn:btih:abc").is_some());
         assert!(Source::magnet("  MAGNET:?xt=urn:btih:abc ").is_some());
         assert!(Source::magnet("https://example.com/file.torrent").is_none());
+    }
+
+    #[test]
+    fn ticked_files_become_the_engines_only_files() {
+        let files = vec![
+            FileEntry {
+                path: "a.bin".into(),
+                size: 1,
+                padding: false,
+            },
+            FileEntry {
+                path: "pad".into(),
+                size: 1,
+                padding: true,
+            },
+            FileEntry {
+                path: "b.bin".into(),
+                size: 2,
+                padding: false,
+            },
+        ];
+        assert_eq!(
+            chosen_files(&files, &[true, false, true]),
+            None,
+            "everything ticked means all files, like upstream"
+        );
+        assert_eq!(chosen_files(&files, &[true, false, false]), Some(vec![0]));
+        assert_eq!(chosen_files(&files, &[false, true, true]), Some(vec![2]));
+        assert_eq!(chosen_files(&files, &[false, false, false]), Some(vec![]));
     }
 }

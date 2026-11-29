@@ -756,6 +756,7 @@ impl Shell {
             jobs: Vec::new(),
             next_id,
             surfaces: OverlayState {
+                pending_add_url: None,
                 add: None,
                 _add_subscription: None,
                 _add_filename_subscription: None,
@@ -879,6 +880,7 @@ impl Shell {
                         // The CLI, MCP, paired devices and automation programs
                         // all arrive on the same channel.
                         shell.take_commands(cx);
+                        shell.open_pending_add(window, cx);
                         shell.poll_remote(cx);
                         // Only listen for our extension while our host is
                         // registered; unregistering drops the endpoint too.
@@ -912,6 +914,7 @@ impl Shell {
                         }
                         shell.poll_videos(cx);
                         shell.poll_galleries(cx);
+                        shell.poll_torrent_probe(cx);
                         shell.poll_torrents(cx);
                         shell.poll_debrid(cx);
                         shell.poll_jobs(cx);

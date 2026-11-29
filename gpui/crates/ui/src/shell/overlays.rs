@@ -5,6 +5,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::base::FocusTrapElement as _;
 use gpui_kit::base::Selectable as _;
 use gpui_kit::component::button::Button;
+use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::command::{Command, CommandItem};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::tab::{Tab, TabBar};
@@ -55,6 +56,31 @@ pub(crate) enum CommandKind {
     Settings(Section),
 }
 
+/// Recognise a torrent before anything is written to the download list. A
+/// local path is accepted the same way as a file URL, like upstream's dialog.
+fn torrent_source(url: &str) -> Option<mdm_core::torrent::Source> {
+    mdm_core::torrent::Source::magnet(url)
+        .or_else(|| mdm_core::torrent::TorrentHub::file_source(url))
+}
+
+pub(crate) fn is_torrent_link(url: &str) -> bool {
+    torrent_source(url).is_some()
+}
+
+fn torrent_status(status: &mdm_core::torrent::LookupStatus) -> String {
+    if status.peers == 0 {
+        tr("Looking for peers…").to_owned()
+    } else {
+        fmt(
+            tr("Looking for peers… {peers} peers, {connected} connected"),
+            &[
+                ("peers", &data(status.peers)),
+                ("connected", &data(status.connected)),
+            ],
+        )
+    }
+}
+
 /// The Add sheet: the link, editable, and where it will land.
 pub(crate) struct AddSheet {
     pub(crate) input: Entity<InputState>,
@@ -75,6 +101,13 @@ pub(crate) struct AddSheet {
     pub(crate) embed_subs: bool,
     /// Treat the link as an image gallery and start gallery-dl when confirmed.
     pub(crate) gallery: bool,
+    /// Torrents are parsed in this same sheet before a row is created.
+    pub(crate) torrent: bool,
+    pub(crate) torrent_probe: Option<mdm_core::torrent::Probe>,
+    pub(crate) torrent_meta: Option<mdm_core::torrent::Meta>,
+    pub(crate) torrent_checked: Vec<bool>,
+    pub(crate) torrent_subfolder: bool,
+    pub(crate) torrent_status: String,
 }
 
 impl CommandKind {
@@ -147,6 +180,9 @@ pub(crate) struct ChecksumDialog {
 /// step with the shell. Grouped so the window's core state does not carry a
 /// dozen one-off fields, and every dismissal sits next to its surface.
 pub(crate) struct OverlayState {
+    /// A magnet from the command line or another instance: opened by the next
+    /// tick, when the window is available to own the Add sheet's focus.
+    pub(crate) pending_add_url: Option<String>,
     pub(crate) add: Option<AddSheet>,
     pub(crate) _add_subscription: Option<Subscription>,
     pub(crate) _add_filename_subscription: Option<Subscription>,
@@ -175,6 +211,28 @@ pub(crate) struct ConfirmDialog {
 impl Shell {
     pub(crate) fn open_add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (url, error) = clipboard_link();
+        self.open_add_with(url, error, window, cx);
+    }
+    /// Open the same sheet with a link handed over by another launch. Torrents
+    /// arriving this way still wait for the file choice instead of entering
+    /// the list on their own.
+    pub(crate) fn open_add_url(&mut self, url: String, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_add_with(url, None, window, cx);
+    }
+    /// Pick up a magnet queued by a path that had no window at the time.
+    pub(crate) fn open_pending_add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(url) = self.surfaces.pending_add_url.take() else {
+            return;
+        };
+        self.open_add_url(url, window, cx);
+    }
+    fn open_add_with(
+        &mut self,
+        url: String,
+        error: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let input = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder(tr("Paste or type a link"))
@@ -191,8 +249,10 @@ impl Shell {
                     add.url = state.read(cx).value().to_string();
                     // Whatever the clipboard did, the user has taken over.
                     add.error = None;
+                    add.torrent = is_torrent_link(&add.url);
                     let url = add.url.clone();
                     this.lookup_video(&url);
+                    this.lookup_torrent(&url);
                     cx.notify();
                 }
             },
@@ -235,11 +295,18 @@ impl Shell {
             subtitle_index: 0,
             embed_subs: false,
             gallery: false,
+            torrent: is_torrent_link(&url),
+            torrent_probe: None,
+            torrent_meta: None,
+            torrent_checked: Vec::new(),
+            torrent_subfolder: true,
+            torrent_status: String::new(),
         });
         self.video_lookup = None;
         self.video_list = None;
         self.video_state.clear();
         self.lookup_video(&url);
+        self.lookup_torrent(&url);
         cx.notify();
     }
     /// Ask the video engine about a page. Only video-ish links are worth the
@@ -257,6 +324,80 @@ impl Shell {
             self.video_state = tr("Looking up the qualities…").into();
         }
     }
+    /// Ask the torrent session for the files before creating a row. The answer
+    /// stays in this sheet: nothing joins the download list until the user
+    /// ticks what they want and presses Download / Later.
+    pub(crate) fn lookup_torrent(&mut self, url: &str) {
+        let Some(sheet) = self.surfaces.add.as_mut() else {
+            return;
+        };
+        sheet.torrent_probe = None;
+        sheet.torrent_meta = None;
+        sheet.torrent_checked.clear();
+        sheet.torrent_status.clear();
+        sheet.torrent = is_torrent_link(url);
+        if !sheet.torrent {
+            return;
+        }
+        let Some(source) = torrent_source(url) else {
+            return;
+        };
+        let Some(hub) = self.torrent.as_ref() else {
+            sheet.torrent_status = tr("The torrent session could not start").into();
+            return;
+        };
+        match hub.probe(source) {
+            Some(probe) => {
+                sheet.torrent_status = if probe.from_magnet() {
+                    tr("Looking for peers…").into()
+                } else {
+                    tr("Reading the torrent…").into()
+                };
+                sheet.torrent_probe = Some(probe);
+            }
+            None => {
+                sheet.torrent_status = tr("The torrent session could not start").into();
+            }
+        }
+    }
+    /// Move a finished metadata lookup into the sheet. Polled from the shell's
+    /// tick so the window never waits on the swarm.
+    pub(crate) fn poll_torrent_probe(&mut self, cx: &mut Context<Self>) {
+        let probe = self
+            .surfaces
+            .add
+            .as_ref()
+            .and_then(|sheet| sheet.torrent_probe.clone());
+        let Some(probe) = probe else {
+            return;
+        };
+        let mut changed = false;
+        if let Some(answer) = probe.take() {
+            if let Some(sheet) = self.surfaces.add.as_mut() {
+                sheet.torrent_probe = None;
+                sheet.torrent_status.clear();
+                match answer {
+                    Ok(meta) => {
+                        sheet.torrent_checked = vec![true; meta.files.len()];
+                        sheet.torrent_meta = Some(meta);
+                    }
+                    Err(why) => sheet.torrent_status = why,
+                }
+            }
+            changed = true;
+        } else {
+            let status = torrent_status(&probe.status());
+            if let Some(sheet) = self.surfaces.add.as_mut()
+                && sheet.torrent_status != status
+            {
+                sheet.torrent_status = status;
+                changed = true;
+            }
+        }
+        if changed {
+            cx.notify();
+        }
+    }
     pub(crate) fn close_add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.surfaces.add = None;
         window.focus(&self.focus.clone(), cx);
@@ -264,7 +405,15 @@ impl Shell {
     }
     /// Start what the sheet holds, or keep it open when there is nothing to start.
     pub(crate) fn confirm_add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(sheet) = self.surfaces.add.take() else {
+        self.confirm_add_mode(window, cx, false);
+    }
+    /// The Add sheet's "Later": add the parsed torrent paused, so its files
+    /// are reserved but the swarm is not joined yet.
+    pub(crate) fn confirm_add_later(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.confirm_add_mode(window, cx, true);
+    }
+    fn confirm_add_mode(&mut self, window: &mut Window, cx: &mut Context<Self>, paused: bool) {
+        let Some(mut sheet) = self.surfaces.add.take() else {
             return;
         };
         if sheet.url.is_empty() {
@@ -277,24 +426,35 @@ impl Shell {
             self.close_add(window, cx);
             return;
         }
-        // A magnet link, or a local `.torrent` file typed as a path / file URL,
-        // runs in the torrent session rather than the HTTP queue.
-        let torrent_source = mdm_core::torrent::Source::magnet(&sheet.url)
-            .or_else(|| mdm_core::torrent::TorrentHub::file_source(&sheet.url));
-        if let Some(source) = torrent_source {
+        // A magnet / `.torrent` is only started from the file list just parsed
+        // in this sheet. Before the answer arrives (or if it failed) pressing
+        // Start keeps the sheet open instead of adding an empty row.
+        if sheet.torrent {
+            let Some(meta) = sheet.torrent_meta.clone() else {
+                self.surfaces.add = Some(sheet);
+                return;
+            };
+            let files = mdm_core::torrent::chosen_files(&meta.files, &sheet.torrent_checked);
+            if files.as_ref().is_some_and(|files| files.is_empty()) {
+                sheet.torrent_status = tr("No files selected").into();
+                self.surfaces.add = Some(sheet);
+                return;
+            }
             let name = if sheet.filename.trim().is_empty() {
-                if sheet.url.to_ascii_lowercase().ends_with(".torrent") {
-                    std::path::Path::new(sheet.url.trim_start_matches("file://"))
-                        .file_stem()
-                        .map(|stem| stem.to_string_lossy().into_owned())
-                        .unwrap_or_else(|| tr("Torrent").to_owned())
-                } else {
-                    tr("Torrent").to_owned()
-                }
+                meta.name.clone()
             } else {
                 sheet.filename.trim().to_owned()
             };
-            self.start_torrent(source, sheet.url, sheet.dir, name, cx);
+            self.start_torrent_meta(
+                meta,
+                sheet.url,
+                sheet.dir,
+                name,
+                sheet.torrent_subfolder,
+                files,
+                paused,
+                cx,
+            );
             self.close_add(window, cx);
             return;
         }
@@ -367,6 +527,111 @@ impl Shell {
         }
         window.focus(&self.focus.clone(), cx);
     }
+    /// The torrent section of the Add sheet. It shares the sheet with links and
+    /// videos: only the contents change once a magnet / `.torrent` is detected.
+    pub(crate) fn torrent_picker(
+        &self,
+        t: &Tokens,
+        sheet: &AddSheet,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        if !sheet.torrent {
+            return v_flex().into_any_element();
+        }
+        let mut column = v_flex().gap_1();
+        if let Some(meta) = &sheet.torrent_meta {
+            column = column.child(
+                div()
+                    .text_xs()
+                    .text_color(t.text_secondary)
+                    .child(meta.name.clone()),
+            );
+            let total = meta.files.iter().filter(|file| !file.padding).count();
+            let picked = meta
+                .files
+                .iter()
+                .enumerate()
+                .filter(|(_, file)| !file.padding)
+                .filter(|(i, _)| sheet.torrent_checked.get(*i).copied().unwrap_or(false))
+                .count();
+            column = column.child(
+                div()
+                    .text_xs()
+                    .child(fmt(
+                        tr("{count} of {total} files"),
+                        &[
+                            ("count", &data(picked)),
+                            ("total", &data(total)),
+                        ],
+                    )),
+            );
+            column = column.child(
+                Button::new("toggle-all-torrent-files")
+                    .label(if picked == total {
+                        tr("Unselect all")
+                    } else {
+                        tr("Select all")
+                    })
+                    .ghost()
+                    .small()
+                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                        if let Some(sheet) = &mut this.surfaces.add {
+                            let all = sheet.torrent_checked.iter().all(|on| *on);
+                            for on in &mut sheet.torrent_checked {
+                                *on = !all;
+                            }
+                        }
+                        cx.notify();
+                    })),
+            );
+            let mut rows = v_flex()
+                .gap_1()
+                .max_h(rems(13.75))
+                .overflow_y_scrollbar();
+            for (index, file) in meta.files.iter().enumerate() {
+                if file.padding {
+                    continue;
+                }
+                let checked = sheet.torrent_checked.get(index).copied().unwrap_or(false);
+                let label = format!("{}  {}", file.path.display(), mdm_core::bytes(file.size));
+                rows = rows.child(
+                    Checkbox::new(("torrent-file", index as u32))
+                        .label(label)
+                        .checked(checked)
+                        .small()
+                        .on_change(cx.listener(move |this, next: &bool, _window, cx| {
+                            if let Some(sheet) = &mut this.surfaces.add
+                                && let Some(on) = sheet.torrent_checked.get_mut(index)
+                            {
+                                *on = *next;
+                            }
+                            cx.notify();
+                        })),
+                );
+            }
+            column = column.child(rows).child(
+                Checkbox::new("torrent-subfolder")
+                    .label(tr("Create a folder for this torrent"))
+                    .checked(sheet.torrent_subfolder)
+                    .small()
+                    .on_change(cx.listener(|this, next: &bool, _window, cx| {
+                        if let Some(sheet) = &mut this.surfaces.add {
+                            sheet.torrent_subfolder = *next;
+                        }
+                        cx.notify();
+                    })),
+            );
+        } else if !sheet.torrent_status.is_empty() {
+            column = column.child(
+                div()
+                    .text_xs()
+                    .text_color(t.text_tertiary)
+                    .child(sheet.torrent_status.clone()),
+            );
+        }
+        column.into_any_element()
+    }
+
     /// The video section of the Add sheet: a lookup status, or the quality
     /// list when the page turned out to be a video.
     pub(crate) fn video_picker(
@@ -758,6 +1023,8 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let has_link = !sheet.url.is_empty();
+        let torrent = sheet.torrent;
+        let torrent_waiting = torrent && sheet.torrent_meta.is_none();
         div()
             .absolute()
             .inset_0()
@@ -812,23 +1079,27 @@ impl Shell {
                             .child(tr("Link")),
                     )
                     .child(Input::new(&sheet.input).w_full())
-                    .child(if self.video_list.is_some() {
+                    .child(if torrent {
+                        self.torrent_picker(t, sheet, cx)
+                    } else if self.video_list.is_some() {
                         self.playlist_picker(t, cx)
                     } else {
                         self.video_picker(t, sheet, cx)
                     })
-                    .child(
-                        Button::new("add-gallery")
-                            .label(tr("Download as image gallery"))
-                            .selected(sheet.gallery)
-                            .small()
-                            .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
-                                if let Some(sheet) = &mut this.surfaces.add {
-                                    sheet.gallery = !sheet.gallery;
-                                }
-                                cx.notify();
-                            })),
-                    )
+                    .when(!torrent, |this| {
+                        this.child(
+                            Button::new("add-gallery")
+                                .label(tr("Download as image gallery"))
+                                .selected(sheet.gallery)
+                                .small()
+                                .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                                    if let Some(sheet) = &mut this.surfaces.add {
+                                        sheet.gallery = !sheet.gallery;
+                                    }
+                                    cx.notify();
+                                })),
+                        )
+                    })
                     .child(
                         div()
                             .text_xs()
@@ -913,13 +1184,27 @@ impl Shell {
                             )
                             .child(
                                 Button::new("add-start")
-                                    .label(tr("Start Download"))
+                                    .label(if torrent {
+                                        tr("Download Now")
+                                    } else {
+                                        tr("Start Download")
+                                    })
                                     .primary()
-                                    .disabled(!has_link)
+                                    .disabled(!has_link || torrent_waiting)
                                     .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                                         this.confirm_add(window, cx);
                                     })),
-                            ),
+                            )
+                            .when(torrent && !torrent_waiting, |this| {
+                                this.child(
+                                    Button::new("add-later")
+                                        .label(tr("Later"))
+                                        .ghost()
+                                        .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                            this.confirm_add_later(window, cx);
+                                        })),
+                                )
+                            }),
                     ),
             )
             .into_any_element()
@@ -1226,7 +1511,13 @@ impl Shell {
 
 #[cfg(test)]
 mod tests {
-    use super::sanitize_folder;
+    use super::{is_torrent_link, sanitize_folder};
+
+    #[test]
+    fn a_magnet_is_parsed_in_the_add_sheet() {
+        assert!(is_torrent_link("magnet:?xt=urn:btih:abc"));
+        assert!(!is_torrent_link("https://example.com/file.zip"));
+    }
 
     #[test]
     fn playlist_title_becomes_a_single_folder_name() {

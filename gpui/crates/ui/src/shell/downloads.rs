@@ -413,6 +413,12 @@ impl Shell {
         proxy_pac: Option<String>,
         cx: &mut Context<Self>,
     ) {
+        // Magnets never bypass the Add sheet: even a link from another launch
+        // waits there for the file choice. The tick opens it with the window.
+        if super::overlays::is_torrent_link(&url) {
+            self.surfaces.pending_add_url = Some(url);
+            return;
+        }
         self.next_id += 1;
         let id = self.next_id;
         let hint = name.unwrap_or_else(|| file_hint(&url));
@@ -514,14 +520,17 @@ impl Shell {
         cx.notify();
     }
 
-    /// Start a magnet or a `.torrent` in the saved torrent session. The row
-    /// joins the same list; metadata lookup continues in the background.
-    pub(crate) fn start_torrent(
+    /// Start a torrent whose file list the Add sheet already parsed. No second
+    /// swarm lookup, and no row until the user confirmed the ticked files.
+    pub(crate) fn start_torrent_meta(
         &mut self,
-        source: mdm_core::torrent::Source,
+        meta: mdm_core::torrent::Meta,
         url: String,
         dir: std::path::PathBuf,
         name: String,
+        create_subfolder: bool,
+        files: Option<Vec<usize>>,
+        paused: bool,
         cx: &mut Context<Self>,
     ) {
         let Some(hub) = &self.torrent else {
@@ -529,13 +538,20 @@ impl Shell {
             cx.notify();
             return;
         };
-        let torrent_id = hub.start(source, dir.clone(), name.clone());
+        let folder = meta.folder_in_with_subfolder(&dir, create_subfolder);
+        let size = meta.total();
+        let torrent_id = hub.start_meta(meta, dir, create_subfolder, files, paused);
         self.next_id += 1;
         let id = self.next_id;
-        let mut row = Task::new(id, name, dir);
+        let mut row = Task::new(id, name, folder);
         row.source = url;
         row.host = host_of(&row.source);
-        row.status = Status::Running;
+        row.status = if paused {
+            Status::Paused
+        } else {
+            Status::Running
+        };
+        row.size = Some(size);
         row.torrent_id = Some(torrent_id);
         self.selection.set(id);
         self.tasks.insert(0, row);

@@ -302,6 +302,14 @@
 	Torrents	种子
 	The torrent session could not start	种子会话无法启动
 	Start the torrent again after a restart	重启后请重新开始这个种子下载
+	Reading the torrent…	正在读取种子…
+	Looking for peers…	正在寻找做种者…
+	Looking for peers… {peers} peers, {connected} connected	正在寻找做种者… {peers} 个做种者，{connected} 个已连接
+	{count} of {total} files	已选择 {count} / {total} 个文件
+	Create a folder for this torrent	为此种子创建文件夹
+	No files selected	未选择文件
+	Download Now	立即下载
+	Later	稍后
 	Peer-to-peer traffic	P2P 流量
 	Magnet links and .torrent files run in the same session as the original app.	磁力链接和 .torrent 文件与原版一样在同一个会话中运行。
 	Send torrents through the manual SOCKS5 proxy	让种子流量走手动设置的 SOCKS5 代理

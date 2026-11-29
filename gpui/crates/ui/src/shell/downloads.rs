@@ -333,7 +333,7 @@ impl Shell {
     /// hold more downloads than the settings let run at once.
     pub(crate) fn start_download(&mut self, url: String, checksum: String, cx: &mut Context<Self>) {
         self.queue_download(
-            url, checksum, None, None, None, None, None, false, None, None, cx,
+            url, checksum, None, None, None, None, None, None, false, None, None, cx,
         );
     }
     /// Queue a link, with an optional folder and name from the browser.
@@ -344,6 +344,7 @@ impl Shell {
         dir: Option<std::path::PathBuf>,
         name: Option<String>,
         cookies: Option<String>,
+        referer: Option<String>,
         final_url: Option<String>,
         post: Option<String>,
         private: bool,
@@ -361,6 +362,7 @@ impl Shell {
         let mut row = Task::new(id, hint, dir);
         row.checksum = checksum;
         row.cookies = cookies;
+        row.referer = referer.filter(|url| !url.trim().is_empty());
         row.final_url = final_url.filter(|url| !url.trim().is_empty());
         row.post = post;
         row.private = private;
@@ -441,7 +443,7 @@ impl Shell {
             if active >= limit {
                 break;
             }
-            let (id, url, dir, limit, checksum, applied, cookies, post, browser_proxy) = {
+            let (id, url, dir, limit, checksum, applied, cookies, referer, post, browser_proxy) = {
                 let task = &self.tasks[ix];
                 (
                     task.id,
@@ -451,6 +453,7 @@ impl Shell {
                     task.checksum.clone(),
                     mdm_core::siterules::for_url(&self.settings.site_rules, &task.source),
                     task.cookies.clone(),
+                    task.referer.clone(),
                     task.post.clone(),
                     match (&task.proxy, &task.proxy_pac) {
                         (Some(url), _) if !url.is_empty() => {
@@ -482,6 +485,7 @@ impl Shell {
                 &checksum,
                 &applied,
                 cookies.as_deref(),
+                referer.as_deref(),
                 post.as_deref(),
             ) {
                 Ok(job) => {

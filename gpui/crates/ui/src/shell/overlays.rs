@@ -272,6 +272,7 @@ impl Shell {
                 None,
                 None,
                 None,
+                None,
                 false,
                 None,
                 None,

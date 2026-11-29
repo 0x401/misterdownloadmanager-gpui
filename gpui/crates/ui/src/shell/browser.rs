@@ -277,6 +277,7 @@ impl Shell {
                         dir,
                         capture.name,
                         capture.cookies,
+                        capture.referer,
                         capture.final_url,
                         capture.post,
                         capture.private,
@@ -466,6 +467,7 @@ impl Shell {
                 self.queue_download(
                     url,
                     String::new(),
+                    None,
                     None,
                     None,
                     None,

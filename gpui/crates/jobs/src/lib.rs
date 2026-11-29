@@ -41,6 +41,7 @@ impl Job {
         checksum: &str,
         applied: &Applied,
         cookies: Option<&str>,
+        referer: Option<&str>,
         post: Option<&str>,
     ) -> Result<Job, String> {
         // A site or the clipboard may hand over a bare host or a protocol-relative
@@ -65,6 +66,12 @@ impl Job {
         let mut headers = Vec::new();
         if let Some(cookies) = cookies {
             headers.push(("Cookie".into(), cookies.to_owned()));
+        }
+        // The page the browser captured the link from. File hosts that check
+        // it answer 403 without one; the browser's own policy decides how much
+        // of the page address to send.
+        if let Some(referer) = referer.and_then(|r| mdm_core::address::sent_referrer(&parsed, r)) {
+            headers.push(("Referer".into(), referer));
         }
         // Site rules are appended last so they replace a header the browser
         // handed over (a rule's Referer wins over the captured one).
@@ -360,10 +367,13 @@ impl Runner {
         checksum: &str,
         applied: &Applied,
         cookies: Option<&str>,
+        referer: Option<&str>,
         post: Option<&str>,
     ) -> Result<Job, String> {
         let _inside = self.rt.enter();
-        Job::start(id, url, dir, connections, proxy, checksum, applied, cookies, post)
+        Job::start(
+            id, url, dir, connections, proxy, checksum, applied, cookies, referer, post,
+        )
     }
 
     /// Continues a stopped download from its state file.

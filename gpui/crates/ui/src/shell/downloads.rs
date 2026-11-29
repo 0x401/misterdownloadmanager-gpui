@@ -15,6 +15,18 @@ use super::*;
 mod table;
 pub(crate) use table::{DownloadsTable, Shared, Snapshot};
 
+/// The address to fetch: the browser's redirect target when it has one, else
+/// the original link. An empty final URL is the browser saying "no redirect";
+/// older captures sent `""`, which was parsed as a link and failed with
+/// "relative URL without a base".
+fn fetch_url(task: &Task) -> String {
+    task.final_url
+        .as_deref()
+        .filter(|url| !url.trim().is_empty())
+        .map(str::to_owned)
+        .unwrap_or_else(|| task.source.clone())
+}
+
 impl Shell {
     /// Where the keyboard is: the focused row's index, or the top.
     pub(crate) fn focus_index(&self) -> usize {
@@ -349,7 +361,7 @@ impl Shell {
         let mut row = Task::new(id, hint, dir);
         row.checksum = checksum;
         row.cookies = cookies;
-        row.final_url = final_url;
+        row.final_url = final_url.filter(|url| !url.trim().is_empty());
         row.post = post;
         row.private = private;
         row.proxy = proxy;
@@ -433,9 +445,7 @@ impl Shell {
                 let task = &self.tasks[ix];
                 (
                     task.id,
-                    task.final_url
-                        .clone()
-                        .unwrap_or_else(|| task.source.clone()),
+                    fetch_url(task),
                     task.dir.clone(),
                     self.limit_for(task),
                     task.checksum.clone(),
@@ -1041,5 +1051,33 @@ impl Shell {
             .child(identity)
             .child(numbers)
             .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fetch_url;
+    use mdm_core::Task;
+
+    fn with_final(final_url: Option<&str>) -> Task {
+        let mut task = Task::new(1, "a.bin", "/downloads");
+        task.source = "https://site.test/a.bin".into();
+        task.final_url = final_url.map(str::to_owned);
+        task
+    }
+
+    #[test]
+    fn an_empty_final_url_falls_back_to_the_source() {
+        assert_eq!(fetch_url(&with_final(None)), "https://site.test/a.bin");
+        assert_eq!(fetch_url(&with_final(Some(""))), "https://site.test/a.bin");
+        assert_eq!(fetch_url(&with_final(Some("   "))), "https://site.test/a.bin");
+    }
+
+    #[test]
+    fn a_real_final_url_wins() {
+        assert_eq!(
+            fetch_url(&with_final(Some("https://cdn.test/b.bin"))),
+            "https://cdn.test/b.bin"
+        );
     }
 }

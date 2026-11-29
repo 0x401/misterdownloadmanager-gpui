@@ -43,7 +43,17 @@ impl Job {
         cookies: Option<&str>,
         post: Option<&str>,
     ) -> Result<Job, String> {
-        let parsed = url::Url::parse(url).map_err(|e| format!("{e}"))?;
+        // A site or the clipboard may hand over a bare host or a protocol-relative
+        // link. Read it the way a browser would instead of failing on the url
+        // crate's "relative URL without a base".
+        let parsed = mdm_core::address::parse_address(url).map_err(|e| {
+            let why = if matches!(e, url::ParseError::RelativeUrlWithoutBase) {
+                "a full address starting with https:// is needed".to_owned()
+            } else {
+                e.to_string()
+            };
+            format!("Not a download link: {url} ({why})")
+        })?;
         let hint = parsed
             .path_segments()
             .and_then(|mut s| s.next_back())

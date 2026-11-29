@@ -116,6 +116,9 @@ pub struct VideoLookup {
     /// other hosts (a video stream on a different subdomain, for example).
     #[serde(default, alias = "cookieJar")]
     pub cookie_jar: Vec<mdm_ipc::BrowserCookie>,
+    /// The browser's cookie store (Firefox containers): a choice is only
+    /// taken from the same store it looked the page up in.
+    pub store_id: Option<String>,
 }
 
 impl VideoLookup {
@@ -138,6 +141,7 @@ impl VideoLookup {
 pub struct VideoPick {
     pub token: String,
     pub choice: usize,
+    pub store_id: Option<String>,
 }
 
 /// One request from the helper, already sorted into its kind.
@@ -148,8 +152,9 @@ pub enum Request {
     Recent { ask: RecentAsk, reply: SyncSender<String> },
     /// The popup asks to act on one download.
     RecentAct { act: RecentAct, reply: SyncSender<String> },
-    /// The quality menu asks us to look a page up.
-    VideoLookup { lookup: VideoLookup, reply: SyncSender<String> },
+    /// The quality menu asks us to look a page up, with the browser's request
+    /// context (Referer, Origin, User-Agent, cookies, private window).
+    VideoLookup { lookup: VideoLookup, context: mdm_ipc::Command, reply: SyncSender<String> },
     /// The quality menu asks how a look-up is going.
     VideoPoll { token: String, reply: SyncSender<String> },
     /// The quality menu picks one of the qualities.
@@ -183,6 +188,14 @@ struct Envelope {
     checksum: Option<String>,
     #[serde(default)]
     cookies: Option<String>,
+    #[serde(default, alias = "userAgent")]
+    user_agent: Option<String>,
+    #[serde(default)]
+    origin: Option<String>,
+    #[serde(default, alias = "pageUrl")]
+    page_url: Option<String>,
+    #[serde(default, alias = "cookieJar")]
+    cookie_jar: Vec<mdm_ipc::BrowserCookie>,
     #[serde(default, alias = "finalUrl")]
     final_url: Option<String>,
     #[serde(default)]
@@ -261,6 +274,28 @@ impl Envelope {
             || (self.url.is_some() && self.checksum.is_some())
     }
 
+    /// The browser's request context in the stock app's own form, so the
+    /// video helpers can take it unchanged.
+    fn command(&self) -> mdm_ipc::Command {
+        mdm_ipc::Command {
+            url: self.url.clone(),
+            dir: self.dir.clone(),
+            name: self.name.clone(),
+            referer: self.referer.clone(),
+            page_url: self.page_url.clone(),
+            origin: self.origin.clone(),
+            cookies: self.cookies.clone(),
+            cookie_jar: self.cookie_jar.clone(),
+            user_agent: self.user_agent.clone(),
+            final_url: self.final_url.clone(),
+            post: self.post.clone(),
+            private: self.private,
+            proxy: self.proxy.clone(),
+            proxy_pac: self.proxy_pac.clone(),
+            ..Default::default()
+        }
+    }
+
     fn capture(&self) -> Option<Capture> {
         let url = self.url.clone()?;
         Some(Capture {
@@ -288,8 +323,17 @@ fn classify(env: Envelope, reply: SyncSender<String>) -> Option<Request> {
     if let Some(act) = env.recent_act {
         return Some(Request::RecentAct { act, reply });
     }
-    if let Some(lookup) = env.video_lookup {
-        return Some(Request::VideoLookup { lookup, reply });
+    if let Some(lookup) = env.video_lookup.clone() {
+        let mut context = env.command();
+        // Older extensions send the page's cookies inside `video_lookup`
+        // rather than on the flattened command.
+        if context.cookies.is_none() {
+            context.cookies = lookup.cookies.clone();
+        }
+        if context.cookie_jar.is_empty() {
+            context.cookie_jar = lookup.cookie_jar.clone();
+        }
+        return Some(Request::VideoLookup { lookup, context, reply });
     }
     if let Some(token) = env.video_poll {
         return Some(Request::VideoPoll { token, reply });
@@ -612,6 +656,31 @@ mod tests {
         )
         .unwrap();
         assert_eq!(page_only.target(), "https://site.test/watch");
+    }
+
+    #[test]
+    fn a_video_lookup_keeps_the_browsers_request_context() {
+        let env: Envelope = serde_json::from_str(
+            r#"{"token":"t","video_lookup":{"address":"https://x.test/v","store_id":"work"},"referer":"https://x.test/watch","pageUrl":"https://x.test/watch","origin":"https://x.test","userAgent":"Browser/2","cookieJar":[{"name":"sid","value":"1","domain":".x.test"}],"private":true}"#,
+        )
+        .unwrap();
+        let command = env.command();
+        assert_eq!(command.referer.as_deref(), Some("https://x.test/watch"));
+        assert_eq!(command.page_url.as_deref(), Some("https://x.test/watch"));
+        assert_eq!(command.origin.as_deref(), Some("https://x.test"));
+        assert_eq!(command.user_agent.as_deref(), Some("Browser/2"));
+        assert!(command.private);
+        assert_eq!(command.cookie_jar.len(), 1);
+
+        let (tx, _rx) = sync_channel(1);
+        match classify(env, tx) {
+            Some(Request::VideoLookup { lookup, context, .. }) => {
+                assert_eq!(lookup.store_id.as_deref(), Some("work"));
+                assert!(context.private);
+                assert_eq!(context.user_agent.as_deref(), Some("Browser/2"));
+            }
+            _ => panic!("expected a video lookup"),
+        }
     }
 
     #[test]

@@ -358,8 +358,9 @@ right-to-left window.
   download in one folder** if you prefer, the categories still sorting the list
   ([how](docs/options.md#save-to)).
 - **A list laid out your way**: show, move, resize and sort its columns, **Save To** (the folder
-  each download is in) among them, choose them and their order in the **Columns** window (from
-  the keyboard too), and filter any column ([how](docs/download-list.md)).
+  each download is in) and optional **Download duration** (active time per download) among them,
+  choose them and their order in the **Columns** window (from the keyboard too), and filter any
+  column ([how](docs/download-list.md)).
 - **Downloads overnight** with queues and a scheduler that can wake the computer, then shuts it
   down if you like.
 - **Through your VPN only**, if you want: hold every download to one network adapter, with a kill

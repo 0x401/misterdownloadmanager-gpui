@@ -5947,6 +5947,9 @@ column	Added	Added
 #. noun: the download's description
 column	Description	Description
 #. column title in the download list in the download list
+#. column title: how long the download was active from start to finish
+column	Download duration	Download duration
+#. column title in the download list in the download list
 column	File Name	File Name
 #. column title in the download list in the download list
 column	Last Try Date	Last Try Date

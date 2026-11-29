@@ -92,7 +92,12 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} byte|{n} bytes	{n} បៃ
-#. count in the main window
+#. count in the Download video window
+#. the phone's Download video page: how many qualities and sounds the video offers
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} choice|{n} choices	{n} ជម្រើស
+#. count in the main window; count in phone.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} download|{n} downloads	{n} ការទាញយក
@@ -105,7 +110,7 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} download selected|{n} downloads selected	{n} ការទាញយកបានជ្រើសរើស
-#. count in the main window
+#. count in the main window; count in phone.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} downloading|{n} downloading	{n} កំពុងទាញយក
@@ -144,6 +149,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} more file could not be deleted either.|{n} more files could not be deleted either.	ឯកសារចំនួន {n} ទៀតក៏មិនអាចលុបបានដែរ។
+#. count in phone.rs
+#. the phone's summary card: how many unfinished downloads aren't running
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} paused|{n} paused	{n} បានផ្អាក
 #. count in the Add torrent window
 #. a number of peers (computers sharing a torrent), after where they came from
 #. {n} = a number (keep the braces as they are)
@@ -154,7 +164,7 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} saved|{n} saved	បានរក្សាទុក {n}
-#. count in the main window
+#. count in the main window; count in phone.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} selected|{n} selected	{n} បានជ្រើសរើស
@@ -191,6 +201,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} window waits until you're back|{n} windows wait until you're back	បង្អួចចំនួន {n} កំពុងរង់ចាំរហូតដល់អ្នកត្រឡប់មកវិញ
+#. count in the Link grabber window
+#. Link grabber's Source line: a Hugging Face repository's or GitHub release's ({package}: its name, "owner/name") files whose names would lead out of its folder (`../`, a drive, a device's name) are left out; {n} how many
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{package}: {n} file left out, its name would lead out of its folder|{package}: {n} files left out, their names would lead out of its folder	{package}៖ ឯកសារចំនួន {n} ត្រូវបានទុកចោល ឈ្មោះរបស់វាអាចនាំចេញពីថតរបស់វា
 #. count in the Link grabber window
 #. Link grabber's Source line: a Google Drive folder's ({package}: its name) items that aren't files to download (Google Forms, shortcuts, Google Sites) are left out; {n} how many
 #. {n} = a number (keep the braces as they are)
@@ -251,6 +266,11 @@
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
 	&Start now	&ចាប់ផ្ដើមឥឡូវនេះ
+#. text in a dialog box
+#. Certificate warning: appended to truncated SAN list; {n} = remaining names count
+#. {n} = a number (keep the braces as they are)
+#, machine
+	(+{n} more)	(+{n} ទៀត)
 #. text in the Options window
 #. under Download panels site exclusions list
 #, machine
@@ -404,7 +424,7 @@
 #. why the thumbnail-as-cover checkbox is greyed in Download video: the choice is the site's sound in a WebM file, which can't hold a picture
 #, machine
 	A WebM file can't hold a cover: choose M4A, MP3, Opus or FLAC	ឯកសារ WebM មិនអាចផ្ទុកគម្របបានទេ៖ ជ្រើសរើស M4A, MP3, Opus ឬ FLAC
-#. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend)
+#. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phone.rs
 #, machine
 	About Mister Download Manager	អំពី Mister Download Manager
 #. text in whereis.rs
@@ -417,6 +437,11 @@
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 #, machine
 	about {size}	ប្រហែល {size}
+#. text in phone.rs
+#. the phone's summary card: the time the running downloads still need, "about 24 min left"
+#. {time} = a time of day (keep the braces as they are)
+#, machine
+	about {time} left	នៅសល់ប្រហែល {time}
 #. text in the Options window
 #. Options → Archives → Link grabber check box: Click'n'Load, a link site's button that sends its links to a program on this computer (port 9666, as JDownloader)
 #, machine
@@ -440,6 +465,9 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Add a download (Add URL)	បន្ថែមការទាញយក (បន្ថែម URL)
+#. window title in a dialog box
+#, machine
+	Add a link	បន្ថែមតំណ
 #. message or event log entry in the main window
 #. title of the file dialog of View → Theme → Add a theme file
 #. title of the message when View → Theme → Add a theme file fails
@@ -467,6 +495,10 @@
 #. RSS feeds window: button that subscribes to the feed whose address is typed
 #, machine
 	Add feed	បន្ថែម​មតិព័ត៌មាន
+#. text in phone.rs
+#. the phone's main button: add a download by its address (opens Add a link)
+#, machine
+	Add link	បន្ថែមតំណ
 #. text in playlistdlg.rs
 #. title of the question asked before a playlist adds many downloads
 #, machine
@@ -498,6 +530,11 @@
 #, machine
 	Add the extension to Safari	បន្ថែមផ្នែកបន្ថែមទៅ Safari
 #. text in extension.rs
+#. the "Add the extension" button's name for a screen reader; {name} = the browser
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	Add the extension to {name}	បន្ថែមផ្នែកបន្ថែមទៅ {name}
+#. text in extension.rs
 #, machine
 	Add the free extension: files you download in your browser come here, and videos get a Download button.	បន្ថែមផ្នែកបន្ថែមឥតគិតថ្លៃ៖ ឯកសារដែលអ្នកទាញយកនៅក្នុងកម្មវិធីរុករករបស់អ្នកនឹងមកទីនេះ ហើយវីដេអូនឹងទទួលបានប៊ូតុងទាញយក។
 #. text in the Add torrent window
@@ -518,7 +555,8 @@
 #. message or event log entry in the main window; window title in the Add torrent window
 #, machine
 	Add torrent	បន្ថែម Torrent
-#. window title in the Add torrent window
+#. text in the Add torrent window
+#. Add trackers window title
 #, machine
 	Add trackers	បន្ថែម​ឧបករណ៍​តាមដាន
 #. text in playlistdlg.rs
@@ -551,8 +589,9 @@
 #. label in the preview pane: when the download was added to the list
 #, machine
 	Added:	បានបន្ថែម៖
-#. text in the Batch download window; text in a dialog box; label in the Options window; text in a download's progress window
+#. text in the Batch download window; text in a dialog box; label in the Options window; text in the Options window; text in a download's progress window
 #. noun: the web address (URL)
+#. column title: a paired device's network address
 #. column title: the web address (URL)
 #, machine
 	Address	អាសយដ្ឋាន
@@ -604,7 +643,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Algeria	អាល់ហ្សេរី
-#. text in remote.rs
+#. text in phone.rs; text in remote.rs
 #. remote control page (on a phone): tab: every download
 #, machine
 	All	ទាំងអស់
@@ -614,6 +653,10 @@
 #. message or event log entry in the main window; text in standard windows
 #, machine
 	All files	ឯកសារទាំងអស់
+#. text in phone.rs
+#. the phone's Settings page: opens the whole Options window
+#, machine
+	All options	ជម្រើសទាំងអស់
 #. text in helpers.rs
 #, machine
 	All set: on a page with a video, use Tasks → Download video from a page.	រួចរាល់៖ នៅលើទំព័រដែលមានវីដេអូ សូមប្រើ កិច្ចការ → ទាញយកវីដេអូពីទំព័រ។
@@ -828,6 +871,10 @@
 #, machine
 	Asking...	កំពុងសួរ...
 #. text in the Download video window
+#. the phone's Download video page: the tab of the choices that are the sound alone
+#, machine
+	Audio only	សំឡេងតែប៉ុណ្ណោះ
+#. text in the Download video window
 #. a choice in the Download video window: only the sound; {type} is MP3, M4A…
 #, machine
 	Audio only {type}	សំឡេងតែប៉ុណ្ណោះ {type}
@@ -870,7 +917,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Azerbaijan	អាស៊ែបៃហ្សង់
-#. button in setup.rs
+#. text in phone.rs; button in setup.rs
 #. button of the first start's setup window: the step before
 #, machine
 	Back	ថយក្រោយ
@@ -971,8 +1018,9 @@
 #. the trailing ... means it opens a window: keep it
 #, machine
 	Browse...	រកមើល...
-#. text in the Options window
+#. text in the Options window; text in phone.rs
 #. Site rules: column title: "Yes" when the rule asks the way a browser connects from the first request
+#. the phone's bottom bar: the page of the app's own web browser
 #, machine
 	Browser	កម្មវិធីរុករក
 #. text in setup.rs
@@ -1035,7 +1083,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Canada	កាណាដា
-#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; button in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's progress window; text in remote.rs; button in the Scheduler window; button in the Add torrent window; button in traypanel.rs; button in the Download video window; text in zippreview.rs
+#. button in the Batch download window; button in categories.rs; text in the Checksum window; text in a dialog box; button in a dialog box; button in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's progress window; text in a download's progress window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zippreview.rs
 #. button: stop downloading the update
 #, machine
 	Cancel	បោះបង់
@@ -1071,6 +1119,7 @@
 #, machine
 	Categories, file types, folders	ប្រភេទ ឯកសារ ថតឯកសារ
 #. text in a dialog box; text in the Options window; text in remote.rs
+#. noun: label before the list of categories
 #. remote control page (on a phone): label of the category choice for a new download
 #, machine
 	Category	ប្រភេទ
@@ -1275,7 +1324,7 @@
 #. text in the Options window
 #, machine
 	Clock:	នាឡិកា៖
-#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); button in crashui.rs; button in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; button in the Options window; button in rssdlg.rs; button in setup.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
+#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); button in crashui.rs; button in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; button in the Options window; text in phone.rs; button in rssdlg.rs; button in setup.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
 #. both verbs: Verify = check the file now; Close = close the window
 #. tooltip of the × that closes the Categories pane
 #. verb: closes this window
@@ -1287,6 +1336,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Close a menu or dialog	បិទម៉ឺនុយ ឬប្រអប់
+#. text in a dialog box
+#. Certificate warning: the certificate's subject Common Name (CN)
+#, machine
+	CN: {cn}	CN: {cn}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1378,13 +1431,17 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Connection...	ការតភ្ជាប់...
-#. text in the Options window
+#. text in the Options window; text in a download's progress window
 #. Site rules: column title: the number of connections (empty: the default)
 #, machine
 	Connections	ការតភ្ជាប់
 #. page title in the Options window
 #, machine
 	Connections and Limits	ការតភ្ជាប់ និងដែនកំណត់
+#. text in phone.rs
+#. the phone's Settings page: how many connections a download opens
+#, machine
+	Connections per download	ការតភ្ជាប់ក្នុងមួយការទាញយក
 #. text in the Options window
 #, machine
 	Connections:	ការតភ្ជាប់៖
@@ -1420,6 +1477,9 @@
 #. crash report window button: copy the report's text
 #, machine
 	Copy report	ចម្លងរបាយការណ៍
+#. text in a download's progress window
+#, machine
+	Copy the address	ចម្លងអាសយដ្ឋាន
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1606,6 +1666,10 @@
 #. column title: a paired phone's or computer's name
 #, machine
 	Device	ឧបករណ៍
+#. text in the Options window
+#. Options → Remote → Send to devices: label above the list of devices this MDM sends to
+#, machine
+	Devices this MDM sends to:	ឧបករណ៍ដែល MDM នេះផ្ញើទៅ៖
 #. text in the Add torrent window
 #. the DHT (finding peers without trackers) is turned off in Torrent settings
 #, machine
@@ -1685,7 +1749,7 @@
 #. button (short): move the account down the list
 #, machine
 	Down	ចុះ
-#. button in the Help menu's windows (About, updates, shortcuts, Tell a friend)
+#. button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in softgl.rs
 #, machine
 	Download	ទាញយក
 #. message or event log entry in the main window
@@ -1725,7 +1789,8 @@
 #. button in a dialog box
 #, machine
 	Download Later	ទាញយកពេលក្រោយ
-#. window title in a dialog box
+#. text in a dialog box; window title in a dialog box
+#. the phone's Add a link sheet: adds the download to the main queue without starting it
 #, machine
 	Download later	ទាញយកពេលក្រោយ
 #. window title in a dialog box; text in the Options window; checkbox in the Options window; text in the Scheduler window
@@ -1737,7 +1802,7 @@
 #. {mb} = a number of megabytes; {hours} = a number of hours (keep the braces as they are)
 #, machine
 	Download no more than {mb} MBytes\nevery {hours} hours	ទាញយកមិនលើសពី {mb} មេកាបៃ\nរៀងរាល់ {hours} ម៉ោង
-#. button in gallerydlg.rs; button in the Add torrent window; button in the Download video window
+#. button in gallerydlg.rs; button in the Add torrent window; text in the Download video window
 #, machine
 	Download Now	ទាញយកឥឡូវ
 #. window title in the Options window
@@ -1774,6 +1839,11 @@
 #. the headline of the first start's helpers window
 #, machine
 	Download videos from YouTube and 1,000+ sites	ទាញយកវីដេអូពី YouTube និងគេហទំព័រជាង 1,000
+#. text in the Download video window
+#. the phone's Download video page: its go button; {choice} the quality ("1080p") or the sound's kind, {size} its size
+#. {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+	Download {choice} · {size}	ទាញយក {choice} · {size}
 #. text in the Scheduler window
 #. {files} is a number box (with up/down arrows), drawn where it stands in the translation
 #, machine
@@ -1850,7 +1920,7 @@
 #. Helpers: a newer version of a helper is being downloaded; {percent} = how far, a number
 #, machine
 	Downloading the update... {percent}%	កំពុងទាញយកបច្ចុប្បន្នភាព... {percent}%
-#. text in the download list; text in the Options window
+#. text in the download list; text in the Options window; text in phone.rs
 #. tab title: download settings
 #, machine
 	Downloads	ការទាញយក
@@ -2019,6 +2089,7 @@
 #, machine
 	Eritrea	អេរីទ្រា
 #. text in a dialog box; item in the Categories tree in the download list; value in a column's filter list in the download list; text in the download list (sizes, speeds, status); text in a download's progress window; text in remote.rs
+#. in Download File Info, where the size goes: the address didn't answer
 #. a download's status (state it is in, not a command)
 #. a download's status (state it is in, not a command): it failed
 #, machine
@@ -2251,7 +2322,7 @@
 #. the trailing ... means it opens a window: keep it
 #, machine
 	Files...	ឯកសារ...
-#. button in the Find window
+#. button in the Find window; text in phone.rs
 #. verb: button that starts the search
 #, machine
 	Find	ស្វែងរក
@@ -2364,6 +2435,10 @@
 #. remote control page (on a phone): question before unpairing this phone
 #, machine
 	Forget this device? It needs a new code to connect again.	បំភ្លេចឧបករណ៍នេះ? វានឹងត្រូវការលេខកូដថ្មីដើម្បីភ្ជាប់ម្ដងទៀត។
+#. text in the Options window
+#. Options → Remote → Send to devices: label above the list of MDMs found on the local network (not paired yet)
+#, machine
+	Found on this network:	បានរកឃើញនៅលើបណ្តាញនេះ៖
 #. text in the Scheduler window
 #. Friday, as short as a calendar's column head (two letters in English)
 #, machine
@@ -2407,6 +2482,7 @@
 	from a page (yt-dlp)	ពីទំព័រ (yt-dlp)
 #. message or event log entry in the main window
 #. where a download came from (its Properties): a phone or computer paired in Options → Remote
+#. where a download came from (its Properties): a file a paired phone or computer handed over
 #, machine
 	from a paired device	ពីឧបករណ៍ដែលបានផ្គូផ្គង
 #. message or event log entry in the main window
@@ -2597,7 +2673,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Heard Island and McDonald Islands	កោះ Heard និងកោះ McDonald
-#. button in the Options window
+#. button in the Options window; text in phone.rs
 #. noun: button that opens the help
 #, machine
 	Help	ជំនួយ
@@ -2605,7 +2681,7 @@
 #. window title: where MDM takes its helper programs (yt-dlp, ffmpeg, gallery-dl) from
 #, machine
 	Helpers	កម្មវិធីជំនួយ
-#. text in errors.rs; button in gallerydlg.rs; button in the Download video window
+#. text in errors.rs; button in gallerydlg.rs; text in the Download video window
 #. button in Download video: where MDM takes yt-dlp and ffmpeg from
 #. the trailing ... means it opens a window: keep it
 #, machine
@@ -2656,6 +2732,11 @@
 #. button in the browser extension's window, on Safari's row: open the steps that turn the extension on
 #, machine
 	How to Add	របៀបបន្ថែម
+#. text in extension.rs
+#. the "How to Add" button's name for a screen reader; {name} = the browser (Apple Safari)
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	How to Add the extension to {name}	របៀបបន្ថែមផ្នែកបន្ថែមទៅ {name}
 #. text in the Scheduler window
 #. link after why the computer can't be woken (Linux, macOS): opens the guide's page that shows how an administrator can allow it
 #, machine
@@ -2696,6 +2777,10 @@
 #. Options → DNS settings: checkbox: when the chosen DNS can't be reached, use the system's instead
 #, machine
 	If it can't be reached, use the system's DNS	ប្រសិនបើមិនអាចចូលប្រើ DNS នេះបានទេ សូមប្រើ DNS របស់ប្រព័ន្ធ
+#. text in extension.rs
+#. under "macOS keeps Mister Download Manager out of …'s folder" (Test browser integration, the browser extension's window): how to allow it. The quoted words and System Settings → Privacy & Security → Full Disk Access are macOS's own: use Apple's words in this language, or keep the English ones when unsure
+#, machine
+	If macOS asks whether it may access data from other apps, allow it. Or turn on Mister Download Manager in System Settings → Privacy & Security → Full Disk Access. Then press Set it up.	ប្រសិនបើ macOS សួរថាតើវាអាចចូលប្រើទិន្នន័យពីកម្មវិធីផ្សេងទៀតបានទេ សូមអនុញ្ញាត។ ឬបើក Mister Download Manager នៅក្នុង System Settings → Privacy & Security → Full Disk Access។ បន្ទាប់មកចុច Set it up។
 #. text in errors.rs
 #. what to do when a helper's server couldn't be reached; {proxy} = the Options tab Proxy / Socks; {name} = yt-dlp, ffmpeg or gallery-dl; {helpers} and {other} = the buttons Helpers and Use another program
 #. {name} = a file name (keep the braces as they are)
@@ -2822,11 +2907,21 @@
 #. a country's name (where a download's server is)
 #, machine
 	Israel	អ៊ីស្រាអែល
+#. text in a dialog box
+#. Certificate warning: the certificate's issuer (CA or signer)
+#, machine
+	Issuer: {issuer}	អ្នកចេញវិញ្ញាបនបត្រ៖ {issuer}
+#. text in the Options window
+#, machine
+	It could not be paired.	មិនអាចផ្គូផ្គងបានទេ។
 #. text in the Options window
 #. Options → Remote → Status: it could not start; {error} = the system's reason
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	It could not start: {error}	វាមិនអាចចាប់ផ្ដើមបានទេ៖ {error}
+#. message or event log entry in the main window
+#, machine
+	it does not answer. Check that MDM runs there, on the same network.	វាមិនឆ្លើយតបទេ។ សូមពិនិត្យមើលថា MDM កំពុងដំណើរការនៅទីនោះ នៅលើបណ្តាញតែមួយ។
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
 #, machine
@@ -2839,10 +2934,17 @@
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
 #, machine
 	it is not an archive MDM extracts	វាមិនមែនជាបណ្ណសារដែល MDM ពន្លាបានទេ
+#. message or event log entry in the main window
+#. Send to device: why it was not sent: the address isn't on the local network
+#, machine
+	it is not on the local network.	វាមិននៅលើបណ្តាញមូលដ្ឋានទេ។
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
 #, machine
 	it needs a password	វាត្រូវការពាក្យសម្ងាត់
+#. text in the Options window
+#, machine
+	It shows no code now. Click Pair a device there first.	វាមិនបង្ហាញកូដនៅពេលនេះទេ។ សូមចុច «ផ្គូផ្គងឧបករណ៍» នៅទីនោះជាមុនសិន។
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted in place (after "Couldn't extract {name}: "); {folder} holds the files extracted so far
 #, machine
@@ -2851,6 +2953,10 @@
 #. Torrent settings, under "Find peers on the local network"
 #, machine
 	It tells the computers on your network which torrents you have.	វាប្រាប់កុំព្យូទ័រនៅលើបណ្ដាញរបស់អ្នកថាអ្នកមាន torrent ណាខ្លះ។
+#. message or event log entry in the main window
+#. Send to device: why it was not sent: the device unpaired this computer
+#, machine
+	it unpaired this computer. Pair it again to send to it.	វាបានផ្តាច់ការផ្គូផ្គងកុំព្យូទ័រនេះ។ សូមផ្គូផ្គងវាម្តងទៀតដើម្បីផ្ញើទៅវា។
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
 #, machine
@@ -2872,6 +2978,13 @@
 #. RSS feeds window: in the empty list of articles of a feed not read yet
 #, machine
 	Its articles show here once the feed is read.	អត្ថបទរបស់វាបង្ហាញនៅទីនេះនៅពេលដែលព័ត៌មានត្រូវបានអាន។
+#. message or event log entry in the main window
+#, machine
+	its certificate changed since it was paired. Pair it again if you trust it.	វិញ្ញាបនបត្ររបស់វាបានផ្លាស់ប្តូរចាប់តាំងពីវាត្រូវបានផ្គូផ្គង។ សូមផ្គូផ្គងវាម្តងទៀត ប្រសិនបើអ្នកទុកចិត្តវា។
+#. text in the Options window
+#. Options → Remote → Send to devices: the device's certificate is not the one expected
+#, machine
+	Its certificate is not the one expected. Pair it again from its own code.	វិញ្ញាបនបត្ររបស់វាមិនត្រូវនឹងវិញ្ញាបនបត្រដែលរំពឹងទុកទេ។ សូមផ្គូផ្គងវាម្តងទៀតដោយប្រើកូដរបស់វា។
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted in place (after "Couldn't extract {name}: "); HatchZip took its files out (the archive is gone), but moving them stopped: {to} holds those moved, {left} the others, {error} the system's reason
 #. {error} = an error message (keep the braces as they are)
@@ -2995,7 +3108,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Kyrgyzstan	កៀហ្ស៊ីស៊ីស្ថាន
-#. text in langpick.rs; text in setup.rs
+#. text in langpick.rs; text in phone.rs; text in setup.rs
 #. window title (the interface language)
 #, machine
 	Language	ភាសា
@@ -3154,11 +3267,15 @@
 #. noun: the user name and password section
 #, machine
 	Login	ចូល
+#. text in phone.rs
+#. the phone's Settings page: the theme
+#, machine
+	Look	រូបរាង
 #. checkbox in the Options window
 #. Options → Archives → Link grabber check box (IDM's Download all links looks every link up)
 #, machine
 	Look links up when they arrive (name, size, online)	ស្វែងរកតំណនៅពេលពួកវាមកដល់ (ឈ្មោះ ទំហំ លើអ៊ីនធឺណិត)
-#. text in the Add torrent window; button in the Download video window
+#. text in the Add torrent window; text in the Download video window
 #, machine
 	Look up	ស្វែងរក
 #. text in the Options window
@@ -3482,7 +3599,8 @@
 #. crash report window heading: MDM crashed and is gone
 #, machine
 	Mister Download Manager closed unexpectedly	Mister Download Manager បានបិទដោយមិនបានរំពឹងទុក
-#. window title in the Options window
+#. text in the Options window
+#. window title: the Options window
 #, machine
 	Mister Download Manager Configuration	ការកំណត់រចនាសម្ព័ន្ធ Mister Download Manager
 #. text in crashui.rs
@@ -3568,6 +3686,9 @@
 #. remote control page (on a phone): its menu's button
 #, machine
 	More	ច្រើនទៀត
+#. text in phone.rs
+#, machine
+	More options	ជម្រើសច្រើនទៀត
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -4022,7 +4143,7 @@
 #. Link grabber, a link's status: a web page sent it (Click'n'Load), so it isn't looked up (name, size, online) before it is added
 #, machine
 	Not looked up	មិនបានរកមើល
-#. text in cnl.rs
+#. text in cnl.rs; button in softgl.rs
 #. button in the Click'n'Load window: refuse these links, ask again next time
 #, machine
 	Not now	មិនមែនឥឡូវនេះ
@@ -4063,6 +4184,10 @@
 #. text in the Options window
 #, machine
 	Note: These settings don't relate to queue processing	ចំណាំ៖ ការកំណត់ទាំងនេះមិនទាក់ទងនឹងដំណើរការជួរទេ។
+#. text in the Options window
+#. Options → Remote → Send to devices: nothing answered at the address
+#, machine
+	Nothing answers there. Check that its remote control is on, on the same network.	គ្មានអ្វីឆ្លើយតបនៅទីនោះទេ។ សូមពិនិត្យមើលថាការបញ្ជាពីចម្ងាយរបស់វាបើក នៅលើបណ្តាញតែមួយ។
 #. message or event log entry in the main window
 #, machine
 	Nothing to download in {item}: drop links, a .torrent file, or a list of addresses (.txt, .ef2).	គ្មានអ្វីត្រូវទាញយកនៅក្នុង {item} ទេ៖ ទម្លាក់តំណ ឯកសារ .torrent ឬបញ្ជីអាសយដ្ឋាន (.txt, .ef2)។
@@ -4111,7 +4236,7 @@
 #. Link grabber, a link's status: the server hasn't the file; {status} is the HTTP code (404)
 #, machine
 	Offline ({status})	ក្រៅបណ្ដាញ ({status})
-#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's Properties window; button in the Scheduler window; button in the Add torrent window; text in zippreview.rs
+#. button in the Batch download window; button in categories.rs; text in the Checksum window; text in a dialog box; button in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's Properties window; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; text in zippreview.rs
 #, machine
 	OK	យល់ព្រម
 #. text in countries.rs
@@ -4211,9 +4336,10 @@
 #. verb: opens the file
 #, machine
 	Open	បើក
-#. button in crashui.rs; button in a dialog box; text in a dialog box; button in torrentfiles.rs
+#. button in crashui.rs; button in a dialog box; text in a dialog box; text in a download's progress window; button in torrentfiles.rs
 #. crash report window button: show the report's file in its folder
 #. title of the message when the folder of a downloaded file can't be shown
+#. button that opens the folder the download is saved in
 #. button that opens the torrent's containing folder in the file manager
 #, machine
 	Open folder	បើកថត
@@ -4238,6 +4364,11 @@
 #. step 1 of turning on the Safari extension
 #, machine
 	Open Safari.	បើក Safari។
+#. text in phone.rs
+#. a finished download's own button in the phone's list; {name} its file's name
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	Open the folder of {name}	បើកថតរបស់ {name}
 #. text in the Scheduler window
 #, machine
 	Open the following file when done	បើកឯកសារខាងក្រោមនៅពេលរួចរាល់
@@ -4265,7 +4396,7 @@
 #. the trailing ... means it opens a window: keep it
 #, machine
 	Open with...	បើកជាមួយ...
-#. message or event log entry in the main window; text in the tray icon's menu
+#. message or event log entry in the main window; text in phone.rs; text in the tray icon's menu
 #. plural noun: opens the Options window (settings)
 #, machine
 	Options	ជម្រើស
@@ -4304,7 +4435,8 @@
 #. text in gallerydlg.rs; text in the Download video window
 #, machine
 	Page address	អាសយដ្ឋានទំព័រ
-#. text in remote.rs
+#. button in the Options window; text in remote.rs
+#. button: pair with the device whose address and code are typed
 #. remote control page (on a phone): button: pair this phone with MDM
 #, machine
 	Pair	ផ្គូផ្គង
@@ -4329,6 +4461,11 @@
 #. Options → Remote: label above the list of paired phones and computers
 #, machine
 	Paired devices:	ឧបករណ៍ដែលបានផ្គូផ្គង៖
+#. text in the Options window
+#. Options → Remote → Send to devices: pairing is going on
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Pairing...	កំពុងផ្គូផ្គង...
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -4366,6 +4503,10 @@
 #. Site rule: label before the proxy's password, beside its user name
 #, machine
 	Password:	ពាក្យសម្ងាត់៖
+#. text in a dialog box
+#. verb: a button that puts the clipboard's text in the box beside it
+#, machine
+	Paste	បិទភ្ជាប់
 #. text in the Add torrent window
 #. "Look up" is the button that reads the torrent: use its translation
 #, machine
@@ -4391,6 +4532,10 @@
 #. remote control page (on a phone): button: pause a download
 #, machine
 	Pause	ផ្អាក
+#. text in phone.rs
+#. the phone's summary card: a button that pauses every running download
+#, machine
+	Pause all	ផ្អាកទាំងអស់
 #. text in the download list (sizes, speeds, status)
 #. tooltip of the greyed Move button in File Properties
 #, machine
@@ -4399,6 +4544,11 @@
 #. tooltip of File Properties' greyed Connection... button while the download runs
 #, machine
 	Pause the download to change how it connects	ផ្អាកការទាញយកដើម្បីផ្លាស់ប្តូររបៀបដែលវាភ្ជាប់
+#. text in phone.rs
+#. a download's own button in the phone's list; {name} its file's name
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	Pause {name}	ផ្អាក {name}
 #. text in a download's progress window
 #. a download's status (state it is in, not a command): stopped for now
 #, machine
@@ -4575,7 +4725,7 @@
 #. remote control page (on a phone): a download's state: added, waiting to start
 #, machine
 	Queued	បានដាក់ជួរ
-#. item in the Categories tree in the main window; text in the Scheduler window
+#. item in the Categories tree in the main window; text in phone.rs; text in the Scheduler window
 #. plural noun: the download queues
 #, machine
 	Queues	ជួរ
@@ -4625,6 +4775,10 @@
 #. column title: how much came from the peer
 #, machine
 	Received	បានទទួល
+#. message or event log entry in the main window
+#. a download's event log: its file was handed over by a paired phone or computer; {device} = its name
+#, machine
+	Received from {device}	បានទទួលពី {device}
 #. text in a download's progress window
 #. the trailing ... means it is still going on: keep it
 #, machine
@@ -4712,6 +4866,9 @@
 #. noun: label before the new file or folder name in Add torrent
 #, machine
 	Rename	ប្តូរឈ្មោះ
+#. text in a dialog box
+#, machine
+	Rename the file	ប្តូរឈ្មោះឯកសារ
 #. text in the Batch download window
 #. group box title: what the * in the address is replaced with (numbers or letters)
 #, machine
@@ -4747,6 +4904,11 @@
 #. link after "Download complete is snoozed until 14:30": ends the snooze now
 #, machine
 	Resume now	បន្តឥឡូវនេះ
+#. text in phone.rs
+#. a download's own button in the phone's list; {name} its file's name
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	Resume {name}	បន្ត {name}
 #. message or event log entry in the main window
 #. event log entry, past tense: the download resumed (just now)
 #, machine
@@ -4841,13 +5003,19 @@
 #. text in a dialog box
 #, machine
 	Save As	រក្សាទុកជា
+#. text in a download's progress window
+#. label on the phone's download page: where the file is saved
+#, machine
+	Save as	រក្សាទុកជា
 #. text in the Options window
 #. Options → Save to, a check box: new downloads of every category go to General's folder; {category} is General's name
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
 	Save every download in "{category}" category's folder	រក្សាទុកការទាញយកទាំងអស់នៅក្នុងថតប្រភេទ «{category}»
-#. text in gallerydlg.rs; text in the Options window; text in the Add torrent window; text in the Download video window
+#. text in a dialog box; text in gallerydlg.rs; text in the Options window; text in phone.rs; text in the Add torrent window; text in the Download video window
+#. the phone's Add a link sheet: where the file is saved
 #. tab title: where downloads are saved
+#. the phone's Settings page: the folder downloads are saved to
 #, machine
 	Save to	រក្សាទុកទៅ
 #. group box title in the Options window
@@ -4886,6 +5054,9 @@
 #. noun: opens the Scheduler (the tool that starts queues on time)
 #, machine
 	Scheduler	កម្មវិធីកំណត់ពេល
+#. text in phone.rs
+#, machine
+	Search downloads	ស្វែងរកការទាញយក
 #. text in langpick.rs
 #, machine
 	Search:	ស្វែងរក៖
@@ -4900,7 +5071,7 @@
 #. the preview pane when no download is selected, under its title
 #, machine
 	Select a download to see its picture and details here.	ជ្រើសរើសការទាញយកដើម្បីមើលរូបភាព និងព័ត៌មានលម្អិតនៅទីនេះ។
-#. button in playlistdlg.rs; button in the Add torrent window; text in torrentfiles.rs; text in zippreview.rs
+#. text in phone.rs; button in playlistdlg.rs; button in the Add torrent window; text in torrentfiles.rs; text in zippreview.rs
 #. button in Download video for a playlist: tick every video
 #, machine
 	Select all	ជ្រើសរើសទាំងអស់
@@ -4937,6 +5108,10 @@
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 #, machine
 	Selected: {files}, {size}	បានជ្រើសរើស៖ {files}, {size}
+#. text in the Options window
+#. Options → Remote → Send to devices: what the window does; "Remote" and "Pair a device" are MDM's page and button on the other device
+#, machine
+	Send downloads to a phone or another computer with MDM on this network. On it, turn on Remote and click Pair a device, then type its code here.	ផ្ញើការទាញយកទៅទូរស័ព្ទ ឬកុំព្យូទ័រផ្សេងទៀតដែលមាន MDM នៅលើបណ្តាញនេះ។ នៅលើឧបករណ៍នោះ សូមបើក Remote ហើយចុច Pair a device បន្ទាប់មកវាយកូដរបស់វានៅទីនេះ។
 #. text in crashui.rs
 #. crash report window button: open GitHub's crash report form filled in
 #, machine
@@ -4944,6 +5119,24 @@
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Send this to a friend:	ផ្ញើនេះទៅមិត្តភក្តិ៖
+#. text in a dialog box; text in the Download video window
+#. Download File Info's button: a menu of the paired phones and computers to send this download to
+#. Download video's button: a menu of the paired phones and computers to send the video to (it is downloaded here first, then its file is sent)
+#, machine
+	Send to	ផ្ញើទៅ
+#. message or event log entry in the main window
+#. title of the message saying what Send to device did
+#, machine
+	Send to device	ផ្ញើទៅឧបករណ៍
+#. window title in the Options window
+#. window title: Options → Remote → Send to devices...
+#, machine
+	Send to devices	ផ្ញើទៅឧបករណ៍
+#. button in the Options window
+#. Options → Remote button: opens the window that pairs MDM with a phone or another computer it sends downloads to
+#. the trailing ... means it opens a window: keep it
+#, machine
+	Send to devices...	ផ្ញើទៅឧបករណ៍...
 #. text in the Options window
 #. Options → Accounts: checkbox: magnet links and .torrent files go to the first account's service, which downloads them; MDM then downloads the files from it (no connections to peers)
 #, machine
@@ -5007,6 +5200,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	Setting it up failed: {error}	ការដំឡើងបានបរាជ័យ៖ {error}
+#. text in phone.rs
+#. the phone's bottom bar: the page of the app's settings
+#, machine
+	Settings	ការកំណត់
 #. button in the Options window
 #. button: opens the DNS's details (how it's asked, its servers, a test)
 #. the trailing ... means it opens a window: keep it
@@ -5092,6 +5289,11 @@
 #. button in the browser extension's window: open the tutorial that adds the extension
 #, machine
 	Show me how	បង្ហាញខ្ញុំពីរបៀប
+#. text in extension.rs
+#. the "Show me how" button's name for a screen reader; {name} = the browser
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	Show me how to add the extension to {name}	បង្ហាញខ្ញុំពីរបៀបបន្ថែមផ្នែកបន្ថែមទៅ {name}
 #. option (radio button) in the Options window
 #, machine
 	Show minimized	បង្ហាញក្នុងសភាពបង្រួម
@@ -5347,6 +5549,10 @@
 #. tab title: the tool that limits the download speed
 #, machine
 	Speed Limiter	កម្មវិធីកំណត់ល្បឿន
+#. text in phone.rs
+#. the phone's Settings page: the speed limiter's settings
+#, machine
+	Speed limiter	កំណត់ល្បឿន
 #. window title in a dialog box
 #, machine
 	Speed Limiter settings	ការកំណត់កម្មវិធីកំណត់ល្បឿន
@@ -5390,6 +5596,10 @@
 #. button in a dialog box
 #, machine
 	Start Download	ចាប់ផ្ដើមទាញយក
+#. text in a dialog box
+#. the phone's Add a link sheet: its go button
+#, machine
+	Start download	ចាប់ផ្តើមការទាញយក
 #. text in the Scheduler window; checkbox in the Scheduler window
 #, machine
 	Start download at	ចាប់ផ្ដើមទាញយកនៅម៉ោង
@@ -5678,6 +5888,10 @@
 #. text in a download's Properties window
 #, machine
 	The address must be an http(s) or ftp(s) address	អាសយដ្ឋានត្រូវតែជាអាសយដ្ឋាន http(s) ឬ ftp(s)
+#. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
+#. {author}: the name of the person who made the Android app (shown as a link)
+#, machine
+	The Android app: {author}	កម្មវិធី Android៖ {author}
 #. text in extracting archives (a download's log, the Archive password window)
 #, machine
 	The archive could not be moved to the Recycle Bin: it was kept	បណ្ណសារមិនអាចផ្លាស់ទីទៅធុងសំរាមបានទេ៖ វាត្រូវបានរក្សាទុក
@@ -5712,6 +5926,10 @@
 #. in Download video, on macOS and Linux (no button: the system installs it)
 #, machine
 	The best qualities, MP3, Opus and FLAC need ffmpeg: install it with your system's package manager (or Homebrew).	គុណភាពល្អបំផុត MP3, Opus និង FLAC ត្រូវការ ffmpeg៖ ដំឡើងវាជាមួយកម្មវិធីគ្រប់គ្រងកញ្ចប់របស់ប្រព័ន្ធរបស់អ្នក (ឬ Homebrew)។
+#. text in phone.rs
+#. the phone's Browser page, until the app's own browser comes
+#, machine
+	The browser is coming soon	កម្មវិធីរុករកនឹងមកដល់ឆាប់ៗនេះ
 #. text in the settings
 #. an error: the browser's VPN or proxy extension logs in to its proxy itself, and MDM can't; Options → Proxy / Socks → Network adapter is where an adapter can be chosen
 #, machine
@@ -5743,6 +5961,10 @@
 #. Options → Accounts: the sign-in code ran out before it was used
 #, machine
 	the code expired: sign in again	កូដ​បាន​ផុត​កំណត់៖ សូម​ចូល​ម្ដង​ទៀត
+#. message or event log entry in the main window
+#. Send to device: why it was not sent: the pairing code was refused
+#, machine
+	the code was refused.	កូដត្រូវបានបដិសេធ។
 #. message or event log entry in the main window
 #. in the empty download list, under its title
 #, machine
@@ -5854,6 +6076,10 @@
 #. text in extension.rs
 #, machine
 	The extension is already in this app. Apple hasn't notarized this build, so Safari needs these steps to allow it.	ផ្នែកបន្ថែមស្ថិតនៅក្នុងកម្មវិធីនេះរួចហើយ។ Apple មិនបានផ្ទៀងផ្ទាត់កំណែបង្កើតនេះទេ ដូច្នេះ Safari ត្រូវការជំហានទាំងនេះដើម្បីអនុញ្ញាតវា។
+#. message or event log entry in the main window
+#. Send to device: why it was not sent: the file arrived damaged (its checksum differs)
+#, machine
+	the file arrived damaged. Send it again.	ឯកសារមកដល់ក្នុងសភាពខូច។ សូមផ្ញើវាម្តងទៀត។
 #. text in errors.rs
 #, machine
 	the file changed on the server	ឯកសារនៅលើម៉ាស៊ីនមេបានផ្លាស់ប្តូរ
@@ -6191,6 +6417,10 @@
 #. why OK is greyed when naming a new queue
 #, machine
 	There is already a queue with this name	មានជួរមួយដែលមានឈ្មោះនេះរួចហើយ
+#. message or event log entry in the main window
+#. Send to device: why it was not sent: not enough free space on the device
+#, machine
+	there is not enough free space on it.	មិនមានទំហំទំនេរគ្រប់គ្រាន់នៅលើឧបករណ៍នេះទេ។
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: "); HatchZip is a program's name
 #, machine
@@ -6337,6 +6567,7 @@
 #. why "Embed chapters" is greyed: ffmpeg (a helper program) is not installed
 #. why "Split into chapters" is greyed: ffmpeg (a helper program) is not installed
 #. why Part is greyed in Download video: ffmpeg (a helper program) is not installed
+#. why the thumbnail-as-cover checkbox is greyed: ffmpeg (a helper program) is not installed
 #. why "Put them into the video" is greyed: ffmpeg (a helper program) is not installed
 #, machine
 	This needs ffmpeg	ត្រូវការ ffmpeg
@@ -6394,6 +6625,14 @@
 #. shown when Move or Rename is refused: a torrent saved straight in Save to shares that folder with other files
 #, machine
 	This torrent shares its destination folder	Torrent នេះប្រើថតគោលដៅរួមជាមួយឯកសារផ្សេងទៀត
+#. text in edition.rs
+#. why the Google Play version of MDM doesn't download an address; {site} = the site ("youtube.com")
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+#, machine
+	This version of Mister Download Manager, from Google Play, doesn't download from {site}.	កម្មវិធី Mister Download Manager ជំនាន់នេះ ពី Google Play មិនទាញយកពី {site} ទេ។
+#. text in errors.rs
+#, machine
+	this version's helpers come with the app and are updated with it	ជំនួយការនៃជំនាន់នេះភ្ជាប់មកជាមួយកម្មវិធី ហើយត្រូវបានអាប់ដេតជាមួយវា
 #. text in the Download video window
 #. the Download video window: the page's video is copy-protected
 #, machine
@@ -6504,15 +6743,17 @@
 #. title of the separate window listing a torrent's files
 #, machine
 	Torrent files	ឯកសារ Torrent
-#. message or event log entry in the main window; window title in the Add torrent window
+#. message or event log entry in the main window; text in phone.rs; window title in the Add torrent window
+#. the phone's Settings page: opens the torrents' settings
 #, machine
 	Torrent settings	ការកំណត់ Torrent
 #. text in torrent downloads
 #. an error: Torrent settings ask for the proxy, and Options → Proxy / Socks has no SOCKS5 one
 #, machine
 	Torrent settings say to use the proxy, but Proxy / Socks has no SOCKS5 proxy	ការកំណត់ Torrent និយាយថាត្រូវប្រើប្រូកស៊ី ប៉ុន្តែប្រូកស៊ី / Socks គ្មានប្រូកស៊ី SOCKS5 ទេ។
-#. text in the download list (sizes, speeds, status)
+#. text in the download list (sizes, speeds, status); text in phone.rs
 #. category name: torrent downloads (BitTorrent)
+#. the phone's Settings page: the group of the torrents' settings
 #, machine
 	Torrents	តូរ៉ង់
 #. text in torrent downloads
@@ -6537,7 +6778,8 @@
 #. {name} = a file name (keep the braces as they are)
 #, machine
 	Trackers to add to {name}, one address a line:	ត្រាកឃ័រដែលត្រូវបន្ថែមទៅ {name} បញ្ចូលអាសយដ្ឋានមួយក្នុងមួយបន្ទាត់៖
-#. text in a download's progress window
+#. text in phone.rs; text in a download's progress window
+#. the phone's summary card: over the speed of every running download together
 #, machine
 	Transfer rate	អត្រាផ្ទេរ
 #. text in countries.rs
@@ -6649,6 +6891,9 @@
 #. Site rule: OK with no site, or one with a space in it
 #, machine
 	Type a site, such as example.com or *.example.com	វាយគេហទំព័រ ដូចជា example.com ឬ *.example.com
+#. text in the Options window
+#, machine
+	Type an address of the local network, such as 192.168.1.20.	វាយអាសយដ្ឋាននៃបណ្តាញមូលដ្ឋាន ដូចជា 192.168.1.20។
 #. text in the settings
 #. Options → DNS: no server address was typed
 #, machine
@@ -6744,6 +6989,10 @@
 #. Snooze menu of the Download complete window: show no Download complete window until MDM is started again
 #, machine
 	Until MDM restarts	រហូតដល់ MDM ចាប់ផ្តើមឡើងវិញ
+#. text in phone.rs
+#. the phone's Browser page, under "The browser is coming soon"
+#, machine
+	Until then, share a link from any browser to Mister Download Manager, or copy it and tap Add link.	រហូតដល់ពេលនោះ សូមចែករំលែកតំណពីកម្មវិធីរុករកណាមួយទៅ Mister Download Manager ឬចម្លងវាហើយចុច Add link។
 #. button in the Options window
 #. button (short): move the account up the list (accounts are asked in the list's order)
 #, machine
@@ -6895,6 +7144,18 @@
 #. a country's name (where a download's server is)
 #, machine
 	Uzbekistan	អ៊ូសបេគីស្ថាន
+#. text in a dialog box
+#. Certificate warning: certificate start date when end date is unavailable; {from} is YYYY-MM-DD
+#, machine
+	Validity: from {from}	សុពលភាព៖ ចាប់ពី {from}
+#. text in a dialog box
+#. Certificate warning: certificate expiry date when start date is unavailable; {to} is YYYY-MM-DD
+#, machine
+	Validity: until {to}	សុពលភាព៖ រហូតដល់ {to}
+#. text in a dialog box
+#. Certificate warning: certificate validity date range; {from} and {to} are YYYY-MM-DD
+#, machine
+	Validity: {from} – {to}	សុពលភាព៖ {from} – {to}
 #. text in a download's progress window
 #, machine
 	Value	តម្លៃ
@@ -6930,6 +7191,11 @@
 #. a download's status while the finished file is checked against its checksum; {percent} how much is checked, e.g. "45%"
 #, machine
 	Verifying... ({percent})	កំពុងផ្ទៀងផ្ទាត់... ({percent})
+#. text in phone.rs
+#. the phone's Settings page, under About: the app's version, "Version 0.6.0"
+#. {version} = a version number (keep the braces as they are)
+#, machine
+	Version {version}	កំណែ {version}
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #. {version} = a version number (keep the braces as they are)
 #, machine
@@ -6944,7 +7210,7 @@
 #. {version} = a version number (keep the braces as they are)
 #, machine
 	Version {version} is ready: used once its downloads end	កំណែ {version} រួចរាល់ហើយ៖ ប្រើនៅពេលការទាញយករបស់វាចប់
-#. text in the download list (sizes, speeds, status)
+#. text in the download list (sizes, speeds, status); text in the Download video window
 #. category name: video files
 #, machine
 	Video	វីដេអូ
@@ -6967,6 +7233,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Vietnam	វៀតណាម
+#. text in phone.rs
+#. the phone's Settings page: the group of how the app looks
+#, machine
+	View	ទិដ្ឋភាព
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -6988,7 +7258,8 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	volume {n} of it is missing	វ៉ុល {n} របស់វាបាត់
-#. text in remote.rs
+#. text in the Options window; text in remote.rs
+#. Options → Remote → Send to devices: codes were tried too fast
 #. remote control page (on a phone): codes were tried too fast
 #, machine
 	Wait a moment, then try again.	រង់ចាំមួយភ្លែត រួចព្យាយាមម្ដងទៀត។
@@ -7123,7 +7394,8 @@
 #. remote control page (on a phone): pairing failed and the code is void now
 #, machine
 	Wrong code. Show a new code in MDM and try again.	លេខកូដខុស។ បង្ហាញលេខកូដថ្មីក្នុង MDM ហើយព្យាយាមម្ដងទៀត។
-#. text in remote.rs
+#. text in the Options window; text in remote.rs
+#. Options → Remote → Send to devices: the code typed is wrong; {n} = how many more codes may be tried
 #. remote control page (on a phone): pairing failed; {n} = how many more codes may be tried
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -7326,7 +7598,12 @@
 #. Options → Remote → Pair a device: done; {device} = the name it was given
 #, machine
 	{device} is paired. It can control MDM now.	{device} ត្រូវបានផ្គូផ្គង។ ឥឡូវនេះវាអាចគ្រប់គ្រង MDM បានហើយ។
-#. text in remote.rs; text in traypanel.rs
+#. text in the Options window
+#. Options → Remote → Send to devices: paired; {device} = its name
+#, machine
+	{device} is paired. Right-click a download, then Send to.	{device} ត្រូវបានផ្គូផ្គង។ ចុចកណ្ដុរស្ដាំលើការទាញយក បន្ទាប់មកជ្រើស «ផ្ញើទៅ»។
+#. text in phone.rs; text in remote.rs; text in traypanel.rs
+#. how much of a download (or of several) is in: "5.6 GB of 10.7 GB"
 #. remote control page (on a phone): progress; {done} and {size} are sizes ("1.2 MB of 7.5 MB")
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 #, machine
@@ -7479,6 +7756,16 @@
 #. {name} = a file name; {error} = an error message (keep the braces as they are)
 #, machine
 	{name} could not be downloaded: {error}	{name} មិនអាចទាញយកបានទេ៖ {error}
+#. message or event log entry in the main window
+#. Send to device: a download could not be sent; {name} = its file name or address, {device} = the paired device's name, {why} = the reason
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	{name} could not be sent to {device}: {why}	{name} មិនអាចផ្ញើទៅ {device} បានទេ៖ {why}
+#. message or event log entry in the main window
+#. Send to device: the download failed here, so its file can't be sent; {name} = its file name
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	{name} failed here, so it was not sent.	{name} បានបរាជ័យនៅទីនេះ ដូច្នេះវាមិនត្រូវបានផ្ញើទេ។
 #. text in extracting archives (a download's log, the Archive password window)
 #. in the "7-Zip needed" window: {name} is the archive's file name; 7-Zip is a program's name
 #. {name} = a file name (keep the braces as they are)
@@ -7509,6 +7796,11 @@
 #. {name} = a file name (keep the braces as they are)
 #, machine
 	{name} isn't offered as {how}.	មិនមាន {name} ជា {how} ទេ។
+#. message or event log entry in the main window
+#. Send to device: a download was sent; {name} = its file name or address, {device} = the paired phone's or computer's name
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	{name} was sent to {device}.	{name} ត្រូវបានផ្ញើទៅ {device}។
 #. message or event log entry in the main window
 #. a video's or gallery's log: a newer yt-dlp (or gallery-dl) is in, and the download starts again with it; {name} = yt-dlp or gallery-dl, {version} = the new version
 #. {name} = a file name; {version} = a version number (keep the braces as they are)
@@ -7712,6 +8004,10 @@
 #. {s} = seconds (keep the braces as they are)
 #, machine
 	{s} sec	{s} វិនាទី
+#. text in phone.rs
+#. the phone's Settings page, under Look: the theme's name, then that it is light or dark as the phone is
+#, machine
+	{theme} · follows the phone's light or dark	{theme} · តាមពន្លឺ ឬងងឹតរបស់ទូរសព្ទ
 #. text in a dialog box
 #. the title of another window of a kind while the first is open (several Download File Info windows, one per link): {title} the window's own title, {n} its number, "Download File Info (2)"
 #. {n} = a number (keep the braces as they are)
@@ -7751,6 +8047,10 @@ column	Added	បានបន្ថែម
 #. noun: the download's description
 #, machine
 column	Description	ការពិពណ៌នា
+#. column title in the download list in the download list
+#. column title: how long the download was active from start to finish
+#, machine
+column	Download duration	រយៈពេលទាញយក
 #. column title in the download list in the download list
 #, machine
 column	File Name	ឈ្មោះឯកសារ
@@ -9307,6 +9607,11 @@ menu	OpenGL's first frame didn't show within 10 seconds	ស៊ុមដំបូ
 #, machine
 menu	OpenGL's last start ended before its first frame	ការចាប់ផ្តើមចុងក្រោយរបស់ OpenGL បានបញ្ចប់មុនស៊ុមដំបូងរបស់វា
 #. menu command in the main window
+#. right-click → Send to: opens the window that pairs MDM with a phone or another computer to send downloads to
+#. the trailing ... means it opens a window: keep it
+#, machine
+menu	Pair a device...	ផ្គូផ្គងឧបករណ៍...
+#. menu command in the main window; menu command in a download's progress window
 #. what double-clicking a download does — noun: show its properties
 #. noun: opens the download's Properties window
 #. noun: opens the category's properties
@@ -9373,6 +9678,15 @@ menu	Schedule	កាលវិភាគ
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
 menu	Select &all	ជ្រើសរើសទាំ&ងអស់
+#. menu command in the main window
+#. right-click menu: the submenu of the paired MDMs (a phone, another computer) a download can be sent to
+#, machine
+menu	Send to	ផ្ញើទៅ
+#. menu command in the main window
+#. verb: sends the downloaded file to another app (Android's share sheet)
+#. the trailing ... means it opens a window: keep it
+#, machine
+menu	Share...	ចែករំលែក...
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
@@ -9512,7 +9826,7 @@ toolbar	Add Torrent	បន្ថែម Torrent
 #. toolbar button in the main window
 #, machine
 toolbar	Add URL	បន្ថែម URL
-#. toolbar button in the main window
+#. toolbar button in the main window; toolbar button in phone.rs
 #. verb: delete the selected downloads
 #, machine
 toolbar	Delete	លុប
@@ -9527,25 +9841,25 @@ toolbar	Options	ជម្រើស
 #. toolbar toggle button: shows or hides the preview pane (the selected download's picture and details)
 #, machine
 toolbar	Preview	មើលជាមុន
-#. toolbar button in the main window
+#. toolbar button in the main window; toolbar button in phone.rs
 #. verb: continue the selected downloads
 #, machine
 toolbar	Resume	បន្ត
-#. toolbar button in the main window
+#. toolbar button in the main window; toolbar button in phone.rs
 #. noun: the tool that starts and stops queues on time
 #, machine
 toolbar	Scheduler	កម្មវិធីកំណត់ពេល
-#. toolbar button in the main window
+#. toolbar button in the main window; toolbar button in phone.rs
 #, machine
 toolbar	Start Queue	ចាប់ផ្ដើមជួរ
-#. toolbar button in the main window
+#. toolbar button in the main window; toolbar button in phone.rs
 #. verb: stop the selected downloads
 #, machine
 toolbar	Stop	បញ្ឈប់
 #. toolbar button in the main window
 #, machine
 toolbar	Stop All	បញ្ឈប់ទាំងអស់
-#. toolbar button in the main window
+#. toolbar button in the main window; toolbar button in phone.rs
 #, machine
 toolbar	Stop Queue	បញ្ឈប់ជួរ
 #. unit after a number in the download list (sizes, speeds, status)

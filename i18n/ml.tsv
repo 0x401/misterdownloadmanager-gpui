@@ -92,7 +92,12 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} byte|{n} bytes	{n} ബൈറ്റ്|{n} ബൈറ്റുകൾ
-#. count in the main window
+#. count in the Download video window
+#. the phone's Download video page: how many qualities and sounds the video offers
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} choice|{n} choices	{n} തിരഞ്ഞെടുപ്പ്|{n} തിരഞ്ഞെടുപ്പുകൾ
+#. count in the main window; count in phone.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} download|{n} downloads	{n} ഡൗൺലോഡ്|{n} ഡൗൺലോഡുകൾ
@@ -105,7 +110,7 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} download selected|{n} downloads selected	{n} ഡൗൺലോഡ് തിരഞ്ഞെടുത്തു|{n} ഡൗൺലോഡുകൾ തിരഞ്ഞെടുത്തു
-#. count in the main window
+#. count in the main window; count in phone.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} downloading|{n} downloading	{n} ഡൗൺലോഡ് ചെയ്യുന്നു|{n} ഡൗൺലോഡ് ചെയ്യുന്നു
@@ -144,6 +149,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} more file could not be deleted either.|{n} more files could not be deleted either.	{n} ഫയൽ കൂടി ഇല്ലാതാക്കാൻ കഴിഞ്ഞില്ല.|{n} ഫയലുകൾ കൂടി ഇല്ലാതാക്കാൻ കഴിഞ്ഞില്ല.
+#. count in phone.rs
+#. the phone's summary card: how many unfinished downloads aren't running
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} paused|{n} paused	{n} താൽക്കാലികമായി നിർത്തിയവ|{n} താൽക്കാലികമായി നിർത്തിയവ
 #. count in the Add torrent window
 #. a number of peers (computers sharing a torrent), after where they came from
 #. {n} = a number (keep the braces as they are)
@@ -154,7 +164,7 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} saved|{n} saved	{n} സംരക്ഷിച്ചു|{n} സംരക്ഷിച്ചു
-#. count in the main window
+#. count in the main window; count in phone.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} selected|{n} selected	{n} തിരഞ്ഞെടുത്തു|{n} തിരഞ്ഞെടുത്തു
@@ -256,6 +266,11 @@
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
 	&Start now	&ഇപ്പോൾ ആരംഭിക്കുക
+#. text in a dialog box
+#. Certificate warning: appended to truncated SAN list; {n} = remaining names count
+#. {n} = a number (keep the braces as they are)
+#, machine
+	(+{n} more)	(+{n} കൂടുതൽ)
 #. text in the Options window
 #. under Download panels site exclusions list
 #, machine
@@ -409,7 +424,7 @@
 #. why the thumbnail-as-cover checkbox is greyed in Download video: the choice is the site's sound in a WebM file, which can't hold a picture
 #, machine
 	A WebM file can't hold a cover: choose M4A, MP3, Opus or FLAC	ഒരു WebM ഫയലിന് കവർ ഉൾക്കൊള്ളാൻ കഴിയില്ല: M4A, MP3, Opus അല്ലെങ്കിൽ FLAC തിരഞ്ഞെടുക്കുക
-#. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend)
+#. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phone.rs
 #, machine
 	About Mister Download Manager	Mister Download Manager-നെക്കുറിച്ച്
 #. text in whereis.rs
@@ -422,6 +437,11 @@
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 #, machine
 	about {size}	ഏകദേശം {size}
+#. text in phone.rs
+#. the phone's summary card: the time the running downloads still need, "about 24 min left"
+#. {time} = a time of day (keep the braces as they are)
+#, machine
+	about {time} left	ഏകദേശം {time} ബാക്കി
 #. text in the Options window
 #. Options → Archives → Link grabber check box: Click'n'Load, a link site's button that sends its links to a program on this computer (port 9666, as JDownloader)
 #, machine
@@ -445,6 +465,9 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Add a download (Add URL)	ഒരു ഡൗൺലോഡ് ചേർക്കുക (URL ചേർക്കുക)
+#. window title in a dialog box
+#, machine
+	Add a link	ഒരു ലിങ്ക് ചേർക്കുക
 #. message or event log entry in the main window
 #. title of the file dialog of View → Theme → Add a theme file
 #. title of the message when View → Theme → Add a theme file fails
@@ -472,6 +495,10 @@
 #. RSS feeds window: button that subscribes to the feed whose address is typed
 #, machine
 	Add feed	ഫീഡ് ചേർക്കുക
+#. text in phone.rs
+#. the phone's main button: add a download by its address (opens Add a link)
+#, machine
+	Add link	ലിങ്ക് ചേർക്കുക
 #. text in playlistdlg.rs
 #. title of the question asked before a playlist adds many downloads
 #, machine
@@ -503,6 +530,11 @@
 #, machine
 	Add the extension to Safari	Safari-യിലേക്ക് എക്സ്റ്റൻഷൻ ചേർക്കുക
 #. text in extension.rs
+#. the "Add the extension" button's name for a screen reader; {name} = the browser
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	Add the extension to {name}	{name}-ലേക്ക് എക്സ്റ്റൻഷൻ ചേർക്കുക
+#. text in extension.rs
 #, machine
 	Add the free extension: files you download in your browser come here, and videos get a Download button.	സൗജന്യ എക്സ്റ്റൻഷൻ ചേർക്കുക: നിങ്ങളുടെ ബ്രൗസറിൽ ഡൗൺലോഡ് ചെയ്യുന്ന ഫയലുകൾ ഇവിടെയെത്തും, വീഡിയോകൾക്ക് ഒരു ഡൗൺലോഡ് ബട്ടൺ ലഭിക്കും.
 #. text in the Add torrent window
@@ -523,7 +555,8 @@
 #. message or event log entry in the main window; window title in the Add torrent window
 #, machine
 	Add torrent	ടോറന്റ് ചേർക്കുക
-#. window title in the Add torrent window
+#. text in the Add torrent window
+#. Add trackers window title
 #, machine
 	Add trackers	ട്രാക്കറുകൾ ചേർക്കുക
 #. text in playlistdlg.rs
@@ -556,8 +589,9 @@
 #. label in the preview pane: when the download was added to the list
 #, machine
 	Added:	ചേർത്തത്:
-#. text in the Batch download window; text in a dialog box; label in the Options window; text in a download's progress window
+#. text in the Batch download window; text in a dialog box; label in the Options window; text in the Options window; text in a download's progress window
 #. noun: the web address (URL)
+#. column title: a paired device's network address
 #. column title: the web address (URL)
 #, machine
 	Address	വിലാസം
@@ -609,7 +643,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Algeria	അൾജീരിയ
-#. text in remote.rs
+#. text in phone.rs; text in remote.rs
 #. remote control page (on a phone): tab: every download
 #, machine
 	All	എല്ലാം
@@ -619,6 +653,10 @@
 #. message or event log entry in the main window; text in standard windows
 #, machine
 	All files	എല്ലാ ഫയലുകളും
+#. text in phone.rs
+#. the phone's Settings page: opens the whole Options window
+#, machine
+	All options	എല്ലാ ഓപ്ഷനുകളും
 #. text in helpers.rs
 #, machine
 	All set: on a page with a video, use Tasks → Download video from a page.	എല്ലാം സജ്ജമാണ്: ഒരു വീഡിയോ ഉള്ള പേജിൽ, ടാസ്‌ക്കുകൾ → പേജിൽ നിന്ന് വീഡിയോ ഡൗൺലോഡ് ചെയ്യുക എന്നത് ഉപയോഗിക്കുക.
@@ -833,6 +871,10 @@
 #, machine
 	Asking...	ചോദിക്കുന്നു...
 #. text in the Download video window
+#. the phone's Download video page: the tab of the choices that are the sound alone
+#, machine
+	Audio only	ഓഡിയോ മാത്രം
+#. text in the Download video window
 #. a choice in the Download video window: only the sound; {type} is MP3, M4A…
 #, machine
 	Audio only {type}	ഓഡിയോ മാത്രം {type}
@@ -875,7 +917,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Azerbaijan	അസർബൈജാൻ
-#. button in setup.rs
+#. text in phone.rs; button in setup.rs
 #. button of the first start's setup window: the step before
 #, machine
 	Back	പിന്നോട്ട്
@@ -976,8 +1018,9 @@
 #. the trailing ... means it opens a window: keep it
 #, machine
 	Browse...	ബ്രൗസ് ചെയ്യുക...
-#. text in the Options window
+#. text in the Options window; text in phone.rs
 #. Site rules: column title: "Yes" when the rule asks the way a browser connects from the first request
+#. the phone's bottom bar: the page of the app's own web browser
 #, machine
 	Browser	ബ്രൗസർ
 #. text in setup.rs
@@ -1040,7 +1083,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Canada	കാനഡ
-#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; button in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's progress window; text in remote.rs; button in the Scheduler window; button in the Add torrent window; button in traypanel.rs; button in the Download video window; text in zippreview.rs
+#. button in the Batch download window; button in categories.rs; text in the Checksum window; text in a dialog box; button in a dialog box; button in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's progress window; text in a download's progress window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zippreview.rs
 #. button: stop downloading the update
 #, machine
 	Cancel	റദ്ദാക്കുക
@@ -1076,6 +1119,7 @@
 #, machine
 	Categories, file types, folders	വിഭാഗങ്ങൾ, ഫയൽ തരങ്ങൾ, ഫോൾഡറുകൾ
 #. text in a dialog box; text in the Options window; text in remote.rs
+#. noun: label before the list of categories
 #. remote control page (on a phone): label of the category choice for a new download
 #, machine
 	Category	വിഭാഗം
@@ -1280,7 +1324,7 @@
 #. text in the Options window
 #, machine
 	Clock:	ക്ലോക്ക്:
-#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); button in crashui.rs; button in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; button in the Options window; button in rssdlg.rs; button in setup.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
+#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); button in crashui.rs; button in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; button in the Options window; text in phone.rs; button in rssdlg.rs; button in setup.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
 #. both verbs: Verify = check the file now; Close = close the window
 #. tooltip of the × that closes the Categories pane
 #. verb: closes this window
@@ -1292,6 +1336,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Close a menu or dialog	ഒരു മെനു അല്ലെങ്കിൽ ഡയലോഗ് അടയ്ക്കുക
+#. text in a dialog box
+#. Certificate warning: the certificate's subject Common Name (CN)
+#, machine
+	CN: {cn}	CN: {cn}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1383,13 +1431,17 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Connection...	കണക്ഷൻ...
-#. text in the Options window
+#. text in the Options window; text in a download's progress window
 #. Site rules: column title: the number of connections (empty: the default)
 #, machine
 	Connections	കണക്ഷനുകൾ
 #. page title in the Options window
 #, machine
 	Connections and Limits	കണക്ഷനുകളും പരിധികളും
+#. text in phone.rs
+#. the phone's Settings page: how many connections a download opens
+#, machine
+	Connections per download	ഓരോ ഡൗൺലോഡിനുമുള്ള കണക്ഷനുകൾ
 #. text in the Options window
 #, machine
 	Connections:	കണക്ഷനുകൾ:
@@ -1425,6 +1477,9 @@
 #. crash report window button: copy the report's text
 #, machine
 	Copy report	റിപ്പോർട്ട് പകർത്തുക
+#. text in a download's progress window
+#, machine
+	Copy the address	വിലാസം പകർത്തുക
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1611,6 +1666,10 @@
 #. column title: a paired phone's or computer's name
 #, machine
 	Device	ഉപകരണം
+#. text in the Options window
+#. Options → Remote → Send to devices: label above the list of devices this MDM sends to
+#, machine
+	Devices this MDM sends to:	ഈ MDM അയയ്ക്കുന്ന ഉപകരണങ്ങൾ:
 #. text in the Add torrent window
 #. the DHT (finding peers without trackers) is turned off in Torrent settings
 #, machine
@@ -1690,7 +1749,7 @@
 #. button (short): move the account down the list
 #, machine
 	Down	താഴേക്ക്
-#. button in the Help menu's windows (About, updates, shortcuts, Tell a friend)
+#. button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in softgl.rs
 #, machine
 	Download	ഡൗൺലോഡ് ചെയ്യുക
 #. message or event log entry in the main window
@@ -1730,7 +1789,8 @@
 #. button in a dialog box
 #, machine
 	Download Later	പിന്നീട് ഡൗൺലോഡ് ചെയ്യുക
-#. window title in a dialog box
+#. text in a dialog box; window title in a dialog box
+#. the phone's Add a link sheet: adds the download to the main queue without starting it
 #, machine
 	Download later	പിന്നീട് ഡൗൺലോഡ് ചെയ്യുക
 #. window title in a dialog box; text in the Options window; checkbox in the Options window; text in the Scheduler window
@@ -1742,7 +1802,7 @@
 #. {mb} = a number of megabytes; {hours} = a number of hours (keep the braces as they are)
 #, machine
 	Download no more than {mb} MBytes\nevery {hours} hours	{mb} MB-യിൽ കൂടുതൽ ഡൗൺലോഡ് ചെയ്യരുത്\nഓരോ {hours} മണിക്കൂറിലും
-#. button in gallerydlg.rs; button in the Add torrent window; button in the Download video window
+#. button in gallerydlg.rs; button in the Add torrent window; text in the Download video window
 #, machine
 	Download Now	ഇപ്പോൾ ഡൗൺലോഡ് ചെയ്യുക
 #. window title in the Options window
@@ -1779,6 +1839,11 @@
 #. the headline of the first start's helpers window
 #, machine
 	Download videos from YouTube and 1,000+ sites	YouTube-ൽ നിന്നും 1,000+ സൈറ്റുകളിൽ നിന്നും വീഡിയോകൾ ഡൗൺലോഡ് ചെയ്യുക
+#. text in the Download video window
+#. the phone's Download video page: its go button; {choice} the quality ("1080p") or the sound's kind, {size} its size
+#. {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+	Download {choice} · {size}	{choice} ഡൗൺലോഡ് ചെയ്യുക · {size}
 #. text in the Scheduler window
 #. {files} is a number box (with up/down arrows), drawn where it stands in the translation
 #, machine
@@ -1855,7 +1920,7 @@
 #. Helpers: a newer version of a helper is being downloaded; {percent} = how far, a number
 #, machine
 	Downloading the update... {percent}%	അപ്‌ഡേറ്റ് ഡൗൺലോഡ് ചെയ്യുന്നു... {percent}%
-#. text in the download list; text in the Options window
+#. text in the download list; text in the Options window; text in phone.rs
 #. tab title: download settings
 #, machine
 	Downloads	ഡൗൺലോഡുകൾ
@@ -2024,6 +2089,7 @@
 #, machine
 	Eritrea	എറിത്രിയ
 #. text in a dialog box; item in the Categories tree in the download list; value in a column's filter list in the download list; text in the download list (sizes, speeds, status); text in a download's progress window; text in remote.rs
+#. in Download File Info, where the size goes: the address didn't answer
 #. a download's status (state it is in, not a command)
 #. a download's status (state it is in, not a command): it failed
 #, machine
@@ -2256,7 +2322,7 @@
 #. the trailing ... means it opens a window: keep it
 #, machine
 	Files...	ഫയലുകൾ...
-#. button in the Find window
+#. button in the Find window; text in phone.rs
 #. verb: button that starts the search
 #, machine
 	Find	കണ്ടെത്തുക
@@ -2369,6 +2435,10 @@
 #. remote control page (on a phone): question before unpairing this phone
 #, machine
 	Forget this device? It needs a new code to connect again.	ഈ ഉപകരണം മറക്കണോ? വീണ്ടും കണക്റ്റ് ചെയ്യാൻ ഇതിന് ഒരു പുതിയ കോഡ് ആവശ്യമാണ്.
+#. text in the Options window
+#. Options → Remote → Send to devices: label above the list of MDMs found on the local network (not paired yet)
+#, machine
+	Found on this network:	ഈ നെറ്റ്‌വർക്കിൽ കണ്ടെത്തിയത്:
 #. text in the Scheduler window
 #. Friday, as short as a calendar's column head (two letters in English)
 #, machine
@@ -2412,6 +2482,7 @@
 	from a page (yt-dlp)	ഒരു പേജിൽ നിന്ന് (yt-dlp)
 #. message or event log entry in the main window
 #. where a download came from (its Properties): a phone or computer paired in Options → Remote
+#. where a download came from (its Properties): a file a paired phone or computer handed over
 #, machine
 	from a paired device	ഒരു ജോടിയാക്കിയ ഉപകരണത്തിൽ നിന്ന്
 #. message or event log entry in the main window
@@ -2602,7 +2673,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Heard Island and McDonald Islands	ഹേർഡ് ദ്വീപും മക്ഡൊണാൾഡ് ദ്വീപുകളും
-#. button in the Options window
+#. button in the Options window; text in phone.rs
 #. noun: button that opens the help
 #, machine
 	Help	സഹായം
@@ -2610,7 +2681,7 @@
 #. window title: where MDM takes its helper programs (yt-dlp, ffmpeg, gallery-dl) from
 #, machine
 	Helpers	സഹായികൾ
-#. text in errors.rs; button in gallerydlg.rs; button in the Download video window
+#. text in errors.rs; button in gallerydlg.rs; text in the Download video window
 #. button in Download video: where MDM takes yt-dlp and ffmpeg from
 #. the trailing ... means it opens a window: keep it
 #, machine
@@ -2661,6 +2732,11 @@
 #. button in the browser extension's window, on Safari's row: open the steps that turn the extension on
 #, machine
 	How to Add	ചേർക്കേണ്ട വിധം
+#. text in extension.rs
+#. the "How to Add" button's name for a screen reader; {name} = the browser (Apple Safari)
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	How to Add the extension to {name}	{name}-ലേക്ക് എക്സ്റ്റൻഷൻ എങ്ങനെ ചേർക്കാം
 #. text in the Scheduler window
 #. link after why the computer can't be woken (Linux, macOS): opens the guide's page that shows how an administrator can allow it
 #, machine
@@ -2701,6 +2777,10 @@
 #. Options → DNS settings: checkbox: when the chosen DNS can't be reached, use the system's instead
 #, machine
 	If it can't be reached, use the system's DNS	അതിൽ എത്താൻ കഴിയുന്നില്ലെങ്കിൽ, സിസ്റ്റത്തിന്റെ DNS ഉപയോഗിക്കുക
+#. text in extension.rs
+#. under "macOS keeps Mister Download Manager out of …'s folder" (Test browser integration, the browser extension's window): how to allow it. The quoted words and System Settings → Privacy & Security → Full Disk Access are macOS's own: use Apple's words in this language, or keep the English ones when unsure
+#, machine
+	If macOS asks whether it may access data from other apps, allow it. Or turn on Mister Download Manager in System Settings → Privacy & Security → Full Disk Access. Then press Set it up.	മറ്റ് ആപ്പുകളിൽ നിന്നുള്ള ഡാറ്റ ആക്‌സസ് ചെയ്യാൻ macOS ആവശ്യപ്പെട്ടാൽ, അനുവദിക്കുക. അല്ലെങ്കിൽ സിസ്റ്റം സെറ്റിംഗ്സ് → പ്രൈവസി & സെക്യൂരിറ്റി → ഫുൾ ഡിസ്ക് ആക്‌സസ് എന്നതിൽ Mister Download Manager ഓൺ ചെയ്യുക. തുടർന്ന് സെറ്റ് ഇറ്റ് അപ്പ് അമർത്തുക.
 #. text in errors.rs
 #. what to do when a helper's server couldn't be reached; {proxy} = the Options tab Proxy / Socks; {name} = yt-dlp, ffmpeg or gallery-dl; {helpers} and {other} = the buttons Helpers and Use another program
 #. {name} = a file name (keep the braces as they are)
@@ -2827,11 +2907,21 @@
 #. a country's name (where a download's server is)
 #, machine
 	Israel	ഇസ്രായേൽ
+#. text in a dialog box
+#. Certificate warning: the certificate's issuer (CA or signer)
+#, machine
+	Issuer: {issuer}	ഇഷ്യൂവർ: {issuer}
+#. text in the Options window
+#, machine
+	It could not be paired.	ഇത് ജോടിയാക്കാൻ കഴിഞ്ഞില്ല.
 #. text in the Options window
 #. Options → Remote → Status: it could not start; {error} = the system's reason
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	It could not start: {error}	ഇതിന് ആരംഭിക്കാൻ കഴിഞ്ഞില്ല: {error}
+#. message or event log entry in the main window
+#, machine
+	it does not answer. Check that MDM runs there, on the same network.	ഇത് പ്രതികരിക്കുന്നില്ല. MDM അവിടെ, അതേ നെറ്റ്‌വർക്കിൽ പ്രവർത്തിക്കുന്നുണ്ടോയെന്ന് പരിശോധിക്കുക.
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
 #, machine
@@ -2844,10 +2934,17 @@
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
 #, machine
 	it is not an archive MDM extracts	MDM എക്‌സ്‌ട്രാക്‌റ്റ് ചെയ്യാത്ത ആർക്കൈവാണ്
+#. message or event log entry in the main window
+#. Send to device: why it was not sent: the address isn't on the local network
+#, machine
+	it is not on the local network.	ഇത് പ്രാദേശിക നെറ്റ്‌വർക്കിലില്ല.
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
 #, machine
 	it needs a password	അതിന് പാസ്‌വേഡ് ആവശ്യമാണ്
+#. text in the Options window
+#, machine
+	It shows no code now. Click Pair a device there first.	ഇപ്പോൾ ഇത് കോഡ് കാണിക്കുന്നില്ല. ആദ്യം അവിടെ ഉപകരണം ജോടിയാക്കുക എന്നതിൽ ക്ലിക്കുചെയ്യുക.
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted in place (after "Couldn't extract {name}: "); {folder} holds the files extracted so far
 #, machine
@@ -2856,6 +2953,10 @@
 #. Torrent settings, under "Find peers on the local network"
 #, machine
 	It tells the computers on your network which torrents you have.	നിങ്ങളുടെ നെറ്റ്‌വർക്കിലെ കമ്പ്യൂട്ടറുകളോട് നിങ്ങൾക്ക് ഏതൊക്കെ ടോറന്റുകളുണ്ടെന്ന് ഇത് പറയുന്നു.
+#. message or event log entry in the main window
+#. Send to device: why it was not sent: the device unpaired this computer
+#, machine
+	it unpaired this computer. Pair it again to send to it.	ഇത് ഈ കമ്പ്യൂട്ടർ ജോടിയാക്കിയിട്ടില്ല. ഇതിലേക്ക് അയയ്ക്കാൻ വീണ്ടും ജോടിയാക്കുക.
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
 #, machine
@@ -2877,6 +2978,13 @@
 #. RSS feeds window: in the empty list of articles of a feed not read yet
 #, machine
 	Its articles show here once the feed is read.	ഫീഡ് വായിച്ചുകഴിഞ്ഞാൽ അതിലെ ലേഖനങ്ങൾ ഇവിടെ കാണിക്കും.
+#. message or event log entry in the main window
+#, machine
+	its certificate changed since it was paired. Pair it again if you trust it.	ഇത് ജോടിയാക്കിയതിന് ശേഷം ഇതിന്റെ സർട്ടിഫിക്കറ്റ് മാറി. നിങ്ങൾക്ക് വിശ്വാസമുണ്ടെങ്കിൽ വീണ്ടും ജോടിയാക്കുക.
+#. text in the Options window
+#. Options → Remote → Send to devices: the device's certificate is not the one expected
+#, machine
+	Its certificate is not the one expected. Pair it again from its own code.	ഇതിന്റെ സർട്ടിഫിക്കറ്റ് പ്രതീക്ഷിച്ചതല്ല. ഇതിന്റെ സ്വന്തം കോഡിൽ നിന്ന് വീണ്ടും ജോടിയാക്കുക.
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted in place (after "Couldn't extract {name}: "); HatchZip took its files out (the archive is gone), but moving them stopped: {to} holds those moved, {left} the others, {error} the system's reason
 #. {error} = an error message (keep the braces as they are)
@@ -3000,7 +3108,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Kyrgyzstan	കിർഗിസ്ഥാൻ
-#. text in langpick.rs; text in setup.rs
+#. text in langpick.rs; text in phone.rs; text in setup.rs
 #. window title (the interface language)
 #, machine
 	Language	ഭാഷ
@@ -3159,11 +3267,15 @@
 #. noun: the user name and password section
 #, machine
 	Login	ലോഗിൻ
+#. text in phone.rs
+#. the phone's Settings page: the theme
+#, machine
+	Look	രൂപം
 #. checkbox in the Options window
 #. Options → Archives → Link grabber check box (IDM's Download all links looks every link up)
 #, machine
 	Look links up when they arrive (name, size, online)	ലിങ്കുകൾ വരുമ്പോൾ അവയെ നോക്കുക (പേര്, വലുപ്പം, ഓൺലൈൻ)
-#. text in the Add torrent window; button in the Download video window
+#. text in the Add torrent window; text in the Download video window
 #, machine
 	Look up	തിരയുക
 #. text in the Options window
@@ -3487,7 +3599,8 @@
 #. crash report window heading: MDM crashed and is gone
 #, machine
 	Mister Download Manager closed unexpectedly	Mister Download Manager അപ്രതീക്ഷിതമായി അടച്ചു
-#. window title in the Options window
+#. text in the Options window
+#. window title: the Options window
 #, machine
 	Mister Download Manager Configuration	Mister Download Manager കോൺഫിഗറേഷൻ
 #. text in crashui.rs
@@ -3573,6 +3686,9 @@
 #. remote control page (on a phone): its menu's button
 #, machine
 	More	കൂടുതൽ
+#. text in phone.rs
+#, machine
+	More options	കൂടുതൽ ഓപ്ഷനുകൾ
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -4027,7 +4143,7 @@
 #. Link grabber, a link's status: a web page sent it (Click'n'Load), so it isn't looked up (name, size, online) before it is added
 #, machine
 	Not looked up	പരിശോധിച്ചിട്ടില്ല
-#. text in cnl.rs
+#. text in cnl.rs; button in softgl.rs
 #. button in the Click'n'Load window: refuse these links, ask again next time
 #, machine
 	Not now	ഇപ്പോൾ വേണ്ട
@@ -4068,6 +4184,10 @@
 #. text in the Options window
 #, machine
 	Note: These settings don't relate to queue processing	ശ്രദ്ധിക്കുക: ഈ ക്രമീകരണങ്ങൾ ക്യൂ പ്രോസസ്സിംഗുമായി ബന്ധപ്പെട്ടതല്ല
+#. text in the Options window
+#. Options → Remote → Send to devices: nothing answered at the address
+#, machine
+	Nothing answers there. Check that its remote control is on, on the same network.	അവിടെ ഒന്നും പ്രതികരിക്കുന്നില്ല. ഇതിന്റെ റിമോട്ട് കൺട്രോൾ അതേ നെറ്റ്‌വർക്കിൽ ഓണാണോയെന്ന് പരിശോധിക്കുക.
 #. message or event log entry in the main window
 #, machine
 	Nothing to download in {item}: drop links, a .torrent file, or a list of addresses (.txt, .ef2).	{item} എന്നതിൽ ഡൗൺലോഡ് ചെയ്യാൻ ഒന്നുമില്ല: ലിങ്കുകൾ, ഒരു .torrent ഫയൽ, അല്ലെങ്കിൽ വിലാസങ്ങളുടെ ഒരു ലിസ്റ്റ് (.txt, .ef2) ഡ്രോപ്പ് ചെയ്യുക.
@@ -4116,7 +4236,7 @@
 #. Link grabber, a link's status: the server hasn't the file; {status} is the HTTP code (404)
 #, machine
 	Offline ({status})	ഓഫ്‌ലൈൻ ({status})
-#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's Properties window; button in the Scheduler window; button in the Add torrent window; text in zippreview.rs
+#. button in the Batch download window; button in categories.rs; text in the Checksum window; text in a dialog box; button in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's Properties window; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; text in zippreview.rs
 #, machine
 	OK	ശരി
 #. text in countries.rs
@@ -4216,9 +4336,10 @@
 #. verb: opens the file
 #, machine
 	Open	തുറക്കുക
-#. button in crashui.rs; button in a dialog box; text in a dialog box; button in torrentfiles.rs
+#. button in crashui.rs; button in a dialog box; text in a dialog box; text in a download's progress window; button in torrentfiles.rs
 #. crash report window button: show the report's file in its folder
 #. title of the message when the folder of a downloaded file can't be shown
+#. button that opens the folder the download is saved in
 #. button that opens the torrent's containing folder in the file manager
 #, machine
 	Open folder	ഫോൾഡർ തുറക്കുക
@@ -4243,6 +4364,11 @@
 #. step 1 of turning on the Safari extension
 #, machine
 	Open Safari.	Safari തുറക്കുക.
+#. text in phone.rs
+#. a finished download's own button in the phone's list; {name} its file's name
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	Open the folder of {name}	{name}-ന്റെ ഫോൾഡർ തുറക്കുക
 #. text in the Scheduler window
 #, machine
 	Open the following file when done	പൂർത്തിയാകുമ്പോൾ താഴെ പറയുന്ന ഫയൽ തുറക്കുക
@@ -4270,7 +4396,7 @@
 #. the trailing ... means it opens a window: keep it
 #, machine
 	Open with...	ഇതുപയോഗിച്ച് തുറക്കുക...
-#. message or event log entry in the main window; text in the tray icon's menu
+#. message or event log entry in the main window; text in phone.rs; text in the tray icon's menu
 #. plural noun: opens the Options window (settings)
 #, machine
 	Options	ഓപ്ഷനുകൾ
@@ -4309,7 +4435,8 @@
 #. text in gallerydlg.rs; text in the Download video window
 #, machine
 	Page address	പേജ് വിലാസം
-#. text in remote.rs
+#. button in the Options window; text in remote.rs
+#. button: pair with the device whose address and code are typed
 #. remote control page (on a phone): button: pair this phone with MDM
 #, machine
 	Pair	ജോടിയാക്കുക
@@ -4334,6 +4461,11 @@
 #. Options → Remote: label above the list of paired phones and computers
 #, machine
 	Paired devices:	ജോടിയാക്കിയ ഉപകരണങ്ങൾ:
+#. text in the Options window
+#. Options → Remote → Send to devices: pairing is going on
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Pairing...	ജോടിയാക്കുന്നു...
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -4371,6 +4503,10 @@
 #. Site rule: label before the proxy's password, beside its user name
 #, machine
 	Password:	പാസ്‌വേഡ്:
+#. text in a dialog box
+#. verb: a button that puts the clipboard's text in the box beside it
+#, machine
+	Paste	ഒട്ടിക്കുക
 #. text in the Add torrent window
 #. "Look up" is the button that reads the torrent: use its translation
 #, machine
@@ -4396,6 +4532,10 @@
 #. remote control page (on a phone): button: pause a download
 #, machine
 	Pause	താൽക്കാലികമായി നിർത്തുക
+#. text in phone.rs
+#. the phone's summary card: a button that pauses every running download
+#, machine
+	Pause all	എല്ലാം താൽക്കാലികമായി നിർത്തുക
 #. text in the download list (sizes, speeds, status)
 #. tooltip of the greyed Move button in File Properties
 #, machine
@@ -4404,6 +4544,11 @@
 #. tooltip of File Properties' greyed Connection... button while the download runs
 #, machine
 	Pause the download to change how it connects	കണക്റ്റുചെയ്യുന്ന രീതി മാറ്റാൻ ഡൗൺലോഡ് താൽക്കാലികമായി നിർത്തുക
+#. text in phone.rs
+#. a download's own button in the phone's list; {name} its file's name
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	Pause {name}	{name} താൽക്കാലികമായി നിർത്തുക
 #. text in a download's progress window
 #. a download's status (state it is in, not a command): stopped for now
 #, machine
@@ -4580,7 +4725,7 @@
 #. remote control page (on a phone): a download's state: added, waiting to start
 #, machine
 	Queued	വരിയിൽ
-#. item in the Categories tree in the main window; text in the Scheduler window
+#. item in the Categories tree in the main window; text in phone.rs; text in the Scheduler window
 #. plural noun: the download queues
 #, machine
 	Queues	ക്യൂകൾ
@@ -4630,6 +4775,10 @@
 #. column title: how much came from the peer
 #, machine
 	Received	ലഭിച്ചത്
+#. message or event log entry in the main window
+#. a download's event log: its file was handed over by a paired phone or computer; {device} = its name
+#, machine
+	Received from {device}	{device} എന്നതിൽ നിന്ന് ലഭിച്ചു
 #. text in a download's progress window
 #. the trailing ... means it is still going on: keep it
 #, machine
@@ -4717,6 +4866,9 @@
 #. noun: label before the new file or folder name in Add torrent
 #, machine
 	Rename	പേര് മാറ്റുക
+#. text in a dialog box
+#, machine
+	Rename the file	ഫയലിന്റെ പേര് മാറ്റുക
 #. text in the Batch download window
 #. group box title: what the * in the address is replaced with (numbers or letters)
 #, machine
@@ -4752,6 +4904,11 @@
 #. link after "Download complete is snoozed until 14:30": ends the snooze now
 #, machine
 	Resume now	ഇപ്പോൾ വീണ്ടും കാണിക്കുക
+#. text in phone.rs
+#. a download's own button in the phone's list; {name} its file's name
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	Resume {name}	{name} പുനരാരംഭിക്കുക
 #. message or event log entry in the main window
 #. event log entry, past tense: the download resumed (just now)
 #, machine
@@ -4846,13 +5003,19 @@
 #. text in a dialog box
 #, machine
 	Save As	ഇങ്ങനെ സംരക്ഷിക്കുക
+#. text in a download's progress window
+#. label on the phone's download page: where the file is saved
+#, machine
+	Save as	ഇതിലേക്ക് സംരക്ഷിക്കുക
 #. text in the Options window
 #. Options → Save to, a check box: new downloads of every category go to General's folder; {category} is General's name
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
 	Save every download in "{category}" category's folder	ഓരോ ഡൗൺലോഡും “{category}” വിഭാഗത്തിന്റെ ഫോൾഡറിൽ സംരക്ഷിക്കുക
-#. text in gallerydlg.rs; text in the Options window; text in the Add torrent window; text in the Download video window
+#. text in a dialog box; text in gallerydlg.rs; text in the Options window; text in phone.rs; text in the Add torrent window; text in the Download video window
+#. the phone's Add a link sheet: where the file is saved
 #. tab title: where downloads are saved
+#. the phone's Settings page: the folder downloads are saved to
 #, machine
 	Save to	ഇതിലേക്ക് സംരക്ഷിക്കുക
 #. group box title in the Options window
@@ -4891,6 +5054,9 @@
 #. noun: opens the Scheduler (the tool that starts queues on time)
 #, machine
 	Scheduler	ഷെഡ്യൂളർ
+#. text in phone.rs
+#, machine
+	Search downloads	ഡൗൺലോഡുകൾ തിരയുക
 #. text in langpick.rs
 #, machine
 	Search:	തിരയുക:
@@ -4905,7 +5071,7 @@
 #. the preview pane when no download is selected, under its title
 #, machine
 	Select a download to see its picture and details here.	അതിന്റെ ചിത്രവും വിശദാംശങ്ങളും ഇവിടെ കാണാൻ ഒരു ഡൗൺലോഡ് തിരഞ്ഞെടുക്കുക.
-#. button in playlistdlg.rs; button in the Add torrent window; text in torrentfiles.rs; text in zippreview.rs
+#. text in phone.rs; button in playlistdlg.rs; button in the Add torrent window; text in torrentfiles.rs; text in zippreview.rs
 #. button in Download video for a playlist: tick every video
 #, machine
 	Select all	എല്ലാം തിരഞ്ഞെടുക്കുക
@@ -4942,6 +5108,10 @@
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 #, machine
 	Selected: {files}, {size}	തിരഞ്ഞെടുത്തവ: {files}, {size}
+#. text in the Options window
+#. Options → Remote → Send to devices: what the window does; "Remote" and "Pair a device" are MDM's page and button on the other device
+#, machine
+	Send downloads to a phone or another computer with MDM on this network. On it, turn on Remote and click Pair a device, then type its code here.	ഈ നെറ്റ്‌വർക്കിലെ MDM ഉള്ള ഫോണിലേക്കോ മറ്റൊരു കമ്പ്യൂട്ടറിലേക്കോ ഡൗൺലോഡുകൾ അയയ്ക്കുക. അതിൽ റിമോട്ട് ഓണാക്കി ഉപകരണം ജോടിയാക്കുക എന്നതിൽ ക്ലിക്കുചെയ്യുക, തുടർന്ന് അതിന്റെ കോഡ് ഇവിടെ ടൈപ്പ് ചെയ്യുക.
 #. text in crashui.rs
 #. crash report window button: open GitHub's crash report form filled in
 #, machine
@@ -4949,6 +5119,24 @@
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Send this to a friend:	ഇതൊരു സുഹൃത്തിന് അയയ്ക്കുക:
+#. text in a dialog box; text in the Download video window
+#. Download File Info's button: a menu of the paired phones and computers to send this download to
+#. Download video's button: a menu of the paired phones and computers to send the video to (it is downloaded here first, then its file is sent)
+#, machine
+	Send to	ഇതിലേക്ക് അയയ്ക്കുക
+#. message or event log entry in the main window
+#. title of the message saying what Send to device did
+#, machine
+	Send to device	ഉപകരണത്തിലേക്ക് അയയ്ക്കുക
+#. window title in the Options window
+#. window title: Options → Remote → Send to devices...
+#, machine
+	Send to devices	ഉപകരണങ്ങളിലേക്ക് അയയ്ക്കുക
+#. button in the Options window
+#. Options → Remote button: opens the window that pairs MDM with a phone or another computer it sends downloads to
+#. the trailing ... means it opens a window: keep it
+#, machine
+	Send to devices...	ഉപകരണങ്ങളിലേക്ക് അയയ്ക്കുക...
 #. text in the Options window
 #. Options → Accounts: checkbox: magnet links and .torrent files go to the first account's service, which downloads them; MDM then downloads the files from it (no connections to peers)
 #, machine
@@ -5012,6 +5200,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	Setting it up failed: {error}	സജ്ജീകരിക്കുന്നത് പരാജയപ്പെട്ടു: {error}
+#. text in phone.rs
+#. the phone's bottom bar: the page of the app's settings
+#, machine
+	Settings	ക്രമീകരണങ്ങൾ
 #. button in the Options window
 #. button: opens the DNS's details (how it's asked, its servers, a test)
 #. the trailing ... means it opens a window: keep it
@@ -5097,6 +5289,11 @@
 #. button in the browser extension's window: open the tutorial that adds the extension
 #, machine
 	Show me how	എങ്ങനെയാണെന്ന് കാണിക്കുക
+#. text in extension.rs
+#. the "Show me how" button's name for a screen reader; {name} = the browser
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	Show me how to add the extension to {name}	{name}-ലേക്ക് എക്സ്റ്റൻഷൻ എങ്ങനെ ചേർക്കാമെന്ന് കാണിക്കുക
 #. option (radio button) in the Options window
 #, machine
 	Show minimized	ചെറുതാക്കി കാണിക്കുക
@@ -5352,6 +5549,10 @@
 #. tab title: the tool that limits the download speed
 #, machine
 	Speed Limiter	സ്പീഡ് ലിമിറ്റർ
+#. text in phone.rs
+#. the phone's Settings page: the speed limiter's settings
+#, machine
+	Speed limiter	സ്പീഡ് ലിമിറ്റർ
 #. window title in a dialog box
 #, machine
 	Speed Limiter settings	സ്പീഡ് ലിമിറ്റർ ക്രമീകരണങ്ങൾ
@@ -5395,6 +5596,10 @@
 #. button in a dialog box
 #, machine
 	Start Download	ഡൗൺലോഡ് ആരംഭിക്കുക
+#. text in a dialog box
+#. the phone's Add a link sheet: its go button
+#, machine
+	Start download	ഡൗൺലോഡ് ആരംഭിക്കുക
 #. text in the Scheduler window; checkbox in the Scheduler window
 #, machine
 	Start download at	ഡൗൺലോഡ് ആരംഭിക്കുക
@@ -5683,6 +5888,10 @@
 #. text in a download's Properties window
 #, machine
 	The address must be an http(s) or ftp(s) address	വിലാസം ഒരു http(s) അല്ലെങ്കിൽ ftp(s) വിലാസമായിരിക്കണം
+#. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
+#. {author}: the name of the person who made the Android app (shown as a link)
+#, machine
+	The Android app: {author}	Android ആപ്പ്: {author}
 #. text in extracting archives (a download's log, the Archive password window)
 #, machine
 	The archive could not be moved to the Recycle Bin: it was kept	ആർക്കൈവ് റീസൈക്കിൾ ബിന്നിലേക്ക് മാറ്റാൻ കഴിഞ്ഞില്ല: അത് സൂക്ഷിച്ചു
@@ -5717,6 +5926,10 @@
 #. in Download video, on macOS and Linux (no button: the system installs it)
 #, machine
 	The best qualities, MP3, Opus and FLAC need ffmpeg: install it with your system's package manager (or Homebrew).	മികച്ച ഗുണമേന്മകളായ MP3, Opus, FLAC എന്നിവയ്ക്ക് ffmpeg ആവശ്യമാണ്: സിസ്റ്റത്തിന്റെ പാക്കേജ് മാനേജർ (അല്ലെങ്കിൽ Homebrew) ഉപയോഗിച്ച് ഇത് ഇൻസ്റ്റാൾ ചെയ്യുക.
+#. text in phone.rs
+#. the phone's Browser page, until the app's own browser comes
+#, machine
+	The browser is coming soon	ബ്രൗസർ ഉടൻ വരുന്നു
 #. text in the settings
 #. an error: the browser's VPN or proxy extension logs in to its proxy itself, and MDM can't; Options → Proxy / Socks → Network adapter is where an adapter can be chosen
 #, machine
@@ -5748,6 +5961,10 @@
 #. Options → Accounts: the sign-in code ran out before it was used
 #, machine
 	the code expired: sign in again	കോഡ് കാലഹരണപ്പെട്ടു: വീണ്ടും സൈൻ ഇൻ ചെയ്യുക
+#. message or event log entry in the main window
+#. Send to device: why it was not sent: the pairing code was refused
+#, machine
+	the code was refused.	കോഡ് നിരസിച്ചു.
 #. message or event log entry in the main window
 #. in the empty download list, under its title
 #, machine
@@ -5859,6 +6076,10 @@
 #. text in extension.rs
 #, machine
 	The extension is already in this app. Apple hasn't notarized this build, so Safari needs these steps to allow it.	എക്സ്റ്റൻഷൻ ഇതിനകം ഈ ആപ്പിലുണ്ട്. ഈ ബിൽഡ് Apple നോട്ടറൈസ് ചെയ്തിട്ടില്ലാത്തതിനാൽ, അനുവദിക്കാൻ Safari-ക്ക് ഈ ഘട്ടങ്ങൾ ആവശ്യമാണ്.
+#. message or event log entry in the main window
+#. Send to device: why it was not sent: the file arrived damaged (its checksum differs)
+#, machine
+	the file arrived damaged. Send it again.	ഫയൽ കേടായി എത്തി. ഇത് വീണ്ടും അയയ്ക്കുക.
 #. text in errors.rs
 #, machine
 	the file changed on the server	സെർവറിൽ ഫയൽ മാറി
@@ -6196,6 +6417,10 @@
 #. why OK is greyed when naming a new queue
 #, machine
 	There is already a queue with this name	ഈ പേരിൽ ഒരു ക്യൂ ഇതിനകം ഉണ്ട്
+#. message or event log entry in the main window
+#. Send to device: why it was not sent: not enough free space on the device
+#, machine
+	there is not enough free space on it.	അതിൽ ആവശ്യത്തിന് ഒഴിവ് സ്ഥലമില്ല.
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: "); HatchZip is a program's name
 #, machine
@@ -6342,6 +6567,7 @@
 #. why "Embed chapters" is greyed: ffmpeg (a helper program) is not installed
 #. why "Split into chapters" is greyed: ffmpeg (a helper program) is not installed
 #. why Part is greyed in Download video: ffmpeg (a helper program) is not installed
+#. why the thumbnail-as-cover checkbox is greyed: ffmpeg (a helper program) is not installed
 #. why "Put them into the video" is greyed: ffmpeg (a helper program) is not installed
 #, machine
 	This needs ffmpeg	ഇതിന് ffmpeg ആവശ്യമാണ്
@@ -6399,6 +6625,14 @@
 #. shown when Move or Rename is refused: a torrent saved straight in Save to shares that folder with other files
 #, machine
 	This torrent shares its destination folder	ഈ ടോറന്റ് മറ്റുള്ളവയുമായി ലക്ഷ്യസ്ഥാന ഫോൾഡർ പങ്കിടുന്നു
+#. text in edition.rs
+#. why the Google Play version of MDM doesn't download an address; {site} = the site ("youtube.com")
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+#, machine
+	This version of Mister Download Manager, from Google Play, doesn't download from {site}.	Google Play-യിൽ നിന്നുള്ള Mister Download Manager-ന്റെ ഈ പതിപ്പ് {site}-ൽ നിന്ന് ഡൗൺലോഡ് ചെയ്യുന്നില്ല.
+#. text in errors.rs
+#, machine
+	this version's helpers come with the app and are updated with it	ഈ പതിപ്പിലെ സഹായ ഉപകരണങ്ങൾ ആപ്പിനൊപ്പം വരുന്നു, ആപ്പിനൊപ്പം അപ്‌ഡേറ്റ് ചെയ്യപ്പെടുന്നു
 #. text in the Download video window
 #. the Download video window: the page's video is copy-protected
 #, machine
@@ -6509,15 +6743,17 @@
 #. title of the separate window listing a torrent's files
 #, machine
 	Torrent files	ടോറന്റ് ഫയലുകൾ
-#. message or event log entry in the main window; window title in the Add torrent window
+#. message or event log entry in the main window; text in phone.rs; window title in the Add torrent window
+#. the phone's Settings page: opens the torrents' settings
 #, machine
 	Torrent settings	ടോറന്റ് ക്രമീകരണങ്ങൾ
 #. text in torrent downloads
 #. an error: Torrent settings ask for the proxy, and Options → Proxy / Socks has no SOCKS5 one
 #, machine
 	Torrent settings say to use the proxy, but Proxy / Socks has no SOCKS5 proxy	ടോറന്റ് ക്രമീകരണങ്ങൾ പ്രോക്സി ഉപയോഗിക്കാൻ പറയുന്നു, പക്ഷേ പ്രോക്സി / സോക്സിൽ SOCKS5 പ്രോക്സി ഇല്ല
-#. text in the download list (sizes, speeds, status)
+#. text in the download list (sizes, speeds, status); text in phone.rs
 #. category name: torrent downloads (BitTorrent)
+#. the phone's Settings page: the group of the torrents' settings
 #, machine
 	Torrents	ടോറന്റുകൾ
 #. text in torrent downloads
@@ -6542,7 +6778,8 @@
 #. {name} = a file name (keep the braces as they are)
 #, machine
 	Trackers to add to {name}, one address a line:	{name} എന്നതിലേക്ക് ചേർക്കേണ്ട ട്രാക്കറുകൾ, ഓരോ വരിയിലും ഒരു വിലാസം:
-#. text in a download's progress window
+#. text in phone.rs; text in a download's progress window
+#. the phone's summary card: over the speed of every running download together
 #, machine
 	Transfer rate	കൈമാറ്റ നിരക്ക്
 #. text in countries.rs
@@ -6654,6 +6891,9 @@
 #. Site rule: OK with no site, or one with a space in it
 #, machine
 	Type a site, such as example.com or *.example.com	example.com അല്ലെങ്കിൽ *.example.com പോലുള്ള ഒരു സൈറ്റ് ടൈപ്പ് ചെയ്യുക
+#. text in the Options window
+#, machine
+	Type an address of the local network, such as 192.168.1.20.	192.168.1.20 പോലുള്ള പ്രാദേശിക നെറ്റ്‌വർക്കിന്റെ ഒരു വിലാസം ടൈപ്പ് ചെയ്യുക.
 #. text in the settings
 #. Options → DNS: no server address was typed
 #, machine
@@ -6749,6 +6989,10 @@
 #. Snooze menu of the Download complete window: show no Download complete window until MDM is started again
 #, machine
 	Until MDM restarts	MDM പുനരാരംഭിക്കുന്നത് വരെ
+#. text in phone.rs
+#. the phone's Browser page, under "The browser is coming soon"
+#, machine
+	Until then, share a link from any browser to Mister Download Manager, or copy it and tap Add link.	അതുവരെ, ഏതെങ്കിലും ബ്രൗസറിൽ നിന്ന് Mister Download Manager എന്നതിലേക്ക് ഒരു ലിങ്ക് പങ്കിടുക, അല്ലെങ്കിൽ അത് പകർത്തി ലിങ്ക് ചേർക്കുക ടാപ്പ് ചെയ്യുക.
 #. button in the Options window
 #. button (short): move the account up the list (accounts are asked in the list's order)
 #, machine
@@ -6908,6 +7152,18 @@
 #. a country's name (where a download's server is)
 #, machine
 	Uzbekistan	ഉസ്ബെക്കിസ്ഥാൻ
+#. text in a dialog box
+#. Certificate warning: certificate start date when end date is unavailable; {from} is YYYY-MM-DD
+#, machine
+	Validity: from {from}	കാലാവധി: {from} മുതൽ
+#. text in a dialog box
+#. Certificate warning: certificate expiry date when start date is unavailable; {to} is YYYY-MM-DD
+#, machine
+	Validity: until {to}	കാലാവധി: {to} വരെ
+#. text in a dialog box
+#. Certificate warning: certificate validity date range; {from} and {to} are YYYY-MM-DD
+#, machine
+	Validity: {from} – {to}	കാലാവധി: {from} – {to}
 #. text in a download's progress window
 #, machine
 	Value	മൂല്യം
@@ -6943,6 +7199,11 @@
 #. a download's status while the finished file is checked against its checksum; {percent} how much is checked, e.g. "45%"
 #, machine
 	Verifying... ({percent})	പരിശോധിക്കുന്നു... ({percent})
+#. text in phone.rs
+#. the phone's Settings page, under About: the app's version, "Version 0.6.0"
+#. {version} = a version number (keep the braces as they are)
+#, machine
+	Version {version}	പതിപ്പ് {version}
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #. {version} = a version number (keep the braces as they are)
 #, machine
@@ -6957,7 +7218,7 @@
 #. {version} = a version number (keep the braces as they are)
 #, machine
 	Version {version} is ready: used once its downloads end	{version} പതിപ്പ് തയ്യാറാണ്: ഡൗൺലോഡുകൾ അവസാനിച്ചാൽ ഉപയോഗിക്കും
-#. text in the download list (sizes, speeds, status)
+#. text in the download list (sizes, speeds, status); text in the Download video window
 #. category name: video files
 #, machine
 	Video	വീഡിയോ
@@ -6980,6 +7241,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Vietnam	വിയറ്റ്നാം
+#. text in phone.rs
+#. the phone's Settings page: the group of how the app looks
+#, machine
+	View	കാഴ്ച
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -7001,7 +7266,8 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	volume {n} of it is missing	അതിന്റെ വോള്യം {n} കാണുന്നില്ല
-#. text in remote.rs
+#. text in the Options window; text in remote.rs
+#. Options → Remote → Send to devices: codes were tried too fast
 #. remote control page (on a phone): codes were tried too fast
 #, machine
 	Wait a moment, then try again.	ഒരു നിമിഷം കാത്തിരിക്കുക, എന്നിട്ട് വീണ്ടും ശ്രമിക്കുക.
@@ -7132,7 +7398,8 @@
 #. remote control page (on a phone): pairing failed and the code is void now
 #, machine
 	Wrong code. Show a new code in MDM and try again.	തെറ്റായ കോഡ്. MDM-ൽ ഒരു പുതിയ കോഡ് കാണിച്ച് വീണ്ടും ശ്രമിക്കുക.
-#. text in remote.rs
+#. text in the Options window; text in remote.rs
+#. Options → Remote → Send to devices: the code typed is wrong; {n} = how many more codes may be tried
 #. remote control page (on a phone): pairing failed; {n} = how many more codes may be tried
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -7335,7 +7602,12 @@
 #. Options → Remote → Pair a device: done; {device} = the name it was given
 #, machine
 	{device} is paired. It can control MDM now.	{device} ജോടിയാക്കി. ഇതിന് ഇപ്പോൾ MDM നിയന്ത്രിക്കാൻ കഴിയും.
-#. text in remote.rs; text in traypanel.rs
+#. text in the Options window
+#. Options → Remote → Send to devices: paired; {device} = its name
+#, machine
+	{device} is paired. Right-click a download, then Send to.	{device} ജോടിയാക്കിയിരിക്കുന്നു. ഒരു ഡൗൺലോഡിൽ റൈറ്റ്-ക്ലിക്ക് ചെയ്ത്, ഇതിലേക്ക് അയയ്ക്കുക തിരഞ്ഞെടുക്കുക.
+#. text in phone.rs; text in remote.rs; text in traypanel.rs
+#. how much of a download (or of several) is in: "5.6 GB of 10.7 GB"
 #. remote control page (on a phone): progress; {done} and {size} are sizes ("1.2 MB of 7.5 MB")
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 #, machine
@@ -7488,6 +7760,16 @@
 #. {name} = a file name; {error} = an error message (keep the braces as they are)
 #, machine
 	{name} could not be downloaded: {error}	{name} ഡൗൺലോഡ് ചെയ്യാനായില്ല: {error}
+#. message or event log entry in the main window
+#. Send to device: a download could not be sent; {name} = its file name or address, {device} = the paired device's name, {why} = the reason
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	{name} could not be sent to {device}: {why}	{device}-ലേക്ക് {name} അയയ്ക്കാനായില്ല: {why}
+#. message or event log entry in the main window
+#. Send to device: the download failed here, so its file can't be sent; {name} = its file name
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	{name} failed here, so it was not sent.	{name} ഇവിടെ പരാജയപ്പെട്ടു, അതിനാൽ ഇത് അയച്ചില്ല.
 #. text in extracting archives (a download's log, the Archive password window)
 #. in the "7-Zip needed" window: {name} is the archive's file name; 7-Zip is a program's name
 #. {name} = a file name (keep the braces as they are)
@@ -7518,6 +7800,11 @@
 #. {name} = a file name (keep the braces as they are)
 #, machine
 	{name} isn't offered as {how}.	{name} {how} ആയി ലഭ്യമല്ല.
+#. message or event log entry in the main window
+#. Send to device: a download was sent; {name} = its file name or address, {device} = the paired phone's or computer's name
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	{name} was sent to {device}.	{device}-ലേക്ക് {name} അയച്ചു.
 #. message or event log entry in the main window
 #. a video's or gallery's log: a newer yt-dlp (or gallery-dl) is in, and the download starts again with it; {name} = yt-dlp or gallery-dl, {version} = the new version
 #. {name} = a file name; {version} = a version number (keep the braces as they are)
@@ -7721,6 +8008,10 @@
 #. {s} = seconds (keep the braces as they are)
 #, machine
 	{s} sec	{s} സെക്കൻഡ്
+#. text in phone.rs
+#. the phone's Settings page, under Look: the theme's name, then that it is light or dark as the phone is
+#, machine
+	{theme} · follows the phone's light or dark	{theme} · ഫോണിന്റെ ലൈറ്റ് അല്ലെങ്കിൽ ഡാർക്ക് തീം പിന്തുടരുന്നു
 #. text in a dialog box
 #. the title of another window of a kind while the first is open (several Download File Info windows, one per link): {title} the window's own title, {n} its number, "Download File Info (2)"
 #. {n} = a number (keep the braces as they are)
@@ -7760,6 +8051,10 @@ column	Added	ചേർത്തത്
 #. noun: the download's description
 #, machine
 column	Description	വിവരണം
+#. column title in the download list in the download list
+#. column title: how long the download was active from start to finish
+#, machine
+column	Download duration	ഡൗൺലോഡ് ദൈർഘ്യം
 #. column title in the download list in the download list
 #, machine
 column	File Name	ഫയൽ നാമം
@@ -9330,6 +9625,11 @@ menu	OpenGL's first frame didn't show within 10 seconds	OpenGL-ന്റെ ആ�
 #, machine
 menu	OpenGL's last start ended before its first frame	OpenGL-ന്റെ അവസാന ആരംഭം അതിന്റെ ആദ്യ ഫ്രെയിമിന് മുമ്പ് അവസാനിച്ചു
 #. menu command in the main window
+#. right-click → Send to: opens the window that pairs MDM with a phone or another computer to send downloads to
+#. the trailing ... means it opens a window: keep it
+#, machine
+menu	Pair a device...	ഒരു ഉപകരണം ജോടിയാക്കുക...
+#. menu command in the main window; menu command in a download's progress window
 #. what double-clicking a download does — noun: show its properties
 #. noun: opens the download's Properties window
 #. noun: opens the category's properties
@@ -9396,6 +9696,15 @@ menu	Schedule	ഷെഡ്യൂൾ
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
 menu	Select &all	എല്ലാം &തിരഞ്ഞെടുക്കുക
+#. menu command in the main window
+#. right-click menu: the submenu of the paired MDMs (a phone, another computer) a download can be sent to
+#, machine
+menu	Send to	ഇതിലേക്ക് അയയ്ക്കുക
+#. menu command in the main window
+#. verb: sends the downloaded file to another app (Android's share sheet)
+#. the trailing ... means it opens a window: keep it
+#, machine
+menu	Share...	പങ്കിടുക...
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
@@ -9535,7 +9844,7 @@ toolbar	Add Torrent	ടോറൻ്റ് ചേർക്കുക
 #. toolbar button in the main window
 #, machine
 toolbar	Add URL	URL ചേർക്കുക
-#. toolbar button in the main window
+#. toolbar button in the main window; toolbar button in phone.rs
 #. verb: delete the selected downloads
 #, machine
 toolbar	Delete	ഇല്ലാതാക്കുക
@@ -9550,25 +9859,25 @@ toolbar	Options	ഓപ്ഷനുകൾ
 #. toolbar toggle button: shows or hides the preview pane (the selected download's picture and details)
 #, machine
 toolbar	Preview	പ്രിവ്യൂ
-#. toolbar button in the main window
+#. toolbar button in the main window; toolbar button in phone.rs
 #. verb: continue the selected downloads
 #, machine
 toolbar	Resume	പുനരാരംഭിക്കുക
-#. toolbar button in the main window
+#. toolbar button in the main window; toolbar button in phone.rs
 #. noun: the tool that starts and stops queues on time
 #, machine
 toolbar	Scheduler	ഷെഡ്യൂളർ
-#. toolbar button in the main window
+#. toolbar button in the main window; toolbar button in phone.rs
 #, machine
 toolbar	Start Queue	ക്യൂ ആരംഭിക്കുക
-#. toolbar button in the main window
+#. toolbar button in the main window; toolbar button in phone.rs
 #. verb: stop the selected downloads
 #, machine
 toolbar	Stop	നിർത്തുക
 #. toolbar button in the main window
 #, machine
 toolbar	Stop All	എല്ലാം നിർത്തുക
-#. toolbar button in the main window
+#. toolbar button in the main window; toolbar button in phone.rs
 #, machine
 toolbar	Stop Queue	ക്യൂ നിർത്തുക
 #. unit after a number in the download list (sizes, speeds, status)

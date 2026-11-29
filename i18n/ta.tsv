@@ -92,7 +92,12 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} byte|{n} bytes	{n} பைட்|{n} பைட்டுகள்
-#. count in the main window
+#. count in the Download video window
+#. the phone's Download video page: how many qualities and sounds the video offers
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} choice|{n} choices	{n} தேர்வு|{n} தேர்வுகள்
+#. count in the main window; count in phone.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} download|{n} downloads	{n} பதிவிறக்கம்|{n} பதிவிறக்கங்கள்
@@ -105,7 +110,7 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} download selected|{n} downloads selected	{n} பதிவிறக்கம் தேர்ந்தெடுக்கப்பட்டது|{n} பதிவிறக்கங்கள் தேர்ந்தெடுக்கப்பட்டன
-#. count in the main window
+#. count in the main window; count in phone.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} downloading|{n} downloading	{n} பதிவிறக்கம் செய்யப்படுகிறது|{n} பதிவிறக்கங்கள் செய்யப்படுகின்றன
@@ -144,6 +149,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} more file could not be deleted either.|{n} more files could not be deleted either.	மேலும் {n} கோப்பை நீக்க முடியவில்லை.|மேலும் {n} கோப்புகளை நீக்க முடியவில்லை.
+#. count in phone.rs
+#. the phone's summary card: how many unfinished downloads aren't running
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} paused|{n} paused	{n} இடைநிறுத்தப்பட்ட பதிவிறக்கம்|{n} இடைநிறுத்தப்பட்ட பதிவிறக்கங்கள்
 #. count in the Add torrent window
 #. a number of peers (computers sharing a torrent), after where they came from
 #. {n} = a number (keep the braces as they are)
@@ -154,7 +164,7 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} saved|{n} saved	{n} சேமிக்கப்பட்டவை|{n} சேமிக்கப்பட்டவை
-#. count in the main window
+#. count in the main window; count in phone.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} selected|{n} selected	{n} தேர்ந்தெடுக்கப்பட்டது|{n} தேர்ந்தெடுக்கப்பட்டது
@@ -256,6 +266,11 @@
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
 	&Start now	&இப்போது தொடங்கு
+#. text in a dialog box
+#. Certificate warning: appended to truncated SAN list; {n} = remaining names count
+#. {n} = a number (keep the braces as they are)
+#, machine
+	(+{n} more)	(+{n} மேலும்)
 #. text in the Options window
 #. under Download panels site exclusions list
 #, machine
@@ -409,7 +424,7 @@
 #. why the thumbnail-as-cover checkbox is greyed in Download video: the choice is the site's sound in a WebM file, which can't hold a picture
 #, machine
 	A WebM file can't hold a cover: choose M4A, MP3, Opus or FLAC	ஒரு WebM கோப்பில் அட்டைப்படத்தை வைக்க முடியாது: M4A, MP3, Opus அல்லது FLAC ஐத் தேர்ந்தெடுக்கவும்
-#. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend)
+#. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phone.rs
 #, machine
 	About Mister Download Manager	Mister Download Manager பற்றி
 #. text in whereis.rs
@@ -422,6 +437,11 @@
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 #, machine
 	about {size}	சுமார் {size}
+#. text in phone.rs
+#. the phone's summary card: the time the running downloads still need, "about 24 min left"
+#. {time} = a time of day (keep the braces as they are)
+#, machine
+	about {time} left	சுமார் {time} மீதமுள்ளது
 #. text in the Options window
 #. Options → Archives → Link grabber check box: Click'n'Load, a link site's button that sends its links to a program on this computer (port 9666, as JDownloader)
 #, machine
@@ -445,6 +465,9 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Add a download (Add URL)	பதிவிறக்கத்தைச் சேர் (URL சேர்)
+#. window title in a dialog box
+#, machine
+	Add a link	இணைப்பைச் சேர்க்கவும்
 #. message or event log entry in the main window
 #. title of the file dialog of View → Theme → Add a theme file
 #. title of the message when View → Theme → Add a theme file fails
@@ -472,6 +495,10 @@
 #. RSS feeds window: button that subscribes to the feed whose address is typed
 #, machine
 	Add feed	ஊட்டத்தைச் சேர்
+#. text in phone.rs
+#. the phone's main button: add a download by its address (opens Add a link)
+#, machine
+	Add link	இணைப்பைச் சேர்க்கவும்
 #. text in playlistdlg.rs
 #. title of the question asked before a playlist adds many downloads
 #, machine
@@ -503,6 +530,11 @@
 #, machine
 	Add the extension to Safari	Safari-இல் நீட்டிப்பைச் சேர்க்கவும்
 #. text in extension.rs
+#. the "Add the extension" button's name for a screen reader; {name} = the browser
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	Add the extension to {name}	{name} இல் நீட்டிப்பைச் சேர்க்கவும்
+#. text in extension.rs
 #, machine
 	Add the free extension: files you download in your browser come here, and videos get a Download button.	இலவச நீட்டிப்பைச் சேர்க்கவும்: உங்கள் உலாவியில் பதிவிறக்கும் கோப்புகள் இங்கே வரும், மேலும் வீடியோக்களுக்கு பதிவிறக்கப் பொத்தான் கிடைக்கும்.
 #. text in the Add torrent window
@@ -523,7 +555,8 @@
 #. message or event log entry in the main window; window title in the Add torrent window
 #, machine
 	Add torrent	டாரண்ட்டைச் சேர்
-#. window title in the Add torrent window
+#. text in the Add torrent window
+#. Add trackers window title
 #, machine
 	Add trackers	டிராக்கர்களைச் சேர்
 #. text in playlistdlg.rs
@@ -556,8 +589,9 @@
 #. label in the preview pane: when the download was added to the list
 #, machine
 	Added:	சேர்க்கப்பட்டது:
-#. text in the Batch download window; text in a dialog box; label in the Options window; text in a download's progress window
+#. text in the Batch download window; text in a dialog box; label in the Options window; text in the Options window; text in a download's progress window
 #. noun: the web address (URL)
+#. column title: a paired device's network address
 #. column title: the web address (URL)
 #, machine
 	Address	முகவரி
@@ -609,7 +643,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Algeria	அல்ஜீரியா
-#. text in remote.rs
+#. text in phone.rs; text in remote.rs
 #. remote control page (on a phone): tab: every download
 #, machine
 	All	அனைத்தும்
@@ -619,6 +653,10 @@
 #. message or event log entry in the main window; text in standard windows
 #, machine
 	All files	அனைத்து கோப்புகள்
+#. text in phone.rs
+#. the phone's Settings page: opens the whole Options window
+#, machine
+	All options	அனைத்து விருப்பத்தேர்வுகள்
 #. text in helpers.rs
 #, machine
 	All set: on a page with a video, use Tasks → Download video from a page.	அனைத்தும் தயாராக உள்ளது: வீடியோ உள்ள பக்கத்தில், பணிகள் → பக்கத்திலிருந்து வீடியோவைப் பதிவிறக்கு என்பதைப் பயன்படுத்தவும்.
@@ -833,6 +871,10 @@
 #, machine
 	Asking...	கேட்கிறது...
 #. text in the Download video window
+#. the phone's Download video page: the tab of the choices that are the sound alone
+#, machine
+	Audio only	ஆடியோ மட்டும்
+#. text in the Download video window
 #. a choice in the Download video window: only the sound; {type} is MP3, M4A…
 #, machine
 	Audio only {type}	ஆடியோ மட்டும் {type}
@@ -875,7 +917,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Azerbaijan	அஜர்பைஜான்
-#. button in setup.rs
+#. text in phone.rs; button in setup.rs
 #. button of the first start's setup window: the step before
 #, machine
 	Back	பின்செல்
@@ -976,8 +1018,9 @@
 #. the trailing ... means it opens a window: keep it
 #, machine
 	Browse...	உலாவுக...
-#. text in the Options window
+#. text in the Options window; text in phone.rs
 #. Site rules: column title: "Yes" when the rule asks the way a browser connects from the first request
+#. the phone's bottom bar: the page of the app's own web browser
 #, machine
 	Browser	உலாவி
 #. text in setup.rs
@@ -1040,7 +1083,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Canada	கனடா
-#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; button in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's progress window; text in remote.rs; button in the Scheduler window; button in the Add torrent window; button in traypanel.rs; button in the Download video window; text in zippreview.rs
+#. button in the Batch download window; button in categories.rs; text in the Checksum window; text in a dialog box; button in a dialog box; button in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's progress window; text in a download's progress window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zippreview.rs
 #. button: stop downloading the update
 #, machine
 	Cancel	ரத்துசெய்
@@ -1076,6 +1119,7 @@
 #, machine
 	Categories, file types, folders	வகைகள், கோப்பு வகைகள், கோப்புறைகள்
 #. text in a dialog box; text in the Options window; text in remote.rs
+#. noun: label before the list of categories
 #. remote control page (on a phone): label of the category choice for a new download
 #, machine
 	Category	வகை
@@ -1285,7 +1329,7 @@
 #. text in the Options window
 #, machine
 	Clock:	கடிகாரம்:
-#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); button in crashui.rs; button in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; button in the Options window; button in rssdlg.rs; button in setup.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
+#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); button in crashui.rs; button in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; button in the Options window; text in phone.rs; button in rssdlg.rs; button in setup.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
 #. both verbs: Verify = check the file now; Close = close the window
 #. tooltip of the × that closes the Categories pane
 #. verb: closes this window
@@ -1297,6 +1341,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Close a menu or dialog	ஒரு மெனு அல்லது உரையாடலை மூடவும்
+#. text in a dialog box
+#. Certificate warning: the certificate's subject Common Name (CN)
+#, machine
+	CN: {cn}	CN: {cn}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1388,13 +1436,17 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Connection...	இணைப்பு...
-#. text in the Options window
+#. text in the Options window; text in a download's progress window
 #. Site rules: column title: the number of connections (empty: the default)
 #, machine
 	Connections	இணைப்புகள்
 #. page title in the Options window
 #, machine
 	Connections and Limits	இணைப்புகள் மற்றும் வரம்புகள்
+#. text in phone.rs
+#. the phone's Settings page: how many connections a download opens
+#, machine
+	Connections per download	ஒரு பதிவிறக்கத்திற்கான இணைப்புகள்
 #. text in the Options window
 #, machine
 	Connections:	இணைப்புகள்:
@@ -1430,6 +1482,9 @@
 #. crash report window button: copy the report's text
 #, machine
 	Copy report	அறிக்கையை நகலெடுக்கவும்
+#. text in a download's progress window
+#, machine
+	Copy the address	முகவரியை நகலெடுக்கவும்
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1616,6 +1671,10 @@
 #. column title: a paired phone's or computer's name
 #, machine
 	Device	சாதனம்
+#. text in the Options window
+#. Options → Remote → Send to devices: label above the list of devices this MDM sends to
+#, machine
+	Devices this MDM sends to:	இந்த MDM அனுப்பும் சாதனங்கள்:
 #. text in the Add torrent window
 #. the DHT (finding peers without trackers) is turned off in Torrent settings
 #, machine
@@ -1695,7 +1754,7 @@
 #. button (short): move the account down the list
 #, machine
 	Down	கீழே
-#. button in the Help menu's windows (About, updates, shortcuts, Tell a friend)
+#. button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in softgl.rs
 #, machine
 	Download	பதிவிறக்கு
 #. message or event log entry in the main window
@@ -1735,7 +1794,8 @@
 #. button in a dialog box
 #, machine
 	Download Later	பின்னர் பதிவிறக்கு
-#. window title in a dialog box
+#. text in a dialog box; window title in a dialog box
+#. the phone's Add a link sheet: adds the download to the main queue without starting it
 #, machine
 	Download later	பின்னர் பதிவிறக்கு
 #. window title in a dialog box; text in the Options window; checkbox in the Options window; text in the Scheduler window
@@ -1747,7 +1807,7 @@
 #. {mb} = a number of megabytes; {hours} = a number of hours (keep the braces as they are)
 #, machine
 	Download no more than {mb} MBytes\nevery {hours} hours	{mb} MB-க்கு மேல் பதிவிறக்க வேண்டாம்\nஒவ்வொரு {hours} மணிநேரத்திற்கும்
-#. button in gallerydlg.rs; button in the Add torrent window; button in the Download video window
+#. button in gallerydlg.rs; button in the Add torrent window; text in the Download video window
 #, machine
 	Download Now	இப்போது பதிவிறக்கு
 #. window title in the Options window
@@ -1784,6 +1844,11 @@
 #. the headline of the first start's helpers window
 #, machine
 	Download videos from YouTube and 1,000+ sites	YouTube மற்றும் 1,000+ தளங்களிலிருந்து வீடியோக்களைப் பதிவிறக்கவும்
+#. text in the Download video window
+#. the phone's Download video page: its go button; {choice} the quality ("1080p") or the sound's kind, {size} its size
+#. {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+	Download {choice} · {size}	{choice} · {size} பதிவிறக்கவும்
 #. text in the Scheduler window
 #. {files} is a number box (with up/down arrows), drawn where it stands in the translation
 #, machine
@@ -1860,7 +1925,7 @@
 #. Helpers: a newer version of a helper is being downloaded; {percent} = how far, a number
 #, machine
 	Downloading the update... {percent}%	புதுப்பிப்பைப் பதிவிறக்குகிறது... {percent}%
-#. text in the download list; text in the Options window
+#. text in the download list; text in the Options window; text in phone.rs
 #. tab title: download settings
 #, machine
 	Downloads	பதிவிறக்கங்கள்
@@ -2029,6 +2094,7 @@
 #, machine
 	Eritrea	எரித்திரியா
 #. text in a dialog box; item in the Categories tree in the download list; value in a column's filter list in the download list; text in the download list (sizes, speeds, status); text in a download's progress window; text in remote.rs
+#. in Download File Info, where the size goes: the address didn't answer
 #. a download's status (state it is in, not a command)
 #. a download's status (state it is in, not a command): it failed
 #, machine
@@ -2261,7 +2327,7 @@
 #. the trailing ... means it opens a window: keep it
 #, machine
 	Files...	கோப்புகள்...
-#. button in the Find window
+#. button in the Find window; text in phone.rs
 #. verb: button that starts the search
 #, machine
 	Find	கண்டுபிடி
@@ -2374,6 +2440,10 @@
 #. remote control page (on a phone): question before unpairing this phone
 #, machine
 	Forget this device? It needs a new code to connect again.	இந்தச் சாதனத்தை மறந்துவிடவா? மீண்டும் இணைக்க இதற்கு ஒரு புதிய குறியீடு தேவை.
+#. text in the Options window
+#. Options → Remote → Send to devices: label above the list of MDMs found on the local network (not paired yet)
+#, machine
+	Found on this network:	இந்த நெட்வொர்க்கில் கண்டறியப்பட்டவை:
 #. text in the Scheduler window
 #. Friday, as short as a calendar's column head (two letters in English)
 #, machine
@@ -2417,6 +2487,7 @@
 	from a page (yt-dlp)	பக்கத்திலிருந்து (yt-dlp)
 #. message or event log entry in the main window
 #. where a download came from (its Properties): a phone or computer paired in Options → Remote
+#. where a download came from (its Properties): a file a paired phone or computer handed over
 #, machine
 	from a paired device	இணைக்கப்பட்ட சாதனத்திலிருந்து
 #. message or event log entry in the main window
@@ -2607,7 +2678,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Heard Island and McDonald Islands	ஹெர்ட் தீவு மற்றும் மெக்டொனால்ட் தீவுகள்
-#. button in the Options window
+#. button in the Options window; text in phone.rs
 #. noun: button that opens the help
 #, machine
 	Help	உதவி
@@ -2615,7 +2686,7 @@
 #. window title: where MDM takes its helper programs (yt-dlp, ffmpeg, gallery-dl) from
 #, machine
 	Helpers	உதவியாளர்கள்
-#. text in errors.rs; button in gallerydlg.rs; button in the Download video window
+#. text in errors.rs; button in gallerydlg.rs; text in the Download video window
 #. button in Download video: where MDM takes yt-dlp and ffmpeg from
 #. the trailing ... means it opens a window: keep it
 #, machine
@@ -2666,6 +2737,11 @@
 #. button in the browser extension's window, on Safari's row: open the steps that turn the extension on
 #, machine
 	How to Add	சேர்ப்பது எப்படி
+#. text in extension.rs
+#. the "How to Add" button's name for a screen reader; {name} = the browser (Apple Safari)
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	How to Add the extension to {name}	{name} இல் நீட்டிப்பைச் சேர்ப்பது எப்படி
 #. text in the Scheduler window
 #. link after why the computer can't be woken (Linux, macOS): opens the guide's page that shows how an administrator can allow it
 #, machine
@@ -2706,6 +2782,10 @@
 #. Options → DNS settings: checkbox: when the chosen DNS can't be reached, use the system's instead
 #, machine
 	If it can't be reached, use the system's DNS	அதை அணுக முடியாவிட்டால், சிஸ்டத்தின் DNS ஐப் பயன்படுத்தவும்
+#. text in extension.rs
+#. under "macOS keeps Mister Download Manager out of …'s folder" (Test browser integration, the browser extension's window): how to allow it. The quoted words and System Settings → Privacy & Security → Full Disk Access are macOS's own: use Apple's words in this language, or keep the English ones when unsure
+#, machine
+	If macOS asks whether it may access data from other apps, allow it. Or turn on Mister Download Manager in System Settings → Privacy & Security → Full Disk Access. Then press Set it up.	பிற பயன்பாடுகளிலிருந்து தரவை அணுகலாமா என்று macOS கேட்டால், அனுமதிக்கவும். அல்லது சிஸ்டம் செட்டிங்ஸ் → தனியுரிமை & பாதுகாப்பு → முழு வட்டு அணுகல் என்பதில் Mister Download Manager ஐ இயக்கவும். பிறகு அமைக்கவும் என்பதை அழுத்தவும்.
 #. text in errors.rs
 #. what to do when a helper's server couldn't be reached; {proxy} = the Options tab Proxy / Socks; {name} = yt-dlp, ffmpeg or gallery-dl; {helpers} and {other} = the buttons Helpers and Use another program
 #. {name} = a file name (keep the braces as they are)
@@ -2832,11 +2912,21 @@
 #. a country's name (where a download's server is)
 #, machine
 	Israel	இஸ்ரேல்
+#. text in a dialog box
+#. Certificate warning: the certificate's issuer (CA or signer)
+#, machine
+	Issuer: {issuer}	வழங்கியவர்: {issuer}
+#. text in the Options window
+#, machine
+	It could not be paired.	இணைக்க முடியவில்லை.
 #. text in the Options window
 #. Options → Remote → Status: it could not start; {error} = the system's reason
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	It could not start: {error}	அது தொடங்க முடியவில்லை: {error}
+#. message or event log entry in the main window
+#, machine
+	it does not answer. Check that MDM runs there, on the same network.	அது பதிலளிக்கவில்லை. MDM அதே நெட்வொர்க்கில் இயங்குகிறதா எனச் சரிபார்க்கவும்.
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
 #, machine
@@ -2849,10 +2939,17 @@
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
 #, machine
 	it is not an archive MDM extracts	இது MDM பிரித்தெடுக்கும் காப்பகம் இல்லை
+#. message or event log entry in the main window
+#. Send to device: why it was not sent: the address isn't on the local network
+#, machine
+	it is not on the local network.	அது உள்ளூர் நெட்வொர்க்கில் இல்லை.
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
 #, machine
 	it needs a password	இதற்கு கடவுச்சொல் தேவை
+#. text in the Options window
+#, machine
+	It shows no code now. Click Pair a device there first.	அது இப்போது எந்தக் குறியீட்டையும் காட்டவில்லை. முதலில் அங்கு “சாதனத்தை இணைக்கவும்” என்பதைக் கிளிக் செய்யவும்.
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted in place (after "Couldn't extract {name}: "); {folder} holds the files extracted so far
 #, machine
@@ -2861,6 +2958,10 @@
 #. Torrent settings, under "Find peers on the local network"
 #, machine
 	It tells the computers on your network which torrents you have.	உங்களிடம் உள்ள டோரண்ட்கள் எவை என்பதை உங்கள் நெட்வொர்க்கில் உள்ள கணினிகளுக்கு இது தெரிவிக்கிறது.
+#. message or event log entry in the main window
+#. Send to device: why it was not sent: the device unpaired this computer
+#, machine
+	it unpaired this computer. Pair it again to send to it.	அது இந்தக் கணினியின் இணைப்பை நீக்கியது. அதற்கு அனுப்ப மீண்டும் இணைக்கவும்.
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
 #, machine
@@ -2882,6 +2983,13 @@
 #. RSS feeds window: in the empty list of articles of a feed not read yet
 #, machine
 	Its articles show here once the feed is read.	ஊட்டம் படிக்கப்பட்டதும் அதன் கட்டுரைகள் இங்கே காட்டப்படும்.
+#. message or event log entry in the main window
+#, machine
+	its certificate changed since it was paired. Pair it again if you trust it.	இணைத்த பிறகு அதன் சான்றிதழ் மாறியுள்ளது. அதை நம்பினால் மீண்டும் இணைக்கவும்.
+#. text in the Options window
+#. Options → Remote → Send to devices: the device's certificate is not the one expected
+#, machine
+	Its certificate is not the one expected. Pair it again from its own code.	அதன் சான்றிதழ் எதிர்பார்த்த சான்றிதழ் அல்ல. அதன் சொந்தக் குறியீட்டைப் பயன்படுத்தி மீண்டும் இணைக்கவும்.
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted in place (after "Couldn't extract {name}: "); HatchZip took its files out (the archive is gone), but moving them stopped: {to} holds those moved, {left} the others, {error} the system's reason
 #. {error} = an error message (keep the braces as they are)
@@ -3005,7 +3113,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Kyrgyzstan	கிர்கிஸ்தான்
-#. text in langpick.rs; text in setup.rs
+#. text in langpick.rs; text in phone.rs; text in setup.rs
 #. window title (the interface language)
 #, machine
 	Language	மொழி
@@ -3164,11 +3272,15 @@
 #. noun: the user name and password section
 #, machine
 	Login	உள்நுழைவு
+#. text in phone.rs
+#. the phone's Settings page: the theme
+#, machine
+	Look	தோற்றம்
 #. checkbox in the Options window
 #. Options → Archives → Link grabber check box (IDM's Download all links looks every link up)
 #, machine
 	Look links up when they arrive (name, size, online)	இணைப்புகள் வரும்போது அவற்றைப் பார்க்கவும் (பெயர், அளவு, ஆன்லைனில்)
-#. text in the Add torrent window; button in the Download video window
+#. text in the Add torrent window; text in the Download video window
 #, machine
 	Look up	தேடு
 #. text in the Options window
@@ -3492,7 +3604,8 @@
 #. crash report window heading: MDM crashed and is gone
 #, machine
 	Mister Download Manager closed unexpectedly	Mister Download Manager எதிர்பாராத விதமாக மூடப்பட்டது
-#. window title in the Options window
+#. text in the Options window
+#. window title: the Options window
 #, machine
 	Mister Download Manager Configuration	Mister Download Manager கட்டமைப்பு
 #. text in crashui.rs
@@ -3578,6 +3691,9 @@
 #. remote control page (on a phone): its menu's button
 #, machine
 	More	மேலும்
+#. text in phone.rs
+#, machine
+	More options	மேலும் விருப்பத்தேர்வுகள்
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -4032,7 +4148,7 @@
 #. Link grabber, a link's status: a web page sent it (Click'n'Load), so it isn't looked up (name, size, online) before it is added
 #, machine
 	Not looked up	சரிபார்க்கப்படவில்லை
-#. text in cnl.rs
+#. text in cnl.rs; button in softgl.rs
 #. button in the Click'n'Load window: refuse these links, ask again next time
 #, machine
 	Not now	இப்போது வேண்டாம்
@@ -4073,6 +4189,10 @@
 #. text in the Options window
 #, machine
 	Note: These settings don't relate to queue processing	குறிப்பு: இந்த அமைப்புகள் வரிசைச் செயலாக்கத்துடன் தொடர்புடையவை அல்ல
+#. text in the Options window
+#. Options → Remote → Send to devices: nothing answered at the address
+#, machine
+	Nothing answers there. Check that its remote control is on, on the same network.	அங்கு எதுவும் பதிலளிக்கவில்லை. அதன் தொலைநிலைக் கட்டுப்பாடு இயக்கப்பட்டு, அது அதே நெட்வொர்க்கில் உள்ளதா எனச் சரிபார்க்கவும்.
 #. message or event log entry in the main window
 #, machine
 	Nothing to download in {item}: drop links, a .torrent file, or a list of addresses (.txt, .ef2).	{item} இல் பதிவிறக்க எதுவும் இல்லை: இணைப்புகள், .torrent கோப்பு அல்லது முகவரிகளின் பட்டியல் (.txt, .ef2) ஆகியவற்றை இழுக்கவும்.
@@ -4121,7 +4241,7 @@
 #. Link grabber, a link's status: the server hasn't the file; {status} is the HTTP code (404)
 #, machine
 	Offline ({status})	இணைப்பில் இல்லை ({status})
-#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's Properties window; button in the Scheduler window; button in the Add torrent window; text in zippreview.rs
+#. button in the Batch download window; button in categories.rs; text in the Checksum window; text in a dialog box; button in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's Properties window; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; text in zippreview.rs
 #, machine
 	OK	சரி
 #. text in countries.rs
@@ -4221,9 +4341,10 @@
 #. verb: opens the file
 #, machine
 	Open	திற
-#. button in crashui.rs; button in a dialog box; text in a dialog box; button in torrentfiles.rs
+#. button in crashui.rs; button in a dialog box; text in a dialog box; text in a download's progress window; button in torrentfiles.rs
 #. crash report window button: show the report's file in its folder
 #. title of the message when the folder of a downloaded file can't be shown
+#. button that opens the folder the download is saved in
 #. button that opens the torrent's containing folder in the file manager
 #, machine
 	Open folder	கோப்புறையைத் திற
@@ -4248,6 +4369,11 @@
 #. step 1 of turning on the Safari extension
 #, machine
 	Open Safari.	Safari-ஐத் திறக்கவும்.
+#. text in phone.rs
+#. a finished download's own button in the phone's list; {name} its file's name
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	Open the folder of {name}	{name} இன் கோப்புறையைத் திறக்கவும்
 #. text in the Scheduler window
 #, machine
 	Open the following file when done	முடிந்ததும் பின்வரும் கோப்பைத் திற
@@ -4275,7 +4401,7 @@
 #. the trailing ... means it opens a window: keep it
 #, machine
 	Open with...	இதனுடன் திறக்கவும்...
-#. message or event log entry in the main window; text in the tray icon's menu
+#. message or event log entry in the main window; text in phone.rs; text in the tray icon's menu
 #. plural noun: opens the Options window (settings)
 #, machine
 	Options	விருப்பங்கள்
@@ -4314,7 +4440,8 @@
 #. text in gallerydlg.rs; text in the Download video window
 #, machine
 	Page address	பக்க முகவரி
-#. text in remote.rs
+#. button in the Options window; text in remote.rs
+#. button: pair with the device whose address and code are typed
 #. remote control page (on a phone): button: pair this phone with MDM
 #, machine
 	Pair	இணை
@@ -4339,6 +4466,11 @@
 #. Options → Remote: label above the list of paired phones and computers
 #, machine
 	Paired devices:	இணைக்கப்பட்ட சாதனங்கள்:
+#. text in the Options window
+#. Options → Remote → Send to devices: pairing is going on
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Pairing...	இணைக்கப்படுகிறது...
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -4376,6 +4508,10 @@
 #. Site rule: label before the proxy's password, beside its user name
 #, machine
 	Password:	கடவுச்சொல்:
+#. text in a dialog box
+#. verb: a button that puts the clipboard's text in the box beside it
+#, machine
+	Paste	ஒட்டவும்
 #. text in the Add torrent window
 #. "Look up" is the button that reads the torrent: use its translation
 #, machine
@@ -4401,6 +4537,10 @@
 #. remote control page (on a phone): button: pause a download
 #, machine
 	Pause	இடைநிறுத்தவும்
+#. text in phone.rs
+#. the phone's summary card: a button that pauses every running download
+#, machine
+	Pause all	அனைத்தையும் இடைநிறுத்தவும்
 #. text in the download list (sizes, speeds, status)
 #. tooltip of the greyed Move button in File Properties
 #, machine
@@ -4409,6 +4549,11 @@
 #. tooltip of File Properties' greyed Connection... button while the download runs
 #, machine
 	Pause the download to change how it connects	பதிவிறக்கம் எவ்வாறு இணைகிறது என்பதை மாற்ற பதிவிறக்கத்தை இடைநிறுத்தவும்
+#. text in phone.rs
+#. a download's own button in the phone's list; {name} its file's name
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	Pause {name}	{name} ஐ இடைநிறுத்தவும்
 #. text in a download's progress window
 #. a download's status (state it is in, not a command): stopped for now
 #, machine
@@ -4585,7 +4730,7 @@
 #. remote control page (on a phone): a download's state: added, waiting to start
 #, machine
 	Queued	வரிசையில் உள்ளது
-#. item in the Categories tree in the main window; text in the Scheduler window
+#. item in the Categories tree in the main window; text in phone.rs; text in the Scheduler window
 #. plural noun: the download queues
 #, machine
 	Queues	வரிசைகள்
@@ -4635,6 +4780,10 @@
 #. column title: how much came from the peer
 #, machine
 	Received	பெறப்பட்டது
+#. message or event log entry in the main window
+#. a download's event log: its file was handed over by a paired phone or computer; {device} = its name
+#, machine
+	Received from {device}	{device} இலிருந்து பெறப்பட்டது
 #. text in a download's progress window
 #. the trailing ... means it is still going on: keep it
 #, machine
@@ -4722,6 +4871,9 @@
 #. noun: label before the new file or folder name in Add torrent
 #, machine
 	Rename	பெயர் மாற்று
+#. text in a dialog box
+#, machine
+	Rename the file	கோப்பை மறுபெயரிடவும்
 #. text in the Batch download window
 #. group box title: what the * in the address is replaced with (numbers or letters)
 #, machine
@@ -4757,6 +4909,11 @@
 #. link after "Download complete is snoozed until 14:30": ends the snooze now
 #, machine
 	Resume now	இப்போது மீண்டும் தொடங்கு
+#. text in phone.rs
+#. a download's own button in the phone's list; {name} its file's name
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	Resume {name}	{name} ஐ மீண்டும் தொடங்கவும்
 #. message or event log entry in the main window
 #. event log entry, past tense: the download resumed (just now)
 #, machine
@@ -4851,13 +5008,19 @@
 #. text in a dialog box
 #, machine
 	Save As	இவ்வாறு சேமிக்கவும்
+#. text in a download's progress window
+#. label on the phone's download page: where the file is saved
+#, machine
+	Save as	இவ்வாறு சேமிக்கவும்
 #. text in the Options window
 #. Options → Save to, a check box: new downloads of every category go to General's folder; {category} is General's name
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
 	Save every download in "{category}" category's folder	ஒவ்வொரு பதிவிறக்கத்தையும் “{category}” வகையின் கோப்புறையில் சேமிக்கவும்
-#. text in gallerydlg.rs; text in the Options window; text in the Add torrent window; text in the Download video window
+#. text in a dialog box; text in gallerydlg.rs; text in the Options window; text in phone.rs; text in the Add torrent window; text in the Download video window
+#. the phone's Add a link sheet: where the file is saved
 #. tab title: where downloads are saved
+#. the phone's Settings page: the folder downloads are saved to
 #, machine
 	Save to	சேமிக்க வேண்டிய இடம்
 #. group box title in the Options window
@@ -4896,6 +5059,9 @@
 #. noun: opens the Scheduler (the tool that starts queues on time)
 #, machine
 	Scheduler	அட்டவணையாளர்
+#. text in phone.rs
+#, machine
+	Search downloads	பதிவிறக்கங்களைத் தேடவும்
 #. text in langpick.rs
 #, machine
 	Search:	தேடு:
@@ -4910,7 +5076,7 @@
 #. the preview pane when no download is selected, under its title
 #, machine
 	Select a download to see its picture and details here.	அதன் படம் மற்றும் விவரங்களை இங்கே காண ஒரு பதிவிறக்கத்தைத் தேர்ந்தெடுக்கவும்.
-#. button in playlistdlg.rs; button in the Add torrent window; text in torrentfiles.rs; text in zippreview.rs
+#. text in phone.rs; button in playlistdlg.rs; button in the Add torrent window; text in torrentfiles.rs; text in zippreview.rs
 #. button in Download video for a playlist: tick every video
 #, machine
 	Select all	அனைத்தையும் தேர்ந்தெடுக்கவும்
@@ -4947,6 +5113,10 @@
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 #, machine
 	Selected: {files}, {size}	தேர்ந்தெடுக்கப்பட்டது: {files}, {size}
+#. text in the Options window
+#. Options → Remote → Send to devices: what the window does; "Remote" and "Pair a device" are MDM's page and button on the other device
+#, machine
+	Send downloads to a phone or another computer with MDM on this network. On it, turn on Remote and click Pair a device, then type its code here.	இந்த நெட்வொர்க்கில் MDM உள்ள ஃபோன் அல்லது மற்றொரு கணினிக்கு பதிவிறக்கங்களை அனுப்பவும். அந்தச் சாதனத்தில், Remote-ஐ இயக்கி, “சாதனத்தை இணைக்கவும்” என்பதைக் கிளிக் செய்து, அதன் குறியீட்டை இங்கே தட்டச்சு செய்யவும்.
 #. text in crashui.rs
 #. crash report window button: open GitHub's crash report form filled in
 #, machine
@@ -4954,6 +5124,24 @@
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Send this to a friend:	இதை ஒரு நண்பருக்கு அனுப்பவும்:
+#. text in a dialog box; text in the Download video window
+#. Download File Info's button: a menu of the paired phones and computers to send this download to
+#. Download video's button: a menu of the paired phones and computers to send the video to (it is downloaded here first, then its file is sent)
+#, machine
+	Send to	அனுப்ப வேண்டிய இடம்
+#. message or event log entry in the main window
+#. title of the message saying what Send to device did
+#, machine
+	Send to device	சாதனத்திற்கு அனுப்புதல்
+#. window title in the Options window
+#. window title: Options → Remote → Send to devices...
+#, machine
+	Send to devices	சாதனங்களுக்கு அனுப்புதல்
+#. button in the Options window
+#. Options → Remote button: opens the window that pairs MDM with a phone or another computer it sends downloads to
+#. the trailing ... means it opens a window: keep it
+#, machine
+	Send to devices...	சாதனங்களுக்கு அனுப்பவும்...
 #. text in the Options window
 #. Options → Accounts: checkbox: magnet links and .torrent files go to the first account's service, which downloads them; MDM then downloads the files from it (no connections to peers)
 #, machine
@@ -5017,6 +5205,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	Setting it up failed: {error}	அமைப்பது தோல்வியடைந்தது: {error}
+#. text in phone.rs
+#. the phone's bottom bar: the page of the app's settings
+#, machine
+	Settings	அமைப்புகள்
 #. button in the Options window
 #. button: opens the DNS's details (how it's asked, its servers, a test)
 #. the trailing ... means it opens a window: keep it
@@ -5102,6 +5294,11 @@
 #. button in the browser extension's window: open the tutorial that adds the extension
 #, machine
 	Show me how	எப்படின்னு காட்டு
+#. text in extension.rs
+#. the "Show me how" button's name for a screen reader; {name} = the browser
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	Show me how to add the extension to {name}	{name} இல் நீட்டிப்பைச் சேர்ப்பது எப்படி என்று எனக்குக் காட்டு
 #. option (radio button) in the Options window
 #, machine
 	Show minimized	சிறிதாக்கப்பட்ட நிலையில் காட்டு
@@ -5357,6 +5554,10 @@
 #. tab title: the tool that limits the download speed
 #, machine
 	Speed Limiter	வேகக் கட்டுப்படுத்தி
+#. text in phone.rs
+#. the phone's Settings page: the speed limiter's settings
+#, machine
+	Speed limiter	வேக வரம்பு
 #. window title in a dialog box
 #, machine
 	Speed Limiter settings	வேகக் கட்டுப்படுத்தி அமைப்புகள்
@@ -5400,6 +5601,10 @@
 #. button in a dialog box
 #, machine
 	Start Download	பதிவிறக்கத்தைத் தொடங்கு
+#. text in a dialog box
+#. the phone's Add a link sheet: its go button
+#, machine
+	Start download	பதிவிறக்கத்தைத் தொடங்கவும்
 #. text in the Scheduler window; checkbox in the Scheduler window
 #, machine
 	Start download at	பதிவிறக்கத்தைத் தொடங்கும் நேரம்
@@ -5688,6 +5893,10 @@
 #. text in a download's Properties window
 #, machine
 	The address must be an http(s) or ftp(s) address	முகவரி http(s) அல்லது ftp(s) முகவரியாக இருக்க வேண்டும்
+#. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
+#. {author}: the name of the person who made the Android app (shown as a link)
+#, machine
+	The Android app: {author}	Android பயன்பாடு: {author}
 #. text in extracting archives (a download's log, the Archive password window)
 #, machine
 	The archive could not be moved to the Recycle Bin: it was kept	காப்பகத்தை மறுசுழற்சி தொட்டிக்கு நகர்த்த முடியவில்லை: அது வைக்கப்பட்டது
@@ -5722,6 +5931,10 @@
 #. in Download video, on macOS and Linux (no button: the system installs it)
 #, machine
 	The best qualities, MP3, Opus and FLAC need ffmpeg: install it with your system's package manager (or Homebrew).	சிறந்த தரங்கள், MP3, Opus மற்றும் FLAC ஆகியவற்றிற்கு ffmpeg தேவை: உங்கள் கணினியின் தொகுப்பு மேலாளர் (அல்லது Homebrew) மூலம் அதை நிறுவவும்.
+#. text in phone.rs
+#. the phone's Browser page, until the app's own browser comes
+#, machine
+	The browser is coming soon	உலாவி விரைவில் வருகிறது
 #. text in the settings
 #. an error: the browser's VPN or proxy extension logs in to its proxy itself, and MDM can't; Options → Proxy / Socks → Network adapter is where an adapter can be chosen
 #, machine
@@ -5753,6 +5966,10 @@
 #. Options → Accounts: the sign-in code ran out before it was used
 #, machine
 	the code expired: sign in again	குறியீடு காலாவதியானது: மீண்டும் உள்நுழையவும்
+#. message or event log entry in the main window
+#. Send to device: why it was not sent: the pairing code was refused
+#, machine
+	the code was refused.	குறியீடு மறுக்கப்பட்டது.
 #. message or event log entry in the main window
 #. in the empty download list, under its title
 #, machine
@@ -5864,6 +6081,10 @@
 #. text in extension.rs
 #, machine
 	The extension is already in this app. Apple hasn't notarized this build, so Safari needs these steps to allow it.	நீட்டிப்பு ஏற்கெனவே இந்தப் பயன்பாட்டில் உள்ளது. Apple இந்தப் பதிப்பை நோட்டரைஸ் செய்யவில்லை, எனவே இதை அனுமதிக்க Safari-க்கு இந்தப் படிகள் தேவை.
+#. message or event log entry in the main window
+#. Send to device: why it was not sent: the file arrived damaged (its checksum differs)
+#, machine
+	the file arrived damaged. Send it again.	கோப்பு சேதமடைந்து வந்துள்ளது. அதை மீண்டும் அனுப்பவும்.
 #. text in errors.rs
 #, machine
 	the file changed on the server	சேவையகத்தில் கோப்பு மாறிவிட்டது
@@ -6201,6 +6422,10 @@
 #. why OK is greyed when naming a new queue
 #, machine
 	There is already a queue with this name	இந்தப் பெயரில் ஏற்கனவே ஒரு வரிசை உள்ளது
+#. message or event log entry in the main window
+#. Send to device: why it was not sent: not enough free space on the device
+#, machine
+	there is not enough free space on it.	அதில் போதுமான இலவச இடம் இல்லை.
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: "); HatchZip is a program's name
 #, machine
@@ -6347,6 +6572,7 @@
 #. why "Embed chapters" is greyed: ffmpeg (a helper program) is not installed
 #. why "Split into chapters" is greyed: ffmpeg (a helper program) is not installed
 #. why Part is greyed in Download video: ffmpeg (a helper program) is not installed
+#. why the thumbnail-as-cover checkbox is greyed: ffmpeg (a helper program) is not installed
 #. why "Put them into the video" is greyed: ffmpeg (a helper program) is not installed
 #, machine
 	This needs ffmpeg	இதற்கு ffmpeg தேவை
@@ -6404,6 +6630,14 @@
 #. shown when Move or Rename is refused: a torrent saved straight in Save to shares that folder with other files
 #, machine
 	This torrent shares its destination folder	இந்த டொரண்ட் அதன் இலக்குக் கோப்புறையைப் பிற கோப்புகளுடன் பகிர்கிறது.
+#. text in edition.rs
+#. why the Google Play version of MDM doesn't download an address; {site} = the site ("youtube.com")
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+#, machine
+	This version of Mister Download Manager, from Google Play, doesn't download from {site}.	Google Play இலிருந்து வரும் Mister Download Manager இன் இந்த பதிப்பு, {site} இலிருந்து பதிவிறக்காது.
+#. text in errors.rs
+#, machine
+	this version's helpers come with the app and are updated with it	இந்த பதிப்பின் உதவியாளர்கள் பயன்பாட்டுடன் வந்து அதனுடன் புதுப்பிக்கப்படுவார்கள்
 #. text in the Download video window
 #. the Download video window: the page's video is copy-protected
 #, machine
@@ -6514,15 +6748,17 @@
 #. title of the separate window listing a torrent's files
 #, machine
 	Torrent files	டோரண்ட் கோப்புகள்
-#. message or event log entry in the main window; window title in the Add torrent window
+#. message or event log entry in the main window; text in phone.rs; window title in the Add torrent window
+#. the phone's Settings page: opens the torrents' settings
 #, machine
 	Torrent settings	டோரண்ட் அமைப்புகள்
 #. text in torrent downloads
 #. an error: Torrent settings ask for the proxy, and Options → Proxy / Socks has no SOCKS5 one
 #, machine
 	Torrent settings say to use the proxy, but Proxy / Socks has no SOCKS5 proxy	டோரண்ட் அமைப்புகள் ப்ராக்ஸியைப் பயன்படுத்தச் சொல்கின்றன, ஆனால் ப்ராக்ஸி / சாக்ஸ் என்பதில் SOCKS5 ப்ராக்ஸி இல்லை
-#. text in the download list (sizes, speeds, status)
+#. text in the download list (sizes, speeds, status); text in phone.rs
 #. category name: torrent downloads (BitTorrent)
+#. the phone's Settings page: the group of the torrents' settings
 #, machine
 	Torrents	டோரண்ட்கள்
 #. text in torrent downloads
@@ -6547,7 +6783,8 @@
 #. {name} = a file name (keep the braces as they are)
 #, machine
 	Trackers to add to {name}, one address a line:	{name} இல் சேர்க்க வேண்டிய டிராக்கர்கள், ஒரு வரியில் ஒரு முகவரி:
-#. text in a download's progress window
+#. text in phone.rs; text in a download's progress window
+#. the phone's summary card: over the speed of every running download together
 #, machine
 	Transfer rate	பரிமாற்ற விகிதம்
 #. text in countries.rs
@@ -6659,6 +6896,9 @@
 #. Site rule: OK with no site, or one with a space in it
 #, machine
 	Type a site, such as example.com or *.example.com	example.com அல்லது *.example.com போன்ற ஒரு தளத்தை உள்ளிடவும்
+#. text in the Options window
+#, machine
+	Type an address of the local network, such as 192.168.1.20.	192.168.1.20 போன்ற உள்ளூர் நெட்வொர்க்கின் முகவரியைத் தட்டச்சு செய்யவும்.
 #. text in the settings
 #. Options → DNS: no server address was typed
 #, machine
@@ -6754,6 +6994,10 @@
 #. Snooze menu of the Download complete window: show no Download complete window until MDM is started again
 #, machine
 	Until MDM restarts	MDM மறுதொடங்கும் வரை
+#. text in phone.rs
+#. the phone's Browser page, under "The browser is coming soon"
+#, machine
+	Until then, share a link from any browser to Mister Download Manager, or copy it and tap Add link.	அதுவரை, எந்த உலாவியிலிருந்தும் Mister Download Manager க்கு ஒரு இணைப்பைப் பகிரவும், அல்லது அதை நகலெடுத்து இணைப்பைச் சேர் என்பதைத் தட்டவும்.
 #. button in the Options window
 #. button (short): move the account up the list (accounts are asked in the list's order)
 #, machine
@@ -6913,6 +7157,18 @@
 #. a country's name (where a download's server is)
 #, machine
 	Uzbekistan	உஸ்பெகிஸ்தான்
+#. text in a dialog box
+#. Certificate warning: certificate start date when end date is unavailable; {from} is YYYY-MM-DD
+#, machine
+	Validity: from {from}	செல்லுபடிக் காலம்: {from} முதல்
+#. text in a dialog box
+#. Certificate warning: certificate expiry date when start date is unavailable; {to} is YYYY-MM-DD
+#, machine
+	Validity: until {to}	செல்லுபடிக் காலம்: {to} வரை
+#. text in a dialog box
+#. Certificate warning: certificate validity date range; {from} and {to} are YYYY-MM-DD
+#, machine
+	Validity: {from} – {to}	செல்லுபடிக் காலம்: {from} – {to}
 #. text in a download's progress window
 #, machine
 	Value	மதிப்பு
@@ -6948,6 +7204,11 @@
 #. a download's status while the finished file is checked against its checksum; {percent} how much is checked, e.g. "45%"
 #, machine
 	Verifying... ({percent})	சரிபார்க்கிறது... ({percent})
+#. text in phone.rs
+#. the phone's Settings page, under About: the app's version, "Version 0.6.0"
+#. {version} = a version number (keep the braces as they are)
+#, machine
+	Version {version}	பதிப்பு {version}
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #. {version} = a version number (keep the braces as they are)
 #, machine
@@ -6962,7 +7223,7 @@
 #. {version} = a version number (keep the braces as they are)
 #, machine
 	Version {version} is ready: used once its downloads end	{version} பதிப்பு தயாராக உள்ளது: அதன் பதிவிறக்கங்கள் முடிந்ததும் பயன்படுத்தப்படும்
-#. text in the download list (sizes, speeds, status)
+#. text in the download list (sizes, speeds, status); text in the Download video window
 #. category name: video files
 #, machine
 	Video	வீடியோ
@@ -6985,6 +7246,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Vietnam	வியட்நாம்
+#. text in phone.rs
+#. the phone's Settings page: the group of how the app looks
+#, machine
+	View	தோற்றம்
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -7006,7 +7271,8 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	volume {n} of it is missing	அதன் தொகுதி {n} காணவில்லை
-#. text in remote.rs
+#. text in the Options window; text in remote.rs
+#. Options → Remote → Send to devices: codes were tried too fast
 #. remote control page (on a phone): codes were tried too fast
 #, machine
 	Wait a moment, then try again.	ஒரு கணம் காத்திருந்து, மீண்டும் முயற்சிக்கவும்.
@@ -7141,7 +7407,8 @@
 #. remote control page (on a phone): pairing failed and the code is void now
 #, machine
 	Wrong code. Show a new code in MDM and try again.	தவறான குறியீடு. MDM இல் புதிய குறியீட்டைக் காட்டி மீண்டும் முயற்சிக்கவும்.
-#. text in remote.rs
+#. text in the Options window; text in remote.rs
+#. Options → Remote → Send to devices: the code typed is wrong; {n} = how many more codes may be tried
 #. remote control page (on a phone): pairing failed; {n} = how many more codes may be tried
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -7344,7 +7611,12 @@
 #. Options → Remote → Pair a device: done; {device} = the name it was given
 #, machine
 	{device} is paired. It can control MDM now.	{device} இணைக்கப்பட்டுள்ளது. இது இப்போது MDM ஐக் கட்டுப்படுத்த முடியும்.
-#. text in remote.rs; text in traypanel.rs
+#. text in the Options window
+#. Options → Remote → Send to devices: paired; {device} = its name
+#, machine
+	{device} is paired. Right-click a download, then Send to.	{device} இணைக்கப்பட்டுள்ளது. ஒரு பதிவிறக்கத்தில் வலது கிளிக் செய்து, பிறகு “இதற்கு அனுப்பவும்” என்பதைத் தேர்ந்தெடுக்கவும்.
+#. text in phone.rs; text in remote.rs; text in traypanel.rs
+#. how much of a download (or of several) is in: "5.6 GB of 10.7 GB"
 #. remote control page (on a phone): progress; {done} and {size} are sizes ("1.2 MB of 7.5 MB")
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 #, machine
@@ -7497,6 +7769,16 @@
 #. {name} = a file name; {error} = an error message (keep the braces as they are)
 #, machine
 	{name} could not be downloaded: {error}	{name} ஐப் பதிவிறக்க முடியவில்லை: {error}
+#. message or event log entry in the main window
+#. Send to device: a download could not be sent; {name} = its file name or address, {device} = the paired device's name, {why} = the reason
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	{name} could not be sent to {device}: {why}	{name}-ஐ {device}-க்கு அனுப்ப முடியவில்லை: {why}
+#. message or event log entry in the main window
+#. Send to device: the download failed here, so its file can't be sent; {name} = its file name
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	{name} failed here, so it was not sent.	{name} இங்கே தோல்வியடைந்ததால், அது அனுப்பப்படவில்லை.
 #. text in extracting archives (a download's log, the Archive password window)
 #. in the "7-Zip needed" window: {name} is the archive's file name; 7-Zip is a program's name
 #. {name} = a file name (keep the braces as they are)
@@ -7527,6 +7809,11 @@
 #. {name} = a file name (keep the braces as they are)
 #, machine
 	{name} isn't offered as {how}.	{name} {how} முறையில் கிடைக்காது.
+#. message or event log entry in the main window
+#. Send to device: a download was sent; {name} = its file name or address, {device} = the paired phone's or computer's name
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	{name} was sent to {device}.	{name} {device}-க்கு அனுப்பப்பட்டது.
 #. message or event log entry in the main window
 #. a video's or gallery's log: a newer yt-dlp (or gallery-dl) is in, and the download starts again with it; {name} = yt-dlp or gallery-dl, {version} = the new version
 #. {name} = a file name; {version} = a version number (keep the braces as they are)
@@ -7730,6 +8017,10 @@
 #. {s} = seconds (keep the braces as they are)
 #, machine
 	{s} sec	{s} வினாடி
+#. text in phone.rs
+#. the phone's Settings page, under Look: the theme's name, then that it is light or dark as the phone is
+#, machine
+	{theme} · follows the phone's light or dark	{theme} · ஃபோனின் ஒளி அல்லது இருளைப் பின்தொடர்கிறது
 #. text in a dialog box
 #. the title of another window of a kind while the first is open (several Download File Info windows, one per link): {title} the window's own title, {n} its number, "Download File Info (2)"
 #. {n} = a number (keep the braces as they are)
@@ -7769,6 +8060,10 @@ column	Added	சேர்க்கப்பட்டது
 #. noun: the download's description
 #, machine
 column	Description	விளக்கம்
+#. column title in the download list in the download list
+#. column title: how long the download was active from start to finish
+#, machine
+column	Download duration	பதிவிறக்க கால அளவு
 #. column title in the download list in the download list
 #, machine
 column	File Name	கோப்புப் பெயர்
@@ -9339,6 +9634,11 @@ menu	OpenGL's first frame didn't show within 10 seconds	OpenGL இன் மு�
 #, machine
 menu	OpenGL's last start ended before its first frame	OpenGL இன் கடைசி தொடக்கம் அதன் முதல் ஃப்ரேமிற்கு முன் முடிந்தது
 #. menu command in the main window
+#. right-click → Send to: opens the window that pairs MDM with a phone or another computer to send downloads to
+#. the trailing ... means it opens a window: keep it
+#, machine
+menu	Pair a device...	சாதனத்தை இணைக்கவும்...
+#. menu command in the main window; menu command in a download's progress window
 #. what double-clicking a download does — noun: show its properties
 #. noun: opens the download's Properties window
 #. noun: opens the category's properties
@@ -9405,6 +9705,15 @@ menu	Schedule	அட்டவணையைத் திறக்கவும்
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
 menu	Select &all	எல்லாவற்றையும் &தேர்ந்தெடு
+#. menu command in the main window
+#. right-click menu: the submenu of the paired MDMs (a phone, another computer) a download can be sent to
+#, machine
+menu	Send to	அனுப்ப வேண்டிய இடம்
+#. menu command in the main window
+#. verb: sends the downloaded file to another app (Android's share sheet)
+#. the trailing ... means it opens a window: keep it
+#, machine
+menu	Share...	பகிர்...
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
@@ -9544,7 +9853,7 @@ toolbar	Add Torrent	டொரண்ட்டைச் சேர்க்கவ�
 #. toolbar button in the main window
 #, machine
 toolbar	Add URL	URL ஐச் சேர்க்கவும்
-#. toolbar button in the main window
+#. toolbar button in the main window; toolbar button in phone.rs
 #. verb: delete the selected downloads
 #, machine
 toolbar	Delete	நீக்கவும்
@@ -9559,25 +9868,25 @@ toolbar	Options	விருப்பங்கள்
 #. toolbar toggle button: shows or hides the preview pane (the selected download's picture and details)
 #, machine
 toolbar	Preview	முன்னோட்டம்
-#. toolbar button in the main window
+#. toolbar button in the main window; toolbar button in phone.rs
 #. verb: continue the selected downloads
 #, machine
 toolbar	Resume	மீண்டும் தொடங்கவும்
-#. toolbar button in the main window
+#. toolbar button in the main window; toolbar button in phone.rs
 #. noun: the tool that starts and stops queues on time
 #, machine
 toolbar	Scheduler	திட்டமிடுபவர்
-#. toolbar button in the main window
+#. toolbar button in the main window; toolbar button in phone.rs
 #, machine
 toolbar	Start Queue	வரிசையைத் தொடங்கவும்
-#. toolbar button in the main window
+#. toolbar button in the main window; toolbar button in phone.rs
 #. verb: stop the selected downloads
 #, machine
 toolbar	Stop	நிறுத்தவும்
 #. toolbar button in the main window
 #, machine
 toolbar	Stop All	அனைத்தையும் நிறுத்தவும்
-#. toolbar button in the main window
+#. toolbar button in the main window; toolbar button in phone.rs
 #, machine
 toolbar	Stop Queue	வரிசையை நிறுத்தவும்
 #. unit after a number in the download list (sizes, speeds, status)

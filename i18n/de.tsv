@@ -92,6 +92,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} byte|{n} bytes	{n} Byte|{n} Bytes
+#. count in the Download video window
+#. the phone's Download video page: how many qualities and sounds the video offers
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} choice|{n} choices	{n} Auswahl|{n} Auswahlmöglichkeiten
 #. count in the main window; count in phone.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -144,6 +149,10 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} more file could not be deleted either.|{n} more files could not be deleted either.	{n} weitere Datei konnte ebenfalls nicht gelöscht werden.|{n} weitere Dateien konnten ebenfalls nicht gelöscht werden.
+#. count in phone.rs
+#. the phone's summary card: how many unfinished downloads aren't running
+#. {n} = a number (keep the braces as they are)
+@plural	{n} paused|{n} paused	{n} pausiert|{n} pausiert
 #. count in the Add torrent window
 #. a number of peers (computers sharing a torrent), after where they came from
 #. {n} = a number (keep the braces as they are)
@@ -256,6 +265,11 @@
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
 	&Start now	&Jetzt starten
+#. text in a dialog box
+#. Certificate warning: appended to truncated SAN list; {n} = remaining names count
+#. {n} = a number (keep the braces as they are)
+#, machine
+	(+{n} more)	(+{n} weitere)
 #. text in the Options window
 #. under Download panels site exclusions list
 #, machine
@@ -422,6 +436,11 @@
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 #, machine
 	about {size}	ca. {size}
+#. text in phone.rs
+#. the phone's summary card: the time the running downloads still need, "about 24 min left"
+#. {time} = a time of day (keep the braces as they are)
+#, machine
+	about {time} left	noch etwa {time}
 #. text in the Options window
 #. Options → Archives → Link grabber check box: Click'n'Load, a link site's button that sends its links to a program on this computer (port 9666, as JDownloader)
 #, machine
@@ -445,6 +464,9 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Add a download (Add URL)	Download hinzufügen (URL hinzufügen)
+#. window title in a dialog box
+#, machine
+	Add a link	Link hinzufügen
 #. message or event log entry in the main window
 #. title of the file dialog of View → Theme → Add a theme file
 #. title of the message when View → Theme → Add a theme file fails
@@ -472,6 +494,10 @@
 #. RSS feeds window: button that subscribes to the feed whose address is typed
 #, machine
 	Add feed	Feed hinzufügen
+#. text in phone.rs
+#. the phone's main button: add a download by its address (opens Add a link)
+#, machine
+	Add link	Link hinzufügen
 #. text in playlistdlg.rs
 #. title of the question asked before a playlist adds many downloads
 #, machine
@@ -502,6 +528,11 @@
 #. title of the window that shows how to turn on the Safari extension
 #, machine
 	Add the extension to Safari	Erweiterung zu Safari hinzufügen
+#. text in extension.rs
+#. the "Add the extension" button's name for a screen reader; {name} = the browser
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	Add the extension to {name}	Erweiterung zu {name} hinzufügen
 #. text in extension.rs
 #, machine
 	Add the free extension: files you download in your browser come here, and videos get a Download button.	Fügen Sie die kostenlose Erweiterung hinzu: Dateien, die Sie in Ihrem Browser herunterladen, kommen hierher, und Videos erhalten eine Schaltfläche zum Herunterladen.
@@ -557,8 +588,9 @@
 #. label in the preview pane: when the download was added to the list
 #, machine
 	Added:	Hinzugefügt:
-#. text in the Batch download window; text in a dialog box; label in the Options window; text in a download's progress window
+#. text in the Batch download window; text in a dialog box; label in the Options window; text in the Options window; text in a download's progress window
 #. noun: the web address (URL)
+#. column title: a paired device's network address
 #. column title: the web address (URL)
 #, machine
 	Address	Adresse
@@ -620,6 +652,10 @@
 #. message or event log entry in the main window; text in standard windows
 #, machine
 	All files	Alle Dateien
+#. text in phone.rs
+#. the phone's Settings page: opens the whole Options window
+#, machine
+	All options	Alle Optionen
 #. text in helpers.rs
 #, machine
 	All set: on a page with a video, use Tasks → Download video from a page.	Alles bereit: Auf einer Seite mit einem Video wählen Sie Aufgaben → Video von einer Seite herunterladen.
@@ -833,6 +869,10 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Asking...	Frage ab...
+#. text in the Download video window
+#. the phone's Download video page: the tab of the choices that are the sound alone
+#, machine
+	Audio only	Nur Audio
 #. text in the Download video window
 #. a choice in the Download video window: only the sound; {type} is MP3, M4A…
 #, machine
@@ -1299,6 +1339,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Close a menu or dialog	Menü oder Dialog schließen
+#. text in a dialog box
+#. Certificate warning: the certificate's subject Common Name (CN)
+#, machine
+	CN: {cn}	CN: {cn}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1396,6 +1440,10 @@
 #. page title in the Options window
 #, machine
 	Connections and Limits	Verbindungen und Limits
+#. text in phone.rs
+#. the phone's Settings page: how many connections a download opens
+#, machine
+	Connections per download	Verbindungen pro Download
 #. text in the Options window
 #, machine
 	Connections:	Verbindungen:
@@ -1431,6 +1479,9 @@
 #. crash report window button: copy the report's text
 #, machine
 	Copy report	Bericht kopieren
+#. text in a download's progress window
+#, machine
+	Copy the address	Adresse kopieren
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1617,6 +1668,10 @@
 #. column title: a paired phone's or computer's name
 #, machine
 	Device	Gerät
+#. text in the Options window
+#. Options → Remote → Send to devices: label above the list of devices this MDM sends to
+#, machine
+	Devices this MDM sends to:	Geräte, an die MDM sendet:
 #. text in the Add torrent window
 #. the DHT (finding peers without trackers) is turned off in Torrent settings
 #, machine
@@ -1786,6 +1841,11 @@
 #. the headline of the first start's helpers window
 #, machine
 	Download videos from YouTube and 1,000+ sites	Videos von YouTube und über 1.000 Websites herunterladen
+#. text in the Download video window
+#. the phone's Download video page: its go button; {choice} the quality ("1080p") or the sound's kind, {size} its size
+#. {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+	Download {choice} · {size}	{choice} herunterladen · {size}
 #. text in the Scheduler window
 #. {files} is a number box (with up/down arrows), drawn where it stands in the translation
 #, machine
@@ -2377,6 +2437,10 @@
 #. remote control page (on a phone): question before unpairing this phone
 #, machine
 	Forget this device? It needs a new code to connect again.	Dieses Gerät vergessen? Es benötigt einen neuen Code, um sich erneut zu verbinden.
+#. text in the Options window
+#. Options → Remote → Send to devices: label above the list of MDMs found on the local network (not paired yet)
+#, machine
+	Found on this network:	In diesem Netzwerk gefunden:
 #. text in the Scheduler window
 #. Friday, as short as a calendar's column head (two letters in English)
 #, machine
@@ -2420,6 +2484,7 @@
 	from a page (yt-dlp)	von einer Seite (yt-dlp)
 #. message or event log entry in the main window
 #. where a download came from (its Properties): a phone or computer paired in Options → Remote
+#. where a download came from (its Properties): a file a paired phone or computer handed over
 #, machine
 	from a paired device	von einem gekoppelten Gerät
 #. message or event log entry in the main window
@@ -2669,6 +2734,11 @@
 #. button in the browser extension's window, on Safari's row: open the steps that turn the extension on
 #, machine
 	How to Add	Anleitung
+#. text in extension.rs
+#. the "How to Add" button's name for a screen reader; {name} = the browser (Apple Safari)
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	How to Add the extension to {name}	So fügen Sie die Erweiterung zu {name} hinzu
 #. text in the Scheduler window
 #. link after why the computer can't be woken (Linux, macOS): opens the guide's page that shows how an administrator can allow it
 #, machine
@@ -2709,6 +2779,10 @@
 #. Options → DNS settings: checkbox: when the chosen DNS can't be reached, use the system's instead
 #, machine
 	If it can't be reached, use the system's DNS	Wenn nicht erreichbar, den DNS des Systems verwenden
+#. text in extension.rs
+#. under "macOS keeps Mister Download Manager out of …'s folder" (Test browser integration, the browser extension's window): how to allow it. The quoted words and System Settings → Privacy & Security → Full Disk Access are macOS's own: use Apple's words in this language, or keep the English ones when unsure
+#, machine
+	If macOS asks whether it may access data from other apps, allow it. Or turn on Mister Download Manager in System Settings → Privacy & Security → Full Disk Access. Then press Set it up.	Wenn macOS fragt, ob es auf Daten von anderen Apps zugreifen darf, erlauben Sie dies. Oder aktivieren Sie Mister Download Manager unter „Systemeinstellungen“ → „Datenschutz & Sicherheit“ → „Festplattenvollzugriff“. Drücken Sie dann „Einrichten“.
 #. text in errors.rs
 #. what to do when a helper's server couldn't be reached; {proxy} = the Options tab Proxy / Socks; {name} = yt-dlp, ffmpeg or gallery-dl; {helpers} and {other} = the buttons Helpers and Use another program
 #. {name} = a file name (keep the braces as they are)
@@ -2835,11 +2909,21 @@
 #. a country's name (where a download's server is)
 #, machine
 	Israel	Israel
+#. text in a dialog box
+#. Certificate warning: the certificate's issuer (CA or signer)
+#, machine
+	Issuer: {issuer}	Aussteller: {issuer}
+#. text in the Options window
+#, machine
+	It could not be paired.	Die Kopplung ist fehlgeschlagen.
 #. text in the Options window
 #. Options → Remote → Status: it could not start; {error} = the system's reason
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	It could not start: {error}	Es konnte nicht gestartet werden: {error}
+#. message or event log entry in the main window
+#, machine
+	it does not answer. Check that MDM runs there, on the same network.	es antwortet nicht. Prüfen Sie, ob MDM dort läuft, im selben Netzwerk.
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
 #, machine
@@ -2852,10 +2936,17 @@
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
 #, machine
 	it is not an archive MDM extracts	es ist kein Archiv, das MDM extrahiert
+#. message or event log entry in the main window
+#. Send to device: why it was not sent: the address isn't on the local network
+#, machine
+	it is not on the local network.	es ist nicht im lokalen Netzwerk.
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
 #, machine
 	it needs a password	sie benötigt ein Kennwort
+#. text in the Options window
+#, machine
+	It shows no code now. Click Pair a device there first.	Es zeigt gerade keinen Code. Klicken Sie dort zuerst auf „Gerät koppeln“.
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted in place (after "Couldn't extract {name}: "); {folder} holds the files extracted so far
 #, machine
@@ -2864,6 +2955,10 @@
 #. Torrent settings, under "Find peers on the local network"
 #, machine
 	It tells the computers on your network which torrents you have.	Es teilt den Computern in Ihrem Netzwerk mit, welche Torrents Sie haben.
+#. message or event log entry in the main window
+#. Send to device: why it was not sent: the device unpaired this computer
+#, machine
+	it unpaired this computer. Pair it again to send to it.	es hat die Kopplung mit diesem Computer aufgehoben. Koppeln Sie es erneut, um daran zu senden.
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
 #, machine
@@ -2885,6 +2980,13 @@
 #. RSS feeds window: in the empty list of articles of a feed not read yet
 #, machine
 	Its articles show here once the feed is read.	Die Artikel werden hier angezeigt, sobald der Feed gelesen wurde.
+#. message or event log entry in the main window
+#, machine
+	its certificate changed since it was paired. Pair it again if you trust it.	sein Zertifikat hat sich seit der Kopplung geändert. Koppeln Sie es erneut, wenn Sie ihm vertrauen.
+#. text in the Options window
+#. Options → Remote → Send to devices: the device's certificate is not the one expected
+#, machine
+	Its certificate is not the one expected. Pair it again from its own code.	Sein Zertifikat ist nicht das erwartete. Koppeln Sie es erneut mit seinem eigenen Code.
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted in place (after "Couldn't extract {name}: "); HatchZip took its files out (the archive is gone), but moving them stopped: {to} holds those moved, {left} the others, {error} the system's reason
 #. {error} = an error message (keep the braces as they are)
@@ -3167,6 +3269,10 @@
 #. noun: the user name and password section
 #, machine
 	Login	Anmeldung
+#. text in phone.rs
+#. the phone's Settings page: the theme
+#, machine
+	Look	Aussehen
 #. checkbox in the Options window
 #. Options → Archives → Link grabber check box (IDM's Download all links looks every link up)
 #, machine
@@ -3582,6 +3688,9 @@
 #. remote control page (on a phone): its menu's button
 #, machine
 	More	Mehr
+#. text in phone.rs
+#, machine
+	More options	Weitere Optionen
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -4077,6 +4186,10 @@
 #. text in the Options window
 #, machine
 	Note: These settings don't relate to queue processing	Hinweis: Diese Einstellungen beziehen sich nicht auf die Warteschlangenverarbeitung
+#. text in the Options window
+#. Options → Remote → Send to devices: nothing answered at the address
+#, machine
+	Nothing answers there. Check that its remote control is on, on the same network.	Dort antwortet nichts. Prüfen Sie, ob seine Fernsteuerung eingeschaltet ist, im selben Netzwerk.
 #. message or event log entry in the main window
 #, machine
 	Nothing to download in {item}: drop links, a .torrent file, or a list of addresses (.txt, .ef2).	Nichts zum Herunterladen in {item}: Legen Sie Links, eine .torrent-Datei oder eine Adressliste (.txt, .ef2) ab.
@@ -4253,6 +4366,11 @@
 #. step 1 of turning on the Safari extension
 #, machine
 	Open Safari.	Safari öffnen.
+#. text in phone.rs
+#. a finished download's own button in the phone's list; {name} its file's name
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	Open the folder of {name}	Ordner von {name} öffnen
 #. text in the Scheduler window
 #, machine
 	Open the following file when done	Folgende Datei nach Abschluss öffnen
@@ -4319,7 +4437,8 @@
 #. text in gallerydlg.rs; text in the Download video window
 #, machine
 	Page address	Seitenadresse
-#. text in remote.rs
+#. button in the Options window; text in remote.rs
+#. button: pair with the device whose address and code are typed
 #. remote control page (on a phone): button: pair this phone with MDM
 #, machine
 	Pair	Koppeln
@@ -4344,6 +4463,11 @@
 #. Options → Remote: label above the list of paired phones and computers
 #, machine
 	Paired devices:	Gekoppelte Geräte:
+#. text in the Options window
+#. Options → Remote → Send to devices: pairing is going on
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Pairing...	Wird gekoppelt...
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -4381,6 +4505,10 @@
 #. Site rule: label before the proxy's password, beside its user name
 #, machine
 	Password:	Passwort:
+#. text in a dialog box
+#. verb: a button that puts the clipboard's text in the box beside it
+#, machine
+	Paste	Einfügen
 #. text in the Add torrent window
 #. "Look up" is the button that reads the torrent: use its translation
 #, machine
@@ -4406,6 +4534,10 @@
 #. remote control page (on a phone): button: pause a download
 #, machine
 	Pause	Anhalten
+#. text in phone.rs
+#. the phone's summary card: a button that pauses every running download
+#, machine
+	Pause all	Alle anhalten
 #. text in the download list (sizes, speeds, status)
 #. tooltip of the greyed Move button in File Properties
 #, machine
@@ -4414,6 +4546,11 @@
 #. tooltip of File Properties' greyed Connection... button while the download runs
 #, machine
 	Pause the download to change how it connects	Pausieren Sie den Download, um die Verbindungseinstellungen zu ändern
+#. text in phone.rs
+#. a download's own button in the phone's list; {name} its file's name
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	Pause {name}	{name} anhalten
 #. text in a download's progress window
 #. a download's status (state it is in, not a command): stopped for now
 #, machine
@@ -4639,6 +4776,10 @@
 #. column title: how much came from the peer
 #, machine
 	Received	Empfangen
+#. message or event log entry in the main window
+#. a download's event log: its file was handed over by a paired phone or computer; {device} = its name
+#, machine
+	Received from {device}	Empfangen von {device}
 #. text in a download's progress window
 #. the trailing ... means it is still going on: keep it
 #, machine
@@ -4726,6 +4867,9 @@
 #. noun: label before the new file or folder name in Add torrent
 #, machine
 	Rename	Umbenennen
+#. text in a dialog box
+#, machine
+	Rename the file	Datei umbenennen
 #. text in the Batch download window
 #. group box title: what the * in the address is replaced with (numbers or letters)
 #, machine
@@ -4761,6 +4905,11 @@
 #. link after "Download complete is snoozed until 14:30": ends the snooze now
 #, machine
 	Resume now	Jetzt wieder anzeigen
+#. text in phone.rs
+#. a download's own button in the phone's list; {name} its file's name
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	Resume {name}	{name} fortsetzen
 #. message or event log entry in the main window
 #. event log entry, past tense: the download resumed (just now)
 #, machine
@@ -4841,6 +4990,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	San Marino	San Marino
+#. text in a dialog box
+#. Certificate warning: Subject Alternative Names (SAN) on the certificate
+#, machine
+	SAN: {san}	SAN: {san}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -4855,6 +5008,10 @@
 #. text in a dialog box
 #, machine
 	Save As	Speichern unter
+#. text in a download's progress window
+#. label on the phone's download page: where the file is saved
+#, machine
+	Save as	Speichern unter
 #. text in the Options window
 #. Options → Save to, a check box: new downloads of every category go to General's folder; {category} is General's name
 #. {category} = a category name such as "Music" (keep the braces as they are)
@@ -4902,6 +5059,9 @@
 #. noun: opens the Scheduler (the tool that starts queues on time)
 #, machine
 	Scheduler	Zeitplaner
+#. text in phone.rs
+#, machine
+	Search downloads	Downloads durchsuchen
 #. text in langpick.rs
 #, machine
 	Search:	Suchen:
@@ -4953,6 +5113,10 @@
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 #, machine
 	Selected: {files}, {size}	Ausgewählt: {files}, {size}
+#. text in the Options window
+#. Options → Remote → Send to devices: what the window does; "Remote" and "Pair a device" are MDM's page and button on the other device
+#, machine
+	Send downloads to a phone or another computer with MDM on this network. On it, turn on Remote and click Pair a device, then type its code here.	Senden Sie Downloads an ein Telefon oder einen anderen Computer mit MDM in diesem Netzwerk. Schalten Sie dort „Fernzugriff“ ein und klicken Sie auf „Gerät koppeln“, dann geben Sie hier seinen Code ein.
 #. text in crashui.rs
 #. crash report window button: open GitHub's crash report form filled in
 #, machine
@@ -4960,6 +5124,24 @@
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Send this to a friend:	Dies an einen Freund senden:
+#. text in a dialog box; text in the Download video window
+#. Download File Info's button: a menu of the paired phones and computers to send this download to
+#. Download video's button: a menu of the paired phones and computers to send the video to (it is downloaded here first, then its file is sent)
+#, machine
+	Send to	Senden an
+#. message or event log entry in the main window
+#. title of the message saying what Send to device did
+#, machine
+	Send to device	An Gerät senden
+#. window title in the Options window
+#. window title: Options → Remote → Send to devices...
+#, machine
+	Send to devices	An Geräte senden
+#. button in the Options window
+#. Options → Remote button: opens the window that pairs MDM with a phone or another computer it sends downloads to
+#. the trailing ... means it opens a window: keep it
+#, machine
+	Send to devices...	An Geräte senden...
 #. text in the Options window
 #. Options → Accounts: checkbox: magnet links and .torrent files go to the first account's service, which downloads them; MDM then downloads the files from it (no connections to peers)
 #, machine
@@ -5023,6 +5205,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	Setting it up failed: {error}	Einrichtung fehlgeschlagen: {error}
+#. text in phone.rs
+#. the phone's bottom bar: the page of the app's settings
+#, machine
+	Settings	Einstellungen
 #. button in the Options window
 #. button: opens the DNS's details (how it's asked, its servers, a test)
 #. the trailing ... means it opens a window: keep it
@@ -5107,6 +5293,11 @@
 #. button in the browser extension's window: open the tutorial that adds the extension
 #, machine
 	Show me how	Anleitung anzeigen
+#. text in extension.rs
+#. the "Show me how" button's name for a screen reader; {name} = the browser
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	Show me how to add the extension to {name}	Anleitung zum Hinzufügen der Erweiterung zu {name}
 #. option (radio button) in the Options window
 #, machine
 	Show minimized	Minimiert anzeigen
@@ -5362,6 +5553,10 @@
 #. tab title: the tool that limits the download speed
 #, machine
 	Speed Limiter	Geschwindigkeitsbegrenzer
+#. text in phone.rs
+#. the phone's Settings page: the speed limiter's settings
+#, machine
+	Speed limiter	Geschwindigkeitsbegrenzer
 #. window title in a dialog box
 #, machine
 	Speed Limiter settings	Einstellungen des Geschwindigkeitsbegrenzers
@@ -5405,6 +5600,10 @@
 #. button in a dialog box
 #, machine
 	Start Download	Download starten
+#. text in a dialog box
+#. the phone's Add a link sheet: its go button
+#, machine
+	Start download	Download starten
 #. text in the Scheduler window; checkbox in the Scheduler window
 #, machine
 	Start download at	Download starten um
@@ -5693,6 +5892,10 @@
 #. text in a download's Properties window
 #, machine
 	The address must be an http(s) or ftp(s) address	Die Adresse muss eine HTTP(S)- oder FTP(S)-Adresse sein
+#. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
+#. {author}: the name of the person who made the Android app (shown as a link)
+#, machine
+	The Android app: {author}	Die Android-App: {author}
 #. text in extracting archives (a download's log, the Archive password window)
 #, machine
 	The archive could not be moved to the Recycle Bin: it was kept	Das Archiv konnte nicht in den Papierkorb verschoben werden: Es wurde behalten
@@ -5727,6 +5930,10 @@
 #. in Download video, on macOS and Linux (no button: the system installs it)
 #, machine
 	The best qualities, MP3, Opus and FLAC need ffmpeg: install it with your system's package manager (or Homebrew).	Die besten Qualitäten, MP3, Opus und FLAC, benötigen ffmpeg: Installieren Sie es mit dem Paketmanager Ihres Systems (oder Homebrew).
+#. text in phone.rs
+#. the phone's Browser page, until the app's own browser comes
+#, machine
+	The browser is coming soon	Der Browser kommt bald
 #. text in the settings
 #. an error: the browser's VPN or proxy extension logs in to its proxy itself, and MDM can't; Options → Proxy / Socks → Network adapter is where an adapter can be chosen
 #, machine
@@ -5758,6 +5965,10 @@
 #. Options → Accounts: the sign-in code ran out before it was used
 #, machine
 	the code expired: sign in again	Der Code ist abgelaufen: erneut anmelden
+#. message or event log entry in the main window
+#. Send to device: why it was not sent: the pairing code was refused
+#, machine
+	the code was refused.	der Code wurde abgelehnt.
 #. message or event log entry in the main window
 #. in the empty download list, under its title
 #, machine
@@ -5869,6 +6080,10 @@
 #. text in extension.rs
 #, machine
 	The extension is already in this app. Apple hasn't notarized this build, so Safari needs these steps to allow it.	Die Erweiterung ist bereits in dieser App enthalten. Apple hat dieses Build nicht notariell beglaubigt, daher sind diese Schritte nötig, damit Safari sie zulässt.
+#. message or event log entry in the main window
+#. Send to device: why it was not sent: the file arrived damaged (its checksum differs)
+#, machine
+	the file arrived damaged. Send it again.	die Datei kam beschädigt an. Senden Sie sie erneut.
 #. text in errors.rs
 #, machine
 	the file changed on the server	Die Datei auf dem Server wurde geändert.
@@ -6206,6 +6421,10 @@
 #. why OK is greyed when naming a new queue
 #, machine
 	There is already a queue with this name	Es gibt bereits eine Warteschlange mit diesem Namen
+#. message or event log entry in the main window
+#. Send to device: why it was not sent: not enough free space on the device
+#, machine
+	there is not enough free space on it.	dort ist nicht genug freier Speicherplatz.
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: "); HatchZip is a program's name
 #, machine
@@ -6409,6 +6628,14 @@
 #. shown when Move or Rename is refused: a torrent saved straight in Save to shares that folder with other files
 #, machine
 	This torrent shares its destination folder	Dieser Torrent teilt seinen Zielordner mit anderen Dateien
+#. text in edition.rs
+#. why the Google Play version of MDM doesn't download an address; {site} = the site ("youtube.com")
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+#, machine
+	This version of Mister Download Manager, from Google Play, doesn't download from {site}.	Diese Version von Mister Download Manager aus Google Play lädt nicht von {site} herunter.
+#. text in errors.rs
+#, machine
+	this version's helpers come with the app and are updated with it	Die Hilfsprogramme dieser Version sind in der App enthalten und werden mit ihr aktualisiert
 #. text in the Download video window
 #. the Download video window: the page's video is copy-protected
 #, machine
@@ -6667,6 +6894,9 @@
 #. Site rule: OK with no site, or one with a space in it
 #, machine
 	Type a site, such as example.com or *.example.com	Geben Sie eine Website ein, z. B. example.com oder *.example.com
+#. text in the Options window
+#, machine
+	Type an address of the local network, such as 192.168.1.20.	Geben Sie eine Adresse des lokalen Netzwerks ein, etwa 192.168.1.20.
 #. text in the settings
 #. Options → DNS: no server address was typed
 #, machine
@@ -6762,6 +6992,10 @@
 #. Snooze menu of the Download complete window: show no Download complete window until MDM is started again
 #, machine
 	Until MDM restarts	Bis zum Neustart von MDM
+#. text in phone.rs
+#. the phone's Browser page, under "The browser is coming soon"
+#, machine
+	Until then, share a link from any browser to Mister Download Manager, or copy it and tap Add link.	Bis dahin teilen Sie einen Link aus einem beliebigen Browser mit Mister Download Manager, oder kopieren Sie ihn und tippen Sie auf Link hinzufügen.
 #. button in the Options window
 #. button (short): move the account up the list (accounts are asked in the list's order)
 #, machine
@@ -6921,6 +7155,18 @@
 #. a country's name (where a download's server is)
 #, machine
 	Uzbekistan	Usbekistan
+#. text in a dialog box
+#. Certificate warning: certificate start date when end date is unavailable; {from} is YYYY-MM-DD
+#, machine
+	Validity: from {from}	Gültigkeit: ab {from}
+#. text in a dialog box
+#. Certificate warning: certificate expiry date when start date is unavailable; {to} is YYYY-MM-DD
+#, machine
+	Validity: until {to}	Gültigkeit: bis {to}
+#. text in a dialog box
+#. Certificate warning: certificate validity date range; {from} and {to} are YYYY-MM-DD
+#, machine
+	Validity: {from} – {to}	Gültigkeit: {from} – {to}
 #. text in a download's progress window
 #, machine
 	Value	Wert
@@ -6956,6 +7202,11 @@
 #. a download's status while the finished file is checked against its checksum; {percent} how much is checked, e.g. "45%"
 #, machine
 	Verifying... ({percent})	Wird überprüft... ({percent})
+#. text in phone.rs
+#. the phone's Settings page, under About: the app's version, "Version 0.6.0"
+#. {version} = a version number (keep the braces as they are)
+#, machine
+	Version {version}	Version {version}
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #. {version} = a version number (keep the braces as they are)
 #, machine
@@ -6970,7 +7221,7 @@
 #. {version} = a version number (keep the braces as they are)
 #, machine
 	Version {version} is ready: used once its downloads end	Version {version} ist bereit: Wird verwendet, sobald die Downloads beendet sind
-#. text in the download list (sizes, speeds, status)
+#. text in the download list (sizes, speeds, status); text in the Download video window
 #. category name: video files
 #, machine
 	Video	Video
@@ -6993,6 +7244,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Vietnam	Vietnam
+#. text in phone.rs
+#. the phone's Settings page: the group of how the app looks
+#, machine
+	View	Ansicht
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -7014,7 +7269,8 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	volume {n} of it is missing	Volume {n} fehlt
-#. text in remote.rs
+#. text in the Options window; text in remote.rs
+#. Options → Remote → Send to devices: codes were tried too fast
 #. remote control page (on a phone): codes were tried too fast
 #, machine
 	Wait a moment, then try again.	Warten Sie einen Moment und versuchen Sie es dann erneut.
@@ -7148,7 +7404,8 @@
 #. remote control page (on a phone): pairing failed and the code is void now
 #, machine
 	Wrong code. Show a new code in MDM and try again.	Falscher Code. Zeigen Sie einen neuen Code in MDM an und versuchen Sie es erneut.
-#. text in remote.rs
+#. text in the Options window; text in remote.rs
+#. Options → Remote → Send to devices: the code typed is wrong; {n} = how many more codes may be tried
 #. remote control page (on a phone): pairing failed; {n} = how many more codes may be tried
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -7351,6 +7608,10 @@
 #. Options → Remote → Pair a device: done; {device} = the name it was given
 #, machine
 	{device} is paired. It can control MDM now.	{device} ist gekoppelt. Es kann MDM jetzt steuern.
+#. text in the Options window
+#. Options → Remote → Send to devices: paired; {device} = its name
+#, machine
+	{device} is paired. Right-click a download, then Send to.	{device} ist gekoppelt. Klicken Sie mit der rechten Maustaste auf einen Download, dann auf Senden an.
 #. text in phone.rs; text in remote.rs; text in traypanel.rs
 #. how much of a download (or of several) is in: "5.6 GB of 10.7 GB"
 #. remote control page (on a phone): progress; {done} and {size} are sizes ("1.2 MB of 7.5 MB")
@@ -7424,6 +7685,10 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	{folder}: only its first {n} files	{folder}: nur die ersten {n} Dateien
+#. text in the Download video window
+#. frames a second of a video's choice, "24 fps"
+#, machine
+	{fps} fps	{fps} fps
 #. text in a download's progress window
 #. {have} and {total} = numbers of pieces; {size} = one piece's size
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
@@ -7505,6 +7770,16 @@
 #. {name} = a file name; {error} = an error message (keep the braces as they are)
 #, machine
 	{name} could not be downloaded: {error}	{name} konnte nicht heruntergeladen werden: {error}
+#. message or event log entry in the main window
+#. Send to device: a download could not be sent; {name} = its file name or address, {device} = the paired device's name, {why} = the reason
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	{name} could not be sent to {device}: {why}	{name} konnte nicht an {device} gesendet werden: {why}
+#. message or event log entry in the main window
+#. Send to device: the download failed here, so its file can't be sent; {name} = its file name
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	{name} failed here, so it was not sent.	{name} ist hier fehlgeschlagen und wurde daher nicht gesendet.
 #. text in extracting archives (a download's log, the Archive password window)
 #. in the "7-Zip needed" window: {name} is the archive's file name; 7-Zip is a program's name
 #. {name} = a file name (keep the braces as they are)
@@ -7535,6 +7810,11 @@
 #. {name} = a file name (keep the braces as they are)
 #, machine
 	{name} isn't offered as {how}.	{name} wird nicht als {how} angeboten.
+#. message or event log entry in the main window
+#. Send to device: a download was sent; {name} = its file name or address, {device} = the paired phone's or computer's name
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	{name} was sent to {device}.	{name} wurde an {device} gesendet.
 #. message or event log entry in the main window
 #. a video's or gallery's log: a newer yt-dlp (or gallery-dl) is in, and the download starts again with it; {name} = yt-dlp or gallery-dl, {version} = the new version
 #. {name} = a file name; {version} = a version number (keep the braces as they are)
@@ -7738,6 +8018,10 @@
 #. {s} = seconds (keep the braces as they are)
 #, machine
 	{s} sec	{s} Sek
+#. text in phone.rs
+#. the phone's Settings page, under Look: the theme's name, then that it is light or dark as the phone is
+#, machine
+	{theme} · follows the phone's light or dark	{theme} · folgt dem hellen oder dunklen Modus des Telefons
 #. text in a dialog box
 #. the title of another window of a kind while the first is open (several Download File Info windows, one per link): {title} the window's own title, {n} its number, "Download File Info (2)"
 #. {n} = a number (keep the braces as they are)
@@ -7777,6 +8061,10 @@ column	Added	Hinzugefügt
 #. noun: the download's description
 #, machine
 column	Description	Beschreibung
+#. column title in the download list in the download list
+#. column title: how long the download was active from start to finish
+#, machine
+column	Download duration	Download-Dauer
 #. column title in the download list in the download list
 #, machine
 column	File Name	Dateiname
@@ -9344,6 +9632,11 @@ menu	OpenGL's first frame didn't show within 10 seconds	Der erste Frame von Open
 #. View → Draw with: a greyed note; why MDM no longer draws with OpenGL: MDM crashed or was closed while starting with it
 #, machine
 menu	OpenGL's last start ended before its first frame	Der letzte Start von OpenGL endete vor dem ersten Frame
+#. menu command in the main window
+#. right-click → Send to: opens the window that pairs MDM with a phone or another computer to send downloads to
+#. the trailing ... means it opens a window: keep it
+#, machine
+menu	Pair a device...	Gerät koppeln...
 #. menu command in the main window; menu command in a download's progress window
 #. what double-clicking a download does — noun: show its properties
 #. noun: opens the download's Properties window
@@ -9411,6 +9704,15 @@ menu	Schedule	Zeitplan
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
 menu	Select &all	Alle au&swählen
+#. menu command in the main window
+#. right-click menu: the submenu of the paired MDMs (a phone, another computer) a download can be sent to
+#, machine
+menu	Send to	Senden an
+#. menu command in the main window
+#. verb: sends the downloaded file to another app (Android's share sheet)
+#. the trailing ... means it opens a window: keep it
+#, machine
+menu	Share...	Teilen...
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
@@ -9606,114 +9908,3 @@ unit	{n} MB	{n} MB
 #. {n} = a number (keep the braces as they are)
 #, machine
 unit	{n} MB/sec	{n} MB/s
-#, machine
-	Devices this MDM sends to:	Geräte, an die MDM sendet:
-#, machine
-	Found on this network:	In diesem Netzwerk gefunden:
-#, machine
-	It could not be paired.	Die Kopplung ist fehlgeschlagen.
-#, machine
-	it does not answer. Check that MDM runs there, on the same network.	es antwortet nicht. Prüfen Sie, ob MDM dort läuft, im selben Netzwerk.
-#, machine
-	it is not on the local network.	es ist nicht im lokalen Netzwerk.
-#, machine
-	It shows no code now. Click Pair a device there first.	Es zeigt gerade keinen Code. Klicken Sie dort zuerst auf „Gerät koppeln“.
-#, machine
-	it unpaired this computer. Pair it again to send to it.	es hat die Kopplung mit diesem Computer aufgehoben. Koppeln Sie es erneut, um daran zu senden.
-#, machine
-	its certificate changed since it was paired. Pair it again if you trust it.	sein Zertifikat hat sich seit der Kopplung geändert. Koppeln Sie es erneut, wenn Sie ihm vertrauen.
-#, machine
-	Its certificate is not the one expected. Pair it again from its own code.	Sein Zertifikat ist nicht das erwartete. Koppeln Sie es erneut mit seinem eigenen Code.
-#, machine
-	Nothing answers there. Check that its remote control is on, on the same network.	Dort antwortet nichts. Prüfen Sie, ob seine Fernsteuerung eingeschaltet ist, im selben Netzwerk.
-#, machine
-	Pairing...	Wird gekoppelt...
-#, machine
-	Received from {device}	Empfangen von {device}
-#, machine
-	Send downloads to a phone or another computer with MDM on this network. On it, turn on Remote and click Pair a device, then type its code here.	Senden Sie Downloads an ein Telefon oder einen anderen Computer mit MDM in diesem Netzwerk. Schalten Sie dort „Fernzugriff“ ein und klicken Sie auf „Gerät koppeln“, dann geben Sie hier seinen Code ein.
-#, machine
-	Send to	Senden an
-#, machine
-	Send to device	An Gerät senden
-#, machine
-	Send to devices	An Geräte senden
-#, machine
-	Send to devices...	An Geräte senden...
-#, machine
-	the code was refused.	der Code wurde abgelehnt.
-#, machine
-	the file arrived damaged. Send it again.	die Datei kam beschädigt an. Senden Sie sie erneut.
-#, machine
-	there is not enough free space on it.	dort ist nicht genug freier Speicherplatz.
-#, machine
-	Type an address of the local network, such as 192.168.1.20.	Geben Sie eine Adresse des lokalen Netzwerks ein, etwa 192.168.1.20.
-#, machine
-	{device} is paired. Right-click a download, then Send to.	{device} ist gekoppelt. Klicken Sie mit der rechten Maustaste auf einen Download, dann auf Senden an.
-#, machine
-	{name} could not be sent to {device}: {why}	{name} konnte nicht an {device} gesendet werden: {why}
-#, machine
-	{name} failed here, so it was not sent.	{name} ist hier fehlgeschlagen und wurde daher nicht gesendet.
-#, machine
-	{name} was sent to {device}.	{name} wurde an {device} gesendet.
-#, machine
-menu	Pair a device...	Gerät koppeln...
-#, machine
-menu	Send to	Senden an
-@plural	{n} paused|{n} paused	{n} pausiert|{n} pausiert
-#, machine
-	about {time} left	noch etwa {time}
-#, machine
-	Add a link	Link hinzufügen
-#, machine
-	Add link	Link hinzufügen
-#, machine
-	All options	Alle Optionen
-#, machine
-	Connections per download	Verbindungen pro Download
-#, machine
-	Copy the address	Adresse kopieren
-#, machine
-	Look	Aussehen
-#, machine
-	More options	Weitere Optionen
-#, machine
-	Open the folder of {name}	Ordner von {name} öffnen
-#, machine
-	Paste	Einfügen
-#, machine
-	Pause all	Alle anhalten
-#, machine
-	Pause {name}	{name} anhalten
-#, machine
-	Rename the file	Datei umbenennen
-#, machine
-	Resume {name}	{name} fortsetzen
-#, machine
-	Save as	Speichern unter
-#, machine
-	Search downloads	Downloads durchsuchen
-#, machine
-	Settings	Einstellungen
-#, machine
-	Speed limiter	Geschwindigkeitsbegrenzer
-#, machine
-	Start download	Download starten
-#, machine
-	The browser is coming soon	Der Browser kommt bald
-#, machine
-	Until then, share a link from any browser to Mister Download Manager, or copy it and tap Add link.	Bis dahin teilen Sie einen Link aus einem beliebigen Browser mit Mister Download Manager, oder kopieren Sie ihn und tippen Sie auf Link hinzufügen.
-#, machine
-	Version {version}	Version {version}
-#, machine
-	View	Ansicht
-#, machine
-	{theme} · follows the phone's light or dark	{theme} · folgt dem hellen oder dunklen Modus des Telefons
-#, machine
-@plural	{n} choice|{n} choices	{n} Auswahl|{n} Auswahlmöglichkeiten
-#, machine
-	Audio only	Nur Audio
-#, machine
-	Download {choice} · {size}	{choice} herunterladen · {size}
-#, machine
-	{fps} fps	{fps} fps

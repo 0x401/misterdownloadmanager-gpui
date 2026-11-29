@@ -55,7 +55,7 @@ mod settings;
 mod widgets;
 
 // What the window itself reaches for, from the modules that own it.
-use browser::BrowserLookup;
+use browser::{BrowserLookup, PlaylistState};
 pub(crate) use browser::query_host_status;
 pub(crate) use files::*;
 pub(crate) use overlays::ConfirmAction;
@@ -429,6 +429,9 @@ pub struct Shell {
     /// The look-up said the site needs a JavaScript runtime (#852), so the
     /// Add sheet offers to install one and to look the page up again.
     pub(crate) video_runtime_missing: bool,
+    /// A playlist being listed for the Add sheet, with the entries ticked to
+    /// download. None for a single video or a plain link.
+    pub(crate) video_list: Option<PlaylistState>,
     pub(crate) browser_lookup: Option<BrowserLookup>,
     pub(crate) link_batches: std::collections::HashMap<String, (usize, usize, Vec<String>)>,
     pub(crate) helper_status: String,
@@ -701,6 +704,7 @@ impl Shell {
             video_state: String::new(),
             video_install: false,
             video_runtime_missing: false,
+            video_list: None,
             browser_lookup: None,
             link_batches: std::collections::HashMap::new(),
             helper_status: String::new(),

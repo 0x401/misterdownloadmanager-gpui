@@ -66,6 +66,20 @@ pub(crate) fn query_host_status() -> bool {
     false
 }
 
+/// A playlist being listed for the Add sheet. Entries arrive as yt-dlp reads
+/// them, so the sheet can show them long before the whole list is done.
+pub(crate) struct PlaylistState {
+    pub(crate) title: String,
+    pub(crate) total: Option<u64>,
+    pub(crate) entries: Vec<mdm_core::video::PlaylistEntry>,
+    pub(crate) checked: Vec<bool>,
+    pub(crate) done: bool,
+    pub(crate) error: Option<String>,
+    /// The page the list was found at, for the downloads started from it.
+    pub(crate) url: String,
+    pub(crate) context: mdm_core::video::VideoContext,
+}
+
 /// A quality-menu look-up the browser's extension asked for. One at a time:
 /// the menu can only show one page's choices, and a new request replaces the
 /// old one. Kept for a few minutes so a slow menu can still pick a choice.
@@ -142,8 +156,54 @@ impl Shell {
         if events.is_empty() {
             return;
         }
+        // A list was found: start listing its videos after the borrow of the
+        // event queue is over.
+        let mut list_page: Option<String> = None;
         for event in events {
             match event {
+                mdm_core::video::Event::ListPage { title, total } => {
+                    let url = self
+                        .surfaces
+                        .add
+                        .as_ref()
+                        .map(|s| s.url.clone())
+                        .unwrap_or_default();
+                    self.video_list = Some(PlaylistState {
+                        title,
+                        total,
+                        entries: Vec::new(),
+                        checked: Vec::new(),
+                        done: false,
+                        error: None,
+                        url,
+                        context: mdm_core::video::VideoContext::default(),
+                    });
+                    self.video_lookup = None;
+                    self.video_state = tr("Listing the videos…").into();
+                    list_page = Some(
+                        self.video_list
+                            .as_ref()
+                            .map(|l| l.url.clone())
+                            .unwrap_or_default(),
+                    );
+                }
+                mdm_core::video::Event::List { title, total, entries, done, error } => {
+                    if let Some(list) = &mut self.video_list {
+                        if !title.is_empty() {
+                            list.title = title;
+                        }
+                        if total.is_some() {
+                            list.total = total;
+                        }
+                        for entry in entries {
+                            list.checked.push(!entry.unavailable);
+                            list.entries.push(entry);
+                        }
+                        list.done = done;
+                        list.error = error;
+                    }
+                    cx.notify();
+                }
                 mdm_core::video::Event::LookupTagged { token, result } => {
                     let Some(slot) = self.browser_lookup.as_mut() else {
                         continue;
@@ -269,6 +329,12 @@ impl Shell {
                     self.video_state = why;
                 }
             }
+        }
+        if let Some(url) = list_page
+            && let Some(hub) = &self.video
+            && let Err(why) = hub.list(url, mdm_core::video::VideoContext::default())
+        {
+            self.video_state = why;
         }
         cx.notify();
     }

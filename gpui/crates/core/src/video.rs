@@ -93,6 +93,9 @@ pub type LookupSubs = mdm_tools::video::Subs;
 /// so the UI never needs the engine crate).
 pub type Subtitle = mdm_tools::resolve::SubChoice;
 
+/// One entry of a playlist, in the engine's own form.
+pub type PlaylistEntry = mdm_tools::playlist::Entry;
+
 /// A menu choice only counts when it comes from the same cookie store as the
 /// look-up (Firefox containers). Older senders leave both unset: an empty
 /// store name is the default one.
@@ -129,6 +132,18 @@ pub enum Event {
     },
     Started { id: u64 },
     Failed { id: u64, why: String },
+    /// The page turned out to be a list: its title and size. The UI asks for
+    /// its entries with [`VideoHub::list`].
+    ListPage { title: String, total: Option<u64> },
+    /// A playlist's entries as yt-dlp lists them. Sent repeatedly with the
+    /// entries seen since the last one, until `done`.
+    List {
+        title: String,
+        total: Option<u64>,
+        entries: Vec<PlaylistEntry>,
+        done: bool,
+        error: Option<String>,
+    },
 }
 
 /// A video's state, read by the UI on each tick.
@@ -227,6 +242,7 @@ impl VideoHub {
         };
         let keep = token.is_some();
         let born = std::time::Instant::now();
+        let list_tx = tx.clone();
         self.runtime.spawn(async move {
             let from = from_browser(&context);
             let exe = installed.exe.clone();
@@ -279,12 +295,22 @@ impl VideoHub {
                             info,
                         })
                     }
-                    mdm_tools::resolve::Looked::List(list) => Err(crate::i18n::fmt(
-                        crate::i18n::t(
-                            "This is a playlist: {title} (downloading all of it isn't supported yet)",
-                        ),
-                        &[("title", &list.title)],
-                    )),
+                    mdm_tools::resolve::Looked::List(list) => {
+                        if keep {
+                            // The browser's quality menu only offers single
+                            // videos; point the person at the app's window.
+                            Err(crate::i18n::t(
+                                "This is a playlist: open it in the app to choose its videos",
+                            )
+                            .to_owned())
+                        } else {
+                            let _ = list_tx.send(Event::ListPage {
+                                title: list.title,
+                                total: list.total,
+                            });
+                            Err(String::new())
+                        }
+                    }
                 }
             })
             .await
@@ -483,6 +509,49 @@ impl VideoHub {
                 job.handle.stop();
             }
         }
+    }
+
+    /// List a page's videos (a playlist or channel) the way the original
+    /// window does: yt-dlp runs flat and lazy, and the entries are handed to
+    /// the UI as they arrive. `context` is the browser's request so a site
+    /// needing a login lists the same videos the page showed.
+    pub fn list(&self, url: String, context: VideoContext) -> Result<(), String> {
+        let tools = crate::store::data_dir().join("tools");
+        let installed = mdm_tools::installed(&tools)
+            .ok_or_else(|| crate::i18n::t("Downloading videos needs yt-dlp").to_owned())?;
+        let listing = mdm_tools::playlist::Listing::start(
+            &installed.exe,
+            &url,
+            &from_browser(&context),
+            1,
+            None,
+        )
+        .map_err(|e| e.to_string())?;
+        let tx = self.tx.clone();
+        self.runtime.spawn(async move {
+            let listing = tokio::task::spawn_blocking(move || {
+                let mut seen = 0usize;
+                loop {
+                    let progress = listing.progress();
+                    let fresh = listing.entries_from(seen);
+                    seen += fresh.len();
+                    let done = progress.done;
+                    let _ = tx.send(Event::List {
+                        title: progress.title.unwrap_or_default(),
+                        total: progress.total,
+                        entries: fresh,
+                        done,
+                        error: progress.error,
+                    });
+                    if done {
+                        return;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(200));
+                }
+            });
+            let _ = listing.await;
+        });
+        Ok(())
     }
 }
 

@@ -14,6 +14,26 @@ use crate::theme::{Tokens, layout};
 
 use super::*;
 
+/// A playlist's title becomes one folder under Save to.
+fn sanitize_folder(title: &str) -> String {
+    let name: String = title
+        .chars()
+        .map(|c| {
+            if c.is_control() || r#"<>:"/\|?*"#.contains(c) {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    let name = name.trim().trim_end_matches(['.', ' ']);
+    if name.is_empty() {
+        "playlist".to_owned()
+    } else {
+        name.chars().take(120).collect()
+    }
+}
+
 /// Which group of video qualities the Add sheet shows.
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum QualityTab {
@@ -212,6 +232,7 @@ impl Shell {
             embed_subs: false,
         });
         self.video_lookup = None;
+        self.video_list = None;
         self.video_state.clear();
         self.lookup_video(&url);
         cx.notify();
@@ -243,6 +264,12 @@ impl Shell {
         };
         if sheet.url.is_empty() {
             self.surfaces.add = Some(sheet);
+            return;
+        }
+        // A playlist adds one download per ticked video, all with one quality.
+        if let Some(list) = self.video_list.take() {
+            self.add_playlist(&list, &sheet, cx);
+            self.close_add(window, cx);
             return;
         }
         // A video page downloads through the video engine, with the quality
@@ -547,6 +574,137 @@ impl Shell {
         }
         column.into_any_element()
     }
+    /// Add each ticked video of a playlist as its own download, all with one
+    /// quality, into a folder named after the list. The entries' own pages are
+    /// downloaded (not the playlist address), with the browser's context.
+    fn add_playlist(&mut self, list: &super::browser::PlaylistState, sheet: &AddSheet, cx: &mut Context<Self>) {
+        let folder = sheet.dir.join(sanitize_folder(&list.title));
+        // The best quality for every video, merged when ffmpeg can join the
+        // streams; otherwise a single stream yt-dlp can save as-is.
+        let merge = mdm_core::helpers::status(mdm_core::helpers::HelperKind::Ffmpeg).is_some();
+        let selector = if merge { "bv*+ba/b" } else { "b" };
+        let mut added = 0usize;
+        for (entry, on) in list.entries.iter().zip(&list.checked) {
+            if !*on || entry.unavailable {
+                continue;
+            }
+            let name = suggested_filename(&entry.title, "mp4");
+            self.start_video(
+                entry.url.clone(),
+                selector.to_owned(),
+                folder.clone(),
+                name,
+                list.context.clone(),
+                None,
+                mdm_core::video::LookupSubs::default(),
+                cx,
+            );
+            added += 1;
+        }
+        self.video_state = if added == 0 {
+            tr("No videos selected").into()
+        } else {
+            fmt(tr("Added {count} videos"), &[("count", &data(added))])
+        };
+    }
+
+    /// The playlist section of the Add sheet: the videos as they are listed,
+    /// each tickable, and one quality for all of them.
+    pub(crate) fn playlist_picker(
+        &self,
+        t: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let Some(list) = &self.video_list else {
+            return v_flex().into_any_element();
+        };
+        let mut column = v_flex().gap_1();
+        let count = list.entries.len();
+        let picked = list.checked.iter().filter(|on| **on).count();
+        let status = match (list.total, list.done) {
+            (Some(total), true) => fmt(
+                tr("{count} of {total} videos"),
+                &[("count", &data(count)), ("total", &data(total as usize))],
+            ),
+            (Some(total), false) => fmt(
+                tr("Listing videos… {count} of {total}"),
+                &[("count", &data(count)), ("total", &data(total as usize))],
+            ),
+            (None, _) => fmt(tr("Listing videos… {count}"), &[("count", &data(count))]),
+        };
+        column = column.child(
+            div()
+                .text_xs()
+                .text_color(t.text_tertiary)
+                .child(list.title.clone()),
+        );
+        column = column.child(div().text_xs().child(status));
+        if let Some(error) = &list.error {
+            column = column.child(
+                div()
+                    .text_xs()
+                    .text_color(t.danger)
+                    .child(error.clone()),
+            );
+        }
+        column = column.child(
+            Button::new("toggle-all-videos")
+                .label(if picked == count {
+                    tr("Unselect all")
+                } else {
+                    tr("Select all")
+                })
+                .ghost()
+                .small()
+                .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                    if let Some(list) = &mut this.video_list {
+                        let all = list.checked.iter().all(|on| *on);
+                        for on in &mut list.checked {
+                            *on = !all;
+                        }
+                    }
+                    cx.notify();
+                })),
+        );
+        let mut rows = v_flex()
+            .gap_1()
+            .max_h(rems(13.75))
+            .overflow_y_scrollbar();
+        for (index, entry) in list.entries.iter().enumerate() {
+            let on = list.checked.get(index).copied().unwrap_or(false);
+            rows = rows.child(
+                div()
+                    .px_2()
+                    .h(rems(1.625))
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .rounded(layout::RADIUS_SM)
+                    .border_1()
+                    .border_color(t.border)
+                    .id(("playlist-entry", index as u32))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                        if let Some(list) = &mut this.video_list
+                            && let Some(on) = list.checked.get_mut(index)
+                        {
+                            *on = !*on;
+                        }
+                        cx.notify();
+                    }))
+                    .child(
+                        div()
+                            .w(rems(1.0))
+                            .flex()
+                            .justify_center()
+                            .child(if on { "✓" } else { "" }),
+                    )
+                    .child(div().text_xs().child(entry.title.clone())),
+            );
+        }
+        column = column.child(rows);
+        column.into_any_element()
+    }
+
     /// The Add sheet: a link from the clipboard, the folder it lands in, and
     /// two buttons. It covers the window; Escape closes it, Enter starts it.
     pub(crate) fn add_sheet(
@@ -610,7 +768,11 @@ impl Shell {
                             .child(tr("Link")),
                     )
                     .child(Input::new(&sheet.input).w_full())
-                    .child(self.video_picker(t, sheet, cx))
+                    .child(if self.video_list.is_some() {
+                        self.playlist_picker(t, cx)
+                    } else {
+                        self.video_picker(t, sheet, cx)
+                    })
                     .child(
                         div()
                             .text_xs()
@@ -1003,5 +1165,17 @@ impl Shell {
                     ),
             )
             .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sanitize_folder;
+
+    #[test]
+    fn playlist_title_becomes_a_single_folder_name() {
+        assert_eq!(sanitize_folder("A/Playlist: 2026"), "A_Playlist_ 2026");
+        assert_eq!(sanitize_folder("  ..  "), "playlist");
+        assert_eq!(sanitize_folder("正常标题"), "正常标题");
     }
 }

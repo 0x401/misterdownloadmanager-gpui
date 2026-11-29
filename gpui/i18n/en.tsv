@@ -274,3 +274,12 @@
 	Split chapters	Split chapters
 	Save one file per chapter instead of one with them all.	Save one file per chapter instead of one with them all.
 	Split into chapters	Split into chapters
+	Listing the videos…	Listing the videos…
+	Listing videos… {count} of {total}	Listing videos… {count} of {total}
+	Listing videos… {count}	Listing videos… {count}
+	{count} of {total} videos	{count} of {total} videos
+	Select all	Select all
+	Unselect all	Unselect all
+	No videos selected	No videos selected
+	Added {count} videos	Added {count} videos
+	This is a playlist: open it in the app to choose its videos	This is a playlist: open it in the app to choose its videos

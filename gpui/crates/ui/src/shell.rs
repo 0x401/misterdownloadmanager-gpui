@@ -128,7 +128,7 @@ pub enum Route {
 
 /// The settings sections: the twelve pages the egui program had, plus
 /// Appearance (light/dark, accent, density).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Section {
     General,
     Appearance,
@@ -989,5 +989,103 @@ impl Shell {
     /// The list's focus handle, for the window to hand it the keys at startup.
     pub fn focus_handle(&self) -> FocusHandle {
         self.focus.clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    // `use super::*;` is deliberately avoided: it imports gpui's own `#[test]`
+    // macro, which recurses forever when expanded. Name only what we need.
+    use super::overlays::{COMMANDS, CommandKind};
+    use super::{Density, Route, Section, View};
+    use mdm_core::{Category, Status, Task};
+
+    /// A row of a given status; the category comes from the file name the same
+    /// way it does in the real list.
+    fn row(id: u64, name: &str, status: Status) -> Task {
+        let mut task = Task::new(id, name, std::path::PathBuf::from("/tmp"));
+        task.status = status;
+        task
+    }
+
+    fn ids(rows: &[Task], view: View) -> Vec<u64> {
+        let mut out = Vec::new();
+        for task in rows {
+            if view.matches(task) {
+                out.push(task.id);
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn views_filter_by_status_and_category() {
+        let rows = [
+            row(1, "clip.mp4", Status::Done),
+            row(2, "song.mp3", Status::Running),
+            row(3, "paper.pdf", Status::Failed),
+        ];
+        assert_eq!(ids(&rows, View::All), vec![1, 2, 3]);
+        assert_eq!(ids(&rows, View::Unfinished), vec![2, 3], "done rows stay out");
+        assert_eq!(ids(&rows, View::Done), vec![1]);
+        assert_eq!(ids(&rows, View::Failed), vec![3]);
+        assert_eq!(ids(&rows, View::Category(Category::Video)), vec![1]);
+        assert_eq!(ids(&rows, View::Category(Category::Music)), vec![2]);
+    }
+
+    #[test]
+    fn every_view_has_a_distinct_stable_key() {
+        // The sidebar's element id must not depend on the translated label:
+        // changing the language must not change a row's identity.
+        let mut keys = std::collections::HashSet::new();
+        let mut views = vec![View::All, View::Unfinished, View::Done, View::Failed];
+        views.extend(Category::ALL.into_iter().map(View::Category));
+        for view in views {
+            assert!(keys.insert(view.key()), "duplicate key for {view:?}");
+        }
+        assert_eq!(keys.len(), 10);
+    }
+
+    #[test]
+    fn density_padding_grows_with_the_row() {
+        let (compact, compact_gap) = Density::Compact.padding();
+        let (regular, regular_gap) = Density::Regular.padding();
+        let (cozy, cozy_gap) = Density::Cozy.padding();
+        assert!(compact < regular && regular < cozy);
+        assert!(compact_gap < regular_gap && regular_gap < cozy_gap);
+    }
+
+    /// The palette is the keyboard's route into every settings page. If a page
+    /// is added to `Section::ALL`, it must be reachable from ⌘K too.
+    #[test]
+    fn palette_reaches_every_settings_page_once() {
+        let mut sections = std::collections::HashSet::new();
+        for kind in COMMANDS {
+            if let CommandKind::Settings(section) = kind {
+                assert!(sections.insert(*section), "duplicate command for {section:?}");
+            }
+        }
+        for section in Section::ALL {
+            assert!(
+                sections.contains(&section),
+                "settings page {section:?} is missing from the ⌘K palette"
+            );
+        }
+        assert_eq!(sections.len(), Section::ALL.len());
+    }
+
+    #[test]
+    fn palette_routes_land_on_the_right_view() {
+        assert_eq!(CommandKind::All.route(), Route::Downloads(View::All));
+        assert_eq!(CommandKind::Queues.route(), Route::Queues);
+        assert_eq!(CommandKind::Scheduler.route(), Route::Scheduler);
+        assert_eq!(
+            CommandKind::Settings(Section::Proxy).route(),
+            Route::Settings(Section::Proxy)
+        );
+        // Every palette entry has a route; none falls through to a default.
+        for kind in COMMANDS {
+            let _ = kind.route();
+        }
     }
 }

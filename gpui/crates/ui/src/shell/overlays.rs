@@ -64,6 +64,20 @@ impl CommandKind {
             }
         }
     }
+
+    /// Where picking this row goes. Kept pure so the palette's jump table can
+    /// be tested without a window (and stays in step with [`COMMANDS`]).
+    pub(crate) fn route(self) -> Route {
+        match self {
+            CommandKind::All => Route::Downloads(View::All),
+            CommandKind::Unfinished => Route::Downloads(View::Unfinished),
+            CommandKind::Done => Route::Downloads(View::Done),
+            CommandKind::Failed => Route::Downloads(View::Failed),
+            CommandKind::Queues => Route::Queues,
+            CommandKind::Scheduler => Route::Scheduler,
+            CommandKind::Settings(section) => Route::Settings(section),
+        }
+    }
 }
 
 pub(crate) const COMMANDS: &[CommandKind] = &[
@@ -80,9 +94,13 @@ pub(crate) const COMMANDS: &[CommandKind] = &[
     CommandKind::Settings(Section::Downloads),
     CommandKind::Settings(Section::Connection),
     CommandKind::Settings(Section::Proxy),
+    CommandKind::Settings(Section::Logins),
+    CommandKind::Settings(Section::Accounts),
     CommandKind::Settings(Section::Sounds),
+    CommandKind::Settings(Section::Regional),
     CommandKind::Settings(Section::Archives),
     CommandKind::Settings(Section::Helpers),
+    CommandKind::Settings(Section::Remote),
 ];
 
 /// The "Verify checksum…" dialog on a task: paste the published hash, see
@@ -835,33 +853,25 @@ impl Shell {
                             .placeholder(tr("Type a command or a setting…"))
                             .on_confirm({
                                 let shell = shell.clone();
-                                move |index, _, cx| {
+                                move |index, window, cx| {
                                     let Some(kind) = COMMANDS.get(index.row) else {
                                         return;
                                     };
                                     let kind = *kind;
                                     let _ = shell.update(cx, |this, cx| {
                                         this.command_open = false;
-                                        let route = match kind {
-                                            CommandKind::All => Route::Downloads(View::All),
-                                            CommandKind::Unfinished => {
-                                                Route::Downloads(View::Unfinished)
-                                            }
-                                            CommandKind::Done => Route::Downloads(View::Done),
-                                            CommandKind::Failed => Route::Downloads(View::Failed),
-                                            CommandKind::Queues => Route::Queues,
-                                            CommandKind::Scheduler => Route::Scheduler,
-                                            CommandKind::Settings(section) => {
-                                                Route::Settings(section)
-                                            }
-                                        };
-                                        this.go(route, cx);
+                                        this.go(kind.route(), cx);
+                                        // Escape/Enter dismisses the topmost
+                                        // surface and hands the keyboard back
+                                        // to the list underneath (§Feedback).
+                                        window.focus(&this.focus.clone(), cx);
                                     });
                                 }
                             })
-                            .on_cancel(move |_, cx| {
+                            .on_cancel(move |window, cx| {
                                 let _ = shell.clone().update(cx, |this, cx| {
                                     this.command_open = false;
+                                    window.focus(&this.focus.clone(), cx);
                                     cx.notify();
                                 });
                             }),

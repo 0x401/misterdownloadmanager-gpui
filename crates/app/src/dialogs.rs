@@ -3333,6 +3333,106 @@ pub fn site_label(host: &str, port: u16) -> String {
     }
 }
 
+/// Lines of certificate details (Issuer, CN, SAN, Validity) and their text colors
+/// for the Security Alert dialog, highlighting the problem field in red.
+/// Untrusted server inputs (issuer, CN, SAN) are sanitized against control and
+/// bidirectional formatting characters and capped in length before display.
+pub(crate) fn cert_detail_lines(info: &mdm_engine::CertInfo) -> Vec<(String, egui::Color32)> {
+    let mut lines = Vec::new();
+    let issuer_color = if info.problem == mdm_engine::CertProblem::Untrusted {
+        winui::ERROR()
+    } else {
+        winui::TEXT()
+    };
+    let name_color = if info.problem == mdm_engine::CertProblem::WrongName {
+        winui::ERROR()
+    } else {
+        winui::TEXT()
+    };
+    let validity_color = if matches!(
+        info.problem,
+        mdm_engine::CertProblem::Expired | mdm_engine::CertProblem::NotYetValid
+    ) {
+        winui::ERROR()
+    } else {
+        winui::TEXT()
+    };
+
+    if let Some(issuer) = info.issuer.as_deref() {
+        let cleaned = mdm_engine::naming::clean_display_text(issuer.trim(), 100);
+        if !cleaned.is_empty() {
+            let issuer_line = crate::i18n::fmt(
+                // i18n: Certificate warning: the certificate's issuer (CA or signer)
+                crate::i18n::t("Issuer: {issuer}"),
+                &[("issuer", &crate::i18n::ltr(&cleaned))],
+            );
+            lines.push((issuer_line, issuer_color));
+        }
+    }
+    if let Some(cn) = info.subject_cn.as_deref() {
+        let cleaned = mdm_engine::naming::clean_display_text(cn.trim(), 100);
+        if !cleaned.is_empty() {
+            let cn_line = crate::i18n::fmt(
+                // i18n: Certificate warning: the certificate's subject Common Name (CN)
+                crate::i18n::t("CN: {cn}"),
+                &[("cn", &crate::i18n::ltr(&cleaned))],
+            );
+            lines.push((cn_line, name_color));
+        }
+    }
+    let clean_sans: Vec<String> = info
+        .san
+        .iter()
+        .map(|s| mdm_engine::naming::clean_display_text(s.trim(), 100))
+        .filter(|s| !s.is_empty())
+        .collect();
+    if !clean_sans.is_empty() {
+        const MAX_SANS: usize = 6;
+        let san_list = if clean_sans.len() > MAX_SANS {
+            let shown = clean_sans[..MAX_SANS].join(", ");
+            let more = crate::i18n::fmt(
+                // i18n: Certificate warning: appended to truncated SAN list; {n} = remaining names count
+                crate::i18n::t("(+{n} more)"),
+                &[(
+                    "n",
+                    &crate::i18n::integer((clean_sans.len() - MAX_SANS) as u64),
+                )],
+            );
+            format!("{shown} {more}")
+        } else {
+            clean_sans.join(", ")
+        };
+        let san_line = crate::i18n::fmt(
+            // i18n: Certificate warning: Subject Alternative Names (SAN) on the certificate
+            crate::i18n::t("SAN: {san}"),
+            &[("san", &crate::i18n::ltr(&san_list))],
+        );
+        lines.push((san_line, name_color));
+    }
+    if let Some(validity) = match (info.not_before.as_deref(), info.not_after.as_deref()) {
+        (Some(from), Some(to)) => Some(crate::i18n::fmt(
+            // i18n: Certificate warning: certificate validity date range; {from} and {to} are YYYY-MM-DD
+            crate::i18n::t("Validity: {from} – {to}"),
+            &[("from", from), ("to", to)],
+        )),
+        (None, Some(to)) => Some(crate::i18n::fmt(
+            // i18n: Certificate warning: certificate expiry date when start date is unavailable; {to} is YYYY-MM-DD
+            crate::i18n::t("Validity: until {to}"),
+            &[("to", to)],
+        )),
+        (Some(from), None) => Some(crate::i18n::fmt(
+            // i18n: Certificate warning: certificate start date when end date is unavailable; {from} is YYYY-MM-DD
+            crate::i18n::t("Validity: from {from}"),
+            &[("from", from)],
+        )),
+        (None, None) => None,
+    } {
+        lines.push((validity, validity_color));
+    }
+
+    lines
+}
+
 /// Modal prompt when an HTTPS server's certificate is refused (#1964): explains why and offers
 /// **Continue once**, **Always for this site**, or **Cancel**.
 pub fn cert_warning(
@@ -3369,6 +3469,15 @@ pub fn cert_warning(
         let reason_lines =
             winui::paragraph(&p, o.x + 14.0, y, reason, winui::TEXT(), o.x + 446.0, 14.0);
         y += reason_lines as f32 * 15.0 + 8.0;
+        let detail_lines = cert_detail_lines(info);
+        let has_details = !detail_lines.is_empty();
+        for (line, color) in detail_lines {
+            let lines = winui::paragraph(&p, o.x + 14.0, y, &line, color, o.x + 446.0, 13.0);
+            y += lines as f32 * 14.0 + 3.0;
+        }
+        if has_details {
+            y += 2.0;
+        }
         let fp_line = crate::i18n::fmt(
             // i18n: Certificate warning: the certificate's SHA-256 fingerprint
             crate::i18n::t("Certificate (SHA-256): {fingerprint}"),
@@ -6388,6 +6497,87 @@ pub fn ensure_replace_asked<T>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #1964: certificate detail lines sanitize bidi override characters, C0/C1 controls,
+    /// and cap long fields before showing them in the Security Alert dialog.
+    #[test]
+    fn cert_detail_lines_sanitizes_bidi_and_caps_long_values() {
+        let mut ca_params = rcgen::CertificateParams::new(Vec::new()).unwrap();
+        ca_params.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
+        ca_params
+            .distinguished_name
+            .push(rcgen::DnType::CommonName, "Evil\u{202A}CA\0");
+        let ca_key = rcgen::KeyPair::generate().unwrap();
+        let issuer = rcgen::Issuer::new(ca_params, &ca_key);
+
+        let long_san = format!("{}.example.com", "a".repeat(120));
+        let mut leaf_params = rcgen::CertificateParams::new(vec![long_san.clone()]).unwrap();
+        leaf_params
+            .distinguished_name
+            .push(rcgen::DnType::CommonName, "bad\u{202E}domain.com");
+        leaf_params.not_before = rcgen::date_time_ymd(2025, 1, 1);
+        leaf_params.not_after = rcgen::date_time_ymd(2026, 1, 1);
+        let leaf_key = rcgen::KeyPair::generate().unwrap();
+        let leaf = leaf_params.signed_by(&leaf_key, &issuer).unwrap();
+
+        let details = mdm_engine::tls::inspect_cert(leaf.der().as_ref());
+        let info = mdm_engine::CertInfo {
+            host: "bad.example.com".into(),
+            port: 443,
+            sha256: "00".repeat(32),
+            problem: mdm_engine::CertProblem::WrongName,
+            expired_since: None,
+            self_signed: details.self_signed,
+            issuer: details.issuer,
+            subject_cn: details.subject_cn,
+            san: details.san,
+            not_before: details.not_before,
+            not_after: details.not_after,
+        };
+
+        let lines = cert_detail_lines(&info);
+        // Issuer: "EvilCA" without bidi chars or NULs, wrapped in ltr
+        assert!(lines.iter().any(|(l, c)| l.contains("EvilCA")
+            && !l.contains('\u{202A}')
+            && !l.contains('\0')
+            && *c == winui::TEXT()));
+        // CN: "baddomain.com" without \u{202E}, highlighted red for WrongName
+        assert!(lines.iter().any(|(l, c)| l.contains("baddomain.com")
+            && !l.contains('\u{202E}')
+            && *c == winui::ERROR()));
+        // SAN: capped at 100 characters with ellipsis, highlighted red for WrongName
+        assert!(
+            lines
+                .iter()
+                .any(|(l, c)| l.contains('…') && !l.contains(&long_san) && *c == winui::ERROR())
+        );
+        // Validity: present with normal text color
+        assert!(
+            lines
+                .iter()
+                .any(|(l, c)| l.contains("2025-01-01 – 2026-01-01") && *c == winui::TEXT())
+        );
+
+        // Also test Untrusted problem highlights Issuer
+        let mut untrusted_info = info.clone();
+        untrusted_info.problem = mdm_engine::CertProblem::Untrusted;
+        let untrusted_lines = cert_detail_lines(&untrusted_info);
+        assert!(
+            untrusted_lines
+                .iter()
+                .any(|(l, c)| l.contains("EvilCA") && *c == winui::ERROR())
+        );
+
+        // Also test Expired problem highlights Validity
+        let mut expired_info = info;
+        expired_info.problem = mdm_engine::CertProblem::Expired;
+        let expired_lines = cert_detail_lines(&expired_info);
+        assert!(
+            expired_lines
+                .iter()
+                .any(|(l, c)| l.contains("Validity:") && *c == winui::ERROR())
+        );
+    }
 
     /// #2008: Download later's queue list shows each queue's icon, the Scheduler's: the linked
     /// folder for a synchronization queue.

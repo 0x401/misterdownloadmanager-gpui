@@ -256,6 +256,7 @@ impl Shell {
                 quality.selector.clone(),
                 sheet.dir.clone(),
                 name,
+                mdm_core::video::VideoContext::default(),
                 cx,
             );
         } else {

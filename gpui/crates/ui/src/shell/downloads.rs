@@ -384,12 +384,19 @@ impl Shell {
         selector: String,
         dir: std::path::PathBuf,
         name: String,
+        context: mdm_core::video::VideoContext,
         cx: &mut Context<Self>,
     ) {
-        let started = self
-            .video
-            .as_ref()
-            .and_then(|hub| hub.start(url.clone(), selector, dir.clone(), name.clone()));
+        let started = self.video.as_ref().and_then(|hub| {
+            hub.start(
+                url.clone(),
+                selector,
+                dir.clone(),
+                name.clone(),
+                context.clone(),
+                &self.settings,
+            )
+        });
         let Some(video_id) = started else {
             self.video_state = tr("The video download could not start").into();
             cx.notify();

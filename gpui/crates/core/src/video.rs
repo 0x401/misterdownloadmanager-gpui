@@ -53,6 +53,17 @@ pub struct Lookup {
     pub context: mdm_ipc::Command,
 }
 
+/// The browser's request, in the form the stock app passes to its video
+/// helpers. Kept here so the UI doesn't need to depend on the IPC crate.
+pub type VideoContext = mdm_ipc::Command;
+
+/// A menu choice only counts when it comes from the same cookie store as the
+/// look-up (Firefox containers). Older senders leave both unset: an empty
+/// store name is the default one.
+pub fn same_store(looked_up: Option<&str>, picked: Option<&str>) -> bool {
+    looked_up.unwrap_or("") == picked.unwrap_or("")
+}
+
 /// What yt-dlp needs from the browser's request, in the engine's own form.
 /// The stock app's `videodlg::from_browser` does the same; that crate isn't a
 /// dependency here, so the small mapping lives in the shared core instead.
@@ -241,8 +252,8 @@ impl VideoHub {
         selector: String,
         dir: PathBuf,
         name: String,
-        context: mdm_ipc::Command,
-        proxy: &crate::settings::ProxySettings,
+        context: VideoContext,
+        settings: &crate::settings::Settings,
     ) -> Option<u64> {
         let id = self.next_id.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let tools = crate::store::data_dir().join("tools");
@@ -254,13 +265,19 @@ impl VideoHub {
         // available: a chosen copy, our install, or the system's.
         let ffmpeg = mdm_tools::ffmpeg::installed(&tools);
         let from = from_browser(&context);
-        // The streams yt-dlp finds are fetched by MDM's engine, so a saved
-        // Proxy choice and the page's User-Agent apply here too, as they do to
-        // ordinary downloads. Without an engine yt-dlp fetches them itself.
+        // The streams yt-dlp finds are fetched by MDM's engine, so the saved
+        // Proxy, speed and connection choices apply here too, as they do to
+        // ordinary downloads. Site rules win over the page's User-Agent, just
+        // as they do for an ordinary request. Without an engine yt-dlp fetches
+        // the streams itself.
+        let applied = crate::siterules::for_url(&settings.site_rules, &url);
         let mut opts = mdm_engine::Options::default();
-        opts.proxy = engine_proxy(proxy);
-        if let Some(agent) = &context.user_agent {
-            opts.user_agent = agent.clone();
+        opts.proxy = engine_proxy(&settings.proxy);
+        opts.speed_limit = settings.speed_limit_bytes();
+        opts.max_connections = applied.connections.unwrap_or_else(|| settings.connections());
+        opts.browser_first = applied.browser_like;
+        if let Some(agent) = applied.user_agent.as_deref().or(context.user_agent.as_deref()) {
+            opts.user_agent = agent.to_owned();
             opts.automatic_agent = false;
         }
         let engine = mdm_tools::streams::Engine {
@@ -275,7 +292,7 @@ impl VideoHub {
             &selector,
             &dir,
             &stem,
-            None,
+            settings.speed_limit_bytes(),
             ffmpeg.as_ref().map(|f| f.exe.as_path()),
             None,
             &from,
@@ -419,6 +436,14 @@ mod tests {
         assert_eq!(strip_extension("movie.mkv"), "movie");
         assert_eq!(strip_extension("a.b.mp4"), "a.b");
         assert_eq!(strip_extension("noext"), "noext");
+    }
+
+    #[test]
+    fn a_choice_from_another_cookie_store_is_not_taken() {
+        assert!(same_store(None, None));
+        assert!(same_store(Some("work"), Some("work")));
+        assert!(!same_store(Some("work"), Some("private")));
+        assert!(!same_store(Some("work"), None));
     }
 
     #[test]

@@ -78,10 +78,13 @@ pub(crate) struct BrowserLookup {
     pub(crate) reason: Option<String>,
     pub(crate) message: Option<String>,
     pub(crate) lookup: Option<mdm_core::video::Lookup>,
+    /// Firefox's cookie store, so a choice is only taken from the store the
+    /// look-up ran in.
+    pub(crate) store_id: Option<String>,
 }
 
 impl BrowserLookup {
-    fn new(token: String) -> Self {
+    fn new(token: String, store_id: Option<String>) -> Self {
         Self {
             token,
             created: std::time::Instant::now(),
@@ -91,6 +94,7 @@ impl BrowserLookup {
             reason: None,
             message: None,
             lookup: None,
+            store_id,
         }
     }
 
@@ -303,9 +307,9 @@ impl Shell {
                     let answer = self.recent_act(&act, cx);
                     let _ = reply.send(json_line(&RecentActReply::from(answer)));
                 }
-                mdm_core::browser_ipc::Request::VideoLookup { lookup, reply } => {
+                mdm_core::browser_ipc::Request::VideoLookup { lookup, context, reply } => {
                     use mdm_core::browser_reply::VideoReply;
-                    let answer = self.browser_lookup(&lookup);
+                    let answer = self.browser_lookup(&lookup, context);
                     let _ = reply.send(json_line(&VideoReply::from(answer)));
                 }
                 mdm_core::browser_ipc::Request::VideoPoll { token, reply } => {
@@ -336,6 +340,7 @@ impl Shell {
     pub(crate) fn browser_lookup(
         &mut self,
         req: &mdm_core::browser_ipc::VideoLookup,
+        context: mdm_core::video::VideoContext,
     ) -> mdm_core::browser_reply::VideoLookupAnswer {
         use mdm_core::browser_reply::lookup::{BUSY, PENDING};
 
@@ -357,17 +362,12 @@ impl Shell {
                 .unwrap_or(0),
             self.next_id
         );
-        let mut slot = BrowserLookup::new(token.clone());
+        let mut slot = BrowserLookup::new(token.clone(), req.store_id.clone());
         slot.title = req.title.clone();
         let answer = slot.answer();
         self.browser_lookup = Some(slot);
         if let Some(hub) = &self.video {
-            hub.lookup_for_browser(
-                req.target().to_owned(),
-                token,
-                req.cookies.clone(),
-                req.cookie_jar.clone(),
-            );
+            hub.lookup_for_browser(req.target().to_owned(), token, context);
         }
         answer
     }
@@ -402,6 +402,10 @@ impl Shell {
         let ready = self.browser_lookup.as_ref().is_some_and(|l| {
             !l.expired()
                 && l.token == pick.token
+                && mdm_core::video::same_store(
+                    l.store_id.as_deref(),
+                    pick.store_id.as_deref(),
+                )
                 && l.state == mdm_core::browser_reply::lookup::READY
         });
         if !ready {
@@ -425,7 +429,14 @@ impl Shell {
         };
         let dir = self.settings.save_to.clone();
         let name = suggested_filename(&lookup.title, &quality.ext);
-        self.start_video(lookup.url.clone(), quality.selector.clone(), dir, name, cx);
+        self.start_video(
+            lookup.url.clone(),
+            quality.selector.clone(),
+            dir,
+            name,
+            lookup.context.clone(),
+            cx,
+        );
         mdm_core::browser_reply::VideoLookupAnswer {
             state: STARTED.into(),
             ..Default::default()

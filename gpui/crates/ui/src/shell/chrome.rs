@@ -2,6 +2,7 @@
 //! that swaps a route into place.
 
 use gpui_kit::assets::IconName;
+use gpui_kit::base::Selectable as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::{Icon, TitleBar, h_flex, v_flex};
@@ -159,23 +160,25 @@ impl Shell {
     ) -> AnyElement {
         let active = self.view() == view && matches!(self.route, Route::Downloads(_));
         let indented = matches!(view, View::Category(_));
-        h_flex()
-            .h(px(if indented { 28. } else { 30. }))
-            .when(indented, |this| this.pl(px(20.)))
-            .when(!indented, |this| this.px_2())
-            .when(indented, |this| this.pr_2())
-            .rounded(layout::RADIUS_MD)
-            .justify_between()
-            .items_center()
-            .when(active, |this| this.bg(t.accent_soft).text_color(t.accent))
-            .when(!active, |this| this.text_color(t.text_secondary))
-            .hover(|s| s.bg(t.accent_soft))
-            .id(view.key())
+        // The Button supplies semantics, focus and keyboard activation; the
+        // row it holds keeps the list's layout — label left, count right.
+        Button::new(view.key())
+            .ghost()
+            .selected(active)
+            .w_full()
+            .accessibility_label(view.label())
             .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                 this.go(Route::Downloads(view), cx);
             }))
-            .child(div().child(view.label()))
-            .child(div().text_xs().text_color(t.text_tertiary).child(trailing))
+            .child(
+                h_flex()
+                    .w_full()
+                    .justify_between()
+                    .items_center()
+                    .when(indented, |this| this.pl(px(20.)))
+                    .child(div().child(view.label()))
+                    .child(div().text_xs().text_color(t.text_tertiary).child(trailing)),
+            )
             .into_any_element()
     }
     pub(crate) fn nav_row(
@@ -188,21 +191,22 @@ impl Shell {
         cx: &mut Context<Self>,
         route: Route,
     ) -> impl IntoElement {
-        h_flex()
-            .h(px(30.))
-            .px_2()
-            .rounded(layout::RADIUS_MD)
-            .justify_between()
-            .items_center()
-            .when(active, |this| this.bg(t.accent_soft).text_color(t.accent))
-            .when(!active, |this| this.text_color(t.text_secondary))
-            .hover(|s| s.bg(t.accent_soft))
-            .id(key)
+        Button::new(key)
+            .ghost()
+            .selected(active)
+            .w_full()
+            .accessibility_label(label)
             .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                 this.go(route, cx);
             }))
-            .child(div().child(label))
-            .child(div().text_xs().text_color(t.text_tertiary).child(trailing))
+            .child(
+                h_flex()
+                    .w_full()
+                    .justify_between()
+                    .items_center()
+                    .child(div().child(label))
+                    .child(div().text_xs().text_color(t.text_tertiary).child(trailing)),
+            )
     }
     pub(crate) fn content(
         &self,

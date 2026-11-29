@@ -1,6 +1,7 @@
 //! The picked-one-of-several controls a settings page draws: segmented
 //! choices, folder picks, step buttons, and the proxy and site-rule fields.
 
+use gpui_kit::base::Selectable as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::switch::Switch;
@@ -68,101 +69,62 @@ impl Shell {
     }
     pub(crate) fn rule_chip_active(
         &self,
-        t: &Tokens,
+        _t: &Tokens,
         category: Category,
         target: Option<std::path::PathBuf>,
         label: &'static str,
         active: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        div()
-            .px_3()
-            .h(px(26.))
-            .flex()
-            .items_center()
-            .rounded(layout::RADIUS_MD)
-            .border_1()
-            .when(active, |this| {
-                this.border_color(t.accent)
-                    .bg(t.accent_soft)
-                    .text_color(t.accent)
-            })
-            .when(!active, |this| {
-                this.border_color(t.border).text_color(t.text_secondary)
-            })
-            .id(ElementId::Name(
-                format!("rule-{}-{label}", category.label()).into(),
-            ))
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                this.settings.set_rule(category, target.clone());
-                this.persist_settings();
-                cx.notify();
-            }))
-            .child(label)
-            .into_any_element()
+        Button::new(ElementId::Name(
+            format!("rule-{}-{label}", category.label()).into(),
+        ))
+        .label(label)
+        .small()
+        .selected(active)
+        .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+            this.settings.set_rule(category, target.clone());
+            this.persist_settings();
+            cx.notify();
+        }))
+        .into_any_element()
     }
     pub(crate) fn startup_choice(
         &self,
-        t: &Tokens,
+        _t: &Tokens,
         view: StartupView,
         label: &'static str,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let active = self.settings.startup_view == view;
-        div()
-            .px_3()
-            .h(px(26.))
-            .flex()
-            .items_center()
-            .rounded(layout::RADIUS_MD)
-            .border_1()
-            .when(active, |this| {
-                this.border_color(t.accent)
-                    .bg(t.accent_soft)
-                    .text_color(t.accent)
-            })
-            .when(!active, |this| {
-                this.border_color(t.border).text_color(t.text_secondary)
-            })
-            .id(ElementId::Name(format!("startup-{label}").into()))
+        Button::new(ElementId::Name(format!("startup-{label}").into()))
+            .label(label)
+            .small()
+            .selected(active)
             .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                 this.settings.startup_view = view;
                 this.persist_settings();
                 cx.notify();
             }))
-            .child(label)
             .into_any_element()
     }
     pub(crate) fn proxy_mode(
         &self,
-        t: &Tokens,
+        _t: &Tokens,
         mode: ProxyMode,
         label: &'static str,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let active = self.settings.proxy.mode == mode;
-        div()
-            .px_3()
-            .h(px(26.))
-            .flex()
-            .items_center()
-            .rounded(layout::RADIUS_MD)
-            .border_1()
-            .when(active, |this| {
-                this.border_color(t.accent)
-                    .bg(t.accent_soft)
-                    .text_color(t.accent)
-            })
-            .when(!active, |this| {
-                this.border_color(t.border).text_color(t.text_secondary)
-            })
-            .id(ElementId::Name(format!("proxy-mode-{label}").into()))
+        Button::new(ElementId::Name(format!("proxy-mode-{label}").into()))
+            .label(label)
+            .small()
+            .selected(active)
             .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                 this.settings.proxy.mode = mode;
                 this.persist_settings();
                 cx.notify();
             }))
-            .child(label)
             .into_any_element()
     }
     pub(crate) fn proxy_input(
@@ -234,34 +196,21 @@ impl Shell {
     }
     pub(crate) fn folder_choice(
         &self,
-        t: &Tokens,
+        _t: &Tokens,
         label: &'static str,
         target: std::path::PathBuf,
         active: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        div()
-            .px_3()
-            .h(px(26.))
-            .flex()
-            .items_center()
-            .rounded(layout::RADIUS_MD)
-            .border_1()
-            .when(active, |this| {
-                this.border_color(t.accent)
-                    .bg(t.accent_soft)
-                    .text_color(t.accent)
-            })
-            .when(!active, |this| {
-                this.border_color(t.border).text_color(t.text_secondary)
-            })
-            .id(ElementId::Name(format!("folder-{label}").into()))
+        Button::new(ElementId::Name(format!("folder-{label}").into()))
+            .label(label)
+            .small()
+            .selected(active)
             .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                 this.settings.save_to = target.clone();
                 this.persist_settings();
                 cx.notify();
             }))
-            .child(label)
             .into_any_element()
     }
     /// The sound-on-finish boolean, as one switch.
@@ -316,23 +265,25 @@ impl Shell {
     }
     pub(crate) fn active_step(
         &self,
-        t: &Tokens,
+        _t: &Tokens,
         glyph: &'static str,
         by: i32,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        div()
-            .w(px(28.))
-            .h(px(28.))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(layout::RADIUS_MD)
-            .border_1()
-            .border_color(t.border)
-            .text_color(t.text_secondary)
-            .hover(|s| s.bg(t.surface_sunken).border_color(t.border_strong))
-            .id(ElementId::Name(format!("active-{by}").into()))
+        Button::new(ElementId::Name(format!("active-{by}").into()))
+            .label(glyph)
+            .small()
+            .ghost()
+            .tooltip(if by > 0 {
+                tr("Increase")
+            } else {
+                tr("Decrease")
+            })
+            .accessibility_label(if by > 0 {
+                tr("Increase")
+            } else {
+                tr("Decrease")
+            })
             .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                 let next = this.settings.active() as i32 + by;
                 this.settings.max_active = next.clamp(
@@ -343,12 +294,11 @@ impl Shell {
                 this.pump(cx);
                 cx.notify();
             }))
-            .child(glyph)
             .into_any_element()
     }
     pub(crate) fn row_limit_choice(
         &self,
-        t: &Tokens,
+        _t: &Tokens,
         id: u64,
         bytes: u64,
         cx: &mut Context<Self>,
@@ -365,34 +315,21 @@ impl Shell {
         } else {
             format!("{} MB/s", bytes / 1_000_000)
         };
-        div()
-            .px_2()
-            .h(px(24.))
-            .flex()
-            .items_center()
-            .rounded(layout::RADIUS_MD)
-            .border_1()
-            .when(active, |this| {
-                this.border_color(t.accent)
-                    .bg(t.accent_soft)
-                    .text_color(t.accent)
-            })
-            .when(!active, |this| {
-                this.border_color(t.border).text_color(t.text_secondary)
-            })
-            .id(ElementId::Name(format!("row-speed-{id}-{bytes}").into()))
+        Button::new(ElementId::Name(format!("row-speed-{id}-{bytes}").into()))
+            .label(label)
+            .xsmall()
+            .selected(active)
             .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                 if let Some(at) = this.tasks.iter().position(|task| task.id == id) {
                     this.tasks[at].speed_limit = bytes;
                     this.apply_limit(at, cx);
                 }
             }))
-            .child(label)
             .into_any_element()
     }
     pub(crate) fn speed_choice(
         &self,
-        t: &Tokens,
+        _t: &Tokens,
         bytes: u64,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -402,22 +339,10 @@ impl Shell {
         } else {
             format!("{} MB/s", bytes / 1_000_000)
         };
-        div()
-            .px_3()
-            .h(px(26.))
-            .flex()
-            .items_center()
-            .rounded(layout::RADIUS_MD)
-            .border_1()
-            .when(active, |this| {
-                this.border_color(t.accent)
-                    .bg(t.accent_soft)
-                    .text_color(t.accent)
-            })
-            .when(!active, |this| {
-                this.border_color(t.border).text_color(t.text_secondary)
-            })
-            .id(ElementId::Name(format!("speed-{bytes}").into()))
+        Button::new(ElementId::Name(format!("speed-{bytes}").into()))
+            .label(label)
+            .small()
+            .selected(active)
             .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                 this.settings.speed_limit = bytes;
                 this.persist_settings();
@@ -430,7 +355,6 @@ impl Shell {
                 }
                 cx.notify();
             }))
-            .child(label)
             .into_any_element()
     }
     pub(crate) fn host_button(&self, _t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
@@ -477,23 +401,25 @@ impl Shell {
     }
     pub(crate) fn step_button(
         &self,
-        t: &Tokens,
+        _t: &Tokens,
         glyph: &'static str,
         by: i32,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        div()
-            .w(px(28.))
-            .h(px(28.))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(layout::RADIUS_MD)
-            .border_1()
-            .border_color(t.border)
-            .text_color(t.text_secondary)
-            .hover(|s| s.bg(t.surface_sunken).border_color(t.border_strong))
-            .id(ElementId::Name(format!("conn-{by}").into()))
+        Button::new(ElementId::Name(format!("conn-{by}").into()))
+            .label(glyph)
+            .small()
+            .ghost()
+            .tooltip(if by > 0 {
+                tr("Increase")
+            } else {
+                tr("Decrease")
+            })
+            .accessibility_label(if by > 0 {
+                tr("Increase")
+            } else {
+                tr("Decrease")
+            })
             .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                 let next = this.settings.connections() as i32 + by;
                 this.settings.max_connections = next.clamp(
@@ -503,68 +429,41 @@ impl Shell {
                 this.persist_settings();
                 cx.notify();
             }))
-            .child(glyph)
             .into_any_element()
     }
     pub(crate) fn theme_choice(
         &self,
-        t: &Tokens,
+        _t: &Tokens,
         label: &'static str,
         dark: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let active = self.dark == dark;
-        div()
-            .px_3()
-            .h(px(26.))
-            .flex()
-            .items_center()
-            .rounded(layout::RADIUS_MD)
-            .border_1()
-            .when(active, |this| {
-                this.border_color(t.accent)
-                    .bg(t.accent_soft)
-                    .text_color(t.accent)
-            })
-            .when(!active, |this| {
-                this.border_color(t.border).text_color(t.text_secondary)
-            })
-            .id(label)
+        Button::new(label)
+            .label(label)
+            .small()
+            .selected(active)
             .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                 this.dark = dark;
                 cx.notify();
             }))
-            .child(label)
             .into_any_element()
     }
     pub(crate) fn density_choice(
         &self,
-        t: &Tokens,
+        _t: &Tokens,
         density: Density,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let active = self.density == density;
-        div()
-            .px_3()
-            .h(px(26.))
-            .flex()
-            .items_center()
-            .rounded(layout::RADIUS_MD)
-            .border_1()
-            .when(active, |this| {
-                this.border_color(t.accent)
-                    .bg(t.accent_soft)
-                    .text_color(t.accent)
-            })
-            .when(!active, |this| {
-                this.border_color(t.border).text_color(t.text_secondary)
-            })
-            .id(density.label())
+        Button::new(density.label())
+            .label(density.label())
+            .small()
+            .selected(active)
             .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                 this.density = density;
                 cx.notify();
             }))
-            .child(density.label())
             .into_any_element()
     }
 }

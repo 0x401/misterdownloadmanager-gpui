@@ -251,3 +251,7 @@
 @plural	{n} minute ago|{n} minutes ago	{n} minute ago|{n} minutes ago
 @plural	{n} month ago|{n} months ago	{n} month ago|{n} months ago
 @plural	{n} second|{n} seconds	{n} second|{n} seconds
+	Increase	Increase
+	Decrease	Decrease
+	Toggle priority	Toggle priority
+	Remove site rule	Remove site rule

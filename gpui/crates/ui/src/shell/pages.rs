@@ -1,6 +1,7 @@
 //! The two pages beside the list: the queue's running order and the
 //! scheduler's times.
 
+use gpui_kit::base::Selectable as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{h_flex, v_flex};
 use mdm_core::i18n::{fmt, t as tr};
@@ -74,17 +75,12 @@ impl Shell {
             .items_center()
             .child(queue_row(t, task, Some(position)))
             .child(
-                div()
-                    .w(px(24.))
-                    .h(px(26.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded(layout::RADIUS_SM)
-                    .text_xs()
-                    .text_color(t.text_secondary)
-                    .hover(|s| s.bg(t.surface_sunken).text_color(t.accent))
-                    .id(ElementId::Name(format!("priority-{id}").into()))
+                Button::new(ElementId::Name(format!("priority-{id}").into()))
+                    .label(if task.priority > 0 { "↓" } else { "↑" })
+                    .xsmall()
+                    .ghost()
+                    .tooltip(tr("Toggle priority"))
+                    .accessibility_label(tr("Toggle priority"))
                     .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                         if let Some(at) = this.tasks.iter().position(|task| task.id == id) {
                             let task = &mut this.tasks[at];
@@ -94,8 +90,7 @@ impl Shell {
                             this.persist();
                             cx.notify();
                         }
-                    }))
-                    .child(if task.priority > 0 { "↓" } else { "↑" }),
+                    })),
             )
             .into_any_element()
     }
@@ -217,33 +212,25 @@ impl Shell {
     }
     pub(crate) fn time_step(
         &self,
-        t: &Tokens,
+        _t: &Tokens,
         which: Which,
         minutes: i32,
         label: &'static str,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        div()
-            .px_2()
-            .h(px(26.))
-            .flex()
-            .items_center()
-            .rounded(layout::RADIUS_MD)
-            .border_1()
-            .border_color(t.border)
-            .text_xs()
-            .text_color(t.text_secondary)
-            .hover(|s| s.bg(t.surface_sunken).border_color(t.border_strong))
-            .id(ElementId::Name(
-                format!("time-{label}-{}", which.label()).into(),
-            ))
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                this.bump_schedule(which, minutes);
-                this.persist_settings();
-                cx.notify();
-            }))
-            .child(label)
-            .into_any_element()
+        Button::new(ElementId::Name(
+            format!("time-{label}-{}", which.label()).into(),
+        ))
+        .label(label)
+        .xsmall()
+        .ghost()
+        .accessibility_label(label)
+        .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+            this.bump_schedule(which, minutes);
+            this.persist_settings();
+            cx.notify();
+        }))
+        .into_any_element()
     }
     pub(crate) fn bump_schedule(&mut self, which: Which, minutes: i32) {
         let schedule = &mut self.settings.schedule;
@@ -257,35 +244,21 @@ impl Shell {
     }
     pub(crate) fn weekday_chip(
         &self,
-        t: &Tokens,
+        _t: &Tokens,
         day: usize,
         on: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let name = weekday_label(day);
-        div()
-            .w(px(30.))
-            .h(px(26.))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(layout::RADIUS_MD)
-            .border_1()
-            .when(on, |this| {
-                this.border_color(t.accent)
-                    .bg(t.accent_soft)
-                    .text_color(t.accent)
-            })
-            .when(!on, |this| {
-                this.border_color(t.border).text_color(t.text_secondary)
-            })
-            .id(ElementId::Name(format!("day-{day}").into()))
+        Button::new(ElementId::Name(format!("day-{day}").into()))
+            .label(name)
+            .xsmall()
+            .selected(on)
             .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                 this.settings.schedule.days[day] = !this.settings.schedule.days[day];
                 this.persist_settings();
                 cx.notify();
             }))
-            .child(name)
             .into_any_element()
     }
     /// The queue as its own page: what is waiting, in the order it will start.

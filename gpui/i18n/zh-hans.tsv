@@ -252,3 +252,7 @@
 @plural	{n} minute ago|{n} minutes ago	{n} 分钟前
 @plural	{n} month ago|{n} months ago	{n} 个月前
 @plural	{n} second|{n} seconds	{n} 秒
+	Increase	增大
+	Decrease	减小
+	Toggle priority	切换优先级
+	Remove site rule	移除站点规则

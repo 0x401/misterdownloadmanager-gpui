@@ -1,5 +1,6 @@
 //! The site-login rules page's rows and their editing state.
 
+use gpui_kit::component::button::Button;
 use gpui_kit::component::input::Input;
 use mdm_core::i18n::t as tr;
 
@@ -8,7 +9,7 @@ use super::*;
 impl Shell {
     pub(crate) fn site_rule_row(
         &self,
-        t: &Tokens,
+        _t: &Tokens,
         at: usize,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -58,17 +59,13 @@ impl Shell {
                 },
             ))
             .child(
-                div()
-                    .w(px(24.))
-                    .h(px(24.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded(layout::RADIUS_SM)
-                    .text_xs()
-                    .text_color(t.text_secondary)
-                    .hover(|s| s.bg(t.danger_soft).text_color(t.danger))
-                    .id(ElementId::Name(format!("site-rule-remove-{at}").into()))
+                Button::new(ElementId::Name(format!("site-rule-remove-{at}").into()))
+                    .label("×")
+                    .xsmall()
+                    .ghost()
+                    .danger()
+                    .tooltip(tr("Remove site rule"))
+                    .accessibility_label(tr("Remove site rule"))
                     .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                         if at < this.settings.site_rules.len() {
                             this.settings.site_rules.remove(at);
@@ -78,8 +75,7 @@ impl Shell {
                             this.persist_settings();
                             cx.notify();
                         }
-                    }))
-                    .child("×"),
+                    })),
             )
             .into_any_element()
     }

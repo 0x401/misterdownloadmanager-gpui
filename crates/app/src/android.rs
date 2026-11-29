@@ -124,6 +124,14 @@ pub trait Host: Send + Sync + 'static {
     /// figures) and those just completed, with the words their notifications need
     /// ([`notices::notices_json`]).
     fn downloads(&self, json: &str);
+    /// The app's version as its package says it (its `versionName`, which a build can set
+    /// ahead of the workspace's: `0.6.0-pre`), None if not known.
+    fn version(&self) -> Option<String> {
+        None
+    }
+    /// Start the app again in a new process, this one ending (`Restart.kt`): its window's loop
+    /// ended though nobody asked ([`run`]).
+    fn restart(&self) {}
 }
 
 /// The clipboard's text ([`Host::clipboard`]), as lib.rs `clipboard_text` reads it elsewhere.
@@ -176,7 +184,22 @@ static HOST: OnceLock<Arc<dyn Host>> = OnceLock::new();
 /// The Android app's [`Host`], given once before the core starts; false when one was given
 /// already (the first stays).
 pub fn set_host(host: Arc<dyn Host>) -> bool {
+    // Asked once, here (the host's first call, not from the window's thread).
+    if let Some(v) = host.version().filter(|v| !v.trim().is_empty()) {
+        let _ = VERSION_NAME.set(v);
+    }
     HOST.set(host).is_ok()
+}
+
+/// The package's `versionName` ([`Host::version`]), once the host gave it.
+static VERSION_NAME: OnceLock<String> = OnceLock::new();
+
+/// The version About shows: the Android package's own (Settings → About on the phone says
+/// what the system and the store say), else the workspace's ([`crate::help::VERSION`]).
+pub fn version() -> &'static str {
+    VERSION_NAME
+        .get()
+        .map_or(crate::help::VERSION, String::as_str)
 }
 
 fn host() -> Option<&'static Arc<dyn Host>> {
@@ -251,7 +274,24 @@ pub fn run(
     let _ = mdm_ipc::serve(tx, move || wake());
     let rt = tokio::runtime::Runtime::new().map_err(|e| no_start(&e.to_string()))?;
     let handle = rt.handle().clone();
+    // The downloads' resume states in the app's own storage, not beside the files in the
+    // phone's shared storage (`mdm_engine::state::keep_states_in` says why): set before the
+    // list is read and any download starts.
+    let states = data.join("states");
+    let states_kept = mdm_engine::state::keep_states_in(states.clone());
     let mut loaded = crate::store::load();
+    // An earlier build kept them beside the files: those of unfinished downloads move in once,
+    // so the downloads go on from where they were.
+    let adopted = if states_kept.is_ok() {
+        loaded
+            .items
+            .iter()
+            .filter(|i| i.status != crate::model::Status::Complete)
+            .filter(|i| mdm_engine::state::adopt_beside(&i.dest))
+            .count()
+    } else {
+        0
+    };
     // A phone's first start: the list's rows show each download's progress, and the system's
     // notification its end; the desktop's progress and "Download complete" windows, which would
     // cover the whole screen there, open only when asked for (Options can have them back).
@@ -266,6 +306,20 @@ pub fn run(
         crate::help::VERSION,
         crate::help::COMMIT
     );
+    if adopted > 0 {
+        tracing::info!("{adopted} resume state(s) moved from beside their downloads");
+    }
+    // A save a crash cut short left its staging file among the states.
+    match states_kept {
+        Ok(()) => {
+            match craft_atomic::sweep_temp_files(&states, std::time::Duration::from_secs(3600)) {
+                Ok(0) => {}
+                Ok(n) => tracing::info!("removed {n} staging file(s) an interrupted save left"),
+                Err(e) => tracing::warn!("staging files not swept: {e}"),
+            }
+        }
+        Err(e) => tracing::warn!("resume states kept beside the downloads: {e}"),
+    }
     crate::theme::init_smooth_text(loaded.settings.smooth_text);
     crate::theme::set_ui_font(loaded.settings.interface_font.clone(), false, false);
     crate::theme::init_text_size(loaded.settings.interface_text_size);
@@ -295,6 +349,7 @@ pub fn run(
             // What the window does without a window: the queues, a download's end, the
             // Scheduler, while the app is in the background (`background`).
             background::start(Arc::downgrade(&app));
+            *RUNNING.lock().unwrap_or_else(|e| e.into_inner()) = Some(Arc::downgrade(&app));
             Ok(Box::new(OnAndroid {
                 app,
                 typed: String::new(),
@@ -306,8 +361,30 @@ pub fn run(
     );
     links_channel(None);
     tracing::info!("the activity ended");
+    // Neither Exit nor the activity's end: the window's loop ended by itself. eframe ends it
+    // when a window event comes before its window exists, as winit sends one for a
+    // configuration change taken in place (a SIM registering, an overlay installed) in the
+    // first instants after the start: the app would be gone. It starts again instead, in a new
+    // process (one window event loop per process).
+    let asked = QUIT_ASKED.load(std::sync::atomic::Ordering::SeqCst)
+        || ENDING.load(std::sync::atomic::Ordering::SeqCst);
+    if !asked {
+        tracing::warn!("the window's loop ended before the app was closed: starting again");
+    }
     mdm_crash::logs::flush(std::time::Duration::from_secs(2));
+    if !asked && let Some(h) = host() {
+        h.restart();
+    }
     result
+}
+
+/// Exit (File → Exit, Exit when done...) was asked: the window's loop ending is meant
+/// ([`run`]).
+static QUIT_ASKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// `App::quit`: the app closes because it was asked to.
+pub fn quit_asked() {
+    QUIT_ASKED.store(true, std::sync::atomic::Ordering::SeqCst);
 }
 
 /// The app's window, for what reaches it from Java between frames ([`back_pressed`]).
@@ -377,6 +454,33 @@ pub fn display_changed(density: f32, font_scale: f32) {
     if let Some(ctx) = CONTEXT.get() {
         ctx.request_repaint();
     }
+}
+
+/// How far the soft keyboard covers the window from its bottom, in pixels (0: no keyboard), as
+/// `MainActivity` last said ([`keyboard_changed`]).
+static KEYBOARD_PX: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// `MainActivity`: the soft keyboard came, went or changed its height (its window insets): how
+/// many pixels of the window's bottom it covers. The window keeps its size (resizing it as the
+/// keyboard comes laid every page out again in the middle of the keyboard's own animation, and
+/// the text box whose keyboard it was lost it: the keyboard went and came back again and again);
+/// the content rect egui lays out in leaves it out instead (`OnAndroid::raw_input_hook`): the
+/// phone's sheets and pages and the desktop layout's windows (a tablet, a phone turned) stand
+/// above it.
+pub fn keyboard_changed(px: i32) {
+    let px = u32::try_from(px).unwrap_or(0);
+    if KEYBOARD_PX.swap(px, std::sync::atomic::Ordering::Relaxed) != px {
+        #[cfg(target_os = "android")]
+        if let Some(ctx) = CONTEXT.get() {
+            ctx.request_repaint();
+        }
+    }
+}
+
+/// The soft keyboard's height over the window, in `ctx`'s points (0 without one).
+pub fn keyboard_height(ctx: &egui::Context) -> f32 {
+    let px = KEYBOARD_PX.load(std::sync::atomic::Ordering::Relaxed);
+    px as f32 / ctx.pixels_per_point().max(0.1)
 }
 
 /// How many configuration changes [`display_changed`] has seen: the theme looks at the phone's
@@ -599,15 +703,50 @@ pub fn back_pressed() {
 #[cfg(target_os = "android")]
 static ENDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// The activity is being destroyed (the user closed it, or the system reclaims it): Android waits
-/// for the app's thread to end before it goes on, so the app closes now, saving the list and
-/// stopping its downloads where they are as Exit does. Called before the activity's own
-/// destruction, which waits.
+/// The app while it runs, for the activity's end ([`activity_ending`]), which can't wait for a
+/// frame.
+#[cfg(target_os = "android")]
+static RUNNING: std::sync::Mutex<Option<std::sync::Weak<std::sync::Mutex<crate::app::App>>>> =
+    std::sync::Mutex::new(None);
+
+/// The activity is being destroyed (the system relaunches it for a change it doesn't hand over,
+/// or reclaims it): what Exit does at its end is done now, on the activity's thread: the
+/// downloads stop and save where they are (they go on at the next start), the list and the
+/// settings are written. `MainActivity` then ends the process (and starts the app again for a
+/// relaunch): a process runs one window's event loop (winit can't make a second), so the app's
+/// thread could neither go on in the activity Android makes next nor end by itself while no
+/// window draws, and the activity's destruction, which waits for that thread, held the phone's
+/// input until Android said the app wasn't responding.
 #[cfg(target_os = "android")]
 pub fn activity_ending() {
     ENDING.store(true, std::sync::atomic::Ordering::SeqCst);
-    if let Some(ctx) = CONTEXT.get() {
-        ctx.request_repaint();
+    let app = RUNNING
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .and_then(std::sync::Weak::upgrade);
+    let Some(app) = app else {
+        return;
+    };
+    // On a thread of its own, waited for a bounded time: the activity's thread is Android's
+    // main thread, which must answer within 5 s (the window's thread or the background one
+    // may be in the middle of a pass, a disk slow to take the list).
+    let (done, finished) = std::sync::mpsc::channel();
+    let ended = std::thread::Builder::new()
+        .name("activity-end".into())
+        .spawn(move || {
+            let mut app = app
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            app.end_within(std::time::Duration::from_millis(2500));
+            let _ = done.send(());
+        });
+    if ended.is_err()
+        || finished
+            .recv_timeout(std::time::Duration::from_millis(3200))
+            .is_err()
+    {
+        tracing::warn!("the activity ends before the app could save everything");
     }
 }
 
@@ -703,6 +842,14 @@ impl eframe::App for OnAndroid {
     }
 
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        // The soft keyboard covers the window's bottom: egui leaves a safe area's insets out of
+        // the content rect, so what is laid out stays above it. The window keeps its size.
+        let screen = ctx.viewport_rect().height();
+        let covered = keyboard_height(ctx).min(screen * 0.7);
+        raw.safe_area_insets = Some(egui::SafeAreaInsets(egui::epaint::MarginF32 {
+            bottom: covered,
+            ..Default::default()
+        }));
         self.typed_events(ctx, raw);
         // Back: a key's (BrowserBack) and the gesture's ([`back_pressed`]).
         let mut backs = BACKS.swap(0, std::sync::atomic::Ordering::Relaxed);

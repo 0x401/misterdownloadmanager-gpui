@@ -70,14 +70,17 @@ workspace's). Each edition's Rust build has its own target folder (`android-<edi
 the minutes from 2026-01-01 to the commit's time ([RELEASING.md](RELEASING.md#the-version)).
 
 CI builds both editions' debug APKs and runs them in an Android 14 emulator at a Pixel 6's
-density (`.github/workflows/android.yml`, `tools/android/smoke.sh`): the app starts, downloads a
-file from the lab server while it is in the background and its notification moves, turns and
-takes a tablet's screen without restarting, finishes a queue of five downloads with the app in
-the background, and the Play edition refuses YouTube addresses shared, opened and handed over.
-Its screenshots, notifications and logs are the run's artifacts. A debug build takes two test
-extras for this, `com.misterdownloadmanager.android.TEST_DOWNLOAD` (an address downloaded at
-once) and `...TEST_QUEUE` (addresses added to the main queue, which starts); a release build
-ignores them.
+density, then in an Android 16 one (`.github/workflows/android.yml`, `tools/android/smoke.sh`):
+the app starts, comes back when Android starts its screen again, downloads a file from the lab
+server while it is in the background and its notification moves, turns and takes a tablet's
+screen without restarting, finishes a queue of five downloads with the app in the background,
+each then in the Download folder under its own name, and the Play edition refuses YouTube
+addresses shared, opened and handed over and saves into a folder it makes and one another app
+made. Its screenshots, notifications and logs are the run's artifacts. A debug build takes three
+test extras for this, `com.misterdownloadmanager.android.TEST_DOWNLOAD` (an address downloaded
+at once), `...TEST_QUEUE` (addresses added to the main queue, which starts) and
+`...TEST_RELAUNCH` (the screen started again, as Android does for a change it doesn't hand
+over); a release build ignores them.
 
 ## Before a store submission
 
@@ -148,7 +151,11 @@ orientation or resizing, on every release ([RELEASING.md](RELEASING.md)).
 - **Add a link** and **Download File Info** rise from the bottom as a sheet: the address with
   **Paste**, the file's card (its type, name and size; the pencil renames it), Save to (a tap
   picks another category), Download later and the green Start download; a link already copied
-  goes straight to it
+  goes straight to it. **Add link** without one opens the sheet with the address box (and
+  **Use authorization**) first: a link pasted goes straight on, a typed one with OK or the
+  keyboard's Go. While the keyboard is up, everything is laid out above it (the window keeps its
+  size; egui's content rect leaves the keyboard out): the phone's sheets and pages, and the
+  windows of the desktop's layout on a tablet or a phone turned
 - A download's page: a card of its figures, the classic segment bar of its connections over its
   progress bar, Pause (or the green Resume) and Cancel, its address (copied by a tap) and where
   it is saved, Properties / Open folder, its connections
@@ -157,7 +164,11 @@ orientation or resizing, on every release ([RELEASING.md](RELEASING.md)).
   with big buttons at the bottom (a few rarely used ones, such as Torrent settings, are drawn a
   little smaller to fit); pages slide in, menus rise from the bottom; **Back** closes the page,
   menu or selection in front, and on the list sends the app to the background
-- Downloads in `Download/MisterDownloadManager`, kept going in the background: on Android 14 and
+- Downloads in `Download/MisterDownloadManager`, each type in its category's folder (made when
+  a download first needs it, without asking; a folder elsewhere that isn't there is asked about);
+  what a download needs to go on (its resume state) in the app's own storage, not beside the file
+  (the phone's media database keeps a row for each file there and fought each save of it; one
+  an earlier build left there is moved in at the start). Kept going in the background: on Android 14 and
   later by a user-initiated data transfer job (what Android gives a download the user started,
   with no time limit), on older ones by a data sync foreground service. Its notification says
   how they go ("2 downloading, 1.25 MB/sec") and has **Stop All**; each download has its own
@@ -191,4 +202,8 @@ orientation or resizing, on every release ([RELEASING.md](RELEASING.md)).
   runs then, so nothing keeps the app awake; Android would end it)
 - If Android ends the app, its downloads stop where they were and go on at its next start;
   resuming after the phone restarts isn't there (Android doesn't let an app open its screen by
-  itself then)
+  itself then). The same when Android closes the app's screen or starts it again for a change it
+  doesn't hand over (the manifest takes all it can in place), or when a change taken in place
+  comes before its window exists (eframe ends its loop for a window event then): one process runs
+  the app's window once (winit makes one event loop per process), so the app saves, ends and
+  starts again

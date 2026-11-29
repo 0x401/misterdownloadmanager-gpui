@@ -7,6 +7,7 @@ import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Process
 import android.util.Log
 import android.view.View
 import androidx.activity.OnBackPressedCallback
@@ -22,9 +23,22 @@ import java.io.File
  */
 class MainActivity : GameActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        if (started) {
+            // A second activity in this process (onDestroy normally ends the process first): the
+            // native side can't run again in it (one window event loop per process), so the app
+            // starts again in a new one, this intent with it.
+            Log.w("mdm", "the activity was made again in the same process: starting the app again")
+            super.onCreate(savedInstanceState)
+            startAgain(intent)
+            return
+        }
+        started = true
         super.onCreate(savedInstanceState)
         // The keystore, alarms, locks and the downloads' service, for the app (libmdm.so).
         Platform.init(this)
+        // A process that ended (the app relaunched, or ended by Android) left its downloads'
+        // notifications behind: this one shows its own.
+        Notices.clearRunning(this)
         nativeHost(Platform)
         display()
         // Started for a link (Share, or one opened with MDM): it goes to the app.
@@ -39,16 +53,19 @@ class MainActivity : GameActivity() {
         if (wanted != null && checkSelfPermission(wanted) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(wanted), 1)
         }
-        // The interface draws inside the status and navigation bars, the display's cutout and the
-        // keyboard, not under them: the content is padded by them, and the surface MDM draws on
-        // with it.
+        // The interface draws inside the status and navigation bars and the display's cutout, not
+        // under them: the content is padded by them, and the surface MDM draws on with it. The
+        // keyboard doesn't resize it (the pages laid out again during its animation and the text
+        // box lost it, so it went and came back without end): the app is told how much of the
+        // window it covers, and the phone's sheets and pages stand above it.
         val content = findViewById<View>(android.R.id.content)
         ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
             )
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
-            view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            nativeKeyboard(maxOf(0, ime.bottom - bars.bottom))
             WindowInsetsCompat.CONSUMED
         }
         // Back (the gesture, the navigation bar's button) closes the window in front, as Esc
@@ -90,6 +107,12 @@ class MainActivity : GameActivity() {
         // The emulator's smoke test (android/README.md): a debug build downloads the address it
         // is given at once. Never in a release build.
         if (BuildConfig.DEBUG) {
+            // Android relaunching the activity, as it does for a change it doesn't hand over.
+            if (intent?.getBooleanExtra(TEST_RELAUNCH, false) == true) {
+                intent.removeExtra(TEST_RELAUNCH)
+                recreate()
+                return
+            }
             intent?.getStringExtra(TEST_DOWNLOAD)?.let {
                 nativeTestDownload(it)
                 return
@@ -155,11 +178,27 @@ class MainActivity : GameActivity() {
     }
 
     override fun onDestroy() {
-        // GameActivity's destruction waits for the app's thread to end: the app is told first,
-        // and closes (saving the list, as Exit does).
+        // The app's end, now (its downloads stop and save, the list and settings are written,
+        // as Exit does): GameActivity's destruction waits for the app's thread, which can't end
+        // without a window to draw, nor go on in the next activity (a process runs one window
+        // event loop). So the process ends here; relaunched for a configuration change it
+        // doesn't hand over (the manifest lists all it can), the app starts again in a new one,
+        // its downloads going on from where they were.
         nativeEnding()
+        // Nothing runs any more: the downloads' notifications and the job or service go with it.
+        Notices.clearRunning(this)
+        Transfers.stop(this)
+        if (isChangingConfigurations) {
+            Log.i("mdm", "the activity is relaunched: starting the app again")
+            startAgain(null)
+        } else {
+            Process.killProcess(Process.myPid())
+        }
         super.onDestroy()
     }
+
+    /** The app started again in a new process with `intent` (null: as its launcher icon does). */
+    private fun startAgain(intent: Intent?) = Restart.now(this, intent)
 
     private external fun nativeHost(platform: Any)
 
@@ -179,10 +218,20 @@ class MainActivity : GameActivity() {
 
     private external fun nativeDisplay(density: Float, fontScale: Float)
 
+    /** The soft keyboard's height over the window, in pixels (0: none). */
+    private external fun nativeKeyboard(px: Int)
+
     /** 1 in front, 0 not (an Int: libmdm.so reads it the same with any JNI binding). */
     private external fun nativeVisible(visible: Int)
 
     private companion object {
+        /** An activity has started the native side in this process (once per process). */
+        @Volatile
+        private var started = false
+
+        /** A debug build's test extra: the activity relaunched as Android does ([recreate]). */
+        const val TEST_RELAUNCH = "com.misterdownloadmanager.android.TEST_RELAUNCH"
+
         /** A debug build's test extra: the address to download at once. */
         const val TEST_DOWNLOAD = "com.misterdownloadmanager.android.TEST_DOWNLOAD"
 

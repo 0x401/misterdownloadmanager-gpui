@@ -33,10 +33,14 @@
 
         <!-- MDM's own interface (egui) draws in this activity; libmdm.so runs it (crates/android).
              Configuration changes reach the app instead of starting the activity again: its list
-             and downloads stay as they are when the phone turns or the keyboard opens. -->
+             and downloads stay as they are when the phone turns or the keyboard opens. All of
+             them: MDM draws itself and reads no resource Android would choose anew, and a process
+             can't start its native side twice (MainActivity.onDestroy). An emulator just booted
+             relaunched the activity 3 s after its start when a resource overlay was installed
+             (assetsPaths), as a SIM registering does (mcc, mnc). -->
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|fontScale|uiMode|locale|layoutDirection"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|density|fontScale|uiMode|locale|layoutDirection|mcc|mnc|touchscreen|colorMode|grammaticalGender|fontWeightAdjustment|assetsPaths"
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
@@ -87,6 +91,16 @@
                 <data android:scheme="magnet" />
             </intent-filter>
         </activity>
+        <!-- Starts the app again in a new process when Android starts its screen again
+             (MainActivity.onDestroy, Restart.kt): a moment in a process of its own, never seen. -->
+        <activity
+            android:name=".Restart"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:process=":restart"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <!-- Android 14 and later: the job that keeps downloads going in the background. -->
         <service
             android:name=".TransferJob"

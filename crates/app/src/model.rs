@@ -2520,8 +2520,10 @@ pub fn size3(b: u64) -> String {
     }
 }
 
-/// `11.623 MB/sec`, `512.000 KB/sec` (IDM's progress dialog uses three decimals).
+/// `11.623 MB/sec`, `512.000 KB/sec` (IDM's progress dialog uses three decimals). No speed
+/// (negative zero, which an empty sum of speeds is, or not a number) is `0.000 KB/sec`.
 pub fn rate(bps: f64) -> String {
+    let bps = if bps > 0.0 { bps } else { 0.0 };
     let mb = shown(bps, 1024.0, 3) >= 1024.0;
     if !english() {
         return if mb {
@@ -3226,6 +3228,17 @@ mod tests {
         assert_eq!(time(82.0), "1 min 22 sec");
         assert_eq!(time(7500.0), "2 hour(s) 5 min");
         assert_eq!(rate(12_187_628.0), "11.623 MB/sec");
+    }
+
+    /// No download running: the speeds' sum is an empty one, which for f64 is -0.0; it shows
+    /// as no speed, never "-0.000 KB/sec" (the phone's card, Android).
+    #[test]
+    fn no_speed_is_zero_never_negative() {
+        let none: f64 = std::iter::empty::<f64>().sum();
+        assert!(none.is_sign_negative(), "an empty f64 sum is -0.0");
+        assert_eq!(rate(none), "0.000 KB/sec");
+        assert_eq!(rate(f64::NAN), "0.000 KB/sec");
+        assert_eq!(rate(-1.0), "0.000 KB/sec");
     }
 }
 

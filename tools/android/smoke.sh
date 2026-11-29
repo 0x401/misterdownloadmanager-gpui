@@ -2,9 +2,10 @@
 # The Android app's smoke test in an emulator (.github/workflows/android.yml): both editions'
 # debug APKs installed and started, a download from the lab server run with the app in the
 # background, and its notification read twice to see it move; the screen turned and grown to a
-# tablet's; a queue that goes on and finishes with the app in the background; the Play edition
-# refusing YouTube addresses by each way a link comes in. Screenshots, the notifications and the
-# app's log go to $OUT.
+# tablet's; a queue that goes on and finishes with the app in the background, each of its files
+# then in the Download folder under its own name; the Play edition refusing YouTube addresses by
+# each way a link comes in, and downloading into a folder it makes and one another app made.
+# Screenshots, the notifications and the app's log go to $OUT.
 #
 #   tools/android/smoke.sh <full.apk> <play.apk> <out folder>
 #
@@ -29,6 +30,8 @@ TEST_QUEUE=com.misterdownloadmanager.android.TEST_QUEUE
 FILE_URL="http://10.0.2.2:8090/gen/48M/smoke.bin?rate=256K&max_conns=1"
 # The queue's files: 4 MB at 64 KB/s a connection, several seconds each.
 QUEUE_FILES=5
+# Where the app saves (its category folders, made by the app as a download needs one).
+DL=/sdcard/Download/MisterDownloadManager
 
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 fail() { echo "FAIL: $*" >&2; exit 1; }
@@ -87,6 +90,30 @@ uninstall_app() {
     fail "MDM's transfer job still runs 30 s after the $1 edition's last download (see $1-jobs-at-uninstall.txt)"
   }
   adb uninstall "$PKG" || fail "adb uninstall failed after the $1 edition's checks"
+}
+
+# Every file under the app's Download folder (paths), as the phone's shared storage has them.
+dl_files() { adb shell find "$DL" -type f 2>/dev/null | tr -d '\r' || true; }
+
+# Whether a file named `$1` is in the Download folder: the download reached its own name. (Read
+# whole first: `grep -q` ending the pipe early would fail it under pipefail.)
+in_downloads() {
+  local files name
+  files=$(dl_files)
+  # The name's dots and the like taken as they are, not as a pattern's.
+  name=$(printf '%s' "$1" | sed 's/[][\.*^$]/\\&/g')
+  grep -q "/$name\$" <<< "$files"
+}
+
+# The resume states the app keeps in its own storage (files/mdm/states), one per line: none is
+# left once its download is done.
+states() { adb shell run-as "$PKG" ls files/mdm/states 2>/dev/null | tr -d '\r' || true; }
+
+# What a download keeps while it isn't done (its `.mdm.part`, a resume state, a save's staging
+# file) left in the Download folder, but for the names given (downloads still running).
+leftovers() {
+  local keep=${1:-'^$'}
+  dl_files | grep -E '\.mdm\.part$|\.mdm\.json$|\.craft_tmp$' | grep -Ev "$keep" || true
 }
 
 # `$1` as one argument of a command `adb shell` hands the device's shell: in single quotes.
@@ -154,6 +181,27 @@ wait_for 60 sh -c "adb shell pidof $PKG >/dev/null" || fail "the app didn't star
 sleep 15
 adb shell pidof "$PKG" >/dev/null || fail "the app ended after starting"
 shot 01-started
+
+echo "== relaunched by Android (a configuration change it doesn't hand over): the app comes back"
+# An emulator just booted relaunched the activity 3 s after its start (a resource overlay
+# installed: assetsPaths) and the app's thread, which can't run in a second activity, held the
+# old one's destruction: a black screen, then "isn't responding" (CI run 46255789092). The
+# debug build's TEST_RELAUNCH relaunches it as Android does (Activity.recreate).
+first_pid=$(adb shell pidof "$PKG" | tr -d '
+')
+adb shell am start -n "$PKG/$ACTIVITY" --ez com.misterdownloadmanager.android.TEST_RELAUNCH true
+relaunched() {
+  local now
+  now=$(adb shell pidof "$PKG" | tr -d '
+')
+  [ -n "$now" ] && [ "$now" != "$first_pid" ] && in_front
+}
+wait_for 60 relaunched || fail "the app didn't come back after Android relaunched its activity"
+sleep 10
+in_front || fail "the app isn't in front after its relaunch"
+# (Its process's: the events log keeps what came before the test.)
+adb logcat -d -b events | grep -F "am_anr" | grep -F "[0,$first_pid,$PKG,"   && fail "the app wasn't responding as Android relaunched it"
+shot 01b-relaunched
 
 echo "== a download, then the app in the background"
 adb shell am start -n "$PKG/$ACTIVITY" --es "$TEST" "$(device_arg "$FILE_URL")"
@@ -231,6 +279,21 @@ wait_for 300 queue_finished \
 in_front && fail "the app came to the front during the queue"
 notes > "$OUT/queue-notifications.txt"
 echo "queue: all $QUEUE_FILES complete with the app in the background"
+# The files themselves, under their own names, in the folder the app made: a download whose last
+# step failed shows "Error · 100%" and keeps its `.mdm.part` (Android 16's MediaProvider refused
+# replacing its resume state beside it in the shared storage).
+dl_files > "$OUT/full-download-folder.txt"
+cat "$OUT/full-download-folder.txt"
+for n in $(seq "$QUEUE_FILES"); do
+  in_downloads "queue$n.bin" || fail "queue$n.bin isn't in the Download folder under its name"
+done
+left=$(leftovers 'smoke\.bin')
+[ -z "$left" ] || fail "a finished download left its files in the Download folder: $left"
+# Their resume states (in the app's own storage) went with them; the long download still runs.
+states > "$OUT/full-states.txt"
+left=$(grep -v '^smoke\.bin\.' "$OUT/full-states.txt" || true)
+[ -z "$left" ] || fail "a finished download left its resume state in the app's storage: $left"
+echo "queue: every file in $DL under its own name, nothing left beside them"
 adb shell cmd statusbar expand-notifications
 sleep 2
 shot 09-queue-done-in-background
@@ -256,10 +319,35 @@ wait_for 30 refused_all \
   || fail "the Play edition didn't refuse every YouTube address ($(refusals) of 3 refused)"
 sleep 2
 shot 10-play-refuses-youtube
-app_log > "$OUT/play-app.log"
-adb logcat -d > "$OUT/play-logcat.txt" || true
 notes > "$OUT/play-notifications.txt"
 [ -s "$OUT/play-notifications.txt" ] && fail "the Play edition started a download for YouTube"
+
+echo "== the Play edition: downloads reach their names, in a folder it makes and one it found"
+# A folder another app made before (as a person's phone has them): the PDF goes into it. The
+# MP3's folder (Music) isn't there: the app makes it.
+adb shell rm -rf "$DL/Music" "$DL/Documents"
+adb shell mkdir -p "$DL/Documents"
+adb shell am start -n "$PKG/$ACTIVITY" --es "$TEST" "$(device_arg "http://10.0.2.2:8090/gen/6M/play-tune.mp3?rate=1M")"
+adb shell am start -n "$PKG/$ACTIVITY" --es "$TEST" "$(device_arg "http://10.0.2.2:8090/gen/3M/play-report.pdf?rate=1M")"
+play_done() { in_downloads play-tune.mp3 && in_downloads play-report.pdf; }
+if ! wait_for 120 play_done; then
+  dl_files > "$OUT/play-download-folder.txt"
+  fail "the Play edition's downloads didn't reach their names: $(tr '\n' ' ' < "$OUT/play-download-folder.txt")"
+fi
+dl_files > "$OUT/play-download-folder.txt"
+cat "$OUT/play-download-folder.txt"
+grep -q "^$DL/Music/play-tune\.mp3\$" "$OUT/play-download-folder.txt" \
+  || fail "the MP3 isn't in the Music folder the app made"
+grep -q "^$DL/Documents/play-report\.pdf\$" "$OUT/play-download-folder.txt" \
+  || fail "the PDF isn't in the Documents folder another app made"
+left=$(leftovers)
+[ -z "$left" ] || fail "a finished download left its files in the Download folder: $left"
+left=$(states)
+[ -z "$left" ] || fail "a finished download left its resume state in the app's storage: $left"
+echo "play: both downloads under their names, nothing left beside them or in the app's storage"
+shot 11-play-downloads-done
+app_log > "$OUT/play-app.log"
+adb logcat -d > "$OUT/play-logcat.txt" || true
 adb shell pidof "$PKG" >/dev/null || fail "the Play edition ended"
 uninstall_app play
 echo "smoke test passed"

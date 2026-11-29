@@ -2227,6 +2227,8 @@ impl App {
     fn quit(&mut self, ctx: &egui::Context) {
         tracing::info!("quitting");
         self.exiting = true;
+        #[cfg(target_os = "android")]
+        crate::android::quit_asked();
         ctx.send_viewport_cmd(egui::ViewportCommand::Close);
     }
 
@@ -16287,12 +16289,19 @@ impl App {
     /// whose SIGTERM or lost display `unix::on_session_end` and `unix::on_display_lost` hear):
     /// what an Exit does at its end, now, within [`SESSION_END`], on the window's thread between
     /// two frames. Nobody is there to answer a question: nothing is asked. The process ends
-    /// right after (lib.rs).
+    /// right after (lib.rs). Android: the activity is destroyed (`android::activity_ending`).
     #[cfg(any(windows, target_os = "linux"))]
     pub fn end_session(&mut self) {
+        self.end_within(SESSION_END);
+    }
+
+    /// [`App::end_session`] within `within` (Android's activity ends on its main thread, which
+    /// must answer within 5 s: `android::activity_ending`).
+    #[cfg(any(windows, target_os = "linux", target_os = "android"))]
+    pub fn end_within(&mut self, within: Duration) {
         tracing::info!("the session is ending: stopping the downloads and saving the list");
         self.exiting = true;
-        self.finish(Some(Instant::now() + SESSION_END));
+        self.finish(Some(Instant::now() + within));
     }
 
     /// The tray icon goes, as at an Exit: when only MDM is closed (the Restart Manager) and the

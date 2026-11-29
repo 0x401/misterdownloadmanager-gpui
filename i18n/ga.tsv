@@ -4493,6 +4493,10 @@
 #. tooltip of the greyed Preview button in Download File Info
 #, machine
 	Preview isn't available yet	Níl réamhamharc ar fáil fós
+#. link (opens a web page) in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phone.rs
+#. About's link: the website's privacy policy (what MDM sends and keeps)
+#, machine
+	Privacy policy	Polasaí príobháideachais
 #. message or event log entry in the main window
 #. title of the notice shown once, the first time a download comes from a browser's private (incognito) window
 #, machine

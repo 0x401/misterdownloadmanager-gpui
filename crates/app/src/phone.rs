@@ -38,7 +38,8 @@ pub fn sheet_width(ctx: &egui::Context) -> f32 {
     ctx.content_rect().width()
 }
 
-/// The height a sheet's contents can use ([`sheet`]): the window's, less its top bar.
+/// The height a sheet's contents can use ([`sheet`]): the window's (above the soft keyboard while
+/// it is up, `android.rs`), less its top bar.
 pub fn sheet_height(ctx: &egui::Context) -> f32 {
     ctx.content_rect().height() - BAR_H
 }
@@ -160,9 +161,13 @@ fn rising_sheet<R>(
     height: f32,
     body: impl FnOnce(&mut Ui) -> R,
 ) -> (R, bool) {
-    const HEAD: f32 = 62.0;
+    // The handle, MDM's icon and the title; only the handle where the window is too short for
+    // the whole sheet (split screen, the keyboard up): its contents have the room, and scroll
+    // in it (a finger moves them, `dialogs::scroll`) so the buttons are reached.
+    let fits = height + 62.0 + 20.0 <= room.height() - 24.0;
+    let head = if fits { 62.0 } else { 24.0 };
     let shown = entrance(ctx, id, 0.25);
-    let total = (height + HEAD + 20.0).min(room.height() - 24.0);
+    let total = (height + head + 20.0).min(room.height() - if fits { 24.0 } else { 4.0 });
     let top_y = room.max.y - total * shown;
     egui::Area::new(id)
         .order(egui::Order::Foreground)
@@ -216,24 +221,26 @@ fn rising_sheet<R>(
                 2.0,
                 colors().phone_handle,
             );
-            let head_y = panel.min.y + 42.0;
-            logo(
-                ui,
-                egui::Rect::from_center_size(
-                    pos2(room.min.x + PAD + 13.0, head_y),
-                    egui::vec2(26.0, 26.0),
-                ),
-            );
-            let tx = room.min.x + PAD + 36.0;
-            let shown_title = elide(ui, title, font_bold(20.0), room.max.x - PAD - tx);
-            lead_text(
-                ui,
-                pos2(tx, head_y),
-                &shown_title,
-                font_bold(20.0),
-                colors().phone_text,
-            );
-            let below = egui::Rect::from_min_max(pos2(room.min.x, panel.min.y + HEAD), room.max);
+            if fits {
+                let head_y = panel.min.y + 42.0;
+                logo(
+                    ui,
+                    egui::Rect::from_center_size(
+                        pos2(room.min.x + PAD + 13.0, head_y),
+                        egui::vec2(26.0, 26.0),
+                    ),
+                );
+                let tx = room.min.x + PAD + 36.0;
+                let shown_title = elide(ui, title, font_bold(20.0), room.max.x - PAD - tx);
+                lead_text(
+                    ui,
+                    pos2(tx, head_y),
+                    &shown_title,
+                    font_bold(20.0),
+                    colors().phone_text,
+                );
+            }
+            let below = egui::Rect::from_min_max(pos2(room.min.x, panel.min.y + head), room.max);
             let mut rest = ui.new_child(egui::UiBuilder::new().max_rect(below));
             rest.set_clip_rect(below.intersect(ui.clip_rect()));
             // (The dialog scrolls its own layout when the screen is shorter: `dialogs::scroll`.)
@@ -498,6 +505,8 @@ enum Setting {
     Options(usize),
     /// The themes, in the menu sheet.
     Look,
+    /// The privacy policy, in the browser (`help::open_privacy`).
+    Privacy,
 }
 
 impl App {
@@ -534,6 +543,7 @@ impl App {
                         self.options = self.options.take().map(|o| o.on_page(n));
                     }
                     Some(Setting::Look) => self.open_phone_menu(Popup::PhoneLook, vec![0], &ctx),
+                    Some(Setting::Privacy) => crate::help::open_privacy(),
                     None => {}
                 }
                 false
@@ -947,7 +957,8 @@ impl App {
         let p = ui.painter().clone();
         card(&p, winui::rect(at));
         let live: Vec<&Item> = self.items.iter().filter(|i| i.live.is_some()).collect();
-        let speed: f64 = live.iter().map(|i| i.rate()).sum();
+        // From +0.0: an empty f64 sum is -0.0, shown "-0.000 KB/sec" while nothing runs.
+        let speed = live.iter().map(|i| i.rate()).fold(0.0, |a, b| a + b);
         let unfinished: Vec<&Item> = self
             .items
             .iter()
@@ -1275,7 +1286,7 @@ impl App {
         let version = crate::i18n::fmt(
             // i18n: the phone's Settings page, under About: the app's version, "Version 0.6.0"
             crate::i18n::t("Version {version}"),
-            &[("version", &crate::i18n::ltr(crate::help::VERSION))],
+            &[("version", &crate::i18n::ltr(crate::help::shown_version()))],
         );
         let groups: Vec<(&str, Vec<SettingRow>)> = vec![
             (
@@ -1340,6 +1351,12 @@ impl App {
                         crate::i18n::t("About Mister Download Manager"),
                         version,
                         Setting::Cmd(Cmd::About),
+                    ),
+                    (
+                        // i18n: About's link: the website's privacy policy (what MDM sends and keeps)
+                        crate::i18n::t("Privacy policy"),
+                        String::new(),
+                        Setting::Privacy,
                     ),
                     (
                         // i18n: the phone's Settings page: opens the whole Options window

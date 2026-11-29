@@ -103,6 +103,15 @@ object Platform {
                 Opener.open(activity.get() ?: app, a.orEmpty(), b.orEmpty())
                 "ok:"
             }
+            // The package's versionName, as the system and the store show it (About shows it).
+            "version" -> app.packageManager.getPackageInfo(app.packageName, 0).versionName?.let { "ok:$it" } ?: "none"
+            // The app's window ended by itself: the app starts again in a new process (Restart).
+            "restart" -> {
+                Notices.clearRunning(app)
+                Transfers.stop(app)
+                Restart.now(activity.get() ?: app, null)
+                "ok:"
+            }
             "toBack" -> activity.get()?.let {
                 it.runOnUiThread { it.moveTaskToBack(true) }
                 "ok:"

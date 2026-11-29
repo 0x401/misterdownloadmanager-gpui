@@ -110,6 +110,7 @@ These changes come in version 0.6.0.
 
 ### Changed
 
+- **A link to the privacy policy in the app:** **Help → About** has **Privacy policy** beside its other links, and on Android **Settings → Help** has it under **About Mister Download Manager**; it opens the website's policy (in your language when the site has it) in the browser. Google Play asks for it inside the app.
 - **The Download video button beside the video, never over it** ([#2170](https://github.com/anefzaoui/misterdownloadmanager/issues/2170), asked in [#2145](https://github.com/anefzaoui/misterdownloadmanager/discussions/2145) and [#1743](https://github.com/anefzaoui/misterdownloadmanager/discussions/1743); thanks to [@lianghuayi-dotco](https://github.com/lianghuayi-dotco) and [@py-rafasx](https://github.com/py-rafasx)): the browser add-on's button now starts outside the player, just above the video's top right corner (top left in a right-to-left language), so it never covers the picture. Where there's no room above (a player at the top of the window), or the page has its own buttons or a header bar there, it goes just under the player's bottom corner instead. It sits over the video, in its corner as before, only where neither fits (full screen, a player filling the window) or both would cover the page's own buttons (a thumbnail between rows of links). A spot you dragged it to on a site stays yours, and **Put the button back in its corner** (and the popup's **Reset**) now bring it back to this place outside the player. **Hide the download button in full screen** works as before.
 - **The Download video button in the site's own colours** ([#2168](https://github.com/anefzaoui/misterdownloadmanager/issues/2168), from [#949](https://github.com/anefzaoui/misterdownloadmanager/discussions/949); thanks to [@erfan00725](https://github.com/erfan00725)): the browser add-on's button over videos, and its menu, followed only the system's light or dark setting, so a dark site on a light system got a white button, and a light site on a dark system a navy one. It now wears the page's look: what the page says it is (its `color-scheme`), else the colour behind the video, and the system's setting only when the page shows neither. It switches with the site's own theme switch, and with the system's, while it shows. Its edge is a little darker in the light look and lighter in the dark one, so it stands out from a page of the same colour; nothing is stored or sent, and the add-on asks for no new permission.
 - **Large videos with chapters are finished faster, with less written to the disk** ([#2098](https://github.com/anefzaoui/misterdownloadmanager/issues/2098)): once a video's streams are in, yt-dlp joins them and puts the chapters in (and the subtitles, when they go into the file), each a pass over the whole file, and each pass also moved the MP4's index to the front of the file, which writes the whole file once more. Now only the last pass does that. The finished file is the same, byte for byte. For a 3 GB video with chapters, about 8.5 GB are written after the download instead of 11.4 GB; with its subtitles in the file, 11.4 GB instead of 17.1 GB.
@@ -136,6 +137,30 @@ These changes come in version 0.6.0.
 
 ### Fixed
 
+- **Android: the app comes back when Android starts its screen again.** Android starts an app's
+  screen again for some changes (a SIM registering, a system overlay installed, as on a phone just
+  started); MDM's screen stayed black and Android said it wasn't responding. MDM now takes every
+  such change in place, and when Android starts the screen again anyway (or such a change comes
+  in the first instants after the start, before the screen is drawn, which ended the app), the
+  app starts again with it, its downloads going on from where they were and their notifications
+  taken away (none is left stuck).
+- **Android: Add link opens the "Add a link" sheet, and sheets stay above the keyboard.** The
+  **Add link** button opened the old "Enter new address to download" page; it now opens the
+  phone's **Add a link** sheet (the address with **Paste**; a link pasted goes straight on to
+  the file's name, size and **Save to**). The keyboard no longer comes and goes without end when
+  a text box has it, and what is being typed in stands above it: the phone's sheets and pages,
+  and the windows on a tablet or a phone turned sideways.
+- **Android: MDM's folders are made without asking.** A download into one of MDM's category
+  folders that isn't there yet (Compressed, Documents...) makes it, instead of a desktop-style
+  **Create folder** question. Another folder that isn't there is still asked about, and when a
+  folder can't be made, the question is a phone sheet that says why.
+- **Android: downloads keep their progress in the app's own storage.** A download's resume
+  state is no longer written beside the file in the phone's Download folder (where the phone's
+  media database fought each save of it), but in the app's own storage; one an earlier build
+  left beside its file is moved there at the start, so the download goes on from where it was.
+  Long names in any script fit (a state's name keeps at most 200 bytes of the file's).
+- **Android: small fixes.** The speed reads `0.000 KB/sec` while nothing downloads (it said
+  `-0.000`), and **Settings → About** shows the app's own version.
 - **Browser add-on: magnet links clicked in a page reach MDM** ([#2025](https://github.com/anefzaoui/misterdownloadmanager/issues/2025)): plain clicks on `magnet:` links now open **Add torrent** in MDM when **Tasks → Torrent settings → Open magnet links and .torrent files with Mister Download Manager** is on, without relying on Windows' `magnet:` protocol association. Clicks with modifier keys stay with the browser, and if MDM does not take the link, the click passes on to the browser. Right-clicking a magnet link and choosing **Download with Mister Download Manager** always sends it to MDM.
 - **A menu no longer stays on the screen when the main window hides** ([#2016](https://github.com/anefzaoui/misterdownloadmanager/pull/2016); thanks to [@Ormicron](https://github.com/Ormicron) for finding it and the fix): with a menu bar's menu or a submenu open, minimizing the window (to the taskbar or to the notification area) or hiding it to the tray left the menu's window over other programs, since the hidden window drew no frame that would have closed it. The menus now close and their windows hide as the main window hides or minimizes, on Windows, Linux and macOS.
 - Torrents: ticking another file on a finished torrent no longer checks every piece again ([#2079](https://github.com/anefzaoui/misterdownloadmanager/issues/2079); thanks to [@Vhierly](https://github.com/Vhierly) for the fix). With **Keep sharing after download** off (the default), a finished torrent leaves MDM's torrent session, and its record of the pieces already there went with it, so ticking a file later read and checked the whole torrent again before fetching that file. MDM now keeps that record when a finished torrent leaves the session, so only the new file's pieces are fetched and checked; it is dropped when you delete the torrent, run **Recheck**, or a file of it was replaced on the disk.

@@ -298,6 +298,22 @@ impl mdm_app::android::Host for JavaHost {
         self.call("open", [Some(kind), Some(target), None, None])
             .map(|_| ())
     }
+
+    fn restart(&self) {
+        if let Err(e) = self.call("restart", [None; 4]) {
+            log::warn!("starting the app again: {e}");
+        }
+    }
+
+    fn version(&self) -> Option<String> {
+        match self.call("version", [None; 4]) {
+            Ok(v) => v,
+            Err(e) => {
+                log::warn!("the app's version: {e}");
+                None
+            }
+        }
+    }
 }
 
 /// `MainActivity.nativeEditorAction()`: the soft keyboard's action key (Done, Go), which the
@@ -412,6 +428,17 @@ pub extern "system" fn Java_com_misterdownloadmanager_android_MainActivity_nativ
     font_scale: jni::sys::jfloat,
 ) {
     mdm_app::android::display_changed(density, font_scale);
+}
+
+/// `MainActivity.nativeKeyboard(px)`: the soft keyboard's height over the window
+/// ([`mdm_app::android::keyboard_changed`]).
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_misterdownloadmanager_android_MainActivity_nativeKeyboard(
+    _env: *mut jni::sys::JNIEnv,
+    _this: jni::sys::jobject,
+    px: jni::sys::jint,
+) {
+    mdm_app::android::keyboard_changed(px);
 }
 
 /// `MainActivity.nativeVisible(visible)`: `onStart` (true) and `onStop` (false)

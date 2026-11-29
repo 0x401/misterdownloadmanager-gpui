@@ -1,6 +1,7 @@
 import java.io.File
 import java.net.URI
 import java.security.MessageDigest
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -9,17 +10,83 @@ plugins {
 
 val repoRoot: File = rootProject.projectDir.parentFile
 
-/** The workspace's version (Cargo.toml `[workspace.package] version`): the app's versionName. */
-val mdmVersion: String = repoRoot.resolve("Cargo.toml").readLines()
-    .first { it.trim().startsWith("version = ") }
-    .substringAfter('"').substringBefore('"')
+/**
+ * The app's versionName: the workspace's version (Cargo.toml `[workspace.package] version`), or
+ * `-Pmdm.versionName=0.6.0-pre` for a build ahead of it (tools/android/build-android.mjs
+ * `--version-name`).
+ */
+val mdmVersion: String = (findProperty("mdm.versionName") as String?)?.takeIf { it.isNotBlank() }
+    ?: repoRoot.resolve("Cargo.toml").readLines()
+        .first { it.trim().startsWith("version = ") }
+        .substringAfter('"').substringBefore('"')
 
-/** 0.5.2 → 5002: major * 1_000_000 + minor * 1000 + patch, times 10 for per-ABI codes. */
-val mdmVersionCode: Int = mdmVersion.split('.').map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
-    .let { (it.getOrElse(0) { 0 } * 1_000_000 + it.getOrElse(1) { 0 } * 1000 + it.getOrElse(2) { 0 }) * 10 }
+/** A release build: its versionCode must come from git, and its signing may be required. */
+val releasing: Boolean = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
+
+/**
+ * The versionCode, derived from git and nothing else: the minutes from 2026-01-01 00:00 UTC to
+ * the committer time of the commit built. The same commit gives the same code on every machine
+ * and in CI, with nothing to bump; a later commit gives a higher one. Not the commit count: a
+ * pull request's branch counts all its commits and its squash merge on main counts one, so a
+ * build from a branch could outnumber main's next ones, and Google Play refuses a code lower
+ * than one it has. tools/android/build-android.mjs reads git and passes `-Pmdm.versionCode`; a
+ * build without it (Android Studio) asks git itself. A release build without git won't guess.
+ */
+val mdmVersionCode: Int = run {
+    val epoch = 1_767_225_600L // 2026-01-01T00:00:00Z
+    val fromProperty = (findProperty("mdm.versionCode") as String?)?.toIntOrNull()
+    val committed: Long? = if (fromProperty != null) null else runCatching {
+        providers.exec {
+            workingDir = repoRoot
+            commandLine("git", "log", "-1", "--format=%ct", "HEAD")
+        }.standardOutput.asText.get().trim().toLong()
+    }.getOrNull()
+    when {
+        fromProperty != null -> fromProperty
+        committed != null -> ((committed - epoch) / 60).toInt()
+        releasing -> throw GradleException(
+            "versionCode: git's history isn't there (git log failed), and a release build won't " +
+                "guess one. Build from a git checkout, or pass -Pmdm.versionCode=<n>.",
+        )
+        else -> 1
+    }.also { check(it in 1..2_100_000_000) { "versionCode $it is outside Android's range" } }
+}
+
+/**
+ * Release signing: the properties file `MDM_ANDROID_KEYSTORE_PROPS` names (storeFile,
+ * storePassword, keyAlias, keyPassword), kept outside the repository beside the key it points
+ * to (android/RELEASING.md). Without it a release build is unsigned (CI's), never signed with
+ * the debug key; `-Pmdm.requireSigning=true` (the release script's) makes that an error.
+ */
+val releaseKeystore: Properties? = System.getenv("MDM_ANDROID_KEYSTORE_PROPS")
+    ?.takeIf { it.isNotBlank() }
+    ?.let { File(it) }
+    ?.let { file ->
+        check(file.isFile) { "MDM_ANDROID_KEYSTORE_PROPS names $file, which isn't there" }
+        Properties().apply {
+            file.inputStream().use { load(it) }
+            listOf("storeFile", "storePassword", "keyAlias", "keyPassword").forEach { key ->
+                check(!getProperty(key).isNullOrBlank()) { "$file has no $key" }
+            }
+            // A storeFile may be given relative to the properties file.
+            val store = File(getProperty("storeFile")).let { if (it.isAbsolute) it else File(file.parentFile, it.path) }
+            check(store.isFile) { "the keystore $store (storeFile in $file) isn't there" }
+            setProperty("storeFile", store.path)
+        }
+    }
+if (releasing && releaseKeystore == null && (findProperty("mdm.requireSigning") as String?) == "true") {
+    throw GradleException("mdm.requireSigning: MDM_ANDROID_KEYSTORE_PROPS isn't set (android/RELEASING.md)")
+}
 
 /** The ABIs libmdm.so is built for: `-Pmdm.abis=arm64-v8a,armeabi-v7a,x86_64` (arm64 alone by default). */
 val abis: List<String> = (findProperty("mdm.abis") as String? ?: "arm64-v8a").split(',').map(String::trim)
+
+/** Rust's target for each ABI. */
+val rustTriple = mapOf(
+    "arm64-v8a" to "aarch64-linux-android",
+    "armeabi-v7a" to "armv7-linux-androideabi",
+    "x86_64" to "x86_64-linux-android",
+)
 
 /** rustls-platform-verifier's Android component must be the version Cargo.lock has. */
 val verifierVersion: String = repoRoot.resolve("Cargo.lock").readLines().let { lines ->
@@ -67,13 +134,30 @@ android {
         }
     }
 
+    signingConfigs {
+        releaseKeystore?.let { props ->
+            create("release") {
+                storeFile = File(props.getProperty("storeFile"))
+                storePassword = props.getProperty("storePassword")
+                keyAlias = props.getProperty("keyAlias")
+                keyPassword = props.getProperty("keyPassword")
+                // APK Signature Scheme v2 and v3; v1 (JAR signing) only matters before Android 7,
+                // and minSdk is 26.
+                enableV1Signing = false
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Release signing is part 3's (the maintainer's keys); here the debug key.
-            signingConfig = signingConfigs.getByName("debug")
+            // The maintainer's release key when MDM_ANDROID_KEYSTORE_PROPS names it (also
+            // Google Play's upload key); unsigned otherwise, never the debug key.
+            signingConfig = if (releaseKeystore != null) signingConfigs.getByName("release") else null
         }
         debug {
             applicationIdSuffix = ".debug"
@@ -82,7 +166,10 @@ android {
 
     splits {
         abi {
-            isEnable = abis.size > 1
+            // Not while building an app bundle: AGP refuses a bundle from shrunk resources split
+            // per ABI (issuetracker.google.com/402800800), and Play splits a bundle itself. So
+            // the release script builds the AAB and the APKs in two Gradle runs.
+            isEnable = abis.size > 1 && gradle.startParameter.taskNames.none { it.contains("bundle", ignoreCase = true) }
             reset()
             include(*abis.toTypedArray())
             isUniversalApk = true
@@ -164,9 +251,35 @@ editions.forEach { (name, edition) ->
         args += listOf("-o", out.path, "build", "-p", "mdm-android")
         if (edition.cargoFeatures.isNotEmpty()) args += listOf("--features", edition.cargoFeatures.joinToString(","))
         if (cargoProfile == "release") args += "--release" else args += listOf("--profile", cargoProfile)
+        // Windows: cargo-ndk names the NDK's compilers without their .exe (CC_<target>, enough
+        // for the cc crate), and CMake refuses that path when BoringSSL's build (btls-sys) hands
+        // it on as CMAKE_C_COMPILER, as clang-sys does for CLANG_PATH. The same compilers with
+        // their .exe, over cargo-ndk's.
+        if (System.getProperty("os.name").startsWith("Windows")) {
+            // The canonical path (no 8.3 short names), as the NDK's CMake toolchain names its
+            // compilers: any other spelling of them makes BoringSSL's second CMake run (its
+            // crypto target after ssl) see "changed" compilers, wipe its cache and configure
+            // for Windows.
+            val ndkBin = androidComponents.sdkComponents.ndkDirectory.get()
+                .dir("toolchains/llvm/prebuilt/windows-x86_64/bin").asFile.canonicalPath.replace('\\', '/')
+            // cargo-ndk sets CC_aarch64-linux-android (the triple as it is), which build scripts
+            // read before CC_aarch64_linux_android: both forms.
+            // CLANG_PATH too (bindgen's clang-sys, which finds clang's own headers through it).
+            args += listOf("--config", "env.CLANG_PATH.value='$ndkBin/clang.exe'", "--config", "env.CLANG_PATH.force=true")
+            abis.mapNotNull { rustTriple[it] }.forEach { triple ->
+                listOf(triple, triple.replace('-', '_')).forEach { key ->
+                    listOf("CC" to "clang.exe", "CXX" to "clang++.exe").forEach { (tool, exe) ->
+                        args += listOf("--config", "env.${tool}_$key.value='$ndkBin/$exe'", "--config", "env.${tool}_$key.force=true")
+                    }
+                }
+            }
+        }
         // Each edition in its own target folder: their features differ, and one build mustn't
-        // leave its libmdm.so for the other.
-        environment("CARGO_TARGET_DIR", repoRoot.resolve("target/android-$name").path)
+        // leave its libmdm.so for the other. Under CARGO_TARGET_DIR when it is set (a build
+        // folder outside the checkout), else under the repository's target/.
+        val targetBase = System.getenv("CARGO_TARGET_DIR")?.takeIf { it.isNotBlank() }?.let(::File)
+            ?: repoRoot.resolve("target")
+        environment("CARGO_TARGET_DIR", targetBase.resolve("android-$name").path)
         commandLine(args)
         onlyIf { (findProperty("mdm.skipCargo") as String?) != "true" }
     }
@@ -274,10 +387,31 @@ val build7zip by tasks.registering {
         val src = work.get().dir("src").asFile
         src.deleteRecursively()
         src.mkdirs()
-        providers.exec { commandLine("tar", "-xJf", archive.path, "-C", src.path) }.result.get()
-        val host = if (System.getProperty("os.name").startsWith("Mac")) "darwin-x86_64" else "linux-x86_64"
+        val os = System.getProperty("os.name")
+        val windows = os.startsWith("Windows")
+        // Windows: its own tar (bsdtar reads .xz; an MSYS tar would take C: for a host name).
+        val tar = if (windows) File(System.getenv("SystemRoot") ?: "C:\\Windows", "System32\\tar.exe").path else "tar"
+        providers.exec { commandLine(tar, "-xJf", archive.path, "-C", src.path) }.result.get()
+        val host = when {
+            os.startsWith("Mac") -> "darwin-x86_64"
+            windows -> "windows-x86_64"
+            else -> "linux-x86_64"
+        }
         val bin = ndkDir.get().dir("toolchains/llvm/prebuilt/$host/bin").asFile
         val bundle = src.resolve("CPP/7zip/Bundles/Alone2")
+        // Windows: the NDK's own make, with a POSIX shell for 7-Zip's makefile (sh, rm, mkdir:
+        // Git's, MDM_ANDROID_POSIX_BIN, which tools/android/build-android.mjs finds), and the
+        // compilers by name from PATH, as a path with a space (C:\Users\First Last) would split.
+        val posixBin = if (windows) {
+            File(System.getenv("MDM_ANDROID_POSIX_BIN") ?: "C:\\Program Files\\Git\\usr\\bin").also {
+                check(it.resolve("sh.exe").isFile) { "no POSIX shell at $it: set MDM_ANDROID_POSIX_BIN to Git's usr\\bin" }
+            }
+        } else null
+        val makeProgram = if (windows) ndkDir.get().file("prebuilt/windows-x86_64/bin/make.exe").asFile.path else "make"
+        val cc = if (windows) "clang" else bin.resolve("clang").path
+        val cxx = if (windows) "clang++" else bin.resolve("clang++").path
+        // At most the build's own job limit (CARGO_BUILD_JOBS), else every processor.
+        val jobs = System.getenv("CARGO_BUILD_JOBS")?.toIntOrNull() ?: Runtime.getRuntime().availableProcessors()
         abis.forEach { abi ->
             val target = sevenZipTarget[abi] ?: return@forEach
             // arm64 takes 7-Zip's own assembly (GNU syntax, as clang reads it); the others its C.
@@ -288,12 +422,17 @@ val build7zip by tasks.registering {
             val make = providers.exec {
                 workingDir = bundle
                 isIgnoreExitValue = true
+                if (posixBin != null) {
+                    environment("PATH", listOf(bin.path, posixBin.path, System.getenv("PATH")).joinToString(File.pathSeparator))
+                }
                 commandLine(
-                    "make", "-j${Runtime.getRuntime().availableProcessors()}", "-f", mak,
-                    "CC=${bin.resolve("clang")} $flags",
-                    "CXX=${bin.resolve("clang++")} $flags -static-libstdc++",
+                    makeProgram, "-j$jobs", "-f", mak,
+                    "CC=$cc $flags",
+                    "CXX=$cxx $flags -static-libstdc++",
                     "CFLAGS_WARN_WALL=-Wall", "O=b/$abi", "LIB2=-ldl",
                     *(if (sevenZipRar) emptyArray() else arrayOf("DISABLE_RAR=1")),
+                    // 7-Zip's makefile takes a Windows build for MinGW's when SystemDrive is set.
+                    *(if (windows) arrayOf("SystemDrive=", "SYSTEMDRIVE=") else emptyArray()),
                 )
             }
             check(make.result.get().exitValue == 0) {

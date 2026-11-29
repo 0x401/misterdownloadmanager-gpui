@@ -20,6 +20,11 @@ official source and is checked against the checksum its source publishes.
   `libytdlp.zip.so` and updated only with the app.
 - **7-Zip** 26.06: built from its source, the release on its author's GitHub (`ip7z/7zip`),
   pinned by the SHA-256 GitHub publishes for it (`app/build.gradle.kts`).
+- **bundletool** 1.18.3, for checking a release (`tools/android/verify-release.mjs`), not in
+  the app: its jar from the project's GitHub release, pinned by the SHA-256 GitHub publishes for
+  it (`tools/android/toolchain.mjs`), kept in `~/.gradle/mdm`. Gradle itself, when
+  `tools/android/preflight.mjs --fix` downloads it, is checked against its pinned SHA-256 the
+  same way.
 - **The launcher icon** (`app/src/main/res/mipmap-*`): MDM's own
   (`crates/app/assets/icons/app/mdm-256.png`), scaled to each density by
   `tools/android/icons.py`.

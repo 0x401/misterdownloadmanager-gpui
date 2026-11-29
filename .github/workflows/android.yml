@@ -3,7 +3,8 @@
 # (tools/android/smoke.sh): the app starts, downloads from the lab server with the app in the
 # background while its notification moves, turns and takes a tablet's screen, finishes a queue in
 # the background, and the Play edition refuses YouTube addresses. The APKs, the screenshots, the
-# notifications and the logs are the run's artifacts. Release builds and their signing are part 3.
+# notifications and the logs are the run's artifacts. The release pipeline runs too, unsigned
+# (the `release` job; the maintainer signs releases on their own computer, android/RELEASING.md).
 name: Android
 
 on:
@@ -248,4 +249,74 @@ jobs:
         with:
           name: android-debug-apks
           path: android/app/build/outputs/apk/*/debug/*.apk
+          if-no-files-found: error
+
+  # The release pipeline the maintainer signs with (android/RELEASING.md), run here without the
+  # key: the Play edition's AAB and the full edition's APKs, unsigned, through the same script
+  # (tools/android/build-android.mjs release --unsigned), then checked as the stores read them
+  # (tools/android/verify-release.mjs: bundletool validate, API 36, no REQUEST_INSTALL_PACKAGES,
+  # no locked orientation, no updater in the Play edition). The signing key never comes here: no
+  # secret holds it. A pull request builds the emulator's ABI; main and a manual run all three.
+  # Both with the android-ci profile (no whole-program optimisation): the release's own is the
+  # maintainer's signed build.
+  release:
+    name: Release build (unsigned)
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      ABIS: ${{ github.event_name == 'pull_request' && 'x86_64' || 'arm64-v8a,armeabi-v7a,x86_64' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+
+      - name: Rust for Android
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+          cargo install cargo-ndk --version 4.1.2 --locked
+
+      - name: NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      # CMake and libclang for BoringSSL, built from source for Android.
+      - name: Linux packages
+        timeout-minutes: 20
+        run: |
+          echo 'Acquire::Retries "3"; Acquire::http::Timeout "30"; Acquire::https::Timeout "30";' | sudo tee /etc/apt/apt.conf.d/80-mdm-ci >/dev/null
+          sudo apt-get update
+          sudo apt-get install -y cmake libclang-dev
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: android-cargo-${{ hashFiles('Cargo.lock') }}
+          restore-keys: android-cargo-
+
+      - name: Preflight
+        run: node tools/android/preflight.mjs --abis="$ABIS"
+
+      - name: Release build (unsigned)
+        run: node tools/android/build-android.mjs release --unsigned --abis "$ABIS" --cargo-profile android-ci --out "$RUNNER_TEMP/release"
+
+      - name: Release checks
+        run: node tools/android/verify-release.mjs "$RUNNER_TEMP/release" --unsigned --abis "$ABIS"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-release-unsigned
+          path: ${{ runner.temp }}/release
           if-no-files-found: error

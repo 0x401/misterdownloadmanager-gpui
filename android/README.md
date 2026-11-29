@@ -6,8 +6,8 @@ the Gradle project around it: the activity, what keeps downloads going in the ba
 their notifications (`Transfers.kt`), Android's keystore, alarms, clipboard, pickers and intents
 for the app (`Platform.kt`, `Picker.kt`), and the helper programs the APK carries.
 
-The app isn't in the releases yet: this is a preview built from source. Its release build and
-signing come next (part 3).
+The app isn't in the releases yet. Its release builds (the Google Play edition's app bundle and
+the full edition's APKs, signed by the maintainer) are made as [RELEASING.md](RELEASING.md) says.
 
 ## Two editions
 
@@ -37,6 +37,13 @@ Everything else is the same: files, torrents, queues, the Scheduler, the phone l
 - Nothing else: 7-Zip is built from its source with the NDK, Python, ffmpeg and QuickJS come
   from Maven Central at build time, and the Play edition's yt-dlp from its GitHub release (see
   [third_party/README.md](third_party/README.md))
+- On Windows also the SDK's CMake (`sdkmanager "cmake;3.31.6"`, with Ninja: BoringSSL is built
+  with them) and Git for Windows (its `sh` runs 7-Zip's makefile)
+
+`node tools/android/preflight.mjs` checks all of this and says what is missing; `--fix`
+downloads Gradle 8.14.3 (checked against the SHA-256 above) into `~/.gradle/mdm` and, on Linux
+and macOS, installs the NDK with `sdkmanager` (on Windows it says the `sdkmanager` command to
+type: it runs no batch file).
 
 ## Build
 
@@ -47,12 +54,20 @@ gradle assemblePlayDebug -Pmdm.abis=x86_64             # the Play edition, for t
 gradle assembleFullDebug -Pmdm.abis=arm64-v8a,armeabi-v7a,x86_64
 ```
 
+Or from the repository's root, with the JDK, the SDK and Gradle found for you (the same on
+Windows, macOS and Linux): `node tools/android/build-android.mjs assembleFullDebug`. A release
+(both editions, every ABI, signed): `node tools/android/build-android.mjs release`, see
+[RELEASING.md](RELEASING.md). A release build without the maintainer's key is unsigned, never
+signed with the debug key.
+
 The APKs are `app/build/outputs/apk/<edition>/debug/app-<edition>-debug.apk`; install one with
 `adb install -r`. Other properties: `-Pmdm.cargoProfile=dev` (a quicker, larger `libmdm.so`;
 CI uses `android-ci`, the release's optimisation without its whole-program pass),
 `-Pmdm.skipCargo=true` (use the `libmdm.so` an earlier build left), `-Pmdm.sevenZipRar=false`
-(7-Zip without its RAR code). Each edition's Rust build has its own target folder
-(`target/android-<edition>`).
+(7-Zip without its RAR code), `-Pmdm.versionName=0.6.0-pre` (another versionName than the
+workspace's). Each edition's Rust build has its own target folder (`android-<edition>` under
+`CARGO_TARGET_DIR`, else under the repository's `target/`). The versionCode comes from git:
+the minutes from 2026-01-01 to the commit's time ([RELEASING.md](RELEASING.md#the-version)).
 
 CI builds both editions' debug APKs and runs them in an Android 14 emulator at a Pixel 6's
 density (`.github/workflows/android.yml`, `tools/android/smoke.sh`): the app starts, downloads a
@@ -70,7 +85,9 @@ A checklist for part 3, from Google Play's rules and the rejection patterns coll
 [app-store-compliance](https://github.com/mjmirza/app-store-compliance) (its own licence, not
 GPL-compatible: linked, never copied). CI runs its release audit over this folder and the merged
 release manifests (`.github/workflows/android.yml`, the `android-store-compliance` artifact;
-advisory for now).
+advisory for now). `tools/android/verify-release.mjs` checks a release's own files for the
+target API, `REQUEST_INSTALL_PACKAGES`, an installer in the Play edition's code and locked
+orientation or resizing, on every release ([RELEASING.md](RELEASING.md)).
 
 - [ ] **Target API**: 36 (`targetSdk`), what Play asks of new apps and updates.
 - [ ] **No YouTube in `play`**: youtube.com, youtu.be, music.youtube.com, m.youtube.com,

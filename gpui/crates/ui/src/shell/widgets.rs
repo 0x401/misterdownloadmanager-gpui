@@ -24,7 +24,7 @@ pub(crate) fn status_look(t: &Tokens, status: Status) -> (&'static str, Rgba, Rg
 pub(crate) fn pill(t: &Tokens, label: &'static str, active: bool) -> impl IntoElement {
     div()
         .px_3()
-        .h(px(26.))
+        .h(rems(1.625))
         .flex()
         .items_center()
         .rounded(layout::RADIUS_MD)
@@ -42,7 +42,7 @@ pub(crate) fn pill(t: &Tokens, label: &'static str, active: bool) -> impl IntoEl
 
 pub(crate) fn nav_group(t: &Tokens, label: &'static str) -> impl IntoElement {
     h_flex()
-        .h(px(28.))
+        .h(rems(1.75))
         .px_2()
         .items_center()
         .text_color(t.text_secondary)

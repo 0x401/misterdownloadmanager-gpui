@@ -109,6 +109,10 @@ pub fn of(is_dark: bool) -> Tokens {
 pub mod layout {
     use gpui_kit::{Pixels, px};
 
+    // These few values stay in pixels by design (§Zoom, audited exceptions):
+    // the radii feed gpui-kit's theme, whose radius field is Pixels-only, and
+    // the chrome widths are the window's fixed anchors. All spacing, control
+    // geometry and icon sizes inside the windows use rems instead.
     /// The unified title bar: traffic lights, search, speed, New.
     pub const TITLE_H: Pixels = px(56.);
     pub const SIDEBAR_W: Pixels = px(196.);

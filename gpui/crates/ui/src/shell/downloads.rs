@@ -712,7 +712,7 @@ impl Shell {
                 .on_key_down(cx.listener(Self::on_key))
                 .child(
                     h_flex()
-                        .h(px(44.))
+                        .h(rems(2.75))
                         .px_4()
                         .items_center()
                         .justify_between()
@@ -741,7 +741,7 @@ impl Shell {
                 })
                 .child(
                     h_flex()
-                        .h(px(28.))
+                        .h(rems(1.75))
                         .flex_shrink_0()
                         .px_4()
                         .items_center()
@@ -915,7 +915,7 @@ impl Shell {
                     .child(h_flex().gap_0p5().children((0..cells).map(move |i| {
                         div()
                             .flex_1()
-                            .h(px(10.))
+                            .h(rems(0.625))
                             .rounded(layout::RADIUS_SM)
                             .bg(t.track)
                             .child(
@@ -929,7 +929,7 @@ impl Shell {
             );
 
         // The right block: the numbers, three to a row.
-        let mut numbers = v_flex().w(px(560.)).flex_shrink_0().gap_1();
+        let mut numbers = v_flex().w(rems(35.0)).flex_shrink_0().gap_1();
         numbers = numbers.child(
             h_flex()
                 .gap_6()

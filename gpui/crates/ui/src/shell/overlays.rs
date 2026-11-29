@@ -381,7 +381,7 @@ impl Shell {
             );
             // A capped, scrollable list so a long quality menu never pushes
             // the sheet's buttons out of the window.
-            let mut list = v_flex().gap_1().max_h(px(220.)).overflow_y_scrollbar();
+            let mut list = v_flex().gap_1().max_h(rems(13.75)).overflow_y_scrollbar();
             for (index, quality) in lookup.qualities.iter().enumerate() {
                 if (quality.height.is_some()) != (tab == QualityTab::Video) {
                     continue;
@@ -392,7 +392,7 @@ impl Shell {
                 list = list.child(
                     div()
                         .px_2()
-                        .h(px(26.))
+                        .h(rems(1.625))
                         .flex()
                         .items_center()
                         .justify_between()
@@ -458,7 +458,7 @@ impl Shell {
             .occlude()
             .child(
                 v_flex()
-                    .w(px(480.))
+                    .w(rems(30.0))
                     .p_5()
                     .gap_3()
                     .occlude()
@@ -524,7 +524,7 @@ impl Shell {
                                 div()
                                     .flex_1()
                                     .px_2()
-                                    .h(px(28.))
+                                    .h(rems(1.75))
                                     .flex()
                                     .items_center()
                                     .rounded(layout::RADIUS_SM)
@@ -634,7 +634,7 @@ impl Shell {
             )
             .child(
                 v_flex()
-                    .w(px(400.))
+                    .w(rems(25.0))
                     .p_5()
                     .gap_3()
                     .rounded(layout::RADIUS_XL)
@@ -787,7 +787,7 @@ impl Shell {
             )
             .child(
                 v_flex()
-                    .w(px(380.))
+                    .w(rems(23.75))
                     .p_5()
                     .gap_4()
                     .rounded(layout::RADIUS_XL)
@@ -853,12 +853,12 @@ impl Shell {
             .inset_0()
             .flex()
             .justify_center()
-            .pt(px(72.))
+            .pt(rems(4.5))
             .bg(t.scrim)
             .child(
                 v_flex()
-                    .w(px(460.))
-                    .max_h(px(420.))
+                    .w(rems(28.75))
+                    .max_h(rems(26.25))
                     .rounded(layout::RADIUS_XL)
                     .border_1()
                     .border_color(t.border_strong)

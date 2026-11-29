@@ -45,7 +45,7 @@ impl Shell {
             .items_center()
             .child(
                 div()
-                    .w(px(64.))
+                    .w(rems(4.0))
                     .flex_shrink_0()
                     .text_color(t.text_secondary)
                     .child(category.label()),
@@ -138,7 +138,7 @@ impl Shell {
             .items_center()
             .child(
                 div()
-                    .w(px(64.))
+                    .w(rems(4.0))
                     .flex_shrink_0()
                     .text_xs()
                     .text_color(t.text_tertiary)
@@ -368,7 +368,7 @@ impl Shell {
             .label(label)
             .primary()
             .small()
-            .w(px(60.))
+            .w(rems(3.75))
             .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                 this.toggle_browser_host(!registered, cx);
             }))

@@ -198,6 +198,8 @@ impl TableDelegate for DownloadsTable {
             COL_ADDED => 92.,
             _ => 72.,
         };
+        // Column widths and the header height are the table component's own
+        // Pixels-only API — an audited exception to the rem rule (§Zoom).
         let column = Column::new(col_key(col_ix), column_name(col_ix))
             .width(px(width))
             .min_width(px(width))
@@ -258,7 +260,7 @@ impl TableDelegate for DownloadsTable {
             .h_full()
             .flex()
             .items_center()
-            .px(px(10.))
+            .px(rems(0.625))
             // The rule on the column's left edge, like the body's: the sort
             // icon lives at the right, so it stays clear of the line.
             .when(col_ix > 0, |this| this.border_l_1().border_color(t.border))
@@ -345,8 +347,8 @@ impl TableDelegate for DownloadsTable {
             .w_full()
             .flex()
             .items_center()
-            .px(px(pad_x))
-            .py(px((pad_y - 4.0).max(0.0)))
+            .px(rems(pad_x / 16.0))
+            .py(rems(((pad_y - 4.0) / 16.0).max(0.0)))
             .when(col_ix > 0, |this| this.border_l_1().border_color(t.border))
             .when(row.selected, |this| this.text_color(t.text_primary))
             .overflow_hidden()
@@ -549,8 +551,8 @@ fn name_cell(t: &Tokens, row: &Row) -> AnyElement {
         // A fixed slot: the icon says what the file is, and a row whose kind
         // has no icon keeps the same leading edge as its neighbours.
         div()
-            .w(px(20.))
-            .h(px(20.))
+            .w(rems(1.25))
+            .h(rems(1.25))
             .flex_shrink_0()
             .flex()
             .items_center()
@@ -572,7 +574,7 @@ fn name_cell(t: &Tokens, row: &Row) -> AnyElement {
                 .flex_shrink_0()
                 .text_xs()
                 .text_color(chip)
-                .max_w(px(140.))
+                .max_w(rems(8.75))
                 .truncate()
                 .child(note.clone()),
         );
@@ -620,13 +622,18 @@ fn progress_cell(t: &Tokens, row: &Row) -> AnyElement {
         .gap_2()
         .items_center()
         .child(
-            div().flex_1().h(px(4.)).rounded_full().bg(t.track).child(
-                div()
-                    .h_full()
-                    .w(relative(progress.clamp(0.0, 1.0)))
-                    .rounded_full()
-                    .bg(bar),
-            ),
+            div()
+                .flex_1()
+                .h(rems(0.25))
+                .rounded_full()
+                .bg(t.track)
+                .child(
+                    div()
+                        .h_full()
+                        .w(relative(progress.clamp(0.0, 1.0)))
+                        .rounded_full()
+                        .bg(bar),
+                ),
         )
         .child(
             div()
@@ -704,6 +711,8 @@ pub(crate) fn element(state: &Entity<TableState<DownloadsTable>>, density: Densi
     let table = DataTable::new(state)
         .bordered(false)
         .stripe(false)
+        // The table's API takes Pixels here, not Rems: a documented exception
+        // for geometry the component owns.
         .header_row_height(px(30.))
         .scrollbar_visible(true, true);
     let table: AnyElement = match density {

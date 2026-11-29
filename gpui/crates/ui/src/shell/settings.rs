@@ -252,7 +252,7 @@ impl Shell {
                             h_flex()
                                 .gap_2()
                                 .items_center()
-                                .child(div().w(px(96.)).text_xs().text_color(t.text_secondary).child(tr("Launch at startup")))
+                                .child(div().w(rems(6.0)).text_xs().text_color(t.text_secondary).child(tr("Launch at startup")))
                                 .child(self.on_off_choice(
                                     t,
                                     "launch-startup",
@@ -274,7 +274,7 @@ impl Shell {
                             h_flex()
                                 .gap_2()
                                 .items_center()
-                                .child(div().w(px(96.)).text_xs().text_color(t.text_secondary).child(tr("Keep private downloads")))
+                                .child(div().w(rems(6.0)).text_xs().text_color(t.text_secondary).child(tr("Keep private downloads")))
                                 .child(self.on_off_choice(
                                     t,
                                     "keep-private",
@@ -288,7 +288,7 @@ impl Shell {
                             h_flex()
                                 .gap_2()
                                 .items_center()
-                                .child(div().w(px(96.)).text_xs().text_color(t.text_secondary).child(tr("Confirm before deleting")))
+                                .child(div().w(rems(6.0)).text_xs().text_color(t.text_secondary).child(tr("Confirm before deleting")))
                                 .child(self.on_off_choice(
                                     t,
                                     "confirm-delete",
@@ -387,7 +387,7 @@ impl Shell {
                         .child(self.active_step(t, "−", -1, cx))
                         .child(
                             div()
-                                .w(px(36.))
+                                .w(rems(2.25))
                                 .flex()
                                 .justify_center()
                                 .text_size(rems(0.9375))
@@ -521,7 +521,7 @@ impl Shell {
                                     .items_center()
                                     .child(
                                         div()
-                                            .w(px(64.))
+                                            .w(rems(4.0))
                                             .flex_shrink_0()
                                             .text_xs()
                                             .text_color(t.text_tertiary)
@@ -554,7 +554,7 @@ impl Shell {
                         .child(self.step_button(t, "−", -1, cx))
                         .child(
                             div()
-                                .w(px(36.))
+                                .w(rems(2.25))
                                 .flex()
                                 .justify_center()
                                 .text_size(rems(0.9375))
@@ -573,10 +573,10 @@ impl Shell {
                             h_flex()
                                 .gap_1()
                                 .child(div().flex_1().min_w_0().text_xs().text_color(t.text_tertiary).child(tr("Site")))
-                                .child(div().w(px(48.)).text_xs().text_color(t.text_tertiary).child(tr("Connection")))
+                                .child(div().w(rems(3.0)).text_xs().text_color(t.text_tertiary).child(tr("Connection")))
                                 .child(div().flex_1().min_w_0().text_xs().text_color(t.text_tertiary).child("User-Agent"))
                                 .child(div().flex_1().min_w_0().text_xs().text_color(t.text_tertiary).child(tr("Headers (Name: value, one per line)")))
-                                .child(div().w(px(24.))),
+                                .child(div().w(rems(1.5))),
                         )
                         .children(
                             (0..self.settings.site_rules.len())
@@ -652,7 +652,7 @@ impl Shell {
                         .child(
                             div()
                                 .px_3()
-                                .h(px(26.))
+                                .h(rems(1.625))
                                 .flex()
                                 .items_center()
                                 .rounded(layout::RADIUS_MD)
@@ -677,7 +677,7 @@ impl Shell {
                             this.child(
                                 div()
                                     .px_3()
-                                    .h(px(26.))
+                                    .h(rems(1.625))
                                     .flex()
                                     .items_center()
                                     .rounded(layout::RADIUS_MD)
@@ -713,9 +713,9 @@ impl Shell {
                 .child(Input::new(field).w_full())
                 .child(
                     div()
-                        .w(px(90.))
+                        .w(rems(5.625))
                         .px_3()
-                        .h(px(26.))
+                        .h(rems(1.625))
                         .flex()
                         .items_center()
                         .rounded(layout::RADIUS_MD)

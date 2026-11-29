@@ -614,7 +614,7 @@ pub(crate) fn complex_items(section: Section, entity: Entity<Shell>) -> Vec<Sett
                                 )
                                 .child(
                                     div()
-                                        .w(px(48.))
+                                        .w(rems(3.0))
                                         .text_xs()
                                         .text_color(t.text_tertiary)
                                         .child(tr("Connection")),
@@ -635,7 +635,7 @@ pub(crate) fn complex_items(section: Section, entity: Entity<Shell>) -> Vec<Sett
                                         .text_color(t.text_tertiary)
                                         .child(tr("Headers")),
                                 )
-                                .child(div().w(px(24.))),
+                                .child(div().w(rems(1.5))),
                         )
                         .children(
                             (0..shell.settings.site_rules.len())
@@ -749,7 +749,7 @@ pub(crate) fn complex_items(section: Section, entity: Entity<Shell>) -> Vec<Sett
                                 .items_center()
                                 .child(
                                     div()
-                                        .w(px(64.))
+                                        .w(rems(4.0))
                                         .flex_shrink_0()
                                         .text_xs()
                                         .text_color(t.text_tertiary)

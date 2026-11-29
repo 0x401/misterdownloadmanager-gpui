@@ -32,7 +32,7 @@ impl Shell {
                     )
                     .child(
                         div()
-                            .w(px(280.))
+                            .w(rems(17.5))
                             .flex_shrink_0()
                             .child(Input::new(&self.search).w_full().small()),
                     )
@@ -175,7 +175,7 @@ impl Shell {
                     .w_full()
                     .justify_between()
                     .items_center()
-                    .when(indented, |this| this.pl(px(20.)))
+                    .when(indented, |this| this.pl(rems(1.25)))
                     .child(div().child(view.label()))
                     .child(div().text_xs().text_color(t.text_tertiary).child(trailing)),
             )

@@ -15,7 +15,7 @@ use super::*;
 /// One line of the queue page: where it is in line, and what it is.
 pub(crate) fn queue_row(t: &Tokens, task: &Task, position: Option<usize>) -> AnyElement {
     h_flex()
-        .h(px(30.))
+        .h(rems(1.875))
         .px_2()
         .gap_3()
         .items_center()
@@ -24,7 +24,7 @@ pub(crate) fn queue_row(t: &Tokens, task: &Task, position: Option<usize>) -> Any
         .border_color(t.border)
         .child(
             div()
-                .w(px(20.))
+                .w(rems(1.25))
                 .flex_shrink_0()
                 .text_xs()
                 .text_color(t.text_tertiary)
@@ -35,7 +35,7 @@ pub(crate) fn queue_row(t: &Tokens, task: &Task, position: Option<usize>) -> Any
         )
         .child(
             div()
-                .w(px(22.))
+                .w(rems(1.375))
                 .flex_shrink_0()
                 .text_xs()
                 .text_color(if task.priority > 0 {
@@ -106,7 +106,7 @@ impl Shell {
             .h_full()
             .child(
                 h_flex()
-                    .h(px(44.))
+                    .h(rems(2.75))
                     .px_4()
                     .items_center()
                     .border_b_1()
@@ -200,7 +200,7 @@ impl Shell {
             .child(self.time_step(t, which, -30, "−30", cx))
             .child(
                 div()
-                    .w(px(56.))
+                    .w(rems(3.5))
                     .flex()
                     .justify_center()
                     .text_size(rems(0.9375))
@@ -281,7 +281,7 @@ impl Shell {
             .h_full()
             .child(
                 h_flex()
-                    .h(px(44.))
+                    .h(rems(2.75))
                     .px_4()
                     .items_center()
                     .justify_between()

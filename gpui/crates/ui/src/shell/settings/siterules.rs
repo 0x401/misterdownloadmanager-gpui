@@ -32,7 +32,7 @@ impl Shell {
             )
             .child(
                 div()
-                    .w(px(48.))
+                    .w(rems(3.0))
                     .child(Input::new(&inputs.connections).small()),
             )
             .child(

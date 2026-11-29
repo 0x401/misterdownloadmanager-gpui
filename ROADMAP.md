@@ -569,6 +569,13 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ **Send to device**: right-click a download → **Send to ▸** a paired phone or computer (and
+  **Send to** in Download File Info and Download video); devices on the network found with
+  DNS-SD, paired with the code they show; an unfinished download goes as its address with its
+  cookies, a finished one as its file (resumable, checked by its SHA-256); the Google Play
+  edition never takes a YouTube address, it gets the file
+  ([#2141](https://github.com/anefzaoui/misterdownloadmanager/issues/2141)). The phone's side
+  comes with the Android app
 - ✅ A **Download duration** column in the main download list showing active download time (`MM:SS`
   or `HH:MM:SS`, excluding pauses, app downtime and torrent seeding), hidden by default and
   sortable by clicking its header (unmeasured items always at the bottom)
@@ -2475,7 +2482,8 @@ These ship in a later version, when they're ready.
   the Browser page waits for the phone's browser); its release
   build and signing (in review: the Google Play edition's app bundle and the full edition's
   APKs for each processor, signed, their version code from git, checked as the stores read
-  them, and built unsigned in CI); then its releases
+  them, and built unsigned in CI); then its releases. With it, Send to device from and to the phone
+  ([#2141](https://github.com/anefzaoui/misterdownloadmanager/issues/2141))
 
 ### Bugs being looked into
 

@@ -2236,6 +2236,77 @@ const videoPageOn = (() => {
   ok("video.js: a transparent video its player paints on a canvas gets the button; a hidden one doesn't");
 }
 
+// #2168 video.js pageDark: the button wears the page's own look. What the page declares first
+// (color-scheme on its root naming one, its meta), then the opaque colour behind the video past
+// the player's own black box, then the system's setting.
+{
+  const source = readText("../../extension/video.js");
+  const start = source.indexOf("  // ---- scheme: from here");
+  const end = source.indexOf("  // ---- scheme: end.");
+  assert.ok(start > 0 && end > start, "video.js has pageDark and its end mark");
+  const fns = new Function("getComputedStyle", `${source.slice(start, end)}; return { pageDark, colorOf };`)((e) => e.css);
+  const { pageDark, colorOf } = fns;
+  const box = (w, h) => () => ({ left: 0, top: 0, width: w, height: h });
+  const el = (css = {}, w = 1280, h = 2000, parentElement = null) => ({
+    css: { colorScheme: "normal", backgroundColor: "rgba(0, 0, 0, 0)", color: "rgb(0, 0, 0)", ...css },
+    getBoundingClientRect: box(w, h),
+    parentElement,
+  });
+  // A page: html > body > a column > a player (as big as the video, black) > the video.
+  const page = ({ html = {}, body = {}, column = {}, player = { backgroundColor: "rgb(0, 0, 0)" }, meta = null } = {}) => {
+    const documentElement = el(html);
+    const b = el(body, 1280, 2000, documentElement);
+    const col = el(column, 900, 1400, b);
+    const pl = el(player, 640, 360, col);
+    const video = { css: {}, parentElement: pl, getBoundingClientRect: box(640, 360) };
+    const doc = { documentElement, body: b, querySelector: (sel) => (meta && sel.includes("color-scheme") ? { getAttribute: () => meta } : null) };
+    return { doc, video };
+  };
+  const dark = (p, system) => pageDark(p.doc, p.video, system);
+  const darkSite = page({ body: { backgroundColor: "rgb(15, 15, 15)", color: "rgb(241, 241, 241)" } });
+  const lightSite = page({ body: { backgroundColor: "rgb(255, 255, 255)" } });
+  assert.equal(dark(darkSite, false), true, "a dark site on a light system: a dark button");
+  assert.equal(dark(lightSite, true), false, "a light site on a dark system: a light button");
+  assert.equal(dark(page({ html: { colorScheme: "dark" }, body: { backgroundColor: "rgb(255, 255, 255)" } }), false), true, "color-scheme: dark on the root wins over a light background");
+  assert.equal(dark(page({ html: { colorScheme: "only light" }, body: { backgroundColor: "rgb(0, 0, 0)" } }), true), false, "color-scheme: only light wins over a dark background");
+  assert.equal(dark(page({ meta: "dark", body: { backgroundColor: "rgb(250, 250, 250)" } }), false), true, "a color-scheme meta naming dark alone wins");
+  assert.equal(dark(page({ meta: "light dark", body: { backgroundColor: "rgb(250, 250, 250)" } }), true), false, "a meta naming both: the background decides");
+  assert.equal(dark(page({ html: { colorScheme: "light dark" }, body: { backgroundColor: "rgb(18, 18, 18)" } }), false), true, "color-scheme naming both: the background decides");
+  assert.equal(dark(page(), true), true, "a transparent page: the system's (dark)");
+  assert.equal(dark(page(), false), false, "a transparent page: the system's (light)");
+  assert.equal(dark(page({ player: { backgroundColor: "rgb(0, 0, 0)" } }), false), false, "the player's own black around the picture never counts");
+  assert.equal(dark(page({ column: { backgroundColor: "rgb(32, 33, 36)" }, body: { backgroundColor: "rgb(255, 255, 255)" } }), false), true, "the nearest opaque background counts: a dark column on a light body");
+  assert.equal(dark(page({ column: { backgroundColor: "rgba(0, 0, 0, 0.5)" }, body: { backgroundColor: "rgb(255, 255, 255)" } }), true), false, "a see-through colour isn't the page's: on to the next");
+  assert.equal(dark(page({ html: { backgroundColor: "rgb(24, 24, 27)" } }), false), true, "a transparent body on a dark root: the root's");
+  assert.equal(dark(page({ body: { color: "rgb(230, 230, 230)" }, column: { color: "rgb(230, 230, 230)" } }), false), true, "no colour (a page drawn by a gradient), light words (inherited): dark");
+  assert.equal(dark(page({ body: { backgroundColor: "oklch(0.2 0.02 260)" } }), false), true, "an oklch() background is read");
+  assert.equal(dark(page({ body: { backgroundColor: "color(srgb 0.98 0.98 0.98)" } }), true), false, "a color() background is read");
+  assert.equal(dark(page({ body: { backgroundColor: "rgb(119, 119, 119)" } }), false), true, "mid grey (luminance 0.18 < 0.4): dark");
+  assert.equal(dark(page({ body: { backgroundColor: "rgb(200, 200, 200)" } }), true), false, "light grey (luminance 0.58): light");
+  assert.equal(pageDark({ documentElement: null, body: null }, null, true), true, "nothing to read: the system's");
+  assert.equal(colorOf("rgba(0, 0, 0, 0)").a, 0, "transparent is alpha 0");
+  assert.ok(Math.abs(colorOf("rgb(255, 255, 255)").y - 1) < 1e-9 && colorOf("rgb(0, 0, 0)").y === 0, "WCAG luminance at the ends");
+  // Each look keeps its words and its edge readable against the page it's chosen for.
+  const css = source.slice(source.indexOf("const CSS = `"), source.indexOf("`;", source.indexOf("const CSS = `")));
+  assert.ok(!css.includes("prefers-color-scheme"), "the look isn't the system's alone any more: no media query");
+  assert.ok(css.includes(".pill.dark, .menu.dark, .tip.dark {"), "the dark look is a class the script sets");
+  assert.ok(source.includes("for (const el of [pill, menu, tip]) el.classList.toggle(\"dark\", d);"), "the menu and tip follow the button");
+  const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const lum = (h) => colorOf(`rgb(${hex(h).join(", ")})`).y;
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const tokens = (block) => Object.fromEntries([...block.matchAll(/--([a-z0-9-]+): (#[0-9a-f]{6})/gi)].map((m) => [m[1], m[2]]));
+  const light = tokens(css.slice(0, css.indexOf(".pill.dark, .menu.dark, .tip.dark {")));
+  const darkT = { ...light, ...tokens(css.slice(css.indexOf(".pill.dark, .menu.dark, .tip.dark {"), css.indexOf("[dir=\"rtl\"]"))) };
+  for (const [name, t, pages] of [["light", light, ["#ffffff", "#f2f2f2", "#e8e8e8"]], ["dark", darkT, ["#000000", "#0f0f0f", "#212121", "#2b2b2b"]]]) {
+    for (const k of ["tx", "tx2", "accent", "ok", "warn", "err"]) {
+      for (const bg of ["bg", "bg2"]) assert.ok(ratio(t[k], t[bg]) >= 4.5, `${name}: --${k} on --${bg} is ${ratio(t[k], t[bg]).toFixed(2)}:1, under 4.5`);
+    }
+    for (const p of pages) assert.ok(ratio(t.edge, p) >= 3, `${name}: its edge against a ${p} page is ${ratio(t.edge, p).toFixed(2)}:1, under 3`);
+  }
+  assert.ok(ratio(light["go-ink"], light.go) >= 4.5, "Download's words on its green");
+  ok("#2168 video.js: the button follows the page's look (declared scheme, the colour behind the video, then the system's), readable in both");
+}
+
 // background.js senderPage: a frame its page wrote itself (about:srcdoc, about:blank) is its tab's
 // page; any other frame its own address; the top frame its tab's (which follows the page).
 {
@@ -2880,9 +2951,14 @@ function samplePage(html) {
 
 // #670: video.js's button against a fake DOM — whether it shows over a video while the page is
 // in full screen, with the popup's option off (as installed) or on.
-function videoButton({ stored = {}, location, iframes, videos, subframe = false, fullscreenMedia = false, topFullscreen = false, fullScreenWindow = false, panelScale } = {}) {
+function videoButton({ stored = {}, location, iframes, videos, subframe = false, fullscreenMedia = false, topFullscreen = false, fullScreenWindow = false, panelScale, systemDark = false, pageStyle = null } = {}) {
   const source = readText("../../extension/video.js");
   const handlers = {};
+  // #2168: the shadow tree's parts by selector (the first asked for each: the script's own),
+  // the page's observers and the system scheme's listeners.
+  const parts = {};
+  const observers = [];
+  const schemeListeners = [];
   // The frames asked for, by id: one cancelled since (a tick after a hide) does not run.
   const frames = new Map();
   let frameId = 0;
@@ -2940,7 +3016,11 @@ function videoButton({ stored = {}, location, iframes, videos, subframe = false,
         for (const k of kids) if (k && typeof k === "object") el.appendChild(k);
       },
       attachShadow: () => node("#shadow-root"),
-      querySelector: () => node(),
+      querySelector: (sel) => {
+        const n = node();
+        if (name === "#shadow-root" && !parts[sel]) parts[sel] = n;
+        return n;
+      },
       querySelectorAll: () => [],
       closest: () => null,
       matches: () => false,
@@ -2969,6 +3049,9 @@ function videoButton({ stored = {}, location, iframes, videos, subframe = false,
   };
   const fs = node("div");
   const documentElement = node("html");
+  // #2168: a page with a look of its own: the video right in its root.
+  if (pageStyle) video.parentElement = documentElement;
+  pageStyle = pageStyle || {};
   const doc = {
     title: "A video",
     createElement: (tag) => node(tag),
@@ -3037,8 +3120,24 @@ function videoButton({ stored = {}, location, iframes, videos, subframe = false,
     location: loc,
     window: win,
     document: doc,
-    matchMedia: (q) => ({ matches: Boolean(fullscreenMedia && String(q).includes("fullscreen")), addEventListener() {} }),
-    getComputedStyle: () => ({ visibility: "visible", display: "block", opacity: "1" }),
+    matchMedia: (q) =>
+      String(q).includes("prefers-color-scheme")
+        ? { get matches() { return systemDark; }, addEventListener: (n, f) => schemeListeners.push(f), removeEventListener() {} }
+        : { matches: Boolean(fullscreenMedia && String(q).includes("fullscreen")), addEventListener() {} },
+    getComputedStyle: (e) => ({ visibility: "visible", display: "block", opacity: "1", ...(e === documentElement ? pageStyle : {}) }),
+    MutationObserver: class {
+      constructor(f) {
+        this.f = f;
+        this.targets = [];
+        observers.push(this);
+      }
+      observe(t, o) {
+        this.targets.push({ t, o });
+      }
+      disconnect() {
+        this.targets = [];
+      }
+    },
     requestAnimationFrame: (f) => (frames.set(++frameId, f), frameId),
     cancelAnimationFrame: (id) => frames.delete(id),
     addEventListener: (n, f) => ((handlers[n] = handlers[n] || []).push(f)),
@@ -3090,6 +3189,25 @@ function videoButton({ stored = {}, location, iframes, videos, subframe = false,
       currentScale = next;
     },
     hasFramePointer: () => Boolean((handlers.pointermove || []).some((f) => f.name === "onFrameMove")),
+    // The frames asked for so far, each run once (the button's fade-in among them).
+    frames: async () => {
+      const now = [...frames];
+      for (const [id, f] of now) {
+        frames.delete(id);
+        await f();
+      }
+    },
+    dark: () => ["pill", "menu", "tip"].map((k) => parts[`.${k}`].classList.contains("dark")),
+    shown: () => parts[".pill"].classList.contains("shown"),
+    // The page restyling its root (a theme switch: its class and colours), as its observers see.
+    restyle: (style) => {
+      Object.assign(pageStyle, style);
+      for (const o of observers) if (o.targets.some((x) => x.t === documentElement && x.o.attributeFilter?.includes("class"))) o.f([{ type: "attributes", attributeName: "class" }]);
+    },
+    setSystemDark: (on) => {
+      systemDark = on;
+      for (const f of schemeListeners) f({ matches: on });
+    },
   };
 }
 {
@@ -3139,6 +3257,40 @@ function videoButton({ stored = {}, location, iframes, videos, subframe = false,
   await b.move();
   assert.equal(b.display(), "block", "turned off in full screen: the button comes back");
   ok("#670: turning the option on and off while in full screen");
+}
+{
+  // #2168: the button, its menu and its tip wear the page's look as the button appears, and follow
+  // the page's theme switch and the system's change while it's shown. Waited for by its
+  // condition (the script checks a change at once and again after the page's transition).
+  const until = async (cond, what) => {
+    const end = Date.now() + 3000;
+    while (!cond()) {
+      assert.ok(Date.now() < end, what);
+      await settle();
+    }
+  };
+  const darkOn = videoButton({ systemDark: false, pageStyle: { backgroundColor: "rgb(15, 15, 15)" } });
+  await darkOn.move();
+  assert.deepEqual(darkOn.dark(), [true, true, true], "a dark site on a light system: a dark button, menu and tip");
+  await darkOn.frames();
+  assert.ok(darkOn.shown(), "the button faded in");
+  darkOn.restyle({ backgroundColor: "rgb(255, 255, 255)" });
+  await until(() => !darkOn.dark()[0], "the site switching to light: the button follows");
+  assert.deepEqual(darkOn.dark(), [false, false, false], "its menu and tip too");
+  darkOn.restyle({ colorScheme: "dark" });
+  await until(() => darkOn.dark()[0], "the site declaring dark: the button follows");
+
+  const lightOn = videoButton({ systemDark: true, pageStyle: { backgroundColor: "rgb(255, 255, 255)" } });
+  await lightOn.move();
+  assert.deepEqual(lightOn.dark(), [false, false, false], "a light site on a dark system: a light button");
+
+  const plain = videoButton({ systemDark: false, pageStyle: {} });
+  await plain.move();
+  assert.deepEqual(plain.dark(), [false, false, false], "a page that says nothing, a light system: light, as before");
+  await plain.frames();
+  plain.setSystemDark(true);
+  await until(() => plain.dark()[0], "the system turning dark while it's shown: the button follows");
+  ok("#2168: the button follows the page's look as it appears and when the page or the system switches");
 }
 {
   // #1923: cross-origin embedded player frame obeys real DOM full screen relayed from the top

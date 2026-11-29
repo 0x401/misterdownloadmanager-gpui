@@ -342,7 +342,7 @@ right-to-left window.
   when MDM isn't running. Its toolbar button finds **all the images on a page**, at the largest
   size the page lists, filtered by size and type, and sends them to the Link grabber; the
   right-click menu's **Download all links** brings the page's pictures too, hidden until you ask.
-- **Downloads videos** from web pages (a button appears over the video, on many pages before it plays; playlists,
+- **Downloads videos** from web pages (a button appears over the video, on many pages before it plays, dark or light as the site is; playlists,
   subtitles, the sound alone), **image galleries** with gallery-dl, and **torrents and magnet links**
   (sequential order, RSS feeds, sharing limits, your own trackers and an optional public tracker list for more peers).
 - **Many links at once**: the Link grabber sorts them into packages and extracts the archives

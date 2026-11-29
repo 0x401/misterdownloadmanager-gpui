@@ -1293,16 +1293,18 @@
   --go: #57cc5a; --go-hi: #47b94a; --go-ink: #08200b; --stamp: #1b7a26; --accent: #1b7a26;
   --ok: #1b7a26; --warn: #8a5300; --err: #c42b1c; --warn-dot: #F7B500;
   --bg: #fcfcfb; --bg2: #eef1f5; --bd: #c4ccd8; --tx: #111318; --tx2: #5f6676; --hov: rgba(87, 204, 90, .16);
+  /* The outer edge: 3:1 or more against the light page it sits on (white 3.9, #e8e8e8 3.2). */
+  --edge: #78818f;
   --sh: 0 1px 2px rgba(17, 19, 24, .18), 0 6px 14px rgba(17, 19, 24, .18);
   --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Noto Sans", sans-serif;
 }
-/* Windows (the system) in dark mode, not the page: MDM's navy board; the green stays. */
-@media (prefers-color-scheme: dark) {
-  .pill, .menu, .tip, .guide {
-    --accent: #7fe07f; --ok: #7fe07f; --warn: #ffd36b; --err: #ff99a4;
-    --bg: #0c1a33; --bg2: #081226; --bd: #2a3d63; --tx: #f2f5fb; --tx2: #b7c3da; --hov: rgba(87, 204, 90, .18);
-    --sh: 0 2px 4px rgba(0, 0, 0, .45), 0 8px 16px rgba(0, 0, 0, .45);
-  }
+/* A dark page (or a dark system, when the page doesn't say: wearScheme): MDM's navy board; the
+   green stays. Its edge 3:1 or more against a dark page (black 5.2, #2b2b2b 3.5). */
+.pill.dark, .menu.dark, .tip.dark {
+  --accent: #7fe07f; --ok: #7fe07f; --warn: #ffd36b; --err: #ff99a4;
+  --bg: #0c1a33; --bg2: #081226; --bd: #2a3d63; --tx: #f2f5fb; --tx2: #b7c3da; --hov: rgba(87, 204, 90, .18);
+  --edge: #6b7fa8;
+  --sh: 0 2px 4px rgba(0, 0, 0, .45), 0 8px 16px rgba(0, 0, 0, .45);
 }
 [dir="rtl"] { --font: "Segoe UI", "Segoe UI Variable Text", system-ui, -apple-system, Roboto, "Noto Sans Arabic", "Noto Sans", sans-serif; }
 /* The tab: a light raised frame at the video's edge; the Download part in green, the arrow and
@@ -1310,7 +1312,7 @@
 .pill {
   --s: 1;
   display: inline-flex; align-items: stretch; gap: calc(3px * var(--s)); height: calc(30px * var(--s)); padding: calc(2px * var(--s));
-  background: linear-gradient(var(--bg), var(--bg2)); border: 1px solid var(--bd); border-radius: calc(5px * var(--s));
+  background: linear-gradient(var(--bg), var(--bg2)); border: 1px solid var(--edge); border-radius: calc(5px * var(--s));
   box-shadow: var(--sh); color: var(--tx);
   font: 400 calc(12px * var(--s))/1 var(--font); white-space: nowrap;
   opacity: 0; transform: translateY(-2px);
@@ -1391,7 +1393,7 @@ button:focus-visible { outline: none; }
 .pill.dragging .go { cursor: grabbing; }
 /* The hover tip: exactly what one click gets, and how to move it. */
 .tip { position: absolute; top: 36px; left: 0; max-width: 320px; width: max-content; padding: 6px 9px; border-radius: 6px;
-  pointer-events: none; background: var(--bg); color: var(--tx); border: 1px solid var(--bd); box-shadow: var(--sh);
+  pointer-events: none; background: var(--bg); color: var(--tx); border: 1px solid var(--edge); box-shadow: var(--sh);
   font: 400 11.5px/1.45 var(--font); white-space: normal; display: none; }
 .tip.on { display: block; }
 .tip .what { display: block; font-weight: 600; }
@@ -1404,10 +1406,10 @@ button:focus-visible { outline: none; }
 .line.v { width: 0; border-inline-start: 1.5px dashed rgba(255, 255, 255, .75); }
 .snap { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%;
   border: 2px solid #fff; background: var(--go); }
-/* The list: paper white (MDM's navy board in dark mode), one line per quality. */
+/* The list: paper white (MDM's navy board on a dark page), one line per quality. */
 .menu {
   position: absolute; width: 318px; max-width: calc(100vw - 16px); padding: 4px; border-radius: 6px;
-  background: var(--bg); color: var(--tx); border: 1px solid var(--bd); box-shadow: var(--sh);
+  background: var(--bg); color: var(--tx); border: 1px solid var(--edge); box-shadow: var(--sh);
   font: 400 12px/1.2 var(--font); display: none; white-space: nowrap;
 }
 .menu.open { display: block; }
@@ -1569,6 +1571,44 @@ button:focus-visible { outline: none; }
   item("never").lastElementChild.textContent = ext.i18n.getMessage("video_never_site", [host]) || `Never on ${host}`;
   item("settings").lastElementChild.textContent = t("video_settings");
   $(".tip .how").textContent = t("video_drag_dots");
+
+  // The look it wears (#2168, pageDark): read as it appears over a video, and again when the page
+  // changes its own (a site's theme switch: its root's class, style or theme attribute) or the
+  // system's does, while it's shown. Twice for a change: at once, and after a page's colour
+  // transition has ended.
+  const systemScheme = matchMedia("(prefers-color-scheme: dark)");
+  let dark = null;
+  function wearScheme(v) {
+    watchScheme();
+    const d = pageDark(document, v, systemScheme.matches);
+    if (d === dark) return;
+    dark = d;
+    for (const el of [pill, menu, tip]) el.classList.toggle("dark", d);
+  }
+  const SCHEME_ATTRS = ["class", "style", "dark", "theme", "data-theme", "data-color-scheme", "data-color-mode", "data-bs-theme", "data-mode"];
+  const schemeTimers = [];
+  const rescheme = () => {
+    if (schemeTimers.length) return;
+    for (const ms of [120, 600]) {
+      schemeTimers.push(
+        setTimeout(() => {
+          if (ms === 600) schemeTimers.length = 0;
+          if (video && pill.classList.contains("shown")) wearScheme(video);
+        }, ms),
+      );
+    }
+  };
+  const restyled = typeof MutationObserver === "function" ? new MutationObserver(rescheme) : null;
+  const watched = [];
+  // The page's root and body, once each, from the button's first showing on (none before).
+  function watchScheme() {
+    for (const el of [document.documentElement, document.body]) {
+      if (!restyled || !el || watched.includes(el)) continue;
+      watched.push(el);
+      restyled.observe(el, { attributes: true, attributeFilter: SCHEME_ATTRS });
+    }
+  }
+  systemScheme.addEventListener?.("change", rescheme);
 
   // ---- the look-ups (#703): each video's qualities, asked as its button shows ---------------
   // By what the button sends for it (its address and its own file): one look-up each, kept for
@@ -2035,6 +2075,88 @@ button:focus-visible { outline: none; }
   }
   // ---- painted: end.
 
+  // ---- scheme: from here
+  // #2168: the button and its list wear the page's own look, dark or light, not only the system's
+  // (a dark site on a light system showed a white button, and the other way round). First what
+  // the page declares: `color-scheme` on its root naming one of them, or its color-scheme meta
+  // doing so; else the colour behind the video, the first opaque background from its player out
+  // to the page; else the system's setting, as before. Read as the button appears and when the
+  // page changes its look (wearScheme), never per frame.
+  // A computed colour's relative luminance (WCAG) and its alpha; null for one it can't read.
+  function colorOf(text) {
+    const s = String(text || "").trim().toLowerCase();
+    const m = /^([a-z-]+)\((.*)\)$/.exec(s);
+    if (!m) return null;
+    const p = m[2].split(/[\s,/]+/).filter(Boolean);
+    const num = (x, scale) => (x.endsWith("%") ? parseFloat(x) / 100 : parseFloat(x) / scale);
+    const a = p.length > (m[1] === "color" ? 4 : 3) ? num(p[p.length - 1], 1) : 1;
+    const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    let y = NaN;
+    if (m[1] === "rgb" || m[1] === "rgba") {
+      const [r, g, b] = p.slice(0, 3).map((x) => num(x, 255));
+      y = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    } else if (m[1] === "color" && (p[0] === "srgb" || p[0] === "display-p3")) {
+      const [r, g, b] = p.slice(1, 4).map((x) => num(x, 1));
+      y = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    } else if (m[1] === "oklch" || m[1] === "oklab") {
+      y = num(p[0], 1) ** 3; // OKLab's lightness is the cube root of luminance
+    } else if (m[1] === "lab" || m[1] === "lch") {
+      const l = num(p[0], 1) * (p[0].endsWith("%") ? 100 : 1);
+      y = l > 8 ? ((l + 16) / 116) ** 3 : l / 903.3;
+    }
+    return Number.isFinite(y) && Number.isFinite(a) ? { y: Math.min(1, Math.max(0, y)), a } : null;
+  }
+  // "dark" or "light" alone (color-scheme: dark, only dark): true or false; null for both,
+  // neither or "normal".
+  function oneScheme(text) {
+    const s = String(text || "").toLowerCase();
+    const light = /(^|\s)light(\s|$)/.test(s);
+    const dark = /(^|\s)dark(\s|$)/.test(s);
+    return light === dark ? null : dark;
+  }
+  function declaredDark(doc) {
+    for (const el of [doc.documentElement, doc.body]) {
+      const d = el ? oneScheme(getComputedStyle(el).colorScheme) : null;
+      if (d !== null) return d;
+    }
+    const meta = doc.querySelector?.('meta[name="color-scheme"]');
+    return meta ? oneScheme(meta.getAttribute("content")) : null;
+  }
+  // The page behind the video: past the player's own box (as big as the video or within a few
+  // pixels of it: its black is the picture's frame, not the page), the first opaque background
+  // out to the page's root. None (a page drawn by an image or a gradient): light words on it say
+  // it's dark; anything else isn't known.
+  function backdropDark(doc, v) {
+    const r = v.getBoundingClientRect();
+    const page = [doc.documentElement, doc.body];
+    const up = (el) => el.parentElement || el.getRootNode?.()?.host || null;
+    let ink = null;
+    for (let el = up(v); el; el = up(el)) {
+      if (!page.includes(el)) {
+        const q = el.getBoundingClientRect();
+        if (q.width <= r.width + 24 && q.height <= r.height + 24) continue;
+      }
+      const s = getComputedStyle(el);
+      const c = colorOf(s.backgroundColor);
+      if (c && c.a >= 0.9) return c.y < 0.4;
+      if (!ink) ink = colorOf(s.color);
+    }
+    return ink && ink.a >= 0.9 && ink.y > 0.6 ? true : null;
+  }
+  // True: dark. `systemDark`: the system's setting, for a page that says nothing.
+  function pageDark(doc, v, systemDark) {
+    try {
+      const declared = declaredDark(doc);
+      if (declared !== null) return declared;
+      const behind = v && typeof v.getBoundingClientRect === "function" ? backdropDark(doc, v) : null;
+      if (behind !== null) return behind;
+    } catch {
+      // A page that can't be read: the system's.
+    }
+    return Boolean(systemDark);
+  }
+  // ---- scheme: end.
+
   function eligible(v) {
     if (!v.isConnected || isDismissed(v)) return false;
     if (adVideo(v, location.href)) return false;
@@ -2447,6 +2569,7 @@ button:focus-visible { outline: none; }
     // Cut off from the extension (updated or removed) and still running (Firefox may leave such
     // a copy going in its own world beside the new one): it goes instead of showing (#336).
     if (!ext.runtime?.id) return teardown();
+    const appearing = video !== v || !pill.classList.contains("shown");
     if (video !== v) {
       video = v;
       held = null;
@@ -2462,6 +2585,7 @@ button:focus-visible { outline: none; }
     pill.classList.remove("faint");
     clearTimeout(hideTimer);
     root.style.setProperty("display", "block", "important");
+    if (appearing) wearScheme(v);
     const c = describeNow(v);
     if (!PRIVATE && !usable(looks.get(c.key))) scheduleLook(v);
     if (pill.dataset.key !== String(c.key) || !fullWidth) {
@@ -3334,6 +3458,9 @@ button:focus-visible { outline: none; }
     cancelAnimationFrame(raf);
     cancelAnimationFrame(scan);
     rewritten.disconnect();
+    restyled?.disconnect();
+    systemScheme.removeEventListener?.("change", rescheme);
+    for (const id of schemeTimers) clearTimeout(id);
     removeEventListener("pointermove", onMove, true);
     if (isDriveFrame) removeEventListener("pointermove", onFrameMove, true);
     if (isDriveViewer) ext.runtime?.onMessage?.removeListener(onDriveFramePointer);

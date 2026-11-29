@@ -2446,6 +2446,10 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Tests: the check that a restart at the same place waits for its old files no longer fails
   now and then on a busy computer: it took a resume state gone for its download's files all
   gone, and looked before the part file after it was; it now waits for the deletes to finish
+- ✅ The browser add-on's Download video button and its menu in the page's own look: dark on a
+  dark site and light on a light one, whatever the system's setting, switching with the site's
+  own theme switch ([#2168](https://github.com/anefzaoui/misterdownloadmanager/issues/2168), from
+  [#949](https://github.com/anefzaoui/misterdownloadmanager/discussions/949))
 
 ## Being worked on
 

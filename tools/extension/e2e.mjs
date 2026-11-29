@@ -85,7 +85,10 @@
 // player by default, faint as the pointer rests or leaves, dragged outside the player and kept for
 // the site, back in its corner from its menu and from the popup's Reset; #1735 and the feedback
 // of 2026-11-23; E2E_SHOTS: <lang>-<scheme>-feed.png, -player.png, -faint.png, -outside.png,
-// -popup-reset.png).
+// -popup-reset.png), scheme (the button, its menu and its tip in the page's own look, dark or
+// light, on a light and a dark system, and following a site's theme switch and the system's;
+// #2168; E2E_SHOTS, Chromium and Firefox: <browser>-<lang>-<page>-page-<system>-system.png,
+// -dark-page-menu.png).
 //
 // Screenshots for a pull request (Chromium only): E2E_LANG=de (or ar, ...) starts the browser in that
 // language, so the extension shows its _locales text of it; with E2E_SHOTS=<folder> the `qualities`
@@ -986,6 +989,16 @@ async function firefox(bin, profile, dl, page, ready, name = "Firefox") {
       // A PNG of what the tab shows (its viewport) in `file`.
       screenshot: async (file) => {
         const { data } = await bidi.send("browsingContext.captureScreenshot", { context });
+        fs.writeFileSync(file, Buffer.from(data, "base64"));
+      },
+      // A PNG of a page rectangle (CSS pixels), as Chromium's `shot`; only the cases that name it
+      // take Firefox's pictures (scheme).
+      boxShot: async (file, box) => {
+        const x = Math.max(0, Math.floor(box.l));
+        const y = Math.max(0, Math.floor(box.t));
+        const clip = { type: "box", x, y, width: Math.ceil(box.r) - x, height: Math.ceil(box.b) - y };
+        const { data } = await bidi.send("browsingContext.captureScreenshot", { context, origin: "viewport", clip });
+        fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, Buffer.from(data, "base64"));
       },
       navigate,
@@ -1977,6 +1990,192 @@ async function calmButton(session) {
   } finally {
     await session.mouse(5, 5);
     if (before) await panelSettings({ video_panel_full: false });
+  }
+}
+
+// ---- the button in the page's own look (#2168) -------------------------------------------------
+
+// Our own watch pages, drawn into the lab's page: a bar, a player, its title. `look`: "dark" and
+// "light" (the page's own colours, nothing declared), "plain" (no colours of its own, nothing
+// declared: the system's), "declared" (color-scheme: dark only, the browser's dark canvas), "rtl"
+// (a dark page right to left). `html.light` / `html.dark` is the page's own theme switch, its
+// colours easing over .3 s as many sites' do.
+const THEME_CSS = `
+  html { --bg: #ffffff; --tx: #15181d; --tx2: #5d6470; --line: #dde1e6; --top: #ffffff; }
+  html.dark { --bg: #0f0f0f; --tx: #f1f1f1; --tx2: #aaaaaa; --line: #303030; --top: #181818; }
+  html.dark, html.light { background: var(--bg); color: var(--tx); }
+  html.declared { color-scheme: dark; }
+  body { margin: 0; font: 14px/1.4 "Segoe UI", system-ui, sans-serif; transition: background-color .3s, color .3s; }
+  html.dark body, html.light body { background: var(--bg); }
+  .top { height: 52px; display: flex; align-items: center; gap: 14px; padding: 0 20px; border-bottom: 1px solid var(--line); }
+  html.dark .top, html.light .top { background: var(--top); }
+  .mark { width: 30px; height: 30px; border-radius: 8px; background: linear-gradient(135deg, #4f7cff, #22b8a7); }
+  .watch { padding: 24px; }
+  .watch video { display: block; width: 720px; height: 405px; background: #000; border-radius: 12px; }
+  .watch h1 { font-size: 19px; margin: 12px 0 6px; }
+  .when { color: var(--tx2); font-size: 12px; }
+`;
+const themePage = (look, clip) => `(() => {
+  const look = ${JSON.stringify(look)};
+  const rtl = look === "rtl";
+  document.head.innerHTML = '<meta charset="utf-8"><title>Sample</title>';
+  const style = document.createElement("style");
+  style.textContent = ${JSON.stringify(THEME_CSS)};
+  document.head.append(style);
+  const html = document.documentElement;
+  html.className = look === "plain" ? "" : look === "declared" ? "declared" : look === "light" ? "light" : "dark";
+  html.dir = rtl ? "rtl" : "ltr";
+  html.lang = rtl ? "ar" : "en";
+  const title = rtl ? "مقطع تجريبي: دقيقة هادئة" : "Sample clip: a calm minute";
+  // A still of our own (a dusk sky over hills, drawn here): the clip has no picture of its own.
+  const POSTER = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="720" height="405"><defs><linearGradient id="s" x2="0" y2="1"><stop offset="0" stop-color="#2b3a67"/><stop offset=".6" stop-color="#e07a5f"/><stop offset="1" stop-color="#f2cc8f"/></linearGradient></defs><rect width="720" height="405" fill="url(#s)"/><path d="M0 330 Q160 260 330 310 T720 290 V405 H0Z" fill="#3d405b"/><path d="M0 370 Q220 320 420 360 T720 350 V405 H0Z" fill="#283044"/></svg>');
+  const when = rtl ? "قناة تجريبية" : "Sample channel · 1,204 views";
+  document.body.innerHTML = '<div class="top"><i class="mark"></i><b>' + (rtl ? "موقع تجريبي" : "Sample site") + '</b></div>' +
+    '<div class="watch"><video id="player" controls preload="metadata" poster="' + POSTER + '" src="' + ${JSON.stringify(clip)} + '"></video><h1>' + title + '</h1><div class="when">' + when + '</div></div>';
+  return document.querySelectorAll("video").length;
+})()`;
+// The look the button, its menu and its tip wear, and the colours it then has.
+const PILL_SCHEME = `function () {
+  const p = this.querySelector(".pill");
+  if (!p) return JSON.stringify(null);
+  const s = getComputedStyle(p);
+  return JSON.stringify({
+    pill: p.classList.contains("dark"), menu: this.querySelector(".menu").classList.contains("dark"), tip: this.querySelector(".tip").classList.contains("dark"),
+    bg: s.getPropertyValue("--bg").trim(), edge: s.borderTopColor, open: this.querySelector(".menu").classList.contains("open"),
+  });
+}`;
+
+async function schemeButton(t) {
+  const s = t.session;
+  // E2E_SCHEME_BEFORE=1 (pictures for a pull request, with the add-on as it was): the same pages,
+  // nothing checked, the pictures named -before.
+  const before = process.env.E2E_SCHEME_BEFORE === "1";
+  const shots = process.env.E2E_SHOTS && (s.shot || s.boxShot) ? path.resolve(process.env.E2E_SHOTS) : "";
+  const lang = process.env.E2E_LANG || "en";
+  const shoot = async (name, box) => {
+    if (!shots) return;
+    await sleep(450);
+    await (s.shot || s.boxShot)(path.join(shots, `${t.name.toLowerCase()}-${lang}-${name}${before ? "-before" : ""}.png`), { l: Math.max(0, box.l), t: Math.max(0, box.t), r: box.r, b: box.b });
+  };
+  // The system's setting, as the browser tells pages (prefers-color-scheme), switched while the
+  // tab is open: Chromium's DevTools emulation, Firefox's own preference. "": put back.
+  const system = async (scheme) => {
+    if (s.cdp) await s.cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme || "" }] });
+    else {
+      const pref = "layout.css.prefers-color-scheme.content-override";
+      await s.inBrowser(scheme ? `(Services.prefs.setIntPref("${pref}", ${scheme === "dark" ? 0 : 1}), 1)` : `(Services.prefs.clearUserPref("${pref}"), 1)`);
+    }
+    if (!scheme) return;
+    await until(`the page seeing a ${scheme} system`, 5000, () => s.evaluate(`matchMedia("(prefers-color-scheme: dark)").matches === ${scheme === "dark"}`).catch(() => false));
+  };
+  const clip = `${LAB}/gen/1M/clip.mp4`;
+  const draw = async (look) => {
+    await s.mouse(5, 5);
+    await s.navigate(`${LAB}/page?link=none`);
+    await s.evaluate(themePage(look, clip));
+    await sleep(400);
+  };
+  // The button's place on this site, as the add-on keeps it (the popup's own storage): `at`, or
+  // forgotten (where earlier cases put it too).
+  const placeOn = async (at) => {
+    const popup = await s.tab(`${s.base}popup.html`);
+    try {
+      const change = at ? `set({ positions: { "127.0.0.1": ${JSON.stringify(at)} } })` : "remove(['positions', 'videoFilters'])";
+      await until("the button's place kept", 10000, () => popup.evaluate(`(globalThis.browser ?? chrome).storage.local.${change}.then(() => true)`).catch(() => false));
+    } finally {
+      await popup.close();
+    }
+  };
+  await placeOn(null);
+  const look = () => s.pill(PILL_SCHEME);
+  // Over the video `v` until the button shows, then its look.
+  const shown = async (v) => {
+    const b = await hover(s, v);
+    if (!b) throw new Error("no button over the player");
+    return { b, l: await until("the button's look", 5000, look) };
+  };
+  const want = (l, dark, what) => {
+    if (before) return;
+    if (!l || l.pill !== dark || l.menu !== dark || l.tip !== dark) throw new Error(`${what}: ${JSON.stringify(l)} (want ${dark ? "dark" : "light"} button, menu and tip)`);
+    const bg = dark ? "#0c1a33" : "#fcfcfb";
+    if (l.bg !== bg) throw new Error(`${what}: its board ${l.bg} (want ${bg})`);
+  };
+  const done = [];
+  try {
+    for (const sys of ["light", "dark"]) {
+      await system(sys);
+      for (const [page, dark] of [["dark", true], ["light", false], ["declared", true], ["plain", sys === "dark"], ["rtl", true]]) {
+        await draw(page);
+        const v = await rect(s, "#player");
+        const { b, l } = await shown(v);
+        want(l, dark, `a ${page} page, a ${sys} system`);
+        await shoot(`${page}-page-${sys}-system`, { l: v.l - 24, t: v.t - 76, r: v.r + 24, b: Math.min(v.b, b.b + 100) });
+        done.push(`${sys} system, ${page} page: ${l.bg === "#0c1a33" ? "dark" : l.bg === "#fcfcfb" ? "light" : l.bg}`);
+      }
+    }
+    // Moved outside the player (#1735): on the page itself, where its look shows most.
+    const rtl = (await s.pill(PILL_DIR)) === "rtl";
+    await placeOn({ x: rtl ? 0 : 1, y: 0, out: true, side: "top", exact: true });
+    try {
+      for (const sys of ["light", "dark"]) {
+        await system(sys);
+        for (const [page, dark] of [["dark", true], ["light", false]]) {
+          await draw(page);
+          const v = await rect(s, "#player");
+          const { b, l } = await shown(v);
+          if (b.b > v.t) throw new Error(`outside: the button at ${JSON.stringify(b)}, not above the player (${JSON.stringify(v)})`);
+          want(l, dark, `outside the player, a ${page} page, a ${sys} system`);
+          await shoot(`outside-${page}-page-${sys}-system`, { l: v.l - 24, t: v.t - 76, r: v.r + 24, b: v.t + 90 });
+        }
+      }
+      done.push("outside the player: the page's look on both systems");
+    } finally {
+      await placeOn(null);
+    }
+    if (before) return done.join("; ");
+    // The menu follows the button: open over the dark page, a light system.
+    await system("light");
+    await draw("dark");
+    let v = await rect(s, "#player");
+    await shown(v);
+    await clickArrow(s);
+    const open = await until("the button's menu open", 8000, async () => {
+      const l = await look();
+      return l && l.open ? l : null;
+    });
+    want(open, true, "the menu over a dark page, a light system");
+    const menuBox = await s.pill(`function () { const r = this.querySelector(".menu").getBoundingClientRect(); return JSON.stringify({ l: r.left, t: r.top, r: r.right, b: r.bottom }); }`);
+    await shoot("dark-page-menu", { l: Math.min(v.l, menuBox.l) - 24, t: v.t - 24, r: Math.max(v.r, menuBox.r) + 24, b: Math.max(menuBox.b, v.t + 200) + 24 });
+    await s.mouse(5, 5, "click");
+    done.push("its menu dark with it");
+    // The site's own theme switch while the button shows: it follows, once the page's colours
+    // eased (.3 s), and back again. The pointer keeps moving over the video meanwhile.
+    for (const [cls, dark] of [["light", false], ["dark", true]]) {
+      await shown(v);
+      await s.evaluate(`(document.documentElement.className = ${JSON.stringify(cls)}, 1)`);
+      const started = Date.now();
+      await until(`the button following the site's switch to ${cls}`, 4000, async () => {
+        await s.mouse((v.l + v.r) / 2 + (Date.now() % 2), (v.t + v.b) / 2);
+        const l = await look();
+        return l && l.pill === dark ? l : null;
+      });
+      done.push(`the site switching to ${cls}: followed in ${Date.now() - started} ms`);
+    }
+    // The system's switch while it shows, on a page that says nothing.
+    await draw("plain");
+    v = await rect(s, "#player");
+    want((await shown(v)).l, false, "a plain page, a light system");
+    await system("dark");
+    await until("the button following the system's switch to dark", 4000, async () => {
+      await s.mouse((v.l + v.r) / 2 + (Date.now() % 2), (v.t + v.b) / 2);
+      const l = await look();
+      return l && l.pill ? l : null;
+    });
+    done.push("the system switching to dark on a plain page: followed");
+    return done.join("; ");
+  } finally {
+    await s.mouse(5, 5);
+    await system(process.env.E2E_COLOR_SCHEME || "").catch(() => {});
   }
 }
 
@@ -6040,6 +6239,13 @@ body{margin:0;font:16px system-ui}
   // pointer rests, dragged outside the player and kept, back from its menu and the popup's Reset.
   async calm(t) {
     return calmButton(t.session);
+  },
+
+  // #2168: the button, its menu and its tip in the page's own look (a dark page, a light one, one
+  // declaring dark, one saying nothing, right to left) on a light and a dark system, and
+  // following the site's theme switch and the system's while shown.
+  async scheme(t) {
+    return schemeButton(t);
   },
 
   // #474: a tab opened while the browser can't reach MDM's host (MDM being installed or updated,

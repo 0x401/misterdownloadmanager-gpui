@@ -915,6 +915,9 @@ Everything below ships together, in version 0.6.0, the next release.
   ([#1773](https://github.com/anefzaoui/misterdownloadmanager/issues/1773))
 - ✅ CI and the release take NASM from nasm.us, checked against its pinned SHA256, and use
   Chocolatey's feed only when that download fails (its outage had stopped every Windows build)
+- ✅ CI keeps its build caches within GitHub's 10 GB: the Rust builds' caches are saved from
+  `main` only and without incremental files, so the Android jobs' Gradle cache stays and they no
+  longer fetch everything from Maven Central, which refused them at times (429)
 - ✅ Torrents: trackers are checked more carefully.
 - ✅ Download video: **Split into chapters** saves a video with chapters as one file per chapter
   too (numbered, titled, without encoding again), the whole video kept; `--split-chapters` on the

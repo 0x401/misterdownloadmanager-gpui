@@ -494,6 +494,12 @@ impl Shell {
                     tr("Runs JavaScript for sites like YouTube so all video qualities are listed."),
                     cx,
                 ))
+                .child(self.helper_group(
+                    t,
+                    mdm_core::helpers::HelperKind::GalleryDl,
+                    tr("Downloads the images of a gallery page into one folder."),
+                    cx,
+                ))
                 .child(
                     div()
                         .text_xs()
@@ -669,6 +675,7 @@ impl Shell {
             mdm_core::helpers::HelperKind::YtDlp => &self.helper_ytdlp_path,
             mdm_core::helpers::HelperKind::Ffmpeg => &self.helper_ffmpeg_path,
             mdm_core::helpers::HelperKind::JsRuntime => &self.helper_runtime_path,
+            mdm_core::helpers::HelperKind::GalleryDl => &self.helper_gallery_path,
         };
         setting_group(
             t,
@@ -765,6 +772,9 @@ impl Shell {
                                 }
                                 mdm_core::helpers::HelperKind::JsRuntime => {
                                     this.helper_runtime_path.read(cx).value().to_string()
+                                }
+                                mdm_core::helpers::HelperKind::GalleryDl => {
+                                    this.helper_gallery_path.read(cx).value().to_string()
                                 }
                             };
                             if path.is_empty() {

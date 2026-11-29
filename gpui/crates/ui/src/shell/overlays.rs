@@ -3,6 +3,7 @@
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::FocusTrapElement as _;
+use gpui_kit::base::Selectable as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::command::{Command, CommandItem};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -72,6 +73,8 @@ pub(crate) struct AddSheet {
     pub(crate) subtitle_index: usize,
     /// Put the subtitles into the video file rather than beside it.
     pub(crate) embed_subs: bool,
+    /// Treat the link as an image gallery and start gallery-dl when confirmed.
+    pub(crate) gallery: bool,
 }
 
 impl CommandKind {
@@ -230,6 +233,7 @@ impl Shell {
             quality_index: None,
             subtitle_index: 0,
             embed_subs: false,
+            gallery: false,
         });
         self.video_lookup = None;
         self.video_list = None;
@@ -269,6 +273,24 @@ impl Shell {
         // A playlist adds one download per ticked video, all with one quality.
         if let Some(list) = self.video_list.take() {
             self.add_playlist(&list, &sheet, cx);
+            self.close_add(window, cx);
+            return;
+        }
+        // An image gallery is downloaded by gallery-dl into its own folder.
+        if sheet.gallery {
+            let name = if sheet.filename.trim().is_empty() {
+                format!("{} gallery", super::files::host_of(&sheet.url))
+            } else {
+                sheet.filename.trim().to_owned()
+            };
+            let folder = sheet.dir.join(sanitize_folder(&name));
+            self.start_gallery(
+                sheet.url,
+                folder,
+                name,
+                mdm_core::video::VideoContext::default(),
+                cx,
+            );
             self.close_add(window, cx);
             return;
         }
@@ -773,6 +795,18 @@ impl Shell {
                     } else {
                         self.video_picker(t, sheet, cx)
                     })
+                    .child(
+                        Button::new("add-gallery")
+                            .label(tr("Download as image gallery"))
+                            .selected(sheet.gallery)
+                            .small()
+                            .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                                if let Some(sheet) = &mut this.surfaces.add {
+                                    sheet.gallery = !sheet.gallery;
+                                }
+                                cx.notify();
+                            })),
+                    )
                     .child(
                         div()
                             .text_xs()

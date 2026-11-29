@@ -493,6 +493,9 @@ impl VideoHub {
                     crate::helpers::HelperKind::JsRuntime => {
                         mdm_tools::jsruntime::install_latest(&tools, &options, None).await
                     }
+                    crate::helpers::HelperKind::GalleryDl => {
+                        mdm_tools::gallery::install_latest(&tools, &options, None).await
+                    }
                 }
                 .map(|installed| installed.version.to_string())
                 .map_err(|e| e.to_string())
@@ -522,6 +525,7 @@ impl VideoHub {
         let which = match kind {
             crate::helpers::HelperKind::YtDlp => mdm_tools::chosen::Helper::YtDlp,
             crate::helpers::HelperKind::Ffmpeg => mdm_tools::chosen::Helper::Ffmpeg,
+            crate::helpers::HelperKind::GalleryDl => mdm_tools::chosen::Helper::GalleryDl,
             crate::helpers::HelperKind::JsRuntime => unreachable!(),
         };
         mdm_tools::chosen::choose(&dir, which, &path)
@@ -537,6 +541,7 @@ impl VideoHub {
         let which = match kind {
             crate::helpers::HelperKind::YtDlp => mdm_tools::chosen::Helper::YtDlp,
             crate::helpers::HelperKind::Ffmpeg => mdm_tools::chosen::Helper::Ffmpeg,
+            crate::helpers::HelperKind::GalleryDl => mdm_tools::chosen::Helper::GalleryDl,
             crate::helpers::HelperKind::JsRuntime => unreachable!(),
         };
         mdm_tools::chosen::forget(&dir, which).map_err(|e| e.to_string())

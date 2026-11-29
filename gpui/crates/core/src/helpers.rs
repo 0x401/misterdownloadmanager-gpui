@@ -1,5 +1,6 @@
-//! The external tools video downloads need: yt-dlp, ffmpeg and a JavaScript
-//! runtime (Node.js or Deno) for sites like YouTube.
+//! The external tools media downloads need: yt-dlp, ffmpeg, a JavaScript
+//! runtime (Node.js or Deno) for sites like YouTube, and gallery-dl for image
+//! galleries.
 //!
 //! State is read straight from the upstream engine's install folders, the
 //! same places the stock app uses, so a copy installed by either program is
@@ -15,6 +16,7 @@ pub enum HelperKind {
     YtDlp,
     Ffmpeg,
     JsRuntime,
+    GalleryDl,
 }
 
 impl HelperKind {
@@ -23,6 +25,7 @@ impl HelperKind {
             HelperKind::YtDlp => "yt-dlp",
             HelperKind::Ffmpeg => "ffmpeg",
             HelperKind::JsRuntime => "Node.js",
+            HelperKind::GalleryDl => "gallery-dl",
         }
     }
 
@@ -53,6 +56,7 @@ fn upstream_kind(kind: HelperKind) -> mdm_tools::chosen::Helper {
     match kind {
         HelperKind::YtDlp => mdm_tools::chosen::Helper::YtDlp,
         HelperKind::Ffmpeg => mdm_tools::chosen::Helper::Ffmpeg,
+        HelperKind::GalleryDl => mdm_tools::chosen::Helper::GalleryDl,
         HelperKind::JsRuntime => unreachable!("a runtime is chosen through jsruntime"),
     }
 }
@@ -79,6 +83,7 @@ pub fn status(kind: HelperKind) -> Option<HelperInfo> {
     let installed = match kind {
         HelperKind::YtDlp => mdm_tools::installed(&dir),
         HelperKind::Ffmpeg => mdm_tools::ffmpeg::installed(&dir),
+        HelperKind::GalleryDl => mdm_tools::gallery::installed(&dir),
         HelperKind::JsRuntime => unreachable!(),
     };
     // `installed()` already prefers the chosen copy; find out which one it is
@@ -109,6 +114,7 @@ mod tests {
         assert_eq!(HelperKind::YtDlp.label(), "yt-dlp");
         assert_eq!(HelperKind::Ffmpeg.label(), "ffmpeg");
         assert_eq!(HelperKind::JsRuntime.label(), "Node.js");
+        assert_eq!(HelperKind::GalleryDl.label(), "gallery-dl");
     }
 
     #[test]
@@ -116,5 +122,6 @@ mod tests {
         assert!(HelperKind::YtDlp.has_chosen_program());
         assert!(HelperKind::Ffmpeg.has_chosen_program());
         assert!(!HelperKind::JsRuntime.has_chosen_program());
+        assert!(HelperKind::GalleryDl.has_chosen_program());
     }
 }

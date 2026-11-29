@@ -14,6 +14,7 @@ pub mod checksum;
 pub mod crash;
 pub mod extension_seen;
 pub mod extract;
+pub mod gallery;
 pub mod helpers;
 pub mod i18n;
 pub mod launch;

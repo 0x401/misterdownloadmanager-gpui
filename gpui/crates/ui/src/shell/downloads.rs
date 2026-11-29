@@ -96,6 +96,11 @@ impl Shell {
                 hub.stop(video_id);
             }
         }
+        if let Some(gallery_id) = task.gallery_id {
+            if let Some(hub) = &self.gallery {
+                hub.stop(gallery_id);
+            }
+        }
         if let Some(slot) = self.tasks.get_mut(at) {
             if slot.status.is_active() || slot.status == Status::Queued {
                 slot.status = Status::Paused;
@@ -243,6 +248,7 @@ impl Shell {
         let before = self.row_ids();
         let id = self.tasks[at].id;
         let video_id = self.tasks[at].video_id;
+        let gallery_id = self.tasks[at].gallery_id;
         if let Some(pos) = self.jobs.iter().position(|job| job.id() == id) {
             self.jobs[pos].cancel();
             self.jobs.remove(pos);
@@ -250,6 +256,11 @@ impl Shell {
         if let Some(video_id) = video_id {
             if let Some(hub) = &self.video {
                 hub.stop(video_id);
+            }
+        }
+        if let Some(gallery_id) = gallery_id {
+            if let Some(hub) = &self.gallery {
+                hub.stop(gallery_id);
             }
         }
         self.tasks.remove(at);
@@ -420,6 +431,39 @@ impl Shell {
         self.surfaces.add = None;
         cx.notify();
     }
+    /// Start a gallery through gallery-dl. Its files land in `folder`; the row
+    /// joins the same list and is polled like a video row.
+    pub(crate) fn start_gallery(
+        &mut self,
+        url: String,
+        folder: std::path::PathBuf,
+        name: String,
+        context: mdm_core::gallery::GalleryContext,
+        cx: &mut Context<Self>,
+    ) {
+        let started = self.gallery.as_ref().and_then(|hub| {
+            hub.start(url.clone(), folder.clone(), context, &self.settings)
+        });
+        let Some(gallery_id) = started else {
+            self.video_state = tr("The gallery could not start. Install gallery-dl in Helpers.")
+                .into();
+            cx.notify();
+            return;
+        };
+        self.next_id += 1;
+        let id = self.next_id;
+        let mut row = Task::new(id, name, folder);
+        row.source = url;
+        row.host = host_of(&row.source);
+        row.status = Status::Running;
+        row.gallery_id = Some(gallery_id);
+        self.selection.set(id);
+        self.tasks.insert(0, row);
+        self.persist();
+        self.surfaces.add = None;
+        cx.notify();
+    }
+
     /// Starts waiting downloads while there is room to run them. Called whenever
     /// the list changes: a new download, a finished one, a setting.
     pub(crate) fn pump(&mut self, cx: &mut Context<Self>) {
@@ -581,6 +625,66 @@ impl Shell {
             if self.settings.sound_on_done {
                 play_done_sound();
             }
+        }
+        if settled {
+            self.persist();
+        }
+        if changed {
+            cx.notify();
+        }
+    }
+    /// Copy the gallery engine's progress into the matching rows.
+    pub(crate) fn poll_galleries(&mut self, cx: &mut Context<Self>) {
+        let Some(hub) = &self.gallery else {
+            return;
+        };
+        let updates: Vec<(u64, mdm_core::gallery::Progress)> = self
+            .tasks
+            .iter()
+            .filter_map(|task| {
+                task.gallery_id
+                    .and_then(|id| hub.progress(id).map(|p| (task.id, p)))
+            })
+            .collect();
+        if updates.is_empty() {
+            return;
+        }
+        let mut changed = false;
+        let mut settled = false;
+        let mut done = false;
+        for (task_id, progress) in updates {
+            let Some(slot) = self.tasks.iter_mut().find(|t| t.id == task_id) else {
+                continue;
+            };
+            let status = match progress.state {
+                mdm_core::gallery::State::Running => Status::Running,
+                mdm_core::gallery::State::Done(_) => {
+                    done = true;
+                    Status::Done
+                }
+                mdm_core::gallery::State::Failed(why) => {
+                    slot.error = Some(why);
+                    Status::Failed
+                }
+                mdm_core::gallery::State::Stopped => Status::Paused,
+            };
+            if slot.status != status {
+                settled = true;
+                changed = true;
+                slot.status = status;
+            }
+            if slot.done != progress.downloaded || slot.rate != progress.speed as u64 {
+                changed = true;
+                slot.done = progress.downloaded;
+                slot.rate = progress.speed as u64;
+            }
+            if slot.size != progress.total {
+                changed = true;
+                slot.size = progress.total;
+            }
+        }
+        if done && self.settings.sound_on_done {
+            play_done_sound();
         }
         if settled {
             self.persist();

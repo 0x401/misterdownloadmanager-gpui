@@ -432,6 +432,7 @@ pub struct Shell {
     /// A playlist being listed for the Add sheet, with the entries ticked to
     /// download. None for a single video or a plain link.
     pub(crate) video_list: Option<PlaylistState>,
+    pub(crate) gallery: Option<mdm_core::gallery::GalleryHub>,
     pub(crate) browser_lookup: Option<BrowserLookup>,
     pub(crate) link_batches: std::collections::HashMap<String, (usize, usize, Vec<String>)>,
     pub(crate) helper_status: String,
@@ -439,6 +440,7 @@ pub struct Shell {
     pub(crate) helper_ytdlp_path: Entity<InputState>,
     pub(crate) helper_ffmpeg_path: Entity<InputState>,
     pub(crate) helper_runtime_path: Entity<InputState>,
+    pub(crate) helper_gallery_path: Entity<InputState>,
     pub(crate) browser_ipc: Option<mdm_core::browser_ipc::BrowserIpc>,
     pub(crate) host_registered: bool,
     pub(crate) extension_browsers: Vec<(String, String)>,
@@ -573,6 +575,11 @@ impl Shell {
                 task.rate = 0;
                 task.error = Some(tr("Choose the quality again after a restart").into());
             }
+            if task.gallery_id.is_some() && task.status.is_active() {
+                task.status = Status::Paused;
+                task.rate = 0;
+                task.error = Some(tr("Start the gallery again after a restart").into());
+            }
         }
         // Nothing is selected at start-up: the list opens with no row marked,
         // and the properties strip under it stays out of the way until one is.
@@ -663,6 +670,9 @@ impl Shell {
         let helper_runtime_path = cx.new(|cx| {
             InputState::new(window, cx).placeholder(tr("Your own Node.js or Deno (optional)"))
         });
+        let helper_gallery_path = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(tr("Your own gallery-dl (optional)"))
+        });
         let site_inputs = settings
             .site_rules
             .iter()
@@ -701,6 +711,7 @@ impl Shell {
             _proxy_subscriptions: proxy_subscriptions,
             site_inputs,
             video: mdm_core::video::VideoHub::new(),
+            gallery: mdm_core::gallery::GalleryHub::new(),
             video_lookup: None,
             video_state: String::new(),
             video_install: false,
@@ -713,6 +724,7 @@ impl Shell {
             helper_ytdlp_path,
             helper_ffmpeg_path,
             helper_runtime_path,
+            helper_gallery_path,
             browser_ipc: None, // started below once the registration is known
             host_registered: query_host_status(),
             extension_browsers: mdm_core::extension_seen::browsers(),
@@ -791,6 +803,7 @@ impl Shell {
                             }
                         }
                         shell.poll_videos(cx);
+                        shell.poll_galleries(cx);
                         shell.poll_jobs(cx);
                         shell.tick_schedule(cx);
                         shell.save_bounds_if_dirty();

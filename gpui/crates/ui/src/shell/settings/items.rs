@@ -811,12 +811,21 @@ pub(crate) fn complex_items(section: Section, entity: Entity<Shell>) -> Vec<Sett
                     },
                 ),
                 block_item(
-                    entity,
+                    entity.clone(),
                     "Node.js",
                     tr("Runs JavaScript for video sites like YouTube."),
                     vec![tr("JavaScript"), tr("runtime"), tr("YouTube")],
                     |shell, t, cx| {
                         shell.helper_group(t, mdm_core::helpers::HelperKind::JsRuntime, tr("Runs JavaScript for sites like YouTube so all video qualities are listed."), cx).into_any_element()
+                    },
+                ),
+                block_item(
+                    entity,
+                    "gallery-dl",
+                    tr("Downloads the images of a gallery page."),
+                    vec![tr("image"), tr("gallery"), tr("Install")],
+                    |shell, t, cx| {
+                        shell.helper_group(t, mdm_core::helpers::HelperKind::GalleryDl, tr("Downloads the images of a gallery page into one folder."), cx).into_any_element()
                     },
                 ),
             ]

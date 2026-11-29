@@ -188,6 +188,10 @@ pub struct Task {
     /// the ordinary download runner. The id is the hub's job id.
     #[serde(default)]
     pub video_id: Option<u64>,
+    /// Set when this row is an image-gallery download owned by the gallery
+    /// engine. The id is the hub's job id.
+    #[serde(default)]
+    pub gallery_id: Option<u64>,
 }
 
 impl Task {
@@ -222,6 +226,7 @@ impl Task {
             connections_max: 32,
             segments: Vec::new(),
             video_id: None,
+            gallery_id: None,
         }
     }
 

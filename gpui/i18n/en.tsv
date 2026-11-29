@@ -291,3 +291,9 @@
 	No video found on this page. Play the video, then use the Download video button over it.	No video found on this page. Play the video, then use the Download video button over it.
 	The site wants you signed in, even with your browser's cookies for this page. Sign in to it in your browser, then try again.	The site wants you signed in, even with your browser's cookies for this page. Sign in to it in your browser, then try again.
 	This video needs you to be signed in. Use the Download video button over it in your browser, which passes your sign-in on, then try again.	This video needs you to be signed in. Use the Download video button over it in your browser, which passes your sign-in on, then try again.
+	Download as image gallery	Download as image gallery
+	The gallery could not start. Install gallery-dl in Helpers.	The gallery could not start. Install gallery-dl in Helpers.
+	Start the gallery again after a restart	Start the gallery again after a restart
+	Your own gallery-dl (optional)	Your own gallery-dl (optional)
+	Downloads the images of a gallery page into one folder.	Downloads the images of a gallery page into one folder.
+	Downloads the images of a gallery page.	Downloads the images of a gallery page.

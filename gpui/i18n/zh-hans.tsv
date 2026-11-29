@@ -292,3 +292,9 @@
 	此页面没有找到视频。请先播放视频，然后对视频使用「下载视频」按钮。	此页面没有找到视频。请先播放视频，然后对视频使用「下载视频」按钮。
 	即使带来了此页面的浏览器 Cookie，网站仍要求登录。请在浏览器中登录该网站后重试。	即使带来了此页面的浏览器 Cookie，网站仍要求登录。请在浏览器中登录该网站后重试。
 	此视频需要登录。请在浏览器中对其使用「下载视频」按钮，它会带上你的登录信息，然后重试。	此视频需要登录。请在浏览器中对其使用「下载视频」按钮，它会带上你的登录信息，然后重试。
+	Download as image gallery	按图片图库下载
+	The gallery could not start. Install gallery-dl in Helpers.	图库无法开始下载，请在「辅助工具」中安装 gallery-dl。
+	Start the gallery again after a restart	重启后请重新开始这个图库下载
+	Your own gallery-dl (optional)	自己的 gallery-dl（可选）
+	Downloads the images of a gallery page into one folder.	把图库页面中的图片下载到一个文件夹。
+	Downloads the images of a gallery page.	下载图库页面中的图片。

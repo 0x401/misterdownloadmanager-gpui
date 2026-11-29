@@ -459,6 +459,9 @@ pub struct Shell {
     pub(crate) video_list: Option<PlaylistState>,
     pub(crate) gallery: Option<mdm_core::gallery::GalleryHub>,
     pub(crate) torrent: Option<mdm_core::torrent::TorrentHub>,
+    /// The tabs under the properties strip for the selected torrent. Held on
+    /// the shell so switching rows or settings does not lose the open tab.
+    pub(crate) torrent_details: downloads::TorrentDetails,
     pub(crate) browser_lookup: Option<BrowserLookup>,
     pub(crate) link_batches: std::collections::HashMap<String, (usize, usize, Vec<String>)>,
     pub(crate) helper_status: String,
@@ -799,6 +802,7 @@ impl Shell {
             video: mdm_core::video::VideoHub::new(),
             gallery: mdm_core::gallery::GalleryHub::new(),
             torrent: mdm_core::torrent::TorrentHub::new(&settings),
+            torrent_details: downloads::TorrentDetails::default(),
             video_lookup: None,
             video_state: String::new(),
             video_install: false,

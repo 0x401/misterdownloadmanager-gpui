@@ -365,3 +365,20 @@
 	Paired device	Paired device
 	Forget	Forget
 	Device forgotten.	Device forgotten.
+	Torrent details	Torrent details
+	Hide torrent details	Hide torrent details
+	Peers	Peers
+	Trackers	Trackers
+	Pieces	Pieces
+	Client	Client
+	Received	Received
+	Sent	Sent
+	Tracker	Tracker
+	None: peers come from the DHT and other peers	None: peers come from the DHT and other peers
+	No peers connected yet	No peers connected yet
+	{have} of {total} pieces ({size} each)	{have} of {total} pieces ({size} each)
+	Each square covers a run of pieces	Each square covers a run of pieces
+	Have	Have
+	Some	Some
+	Missing	Missing
+	Waiting for the piece map…	Waiting for the piece map…

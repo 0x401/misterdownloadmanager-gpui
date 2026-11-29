@@ -1,7 +1,9 @@
 //! The download list and what keeps it true: the queue pump, the engine
 //! polling, selection, the keyboard, and the properties strip.
 
+use gpui_kit::component::button::Button;
 use gpui_kit::component::input::InputState;
+use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{h_flex, v_flex};
 use mdm_core::i18n::{self, fmt, t as tr, tn};
 use mdm_core::{Pick, Status, Task, ago, bytes, rate};
@@ -14,6 +16,60 @@ use super::*;
 
 mod table;
 pub(crate) use table::{DownloadsTable, Shared, Snapshot};
+
+/// The peers / trackers / pieces tabs under a torrent's properties.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum TorrentTab {
+    #[default]
+    Peers,
+    Trackers,
+    Pieces,
+}
+
+/// The inspector's retained state. The snapshot comes from the session's own
+/// watch thread; this struct only holds what the current frame draws.
+#[derive(Default)]
+pub(crate) struct TorrentDetails {
+    pub(crate) open: bool,
+    pub(crate) tab: TorrentTab,
+    pub(crate) task_id: Option<u64>,
+    pub(crate) piece_length: u32,
+    pub(crate) swarm: mdm_core::torrent::Swarm,
+}
+
+/// The peer's own name when it sent one, else the transport librqbit saw.
+fn peer_client(peer: &mdm_core::torrent::Peer) -> String {
+    peer.client
+        .clone()
+        .or_else(|| peer.kind.clone())
+        .unwrap_or_else(|| "—".to_owned())
+}
+
+/// Fold the piece map into a fixed number of columns: two means every piece in
+/// the run is here, one means some of them are, zero means none. A square is a
+/// run of pieces, so a torrent with thousands of pieces still fits one row.
+fn piece_columns(pieces: &[bool], columns: usize) -> Vec<u8> {
+    let columns = columns.max(1);
+    if pieces.is_empty() {
+        return vec![0; columns];
+    }
+    (0..columns)
+        .map(|column| {
+            let from = column * pieces.len() / columns;
+            let to = ((column + 1) * pieces.len() / columns)
+                .max(from + 1)
+                .min(pieces.len());
+            let run = &pieces[from..to];
+            if run.iter().all(|have| *have) {
+                2
+            } else if run.iter().any(|have| *have) {
+                1
+            } else {
+                0
+            }
+        })
+        .collect()
+}
 
 /// The address to fetch: the browser's redirect target when it has one, else
 /// the original link. An empty final URL is the browser saying "no redirect";
@@ -802,6 +858,9 @@ impl Shell {
         let Some(hub) = &self.torrent else {
             return;
         };
+        // The inspector follows the row the properties strip describes, not
+        // whichever torrent happens to update first this tick.
+        let selected = self.shown().and_then(|task| task.torrent_id);
         let updates: Vec<(u64, mdm_core::torrent::Progress)> = self
             .tasks
             .iter()
@@ -862,6 +921,29 @@ impl Shell {
             if !progress.name.is_empty() && slot.name != progress.name {
                 changed = true;
                 slot.name = progress.name;
+            }
+        }
+        if self.torrent_details.task_id != selected {
+            self.torrent_details.task_id = selected;
+            self.torrent_details.swarm = mdm_core::torrent::Swarm::default();
+            self.torrent_details.piece_length = 0;
+            changed = true;
+        }
+        if self.torrent_details.open
+            && let Some(id) = selected
+        {
+            // `seen_swarm` asks the watch thread to keep reading the details.
+            // Comparing snapshots keeps a paused torrent from redrawing every
+            // tick while its numbers stand still.
+            let swarm = hub.swarm(id).unwrap_or_default();
+            if swarm != self.torrent_details.swarm {
+                self.torrent_details.swarm = swarm;
+                changed = true;
+            }
+            let piece = hub.piece_length(id);
+            if piece != self.torrent_details.piece_length {
+                self.torrent_details.piece_length = piece;
+                changed = true;
             }
         }
         if completed && self.settings.sound_on_done {
@@ -1151,7 +1233,11 @@ impl Shell {
     /// list: what it is and how its segments stand on the left, its numbers in
     /// columns on the right.
     pub(crate) fn detail(&self, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
-        let body = self.shown().map(|task| self.detail_body(t, task, cx));
+        let selected = self.shown();
+        let body = selected.map(|task| self.detail_body(t, task, cx));
+        let inspector = selected
+            .filter(|task| task.torrent_id.is_some() && self.torrent_details.open)
+            .map(|_| self.torrent_detail_view(t, cx));
         v_flex()
             .w_full()
             .flex_shrink_0()
@@ -1162,7 +1248,47 @@ impl Shell {
             .py_3()
             .gap_2()
             .when_some(body, |this, body| this.child(body))
+            .when_some(inspector, |this, inspector| this.child(inspector))
     }
+    /// The torrent's own tabs, in the same properties area as its size and
+    /// speed. `TabBar` owns selection, keyboard navigation and focus; the body
+    /// only reads the snapshot the shell refreshed on this tick.
+    fn torrent_detail_view(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let tab = self.torrent_details.tab;
+        let tabs = TabBar::new("torrent-detail-tabs")
+            .outline()
+            .small()
+            .child(Tab::new().small().label(tr("Peers")))
+            .child(Tab::new().small().label(tr("Trackers")))
+            .child(Tab::new().small().label(tr("Pieces")))
+            .selected_index(match tab {
+                TorrentTab::Peers => 0,
+                TorrentTab::Trackers => 1,
+                TorrentTab::Pieces => 2,
+            })
+            .on_click(cx.listener(|this, ix: &usize, _, cx| {
+                this.torrent_details.tab = match *ix {
+                    1 => TorrentTab::Trackers,
+                    2 => TorrentTab::Pieces,
+                    _ => TorrentTab::Peers,
+                };
+                cx.notify();
+            }));
+        let body = match tab {
+            TorrentTab::Peers => self::torrent_peers(t, &self.torrent_details.swarm),
+            TorrentTab::Trackers => self::torrent_trackers(t, &self.torrent_details.swarm),
+            TorrentTab::Pieces => self::torrent_pieces(t, &self.torrent_details),
+        };
+        v_flex()
+            .gap_2()
+            .border_t_1()
+            .border_color(t.border)
+            .pt_2()
+            .child(tabs)
+            .child(body)
+            .into_any_element()
+    }
+
     pub(crate) fn detail_body(
         &self,
         t: &Tokens,
@@ -1345,6 +1471,21 @@ impl Shell {
                     ),
             )
         });
+        numbers = numbers.when(task.torrent_id.is_some(), |this| {
+            this.child(
+                Button::new(("torrent-details", task.id))
+                    .label(if self.torrent_details.open {
+                        tr("Hide torrent details")
+                    } else {
+                        tr("Torrent details")
+                    })
+                    .small()
+                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                        this.torrent_details.open = !this.torrent_details.open;
+                        cx.notify();
+                    })),
+            )
+        });
 
         h_flex()
             .items_start()
@@ -1355,10 +1496,177 @@ impl Shell {
     }
 }
 
+/// The peers librqbit is connected to, as upstream's Peers tab shows them.
+fn torrent_peers(t: &Tokens, swarm: &mdm_core::torrent::Swarm) -> AnyElement {
+    if swarm.peers.is_empty() {
+        return div()
+            .text_xs()
+            .text_color(t.text_tertiary)
+            .child(tr("No peers connected yet"))
+            .into_any_element();
+    }
+    let head = h_flex()
+        .gap_3()
+        .px_2()
+        .text_xs()
+        .text_color(t.text_tertiary)
+        .child(div().w(rems(16.0)).child(tr("Address")))
+        .child(div().w(rems(12.0)).child(tr("Client")))
+        .child(div().flex_1().child(tr("Received")))
+        .child(div().w(rems(7.0)).text_right().child(tr("Sent")));
+    let mut rows = v_flex()
+        .gap_0p5()
+        .max_h(rems(9.0))
+        .overflow_y_scrollbar();
+    for peer in &swarm.peers {
+        rows = rows.child(
+            h_flex()
+                .gap_3()
+                .px_2()
+                .py_1()
+                .rounded(layout::RADIUS_SM)
+                .child(
+                    div()
+                        .w(rems(16.0))
+                        .min_w_0()
+                        .truncate()
+                        .child(peer.addr.clone()),
+                )
+                .child(
+                    div()
+                        .w(rems(12.0))
+                        .min_w_0()
+                        .truncate()
+                        .text_color(t.text_secondary)
+                        .child(peer_client(peer)),
+                )
+                .child(div().flex_1().min_w_0().truncate().child(bytes(peer.fetched)))
+                .child(div().w(rems(7.0)).text_right().child(bytes(peer.uploaded))),
+        );
+    }
+    v_flex()
+        .gap_1()
+        .child(head)
+        .child(rows)
+        .into_any_element()
+}
+
+/// Tracker addresses from the torrent itself, including DHT's empty case.
+fn torrent_trackers(t: &Tokens, swarm: &mdm_core::torrent::Swarm) -> AnyElement {
+    if swarm.trackers.is_empty() {
+        return div()
+            .text_xs()
+            .text_color(t.text_tertiary)
+            .child(tr("None: peers come from the DHT and other peers"))
+            .into_any_element();
+    }
+    let mut rows = v_flex()
+        .gap_0p5()
+        .max_h(rems(9.0))
+        .overflow_y_scrollbar();
+    for tracker in &swarm.trackers {
+        rows = rows.child(
+            div()
+                .px_2()
+                .py_1()
+                .min_w_0()
+                .truncate()
+                .child(tracker.clone()),
+        );
+    }
+    v_flex()
+        .gap_1()
+        .child(
+            div()
+                .px_2()
+                .text_xs()
+                .text_color(t.text_tertiary)
+                .child(tr("Tracker")),
+        )
+        .child(rows)
+        .into_any_element()
+}
+
+/// A compact piece map plus the same have / some / missing distinction the
+/// progress window uses. The bar folds many pieces into each square, so it
+/// stays one readable row even for a large torrent.
+fn torrent_pieces(t: &Tokens, detail: &TorrentDetails) -> AnyElement {
+    let pieces = &detail.swarm.pieces;
+    let have = pieces.iter().filter(|on| **on).count();
+    let summary = fmt(
+        tr("{have} of {total} pieces ({size} each)"),
+        &[
+            ("have", &data(have)),
+            ("total", &data(pieces.len())),
+            ("size", &bytes(u64::from(detail.piece_length))),
+        ],
+    );
+    let bar = h_flex().gap_0p5().children(
+        piece_columns(pieces, 160)
+            .into_iter()
+            .map(|state| {
+                let color = match state {
+                    2 => t.success,
+                    1 => t.accent_soft,
+                    _ => t.track,
+                };
+                div()
+                    .flex_1()
+                    .h(rems(0.625))
+                    .rounded(layout::RADIUS_SM)
+                    .bg(color)
+            })
+            .collect::<Vec<_>>(),
+    );
+    let legend_item = |color, label: &'static str| {
+        h_flex()
+            .gap_1()
+            .child(
+                div()
+                    .w(rems(0.5))
+                    .h(rems(0.5))
+                    .rounded_full()
+                    .bg(color),
+            )
+            .child(tr(label))
+    };
+    v_flex()
+        .gap_2()
+        .child(div().text_xs().text_color(t.text_secondary).child(summary))
+        .child(bar)
+        .child(
+            h_flex()
+                .gap_3()
+                .text_xs()
+                .text_color(t.text_tertiary)
+                .child(legend_item(t.success, "Have"))
+                .child(legend_item(t.accent_soft, "Some"))
+                .child(legend_item(t.track, "Missing")),
+        )
+        .when(pieces.is_empty(), |this| {
+            this.child(
+                div()
+                    .text_xs()
+                    .text_color(t.text_tertiary)
+                    .child(tr("Waiting for the piece map…")),
+            )
+        })
+        .when(!pieces.is_empty(), |this| {
+            this.child(
+                div()
+                    .text_xs()
+                    .text_color(t.text_tertiary)
+                    .child(tr("Each square covers a run of pieces")),
+            )
+        })
+        .into_any_element()
+}
+
 #[cfg(test)]
 mod tests {
-    use super::fetch_url;
+    use super::{fetch_url, peer_client, piece_columns};
     use mdm_core::Task;
+    use mdm_core::torrent::Peer;
 
     fn with_final(final_url: Option<&str>) -> Task {
         let mut task = Task::new(1, "a.bin", "/downloads");
@@ -1380,5 +1688,26 @@ mod tests {
             fetch_url(&with_final(Some("https://cdn.test/b.bin"))),
             "https://cdn.test/b.bin"
         );
+    }
+
+    #[test]
+    fn piece_runs_are_have_some_or_missing() {
+        assert_eq!(piece_columns(&[], 4), vec![0, 0, 0, 0]);
+        assert_eq!(piece_columns(&[true, true, false, false], 2), vec![2, 0]);
+        assert_eq!(piece_columns(&[true, false, false, false], 2), vec![1, 0]);
+    }
+
+    #[test]
+    fn a_peer_uses_its_client_or_its_transport() {
+        let mut peer = Peer {
+            addr: "127.0.0.1:6881".into(),
+            client: None,
+            fetched: 0,
+            uploaded: 0,
+            kind: Some("utp".into()),
+        };
+        assert_eq!(peer_client(&peer), "utp");
+        peer.client = Some("qBittorrent".into());
+        assert_eq!(peer_client(&peer), "qBittorrent");
     }
 }

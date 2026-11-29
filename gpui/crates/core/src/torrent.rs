@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 pub use mdm_torrent::{
-    FileEntry, Lookup, LookupStatus, Meta, Phase, Source, Stats, TorrentError,
+    FileEntry, Lookup, LookupStatus, Meta, Peer, Phase, Source, Stats, Swarm, TorrentError,
 };
 
 use crate::settings::{ProxyMode, ProxySettings, Settings};
@@ -497,6 +497,35 @@ impl TorrentHub {
             _ => State::Running,
         };
         Some(snapshot(job, name, state))
+    }
+
+    /// The selected torrent's peers, trackers and piece map, as last read.
+    /// Upstream's watch thread only gathers these while somebody wants them;
+    /// asking keeps them fresh without waiting on librqbit's state lock.
+    pub fn swarm(&self, id: u64) -> Option<Swarm> {
+        let hash = {
+            let jobs = self.jobs.lock().ok()?;
+            jobs.get(&id)?.hash.clone()?
+        };
+        self.session
+            .as_ref()
+            .map(|session| session.seen_swarm(&hash))
+    }
+
+    /// The piece size the session read from the torrent, for the Pieces tab's
+    /// summary. Zero until librqbit has opened the torrent.
+    pub fn piece_length(&self, id: u64) -> u32 {
+        let hash = {
+            let jobs = self.jobs.lock().ok();
+            jobs.and_then(|jobs| jobs.get(&id)?.hash.clone())
+        };
+        let Some(hash) = hash else {
+            return 0;
+        };
+        self.session
+            .as_ref()
+            .and_then(|session| session.seen_files(&hash))
+            .map_or(0, |(_, _, piece)| piece)
     }
 
     /// Stop sharing. The partial files stay on disk and the torrent resumes

@@ -366,3 +366,20 @@
 	Paired device	已配对设备
 	Forget	移除
 	Device forgotten.	设备已移除。
+	Torrent details	种子详情
+	Hide torrent details	隐藏种子详情
+	Peers	对等节点
+	Trackers	追踪服务器
+	Pieces	分块
+	Client	客户端
+	Received	已接收
+	Sent	已发送
+	Tracker	追踪服务器
+	None: peers come from the DHT and other peers	无：对等节点来自 DHT 和其他节点
+	No peers connected yet	暂无连接的对等节点
+	{have} of {total} pieces ({size} each)	已完成 {have} / {total} 个分块（每个 {size}）
+	Each square covers a run of pieces	每个方格代表一组分块
+	Have	已完成
+	Some	部分
+	Missing	缺失
+	Waiting for the piece map…	正在等待分块状态…

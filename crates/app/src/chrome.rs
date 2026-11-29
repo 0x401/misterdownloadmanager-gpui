@@ -429,7 +429,7 @@ pub fn menu_letter(label: &str) -> String {
         .unwrap_or_default()
 }
 
-fn plain(label: &str) -> (String, Option<usize>) {
+pub(crate) fn plain(label: &str) -> (String, Option<usize>) {
     let mut out = String::new();
     let mut mnemonic = None;
     let mut chars = label.chars().peekable();
@@ -486,8 +486,8 @@ pub fn key_label(spec: &'static str) -> String {
 }
 
 /// A menu label without the shortcut IDM writes into some labels ("Find (Ctrl-F)"), when the
-/// menu shows the shortcut in its own column.
-fn without_shortcut(text: &str) -> &str {
+/// menu shows the shortcut in its own column, or on a phone (phone.rs), which has no keys for it.
+pub(crate) fn without_shortcut(text: &str) -> &str {
     let t = text.trim_end();
     if let Some(open) = t.rfind(" (")
         && t.ends_with(')')
@@ -692,7 +692,13 @@ pub fn cues_shown(ctx: &egui::Context) -> bool {
 }
 
 /// Whether access letters are underlined: always in dark mode, after [`show_cues`] in light.
+/// Never on a phone (phone.rs): it has no Alt key, and the keys that turn them on elsewhere
+/// (a menu opened from the keyboard, Tab) come from its keyboard's Enter and Back too. Alt+letter
+/// still works with a keyboard.
 pub fn cues(ctx: &egui::Context) -> bool {
+    if crate::app::phone::active(ctx) {
+        return false;
+    }
     crate::theme::colors().access_keys_always || cues_shown(ctx)
 }
 
@@ -1096,6 +1102,8 @@ fn popup_all<C: Clone>(
     font: &dyn Fn(&C) -> Option<egui::FontId>,
     icon: &dyn Fn(&C) -> Option<winui::ItemIcon>,
 ) -> PopupResult<C> {
+    // On a phone, from a page drawn smaller to fit (phone::fitted): where that is on the screen.
+    let pos = crate::app::phone::to_screen(ctx, pos);
     let sub_key = egui::Id::unique(("popup-sub", id));
     // The menu windows drawn this pass, kept fresh each pass for [`hide_menu_windows`]: only
     // windows that are still there are ever hidden by it.
@@ -1203,10 +1211,21 @@ fn popup_all<C: Clone>(
         ctx.request_repaint_after(std::time::Duration::from_secs_f64(wait));
     }
     let lost_focus = verdict == FocusVerdict::Left;
-    if !first
-        && (lost_focus
-            || ctx.input(|i| i.key_pressed(egui::Key::Escape) || i.pointer.any_pressed()))
-    {
+    // A phone (phone.rs): the menus are drawn in the window, so a press there is one away from
+    // them only outside them (the levels drawn this pass).
+    let on_menu = |p: Pos2| {
+        (0..4).any(|depth| {
+            ctx.data(|d| d.get_temp::<(Rect, u64)>(sub_key.with(("level-rect", depth))))
+                .is_some_and(|(r, drawn)| drawn == pass && r.contains(p))
+        })
+    };
+    let press = ctx.input(|i| i.pointer.any_pressed().then(|| i.pointer.press_origin()));
+    let pressed_away = match press {
+        None => false,
+        Some(Some(p)) if crate::app::phone::active(ctx) => !on_menu(p),
+        Some(_) => true,
+    };
+    if !first && (lost_focus || ctx.input(|i| i.key_pressed(egui::Key::Escape)) || pressed_away) {
         // Closed by a press: where it was, so the control that opened it doesn't take that
         // press's click (on release) as opening it again (winui::opener_click). Read before
         // the data lock (asking the context inside it deadlocks).
@@ -1692,6 +1711,10 @@ fn popup_level<C: Clone>(
         .data(|d| d.get_temp::<(Option<usize>, Option<usize>)>(kb_key))
         .and_then(|(a, b)| if depth == 0 { a } else { b });
     let screen = Rect::from_min_size(place_menu(ctx, at, size, parent), size);
+    // Where this level is, this pass: on a phone the menus are in the window, and a press on
+    // them isn't one away from them (`popup`).
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data_mut(|d| d.insert_temp(sub_key.with(("level-rect", depth)), (screen, pass)));
     if depth == 1 {
         // Where the submenu is, for its menu's next pass (`heading_into`, #579).
         ctx.data_mut(|d| d.insert_temp(sub_key.with("sub-rect"), screen));
@@ -1723,11 +1746,18 @@ fn popup_level<C: Clone>(
     // Set when this pass made the new (hidden) window a menu window: shown below. (Elsewhere a
     // menu's window is created visible.)
     let mut styled = false;
-    ctx.show_viewport_immediate(vid, builder, |ui, _| {
+    // A phone (phone.rs): the menu in the window, over everything, where it was placed (egui
+    // places a window of its own itself, and frames it); not a window of the system's.
+    let phone = crate::app::phone::active(ctx);
+    let mut draw = |ui: &mut Ui| {
         // Made a menu window in its own pass, before anything is drawn in it (style_popup).
-        styled = style_popup(&title, PopupLook::Menu);
+        if !phone {
+            styled = style_popup(&title, PopupLook::Menu);
+        }
         // The window's name is the menu's, not the window's internal id (#1407).
-        if let Some(name) = menu_frame_name(kind, id) {
+        if let Some(name) = menu_frame_name(kind, id)
+            && !phone
+        {
             crate::winui::name_window(ui, &name);
         }
         // What happens in this window, for popup() and keyboard(), which run in the parent's
@@ -2070,7 +2100,19 @@ fn popup_level<C: Clone>(
             }
             y += SLOT;
         }
-    });
+    };
+    if phone {
+        egui::Area::new(egui::Id::unique(vid))
+            .order(egui::Order::Tooltip)
+            .fixed_pos(screen.min)
+            .constrain(false)
+            .show(ctx, |ui| {
+                ui.set_min_size(size);
+                draw(ui);
+            });
+    } else {
+        ctx.show_viewport_immediate(vid, builder, |ui, _| draw(ui));
+    }
     if styled {
         show_popup(ctx, vid);
     }

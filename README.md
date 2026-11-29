@@ -194,6 +194,12 @@ help make them as solid as the Windows and Linux versions.
 | `...-macos-arm64-experimental.dmg` | Mac with Apple Silicon (M1 or later). Open it and drag MDM to Applications. The first time, right-click the app and choose **Open**. |
 | `...-macos-x86_64-experimental.dmg` | Mac with an Intel processor, the same way. |
 
+### On Android: a preview, built from source
+
+MDM runs on Android phones too, with its own interface laid out for a finger, downloads that go
+on in the background with their notifications, and links shared to it from other apps. It isn't
+in the releases yet: to try it now, build it from source ([android/README.md](android/README.md)).
+
 ## 🌍 In your language
 
 Every language Windows 11 offers, **87 in all**. MDM asks on its first start, and you can change

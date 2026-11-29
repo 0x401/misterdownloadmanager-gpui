@@ -50,7 +50,6 @@ impl Shell {
                         Button::new("new-download")
                             .icon(IconName::Plus)
                             .label(tr("New"))
-                            .primary()
                             .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                                 this.open_add(window, cx);
                             })),

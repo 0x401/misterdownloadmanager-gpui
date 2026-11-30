@@ -74,7 +74,8 @@ the minutes from 2026-01-01 to the commit's time ([RELEASING.md](RELEASING.md#th
 
 CI builds both editions' debug APKs and runs them in an Android 14 emulator at a Pixel 6's
 density, then in an Android 16 one (`.github/workflows/android.yml`, `tools/android/smoke.sh`):
-the app starts, comes back when Android starts its screen again, downloads a file from the lab
+the app starts, freshly installed, on the phone's own language page (never the desktop's setup
+window), comes back when Android starts its screen again, downloads a file from the lab
 server while it is in the background and its notification moves, turns and takes a tablet's
 screen without restarting, finishes a queue of five downloads with the app in the background,
 each then in the Download folder under its own name, and the Play edition refuses YouTube
@@ -83,7 +84,9 @@ made. Its screenshots, notifications and logs are the run's artifacts. A debug b
 test extras for this, `com.misterdownloadmanager.android.TEST_DOWNLOAD` (an address downloaded
 at once), `...TEST_QUEUE` (addresses added to the main queue, which starts) and
 `...TEST_RELAUNCH` (the screen started again, as Android does for a change it doesn't hand
-over); a release build ignores them.
+over); a release build ignores them. The release build runs in an emulator too, in the release
+workflow (`smoke.sh --release`, [RELEASING.md](RELEASING.md#built-by-github-signed-here)): its
+first start, a download handed over as a second launch of the app hands one, and no crash.
 
 ## Before a store submission
 

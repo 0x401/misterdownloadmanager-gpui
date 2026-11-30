@@ -14564,6 +14564,9 @@ impl App {
                 // page instead (System default first, searchable), and that is the setup.
                 if phone::active(ctx) {
                     if need.language {
+                        // The emulator's smoke test (tools/android/smoke.sh) looks for this line
+                        // in a fresh install's log.
+                        tracing::info!("first start: the phone's language page");
                         self.phone_open(phone::PhonePage::Language(
                             phonesettings::LanguagePage::default(),
                         ));
@@ -14576,6 +14579,10 @@ impl App {
                 self.extension_weighed = true;
                 if self.setup.is_none() {
                     self.setup_done();
+                } else {
+                    // On a phone, smoke.sh fails on this line: the desktop's window, not the
+                    // phone's page.
+                    tracing::info!("first start: the setup window");
                 }
             }
         }

@@ -106,6 +106,10 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} download finished|{n} downloads finished	{n} lataus valmistui|{n} latausta valmistui
+#. count in phonekit.rs
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} download paused|{n} downloads paused	{n} latausta keskeytetty|{n} latausta keskeytetty
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -119,8 +123,9 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} entry was left out (a link, a name leading outside the folder, or a file in its way)|{n} entries were left out (links, names leading outside the folder, or files in their way)	{n} merkintä jätettiin pois (linkki, kansion ulkopuolelle johtava nimi tai tiedosto, joka esti purkamisen)|{n} merkintää jätettiin pois (linkkejä, kansion ulkopuolelle johtavia nimiä tai tiedostoja, jotka estivät purkamisen)
-#. count in a dialog box
+#. count in a dialog box; count in phone.rs
 #. the summary of downloads added together; after "12 downloads finished": {n} of them failed
+#. the phone's summary card: how many downloads failed
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} failed|{n} failed	{n} epäonnistui|{n} epäonnistui
@@ -429,7 +434,11 @@
 #. why the thumbnail-as-cover checkbox is greyed in Download video: the choice is the site's sound in a WebM file, which can't hold a picture
 #, machine
 	A WebM file can't hold a cover: choose M4A, MP3, Opus or FLAC	WebM-tiedostoon ei voi lisätä kantta: valitse M4A, MP3, Opus tai FLAC
-#. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phone.rs
+#. text in phonesettings.rs
+#. the phone's Settings: the page of the app's version, its policy and its links
+#, machine
+	About	Tietoja
+#. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	About Mister Download Manager	Tietoja Mister Download Managerista
 #. text in whereis.rs
@@ -463,6 +472,14 @@
 #. tab title: the user's debrid service accounts (Real-Debrid…)
 #, machine
 	Accounts	Tilit
+#. text in phonebrowser.rs
+#. the phone's browser: the shield's sheet when blocking is off in Settings
+#, machine
+	Ad blocking is off in Settings.	Mainosten esto on poissa käytöstä asetuksissa.
+#. text in phonebrowser.rs
+#. the phone's browser: the shield's sheet and the settings while no block list has ever loaded (no blocking yet)
+#, machine
+	Ad blocking starts once its lists have downloaded.	Mainosten esto käynnistyy, kun sen luettelot on ladattu.
 #. text in remote.rs
 #. remote control page (on a phone): button: add the download
 #, machine
@@ -550,6 +567,10 @@
 #. RSS feeds window, Download rules: add the torrents to the list without starting them
 #, machine
 	Add them without starting them	Lisää ne käynnistämättä niitä
+#. text in phonebrowser.rs
+#. the phone's browser's menu: hand the page's address to MDM's Add link
+#, machine
+	Add to MDM	Lisää MDM:ään
 #. message or event log entry in the main window; text in the Link grabber window
 #. Link grabber button: add the ticked links to the download queue without starting them (IDM's OK)
 #, machine
@@ -625,6 +646,10 @@
 #. window title: the addresses whose downloads stay with the browser
 #, machine
 	Addresses left to the browser	Selaimelle jätetyt osoitteet
+#. text in phonebrowser.rs
+#. the phone's browser: the shield's sheet: the counts; {ads} = ads and trackers blocked on this page
+#, machine
+	Ads and trackers blocked: {ads}	Estetyt mainokset ja seuraimet: {ads}
 #. text in extension.rs
 #. a check of Test browser integration (Options → General)
 #, machine
@@ -659,10 +684,6 @@
 #. message or event log entry in the main window; text in standard windows
 #, machine
 	All files	Kaikki tiedostot
-#. text in phone.rs
-#. the phone's Settings page: opens the whole Options window
-#, machine
-	All options	Kaikki asetukset
 #. text in helpers.rs
 #, machine
 	All set: on a page with a video, use Tasks → Download video from a page.	Valmista: kun olet videosivulla, valitse Tehtävät → Lataa video sivulta.
@@ -745,6 +766,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	American Samoa	Amerikan Samoa
+#. text in phonebrowser.rs
+#. the phone's browser's settings: home page: an address the person types
+#, machine
+	An address	Osoite
 #. text in extension.rs
 #. a check of Test browser integration (Windows), one short line: an older registry entry for MDM's helper is in the way of the right one; the entry and where it leads show on the line under it
 #, machine
@@ -840,7 +865,7 @@
 #. Options page title: extracting downloaded archives, and Link grabber
 #, machine
 	Archives and Link grabber	Arkistot ja linkkien sieppaaja
-#. text in a dialog box
+#. text in a dialog box; text in phonekit.rs
 #. {name} = a file name (keep the braces as they are)
 #, machine
 	Are you sure you want to delete "{name}" from Mister Download Manager list of downloads?	Haluatko varmasti poistaa tiedoston "{name}" Mister Download Managerin latausluettelosta?
@@ -944,7 +969,8 @@
 #. a country's name (where a download's server is)
 #, machine
 	Azerbaijan	Azerbaidžan
-#. text in phone.rs; button in setup.rs
+#. text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; button in setup.rs
+#. the phone's browser: a button, back to the page before
 #. button of the first start's setup window: the step before
 #, machine
 	Back	Takaisin
@@ -999,6 +1025,18 @@
 #. button in the Click'n'Load window: refuse this site's links (remembered)
 #, machine
 	Block	Estä
+#. text in phone.rs
+#. the phone's Settings → Browser: the browser's ad blocker, on or off
+#, machine
+	Block ads	Estä mainokset
+#. text in phonebrowser.rs
+#. the phone's browser's settings: a switch, block ads and trackers (all sites)
+#, machine
+	Block ads and trackers	Estä mainokset ja seuraimet
+#. text in phonebrowser.rs
+#. the phone's browser: the shield's sheet: a switch, block ads and trackers on this site
+#, machine
+	Block ads and trackers on this site	Estä mainokset ja seuraimet tällä sivustolla
 #. text in the Add torrent window
 #. Torrent settings: the address of an IP blocklist (empty: none)
 #, machine
@@ -1045,7 +1083,7 @@
 #. the trailing ... means it opens a window: keep it
 #, machine
 	Browse...	Selaa...
-#. text in the Options window; text in phone.rs
+#. text in the Options window; text in phone.rs; text in phonesettings.rs
 #. Site rules: column title: "Yes" when the rule asks the way a browser connects from the first request
 #. the phone's bottom bar: the page of the app's own web browser
 #, machine
@@ -1057,6 +1095,10 @@
 #. text in extension.rs
 #, machine
 	Browser integration isn't set up on this computer, so no browser can reach Mister Download Manager yet.	Selaimen integrointia ei ole määritetty tällä tietokoneella, joten mikään selain ei voi vielä käyttää sovellusta Mister Download Manager.
+#. text in phonebrowser.rs
+#. the phone's browser's settings page's title
+#, machine
+	Browser settings	Selaimen asetukset
 #. page title in the Options window
 #, machine
 	Browser/System Integration	Selaimen ja järjestelmän integrointi
@@ -1110,8 +1152,9 @@
 #. a country's name (where a download's server is)
 #, machine
 	Canada	Kanada
-#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's progress window; text in a download's progress window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zippreview.rs
+#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; text in phonebrowser.rs; text in phonekit.rs; button in a download's progress window; text in a download's progress window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zippreview.rs
 #. button: stop downloading the update
+#. the phone's browser: a button, cancel
 #, machine
 	Cancel	Peruuta
 #. text in errors.rs
@@ -1327,10 +1370,26 @@
 #. a country's name (where a download's server is)
 #, machine
 	Christmas Island	Joulusaari
-#. button in the download list; button in the Options window
+#. button in the download list; button in the Options window; text in phonekit.rs
 #. verb: clears this filter
 #, machine
 	Clear	Tyhjennä
+#. text in phone.rs
+#. the phone's Settings → Browser: delete the browser's cookies, history and cache
+#, machine
+	Clear browsing data	Tyhjennä selaustiedot
+#. text in phonebrowser.rs
+#. the phone's browser's settings: a button, forget cookies, site data and the history
+#, machine
+	Clear cookies and site data	Tyhjennä evästeet ja sivustotiedot
+#. text in phonebrowser.rs
+#. the phone's browser's settings: a button, forget the history only
+#, machine
+	Clear history	Tyhjennä historia
+#. text in phonebrowser.rs
+#. the phone's browser's settings: a snackbar once cleared
+#, machine
+	Cleared	Tyhjennetty
 #. message or event log entry in the main window; window title in cnl.rs
 #. title of the notice when Click'n'Load couldn't start
 #. window title: a web page used Click'n'Load (a link site's button that sends its links to this program)
@@ -1356,11 +1415,12 @@
 #. text in the Options window
 #, machine
 	Clock:	Kello:
-#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); button in crashui.rs; button in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; button in the Options window; text in phone.rs; button in rssdlg.rs; button in setup.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
+#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); button in crashui.rs; button in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; button in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; button in rssdlg.rs; button in setup.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
 #. both verbs: Verify = check the file now; Close = close the window
 #. tooltip of the × that closes the Categories pane
 #. verb: closes this window
 #. verb: closes the filter box
+#. the phone's browser: a button, close the find bar or a sheet
 #. button that closes the torrent file list window
 #. a window's title-bar button: closes the window
 #, machine
@@ -1368,6 +1428,14 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Close a menu or dialog	Sulje valikko tai valintaikkuna
+#. text in phonebrowser.rs
+#. the phone's browser: a button in the tab switcher, close every tab shown
+#, machine
+	Close all	Sulje kaikki
+#. text in phonebrowser.rs
+#. the phone's browser: a button, close a tab
+#, machine
+	Close tab	Sulje välilehti
 #. text in a dialog box
 #. Certificate warning: the certificate's subject Common Name (CN)
 #, machine
@@ -1438,14 +1506,22 @@
 #. text in extension.rs
 #, machine
 	Connected: downloads from your browser now come here.	Yhdistetty: selaimesi lataukset tulevat nyt tänne.
-#. text in a download's progress window
+#. text in phonekit.rs; text in a download's progress window
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Connecting...	Yhdistetään...
-#. text in the Options window
+#. text in the Options window; text in phonesettings.rs
 #. tab title: connection settings
 #, machine
 	Connection	Yhteys
+#. text in phonebrowser.rs
+#. the phone's browser: the security indicator: the page came over plain HTTP
+#, machine
+	Connection is not secure	Yhteys ei ole suojattu
+#. text in phonebrowser.rs
+#. the phone's browser: the security indicator: the page came over HTTPS
+#, machine
+	Connection is secure	Yhteys on suojattu
 #. text in a download's Properties window
 #. window title: a download's own request settings (User-Agent, headers, connections, proxy), from File Properties → Connection...
 #, machine
@@ -1470,8 +1546,7 @@
 #. page title in the Options window
 #, machine
 	Connections and Limits	Yhteydet ja rajoitukset
-#. text in phone.rs
-#. the phone's Settings page: how many connections a download opens
+#. text in phonekit.rs
 #, machine
 	Connections per download	Yhteyksiä latausta kohti
 #. text in the Options window
@@ -1495,16 +1570,28 @@
 #. Options → Sites Logins: group box title: yt-dlp signs in to video sites with a browser's cookies
 #, machine
 	Cookies for video sites	Evästeet videosivustoille
+#. text in phonebrowser.rs
+#. the phone's browser: a snackbar: an address copied
+#, machine
+	Copied	Kopioitu
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Copied to the clipboard.	Kopioitu leikepöydälle.
 #. button in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Copy	Kopioi
+#. text in phonebrowser.rs
+#. the phone's browser's menu: copy the page's address
+#, machine
+	Copy address	Kopioi osoite
 #. button in the Options window
 #. button: copy the sign-in code
 #, machine
 	Copy code	Kopioi koodi
+#. text in phonebrowser.rs
+#. the phone's browser: a link's long-press sheet: copy its address
+#, machine
+	Copy link	Kopioi linkki
 #. button in crashui.rs
 #. crash report window button: copy the report's text
 #, machine
@@ -1617,6 +1704,10 @@
 #. a download's status, whole (the Status cell's tip): its archive's test found it damaged; "Redownload" is the right-click command
 #, machine
 	Damaged: its archive test found errors. Right-click → Redownload downloads it again	Vioittunut: arkistotesti löysi virheitä. Napsauta hiiren kakkospainikkeella → Lataa uudelleen lataa sen uudelleen
+#. text in phonesettings.rs
+#. the phone's Settings → Look: the dark theme
+#, machine
+	Dark	Tumma
 #. text in the Options window
 #, machine
 	Date order:	Päivämäärän järjestys:
@@ -1651,7 +1742,7 @@
 #. text in the Options window
 #, machine
 	Default max. conn. number	Yhteyksien oletusarvoinen enimmäismäärä
-#. text in the main window's messages (deleting downloads' files); button in a dialog box; button in the Options window; button in rssdlg.rs; text in torrent downloads
+#. text in the main window's messages (deleting downloads' files); button in a dialog box; button in the Options window; text in phonekit.rs; button in rssdlg.rs; text in torrent downloads
 #. button: deletes the category
 #. verb: delete the item
 #, machine
@@ -1698,6 +1789,10 @@
 #. text in a download's Properties window
 #, machine
 	Description:	Kuvaus:
+#. text in phonebrowser.rs
+#. the phone's browser's menu: a switch, ask sites for their computer version
+#, machine
+	Desktop site	Työpöytäsivusto
 #. text in the Options window
 #. column title: a paired phone's or computer's name
 #, machine
@@ -1781,11 +1876,18 @@
 #. button: close the window (the device is paired)
 #, machine
 	Done	Valmis
+#. item in the Categories tree in phonetorrent.rs
+#, machine
+	done	valmis
 #. button in the Options window
 #. button (short): move the account down the list
 #, machine
 	Down	Alas
-#. button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in softgl.rs
+#. item in the Categories tree in phonetorrent.rs
+#, machine
+	down	latauksessa
+#. button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phonebrowser.rs; button in softgl.rs
+#. the phone's browser: the download sheet: a button, download with MDM
 #, machine
 	Download	Lataa
 #. message or event log entry in the main window
@@ -1811,9 +1913,17 @@
 #. text in the Options window
 #, machine
 	Download failed	Lataus epäonnistui
+#. text in phonebrowser.rs
+#. the phone's browser: the download sheet's title
+#, machine
+	Download file	Lataa tiedosto
 #. window title in a dialog box
 #, machine
 	Download File Info	Lataustiedoston tiedot
+#. text in phonebrowser.rs
+#. the phone's browser: an image's long-press sheet: download it with MDM
+#, machine
+	Download image	Lataa kuva
 #. text in the Add torrent window
 #. Add torrent, a checkbox: download the files from their start, to watch a video while it downloads
 #, machine
@@ -1833,6 +1943,10 @@
 #. the Scheduler's page (and checkbox) that caps how much is downloaded in a time
 #, machine
 	Download limits	Latausrajat
+#. text in phonebrowser.rs
+#. the phone's browser: a link's long-press sheet: download it with MDM
+#, machine
+	Download link	Lataa linkki
 #. text in the Scheduler's download limits
 #. {mb} and {hours} are input boxes, drawn where they stand in the translation; keep the one line break: the second line sits under the first box
 #. {mb} = a number of megabytes; {hours} = a number of hours (keep the braces as they are)
@@ -1956,8 +2070,14 @@
 #. Helpers: a newer version of a helper is being downloaded; {percent} = how far, a number
 #, machine
 	Downloading the update... {percent}%	Ladataan päivitystä... {percent}%
-#. text in the download list; text in the Options window; text in phone.rs
+#. text in phonebrowser.rs
+#. the phone's browser: a snackbar once a download was handed to MDM; {name} = the file name
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	Downloading {name}	Ladataan tiedostoa {name}
+#. text in the download list; text in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonesettings.rs
 #. tab title: download settings
+#. the phone's browser's menu: back to MDM's downloads
 #, machine
 	Downloads	Lataukset
 #. text in the Scheduler window
@@ -2362,7 +2482,7 @@
 #. the trailing ... means it opens a window: keep it
 #, machine
 	Files...	Tiedostot...
-#. button in the Find window; text in phone.rs
+#. button in the Find window; text in phone.rs; text in phonesettings.rs
 #. verb: button that starts the search
 #, machine
 	Find	Etsi
@@ -2376,6 +2496,11 @@
 #. message or event log entry in the main window; window title in the Find window
 #, machine
 	Find file	Etsi tiedosto
+#. text in phonebrowser.rs
+#. the phone's browser's menu: find words in the page
+#. the phone's browser: find in page's hint
+#, machine
+	Find in page	Etsi sivulta
 #. button in the Options window
 #. button: open the service's page that shows the user's API token
 #, machine
@@ -2407,11 +2532,16 @@
 #. label in the preview pane: when the download finished
 #, machine
 	Finished:	Valmistui:
-#. text in a download's progress window
+#. text in phonekit.rs; text in a download's progress window
+#. a download's stage on the phone after its last byte (checks, moving the file)
 #. a download's status: every byte is in, the file is being written out and given its name
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Finishing...	Viimeistellään...
+#. text in the download list (sizes, speeds, status)
+#. a video download's status once every byte is in, during the video tool's last steps
+#, machine
+	Finishing…	Viimeistellään…
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -2433,6 +2563,10 @@
 #. Options → Archives → Link grabber, one line with two boxes: an FTP folder or a web server's folder listing ("Index of") given to Link grabber is read with its subfolders: {depth} is a number box (how many levels of subfolders, 3 at first; 0 is the folder's own files only), {types} a text box (file types such as ISO ZIP; empty for every type)
 #, machine
 	Folders: {depth} levels deep, types: {types}	Kansiot: {depth} tasoa syvälle, tiedostotyypit: {types}
+#. text in phonesettings.rs
+#. the phone's Settings → Look: the theme that is light or dark as the phone is
+#, machine
+	Follow the phone	Seuraa puhelimen asetuksia
 #. message or event log entry in the main window
 #. the kind of file View → Font → Choose a font file lists: TrueType and OpenType font files
 #, machine
@@ -2475,6 +2609,10 @@
 #. remote control page (on a phone): question before unpairing this phone
 #, machine
 	Forget this device? It needs a new code to connect again.	Unohdetaanko tämä laite? Se tarvitsee uuden koodin yhdistääkseen uudelleen.
+#. text in phonebrowser.rs
+#. the phone's browser: a button, forward to the next page
+#, machine
+	Forward	Eteenpäin
 #. text in the Options window
 #. Options → Remote → Send to devices: label above the list of MDMs found on the local network (not paired yet)
 #, machine
@@ -2562,6 +2700,10 @@
 #. in Download video after "Only a part": {from} and {to} are boxes where times are typed (1:30, 1:02:03), drawn where they stand in the translation
 #, machine
 	from {from} to {to}	kohdasta {from} kohtaan {to}
+#. text in phonesettings.rs
+#. the phone's number dialogs: the numbers it takes, "1 to 32"
+#, machine
+	From {low} to {high}	Välillä {low}–{high}
 #. text in the Batch download window
 #, machine
 	From:	Alkaen:
@@ -2602,7 +2744,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Gambia	Gambia
-#. message or event log entry in the main window; text in the download list (sizes, speeds, status); text in the Options window; text in a download's progress window
+#. message or event log entry in the main window; text in the download list (sizes, speeds, status); text in the Options window; text in phonesettings.rs; text in a download's progress window
 #. category name: files of no particular kind
 #. tab title: general settings
 #. tab title: general information
@@ -2628,6 +2770,20 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	Getting the file list from peers...  {n} s	Haetaan tiedostoluetteloa vertaiskäyttäjiltä... {n} s
+#. text in phonekit.rs
+#. a download's stage on the phone while a video page is read
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Getting the video...	Haetaan videota...
+#. text in the download list (sizes, speeds, status)
+#. a video download's status while the video tool reads its page, before any byte comes
+#, machine
+	Getting the video…	Haetaan videota…
+#. text in phonekit.rs
+#. a download's stage on the phone while a magnet link's torrent is asked of its peers
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Getting torrent info...	Haetaan torrent-tietoja...
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -2666,6 +2822,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Grenada	Grenada
+#. text in phonebrowser.rs
+#. the phone's browser: a button in the tab switcher, show the tabs as a grid
+#, machine
+	Grid	Ruudukko
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -2701,6 +2861,9 @@
 #. checkbox in a download's progress window; checkbox in the Scheduler window
 #, machine
 	Hang up modem when done	Katkaise modeemiyhteys, kun lataus on valmis
+#. item in the Categories tree in phonetorrent.rs
+#, machine
+	hash	tiiviste
 #. text in extracting archives (a download's log, the Archive password window)
 #. in a download's log: HatchZip (a program's name) extracted the archive in place, removing it as it went
 #, machine
@@ -2717,7 +2880,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Heard Island and McDonald Islands	Heard ja McDonaldinsaaret
-#. button in the Options window; text in phone.rs
+#. button in the Options window
 #. noun: button that opens the help
 #, machine
 	Help	Ohje
@@ -2758,10 +2921,20 @@
 #. Link grabber check box (IDM's "Hide HTML files"): links to web pages are not shown
 #, machine
 	Hide web pages	Piilota verkkosivut
+#. text in phonebrowser.rs
+#. the phone's browser's menu: the pages seen
+#, machine
+	History	Historia
 #. text in the Options window
 #, machine
 	Hold Alt while clicking a link to let the browser download it instead of Mister Download Manager.	Pidä Alt-näppäintä painettuna napsauttaessasi linkkiä, jotta selain lataa sen Mister Download Manager-sovelluksen sijaan.
-#. link (opens a web page) in the Help menu's windows (About, updates, shortcuts, Tell a friend)
+#. text in phonebrowser.rs
+#. the phone's browser: a button, the home page
+#, machine
+	Home	Aloitussivu
+#. link (opens a web page) in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phone.rs; text in phonebrowser.rs
+#. the phone's Settings → Browser: the page a new tab opens
+#. the phone's browser's settings: the page new tabs open
 #, machine
 	Home page	Kotisivu
 #. text in countries.rs
@@ -2920,6 +3093,15 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Installing the update...	Asennetaan päivitystä...
+#. text in phonekit.rs
+#. a download's stage on the phone while the video tools are installed for its first video
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Installing the video tools...	Asennetaan videotyökaluja...
+#. text in the download list (sizes, speeds, status)
+#. status while MDM downloads and checks the video tool (yt-dlp), once, on its first use
+#, machine
+	Installing the video tool…	Asennetaan videotyökalua…
 #. text in the Options window
 #. Options → Archives: where extracted files go
 #, machine
@@ -3156,7 +3338,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Kyrgyzstan	Kirgisia
-#. text in langpick.rs; text in phone.rs; text in setup.rs
+#. text in langpick.rs; text in phonekit.rs; text in phonesettings.rs; text in setup.rs
 #. window title (the interface language)
 #, machine
 	Language	Kieli
@@ -3230,6 +3412,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Liechtenstein	Liechtenstein
+#. text in phonesettings.rs
+#. the phone's Settings → Look: the light theme
+#, machine
+	Light	Vaalea
 #. checkbox in a dialog box
 #, machine
 	Limit all downloads together to	Rajoita kaikkien latausten yhteisnopeus
@@ -3271,6 +3457,10 @@
 #. in Link grabber, where the addresses came from: a page in the browser
 #, machine
 	Links from the browser	Linkit selaimesta
+#. text in phonebrowser.rs
+#. the phone's browser: a button in the tab switcher, show the tabs as a list
+#, machine
+	List	Luettelo
 #. text in a dialog box
 #. tooltip of Download File Info's Preview button for a ZIP (#1775): it lists the files inside, to download only some of them
 #, machine
@@ -3319,8 +3509,7 @@
 #. noun: the user name and password section
 #, machine
 	Login	Kirjautuminen
-#. text in phone.rs
-#. the phone's Settings page: the theme
+#. text in phonesettings.rs
 #, machine
 	Look	Ulkoasu
 #. checkbox in the Options window
@@ -3591,12 +3780,17 @@
 #. how far a download's server is, by its round trip (60 to 150 ms)
 #, machine
 	medium	keskimääräinen
+#. text in phonebrowser.rs
+#. the phone's browser: a button, its menu
+#, machine
+	Menu	Valikko
 #. text in the download list (sizes, speeds, status)
 #. the list's Status column while a video's picture and sound are joined into one file (ffmpeg); {percent} how far, e.g. "45%". One short word: the column is narrow
 #, machine
 	Merging {percent}	Yhdistetään {percent}
-#. text in the download list (sizes, speeds, status)
+#. text in the download list (sizes, speeds, status); text in phonekit.rs
 #. a video's status while its picture and sound are joined into one file (ffmpeg)
+#. a download's stage on the phone while a video's sound and picture are joined
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Merging...	Yhdistetään...
@@ -3604,6 +3798,10 @@
 #. a video's status while its picture and sound are joined into one file (ffmpeg); {percent} how far, e.g. "45%"
 #, machine
 	Merging... ({percent})	Yhdistetään... ({percent})
+#. text in the download list (sizes, speeds, status)
+#. a video download's status while its picture and sound are joined into one file
+#, machine
+	Merging…	Yhdistetään…
 #. text in softgl.rs
 #. the software renderer's window: the download or its check failed; {reason} = why, a sentence's part
 #, machine
@@ -3927,6 +4125,10 @@
 #. text in the Options window
 #, machine
 	New login	Uusi kirjautuminen
+#. text in phonebrowser.rs
+#. the phone's browser: a command, a new private tab (no history, its own cookies)
+#, machine
+	New private tab	Uusi yksityinen välilehti
 #. text in rssdlg.rs
 #. RSS feeds window: the name a new download rule starts with
 #. RSS feeds window, Download rules: make a new rule
@@ -3940,11 +4142,17 @@
 #. window title: adding a site rule
 #, machine
 	New site rule	Uusi sivustosääntö
+#. text in phonebrowser.rs
+#. the phone's browser: a command, a new tab
+#. the phone's browser: a tab with no title yet
+#, machine
+	New tab	Uusi välilehti
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
 	New Zealand	Uusi-Seelanti
-#. text in setup.rs
+#. text in phonebrowser.rs; text in setup.rs
+#. the phone's browser: a button, the next match
 #. button of the first start's setup window: the next step
 #, machine
 	Next	Seuraava
@@ -4025,7 +4233,7 @@
 #. title in the empty download list, when the column filters hide every download
 #, machine
 	No downloads match the filters	Mitkään lataukset eivät vastaa suodattimia
-#. message or event log entry in the main window
+#. message or event log entry in the main window; text in phone.rs
 #. title in the empty download list when there are no downloads at all
 #, machine
 	No downloads yet	Ei latauksia vielä
@@ -4074,11 +4282,19 @@
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	No mail app: the message is copied, paste it in your mail.	Sähköpostisovellusta ei ole: viesti on kopioitu, liitä se sähköpostiisi.
+#. text in phonebrowser.rs
+#. the phone's browser: find in page: no match; {n} is not used
+#, machine
+	No matches	Ei vastaavuuksia
 #. message or event log entry in the main window
 #. a video's or gallery's log: MDM looked for a newer yt-dlp (or gallery-dl) and the one it has is the newest; {name} = its name
 #. {name} = a file name (keep the braces as they are)
 #, machine
 	No newer {name} than this one	Ei uudempaa {name}-versiota kuin tämä
+#. text in phonebrowser.rs
+#. the phone's browser: the history page when empty
+#, machine
+	No pages yet	Ei sivuja vielä
 #. text in errors.rs
 #, machine
 	no peer sent the torrent's file list in time	yksikään vertaiskone ei lähettänyt torrentin tiedostoluetteloa ajoissa
@@ -4101,6 +4317,10 @@
 #. Options → Accounts: no system keyring/keychain answered (none runs, e.g. a desktop without one), so the sign-ins stay in MDM's settings folder, which only the user's account may read
 #, machine
 	No system keyring answered, so sign-ins and passwords are kept in MDM's settings, which only you can read.	Järjestelmän avainnippu ei vastannut, joten kirjautumistiedot ja salasanat säilytetään MDM:n asetuksissa, jotka vain sinä voit lukea.
+#. text in phonebrowser.rs
+#. the phone's browser: the tab switcher when there are no tabs
+#, machine
+	No tabs	Ei välilehtiä
 #. text in the Add torrent window
 #. Add torrent: the title in the empty list of files, before a torrent is read
 #, machine
@@ -4123,6 +4343,9 @@
 #. message or event log entry in the main window
 #, machine
 	No web addresses were found in {file}.	Tiedostosta {file} ei löytynyt verkko-osoitteita.
+#. item in the Categories tree in phonetorrent.rs
+#, machine
+	no-trackers	ei-seurantapalvelimia
 #. text in helpers.rs
 #. helper name and what it does (Node.js and YouTube are names)
 #, machine
@@ -4174,6 +4397,10 @@
 #. Add trackers: a line that isn't a tracker's address (http, https or udp)
 #, machine
 	Not a tracker address: {line}	Ei seurantapalvelimen osoite: {line}
+#. text in phonebrowser.rs
+#. the phone's browser's settings: the lists were never downloaded
+#, machine
+	Not downloaded yet	Ei ladattu vielä
 #. text in errors.rs
 #, machine
 	not enough disk space: {needed} needed, {free} free	ei tarpeeksi levytilaa: tarvitaan {needed}, vapaana {free}
@@ -4247,6 +4474,10 @@
 #. message or event log entry in the main window
 #, machine
 	Nothing to download in {item}: drop links, a .torrent file, or a list of addresses (.txt, .ef2).	Ei ladattavaa kohteessa {item}: pudota linkkejä, .torrent-tiedosto tai osoiteluettelo (.txt, .ef2).
+#. text in phonesettings.rs
+#. the phone's Settings: the page of the notifications' settings
+#, machine
+	Notifications	Ilmoitukset
 #. text in the Scheduler window
 #, machine
 	November	marraskuu
@@ -4296,7 +4527,8 @@
 #. Link grabber, a link's status: the server hasn't the file; {status} is the HTTP code (404)
 #, machine
 	Offline ({status})	Offline ({status})
-#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's Properties window; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; text in zippreview.rs
+#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; text in phonebrowser.rs; text in phonekit.rs; button in a download's Properties window; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; text in zippreview.rs
+#. the phone's browser: OK
 #, machine
 	OK	OK
 #. text in countries.rs
@@ -4407,12 +4639,24 @@
 #. button that opens the torrent's containing folder in the file manager
 #, machine
 	Open folder	Avaa kansio
+#. text in phonebrowser.rs
+#. the phone's browser's menu: open the page in another app (another browser)
+#, machine
+	Open in another app	Avaa toisessa sovelluksessa
 #. text in the Link grabber window; text in a download's progress window
 #. Link grabber, a link's status: the remedy from the failure's sentence, for a site link that is a web page, not the file (and a server that sent a web page instead of it). The sentence is the cell's hover tip
 #. Link grabber, a link's status: the remedy from the failure's sentence, for a server that sent a web page instead of the file. The sentence is the cell's hover tip
 #. button in a download's progress window when the site sent a web page (a waiting page, a captcha) instead of the file: opens the download's link in the web browser
 #, machine
 	Open in browser	Avaa selaimessa
+#. text in phonebrowser.rs
+#. the phone's browser: a link's long-press sheet: open it in a new tab
+#, machine
+	Open in new tab	Avaa uudessa välilehdessä
+#. text in phonebrowser.rs
+#. the phone's browser: a link's long-press sheet: open it in a new private tab
+#, machine
+	Open in private tab	Avaa yksityisessä välilehdessä
 #. checkbox in the Add torrent window
 #, machine
 	Open magnet links and .torrent files with Mister Download Manager	Avaa magnet-linkit ja .torrent-tiedostot Mister Download Managerilla
@@ -4460,7 +4704,7 @@
 #. the trailing ... means it opens a window: keep it
 #, machine
 	Open with...	Avaa sovelluksessa...
-#. message or event log entry in the main window; text in phone.rs; text in the tray icon's menu
+#. message or event log entry in the main window; text in the tray icon's menu
 #. plural noun: opens the Options window (settings)
 #, machine
 	Options	Asetukset
@@ -4621,6 +4865,9 @@
 #. tab title: the other computers sharing the torrent
 #, machine
 	Peers	Vertaiset
+#. item in the Categories tree in phonetorrent.rs
+#, machine
+	peers	vertaiset
 #. text in the Add torrent window
 #. a magnet link's lookup, after 30 seconds: peers are known but none answered
 #, machine
@@ -4690,17 +4937,27 @@
 #, machine
 	Press keys...	Paina näppäimiä...
 #. button in a dialog box; text in a dialog box
-#. verb: Download File Info's button; for a ZIP, it lists the files inside it to pick those to download (#1775)
 #, machine
 	Preview	Esikatselu
 #. text in a dialog box
 #. tooltip of the greyed Preview button in Download File Info
 #, machine
 	Preview isn't available yet	Esikatselu ei ole vielä saatavilla
-#. link (opens a web page) in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phone.rs
-#. About's link: the website's privacy policy (what MDM sends and keeps)
+#. text in phonebrowser.rs
+#. the phone's browser: a button, the match before
+#, machine
+	Previous	Edellinen
+#. link (opens a web page) in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Privacy policy	Tietosuojakäytäntö
+#. text in phonebrowser.rs
+#. the phone's browser: the tab switcher's heading for the private tabs
+#, machine
+	Private	Yksityinen
+#. text in phonebrowser.rs
+#. the phone's browser: a private tab's empty page
+#, machine
+	Private tab: what you see here isn't kept in the history, and its cookies are forgotten when the last private tab closes.	Yksityinen välilehti: täällä näkemääsi ei tallenneta historiaan, ja evästeet poistetaan, kun viimeinen yksityinen välilehti suljetaan.
 #. message or event log entry in the main window
 #. title of the notice shown once, the first time a download comes from a browser's private (incognito) window
 #, machine
@@ -4892,6 +5149,10 @@
 #. RSS feeds window, Download rules: the two boxes above hold regular expressions
 #, machine
 	Regular expressions	Säännölliset lausekkeet
+#. text in phonebrowser.rs
+#. the phone's browser: a button, load the page again
+#, machine
+	Reload	Lataa uudelleen
 #. text in extracting archives (a download's log, the Archive password window)
 #. in Archive password: check box: keep the password typed in Options → Archives → Archive passwords, to try it on the next encrypted archives
 #, machine
@@ -4935,6 +5196,7 @@
 #, machine
 	Rename	Nimeä uudelleen
 #. text in a dialog box
+#. a button on the phone's Add a link sheet: renames the file to download
 #, machine
 	Rename the file	Nimeä tiedosto uudelleen
 #. text in the Batch download window
@@ -4945,6 +5207,11 @@
 #. Site rule / a download's Connection settings: label above the box of request headers, one a line ("X-Token: abc")
 #, machine
 	Request headers, one a line (Name: value):	Pyynnön otsakkeet, yksi rivi (Nimi: arvo):
+#. text in phonebrowser.rs
+#. the phone's browser: the shield's sheet: requests the page made; {n} = how many
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Requests on this page: {n}	Tällä sivulla tehdyt pyynnöt: {n}
 #. text in a dialog box
 #. button in the Columns dialog: put the columns back as they first were (order, widths, all shown)
 #, machine
@@ -4985,6 +5252,11 @@
 #. button: check for updates again
 #, machine
 	Retry	Yritä uudelleen
+#. text in phone.rs
+#. a failed download's own button in the phone's list; {name} its file's name
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	Retry {name}	Yritä uudelleen: {name}
 #. text in a download's progress window
 #. a connection's state: it failed and tries again, with the reason
 #. {error} = an error message (keep the braces as they are)
@@ -5084,10 +5356,9 @@
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
 	Save every download in "{category}" category's folder	Tallenna kaikki lataukset ”{category}”-luokan kansioon
-#. text in a dialog box; text in gallerydlg.rs; text in the Options window; text in phone.rs; text in the Add torrent window; text in the Download video window
+#. text in a dialog box; text in gallerydlg.rs; text in the Options window; text in the Add torrent window; text in the Download video window
 #. the phone's Add a link sheet: where the file is saved
 #. tab title: where downloads are saved
-#. the phone's Settings page: the folder downloads are saved to
 #, machine
 	Save to	Tallennuskansio
 #. group box title in the Options window
@@ -5129,6 +5400,15 @@
 #. text in phone.rs
 #, machine
 	Search downloads	Hae latauksia
+#. text in phone.rs; text in phonebrowser.rs
+#. the phone's Settings → Browser: the site that searches what is typed in the address bar
+#. the phone's browser's settings: the search engine
+#, machine
+	Search engine	Hakukone
+#. text in phonebrowser.rs
+#. the phone's browser: the address bar's hint
+#, machine
+	Search or type an address	Hae tai kirjoita osoite
 #. text in langpick.rs
 #, machine
 	Search:	Haku:
@@ -5226,6 +5506,9 @@
 #. how much was sent to other peers
 #, machine
 	Sent	Lähetetty
+#. item in the Categories tree in phonetorrent.rs
+#, machine
+	sent	lähetetty
 #. text in the Scheduler window
 #, machine
 	September	Syyskuu
@@ -5276,8 +5559,9 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	Setting it up failed: {error}	Määritys epäonnistui: {error}
-#. text in phone.rs
+#. text in phone.rs; text in phonebrowser.rs
 #. the phone's bottom bar: the page of the app's settings
+#. the phone's browser's menu: the browser's settings
 #, machine
 	Settings	Asetukset
 #. button in the Options window
@@ -5289,6 +5573,18 @@
 #. a country's name (where a download's server is)
 #, machine
 	Seychelles	Seychellit
+#. text in phonebrowser.rs
+#. the phone's browser's menu: share the page's address
+#, machine
+	Share	Jaa
+#. text in phone.rs
+#. the phone's empty list, under "No downloads yet"
+#, machine
+	Share a link to Mister Download Manager from any app, or copy it and tap Add link.	Jaa linkki Mister Download Manager-sovellukseen mistä tahansa sovelluksesta tai kopioi se ja napauta Lisää linkki.
+#. text in phonebrowser.rs
+#. the phone's browser: a link's long-press sheet: share its address
+#, machine
+	Share link	Jaa linkki
 #. text in a download's progress window
 #. sent divided by received
 #, machine
@@ -5315,11 +5611,21 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	Sharing stopped: {error}	Jakaminen lopetettiin: {error}
+#. text in phonebrowser.rs
+#. the phone's browser: the shield for this site, off
+#, machine
+	Shield down for this site	Suojaus pois päältä tällä sivustolla
+#. text in phonebrowser.rs
+#. the phone's browser: the shield (ad blocking) for this site, on; {n} = ads and trackers blocked on this page
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Shield up: {n} blocked on this page	Suojaus päällä: {n} estetty tällä sivulla
 #. text in the Options window
 #. Options → General: label for the global keyboard shortcut that shows or hides MDM's main window (#558)
 #, machine
 	Shortcut to show or hide window:	Pikakuvake ikkunan näyttämiseen tai piilottamiseen:
-#. text in the download list
+#. text in the download list; text in phonebrowser.rs
+#. the phone's browser: a snackbar's button, show MDM's downloads
 #, machine
 	Show	Näytä
 #. message or event log entry in the main window
@@ -5438,6 +5744,10 @@
 #. Options → Accounts: the account's sign-in can't be read (signed out, or the settings came from another computer)
 #, machine
 	signed out: sign in again	kirjautunut ulos: kirjaudu sisään uudelleen
+#. text in phonebrowser.rs
+#. the phone's browser's settings: under "Clear cookies and site data"
+#, machine
+	Signs you out of sites, and forgets the history and the open tabs' pages.	Kirjaa sinut ulos sivustoista ja poistaa historian sekä avoimien välilehtien sivut.
 #. message or event log entry in the main window
 #. View → Draw with: a greyed note under why a graphics system doesn't draw MDM; {date}: the day that was found
 #, machine
@@ -5523,6 +5833,10 @@
 #. column title: file size
 #, machine
 	Size	Koko
+#. text in phonebrowser.rs
+#. the phone's browser: the download sheet: the file's size is not known
+#, machine
+	Size unknown	Koko tuntematon
 #. text in the Download video window
 #. the video's file size is not known
 #, machine
@@ -5625,10 +5939,6 @@
 #. tab title: the tool that limits the download speed
 #, machine
 	Speed Limiter	Nopeudenrajoitin
-#. text in phone.rs
-#. the phone's Settings page: the speed limiter's settings
-#, machine
-	Speed limiter	Nopeusrajoitin
 #. window title in a dialog box
 #, machine
 	Speed Limiter settings	Nopeudenrajoittimen asetukset
@@ -5759,7 +6069,8 @@
 #. the preview pane: a finished download's file is still where it was saved
 #, machine
 	Still there	Yhä paikallaan
-#. text in remote.rs; text in the Add torrent window
+#. text in phonebrowser.rs; text in remote.rs; text in the Add torrent window
+#. the phone's browser: a button, stop loading the page
 #. remote control page (on a phone): button: stop a queue
 #, machine
 	Stop	Pysäytä
@@ -5887,6 +6198,19 @@
 #. a country's name (where a download's server is)
 #, machine
 	Syria	Syyria
+#. text in langpick.rs; text in phonesettings.rs
+#. the language list's first row: follow the system's language, whichever system it is
+#, machine
+	System default	Järjestelmän oletus
+#. text in langpick.rs
+#. the language list's first row: follow the system's language (Windows', macOS', Linux's or Android's), named after it
+#, machine
+	System default ({language})	Järjestelmän oletus ({language})
+#. text in phonebrowser.rs
+#. the phone's browser: a button, the tabs (its count is drawn on it)
+#. the phone's browser: the tab switcher's heading for the usual tabs
+#, machine
+	Tabs	Välilehdet
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -6002,6 +6326,14 @@
 #. in Download video, on macOS and Linux (no button: the system installs it)
 #, machine
 	The best qualities, MP3, Opus and FLAC need ffmpeg: install it with your system's package manager (or Homebrew).	Parhaat laadut, MP3, Opus ja FLAC, tarvitsevat ffmpeg-ohjelman: asenna se järjestelmäsi pakettienhallinnalla (tai Homebrew'lla).
+#. text in phonebrowser.rs
+#. the phone's browser's settings: a section, the block lists' licences
+#, machine
+	The block lists are EasyList and EasyPrivacy (easylist.to), downloaded by the app; the blocker is Brave's adblock-rust (MPL-2.0).	Estoluettelot ovat EasyList ja EasyPrivacy (easylist.to), jotka sovellus lataa; estäjä on Braven adblock-rust (MPL-2.0).
+#. text in phonebrowser.rs
+#. the phone's browser's settings: the lists couldn't be downloaded
+#, machine
+	The block lists couldn't be downloaded. They are tried again later.	Estoluetteloita ei voitu ladata. Niitä yritetään uudelleen myöhemmin.
 #. text in phone.rs
 #. the phone's Browser page, until the app's own browser comes
 #, machine
@@ -6296,6 +6628,10 @@
 #. starting an old torrent whose cached metadata was lost; re-adding can restore it without deleting data
 #, machine
 	The saved .torrent file is missing or unreadable. Add the torrent again to recover its metadata; keep its existing files.	Tallennettu .torrent-tiedosto puuttuu tai sitä ei voi lukea. Palauta sen metatiedot lisäämällä torrent uudelleen; säilytä sen nykyiset tiedostot.
+#. text in phonebrowser.rs
+#. the phone's browser's settings: home page: the search engine's own page
+#, machine
+	The search engine's page	Hakukoneen sivu
 #. text in errors.rs
 #. an FTPS (or other TLS) connection could not be secured
 #, machine
@@ -6348,6 +6684,10 @@
 #. why a download failed (#701): a file host answered with its own web page (a countdown before the link, a captcha, a sign-in) where the file was expected. The browser gets past it; MDM's browser extension then hands the real file back to MDM
 #, machine
 	the site sent a web page instead of the file (a waiting page, a captcha or a sign-in): open the link in your browser, finish there, and the download comes back to MDM	sivusto lähetti tiedoston sijaan verkkosivun (odotussivu, captcha tai sisäänkirjautuminen): avaa linkki selaimessasi, suorita toiminto siellä, niin lataus palaa MDM:ään
+#. text in the Download video window
+#. the Download video window: the site's page came cut short or the connection dropped while yt-dlp read it (asked twice already)
+#, machine
+	The site stopped sending the page partway through. Check the connection and look the page up again in a moment.	Sivusto lopetti sivun lähettämisen kesken. Tarkista yhteys ja etsi sivu uudelleen hetken kuluttua.
 #. text in the Download video window
 #. the Download video window: the site asked for a sign-in although the browser's extension passed the page's cookies
 #, machine
@@ -6560,6 +6900,10 @@
 #. remote control page (on a phone): label of the box naming this phone (shown in MDM's list of paired devices)
 #, machine
 	This device's name	Tämän laitteen nimi
+#. text in phonebrowser.rs
+#. the phone's browser: a page's download MDM can't take (made by the page itself, a blob: or data: address)
+#, machine
+	This download is made by the page itself, and can't be handed to Mister Download Manager.	Tämän latauksen on tehnyt sivu itse, eikä sitä voi siirtää sovellukselle Mister Download Manager.
 #. text in rssdlg.rs
 #. RSS feeds window: in the empty list of articles of a feed that has none
 #, machine
@@ -6651,6 +6995,11 @@
 #. tooltip of the greyed "Create a folder for this torrent" checkbox: debrid downloads cannot use it
 #, machine
 	This option is available for direct BitTorrent downloads	Tämä asetus on käytettävissä suorille BitTorrent-latauksille
+#. text in phonebrowser.rs
+#. the phone's browser: a page couldn't be loaded; {error} = why, as WebView says
+#. {error} = an error message (keep the braces as they are)
+#, machine
+	This page couldn't be loaded: {error}	Tätä sivua ei voitu ladata: {error}
 #. text in the Options window
 #. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
 #, machine
@@ -6676,6 +7025,14 @@
 #. why a download failed: the site's bot check (Cloudflare) lets browsers through, not programs. Alt+click: the link clicked with the Alt key held, which leaves the download to the browser
 #, machine
 	this site lets only browsers through; Alt+click the link	tämä sivusto sallii vain selaimet; napsauta linkkiä Alt-näppäin painettuna
+#. text in the Download video window
+#. the Download video window on a phone: the site lets only signed-in viewers have this video, and MDM for Android can't use a browser's sign-in yet
+#, machine
+	This site lets only signed-in viewers have this video, and MDM can't use your sign-in to it on a phone yet.	Tämä sivusto sallii videon katselun vain kirjautuneille käyttäjille, eikä MDM voi vielä käyttää kirjautumistasi puhelimessa.
+#. text in phonebrowser.rs
+#. the phone's browser: the security indicator: a certificate error
+#, machine
+	This site's certificate isn't valid. The page wasn't loaded.	Tämän sivuston varmenne ei ole kelvollinen. Sivua ei ladattu.
 #. text in a download's progress window
 #, machine
 	This system has no dial-up connections to hang up	Tässä järjestelmässä ei ole katkaistavia modeemiyhteyksiä
@@ -6819,17 +7176,15 @@
 #. title of the separate window listing a torrent's files
 #, machine
 	Torrent files	Torrent-tiedostot
-#. message or event log entry in the main window; text in phone.rs; window title in the Add torrent window
-#. the phone's Settings page: opens the torrents' settings
+#. message or event log entry in the main window; window title in the Add torrent window
 #, machine
 	Torrent settings	Torrent-asetukset
 #. text in torrent downloads
 #. an error: Torrent settings ask for the proxy, and Options → Proxy / Socks has no SOCKS5 one
 #, machine
 	Torrent settings say to use the proxy, but Proxy / Socks has no SOCKS5 proxy	Torrent-asetukset edellyttävät välityspalvelimen käyttöä, mutta Välityspalvelin / Socks -kohdassa ei ole SOCKS5-välityspalvelinta
-#. text in the download list (sizes, speeds, status); text in phone.rs
+#. text in the download list (sizes, speeds, status); text in phonesettings.rs
 #. category name: torrent downloads (BitTorrent)
-#. the phone's Settings page: the group of the torrents' settings
 #, machine
 	Torrents	Torrentit
 #. text in torrent downloads
@@ -6862,6 +7217,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Trinidad and Tobago	Trinidad ja Tobago
+#. text in phonebrowser.rs
+#. the phone's browser: a button, try loading the page again
+#, machine
+	Try again	Yritä uudelleen
 #. text in errors.rs
 #. what to do when a helper couldn't be downloaded because its server limits requests; {name} = yt-dlp, ffmpeg or gallery-dl; {helpers} and {other} = the buttons Helpers and Use another program
 #. {name} = a file name (keep the braces as they are)
@@ -7030,6 +7389,10 @@
 #. Link grabber button (IDM's): untick every link
 #, machine
 	Uncheck all	Poista kaikki valinnat
+#. text in phone.rs; text in phonekit.rs
+#. the phone's message's button that undoes what was just done
+#, machine
+	Undo	Kumoa
 #. item in the Categories tree in the main window; text in remote.rs
 #. adjective: the downloads that are not complete yet
 #. remote control page (on a phone): tab: downloads not finished yet
@@ -7073,6 +7436,9 @@
 #. button (short): move the account up the list (accounts are asked in the list's order)
 #, machine
 	Up	Ylös
+#. item in the Categories tree in phonetorrent.rs
+#, machine
+	up	lähetyksessä
 #. text in helpers.rs
 #. Helpers: MDM's own copy of a helper is the newest version
 #, machine
@@ -7085,10 +7451,19 @@
 #. Helpers: button: check for a newer version of this helper now and install it
 #, machine
 	Update	Päivitä
-#. button in the Help menu's windows (About, updates, shortcuts, Tell a friend)
+#. text in phonebrowser.rs
+#. the phone's browser's settings: a button, download the block lists again
+#, machine
+	Update block lists	Päivitä estoluettelot
+#. button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phonebrowser.rs
 #. button: download and install the new version, then restart
+#. the phone's browser: a button, download the block lists now
 #, machine
 	Update now	Päivitä nyt
+#. text in phone.rs
+#. the phone's Settings → Browser: fetch the ad blocker's lists again now
+#, machine
+	Update the block lists	Päivitä estoluettelot
 #. text in helpers.rs
 #. Helpers: the Update button's name for a screen reader; {name} = the helper (yt-dlp, ffmpeg, gallery-dl, Node.js)
 #. {name} = a file name (keep the braces as they are)
@@ -7103,10 +7478,19 @@
 #. {version} = a version number (keep the braces as they are)
 #, machine
 	Updated to {version}	Päivitetty versioon {version}
+#. text in phonebrowser.rs
+#. the phone's browser's settings: when the lists were updated; {when} = a date and time
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Updated {when}, {n} rules	Päivitetty {when}, {n} sääntöä
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	Updates could not be checked: {error}	Päivityksiä ei voitu tarkistaa: {error}
+#. text in phonebrowser.rs
+#. the phone's browser's settings: the lists are downloading
+#, machine
+	Updating…	Päivitetään…
 #. text in a dialog box
 #, machine
 	URL	URL
@@ -7275,8 +7659,7 @@
 #. a download's status while the finished file is checked against its checksum; {percent} how much is checked, e.g. "45%"
 #, machine
 	Verifying... ({percent})	Tarkistetaan... ({percent})
-#. text in phone.rs
-#. the phone's Settings page, under About: the app's version, "Version 0.6.0"
+#. text in phonesettings.rs
 #. {version} = a version number (keep the braces as they are)
 #, machine
 	Version {version}	Versio {version}
@@ -7298,6 +7681,10 @@
 #. category name: video files
 #, machine
 	Video	Video
+#. text in phonebrowser.rs
+#. the phone's browser: a chip over the page: a video was found
+#, machine
+	Video found	Video löytyi
 #. text in setup.rs
 #. a step of the first start's setup window: yt-dlp, ffmpeg and Node.js, the programs that download videos
 #, machine
@@ -7305,7 +7692,7 @@
 #. text in the Download video window
 #, machine
 	Video lookups use yt-dlp (about 23 MB, checked against its signature).	Videohauissa käytetään yt-dlp:tä (noin 23 Mt, allekirjoitus tarkistetaan).
-#. text in playlistdlg.rs
+#. text in phonesettings.rs; text in playlistdlg.rs
 #. what a screen reader calls the list of a playlist's videos
 #, machine
 	Videos	Videot
@@ -7317,10 +7704,6 @@
 #. a country's name (where a download's server is)
 #, machine
 	Vietnam	Vietnam
-#. text in phone.rs
-#. the phone's Settings page: the group of how the app looks
-#, machine
-	View	Näkymä
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -7371,6 +7754,11 @@
 #. {time} = a time of day (keep the braces as they are)
 #, machine
 	Waiting for the device. The code works for {time}.	Odotetaan laitetta. Koodi on voimassa {time}.
+#. text in phonekit.rs
+#. a download's stage on the phone while it waits for its queue
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Waiting for the queue...	Odotetaan jonossa...
 #. message or event log entry in the main window
 #, machine
 	Waiting: the download limit is reached (Scheduler)	Odottaa: latausraja on saavutettu (ajastin)
@@ -7450,12 +7838,6 @@
 #. after ticking "Open magnet links and .torrent files with Mister Download Manager", when Windows' Default apps keeps another app; {apps}: their names. "MAGNET" as Windows' Default apps lists it
 #, machine
 	Windows still opens magnet links or .torrent files with {apps}, chosen in Windows' Default apps, where only you can change it. Settings opens there now: pick Mister Download Manager for MAGNET and .torrent.	Windows avaa edelleen magneettilinkit tai .torrent-tiedostot sovelluksella {apps}, joka on valittu Windowsin oletussovelluksissa. Vain sinä voit muuttaa tätä asetusta. Asetukset avautuvat nyt: valitse Mister Download Manager MAGNET- ja .torrent-tiedostoille.
-#. text in langpick.rs
-#, machine
-	Windows' language	Windowsin kieli
-#. text in langpick.rs
-#, machine
-	Windows' language ({language})	Windowsin kieli ({language})
 #. text in the Scheduler window
 #. the Scheduler, under "Wake the computer to run this queue" (Windows): its power option "Allow wake timers" is off
 #, machine
@@ -7467,6 +7849,10 @@
 #. Torrent settings, under "Use the proxy"
 #, machine
 	With it, incoming connections, the DHT and local peers are off.	Sen kanssa saapuvat yhteydet, DHT ja paikalliset vertaiset ovat pois käytöstä.
+#. text in phonebrowser.rs
+#. the phone's browser's settings: under "Block ads and trackers"; EasyList and EasyPrivacy are names
+#, machine
+	With the EasyList and EasyPrivacy lists. Each site's shield turns it off for that site.	EasyList- ja EasyPrivacy-luetteloiden kanssa. Kunkin sivuston suojaus poistaa sen käytöstä kyseisellä sivustolla.
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: under the boxes; | separates alternatives, * and ? are wildcards, 1x2 is season 1 episode 2
 #, machine
@@ -7810,6 +8196,11 @@
 #. an error: the server's address is IPv6 (or IPv4) and the chosen network adapter has none of that kind; {ip} the address, {adapter} the adapter's name
 #, machine
 	{ip} can't be reached through {adapter}: it has no address of that kind (IPv4 or IPv6)	Osoitetta {ip} ei voi tavoittaa sovittimen {adapter} kautta: sillä ei ole sen tyyppistä osoitetta (IPv4 tai IPv6)
+#. text in phonebrowser.rs
+#. the phone's browser: find in page: which match of how many; {i} = this one, {n} = how many
+#. {n} = a number (keep the braces as they are)
+#, machine
+	{i} of {n}	{i} / {n}
 #. text in the Download video window
 #. in Download video's Sound list: a language's sound track that describes the picture for people who can't see it; {language} is the language's name
 #, machine
@@ -7914,6 +8305,16 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	{n} (auto)	{n} (auto)
+#. text in phonesettings.rs
+#. the phone's Settings, under Connection: how many connections a download opens, "8 connections"
+#. {n} = a number (keep the braces as they are)
+#, machine
+	{n} connections per download	{n} yhteyttä latausta kohti
+#. text in phone.rs
+#. the phone's message after Pause all, with Undo
+#. {n} = a number (keep the braces as they are)
+#, machine
+	{n} download paused	{n} latausta keskeytetty
 #. text in zippreview.rs
 #. Zip preview, under the list: {n} files of the ZIP aren't listed because MDM can't take them out on their own: encrypted ones, ones packed in a way MDM can't unpack from the server, links, or names that would leave their folder; the whole archive still downloads
 #. {n} = a number (keep the braces as they are)
@@ -8092,10 +8493,6 @@
 #. {s} = seconds (keep the braces as they are)
 #, machine
 	{s} sec	{s} sek
-#. text in phone.rs
-#. the phone's Settings page, under Look: the theme's name, then that it is light or dark as the phone is
-#, machine
-	{theme} · follows the phone's light or dark	{theme} · seuraa puhelimen vaaleaa tai tummaa teemaa
 #. text in a dialog box
 #. the title of another window of a kind while the first is open (several Download File Info windows, one per link): {title} the window's own title, {n} its number, "Download File Info (2)"
 #. {n} = a number (keep the braces as they are)
@@ -9580,6 +9977,9 @@ menu	Find Next (F3)	Etsi seuraava (F3)
 #. right-click → Torrent, a choice with a check mark (with Download in order): each file's first and last pieces first, which a video player needs to start
 #, machine
 menu	First and last pieces first	Ensimmäiset ja viimeiset osat ensin
+#. menu command in phonetorrent.rs
+#, machine
+menu	Force recheck	Pakota uudelleentarkistus
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #. the trailing ... means it opens a window: keep it
@@ -9943,18 +10343,18 @@ toolbar	Options	Asetukset
 #. toolbar toggle button: shows or hides the preview pane (the selected download's picture and details)
 #, machine
 toolbar	Preview	Esikatselu
-#. toolbar button in the main window; toolbar button in phone.rs
+#. toolbar button in the main window; toolbar button in phone.rs; toolbar button in phonetorrent.rs
 #. verb: continue the selected downloads
 #, machine
 toolbar	Resume	Jatka
-#. toolbar button in the main window; toolbar button in phone.rs
+#. toolbar button in the main window
 #. noun: the tool that starts and stops queues on time
 #, machine
 toolbar	Scheduler	Ajastin
 #. toolbar button in the main window; toolbar button in phone.rs
 #, machine
 toolbar	Start Queue	Käynnistä jono
-#. toolbar button in the main window; toolbar button in phone.rs
+#. toolbar button in the main window; toolbar button in phone.rs; toolbar button in phonetorrent.rs
 #. verb: stop the selected downloads
 #, machine
 toolbar	Stop	Pysäytä

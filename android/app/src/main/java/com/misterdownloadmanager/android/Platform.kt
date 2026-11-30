@@ -49,6 +49,9 @@ object Platform {
 
     private var listening = false
 
+    /** Whether MainActivity started the app in this process (the browser needs it running). */
+    fun ready(): Boolean = this::app.isInitialized
+
     fun init(activity: Activity) {
         app = activity.applicationContext
         this.activity = WeakReference(activity)
@@ -113,6 +116,8 @@ object Platform {
                 Restart.now(activity.get() ?: app, null)
                 "ok:"
             }
+            // The phone's browser (crates/app/src/phonebrowser.rs): open it, its settings.
+            "browser" -> Browser.call(activity.get() ?: app, a.orEmpty(), b, c)
             // No screen and nothing runs any more (MainActivity.onDestroy kept the app for its
             // downloads): the process ends, the running downloads' notifications with it.
             "exit" -> {
@@ -123,6 +128,16 @@ object Platform {
             }
             "toBack" -> activity.get()?.let {
                 it.runOnUiThread { it.moveTaskToBack(true) }
+                "ok:"
+            } ?: "err:no activity"
+            // The interface's asks of its activity: its first frame is drawn (the launch screen
+            // goes), the bars' icons for a dark or light page, a haptic tick.
+            "ready", "bars", "haptic" -> (activity.get() as? MainActivity)?.let {
+                when (what) {
+                    "ready" -> it.firstFrame()
+                    "bars" -> it.barsFor(a == "dark")
+                    else -> it.tick()
+                }
                 "ok:"
             } ?: "err:no activity"
             else -> "err:unknown call $what"
@@ -294,6 +309,9 @@ object Opener {
                 ?.let { Intent(Intent.ACTION_VIEW, it).addCategory(Intent.CATEGORY_BROWSABLE) }
                 ?: throw IllegalArgumentException("not a web page")
             "folder" -> Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)
+            // Settings → Notifications: Android's own settings of the app's notifications.
+            "notifications" -> Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
             "view", "chooser" -> {
                 val view = viewIntent(context, target)
                     ?: throw IllegalStateException("no app on this phone opens it")

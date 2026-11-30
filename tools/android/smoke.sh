@@ -298,6 +298,29 @@ adb shell cmd statusbar expand-notifications
 sleep 2
 shot 09-queue-done-in-background
 adb shell cmd statusbar collapse
+
+# The phone's browser (BrowserActivity): it opens, and its ad blocker downloads EasyList and
+# EasyPrivacy with MDM's engine and compiles them. Advisory: the lists come from easylist.to over
+# the runner's network, which a test shouldn't fail on; the result is in the log either way
+# (`the ad blocker: loaded in N ms (M rules compiled)`, or why the lists weren't downloaded).
+echo "== the browser: it opens, and its block lists download (advisory)"
+adb shell am start -n "$PKG/$ACTIVITY" --ez com.misterdownloadmanager.android.OPEN_BROWSER true
+lists=""
+for _ in $(seq 1 60); do
+  lists=$(adb logcat -d | grep -E "the ad blocker: loaded in .* \([1-9][0-9]* rules compiled\)" | tail -n 1 || true)
+  [ -n "$lists" ] && break
+  sleep 2
+done
+shot 10-browser
+adb logcat -d | grep -E "mdm-browser|the ad blocker" > "$OUT/browser-log.txt" || true
+if [ -n "$lists" ]; then
+  echo "browser: block lists downloaded and compiled: ${lists#*: }"
+else
+  echo "note: the block lists didn't load within 120 s (see browser-log.txt)"
+fi
+adb shell am start -n "$PKG/$ACTIVITY"
+sleep 2
+
 app_log > "$OUT/full-app.log"
 adb logcat -d > "$OUT/full-logcat.txt" || true
 uninstall_app full

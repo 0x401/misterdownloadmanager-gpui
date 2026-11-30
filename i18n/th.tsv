@@ -106,6 +106,10 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} download finished|{n} downloads finished	ดาวน์โหลดเสร็จแล้ว {n} รายการ
+#. count in phonekit.rs
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} download paused|{n} downloads paused	หยุดดาวน์โหลดชั่วคราว {n} รายการ
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -119,8 +123,9 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} entry was left out (a link, a name leading outside the folder, or a file in its way)|{n} entries were left out (links, names leading outside the folder, or files in their way)	มี {n} รายการถูกละเว้น (ลิงก์, ชื่อที่นำออกนอกโฟลเดอร์ หรือไฟล์ที่ขวางอยู่)
-#. count in a dialog box
+#. count in a dialog box; count in phone.rs
 #. the summary of downloads added together; after "12 downloads finished": {n} of them failed
+#. the phone's summary card: how many downloads failed
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} failed|{n} failed	ดาวน์โหลดไม่สำเร็จ {n} รายการ
@@ -429,7 +434,11 @@
 #. why the thumbnail-as-cover checkbox is greyed in Download video: the choice is the site's sound in a WebM file, which can't hold a picture
 #, machine
 	A WebM file can't hold a cover: choose M4A, MP3, Opus or FLAC	ไฟล์ WebM ไม่สามารถมีปกได้: เลือก M4A, MP3, Opus หรือ FLAC
-#. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phone.rs
+#. text in phonesettings.rs
+#. the phone's Settings: the page of the app's version, its policy and its links
+#, machine
+	About	เกี่ยวกับ
+#. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	About Mister Download Manager	เกี่ยวกับ Mister Download Manager
 #. text in whereis.rs
@@ -463,6 +472,14 @@
 #. tab title: the user's debrid service accounts (Real-Debrid…)
 #, machine
 	Accounts	บัญชี
+#. text in phonebrowser.rs
+#. the phone's browser: the shield's sheet when blocking is off in Settings
+#, machine
+	Ad blocking is off in Settings.	ปิดการบล็อกโฆษณาในการตั้งค่า
+#. text in phonebrowser.rs
+#. the phone's browser: the shield's sheet and the settings while no block list has ever loaded (no blocking yet)
+#, machine
+	Ad blocking starts once its lists have downloaded.	การบล็อกโฆษณาจะเริ่มทำงานเมื่อดาวน์โหลดรายการเสร็จแล้ว
 #. text in remote.rs
 #. remote control page (on a phone): button: add the download
 #, machine
@@ -550,6 +567,10 @@
 #. RSS feeds window, Download rules: add the torrents to the list without starting them
 #, machine
 	Add them without starting them	เพิ่มโดยไม่เริ่ม
+#. text in phonebrowser.rs
+#. the phone's browser's menu: hand the page's address to MDM's Add link
+#, machine
+	Add to MDM	เพิ่มไปยัง MDM
 #. message or event log entry in the main window; text in the Link grabber window
 #. Link grabber button: add the ticked links to the download queue without starting them (IDM's OK)
 #, machine
@@ -625,6 +646,10 @@
 #. window title: the addresses whose downloads stay with the browser
 #, machine
 	Addresses left to the browser	ที่อยู่ที่จะให้เบราว์เซอร์ดาวน์โหลด
+#. text in phonebrowser.rs
+#. the phone's browser: the shield's sheet: the counts; {ads} = ads and trackers blocked on this page
+#, machine
+	Ads and trackers blocked: {ads}	บล็อกโฆษณาและตัวติดตาม: {ads}
 #. text in extension.rs
 #. a check of Test browser integration (Options → General)
 #, machine
@@ -659,10 +684,6 @@
 #. message or event log entry in the main window; text in standard windows
 #, machine
 	All files	ไฟล์ทั้งหมด
-#. text in phone.rs
-#. the phone's Settings page: opens the whole Options window
-#, machine
-	All options	ตัวเลือกทั้งหมด
 #. text in helpers.rs
 #, machine
 	All set: on a page with a video, use Tasks → Download video from a page.	พร้อมแล้ว: ในหน้าที่มีวิดีโอ ให้ใช้ งาน → ดาวน์โหลดวิดีโอจากหน้า
@@ -745,6 +766,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	American Samoa	อเมริกันซามัว
+#. text in phonebrowser.rs
+#. the phone's browser's settings: home page: an address the person types
+#, machine
+	An address	ที่อยู่
 #. text in extension.rs
 #. a check of Test browser integration (Windows), one short line: an older registry entry for MDM's helper is in the way of the right one; the entry and where it leads show on the line under it
 #, machine
@@ -840,7 +865,7 @@
 #. Options page title: extracting downloaded archives, and Link grabber
 #, machine
 	Archives and Link grabber	ไฟล์เก็บถาวรและตัวคว้าลิงก์
-#. text in a dialog box
+#. text in a dialog box; text in phonekit.rs
 #. {name} = a file name (keep the braces as they are)
 #, machine
 	Are you sure you want to delete "{name}" from Mister Download Manager list of downloads?	คุณแน่ใจหรือไม่ว่าต้องการลบ "{name}" ออกจากรายการดาวน์โหลดของ Mister Download Manager
@@ -935,7 +960,8 @@
 #. a country's name (where a download's server is)
 #, machine
 	Azerbaijan	อาเซอร์ไบจาน
-#. text in phone.rs; button in setup.rs
+#. text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; button in setup.rs
+#. the phone's browser: a button, back to the page before
 #. button of the first start's setup window: the step before
 #, machine
 	Back	ย้อนกลับ
@@ -990,6 +1016,18 @@
 #. button in the Click'n'Load window: refuse this site's links (remembered)
 #, machine
 	Block	บล็อก
+#. text in phone.rs
+#. the phone's Settings → Browser: the browser's ad blocker, on or off
+#, machine
+	Block ads	บล็อกโฆษณา
+#. text in phonebrowser.rs
+#. the phone's browser's settings: a switch, block ads and trackers (all sites)
+#, machine
+	Block ads and trackers	บล็อกโฆษณาและตัวติดตาม
+#. text in phonebrowser.rs
+#. the phone's browser: the shield's sheet: a switch, block ads and trackers on this site
+#, machine
+	Block ads and trackers on this site	บล็อกโฆษณาและตัวติดตามบนไซต์นี้
 #. text in the Add torrent window
 #. Torrent settings: the address of an IP blocklist (empty: none)
 #, machine
@@ -1036,7 +1074,7 @@
 #. the trailing ... means it opens a window: keep it
 #, machine
 	Browse...	เรียกดู...
-#. text in the Options window; text in phone.rs
+#. text in the Options window; text in phone.rs; text in phonesettings.rs
 #. Site rules: column title: "Yes" when the rule asks the way a browser connects from the first request
 #. the phone's bottom bar: the page of the app's own web browser
 #, machine
@@ -1048,6 +1086,10 @@
 #. text in extension.rs
 #, machine
 	Browser integration isn't set up on this computer, so no browser can reach Mister Download Manager yet.	การรวมเบราว์เซอร์ไม่ได้ตั้งค่าบนคอมพิวเตอร์เครื่องนี้ ดังนั้นเบราว์เซอร์จึงยังไม่สามารถเข้าถึง Mister Download Manager ได้
+#. text in phonebrowser.rs
+#. the phone's browser's settings page's title
+#, machine
+	Browser settings	การตั้งค่าเบราว์เซอร์
 #. page title in the Options window
 #, machine
 	Browser/System Integration	การรวมเบราว์เซอร์/ระบบ
@@ -1101,8 +1143,9 @@
 #. a country's name (where a download's server is)
 #, machine
 	Canada	แคนาดา
-#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's progress window; text in a download's progress window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zippreview.rs
+#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; text in phonebrowser.rs; text in phonekit.rs; button in a download's progress window; text in a download's progress window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zippreview.rs
 #. button: stop downloading the update
+#. the phone's browser: a button, cancel
 #, machine
 	Cancel	ยกเลิก
 #. text in errors.rs
@@ -1318,10 +1361,26 @@
 #. a country's name (where a download's server is)
 #, machine
 	Christmas Island	เกาะคริสต์มาส
-#. button in the download list; button in the Options window
+#. button in the download list; button in the Options window; text in phonekit.rs
 #. verb: clears this filter
 #, machine
 	Clear	ล้าง
+#. text in phone.rs
+#. the phone's Settings → Browser: delete the browser's cookies, history and cache
+#, machine
+	Clear browsing data	ล้างข้อมูลการท่องเว็บ
+#. text in phonebrowser.rs
+#. the phone's browser's settings: a button, forget cookies, site data and the history
+#, machine
+	Clear cookies and site data	ล้างคุกกี้และข้อมูลไซต์
+#. text in phonebrowser.rs
+#. the phone's browser's settings: a button, forget the history only
+#, machine
+	Clear history	ล้างประวัติ
+#. text in phonebrowser.rs
+#. the phone's browser's settings: a snackbar once cleared
+#, machine
+	Cleared	ล้างแล้ว
 #. text in cnl.rs
 #. notice: Click'n'Load couldn't start; {port} is 9666; JDownloader is another download manager that uses the same port
 #, machine
@@ -1342,11 +1401,12 @@
 #. text in the Options window
 #, machine
 	Clock:	นาฬิกา:
-#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); button in crashui.rs; button in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; button in the Options window; text in phone.rs; button in rssdlg.rs; button in setup.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
+#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); button in crashui.rs; button in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; button in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; button in rssdlg.rs; button in setup.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
 #. both verbs: Verify = check the file now; Close = close the window
 #. tooltip of the × that closes the Categories pane
 #. verb: closes this window
 #. verb: closes the filter box
+#. the phone's browser: a button, close the find bar or a sheet
 #. button that closes the torrent file list window
 #. a window's title-bar button: closes the window
 #, machine
@@ -1354,6 +1414,14 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Close a menu or dialog	ปิดเมนูหรือกล่องโต้ตอบ
+#. text in phonebrowser.rs
+#. the phone's browser: a button in the tab switcher, close every tab shown
+#, machine
+	Close all	ปิดทั้งหมด
+#. text in phonebrowser.rs
+#. the phone's browser: a button, close a tab
+#, machine
+	Close tab	ปิดแท็บ
 #. text in a dialog box
 #. Certificate warning: the certificate's subject Common Name (CN)
 #, machine
@@ -1424,14 +1492,22 @@
 #. text in extension.rs
 #, machine
 	Connected: downloads from your browser now come here.	เชื่อมต่อแล้ว: การดาวน์โหลดจากเบราว์เซอร์ของคุณจะมาที่นี่
-#. text in a download's progress window
+#. text in phonekit.rs; text in a download's progress window
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Connecting...	กำลังเชื่อมต่อ...
-#. text in the Options window
+#. text in the Options window; text in phonesettings.rs
 #. tab title: connection settings
 #, machine
 	Connection	การเชื่อมต่อ
+#. text in phonebrowser.rs
+#. the phone's browser: the security indicator: the page came over plain HTTP
+#, machine
+	Connection is not secure	การเชื่อมต่อไม่ปลอดภัย
+#. text in phonebrowser.rs
+#. the phone's browser: the security indicator: the page came over HTTPS
+#, machine
+	Connection is secure	การเชื่อมต่อปลอดภัย
 #. text in a download's Properties window
 #. window title: a download's own request settings (User-Agent, headers, connections, proxy), from File Properties → Connection...
 #, machine
@@ -1456,8 +1532,7 @@
 #. page title in the Options window
 #, machine
 	Connections and Limits	การเชื่อมต่อและขีดจำกัด
-#. text in phone.rs
-#. the phone's Settings page: how many connections a download opens
+#. text in phonekit.rs
 #, machine
 	Connections per download	การเชื่อมต่อต่อการดาวน์โหลด
 #. text in the Options window
@@ -1481,16 +1556,28 @@
 #. Options → Sites Logins: group box title: yt-dlp signs in to video sites with a browser's cookies
 #, machine
 	Cookies for video sites	คุกกี้สำหรับเว็บไซต์วิดีโอ
+#. text in phonebrowser.rs
+#. the phone's browser: a snackbar: an address copied
+#, machine
+	Copied	คัดลอกแล้ว
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Copied to the clipboard.	คัดลอกไปยังคลิปบอร์ดแล้ว
 #. button in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Copy	คัดลอก
+#. text in phonebrowser.rs
+#. the phone's browser's menu: copy the page's address
+#, machine
+	Copy address	คัดลอกที่อยู่
 #. button in the Options window
 #. button: copy the sign-in code
 #, machine
 	Copy code	คัดลอกรหัส
+#. text in phonebrowser.rs
+#. the phone's browser: a link's long-press sheet: copy its address
+#, machine
+	Copy link	คัดลอกลิงก์
 #. button in crashui.rs
 #. crash report window button: copy the report's text
 #, machine
@@ -1603,6 +1690,10 @@
 #. a download's status, whole (the Status cell's tip): its archive's test found it damaged; "Redownload" is the right-click command
 #, machine
 	Damaged: its archive test found errors. Right-click → Redownload downloads it again	เสียหาย: การทดสอบไฟล์เก็บถาวรพบข้อผิดพลาด คลิกขวา → ดาวน์โหลดใหม่ เพื่อดาวน์โหลดอีกครั้ง
+#. text in phonesettings.rs
+#. the phone's Settings → Look: the dark theme
+#, machine
+	Dark	มืด
 #. text in the Options window
 #, machine
 	Date order:	ลำดับวันที่:
@@ -1637,7 +1728,7 @@
 #. text in the Options window
 #, machine
 	Default max. conn. number	จำนวนการเชื่อมต่อสูงสุดเริ่มต้น
-#. text in the main window's messages (deleting downloads' files); button in a dialog box; button in the Options window; button in rssdlg.rs; text in torrent downloads
+#. text in the main window's messages (deleting downloads' files); button in a dialog box; button in the Options window; text in phonekit.rs; button in rssdlg.rs; text in torrent downloads
 #. button: deletes the category
 #. verb: delete the item
 #, machine
@@ -1684,6 +1775,10 @@
 #. text in a download's Properties window
 #, machine
 	Description:	คำอธิบาย:
+#. text in phonebrowser.rs
+#. the phone's browser's menu: a switch, ask sites for their computer version
+#, machine
+	Desktop site	ไซต์เดสก์ท็อป
 #. text in the Options window
 #. column title: a paired phone's or computer's name
 #, machine
@@ -1767,11 +1862,18 @@
 #. button: close the window (the device is paired)
 #, machine
 	Done	เสร็จสิ้น
+#. item in the Categories tree in phonetorrent.rs
+#, machine
+	done	เสร็จแล้ว
 #. button in the Options window
 #. button (short): move the account down the list
 #, machine
 	Down	ลง
-#. button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in softgl.rs
+#. item in the Categories tree in phonetorrent.rs
+#, machine
+	down	ดาวน์โหลด
+#. button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phonebrowser.rs; button in softgl.rs
+#. the phone's browser: the download sheet: a button, download with MDM
 #, machine
 	Download	ดาวน์โหลด
 #. message or event log entry in the main window
@@ -1797,9 +1899,17 @@
 #. text in the Options window
 #, machine
 	Download failed	ดาวน์โหลดล้มเหลว
+#. text in phonebrowser.rs
+#. the phone's browser: the download sheet's title
+#, machine
+	Download file	ดาวน์โหลดไฟล์
 #. window title in a dialog box
 #, machine
 	Download File Info	ข้อมูลไฟล์ดาวน์โหลด
+#. text in phonebrowser.rs
+#. the phone's browser: an image's long-press sheet: download it with MDM
+#, machine
+	Download image	ดาวน์โหลดรูปภาพ
 #. text in the Add torrent window
 #. Add torrent, a checkbox: download the files from their start, to watch a video while it downloads
 #, machine
@@ -1819,6 +1929,10 @@
 #. the Scheduler's page (and checkbox) that caps how much is downloaded in a time
 #, machine
 	Download limits	ขีดจำกัดการดาวน์โหลด
+#. text in phonebrowser.rs
+#. the phone's browser: a link's long-press sheet: download it with MDM
+#, machine
+	Download link	ดาวน์โหลดลิงก์
 #. text in the Scheduler's download limits
 #. {mb} and {hours} are input boxes, drawn where they stand in the translation; keep the one line break: the second line sits under the first box
 #. {mb} = a number of megabytes; {hours} = a number of hours (keep the braces as they are)
@@ -1942,8 +2056,14 @@
 #. Helpers: a newer version of a helper is being downloaded; {percent} = how far, a number
 #, machine
 	Downloading the update... {percent}%	กำลังดาวน์โหลดการอัปเดต... {percent}%
-#. text in the download list; text in the Options window; text in phone.rs
+#. text in phonebrowser.rs
+#. the phone's browser: a snackbar once a download was handed to MDM; {name} = the file name
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	Downloading {name}	กำลังดาวน์โหลด {name}
+#. text in the download list; text in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonesettings.rs
 #. tab title: download settings
+#. the phone's browser's menu: back to MDM's downloads
 #, machine
 	Downloads	การดาวน์โหลด
 #. text in the Scheduler window
@@ -2348,7 +2468,7 @@
 #. the trailing ... means it opens a window: keep it
 #, machine
 	Files...	ไฟล์...
-#. button in the Find window; text in phone.rs
+#. button in the Find window; text in phone.rs; text in phonesettings.rs
 #. verb: button that starts the search
 #, machine
 	Find	ค้นหา
@@ -2362,6 +2482,11 @@
 #. message or event log entry in the main window; window title in the Find window
 #, machine
 	Find file	ค้นหาไฟล์
+#. text in phonebrowser.rs
+#. the phone's browser's menu: find words in the page
+#. the phone's browser: find in page's hint
+#, machine
+	Find in page	ค้นหาในหน้า
 #. button in the Options window
 #. button: open the service's page that shows the user's API token
 #, machine
@@ -2393,7 +2518,8 @@
 #. label in the preview pane: when the download finished
 #, machine
 	Finished:	เสร็จเมื่อ:
-#. text in a download's progress window
+#. text in phonekit.rs; text in a download's progress window
+#. a download's stage on the phone after its last byte (checks, moving the file)
 #. a download's status: every byte is in, the file is being written out and given its name
 #. the trailing ... means it is still going on: keep it
 #, machine
@@ -2419,6 +2545,10 @@
 #. Options → Archives → Link grabber, one line with two boxes: an FTP folder or a web server's folder listing ("Index of") given to Link grabber is read with its subfolders: {depth} is a number box (how many levels of subfolders, 3 at first; 0 is the folder's own files only), {types} a text box (file types such as ISO ZIP; empty for every type)
 #, machine
 	Folders: {depth} levels deep, types: {types}	โฟลเดอร์: ลึก {depth} ระดับ, ชนิดไฟล์: {types}
+#. text in phonesettings.rs
+#. the phone's Settings → Look: the theme that is light or dark as the phone is
+#, machine
+	Follow the phone	ทำตามโทรศัพท์
 #. message or event log entry in the main window
 #. the kind of file View → Font → Choose a font file lists: TrueType and OpenType font files
 #, machine
@@ -2461,6 +2591,10 @@
 #. remote control page (on a phone): question before unpairing this phone
 #, machine
 	Forget this device? It needs a new code to connect again.	ลืมอุปกรณ์นี้ใช่หรือไม่ ต้องใช้รหัสใหม่เพื่อเชื่อมต่ออีกครั้ง
+#. text in phonebrowser.rs
+#. the phone's browser: a button, forward to the next page
+#, machine
+	Forward	ไปข้างหน้า
 #. text in the Options window
 #. Options → Remote → Send to devices: label above the list of MDMs found on the local network (not paired yet)
 #, machine
@@ -2548,6 +2682,10 @@
 #. in Download video after "Only a part": {from} and {to} are boxes where times are typed (1:30, 1:02:03), drawn where they stand in the translation
 #, machine
 	from {from} to {to}	จาก {from} ถึง {to}
+#. text in phonesettings.rs
+#. the phone's number dialogs: the numbers it takes, "1 to 32"
+#, machine
+	From {low} to {high}	จาก {low} ถึง {high}
 #. text in the Batch download window
 #, machine
 	From:	จาก:
@@ -2588,7 +2726,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Gambia	แกมเบีย
-#. message or event log entry in the main window; text in the download list (sizes, speeds, status); text in the Options window; text in a download's progress window
+#. message or event log entry in the main window; text in the download list (sizes, speeds, status); text in the Options window; text in phonesettings.rs; text in a download's progress window
 #. category name: files of no particular kind
 #. tab title: general settings
 #. tab title: general information
@@ -2614,6 +2752,16 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	Getting the file list from peers...  {n} s	กำลังรับรายการไฟล์จากเพียร์... {n} วินาที
+#. text in phonekit.rs
+#. a download's stage on the phone while a video page is read
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Getting the video...	กำลังรับวิดีโอ...
+#. text in phonekit.rs
+#. a download's stage on the phone while a magnet link's torrent is asked of its peers
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Getting torrent info...	กำลังรับข้อมูลทอร์เรนต์...
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -2652,6 +2800,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Grenada	เกรนาดา
+#. text in phonebrowser.rs
+#. the phone's browser: a button in the tab switcher, show the tabs as a grid
+#, machine
+	Grid	ตาราง
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -2687,6 +2839,9 @@
 #. checkbox in a download's progress window; checkbox in the Scheduler window
 #, machine
 	Hang up modem when done	วางสายโมเด็มเมื่อเสร็จสิ้น
+#. item in the Categories tree in phonetorrent.rs
+#, machine
+	hash	แฮช
 #. text in extracting archives (a download's log, the Archive password window)
 #. in a download's log: HatchZip (a program's name) extracted the archive in place, removing it as it went
 #, machine
@@ -2703,7 +2858,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Heard Island and McDonald Islands	เกาะเฮิร์ดและหมู่เกาะแมกดอนัลด์
-#. button in the Options window; text in phone.rs
+#. button in the Options window
 #. noun: button that opens the help
 #, machine
 	Help	วิธีใช้
@@ -2744,10 +2899,20 @@
 #. Link grabber check box (IDM's "Hide HTML files"): links to web pages are not shown
 #, machine
 	Hide web pages	ซ่อนหน้าเว็บ
+#. text in phonebrowser.rs
+#. the phone's browser's menu: the pages seen
+#, machine
+	History	ประวัติ
 #. text in the Options window
 #, machine
 	Hold Alt while clicking a link to let the browser download it instead of Mister Download Manager.	กด Alt ค้างไว้ขณะคลิกลิงก์เพื่อให้เบราว์เซอร์ดาวน์โหลดแทน Mister Download Manager
-#. link (opens a web page) in the Help menu's windows (About, updates, shortcuts, Tell a friend)
+#. text in phonebrowser.rs
+#. the phone's browser: a button, the home page
+#, machine
+	Home	หน้าแรก
+#. link (opens a web page) in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phone.rs; text in phonebrowser.rs
+#. the phone's Settings → Browser: the page a new tab opens
+#. the phone's browser's settings: the page new tabs open
 #, machine
 	Home page	หน้าแรก
 #. text in countries.rs
@@ -2906,6 +3071,11 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Installing the update...	กำลังติดตั้งการอัปเดต...
+#. text in phonekit.rs
+#. a download's stage on the phone while the video tools are installed for its first video
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Installing the video tools...	กำลังติดตั้งเครื่องมือวิดีโอ...
 #. text in the Options window
 #. Options → Archives: where extracted files go
 #, machine
@@ -3142,7 +3312,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Kyrgyzstan	คีร์กีซสถาน
-#. text in langpick.rs; text in phone.rs; text in setup.rs
+#. text in langpick.rs; text in phonekit.rs; text in phonesettings.rs; text in setup.rs
 #. window title (the interface language)
 #, machine
 	Language	ภาษา
@@ -3216,6 +3386,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Liechtenstein	ลิกเตนสไตน์
+#. text in phonesettings.rs
+#. the phone's Settings → Look: the light theme
+#, machine
+	Light	สว่าง
 #. checkbox in a dialog box
 #, machine
 	Limit all downloads together to	จำกัดการดาวน์โหลดทั้งหมดรวมกันที่
@@ -3257,6 +3431,10 @@
 #. in Link grabber, where the addresses came from: a page in the browser
 #, machine
 	Links from the browser	ลิงก์จากเบราว์เซอร์
+#. text in phonebrowser.rs
+#. the phone's browser: a button in the tab switcher, show the tabs as a list
+#, machine
+	List	รายการ
 #. text in a dialog box
 #. tooltip of Download File Info's Preview button for a ZIP (#1775): it lists the files inside, to download only some of them
 #, machine
@@ -3305,8 +3483,7 @@
 #. noun: the user name and password section
 #, machine
 	Login	เข้าสู่ระบบ
-#. text in phone.rs
-#. the phone's Settings page: the theme
+#. text in phonesettings.rs
 #, machine
 	Look	ลักษณะที่ปรากฏ
 #. checkbox in the Options window
@@ -3577,12 +3754,17 @@
 #. how far a download's server is, by its round trip (60 to 150 ms)
 #, machine
 	medium	ปานกลาง
+#. text in phonebrowser.rs
+#. the phone's browser: a button, its menu
+#, machine
+	Menu	เมนู
 #. text in the download list (sizes, speeds, status)
 #. the list's Status column while a video's picture and sound are joined into one file (ffmpeg); {percent} how far, e.g. "45%". One short word: the column is narrow
 #, machine
 	Merging {percent}	กำลังรวม {percent}
-#. text in the download list (sizes, speeds, status)
+#. text in the download list (sizes, speeds, status); text in phonekit.rs
 #. a video's status while its picture and sound are joined into one file (ffmpeg)
+#. a download's stage on the phone while a video's sound and picture are joined
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Merging...	กำลังรวม...
@@ -3913,6 +4095,10 @@
 #. text in the Options window
 #, machine
 	New login	การเข้าสู่ระบบใหม่
+#. text in phonebrowser.rs
+#. the phone's browser: a command, a new private tab (no history, its own cookies)
+#, machine
+	New private tab	แท็บส่วนตัวใหม่
 #. text in rssdlg.rs
 #. RSS feeds window: the name a new download rule starts with
 #. RSS feeds window, Download rules: make a new rule
@@ -3926,11 +4112,17 @@
 #. window title: adding a site rule
 #, machine
 	New site rule	กฎไซต์ใหม่
+#. text in phonebrowser.rs
+#. the phone's browser: a command, a new tab
+#. the phone's browser: a tab with no title yet
+#, machine
+	New tab	แท็บใหม่
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
 	New Zealand	นิวซีแลนด์
-#. text in setup.rs
+#. text in phonebrowser.rs; text in setup.rs
+#. the phone's browser: a button, the next match
 #. button of the first start's setup window: the next step
 #, machine
 	Next	ถัดไป
@@ -4011,7 +4203,7 @@
 #. title in the empty download list, when the column filters hide every download
 #, machine
 	No downloads match the filters	ไม่มีรายการดาวน์โหลดที่ตรงกับตัวกรอง
-#. message or event log entry in the main window
+#. message or event log entry in the main window; text in phone.rs
 #. title in the empty download list when there are no downloads at all
 #, machine
 	No downloads yet	ยังไม่มีรายการดาวน์โหลด
@@ -4060,11 +4252,19 @@
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	No mail app: the message is copied, paste it in your mail.	ไม่มีแอปอีเมล: ข้อความถูกคัดลอกแล้ว วางลงในอีเมลของคุณ
+#. text in phonebrowser.rs
+#. the phone's browser: find in page: no match; {n} is not used
+#, machine
+	No matches	ไม่พบรายการที่ตรงกัน
 #. message or event log entry in the main window
 #. a video's or gallery's log: MDM looked for a newer yt-dlp (or gallery-dl) and the one it has is the newest; {name} = its name
 #. {name} = a file name (keep the braces as they are)
 #, machine
 	No newer {name} than this one	ไม่มี {name} เวอร์ชันใหม่กว่านี้
+#. text in phonebrowser.rs
+#. the phone's browser: the history page when empty
+#, machine
+	No pages yet	ยังไม่มีหน้า
 #. text in errors.rs
 #, machine
 	no peer sent the torrent's file list in time	ไม่มีเพียร์ส่งรายการไฟล์ของทอร์เรนต์มาทันเวลา
@@ -4087,6 +4287,10 @@
 #. Options → Accounts: no system keyring/keychain answered (none runs, e.g. a desktop without one), so the sign-ins stay in MDM's settings folder, which only the user's account may read
 #, machine
 	No system keyring answered, so sign-ins and passwords are kept in MDM's settings, which only you can read.	ไม่มีการตอบกลับจากพวงกุญแจระบบ จึงเก็บข้อมูลการลงชื่อเข้าใช้และรหัสผ่านไว้ในการตั้งค่าของ MDM ซึ่งอ่านได้เฉพาะบัญชีผู้ใช้เท่านั้น
+#. text in phonebrowser.rs
+#. the phone's browser: the tab switcher when there are no tabs
+#, machine
+	No tabs	ไม่มีแท็บ
 #. text in the Add torrent window
 #. Add torrent: the title in the empty list of files, before a torrent is read
 #, machine
@@ -4109,6 +4313,9 @@
 #. message or event log entry in the main window
 #, machine
 	No web addresses were found in {file}.	ไม่พบที่อยู่เว็บใน {file}.
+#. item in the Categories tree in phonetorrent.rs
+#, machine
+	no-trackers	ไม่มีตัวติดตาม
 #. text in helpers.rs
 #. helper name and what it does (Node.js and YouTube are names)
 #, machine
@@ -4160,6 +4367,10 @@
 #. Add trackers: a line that isn't a tracker's address (http, https or udp)
 #, machine
 	Not a tracker address: {line}	ไม่ใช่ที่อยู่ตัวติดตาม: {line}
+#. text in phonebrowser.rs
+#. the phone's browser's settings: the lists were never downloaded
+#, machine
+	Not downloaded yet	ยังไม่ได้ดาวน์โหลด
 #. text in errors.rs
 #, machine
 	not enough disk space: {needed} needed, {free} free	พื้นที่ดิสก์ไม่เพียงพอ: ต้องการ {needed}, ว่าง {free}
@@ -4233,6 +4444,10 @@
 #. message or event log entry in the main window
 #, machine
 	Nothing to download in {item}: drop links, a .torrent file, or a list of addresses (.txt, .ef2).	ไม่มีอะไรให้ดาวน์โหลดใน {item}: วางลิงก์, ไฟล์ .torrent หรือรายการที่อยู่ (.txt, .ef2)
+#. text in phonesettings.rs
+#. the phone's Settings: the page of the notifications' settings
+#, machine
+	Notifications	การแจ้งเตือน
 #. text in the Scheduler window
 #, machine
 	November	พฤศจิกายน
@@ -4282,7 +4497,8 @@
 #. Link grabber, a link's status: the server hasn't the file; {status} is the HTTP code (404)
 #, machine
 	Offline ({status})	ออฟไลน์ ({status})
-#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's Properties window; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; text in zippreview.rs
+#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; text in phonebrowser.rs; text in phonekit.rs; button in a download's Properties window; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; text in zippreview.rs
+#. the phone's browser: OK
 #, machine
 	OK	ตกลง
 #. text in countries.rs
@@ -4393,12 +4609,24 @@
 #. button that opens the torrent's containing folder in the file manager
 #, machine
 	Open folder	เปิดโฟลเดอร์
+#. text in phonebrowser.rs
+#. the phone's browser's menu: open the page in another app (another browser)
+#, machine
+	Open in another app	เปิดในแอปอื่น
 #. text in the Link grabber window; text in a download's progress window
 #. Link grabber, a link's status: the remedy from the failure's sentence, for a site link that is a web page, not the file (and a server that sent a web page instead of it). The sentence is the cell's hover tip
 #. Link grabber, a link's status: the remedy from the failure's sentence, for a server that sent a web page instead of the file. The sentence is the cell's hover tip
 #. button in a download's progress window when the site sent a web page (a waiting page, a captcha) instead of the file: opens the download's link in the web browser
 #, machine
 	Open in browser	เปิดในเบราว์เซอร์
+#. text in phonebrowser.rs
+#. the phone's browser: a link's long-press sheet: open it in a new tab
+#, machine
+	Open in new tab	เปิดในแท็บใหม่
+#. text in phonebrowser.rs
+#. the phone's browser: a link's long-press sheet: open it in a new private tab
+#, machine
+	Open in private tab	เปิดในแท็บส่วนตัว
 #. checkbox in the Add torrent window
 #, machine
 	Open magnet links and .torrent files with Mister Download Manager	เปิดลิงก์แม่เหล็กและไฟล์ .torrent ด้วย Mister Download Manager
@@ -4446,7 +4674,7 @@
 #. the trailing ... means it opens a window: keep it
 #, machine
 	Open with...	เปิดด้วย...
-#. message or event log entry in the main window; text in phone.rs; text in the tray icon's menu
+#. message or event log entry in the main window; text in the tray icon's menu
 #. plural noun: opens the Options window (settings)
 #, machine
 	Options	ตัวเลือก
@@ -4607,6 +4835,9 @@
 #. tab title: the other computers sharing the torrent
 #, machine
 	Peers	เพียร์
+#. item in the Categories tree in phonetorrent.rs
+#, machine
+	peers	เพียร์
 #. text in the Add torrent window
 #. a magnet link's lookup, after 30 seconds: peers are known but none answered
 #, machine
@@ -4676,17 +4907,27 @@
 #, machine
 	Press keys...	กดปุ่ม...
 #. button in a dialog box; text in a dialog box
-#. verb: Download File Info's button; for a ZIP, it lists the files inside it to pick those to download (#1775)
 #, machine
 	Preview	แสดงตัวอย่าง
 #. text in a dialog box
 #. tooltip of the greyed Preview button in Download File Info
 #, machine
 	Preview isn't available yet	ยังไม่สามารถดูตัวอย่างได้
-#. link (opens a web page) in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phone.rs
-#. About's link: the website's privacy policy (what MDM sends and keeps)
+#. text in phonebrowser.rs
+#. the phone's browser: a button, the match before
+#, machine
+	Previous	ก่อนหน้า
+#. link (opens a web page) in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Privacy policy	นโยบายความเป็นส่วนตัว
+#. text in phonebrowser.rs
+#. the phone's browser: the tab switcher's heading for the private tabs
+#, machine
+	Private	ส่วนตัว
+#. text in phonebrowser.rs
+#. the phone's browser: a private tab's empty page
+#, machine
+	Private tab: what you see here isn't kept in the history, and its cookies are forgotten when the last private tab closes.	แท็บส่วนตัว: สิ่งที่เห็นที่นี่จะไม่ถูกเก็บในประวัติ และคุกกี้จะถูกลืมเมื่อปิดแท็บส่วนตัวสุดท้าย
 #. message or event log entry in the main window
 #. title of the notice shown once, the first time a download comes from a browser's private (incognito) window
 #, machine
@@ -4878,6 +5119,10 @@
 #. RSS feeds window, Download rules: the two boxes above hold regular expressions
 #, machine
 	Regular expressions	การแสดงออกทั่วไป
+#. text in phonebrowser.rs
+#. the phone's browser: a button, load the page again
+#, machine
+	Reload	โหลดซ้ำ
 #. text in extracting archives (a download's log, the Archive password window)
 #. in Archive password: check box: keep the password typed in Options → Archives → Archive passwords, to try it on the next encrypted archives
 #, machine
@@ -4921,6 +5166,7 @@
 #, machine
 	Rename	เปลี่ยนชื่อ
 #. text in a dialog box
+#. a button on the phone's Add a link sheet: renames the file to download
 #, machine
 	Rename the file	เปลี่ยนชื่อไฟล์
 #. text in the Batch download window
@@ -4931,6 +5177,11 @@
 #. Site rule / a download's Connection settings: label above the box of request headers, one a line ("X-Token: abc")
 #, machine
 	Request headers, one a line (Name: value):	ส่วนหัวคำขอ หนึ่งบรรทัด (ชื่อ: ค่า):
+#. text in phonebrowser.rs
+#. the phone's browser: the shield's sheet: requests the page made; {n} = how many
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Requests on this page: {n}	คำขอในหน้านี้: {n}
 #. text in a dialog box
 #. button in the Columns dialog: put the columns back as they first were (order, widths, all shown)
 #, machine
@@ -4971,6 +5222,11 @@
 #. button: check for updates again
 #, machine
 	Retry	ลองใหม่
+#. text in phone.rs
+#. a failed download's own button in the phone's list; {name} its file's name
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	Retry {name}	ลอง {name} อีกครั้ง
 #. text in a download's progress window
 #. a connection's state: it failed and tries again, with the reason
 #. {error} = an error message (keep the braces as they are)
@@ -5066,10 +5322,9 @@
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
 	Save every download in "{category}" category's folder	บันทึกการดาวน์โหลดทุกรายการในโฟลเดอร์ของหมวดหมู่ “{category}”
-#. text in a dialog box; text in gallerydlg.rs; text in the Options window; text in phone.rs; text in the Add torrent window; text in the Download video window
+#. text in a dialog box; text in gallerydlg.rs; text in the Options window; text in the Add torrent window; text in the Download video window
 #. the phone's Add a link sheet: where the file is saved
 #. tab title: where downloads are saved
-#. the phone's Settings page: the folder downloads are saved to
 #, machine
 	Save to	บันทึกไปที่
 #. group box title in the Options window
@@ -5111,6 +5366,15 @@
 #. text in phone.rs
 #, machine
 	Search downloads	ค้นหาการดาวน์โหลด
+#. text in phone.rs; text in phonebrowser.rs
+#. the phone's Settings → Browser: the site that searches what is typed in the address bar
+#. the phone's browser's settings: the search engine
+#, machine
+	Search engine	เครื่องมือค้นหา
+#. text in phonebrowser.rs
+#. the phone's browser: the address bar's hint
+#, machine
+	Search or type an address	ค้นหาหรือพิมพ์ที่อยู่
 #. text in langpick.rs
 #, machine
 	Search:	ค้นหา:
@@ -5208,6 +5472,9 @@
 #. how much was sent to other peers
 #, machine
 	Sent	ส่งแล้ว
+#. item in the Categories tree in phonetorrent.rs
+#, machine
+	sent	ส่งแล้ว
 #. text in the Scheduler window
 #, machine
 	September	กันยายน
@@ -5258,8 +5525,9 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	Setting it up failed: {error}	การตั้งค่าล้มเหลว: {error}
-#. text in phone.rs
+#. text in phone.rs; text in phonebrowser.rs
 #. the phone's bottom bar: the page of the app's settings
+#. the phone's browser's menu: the browser's settings
 #, machine
 	Settings	การตั้งค่า
 #. button in the Options window
@@ -5271,6 +5539,18 @@
 #. a country's name (where a download's server is)
 #, machine
 	Seychelles	เซเชลส์
+#. text in phonebrowser.rs
+#. the phone's browser's menu: share the page's address
+#, machine
+	Share	แชร์
+#. text in phone.rs
+#. the phone's empty list, under "No downloads yet"
+#, machine
+	Share a link to Mister Download Manager from any app, or copy it and tap Add link.	แชร์ลิงก์ไปยัง Mister Download Manager จากแอปใดก็ได้ หรือคัดลอกแล้วแตะ เพิ่มลิงก์
+#. text in phonebrowser.rs
+#. the phone's browser: a link's long-press sheet: share its address
+#, machine
+	Share link	แชร์ลิงก์
 #. text in a download's progress window
 #. sent divided by received
 #, machine
@@ -5297,11 +5577,21 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	Sharing stopped: {error}	หยุดการแชร์: {error}
+#. text in phonebrowser.rs
+#. the phone's browser: the shield for this site, off
+#, machine
+	Shield down for this site	ปิด Shield สำหรับไซต์นี้
+#. text in phonebrowser.rs
+#. the phone's browser: the shield (ad blocking) for this site, on; {n} = ads and trackers blocked on this page
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Shield up: {n} blocked on this page	เปิด Shield: บล็อก {n} รายการในหน้านี้
 #. text in the Options window
 #. Options → General: label for the global keyboard shortcut that shows or hides MDM's main window (#558)
 #, machine
 	Shortcut to show or hide window:	ทางลัดเพื่อแสดงหรือซ่อนหน้าต่าง:
-#. text in the download list
+#. text in the download list; text in phonebrowser.rs
+#. the phone's browser: a snackbar's button, show MDM's downloads
 #, machine
 	Show	แสดง
 #. message or event log entry in the main window
@@ -5420,6 +5710,10 @@
 #. Options → Accounts: the account's sign-in can't be read (signed out, or the settings came from another computer)
 #, machine
 	signed out: sign in again	ลงชื่อออก: ลงชื่อเข้าใช้อีกครั้ง
+#. text in phonebrowser.rs
+#. the phone's browser's settings: under "Clear cookies and site data"
+#, machine
+	Signs you out of sites, and forgets the history and the open tabs' pages.	ออกจากระบบจากไซต์ และลบประวัติและหน้าของแท็บที่เปิดอยู่
 #. message or event log entry in the main window
 #. View → Draw with: a greyed note under why a graphics system doesn't draw MDM; {date}: the day that was found
 #, machine
@@ -5505,6 +5799,10 @@
 #. column title: file size
 #, machine
 	Size	ขนาด
+#. text in phonebrowser.rs
+#. the phone's browser: the download sheet: the file's size is not known
+#, machine
+	Size unknown	ไม่ทราบขนาด
 #. text in the Download video window
 #. the video's file size is not known
 #, machine
@@ -5607,10 +5905,6 @@
 #. tab title: the tool that limits the download speed
 #, machine
 	Speed Limiter	ตัวจำกัดความเร็ว
-#. text in phone.rs
-#. the phone's Settings page: the speed limiter's settings
-#, machine
-	Speed limiter	จำกัดความเร็ว
 #. window title in a dialog box
 #, machine
 	Speed Limiter settings	การตั้งค่าตัวจำกัดความเร็ว
@@ -5741,7 +6035,8 @@
 #. the preview pane: a finished download's file is still where it was saved
 #, machine
 	Still there	ยังอยู่ที่เดิม
-#. text in remote.rs; text in the Add torrent window
+#. text in phonebrowser.rs; text in remote.rs; text in the Add torrent window
+#. the phone's browser: a button, stop loading the page
 #. remote control page (on a phone): button: stop a queue
 #, machine
 	Stop	หยุด
@@ -5869,6 +6164,19 @@
 #. a country's name (where a download's server is)
 #, machine
 	Syria	ซีเรีย
+#. text in langpick.rs; text in phonesettings.rs
+#. the language list's first row: follow the system's language, whichever system it is
+#, machine
+	System default	ค่าเริ่มต้นของระบบ
+#. text in langpick.rs
+#. the language list's first row: follow the system's language (Windows', macOS', Linux's or Android's), named after it
+#, machine
+	System default ({language})	ค่าเริ่มต้นของระบบ ({language})
+#. text in phonebrowser.rs
+#. the phone's browser: a button, the tabs (its count is drawn on it)
+#. the phone's browser: the tab switcher's heading for the usual tabs
+#, machine
+	Tabs	แท็บ
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -5984,6 +6292,14 @@
 #. in Download video, on macOS and Linux (no button: the system installs it)
 #, machine
 	The best qualities, MP3, Opus and FLAC need ffmpeg: install it with your system's package manager (or Homebrew).	คุณภาพที่ดีที่สุด, MP3, Opus และ FLAC ต้องใช้ ffmpeg: ติดตั้งผ่านตัวจัดการแพ็กเกจของระบบ (หรือ Homebrew)
+#. text in phonebrowser.rs
+#. the phone's browser's settings: a section, the block lists' licences
+#, machine
+	The block lists are EasyList and EasyPrivacy (easylist.to), downloaded by the app; the blocker is Brave's adblock-rust (MPL-2.0).	รายการบล็อกคือ EasyList และ EasyPrivacy (easylist.to) ดาวน์โหลดโดยแอป; ตัวบล็อกคือ Brave's adblock-rust (MPL-2.0)
+#. text in phonebrowser.rs
+#. the phone's browser's settings: the lists couldn't be downloaded
+#, machine
+	The block lists couldn't be downloaded. They are tried again later.	ไม่สามารถดาวน์โหลดรายการบล็อกได้ ระบบจะลองอีกครั้งในภายหลัง
 #. text in phone.rs
 #. the phone's Browser page, until the app's own browser comes
 #, machine
@@ -6278,6 +6594,10 @@
 #. starting an old torrent whose cached metadata was lost; re-adding can restore it without deleting data
 #, machine
 	The saved .torrent file is missing or unreadable. Add the torrent again to recover its metadata; keep its existing files.	ไฟล์ .torrent ที่บันทึกไว้หายไปหรือไม่สามารถอ่านได้ เพิ่มทอร์เรนต์อีกครั้งเพื่อกู้คืนข้อมูลเมตา เก็บไฟล์ที่มีอยู่
+#. text in phonebrowser.rs
+#. the phone's browser's settings: home page: the search engine's own page
+#, machine
+	The search engine's page	หน้าเว็บของเครื่องมือค้นหา
 #. text in errors.rs
 #. an FTPS (or other TLS) connection could not be secured
 #, machine
@@ -6330,6 +6650,10 @@
 #. why a download failed (#701): a file host answered with its own web page (a countdown before the link, a captcha, a sign-in) where the file was expected. The browser gets past it; MDM's browser extension then hands the real file back to MDM
 #, machine
 	the site sent a web page instead of the file (a waiting page, a captcha or a sign-in): open the link in your browser, finish there, and the download comes back to MDM	เว็บไซต์ส่งหน้าเว็บแทนไฟล์ (หน้าสำหรับรอ, แคปต์ชา หรือการลงชื่อเข้าใช้): เปิดลิงก์ในเบราว์เซอร์ของคุณ ดำเนินการให้เสร็จสิ้นที่นั่น แล้วการดาวน์โหลดจะกลับมาที่ MDM
+#. text in the Download video window
+#. the Download video window: the site's page came cut short or the connection dropped while yt-dlp read it (asked twice already)
+#, machine
+	The site stopped sending the page partway through. Check the connection and look the page up again in a moment.	ไซต์หยุดส่งหน้าเว็บกลางคัน ตรวจสอบการเชื่อมต่อและลองค้นหาหน้าเว็บอีกครั้งในอีกสักครู่
 #. text in the Download video window
 #. the Download video window: the site asked for a sign-in although the browser's extension passed the page's cookies
 #, machine
@@ -6542,6 +6866,10 @@
 #. remote control page (on a phone): label of the box naming this phone (shown in MDM's list of paired devices)
 #, machine
 	This device's name	ชื่ออุปกรณ์นี้
+#. text in phonebrowser.rs
+#. the phone's browser: a page's download MDM can't take (made by the page itself, a blob: or data: address)
+#, machine
+	This download is made by the page itself, and can't be handed to Mister Download Manager.	การดาวน์โหลดนี้สร้างโดยหน้าเว็บเอง และไม่สามารถส่งต่อไปยัง Mister Download Manager ได้
 #. text in rssdlg.rs
 #. RSS feeds window: in the empty list of articles of a feed that has none
 #, machine
@@ -6633,6 +6961,11 @@
 #. tooltip of the greyed "Create a folder for this torrent" checkbox: debrid downloads cannot use it
 #, machine
 	This option is available for direct BitTorrent downloads	ตัวเลือกนี้ใช้ได้สำหรับการดาวน์โหลด BitTorrent โดยตรง
+#. text in phonebrowser.rs
+#. the phone's browser: a page couldn't be loaded; {error} = why, as WebView says
+#. {error} = an error message (keep the braces as they are)
+#, machine
+	This page couldn't be loaded: {error}	ไม่สามารถโหลดหน้านี้ได้: {error}
 #. text in the Options window
 #. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
 #, machine
@@ -6658,6 +6991,14 @@
 #. why a download failed: the site's bot check (Cloudflare) lets browsers through, not programs. Alt+click: the link clicked with the Alt key held, which leaves the download to the browser
 #, machine
 	this site lets only browsers through; Alt+click the link	เว็บไซต์นี้อนุญาตเฉพาะเบราว์เซอร์เท่านั้น; กด Alt ค้างไว้แล้วคลิกลิงก์
+#. text in the Download video window
+#. the Download video window on a phone: the site lets only signed-in viewers have this video, and MDM for Android can't use a browser's sign-in yet
+#, machine
+	This site lets only signed-in viewers have this video, and MDM can't use your sign-in to it on a phone yet.	ไซต์นี้อนุญาตให้เฉพาะผู้ที่ลงชื่อเข้าใช้เท่านั้นที่สามารถดูวิดีโอนี้ได้ และ MDM ยังไม่สามารถใช้การลงชื่อเข้าใช้ของคุณบนโทรศัพท์ได้
+#. text in phonebrowser.rs
+#. the phone's browser: the security indicator: a certificate error
+#, machine
+	This site's certificate isn't valid. The page wasn't loaded.	ใบรับรองของไซต์นี้ไม่ถูกต้อง ระบบไม่ได้โหลดหน้าเว็บ
 #. text in a download's progress window
 #, machine
 	This system has no dial-up connections to hang up	ระบบนี้ไม่มีการเชื่อมต่อแบบหมุนโทรศัพท์ให้วางสาย
@@ -6801,17 +7142,15 @@
 #. title of the separate window listing a torrent's files
 #, machine
 	Torrent files	ไฟล์ทอร์เรนต์
-#. message or event log entry in the main window; text in phone.rs; window title in the Add torrent window
-#. the phone's Settings page: opens the torrents' settings
+#. message or event log entry in the main window; window title in the Add torrent window
 #, machine
 	Torrent settings	การตั้งค่าทอร์เรนต์
 #. text in torrent downloads
 #. an error: Torrent settings ask for the proxy, and Options → Proxy / Socks has no SOCKS5 one
 #, machine
 	Torrent settings say to use the proxy, but Proxy / Socks has no SOCKS5 proxy	การตั้งค่าทอร์เรนต์ระบุให้ใช้พร็อกซี แต่พร็อกซี / Socks ไม่มีพร็อกซี SOCKS5
-#. text in the download list (sizes, speeds, status); text in phone.rs
+#. text in the download list (sizes, speeds, status); text in phonesettings.rs
 #. category name: torrent downloads (BitTorrent)
-#. the phone's Settings page: the group of the torrents' settings
 #, machine
 	Torrents	ทอร์เรนต์
 #. text in torrent downloads
@@ -6844,6 +7183,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Trinidad and Tobago	ตรินิแดดและโตเบโก
+#. text in phonebrowser.rs
+#. the phone's browser: a button, try loading the page again
+#, machine
+	Try again	ลองอีกครั้ง
 #. text in errors.rs
 #. what to do when a helper couldn't be downloaded because its server limits requests; {name} = yt-dlp, ffmpeg or gallery-dl; {helpers} and {other} = the buttons Helpers and Use another program
 #. {name} = a file name (keep the braces as they are)
@@ -7012,6 +7355,10 @@
 #. Link grabber button (IDM's): untick every link
 #, machine
 	Uncheck all	ยกเลิกการเลือกทั้งหมด
+#. text in phone.rs; text in phonekit.rs
+#. the phone's message's button that undoes what was just done
+#, machine
+	Undo	เลิกทำ
 #. item in the Categories tree in the main window; text in remote.rs
 #. adjective: the downloads that are not complete yet
 #. remote control page (on a phone): tab: downloads not finished yet
@@ -7055,6 +7402,9 @@
 #. button (short): move the account up the list (accounts are asked in the list's order)
 #, machine
 	Up	ขึ้น
+#. item in the Categories tree in phonetorrent.rs
+#, machine
+	up	อัปโหลด
 #. text in helpers.rs
 #. Helpers: MDM's own copy of a helper is the newest version
 #, machine
@@ -7067,10 +7417,19 @@
 #. Helpers: button: check for a newer version of this helper now and install it
 #, machine
 	Update	อัปเดต
-#. button in the Help menu's windows (About, updates, shortcuts, Tell a friend)
+#. text in phonebrowser.rs
+#. the phone's browser's settings: a button, download the block lists again
+#, machine
+	Update block lists	อัปเดตรายการบล็อก
+#. button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phonebrowser.rs
 #. button: download and install the new version, then restart
+#. the phone's browser: a button, download the block lists now
 #, machine
 	Update now	อัปเดตเดี๋ยวนี้
+#. text in phone.rs
+#. the phone's Settings → Browser: fetch the ad blocker's lists again now
+#, machine
+	Update the block lists	อัปเดตรายการบล็อก
 #. text in helpers.rs
 #. Helpers: the Update button's name for a screen reader; {name} = the helper (yt-dlp, ffmpeg, gallery-dl, Node.js)
 #. {name} = a file name (keep the braces as they are)
@@ -7085,6 +7444,11 @@
 #. {version} = a version number (keep the braces as they are)
 #, machine
 	Updated to {version}	อัปเดตเป็น {version} แล้ว
+#. text in phonebrowser.rs
+#. the phone's browser's settings: when the lists were updated; {when} = a date and time
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Updated {when}, {n} rules	อัปเดตเมื่อ {when}, {n} กฎ
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #. {error} = an error message (keep the braces as they are)
 #, machine
@@ -7249,8 +7613,7 @@
 #. a download's status while the finished file is checked against its checksum; {percent} how much is checked, e.g. "45%"
 #, machine
 	Verifying... ({percent})	กำลังตรวจสอบ... ({percent})
-#. text in phone.rs
-#. the phone's Settings page, under About: the app's version, "Version 0.6.0"
+#. text in phonesettings.rs
 #. {version} = a version number (keep the braces as they are)
 #, machine
 	Version {version}	เวอร์ชัน {version}
@@ -7272,6 +7635,10 @@
 #. category name: video files
 #, machine
 	Video	วิดีโอ
+#. text in phonebrowser.rs
+#. the phone's browser: a chip over the page: a video was found
+#, machine
+	Video found	พบวิดีโอ
 #. text in setup.rs
 #. a step of the first start's setup window: yt-dlp, ffmpeg and Node.js, the programs that download videos
 #, machine
@@ -7279,7 +7646,7 @@
 #. text in the Download video window
 #, machine
 	Video lookups use yt-dlp (about 23 MB, checked against its signature).	การค้นหาวิดีโอใช้ yt-dlp (ประมาณ 23 MB ตรวจสอบกับลายเซ็นแล้ว)
-#. text in playlistdlg.rs
+#. text in phonesettings.rs; text in playlistdlg.rs
 #. what a screen reader calls the list of a playlist's videos
 #, machine
 	Videos	วิดีโอ
@@ -7291,10 +7658,6 @@
 #. a country's name (where a download's server is)
 #, machine
 	Vietnam	เวียดนาม
-#. text in phone.rs
-#. the phone's Settings page: the group of how the app looks
-#, machine
-	View	มุมมอง
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -7345,6 +7708,11 @@
 #. {time} = a time of day (keep the braces as they are)
 #, machine
 	Waiting for the device. The code works for {time}.	กำลังรออุปกรณ์ รหัสจะใช้งานได้เป็นเวลา {time}
+#. text in phonekit.rs
+#. a download's stage on the phone while it waits for its queue
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Waiting for the queue...	กำลังรอคิว...
 #. message or event log entry in the main window
 #, machine
 	Waiting: the download limit is reached (Scheduler)	กำลังรอ: ถึงขีดจำกัดการดาวน์โหลดแล้ว (ตัวจัดกำหนดการ)
@@ -7424,12 +7792,6 @@
 #. after ticking "Open magnet links and .torrent files with Mister Download Manager", when Windows' Default apps keeps another app; {apps}: their names. "MAGNET" as Windows' Default apps lists it
 #, machine
 	Windows still opens magnet links or .torrent files with {apps}, chosen in Windows' Default apps, where only you can change it. Settings opens there now: pick Mister Download Manager for MAGNET and .torrent.	Windows ยังคงเปิดลิงก์แม่เหล็กหรือไฟล์ .torrent ด้วย {apps} ที่เลือกไว้ในแอปเริ่มต้นของ Windows ซึ่งคุณเท่านั้นที่สามารถเปลี่ยนได้ การตั้งค่าจะเปิดขึ้นที่นั่นตอนนี้: เลือก Mister Download Manager สำหรับ MAGNET และ .torrent
-#. text in langpick.rs
-#, machine
-	Windows' language	ภาษาของ Windows
-#. text in langpick.rs
-#, machine
-	Windows' language ({language})	ภาษาของ Windows ({language})
 #. text in the Scheduler window
 #. the Scheduler, under "Wake the computer to run this queue" (Windows): its power option "Allow wake timers" is off
 #, machine
@@ -7441,6 +7803,10 @@
 #. Torrent settings, under "Use the proxy"
 #, machine
 	With it, incoming connections, the DHT and local peers are off.	เมื่อใช้พร็อกซีนี้ การเชื่อมต่อขาเข้า, DHT และเพียร์ในเครือข่ายท้องถิ่นจะถูกปิด
+#. text in phonebrowser.rs
+#. the phone's browser's settings: under "Block ads and trackers"; EasyList and EasyPrivacy are names
+#, machine
+	With the EasyList and EasyPrivacy lists. Each site's shield turns it off for that site.	ใช้รายการ EasyList และ EasyPrivacy โดย Shield ของแต่ละไซต์จะปิดใช้งานสำหรับไซต์นั้น
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: under the boxes; | separates alternatives, * and ? are wildcards, 1x2 is season 1 episode 2
 #, machine
@@ -7780,6 +8146,11 @@
 #. an error: the server's address is IPv6 (or IPv4) and the chosen network adapter has none of that kind; {ip} the address, {adapter} the adapter's name
 #, machine
 	{ip} can't be reached through {adapter}: it has no address of that kind (IPv4 or IPv6)	ไม่สามารถเข้าถึง {ip} ผ่าน {adapter} ได้: ไม่มีที่อยู่ประเภทนั้น (IPv4 หรือ IPv6)
+#. text in phonebrowser.rs
+#. the phone's browser: find in page: which match of how many; {i} = this one, {n} = how many
+#. {n} = a number (keep the braces as they are)
+#, machine
+	{i} of {n}	{i} จาก {n}
 #. text in the Download video window
 #. in Download video's Sound list: a language's sound track that describes the picture for people who can't see it; {language} is the language's name
 #, machine
@@ -7884,6 +8255,16 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	{n} (auto)	{n} (อัตโนมัติ)
+#. text in phonesettings.rs
+#. the phone's Settings, under Connection: how many connections a download opens, "8 connections"
+#. {n} = a number (keep the braces as they are)
+#, machine
+	{n} connections per download	{n} การเชื่อมต่อต่อการดาวน์โหลด
+#. text in phone.rs
+#. the phone's message after Pause all, with Undo
+#. {n} = a number (keep the braces as they are)
+#, machine
+	{n} download paused	หยุดดาวน์โหลด {n} รายการชั่วคราว
 #. text in zippreview.rs
 #. Zip preview, under the list: {n} files of the ZIP aren't listed because MDM can't take them out on their own: encrypted ones, ones packed in a way MDM can't unpack from the server, links, or names that would leave their folder; the whole archive still downloads
 #. {n} = a number (keep the braces as they are)
@@ -8062,10 +8443,6 @@
 #. {s} = seconds (keep the braces as they are)
 #, machine
 	{s} sec	{s} วินาที
-#. text in phone.rs
-#. the phone's Settings page, under Look: the theme's name, then that it is light or dark as the phone is
-#, machine
-	{theme} · follows the phone's light or dark	{theme} · ตามโหมดสว่างหรือมืดของโทรศัพท์
 #. text in a dialog box
 #. the title of another window of a kind while the first is open (several Download File Info windows, one per link): {title} the window's own title, {n} its number, "Download File Info (2)"
 #. {n} = a number (keep the braces as they are)
@@ -9536,6 +9913,9 @@ menu	Find Next (F3)	ค้นหาถัดไป (F3)
 #. right-click → Torrent, a choice with a check mark (with Download in order): each file's first and last pieces first, which a video player needs to start
 #, machine
 menu	First and last pieces first	ชิ้นส่วนแรกและชิ้นส่วนสุดท้ายก่อน
+#. menu command in phonetorrent.rs
+#, machine
+menu	Force recheck	บังคับตรวจสอบใหม่
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #. the trailing ... means it opens a window: keep it
@@ -9899,18 +10279,18 @@ toolbar	Options	ตัวเลือก
 #. toolbar toggle button: shows or hides the preview pane (the selected download's picture and details)
 #, machine
 toolbar	Preview	แสดงตัวอย่าง
-#. toolbar button in the main window; toolbar button in phone.rs
+#. toolbar button in the main window; toolbar button in phone.rs; toolbar button in phonetorrent.rs
 #. verb: continue the selected downloads
 #, machine
 toolbar	Resume	ดำเนินการต่อ
-#. toolbar button in the main window; toolbar button in phone.rs
+#. toolbar button in the main window
 #. noun: the tool that starts and stops queues on time
 #, machine
 toolbar	Scheduler	ตัวจัดกำหนดการ
 #. toolbar button in the main window; toolbar button in phone.rs
 #, machine
 toolbar	Start Queue	เริ่มคิว
-#. toolbar button in the main window; toolbar button in phone.rs
+#. toolbar button in the main window; toolbar button in phone.rs; toolbar button in phonetorrent.rs
 #. verb: stop the selected downloads
 #, machine
 toolbar	Stop	หยุด

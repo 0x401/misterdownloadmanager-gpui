@@ -106,6 +106,10 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} download finished|{n} downloads finished	{n} डाउनलोड पूरा भयो|{n} डाउनलोडहरू पूरा भए
+#. count in phonekit.rs
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} download paused|{n} downloads paused	{n} वटा डाउनलोड पज गरियो|{n} वटा डाउनलोड पज गरिए
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -119,8 +123,9 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} entry was left out (a link, a name leading outside the folder, or a file in its way)|{n} entries were left out (links, names leading outside the folder, or files in their way)	{n} वटा प्रविष्टि छुटे (लिङ्क, फोल्डरबाहिर जाने नाम, वा यसको बाटोमा पर्ने फाइल)|{n} वटा प्रविष्टि छुटे (लिङ्क, फोल्डरबाहिर जाने नाम, वा तिनको बाटोमा पर्ने फाइल)
-#. count in a dialog box
+#. count in a dialog box; count in phone.rs
 #. the summary of downloads added together; after "12 downloads finished": {n} of them failed
+#. the phone's summary card: how many downloads failed
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} failed|{n} failed	{n} असफल भयो|{n} असफल भए
@@ -429,7 +434,11 @@
 #. why the thumbnail-as-cover checkbox is greyed in Download video: the choice is the site's sound in a WebM file, which can't hold a picture
 #, machine
 	A WebM file can't hold a cover: choose M4A, MP3, Opus or FLAC	WebM फाइलले कभर राख्न सक्दैन: M4A, MP3, Opus वा FLAC छान्नुहोस्
-#. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phone.rs
+#. text in phonesettings.rs
+#. the phone's Settings: the page of the app's version, its policy and its links
+#, machine
+	About	बारेमा
+#. window title in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	About Mister Download Manager	Mister Download Manager को बारेमा
 #. text in whereis.rs
@@ -463,6 +472,14 @@
 #. tab title: the user's debrid service accounts (Real-Debrid…)
 #, machine
 	Accounts	खाताहरू
+#. text in phonebrowser.rs
+#. the phone's browser: the shield's sheet when blocking is off in Settings
+#, machine
+	Ad blocking is off in Settings.	सेटिङहरूमा विज्ञापन ब्लकिङ बन्द छ।
+#. text in phonebrowser.rs
+#. the phone's browser: the shield's sheet and the settings while no block list has ever loaded (no blocking yet)
+#, machine
+	Ad blocking starts once its lists have downloaded.	विज्ञापन ब्लकिङ यसका सूचीहरू डाउनलोड भएपछि सुरु हुन्छ।
 #. text in remote.rs
 #. remote control page (on a phone): button: add the download
 #, machine
@@ -550,6 +567,10 @@
 #. RSS feeds window, Download rules: add the torrents to the list without starting them
 #, machine
 	Add them without starting them	तिनीहरूलाई सुरु नगरी थप्नुहोस्
+#. text in phonebrowser.rs
+#. the phone's browser's menu: hand the page's address to MDM's Add link
+#, machine
+	Add to MDM	MDM मा थप्नुहोस्
 #. message or event log entry in the main window; text in the Link grabber window
 #. Link grabber button: add the ticked links to the download queue without starting them (IDM's OK)
 #, machine
@@ -625,6 +646,10 @@
 #. window title: the addresses whose downloads stay with the browser
 #, machine
 	Addresses left to the browser	ब्राउजरमा छोडिएका ठेगानाहरू
+#. text in phonebrowser.rs
+#. the phone's browser: the shield's sheet: the counts; {ads} = ads and trackers blocked on this page
+#, machine
+	Ads and trackers blocked: {ads}	ब्लक गरिएका विज्ञापन र ट्र्याकरहरू: {ads}
 #. text in extension.rs
 #. a check of Test browser integration (Options → General)
 #, machine
@@ -659,10 +684,6 @@
 #. message or event log entry in the main window; text in standard windows
 #, machine
 	All files	सबै फाइलहरू
-#. text in phone.rs
-#. the phone's Settings page: opens the whole Options window
-#, machine
-	All options	सबै विकल्पहरू
 #. text in helpers.rs
 #, machine
 	All set: on a page with a video, use Tasks → Download video from a page.	सबै सेट छ: भिडियो भएको पृष्ठमा, कार्यहरू → पृष्ठबाट भिडियो डाउनलोड गर्नुहोस् प्रयोग गर्नुहोस्।
@@ -745,6 +766,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	American Samoa	अमेरिकी समोआ
+#. text in phonebrowser.rs
+#. the phone's browser's settings: home page: an address the person types
+#, machine
+	An address	एउटा ठेगाना
 #. text in extension.rs
 #. a check of Test browser integration (Windows), one short line: an older registry entry for MDM's helper is in the way of the right one; the entry and where it leads show on the line under it
 #, machine
@@ -840,7 +865,7 @@
 #. Options page title: extracting downloaded archives, and Link grabber
 #, machine
 	Archives and Link grabber	अभिलेख र लिङ्क ग्राबर
-#. text in a dialog box
+#. text in a dialog box; text in phonekit.rs
 #. {name} = a file name (keep the braces as they are)
 #, machine
 	Are you sure you want to delete "{name}" from Mister Download Manager list of downloads?	के तपाईं Mister Download Manager को डाउनलोड सूचीबाट "{name}" मेटाउन निश्चित हुनुहुन्छ?
@@ -935,7 +960,8 @@
 #. a country's name (where a download's server is)
 #, machine
 	Azerbaijan	अजरबैजान
-#. text in phone.rs; button in setup.rs
+#. text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; button in setup.rs
+#. the phone's browser: a button, back to the page before
 #. button of the first start's setup window: the step before
 #, machine
 	Back	पछाडि
@@ -990,6 +1016,18 @@
 #. button in the Click'n'Load window: refuse this site's links (remembered)
 #, machine
 	Block	अवरुद्ध गर्नुहोस्
+#. text in phone.rs
+#. the phone's Settings → Browser: the browser's ad blocker, on or off
+#, machine
+	Block ads	विज्ञापनहरू ब्लक गर्नुहोस्
+#. text in phonebrowser.rs
+#. the phone's browser's settings: a switch, block ads and trackers (all sites)
+#, machine
+	Block ads and trackers	विज्ञापन र ट्र्याकरहरू ब्लक गर्नुहोस्
+#. text in phonebrowser.rs
+#. the phone's browser: the shield's sheet: a switch, block ads and trackers on this site
+#, machine
+	Block ads and trackers on this site	यस साइटमा विज्ञापन र ट्र्याकरहरू ब्लक गर्नुहोस्
 #. text in the Add torrent window
 #. Torrent settings: the address of an IP blocklist (empty: none)
 #, machine
@@ -1036,7 +1074,7 @@
 #. the trailing ... means it opens a window: keep it
 #, machine
 	Browse...	ब्राउज गर्नुहोस्...
-#. text in the Options window; text in phone.rs
+#. text in the Options window; text in phone.rs; text in phonesettings.rs
 #. Site rules: column title: "Yes" when the rule asks the way a browser connects from the first request
 #. the phone's bottom bar: the page of the app's own web browser
 #, machine
@@ -1048,6 +1086,10 @@
 #. text in extension.rs
 #, machine
 	Browser integration isn't set up on this computer, so no browser can reach Mister Download Manager yet.	यस कम्प्युटरमा ब्राउजर एकीकरण सेटअप गरिएको छैन, त्यसैले कुनै पनि ब्राउजरले Mister Download Manager मा पुग्न सक्दैन।
+#. text in phonebrowser.rs
+#. the phone's browser's settings page's title
+#, machine
+	Browser settings	ब्राउजर सेटिङहरू
 #. page title in the Options window
 #, machine
 	Browser/System Integration	ब्राउजर/प्रणाली एकीकरण
@@ -1101,8 +1143,9 @@
 #. a country's name (where a download's server is)
 #, machine
 	Canada	क्यानाडा
-#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's progress window; text in a download's progress window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zippreview.rs
+#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; text in phonebrowser.rs; text in phonekit.rs; button in a download's progress window; text in a download's progress window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zippreview.rs
 #. button: stop downloading the update
+#. the phone's browser: a button, cancel
 #, machine
 	Cancel	रद्द गर्नुहोस्
 #. text in errors.rs
@@ -1318,10 +1361,26 @@
 #. a country's name (where a download's server is)
 #, machine
 	Christmas Island	क्रिसमस टापु
-#. button in the download list; button in the Options window
+#. button in the download list; button in the Options window; text in phonekit.rs
 #. verb: clears this filter
 #, machine
 	Clear	खाली गर्नुहोस्
+#. text in phone.rs
+#. the phone's Settings → Browser: delete the browser's cookies, history and cache
+#, machine
+	Clear browsing data	ब्राउजिङ डेटा खाली गर्नुहोस्
+#. text in phonebrowser.rs
+#. the phone's browser's settings: a button, forget cookies, site data and the history
+#, machine
+	Clear cookies and site data	कुकीहरू र साइट डेटा खाली गर्नुहोस्
+#. text in phonebrowser.rs
+#. the phone's browser's settings: a button, forget the history only
+#, machine
+	Clear history	इतिहास खाली गर्नुहोस्
+#. text in phonebrowser.rs
+#. the phone's browser's settings: a snackbar once cleared
+#, machine
+	Cleared	खाली गरियो
 #. message or event log entry in the main window; window title in cnl.rs
 #. title of the notice when Click'n'Load couldn't start
 #. window title: a web page used Click'n'Load (a link site's button that sends its links to this program)
@@ -1347,11 +1406,12 @@
 #. text in the Options window
 #, machine
 	Clock:	घडी:
-#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); button in crashui.rs; button in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; button in the Options window; text in phone.rs; button in rssdlg.rs; button in setup.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
+#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); button in crashui.rs; button in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; button in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; button in rssdlg.rs; button in setup.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
 #. both verbs: Verify = check the file now; Close = close the window
 #. tooltip of the × that closes the Categories pane
 #. verb: closes this window
 #. verb: closes the filter box
+#. the phone's browser: a button, close the find bar or a sheet
 #. button that closes the torrent file list window
 #. a window's title-bar button: closes the window
 #, machine
@@ -1359,6 +1419,14 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Close a menu or dialog	मेनु वा संवाद बन्द गर्नुहोस्
+#. text in phonebrowser.rs
+#. the phone's browser: a button in the tab switcher, close every tab shown
+#, machine
+	Close all	सबै बन्द गर्नुहोस्
+#. text in phonebrowser.rs
+#. the phone's browser: a button, close a tab
+#, machine
+	Close tab	ट्याब बन्द गर्नुहोस्
 #. text in a dialog box
 #. Certificate warning: the certificate's subject Common Name (CN)
 #, machine
@@ -1429,14 +1497,22 @@
 #. text in extension.rs
 #, machine
 	Connected: downloads from your browser now come here.	जडान भयो: तपाईंको ब्राउजरबाट डाउनलोडहरू अब यहाँ आउँछन्।
-#. text in a download's progress window
+#. text in phonekit.rs; text in a download's progress window
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Connecting...	जडान गर्दै...
-#. text in the Options window
+#. text in the Options window; text in phonesettings.rs
 #. tab title: connection settings
 #, machine
 	Connection	जडान
+#. text in phonebrowser.rs
+#. the phone's browser: the security indicator: the page came over plain HTTP
+#, machine
+	Connection is not secure	जडान सुरक्षित छैन
+#. text in phonebrowser.rs
+#. the phone's browser: the security indicator: the page came over HTTPS
+#, machine
+	Connection is secure	जडान सुरक्षित छ
 #. text in a download's Properties window
 #. window title: a download's own request settings (User-Agent, headers, connections, proxy), from File Properties → Connection...
 #, machine
@@ -1461,8 +1537,7 @@
 #. page title in the Options window
 #, machine
 	Connections and Limits	जडानहरू र सीमाहरू
-#. text in phone.rs
-#. the phone's Settings page: how many connections a download opens
+#. text in phonekit.rs
 #, machine
 	Connections per download	प्रति डाउनलोड जडानहरू
 #. text in the Options window
@@ -1486,16 +1561,28 @@
 #. Options → Sites Logins: group box title: yt-dlp signs in to video sites with a browser's cookies
 #, machine
 	Cookies for video sites	भिडियो साइटहरूको लागि कुकीहरू
+#. text in phonebrowser.rs
+#. the phone's browser: a snackbar: an address copied
+#, machine
+	Copied	प्रतिलिपि गरियो
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Copied to the clipboard.	क्लिपबोर्डमा प्रतिलिपि गरियो।
 #. button in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Copy	प्रतिलिपि गर्नुहोस्
+#. text in phonebrowser.rs
+#. the phone's browser's menu: copy the page's address
+#, machine
+	Copy address	ठेगाना प्रतिलिपि गर्नुहोस्
 #. button in the Options window
 #. button: copy the sign-in code
 #, machine
 	Copy code	कोड प्रतिलिपि गर्नुहोस्
+#. text in phonebrowser.rs
+#. the phone's browser: a link's long-press sheet: copy its address
+#, machine
+	Copy link	लिङ्क प्रतिलिपि गर्नुहोस्
 #. button in crashui.rs
 #. crash report window button: copy the report's text
 #, machine
@@ -1608,6 +1695,10 @@
 #. a download's status, whole (the Status cell's tip): its archive's test found it damaged; "Redownload" is the right-click command
 #, machine
 	Damaged: its archive test found errors. Right-click → Redownload downloads it again	क्षतिग्रस्त: यसको आर्काइभ परीक्षणले त्रुटिहरू फेला पार्‍यो। दायाँ क्लिक गरेर → फेरि डाउनलोड गर्नुहोस् चयन गर्दा यसलाई फेरि डाउनलोड गर्छ
+#. text in phonesettings.rs
+#. the phone's Settings → Look: the dark theme
+#, machine
+	Dark	गाढा
 #. text in the Options window
 #, machine
 	Date order:	मिति क्रम:
@@ -1642,7 +1733,7 @@
 #. text in the Options window
 #, machine
 	Default max. conn. number	पूर्वनिर्धारित अधिकतम जडान संख्या
-#. text in the main window's messages (deleting downloads' files); button in a dialog box; button in the Options window; button in rssdlg.rs; text in torrent downloads
+#. text in the main window's messages (deleting downloads' files); button in a dialog box; button in the Options window; text in phonekit.rs; button in rssdlg.rs; text in torrent downloads
 #. button: deletes the category
 #. verb: delete the item
 #, machine
@@ -1689,6 +1780,10 @@
 #. text in a download's Properties window
 #, machine
 	Description:	विवरण:
+#. text in phonebrowser.rs
+#. the phone's browser's menu: a switch, ask sites for their computer version
+#, machine
+	Desktop site	डेस्कटप साइट
 #. text in the Options window
 #. column title: a paired phone's or computer's name
 #, machine
@@ -1772,11 +1867,18 @@
 #. button: close the window (the device is paired)
 #, machine
 	Done	सम्पन्न
+#. item in the Categories tree in phonetorrent.rs
+#, machine
+	done	सकियो
 #. button in the Options window
 #. button (short): move the account down the list
 #, machine
 	Down	तल
-#. button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in softgl.rs
+#. item in the Categories tree in phonetorrent.rs
+#, machine
+	down	डाउन
+#. button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phonebrowser.rs; button in softgl.rs
+#. the phone's browser: the download sheet: a button, download with MDM
 #, machine
 	Download	डाउनलोड गर्नुहोस्
 #. message or event log entry in the main window
@@ -1802,9 +1904,17 @@
 #. text in the Options window
 #, machine
 	Download failed	डाउनलोड असफल भयो
+#. text in phonebrowser.rs
+#. the phone's browser: the download sheet's title
+#, machine
+	Download file	फाइल डाउनलोड गर्नुहोस्
 #. window title in a dialog box
 #, machine
 	Download File Info	फाइल जानकारी डाउनलोड गर्नुहोस्
+#. text in phonebrowser.rs
+#. the phone's browser: an image's long-press sheet: download it with MDM
+#, machine
+	Download image	छवि डाउनलोड गर्नुहोस्
 #. text in the Add torrent window
 #. Add torrent, a checkbox: download the files from their start, to watch a video while it downloads
 #, machine
@@ -1824,6 +1934,10 @@
 #. the Scheduler's page (and checkbox) that caps how much is downloaded in a time
 #, machine
 	Download limits	डाउनलोड सीमाहरू
+#. text in phonebrowser.rs
+#. the phone's browser: a link's long-press sheet: download it with MDM
+#, machine
+	Download link	लिङ्क डाउनलोड गर्नुहोस्
 #. text in the Scheduler's download limits
 #. {mb} and {hours} are input boxes, drawn where they stand in the translation; keep the one line break: the second line sits under the first box
 #. {mb} = a number of megabytes; {hours} = a number of hours (keep the braces as they are)
@@ -1947,8 +2061,14 @@
 #. Helpers: a newer version of a helper is being downloaded; {percent} = how far, a number
 #, machine
 	Downloading the update... {percent}%	अद्यावधिक डाउनलोड गर्दै... {percent}%
-#. text in the download list; text in the Options window; text in phone.rs
+#. text in phonebrowser.rs
+#. the phone's browser: a snackbar once a download was handed to MDM; {name} = the file name
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	Downloading {name}	{name} डाउनलोड गर्दै
+#. text in the download list; text in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonesettings.rs
 #. tab title: download settings
+#. the phone's browser's menu: back to MDM's downloads
 #, machine
 	Downloads	डाउनलोडहरू
 #. text in the Scheduler window
@@ -2353,7 +2473,7 @@
 #. the trailing ... means it opens a window: keep it
 #, machine
 	Files...	फाइलहरू...
-#. button in the Find window; text in phone.rs
+#. button in the Find window; text in phone.rs; text in phonesettings.rs
 #. verb: button that starts the search
 #, machine
 	Find	खोज्नुहोस्
@@ -2367,6 +2487,11 @@
 #. message or event log entry in the main window; window title in the Find window
 #, machine
 	Find file	फाइल फेला पार्नुहोस्
+#. text in phonebrowser.rs
+#. the phone's browser's menu: find words in the page
+#. the phone's browser: find in page's hint
+#, machine
+	Find in page	पृष्ठमा खोज्नुहोस्
 #. button in the Options window
 #. button: open the service's page that shows the user's API token
 #, machine
@@ -2398,11 +2523,16 @@
 #. label in the preview pane: when the download finished
 #, machine
 	Finished:	पूरा भयो:
-#. text in a download's progress window
+#. text in phonekit.rs; text in a download's progress window
+#. a download's stage on the phone after its last byte (checks, moving the file)
 #. a download's status: every byte is in, the file is being written out and given its name
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Finishing...	पूरा गर्दै...
+#. text in the download list (sizes, speeds, status)
+#. a video download's status once every byte is in, during the video tool's last steps
+#, machine
+	Finishing…	समाप्त गर्दै…
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -2424,6 +2554,10 @@
 #. Options → Archives → Link grabber, one line with two boxes: an FTP folder or a web server's folder listing ("Index of") given to Link grabber is read with its subfolders: {depth} is a number box (how many levels of subfolders, 3 at first; 0 is the folder's own files only), {types} a text box (file types such as ISO ZIP; empty for every type)
 #, machine
 	Folders: {depth} levels deep, types: {types}	फोल्डरहरू: {depth} तहसम्म, प्रकारहरू: {types}
+#. text in phonesettings.rs
+#. the phone's Settings → Look: the theme that is light or dark as the phone is
+#, machine
+	Follow the phone	फोनलाई पछ्याउनुहोस्
 #. message or event log entry in the main window
 #. the kind of file View → Font → Choose a font file lists: TrueType and OpenType font files
 #, machine
@@ -2466,6 +2600,10 @@
 #. remote control page (on a phone): question before unpairing this phone
 #, machine
 	Forget this device? It needs a new code to connect again.	यो यन्त्र बिर्सनुहोस्? यसलाई फेरि जडान गर्न नयाँ कोड चाहिन्छ।
+#. text in phonebrowser.rs
+#. the phone's browser: a button, forward to the next page
+#, machine
+	Forward	अगाडि
 #. text in the Options window
 #. Options → Remote → Send to devices: label above the list of MDMs found on the local network (not paired yet)
 #, machine
@@ -2553,6 +2691,10 @@
 #. in Download video after "Only a part": {from} and {to} are boxes where times are typed (1:30, 1:02:03), drawn where they stand in the translation
 #, machine
 	from {from} to {to}	{from} देखि {to} सम्म
+#. text in phonesettings.rs
+#. the phone's number dialogs: the numbers it takes, "1 to 32"
+#, machine
+	From {low} to {high}	{low} देखि {high} सम्म
 #. text in the Batch download window
 #, machine
 	From:	बाट:
@@ -2593,7 +2735,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Gambia	गाम्बिया
-#. message or event log entry in the main window; text in the download list (sizes, speeds, status); text in the Options window; text in a download's progress window
+#. message or event log entry in the main window; text in the download list (sizes, speeds, status); text in the Options window; text in phonesettings.rs; text in a download's progress window
 #. category name: files of no particular kind
 #. tab title: general settings
 #. tab title: general information
@@ -2619,6 +2761,20 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	Getting the file list from peers...  {n} s	पियरहरूबाट फाइल सूची प्राप्त गर्दै... {n} सेकेन्ड
+#. text in phonekit.rs
+#. a download's stage on the phone while a video page is read
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Getting the video...	भिडियो प्राप्त गर्दै...
+#. text in the download list (sizes, speeds, status)
+#. a video download's status while the video tool reads its page, before any byte comes
+#, machine
+	Getting the video…	भिडियो प्राप्त गर्दै…
+#. text in phonekit.rs
+#. a download's stage on the phone while a magnet link's torrent is asked of its peers
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Getting torrent info...	टोरेन्ट जानकारी प्राप्त गर्दै...
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -2657,6 +2813,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Grenada	ग्रेनाडा
+#. text in phonebrowser.rs
+#. the phone's browser: a button in the tab switcher, show the tabs as a grid
+#, machine
+	Grid	ग्रिड
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -2692,6 +2852,9 @@
 #. checkbox in a download's progress window; checkbox in the Scheduler window
 #, machine
 	Hang up modem when done	काम सकिएपछि मोडेम विच्छेद गर्नुहोस्
+#. item in the Categories tree in phonetorrent.rs
+#, machine
+	hash	ह्यास
 #. text in extracting archives (a download's log, the Archive password window)
 #. in a download's log: HatchZip (a program's name) extracted the archive in place, removing it as it went
 #, machine
@@ -2708,7 +2871,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Heard Island and McDonald Islands	हर्ड टापु र म्याकडोनाल्ड टापुहरू
-#. button in the Options window; text in phone.rs
+#. button in the Options window
 #. noun: button that opens the help
 #, machine
 	Help	मद्दत
@@ -2749,10 +2912,20 @@
 #. Link grabber check box (IDM's "Hide HTML files"): links to web pages are not shown
 #, machine
 	Hide web pages	वेब पृष्ठहरू लुकाउनुहोस्
+#. text in phonebrowser.rs
+#. the phone's browser's menu: the pages seen
+#, machine
+	History	इतिहास
 #. text in the Options window
 #, machine
 	Hold Alt while clicking a link to let the browser download it instead of Mister Download Manager.	लिङ्कमा क्लिक गर्दा Alt थिच्नुहोस् ताकि ब्राउजरले Mister Download Manager को सट्टा यसलाई डाउनलोड गरोस्।
-#. link (opens a web page) in the Help menu's windows (About, updates, shortcuts, Tell a friend)
+#. text in phonebrowser.rs
+#. the phone's browser: a button, the home page
+#, machine
+	Home	गृह
+#. link (opens a web page) in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phone.rs; text in phonebrowser.rs
+#. the phone's Settings → Browser: the page a new tab opens
+#. the phone's browser's settings: the page new tabs open
 #, machine
 	Home page	गृह पृष्ठ
 #. text in countries.rs
@@ -2911,6 +3084,15 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Installing the update...	अद्यावधिक स्थापना गर्दै...
+#. text in phonekit.rs
+#. a download's stage on the phone while the video tools are installed for its first video
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Installing the video tools...	भिडियो उपकरणहरू स्थापना गर्दै...
+#. text in the download list (sizes, speeds, status)
+#. status while MDM downloads and checks the video tool (yt-dlp), once, on its first use
+#, machine
+	Installing the video tool…	भिडियो उपकरण स्थापना गर्दै…
 #. text in the Options window
 #. Options → Archives: where extracted files go
 #, machine
@@ -3147,7 +3329,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Kyrgyzstan	किर्गिस्तान
-#. text in langpick.rs; text in phone.rs; text in setup.rs
+#. text in langpick.rs; text in phonekit.rs; text in phonesettings.rs; text in setup.rs
 #. window title (the interface language)
 #, machine
 	Language	भाषा
@@ -3221,6 +3403,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Liechtenstein	लिक्टेन्स्टाइन
+#. text in phonesettings.rs
+#. the phone's Settings → Look: the light theme
+#, machine
+	Light	हल्का
 #. checkbox in a dialog box
 #, machine
 	Limit all downloads together to	सबै डाउनलोडहरू सँगै सीमित गर्नुहोस्
@@ -3262,6 +3448,10 @@
 #. in Link grabber, where the addresses came from: a page in the browser
 #, machine
 	Links from the browser	ब्राउजरबाट लिङ्कहरू
+#. text in phonebrowser.rs
+#. the phone's browser: a button in the tab switcher, show the tabs as a list
+#, machine
+	List	सूची
 #. text in a dialog box
 #. tooltip of Download File Info's Preview button for a ZIP (#1775): it lists the files inside, to download only some of them
 #, machine
@@ -3310,8 +3500,7 @@
 #. noun: the user name and password section
 #, machine
 	Login	लगइन
-#. text in phone.rs
-#. the phone's Settings page: the theme
+#. text in phonesettings.rs
 #, machine
 	Look	थिम
 #. checkbox in the Options window
@@ -3582,12 +3771,17 @@
 #. how far a download's server is, by its round trip (60 to 150 ms)
 #, machine
 	medium	मध्यम
+#. text in phonebrowser.rs
+#. the phone's browser: a button, its menu
+#, machine
+	Menu	मेनु
 #. text in the download list (sizes, speeds, status)
 #. the list's Status column while a video's picture and sound are joined into one file (ffmpeg); {percent} how far, e.g. "45%". One short word: the column is narrow
 #, machine
 	Merging {percent}	मर्ज गर्दै {percent}
-#. text in the download list (sizes, speeds, status)
+#. text in the download list (sizes, speeds, status); text in phonekit.rs
 #. a video's status while its picture and sound are joined into one file (ffmpeg)
+#. a download's stage on the phone while a video's sound and picture are joined
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Merging...	मर्ज गर्दै...
@@ -3595,6 +3789,10 @@
 #. a video's status while its picture and sound are joined into one file (ffmpeg); {percent} how far, e.g. "45%"
 #, machine
 	Merging... ({percent})	मर्ज गर्दै... ({percent})
+#. text in the download list (sizes, speeds, status)
+#. a video download's status while its picture and sound are joined into one file
+#, machine
+	Merging…	मर्ज गर्दै…
 #. text in softgl.rs
 #. the software renderer's window: the download or its check failed; {reason} = why, a sentence's part
 #, machine
@@ -3918,6 +4116,10 @@
 #. text in the Options window
 #, machine
 	New login	नयाँ लगइन
+#. text in phonebrowser.rs
+#. the phone's browser: a command, a new private tab (no history, its own cookies)
+#, machine
+	New private tab	नयाँ निजी ट्याब
 #. text in rssdlg.rs
 #. RSS feeds window: the name a new download rule starts with
 #. RSS feeds window, Download rules: make a new rule
@@ -3931,11 +4133,17 @@
 #. window title: adding a site rule
 #, machine
 	New site rule	नयाँ साइट नियम
+#. text in phonebrowser.rs
+#. the phone's browser: a command, a new tab
+#. the phone's browser: a tab with no title yet
+#, machine
+	New tab	नयाँ ट्याब
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
 	New Zealand	न्युजिल्यान्ड
-#. text in setup.rs
+#. text in phonebrowser.rs; text in setup.rs
+#. the phone's browser: a button, the next match
 #. button of the first start's setup window: the next step
 #, machine
 	Next	अर्को
@@ -4016,7 +4224,7 @@
 #. title in the empty download list, when the column filters hide every download
 #, machine
 	No downloads match the filters	कुनै डाउनलोड फिल्टरहरूसँग मेल खाँदैन
-#. message or event log entry in the main window
+#. message or event log entry in the main window; text in phone.rs
 #. title in the empty download list when there are no downloads at all
 #, machine
 	No downloads yet	अहिलेसम्म कुनै डाउनलोड छैन
@@ -4065,11 +4273,19 @@
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	No mail app: the message is copied, paste it in your mail.	कुनै मेल एप छैन: सन्देश प्रतिलिपि गरिएको छ, यसलाई तपाईंको मेलमा टाँस्नुहोस्।
+#. text in phonebrowser.rs
+#. the phone's browser: find in page: no match; {n} is not used
+#, machine
+	No matches	कुनै मिलान छैन
 #. message or event log entry in the main window
 #. a video's or gallery's log: MDM looked for a newer yt-dlp (or gallery-dl) and the one it has is the newest; {name} = its name
 #. {name} = a file name (keep the braces as they are)
 #, machine
 	No newer {name} than this one	यसभन्दा नयाँ {name} छैन
+#. text in phonebrowser.rs
+#. the phone's browser: the history page when empty
+#, machine
+	No pages yet	अहिलेसम्म कुनै पृष्ठ छैन
 #. text in errors.rs
 #, machine
 	no peer sent the torrent's file list in time	कुनै पनि पियरले समयमै टोरेन्टको फाइल सूची पठाएन
@@ -4092,6 +4308,10 @@
 #. Options → Accounts: no system keyring/keychain answered (none runs, e.g. a desktop without one), so the sign-ins stay in MDM's settings folder, which only the user's account may read
 #, machine
 	No system keyring answered, so sign-ins and passwords are kept in MDM's settings, which only you can read.	कुनै प्रणाली किरिङले जवाफ दिएन, त्यसैले साइन-इन र पासवर्डहरू MDM को सेटिङहरूमा राखिएका छन्, जुन तपाईंले मात्र पढ्न सक्नुहुन्छ।
+#. text in phonebrowser.rs
+#. the phone's browser: the tab switcher when there are no tabs
+#, machine
+	No tabs	कुनै ट्याब छैन
 #. text in the Add torrent window
 #. Add torrent: the title in the empty list of files, before a torrent is read
 #, machine
@@ -4114,6 +4334,9 @@
 #. message or event log entry in the main window
 #, machine
 	No web addresses were found in {file}.	{file} मा कुनै वेब ठेगाना फेला परेन।
+#. item in the Categories tree in phonetorrent.rs
+#, machine
+	no-trackers	ट्र्याकर छैन
 #. text in helpers.rs
 #. helper name and what it does (Node.js and YouTube are names)
 #, machine
@@ -4165,6 +4388,10 @@
 #. Add trackers: a line that isn't a tracker's address (http, https or udp)
 #, machine
 	Not a tracker address: {line}	ट्र्याकर ठेगाना होइन: {line}
+#. text in phonebrowser.rs
+#. the phone's browser's settings: the lists were never downloaded
+#, machine
+	Not downloaded yet	अहिलेसम्म डाउनलोड गरिएको छैन
 #. text in errors.rs
 #, machine
 	not enough disk space: {needed} needed, {free} free	डिस्कमा पर्याप्त ठाउँ छैन: {needed} आवश्यक, {free} खाली
@@ -4238,6 +4465,10 @@
 #. message or event log entry in the main window
 #, machine
 	Nothing to download in {item}: drop links, a .torrent file, or a list of addresses (.txt, .ef2).	{item} मा डाउनलोड गर्न केही छैन: लिङ्कहरू, .torrent फाइल, वा ठेगानाहरूको सूची (.txt, .ef2) ड्रप गर्नुहोस्।
+#. text in phonesettings.rs
+#. the phone's Settings: the page of the notifications' settings
+#, machine
+	Notifications	सूचनाहरू
 #. text in the Scheduler window
 #, machine
 	November	नोभेम्बर
@@ -4287,7 +4518,8 @@
 #. Link grabber, a link's status: the server hasn't the file; {status} is the HTTP code (404)
 #, machine
 	Offline ({status})	अफलाइन ({status})
-#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's Properties window; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; text in zippreview.rs
+#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; text in phonebrowser.rs; text in phonekit.rs; button in a download's Properties window; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; text in zippreview.rs
+#. the phone's browser: OK
 #, machine
 	OK	ठीक छ
 #. text in countries.rs
@@ -4398,12 +4630,24 @@
 #. button that opens the torrent's containing folder in the file manager
 #, machine
 	Open folder	फोल्डर खोल्नुहोस्
+#. text in phonebrowser.rs
+#. the phone's browser's menu: open the page in another app (another browser)
+#, machine
+	Open in another app	अर्को एपमा खोल्नुहोस्
 #. text in the Link grabber window; text in a download's progress window
 #. Link grabber, a link's status: the remedy from the failure's sentence, for a site link that is a web page, not the file (and a server that sent a web page instead of it). The sentence is the cell's hover tip
 #. Link grabber, a link's status: the remedy from the failure's sentence, for a server that sent a web page instead of the file. The sentence is the cell's hover tip
 #. button in a download's progress window when the site sent a web page (a waiting page, a captcha) instead of the file: opens the download's link in the web browser
 #, machine
 	Open in browser	ब्राउजरमा खोल्नुहोस्
+#. text in phonebrowser.rs
+#. the phone's browser: a link's long-press sheet: open it in a new tab
+#, machine
+	Open in new tab	नयाँ ट्याबमा खोल्नुहोस्
+#. text in phonebrowser.rs
+#. the phone's browser: a link's long-press sheet: open it in a new private tab
+#, machine
+	Open in private tab	निजी ट्याबमा खोल्नुहोस्
 #. checkbox in the Add torrent window
 #, machine
 	Open magnet links and .torrent files with Mister Download Manager	Mister Download Manager सँग म्याग्नेट लिङ्कहरू र .torrent फाइलहरू खोल्नुहोस्
@@ -4451,7 +4695,7 @@
 #. the trailing ... means it opens a window: keep it
 #, machine
 	Open with...	यससँग खोल्नुहोस्...
-#. message or event log entry in the main window; text in phone.rs; text in the tray icon's menu
+#. message or event log entry in the main window; text in the tray icon's menu
 #. plural noun: opens the Options window (settings)
 #, machine
 	Options	विकल्पहरू
@@ -4612,6 +4856,9 @@
 #. tab title: the other computers sharing the torrent
 #, machine
 	Peers	पियरहरू
+#. item in the Categories tree in phonetorrent.rs
+#, machine
+	peers	पियरहरू
 #. text in the Add torrent window
 #. a magnet link's lookup, after 30 seconds: peers are known but none answered
 #, machine
@@ -4681,17 +4928,27 @@
 #, machine
 	Press keys...	कुञ्जीहरू थिच्नुहोस्...
 #. button in a dialog box; text in a dialog box
-#. verb: Download File Info's button; for a ZIP, it lists the files inside it to pick those to download (#1775)
 #, machine
 	Preview	पूर्वावलोकन
 #. text in a dialog box
 #. tooltip of the greyed Preview button in Download File Info
 #, machine
 	Preview isn't available yet	पूर्वावलोकन अझै उपलब्ध छैन
-#. link (opens a web page) in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phone.rs
-#. About's link: the website's privacy policy (what MDM sends and keeps)
+#. text in phonebrowser.rs
+#. the phone's browser: a button, the match before
+#, machine
+	Previous	अघिल्लो
+#. link (opens a web page) in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Privacy policy	गोपनीयता नीति
+#. text in phonebrowser.rs
+#. the phone's browser: the tab switcher's heading for the private tabs
+#, machine
+	Private	निजी
+#. text in phonebrowser.rs
+#. the phone's browser: a private tab's empty page
+#, machine
+	Private tab: what you see here isn't kept in the history, and its cookies are forgotten when the last private tab closes.	निजी ट्याब: तपाईंले यहाँ जे देख्नुहुन्छ त्यो इतिहासमा राखिएको छैन, र अन्तिम निजी ट्याब बन्द हुँदा यसका कुकीहरू बिर्सिन्छन्।
 #. message or event log entry in the main window
 #. title of the notice shown once, the first time a download comes from a browser's private (incognito) window
 #, machine
@@ -4883,6 +5140,10 @@
 #. RSS feeds window, Download rules: the two boxes above hold regular expressions
 #, machine
 	Regular expressions	नियमित अभिव्यक्तिहरू
+#. text in phonebrowser.rs
+#. the phone's browser: a button, load the page again
+#, machine
+	Reload	पुन: लोड गर्नुहोस्
 #. text in extracting archives (a download's log, the Archive password window)
 #. in Archive password: check box: keep the password typed in Options → Archives → Archive passwords, to try it on the next encrypted archives
 #, machine
@@ -4926,6 +5187,7 @@
 #, machine
 	Rename	पुनः नामाकरण
 #. text in a dialog box
+#. a button on the phone's Add a link sheet: renames the file to download
 #, machine
 	Rename the file	फाइलको नाम परिवर्तन गर्नुहोस्
 #. text in the Batch download window
@@ -4936,6 +5198,11 @@
 #. Site rule / a download's Connection settings: label above the box of request headers, one a line ("X-Token: abc")
 #, machine
 	Request headers, one a line (Name: value):	अनुरोध हेडरहरू, एक लाइनमा एक (नाम: मान):
+#. text in phonebrowser.rs
+#. the phone's browser: the shield's sheet: requests the page made; {n} = how many
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Requests on this page: {n}	यो पृष्ठमा अनुरोधहरू: {n}
 #. text in a dialog box
 #. button in the Columns dialog: put the columns back as they first were (order, widths, all shown)
 #, machine
@@ -4976,6 +5243,11 @@
 #. button: check for updates again
 #, machine
 	Retry	पुनःप्रयास गर्नुहोस्
+#. text in phone.rs
+#. a failed download's own button in the phone's list; {name} its file's name
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	Retry {name}	{name} फेरि प्रयास गर्नुहोस्
 #. text in a download's progress window
 #. a connection's state: it failed and tries again, with the reason
 #. {error} = an error message (keep the braces as they are)
@@ -5071,10 +5343,9 @@
 #. {category} = a category name such as "Music" (keep the braces as they are)
 #, machine
 	Save every download in "{category}" category's folder	प्रत्येक डाउनलोडलाई "{category}" श्रेणीको फोल्डरमा बचत गर्नुहोस्
-#. text in a dialog box; text in gallerydlg.rs; text in the Options window; text in phone.rs; text in the Add torrent window; text in the Download video window
+#. text in a dialog box; text in gallerydlg.rs; text in the Options window; text in the Add torrent window; text in the Download video window
 #. the phone's Add a link sheet: where the file is saved
 #. tab title: where downloads are saved
-#. the phone's Settings page: the folder downloads are saved to
 #, machine
 	Save to	यसमा बचत गर्नुहोस्
 #. group box title in the Options window
@@ -5116,6 +5387,15 @@
 #. text in phone.rs
 #, machine
 	Search downloads	डाउनलोडहरू खोज्नुहोस्
+#. text in phone.rs; text in phonebrowser.rs
+#. the phone's Settings → Browser: the site that searches what is typed in the address bar
+#. the phone's browser's settings: the search engine
+#, machine
+	Search engine	खोज इन्जिन
+#. text in phonebrowser.rs
+#. the phone's browser: the address bar's hint
+#, machine
+	Search or type an address	खोज्नुहोस् वा ठेगाना टाइप गर्नुहोस्
 #. text in langpick.rs
 #, machine
 	Search:	खोज्नुहोस्:
@@ -5213,6 +5493,9 @@
 #. how much was sent to other peers
 #, machine
 	Sent	पठाइयो
+#. item in the Categories tree in phonetorrent.rs
+#, machine
+	sent	पठाइयो
 #. text in the Scheduler window
 #, machine
 	September	सेप्टेम्बर
@@ -5263,8 +5546,9 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	Setting it up failed: {error}	यसलाई सेटअप गर्न असफल भयो: {error}
-#. text in phone.rs
+#. text in phone.rs; text in phonebrowser.rs
 #. the phone's bottom bar: the page of the app's settings
+#. the phone's browser's menu: the browser's settings
 #, machine
 	Settings	सेटिङहरू
 #. button in the Options window
@@ -5276,6 +5560,18 @@
 #. a country's name (where a download's server is)
 #, machine
 	Seychelles	सेशेल्स
+#. text in phonebrowser.rs
+#. the phone's browser's menu: share the page's address
+#, machine
+	Share	साझेदारी गर्नुहोस्
+#. text in phone.rs
+#. the phone's empty list, under "No downloads yet"
+#, machine
+	Share a link to Mister Download Manager from any app, or copy it and tap Add link.	कुनै पनि एपबाट Mister Download Manager मा लिङ्क सेयर गर्नुहोस्, वा यसलाई प्रतिलिपि गर्नुहोस् र लिङ्क थप्नुहोस् ट्याप गर्नुहोस्।
+#. text in phonebrowser.rs
+#. the phone's browser: a link's long-press sheet: share its address
+#, machine
+	Share link	लिङ्क साझेदारी गर्नुहोस्
 #. text in a download's progress window
 #. sent divided by received
 #, machine
@@ -5302,11 +5598,21 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	Sharing stopped: {error}	साझेदारी रोकियो: {error}
+#. text in phonebrowser.rs
+#. the phone's browser: the shield for this site, off
+#, machine
+	Shield down for this site	यो साइटका लागि शिल्ड बन्द छ
+#. text in phonebrowser.rs
+#. the phone's browser: the shield (ad blocking) for this site, on; {n} = ads and trackers blocked on this page
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Shield up: {n} blocked on this page	शिल्ड सक्रिय: यो पृष्ठमा {n} विज्ञापन र ट्र्याकरहरू रोकिएका छन्
 #. text in the Options window
 #. Options → General: label for the global keyboard shortcut that shows or hides MDM's main window (#558)
 #, machine
 	Shortcut to show or hide window:	विन्डो देखाउने वा लुकाउने सर्टकट:
-#. text in the download list
+#. text in the download list; text in phonebrowser.rs
+#. the phone's browser: a snackbar's button, show MDM's downloads
 #, machine
 	Show	देखाउनुहोस्
 #. message or event log entry in the main window
@@ -5425,6 +5731,10 @@
 #. Options → Accounts: the account's sign-in can't be read (signed out, or the settings came from another computer)
 #, machine
 	signed out: sign in again	साइन आउट गरियो: फेरि साइन इन गर्नुहोस्
+#. text in phonebrowser.rs
+#. the phone's browser's settings: under "Clear cookies and site data"
+#, machine
+	Signs you out of sites, and forgets the history and the open tabs' pages.	तपाईंलाई साइटहरूबाट साइन आउट गर्छ, र इतिहास तथा खुला ट्याबका पृष्ठहरू मेटाउँछ।
 #. message or event log entry in the main window
 #. View → Draw with: a greyed note under why a graphics system doesn't draw MDM; {date}: the day that was found
 #, machine
@@ -5510,6 +5820,10 @@
 #. column title: file size
 #, machine
 	Size	साइज
+#. text in phonebrowser.rs
+#. the phone's browser: the download sheet: the file's size is not known
+#, machine
+	Size unknown	साइज अज्ञात
 #. text in the Download video window
 #. the video's file size is not known
 #, machine
@@ -5612,10 +5926,6 @@
 #. tab title: the tool that limits the download speed
 #, machine
 	Speed Limiter	गति सीमितकर्ता
-#. text in phone.rs
-#. the phone's Settings page: the speed limiter's settings
-#, machine
-	Speed limiter	गति सीमितकर्ता
 #. window title in a dialog box
 #, machine
 	Speed Limiter settings	गति सीमितकर्ता सेटिङहरू
@@ -5746,7 +6056,8 @@
 #. the preview pane: a finished download's file is still where it was saved
 #, machine
 	Still there	अझै त्यहीँ छ
-#. text in remote.rs; text in the Add torrent window
+#. text in phonebrowser.rs; text in remote.rs; text in the Add torrent window
+#. the phone's browser: a button, stop loading the page
 #. remote control page (on a phone): button: stop a queue
 #, machine
 	Stop	रोक्नुहोस्
@@ -5874,6 +6185,19 @@
 #. a country's name (where a download's server is)
 #, machine
 	Syria	सिरिया
+#. text in langpick.rs; text in phonesettings.rs
+#. the language list's first row: follow the system's language, whichever system it is
+#, machine
+	System default	प्रणाली पूर्वनिर्धारित
+#. text in langpick.rs
+#. the language list's first row: follow the system's language (Windows', macOS', Linux's or Android's), named after it
+#, machine
+	System default ({language})	प्रणाली पूर्वनिर्धारित ({language})
+#. text in phonebrowser.rs
+#. the phone's browser: a button, the tabs (its count is drawn on it)
+#. the phone's browser: the tab switcher's heading for the usual tabs
+#, machine
+	Tabs	ट्याबहरू
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -5984,6 +6308,14 @@
 #. in Download video, on macOS and Linux (no button: the system installs it)
 #, machine
 	The best qualities, MP3, Opus and FLAC need ffmpeg: install it with your system's package manager (or Homebrew).	उत्तम गुणस्तर, MP3, Opus र FLAC का लागि ffmpeg चाहिन्छ: यसलाई आफ्नो प्रणालीको प्याकेज प्रबन्धक (वा Homebrew) मार्फत स्थापना गर्नुहोस्।
+#. text in phonebrowser.rs
+#. the phone's browser's settings: a section, the block lists' licences
+#, machine
+	The block lists are EasyList and EasyPrivacy (easylist.to), downloaded by the app; the blocker is Brave's adblock-rust (MPL-2.0).	ब्लक सूचीहरू EasyList र EasyPrivacy (easylist.to) हुन्, जुन एपद्वारा डाउनलोड गरिएका छन्; ब्लकर Brave को adblock-rust (MPL-2.0) हो।
+#. text in phonebrowser.rs
+#. the phone's browser's settings: the lists couldn't be downloaded
+#, machine
+	The block lists couldn't be downloaded. They are tried again later.	ब्लक सूचीहरू डाउनलोड गर्न सकिएन। तिनीहरू पछि फेरि प्रयास गरिनेछ।
 #. text in phone.rs
 #. the phone's Browser page, until the app's own browser comes
 #, machine
@@ -6278,6 +6610,10 @@
 #. starting an old torrent whose cached metadata was lost; re-adding can restore it without deleting data
 #, machine
 	The saved .torrent file is missing or unreadable. Add the torrent again to recover its metadata; keep its existing files.	सुरक्षित गरिएको .torrent फाइल हराएको छ वा पढ्न सकिँदैन। यसको मेटाडेटा पुनः प्राप्त गर्न टोरेन्ट फेरि थप्नुहोस्; यसका अवस्थित फाइलहरू राख्नुहोस्।
+#. text in phonebrowser.rs
+#. the phone's browser's settings: home page: the search engine's own page
+#, machine
+	The search engine's page	खोज इन्जिनको पृष्ठ
 #. text in errors.rs
 #. an FTPS (or other TLS) connection could not be secured
 #, machine
@@ -6330,6 +6666,10 @@
 #. why a download failed (#701): a file host answered with its own web page (a countdown before the link, a captcha, a sign-in) where the file was expected. The browser gets past it; MDM's browser extension then hands the real file back to MDM
 #, machine
 	the site sent a web page instead of the file (a waiting page, a captcha or a sign-in): open the link in your browser, finish there, and the download comes back to MDM	साइटले फाइलको सट्टा वेब पृष्ठ पठायो (प्रतीक्षा पृष्ठ, क्याप्चा वा साइन-इन): लिङ्कलाई आफ्नो ब्राउजरमा खोल्नुहोस्, त्यहाँ पूरा गर्नुहोस्, र डाउनलोड MDM मा फर्किनेछ
+#. text in the Download video window
+#. the Download video window: the site's page came cut short or the connection dropped while yt-dlp read it (asked twice already)
+#, machine
+	The site stopped sending the page partway through. Check the connection and look the page up again in a moment.	साइटले पृष्ठ पठाउन बीचमै रोक्यो। जडान जाँच गर्नुहोस् र केही बेरमा पृष्ठ फेरि हेर्नुहोस्।
 #. text in the Download video window
 #. the Download video window: the site asked for a sign-in although the browser's extension passed the page's cookies
 #, machine
@@ -6542,6 +6882,10 @@
 #. remote control page (on a phone): label of the box naming this phone (shown in MDM's list of paired devices)
 #, machine
 	This device's name	यो यन्त्रको नाम
+#. text in phonebrowser.rs
+#. the phone's browser: a page's download MDM can't take (made by the page itself, a blob: or data: address)
+#, machine
+	This download is made by the page itself, and can't be handed to Mister Download Manager.	यो डाउनलोड पृष्ठ आफैले बनाएको हो, र Mister Download Manager लाई हस्तान्तरण गर्न सकिँदैन।
 #. text in rssdlg.rs
 #. RSS feeds window: in the empty list of articles of a feed that has none
 #, machine
@@ -6633,6 +6977,11 @@
 #. tooltip of the greyed "Create a folder for this torrent" checkbox: debrid downloads cannot use it
 #, machine
 	This option is available for direct BitTorrent downloads	यो विकल्प प्रत्यक्ष BitTorrent डाउनलोडका लागि उपलब्ध छ
+#. text in phonebrowser.rs
+#. the phone's browser: a page couldn't be loaded; {error} = why, as WebView says
+#. {error} = an error message (keep the braces as they are)
+#, machine
+	This page couldn't be loaded: {error}	यो पृष्ठ लोड गर्न सकिएन: {error}
 #. text in the Options window
 #. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
 #, machine
@@ -6658,6 +7007,14 @@
 #. why a download failed: the site's bot check (Cloudflare) lets browsers through, not programs. Alt+click: the link clicked with the Alt key held, which leaves the download to the browser
 #, machine
 	this site lets only browsers through; Alt+click the link	यो साइटले ब्राउजरहरूलाई मात्र अनुमति दिन्छ; Alt थिचेर लिङ्कमा क्लिक गर्नुहोस्
+#. text in the Download video window
+#. the Download video window on a phone: the site lets only signed-in viewers have this video, and MDM for Android can't use a browser's sign-in yet
+#, machine
+	This site lets only signed-in viewers have this video, and MDM can't use your sign-in to it on a phone yet.	यो साइटले साइन-इन गरिएका दर्शकहरूलाई मात्र यो भिडियो हेर्न दिन्छ, र MDM ले फोनमा तपाईंको साइन-इन प्रयोग गर्न सक्दैन।
+#. text in phonebrowser.rs
+#. the phone's browser: the security indicator: a certificate error
+#, machine
+	This site's certificate isn't valid. The page wasn't loaded.	यो साइटको प्रमाणपत्र मान्य छैन। पृष्ठ लोड भएन।
 #. text in a download's progress window
 #, machine
 	This system has no dial-up connections to hang up	यो प्रणालीमा ह्याङ अप गर्न कुनै डायल-अप जडान छैन
@@ -6801,17 +7158,15 @@
 #. title of the separate window listing a torrent's files
 #, machine
 	Torrent files	टोरेन्ट फाइलहरू
-#. message or event log entry in the main window; text in phone.rs; window title in the Add torrent window
-#. the phone's Settings page: opens the torrents' settings
+#. message or event log entry in the main window; window title in the Add torrent window
 #, machine
 	Torrent settings	टोरेन्ट सेटिङहरू
 #. text in torrent downloads
 #. an error: Torrent settings ask for the proxy, and Options → Proxy / Socks has no SOCKS5 one
 #, machine
 	Torrent settings say to use the proxy, but Proxy / Socks has no SOCKS5 proxy	टोरेन्ट सेटिङहरूले प्रोक्सी प्रयोग गर्न भन्छ, तर प्रोक्सी / सक्समा SOCKS5 प्रोक्सी छैन
-#. text in the download list (sizes, speeds, status); text in phone.rs
+#. text in the download list (sizes, speeds, status); text in phonesettings.rs
 #. category name: torrent downloads (BitTorrent)
-#. the phone's Settings page: the group of the torrents' settings
 #, machine
 	Torrents	टोरेन्टहरू
 #. text in torrent downloads
@@ -6844,6 +7199,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Trinidad and Tobago	त्रिनिदाद र टोबागो
+#. text in phonebrowser.rs
+#. the phone's browser: a button, try loading the page again
+#, machine
+	Try again	फेरि प्रयास गर्नुहोस्
 #. text in errors.rs
 #. what to do when a helper couldn't be downloaded because its server limits requests; {name} = yt-dlp, ffmpeg or gallery-dl; {helpers} and {other} = the buttons Helpers and Use another program
 #. {name} = a file name (keep the braces as they are)
@@ -7012,6 +7371,10 @@
 #. Link grabber button (IDM's): untick every link
 #, machine
 	Uncheck all	सबै अनचेक गर्नुहोस्
+#. text in phone.rs; text in phonekit.rs
+#. the phone's message's button that undoes what was just done
+#, machine
+	Undo	पूर्ववत गर्नुहोस्
 #. item in the Categories tree in the main window; text in remote.rs
 #. adjective: the downloads that are not complete yet
 #. remote control page (on a phone): tab: downloads not finished yet
@@ -7055,6 +7418,9 @@
 #. button (short): move the account up the list (accounts are asked in the list's order)
 #, machine
 	Up	माथि सार्नुहोस्
+#. item in the Categories tree in phonetorrent.rs
+#, machine
+	up	अप
 #. text in helpers.rs
 #. Helpers: MDM's own copy of a helper is the newest version
 #, machine
@@ -7067,10 +7433,19 @@
 #. Helpers: button: check for a newer version of this helper now and install it
 #, machine
 	Update	अद्यावधिक गर्नुहोस्
-#. button in the Help menu's windows (About, updates, shortcuts, Tell a friend)
+#. text in phonebrowser.rs
+#. the phone's browser's settings: a button, download the block lists again
+#, machine
+	Update block lists	ब्लक सूचीहरू अद्यावधिक गर्नुहोस्
+#. button in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phonebrowser.rs
 #. button: download and install the new version, then restart
+#. the phone's browser: a button, download the block lists now
 #, machine
 	Update now	अहिले अद्यावधिक गर्नुहोस्
+#. text in phone.rs
+#. the phone's Settings → Browser: fetch the ad blocker's lists again now
+#, machine
+	Update the block lists	ब्लक सूचीहरू अद्यावधिक गर्नुहोस्
 #. text in helpers.rs
 #. Helpers: the Update button's name for a screen reader; {name} = the helper (yt-dlp, ffmpeg, gallery-dl, Node.js)
 #. {name} = a file name (keep the braces as they are)
@@ -7085,10 +7460,19 @@
 #. {version} = a version number (keep the braces as they are)
 #, machine
 	Updated to {version}	{version} मा अद्यावधिक गरियो
+#. text in phonebrowser.rs
+#. the phone's browser's settings: when the lists were updated; {when} = a date and time
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Updated {when}, {n} rules	{when} मा अद्यावधिक गरियो, {n} वटा नियम
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	Updates could not be checked: {error}	अद्यावधिकहरू जाँच गर्न सकिएन: {error}
+#. text in phonebrowser.rs
+#. the phone's browser's settings: the lists are downloading
+#, machine
+	Updating…	अद्यावधिक गर्दै…
 #. text in a dialog box
 #, machine
 	URL	URL
@@ -7257,8 +7641,7 @@
 #. a download's status while the finished file is checked against its checksum; {percent} how much is checked, e.g. "45%"
 #, machine
 	Verifying... ({percent})	प्रमाणीकरण गर्दै... ({percent})
-#. text in phone.rs
-#. the phone's Settings page, under About: the app's version, "Version 0.6.0"
+#. text in phonesettings.rs
 #. {version} = a version number (keep the braces as they are)
 #, machine
 	Version {version}	संस्करण {version}
@@ -7280,6 +7663,10 @@
 #. category name: video files
 #, machine
 	Video	भिडियो
+#. text in phonebrowser.rs
+#. the phone's browser: a chip over the page: a video was found
+#, machine
+	Video found	भिडियो फेला पर्यो
 #. text in setup.rs
 #. a step of the first start's setup window: yt-dlp, ffmpeg and Node.js, the programs that download videos
 #, machine
@@ -7287,7 +7674,7 @@
 #. text in the Download video window
 #, machine
 	Video lookups use yt-dlp (about 23 MB, checked against its signature).	भिडियो लुकअपहरूले yt-dlp प्रयोग गर्दछ (लगभग 23 MB, यसको हस्ताक्षर विरुद्ध जाँच गरिएको)।
-#. text in playlistdlg.rs
+#. text in phonesettings.rs; text in playlistdlg.rs
 #. what a screen reader calls the list of a playlist's videos
 #, machine
 	Videos	भिडियोहरू
@@ -7299,10 +7686,6 @@
 #. a country's name (where a download's server is)
 #, machine
 	Vietnam	भियतनाम
-#. text in phone.rs
-#. the phone's Settings page: the group of how the app looks
-#, machine
-	View	दृश्य
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -7353,6 +7736,11 @@
 #. {time} = a time of day (keep the braces as they are)
 #, machine
 	Waiting for the device. The code works for {time}.	यन्त्रको लागि पर्खँदै। कोड {time} को लागि काम गर्छ।
+#. text in phonekit.rs
+#. a download's stage on the phone while it waits for its queue
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Waiting for the queue...	क्यूको लागि पर्खँदै...
 #. message or event log entry in the main window
 #, machine
 	Waiting: the download limit is reached (Scheduler)	प्रतीक्षा गर्दै: डाउनलोड सीमा पुग्यो (तालिकाकार)
@@ -7432,12 +7820,6 @@
 #. after ticking "Open magnet links and .torrent files with Mister Download Manager", when Windows' Default apps keeps another app; {apps}: their names. "MAGNET" as Windows' Default apps lists it
 #, machine
 	Windows still opens magnet links or .torrent files with {apps}, chosen in Windows' Default apps, where only you can change it. Settings opens there now: pick Mister Download Manager for MAGNET and .torrent.	Windows ले अझै पनि {apps} सँग म्याग्नेट लिङ्क वा .torrent फाइलहरू खोल्छ, जुन Windows को पूर्वनिर्धारित एपहरूमा छनोट गरिएको छ, जहाँ तपाईंले मात्र यसलाई परिवर्तन गर्न सक्नुहुन्छ। सेटिङहरू अब त्यहाँ खुल्छन्: MAGNET र .torrent को लागि Mister Download Manager छान्नुहोस्।
-#. text in langpick.rs
-#, machine
-	Windows' language	Windows को भाषा
-#. text in langpick.rs
-#, machine
-	Windows' language ({language})	Windows को भाषा ({language})
 #. text in the Scheduler window
 #. the Scheduler, under "Wake the computer to run this queue" (Windows): its power option "Allow wake timers" is off
 #, machine
@@ -7449,6 +7831,10 @@
 #. Torrent settings, under "Use the proxy"
 #, machine
 	With it, incoming connections, the DHT and local peers are off.	यसका साथ, आउने जडानहरू, DHT र स्थानीय साथीहरू बन्द हुन्छन्।
+#. text in phonebrowser.rs
+#. the phone's browser's settings: under "Block ads and trackers"; EasyList and EasyPrivacy are names
+#, machine
+	With the EasyList and EasyPrivacy lists. Each site's shield turns it off for that site.	EasyList र EasyPrivacy सूचीहरूसँग। प्रत्येक साइटको शिल्डले त्यो साइटका लागि विज्ञापन र ट्र्याकर ब्लक गर्ने सुविधा बन्द गर्छ।
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: under the boxes; | separates alternatives, * and ? are wildcards, 1x2 is season 1 episode 2
 #, machine
@@ -7788,6 +8174,11 @@
 #. an error: the server's address is IPv6 (or IPv4) and the chosen network adapter has none of that kind; {ip} the address, {adapter} the adapter's name
 #, machine
 	{ip} can't be reached through {adapter}: it has no address of that kind (IPv4 or IPv6)	{ip} लाई {adapter} मार्फत पहुँच गर्न सकिँदैन: यसमा त्यस प्रकारको (IPv4 वा IPv6) ठेगाना छैन
+#. text in phonebrowser.rs
+#. the phone's browser: find in page: which match of how many; {i} = this one, {n} = how many
+#. {n} = a number (keep the braces as they are)
+#, machine
+	{i} of {n}	{n} मध्ये {i}
 #. text in the Download video window
 #. in Download video's Sound list: a language's sound track that describes the picture for people who can't see it; {language} is the language's name
 #, machine
@@ -7892,6 +8283,16 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	{n} (auto)	{n} (स्वतः)
+#. text in phonesettings.rs
+#. the phone's Settings, under Connection: how many connections a download opens, "8 connections"
+#. {n} = a number (keep the braces as they are)
+#, machine
+	{n} connections per download	प्रति डाउनलोड {n} वटा जडान
+#. text in phone.rs
+#. the phone's message after Pause all, with Undo
+#. {n} = a number (keep the braces as they are)
+#, machine
+	{n} download paused	{n} वटा डाउनलोड पज गरियो
 #. text in zippreview.rs
 #. Zip preview, under the list: {n} files of the ZIP aren't listed because MDM can't take them out on their own: encrypted ones, ones packed in a way MDM can't unpack from the server, links, or names that would leave their folder; the whole archive still downloads
 #. {n} = a number (keep the braces as they are)
@@ -8070,10 +8471,6 @@
 #. {s} = seconds (keep the braces as they are)
 #, machine
 	{s} sec	{s} सेकेन्ड
-#. text in phone.rs
-#. the phone's Settings page, under Look: the theme's name, then that it is light or dark as the phone is
-#, machine
-	{theme} · follows the phone's light or dark	{theme} · फोनको उज्यालो वा अँध्यारो पछ्याउँछ
 #. text in a dialog box
 #. the title of another window of a kind while the first is open (several Download File Info windows, one per link): {title} the window's own title, {n} its number, "Download File Info (2)"
 #. {n} = a number (keep the braces as they are)
@@ -9558,6 +9955,9 @@ menu	Find Next (F3)	अर्को खोज्नुहोस् (F3)
 #. right-click → Torrent, a choice with a check mark (with Download in order): each file's first and last pieces first, which a video player needs to start
 #, machine
 menu	First and last pieces first	पहिले पहिलो र अन्तिम टुक्राहरू
+#. menu command in phonetorrent.rs
+#, machine
+menu	Force recheck	पुनःजाँच गर्न बाध्य पार्नुहोस्
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #. the trailing ... means it opens a window: keep it
@@ -9921,18 +10321,18 @@ toolbar	Options	विकल्पहरू
 #. toolbar toggle button: shows or hides the preview pane (the selected download's picture and details)
 #, machine
 toolbar	Preview	पूर्वावलोकन
-#. toolbar button in the main window; toolbar button in phone.rs
+#. toolbar button in the main window; toolbar button in phone.rs; toolbar button in phonetorrent.rs
 #. verb: continue the selected downloads
 #, machine
 toolbar	Resume	जारी राख्नुहोस्
-#. toolbar button in the main window; toolbar button in phone.rs
+#. toolbar button in the main window
 #. noun: the tool that starts and stops queues on time
 #, machine
 toolbar	Scheduler	तालिकाकार
 #. toolbar button in the main window; toolbar button in phone.rs
 #, machine
 toolbar	Start Queue	पङ्क्ति सुरु गर्नुहोस्
-#. toolbar button in the main window; toolbar button in phone.rs
+#. toolbar button in the main window; toolbar button in phone.rs; toolbar button in phonetorrent.rs
 #. verb: stop the selected downloads
 #, machine
 toolbar	Stop	रोक्नुहोस्

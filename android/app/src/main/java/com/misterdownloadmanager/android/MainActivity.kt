@@ -23,6 +23,18 @@ import java.io.File
  */
 class MainActivity : GameActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        if (detached) {
+            // Opened again while the downloads went on without a screen (onDestroy): the app
+            // closes as Exit does (they stop and save where they are) and starts again in a new
+            // process, where they go on at once. Before GameActivity's onCreate, which would wait
+            // for the destroyed activity's native side to end, which it can't (no window to close).
+            Log.i("mdm", "opened again after its screen was closed: starting the app again")
+            nativeEnding()
+            Notices.clearRunning(applicationContext)
+            Transfers.stop(applicationContext)
+            startAgain(intent)
+            return
+        }
         if (started) {
             // A second activity in this process (onDestroy normally ends the process first): the
             // native side can't run again in it (one window event loop per process), so the app
@@ -178,6 +190,20 @@ class MainActivity : GameActivity() {
     }
 
     override fun onDestroy() {
+        if (!isChangingConfigurations && Transfers.wanted && keepNative()) {
+            // The screen closes (the app swiped away from Recents, or Android reclaiming the
+            // activity) while downloads run: they go on, the app's process with them, kept by the
+            // transfer job or service and its notification (#2200). The native side stays as it
+            // is, without a window, as while the app is in the background (its background runner
+            // ticks it); GameActivity's onDestroy leaves it (it ends only a native side it owns).
+            // Once nothing downloads, the app ends (libmdm.so's background runner); opened again
+            // before, it starts again in a new process (onCreate).
+            Log.i("mdm", "the screen is closed while downloads run: they go on in the background")
+            nativeDetached()
+            detached = true
+            super.onDestroy()
+            return
+        }
         // The app's end, now (its downloads stop and save, the list and settings are written,
         // as Exit does): GameActivity's destruction waits for the app's thread, which can't end
         // without a window to draw, nor go on in the next activity (a process runs one window
@@ -200,11 +226,30 @@ class MainActivity : GameActivity() {
     /** The app started again in a new process with `intent` (null: as its launcher icon does). */
     private fun startAgain(intent: Intent?) = Restart.now(this, intent)
 
+    /**
+     * GameActivity's native side left running past this activity's destruction: its onDestroy
+     * ends the native side only while this activity owns it (`nativeHandleOwner`), and would wait
+     * for its thread, which the app's window loop can't end without a window. False if this
+     * GameActivity has no such field (another version): the app ends with its screen, as before.
+     */
+    private fun keepNative(): Boolean = try {
+        GameActivity::class.java.getDeclaredField("nativeHandleOwner")
+            .apply { isAccessible = true }
+            .set(null, null)
+        true
+    } catch (e: ReflectiveOperationException) {
+        Log.w("mdm", "GameActivity's native side can't be kept: the downloads stop with the screen", e)
+        false
+    }
+
     private external fun nativeHost(platform: Any)
 
     private external fun nativeBack()
 
     private external fun nativeEnding()
+
+    /** The activity is destroyed and the app goes on without a screen while downloads run (onDestroy). */
+    private external fun nativeDetached()
 
     private external fun nativeEditorAction()
 
@@ -228,6 +273,14 @@ class MainActivity : GameActivity() {
         /** An activity has started the native side in this process (once per process). */
         @Volatile
         private var started = false
+
+        /**
+         * The activity was destroyed while downloads ran and the app goes on without a screen
+         * (onDestroy): its native side still runs, and no activity can start it again in this
+         * process.
+         */
+        @Volatile
+        private var detached = false
 
         /** A debug build's test extra: the activity relaunched as Android does ([recreate]). */
         const val TEST_RELAUNCH = "com.misterdownloadmanager.android.TEST_RELAUNCH"

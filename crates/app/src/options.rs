@@ -1780,12 +1780,18 @@ impl OptionsDialog {
             );
         }
         winui::etched_h(&p, o.x + 21.0, o.y + 217.0, 381.0);
+        // Android starts nothing behind the dialog (app.rs `EARLY_START`): shown off and greyed.
+        let mut never = false;
         winui::checkbox_light(
             ui,
             o + vec2(24.0, 231.0),
-            &mut s.start_immediately,
+            if crate::app::EARLY_START {
+                &mut s.start_immediately
+            } else {
+                &mut never
+            },
             "Start downloading immediately while displaying \"Download File Info\" dialog",
-            true,
+            crate::app::EARLY_START,
         );
         winui::checkbox_light(
             ui,

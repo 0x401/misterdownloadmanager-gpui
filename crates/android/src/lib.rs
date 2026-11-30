@@ -169,6 +169,16 @@ pub extern "system" fn Java_com_misterdownloadmanager_android_MainActivity_nativ
     mdm_app::android::activity_ending();
 }
 
+/// `MainActivity.nativeDetached()`: the activity is destroyed while downloads run, and the app
+/// goes on without a screen (`mdm_app::android::activity_detached`).
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_misterdownloadmanager_android_MainActivity_nativeDetached(
+    _env: *mut jni::sys::JNIEnv,
+    _this: jni::sys::jobject,
+) {
+    mdm_app::android::activity_detached();
+}
+
 /// `MainActivity.nativeHost(platform)`: Kotlin's `Platform` (the keystore, exact alarms, wake
 /// locks and the downloads' foreground service), given to the app as its host once per process.
 #[unsafe(no_mangle)]
@@ -302,6 +312,12 @@ impl mdm_app::android::Host for JavaHost {
     fn restart(&self) {
         if let Err(e) = self.call("restart", [None; 4]) {
             log::warn!("starting the app again: {e}");
+        }
+    }
+
+    fn exit(&self) {
+        if let Err(e) = self.call("exit", [None; 4]) {
+            log::warn!("ending the app: {e}");
         }
     }
 

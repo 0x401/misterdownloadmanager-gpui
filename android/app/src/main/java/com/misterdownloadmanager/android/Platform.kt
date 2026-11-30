@@ -14,6 +14,7 @@ import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.PowerManager
+import android.os.Process
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -110,6 +111,14 @@ object Platform {
                 Notices.clearRunning(app)
                 Transfers.stop(app)
                 Restart.now(activity.get() ?: app, null)
+                "ok:"
+            }
+            // No screen and nothing runs any more (MainActivity.onDestroy kept the app for its
+            // downloads): the process ends, the running downloads' notifications with it.
+            "exit" -> {
+                Notices.clearRunning(app)
+                Transfers.stop(app)
+                Process.killProcess(Process.myPid())
                 "ok:"
             }
             "toBack" -> activity.get()?.let {

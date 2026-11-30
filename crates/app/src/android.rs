@@ -43,9 +43,26 @@ mod background {
         }
     }
 
+    /// The activity was destroyed while downloads ran, and the app goes on without a screen
+    /// (`MainActivity.onDestroy`, #2200): once nothing has run for [`END_AFTER`], it ends.
+    static DETACHED: AtomicBool = AtomicBool::new(false);
+
+    /// How long the app stays without a screen once nothing downloads, before it ends: a tick
+    /// or two for a queue's next start. Short: once the transfer job or service is gone,
+    /// Android freezes the process within about ten seconds (Android 14's cached-app freezer),
+    /// and it would end only when thawed.
+    const END_AFTER: Duration = Duration::from_secs(3);
+
+    /// `MainActivity.onDestroy` with downloads running ([`DETACHED`]).
+    pub fn detached() {
+        DETACHED.store(true, Ordering::SeqCst);
+        WAKE.1.notify_all();
+    }
+
     fn run(app: &Weak<Mutex<crate::app::App>>) {
         // A context of its own: the window's is left to the window's passes.
         let ctx = egui::Context::default();
+        let mut idle_since: Option<std::time::Instant> = None;
         loop {
             if VISIBLE.load(Ordering::SeqCst) {
                 let guard = WAKE.0.lock().unwrap_or_else(|e| e.into_inner());
@@ -53,9 +70,32 @@ mod background {
                 continue;
             }
             // The app ended (the activity destroyed): so does this.
-            let Some(app) = app.upgrade() else { return };
-            let mut app = super::lock(&app);
+            let Some(shared) = app.upgrade() else { return };
+            let mut app = super::lock(&shared);
             let busy = app.background_busy();
+            if DETACHED.load(Ordering::SeqCst) {
+                if !busy && idle_since.is_none() {
+                    tracing::info!("no screen and nothing runs: the app ends in a moment");
+                }
+                if busy {
+                    idle_since = None;
+                } else if idle_since
+                    .get_or_insert_with(std::time::Instant::now)
+                    .elapsed()
+                    >= END_AFTER
+                {
+                    // No screen and nothing to do: the app ends as Exit ends it, its process
+                    // with it (the next start begins afresh).
+                    tracing::info!("nothing runs and the app has no screen: it ends");
+                    app.end_within(Duration::from_millis(2500));
+                    drop(app);
+                    mdm_crash::logs::flush(Duration::from_secs(2));
+                    if let Some(h) = super::host() {
+                        h.exit();
+                    }
+                    return;
+                }
+            }
             if busy {
                 super::take_stops(&mut app);
                 let mut out = ctx.run_pass(egui::RawInput::default(), |ctx| {
@@ -132,6 +172,9 @@ pub trait Host: Send + Sync + 'static {
     /// Start the app again in a new process, this one ending (`Restart.kt`): its window's loop
     /// ended though nobody asked ([`run`]).
     fn restart(&self) {}
+    /// End the app's process: it has no screen and nothing runs any more (`background`); the
+    /// running downloads' notifications go with it.
+    fn exit(&self) {}
 }
 
 /// The clipboard's text ([`Host::clipboard`]), as lib.rs `clipboard_text` reads it elsewhere.
@@ -719,6 +762,20 @@ static RUNNING: std::sync::Mutex<Option<std::sync::Weak<std::sync::Mutex<crate::
 /// input until Android said the app wasn't responding.
 #[cfg(target_os = "android")]
 pub fn activity_ending() {
+    activity_end();
+}
+
+/// `MainActivity.onDestroy` while downloads run: the activity goes, the app stays without a
+/// screen and its downloads go on in the background (#2200); it ends once nothing runs
+/// (`background`).
+#[cfg(target_os = "android")]
+pub fn activity_detached() {
+    tracing::info!("the screen is closed: the downloads go on without it");
+    background::detached();
+}
+
+#[cfg(target_os = "android")]
+fn activity_end() {
     ENDING.store(true, std::sync::atomic::Ordering::SeqCst);
     let app = RUNNING
         .lock()

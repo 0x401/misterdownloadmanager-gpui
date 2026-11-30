@@ -137,6 +137,9 @@ These changes come in version 0.6.0.
 
 ### Fixed
 
+- **Download later, then Cancel in its queue panel, no longer stops a download** ([#2203](https://github.com/anefzaoui/misterdownloadmanager/issues/2203)): with **Start downloading immediately while displaying "Download File Info" dialog** on, a download that had started behind the dialog was stopped as soon as **Download later** was pressed, and stayed stopped when the queue selection panel was cancelled. It now stops only once a queue is picked; **Cancel** leaves it running as it was.
+- **Android (the coming app): downloads go on when the app is swiped away from Recents** ([#2200](https://github.com/anefzaoui/misterdownloadmanager/issues/2200)), with their notification, as they do after Home; the app ends by itself once nothing downloads, and opened again before that it comes back with them. And nothing downloads before **Start download** ([#2202](https://github.com/anefzaoui/misterdownloadmanager/issues/2202)): on a phone the **Start downloading immediately** setting is off, so **Add link** and a shared link only show the file's name and size until you choose.
+
 - **Android: the app comes back when Android starts its screen again.** Android starts an app's
   screen again for some changes (a SIM registering, a system overlay installed, as on a phone just
   started); MDM's screen stayed black and Android said it wasn't responding. MDM now takes every

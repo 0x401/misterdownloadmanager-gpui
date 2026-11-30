@@ -55,7 +55,10 @@ gradle assembleFullDebug -Pmdm.abis=arm64-v8a,armeabi-v7a,x86_64
 ```
 
 Or from the repository's root, with the JDK, the SDK and Gradle found for you (the same on
-Windows, macOS and Linux): `node tools/android/build-android.mjs assembleFullDebug`. A release
+Windows, macOS and Linux): `node tools/android/build-android.mjs assembleFullDebug`. The
+quickest build to try a change on a phone (the Play edition, arm64-v8a, the `android-dev`
+profile, installed with adb): `node tools/android/build-android.mjs dev --install`
+([RELEASING.md](RELEASING.md#a-test-build-for-a-phone)). A release
 (both editions, every ABI, signed): `node tools/android/build-android.mjs release`, see
 [RELEASING.md](RELEASING.md). A release build without the maintainer's key is unsigned, never
 signed with the debug key.

@@ -202,6 +202,14 @@ codegen-units = 16
 debug = false
 strip = true
 
+# A test build of the Android app for a phone (`node tools/android/build-android.mjs dev`): the
+# CI build's optimisation, built incrementally in many small units, so that after a change only
+# what changed is compiled again (android/RELEASING.md has the times).
+[profile.android-dev]
+inherits = "android-ci"
+incremental = true
+codegen-units = 256
+
 # Hashing is unusably slow unoptimised (a 3 MiB SHA-256 took seconds in debug tests): build
 # the checksum crates optimised in dev too.
 [profile.dev.package.sha2]

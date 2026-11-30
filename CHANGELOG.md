@@ -143,7 +143,13 @@ These changes come in version 0.6.0.
   with it instead of the whole screen being zoomed). It opens on a launch screen in its own
   colours, kept until its first frame, with nothing grey in between. **Pause all** says how many
   downloads it paused, with **Undo**. A wait only shows a loader when it lasts (from 300 ms,
-  then for at least half a second), so quick answers don't flicker.
+  then for at least half a second), so quick answers don't flicker. Lists follow the finger
+  exactly and fling on when it lets go; the first swipe after a start used to do nothing, and
+  a quick one stopped short. One colour rule: a screen's main button is MDM's green, a
+  deletion's red, and the blue marks state and links only. On its side, the phone puts the
+  pages on a rail, on the right in a right-to-left language too, its labels whole at any font
+  size; at a large font the rows' icons grow with the text, and **Add link** folds to its icon
+  while the list is scrolled.
 - **Android: Settings as a phone's settings.** A list of categories with what each is set to,
   each opening a page of rows: a switch for each on/off setting, a dialog for a number or a
   choice, Android's own folder picker for each category's folder; **Torrents** has its sharing
@@ -163,6 +169,77 @@ These changes come in version 0.6.0.
   and an empty list says what to do. A torrent opens on its own page with **General**,
   **Files**, **Peers** and **Trackers** tabs (its peers and trackers weren't shown on the phone,
   [#2206](https://github.com/anefzaoui/misterdownloadmanager/issues/2206)).
+- **Android: Download video's qualities as a sheet.** Once a video is looked up, its qualities
+  rise as a sheet over the page instead of taking its place: the video's picture and name, one
+  row per quality (its resolution, container, codec and size), **Audio only** under them, and
+  **Download** always at the bottom, the list scrolling under it. A phone starts on the best of
+  1080p or less in H.264 when the site has it (an upright reel counts its width), not a 4K AV1
+  file most phones can't play smoothly. While the page is read, the sheet shows the shape of its
+  list with "Getting the video...". **Back** closes the sheet and leaves the page's options as
+  they were. The desktop is unchanged.
+- **Android: every setting as a phone page.** The desktop's Options window no longer opens on
+  a phone: **Options** opens the phone's Settings, which now has everything a phone uses, each
+  change applied at once. **Connection** has the more-than-32-connections switch, each
+  server's own number of connections, the download limits, the User-Agent and the DNS
+  (another DNS by its DNS over HTTPS address), and opens **Proxy / Socks**, **Sites Logins**
+  (with the allowed certificates), **Site rules** and **Accounts** (adding a debrid account by
+  code, password or token) as pages of their own; **Archives** covers extracting, testing, the
+  archive passwords and Link grabber; **General** the dates and times, and asks in a phone's
+  words (**Ask before each download**, **When a link is already in the list**); the desktop's
+  **Download complete** and **Download File Info** switches, which a phone has no use for, are
+  gone. What makes something (a
+  login, a server's exception, a category) is a sheet with its fields full width and one
+  button, the keyboard's action key going from field to field. Settings has a search. The
+  language list shows each language's flag (the phone's own language a globe). **About** is a
+  page with the version (a tap copies it), who makes MDM (its maintainer and its contributors,
+  each a link), and its links. What only a desktop has (the browser add-on's file types, the
+  Trash, choosing a 7-Zip, Click'n'Load) isn't shown on a phone.
+- **Android: every window is a phone screen.** Nothing on a phone is a desktop window drawn
+  smaller any more, and a check in the emulator's test fails if one comes back. **Download
+  video** is a page with every option (the address and Look up, the video's card, the quality,
+  Save to with Android's folder picker, the file name, the sound, subtitles, only a part from
+  one time to another, chapters, the cover) and **Download Now** and **Later** at its bottom;
+  **Add torrent**, **Batch download**, **Link grabber**, galleries, playlists, **Zip preview**
+  and **Helpers** are pages too (the Google Play edition has no Helpers: Download video says
+  which yt-dlp is built into the app). A video's page shared with MDM opens Download video, and
+  Link grabber takes a page's address or pasted links.
+  A download's **Properties** and connection settings, **Verify checksum**, **Move/Rename**, a
+  torrent's files and **Torrent settings** are pages and sheets of rows; a download's own page
+  lists its figures as rows with **Pause** and **Cancel** at its bottom; and the questions
+  (a duplicate link, a damaged archive, an archive's password, a folder to create, **Download
+  complete**) are sheets that **Back** closes. The **Queues** tab
+  shows each queue as a card with its own page (its times with Android's time picker, its
+  days, what happens when it's done), and **Download later** is a sheet.
+- **Android: deleting can be undone.** Removing downloads shows a snackbar with **Undo**, and
+  the sheet says plainly whether the file goes too (and remembers the choice). The selection
+  bar shows what applies to what is chosen (Share and Open for finished files, Pause for
+  running ones), the menu is a sheet of the phone's own commands, and sorting is a short list.
+  The filters include **Downloading** and **Failed**, and a row's speed and time left wrap
+  instead of being cut.
+- **Android: notifications that say what happened.** A failed download notifies (a tap opens
+  MDM, where its row has **Retry**); a finished one rings as Android's notifications do, and a
+  damaged archive isn't called complete; the downloads' notifications are one group, each with
+  **Pause** and then **Resume**, gone when the download is removed. MDM asks to send notifications at the first download, not over the
+  first start, and when they're off a notice says what that means, with **Allow**.
+- **Android: the first start, the browser and the screen.** The first start is a Welcome page
+  (the language is one row on it). The browser shows MDM's bottom bar (hidden while a page
+  scrolls down), says where a caught download went with **View**, closes private tabs from its
+  bar and refreshes by pulling down; **Back** from Download video opened in the browser goes
+  back to the page. Turned on its side or on a tablet, the app keeps its phone screens, with a
+  navigation rail in landscape. Offline, a notice says so, errors are in plain words, downloads
+  that stopped for the network go on when it is back, and a download whose server can't resume
+  says so (**Retry** downloads it again from the start, after asking). **Resume all** comes back
+  when nothing runs, **Open folder** opens the download's own folder, and the first start offers
+  to open links with MDM. **Help** is a page of quick answers and the guide, **Tell a friend**
+  is Android's share sheet, **Check for updates** a page (on Google Play: updates come from
+  Google Play), and after a crash a page offers to send the report on GitHub.
+- **Android: the keyboard's Delete works in the phone's text boxes.** A held or repeated Delete
+  deletes as it does in other apps, in an address that was pasted or filled in too; the keyboard
+  no longer jumps while deleting.
+- **Android: videos that need a sign-in.** When a site lets only signed-in viewers have a
+  video, **Sign in with MDM's browser** opens the site's page in MDM's browser; after signing in,
+  **Signed in, try again** looks the video up with that site's own cookies only, kept in the
+  app's own storage and removed with **Clear browsing data**.
 
 ### Fixed
 

@@ -383,6 +383,11 @@
 #. Site rules window: in the empty list of rules, under its title
 #, machine
 	A rule sets the connections, User-Agent, headers or proxy for one site.	Кагыйдә бер сайт өчен тоташуларны, кулланучы агентын, HTTP башлыкларын яки проксины билгели.
+#. text in the Options window
+#. Options → Remote → aria2 RPC: the secret typed is too short or has spaces; {n} = the least number of characters
+#. {n} = a number (keep the braces as they are)
+#, machine
+	A secret needs at least {n} characters and no spaces: the one before stays.	Сер өчен кимендә {n} символ кирәк һәм буш урыннар булырга тиеш түгел: алдагысы кала.
 #. text in errors.rs
 #. an error: a server on this computer redirected the download to the internet, which would not go through the chosen network adapter; {adapter} its name
 #, machine
@@ -603,6 +608,7 @@
 #, machine
 	Address typed	Кертелгән адрес
 #. text in the Options window; text in preview.rs; text in a download's Properties window
+#. Options → Remote → aria2 RPC: label before the address programs are given
 #. Options → DNS over HTTPS: label before the server's https:// address
 #, machine
 	Address:	Адрес:
@@ -697,6 +703,10 @@
 #. text in a dialog box
 #, machine
 	Also delete the file from disk	Файлны дисктан да бетерергә
+#. text in the Options window
+#. Options → Remote → aria2 RPC check box: also take calls from other devices, on the addresses chosen in Remote's "Listen on"
+#, machine
+	Also from the local network (Remote's Listen on)	Шулай ук җирле челтәрдән (Ерактан торып тыңлау)
 #. checkbox in the Options window
 #, machine
 	Also take files the browser would open (PDF, music, video)	Браузер ача торган файлларны да алу (PDF, музыка, видео)
@@ -771,6 +781,10 @@
 #. Site rule: OK with a site another rule already has
 #, machine
 	Another rule is for this site already: change that one	Бу сайт өчен кагыйдә бар инде: аны үзгәртегез
+#. checkbox in the Options window
+#. Options → Remote → aria2 RPC check box (off by default)
+#, machine
+	Answer aria2 RPC calls	aria2 RPC шалтыратуларына җавап бирү
 #. text in the Options window
 #. Options → Proxy / Socks: Test's answer; {ms} milliseconds; {ip} the internet address the site saw (the proxy's, or this computer's without one)
 #, machine
@@ -829,6 +843,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Argentina	Аргентина
+#. text in the settings
+#. the aria2 RPC's secret (Options → Remote → aria2 RPC) in the system's keychain (Credential Manager, the keyring): its name there
+#, machine
+	aria2 RPC secret	aria2 RPC сере
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1078,7 +1096,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Canada	Канада
-#. button in the Batch download window; button in categories.rs; text in the Checksum window; text in a dialog box; button in a dialog box; button in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's progress window; text in a download's progress window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zippreview.rs
+#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's progress window; text in a download's progress window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zippreview.rs
 #. button: stop downloading the update
 #, machine
 	Cancel	Баш тарту
@@ -1472,6 +1490,10 @@
 #. crash report window button: copy the report's text
 #, machine
 	Copy report	Хисапны күчереп алу
+#. button in the Options window
+#. Options → Remote → aria2 RPC button: copy the secret
+#, machine
+	Copy secret	Серне күчерү
 #. text in a download's progress window
 #, machine
 	Copy the address	Адресны күчереп алу
@@ -2110,6 +2132,10 @@
 #, machine
 	Event	Вакыйга
 #. text in the Options window
+#. Options → Remote → aria2 RPC, at the bottom: what programs can and can't do
+#, machine
+	Every call needs the secret. Programs can add, pause and remove downloads and see the list; they never run anything on this computer.	Һәр шалтыратуга сер кирәк. Программалар йөкләүләрне өсти, туктата һәм бетерә ала, шулай ук исемлекне карый ала; алар бу компьютерда бернәрсә дә эшләтмиләр.
+#. text in the Options window
 #. Options → Network adapter: every connection goes out through the chosen adapter, from this address (none goes another way); {ip} its address
 #, machine
 	Every connection goes through it, from {ip}.	Һәр тоташу аның аша, {ip} адресыннан уза.
@@ -2495,6 +2521,10 @@
 #. message or event log entry in the main window
 #, machine
 	from a torrent file	торрент файлыннан
+#. text in aria2.rs
+#. where a download came from (its Properties): a program that speaks aria2's RPC (AriaNg, a browser add-on, a script)
+#, machine
+	from an aria2 program	aria2 программасыннан
 #. option (radio button) in the Options window
 #. Options → Sites Logins → Cookies for video sites: read the cookies of the browser chosen in the list after it
 #, machine
@@ -2938,6 +2968,10 @@
 #, machine
 	it needs a password	аңа серсүз кирәк
 #. text in the Options window
+#. Options → Remote → aria2 RPC: on, but it has no secret yet
+#, machine
+	It needs a secret first.	Башта сер кирәк.
+#. text in the Options window
 #, machine
 	It shows no code now. Click Pair a device there first.	Ул хәзер код күрсәтми. Башта анда «Җайланманы бәйләү» төймәсенә басыгыз.
 #. text in extracting archives (a download's log, the Archive password window)
@@ -3150,6 +3184,10 @@
 #. Options → Remote check box (off by default)
 #, machine
 	Let phones and computers on the local network control MDM	Җирле челтәрдәге телефоннарга һәм компьютерларга MDM белән идарә итәргә рөхсәт итәргә
+#. checkbox in the Options window
+#. Options → Remote → aria2 RPC check box: web pages of other sites may call it (AriaNg opened in a browser tab); they still need the secret
+#, machine
+	Let web pages use it (AriaNg in a browser tab)	Веб-битләргә кулланырга рөхсәт итү (браузер битендә AriaNg)
 #. text in helpers.rs
 #. Video helpers: what the JavaScript runtime is for, after its name (yt-dlp is a program's name)
 #, machine
@@ -3875,6 +3913,10 @@
 #. RSS feeds window, Download rules: make a new rule
 #, machine
 	New rule	Яңа кагыйдә
+#. button in the Options window
+#. Options → Remote → aria2 RPC button: make a new random secret (programs need the new one)
+#, machine
+	New secret	Яңа сер
 #. text in the Options window
 #. window title: adding a site rule
 #, machine
@@ -3903,7 +3945,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Niue	Ниуэ
-#. button in a dialog box; text in a download's progress window
+#. button in a dialog box; text in a dialog box; text in a download's progress window
 #, machine
 	No	Юк
 #. text in the Options window
@@ -4217,6 +4259,10 @@
 #, machine
 	Off: a finished torrent stops, like any download.	Сүндерелгән: тәмамланган торрент теләсә нинди йөкләү кебек туктый.
 #. text in the Options window
+#. Options → Remote → aria2 RPC: it is off (the default)
+#, machine
+	Off: no program can send downloads this way.	Сүндерелгән: бер программа да бу юл белән йөкләүләр җибәрә алмый.
+#. text in the Options window
 #. Options → Remote → Status: the remote control is off
 #, machine
 	Off: nothing on the network can reach MDM.	Сүндерелгән: челтәрдә бернәрсә дә MDMга ирешә алмый.
@@ -4231,13 +4277,17 @@
 #. Link grabber, a link's status: the server hasn't the file; {status} is the HTTP code (404)
 #, machine
 	Offline ({status})	Офлайн ({status})
-#. button in the Batch download window; button in categories.rs; text in the Checksum window; text in a dialog box; button in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's Properties window; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; text in zippreview.rs
+#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's Properties window; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; text in zippreview.rs
 #, machine
 	OK	ОК
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
 	Oman	Оман
+#. text in the Options window
+#. Options → Remote → aria2 RPC: on; {address} = the address programs are given (http://127.0.0.1:6800/jsonrpc)
+#, machine
+	On at {address}	{address} адресында кабызылган
 #. text in the Scheduler window
 #. the Scheduler, under "Wake the computer to run this queue" (Windows): its power option "Allow wake timers" is off, on battery
 #, machine
@@ -4648,6 +4698,10 @@
 #. category name: programs and installers (exe, msi)
 #, machine
 	Programs	Программалар
+#. text in the Options window
+#. Options → Remote → aria2 RPC: what it does; AriaNg and aria2 are programs' names
+#, machine
+	Programs made for aria2 (AriaNg, browser add-ons that send downloads to aria2, scripts) can send their downloads to MDM. Give them the address and the secret below.	aria2 өчен ясалган программалар (AriaNg, aria2-га йөкләүләр җибәрүче браузер өстәмәләре, скриптлар) үзләренең йөкләүләрен MDM-га җибәрә алалар. Аларга түбәндәге адресны һәм серне бирегез.
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Properties of the selected download	Сайланган йөкләмәнең үзлекләре
@@ -5058,6 +5112,10 @@
 #. text in the Batch download window
 #, machine
 	Second file:	Икенче файл:
+#. text in the Options window
+#. Options → Remote → aria2 RPC: label before the secret box (aria2's "RPC secret token")
+#, machine
+	Secret:	Сер:
 #. text in a dialog box
 #. window title when a server's HTTPS certificate is refused
 #, machine
@@ -7423,7 +7481,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Yemen	Йәмән
-#. button in a dialog box; text in the Options window; text in a download's progress window
+#. button in a dialog box; text in a dialog box; text in the Options window; text in a download's progress window
 #, machine
 	Yes	Әйе
 #. button in helpers.rs

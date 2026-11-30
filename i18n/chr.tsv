@@ -532,6 +532,7 @@
 #, machine
 	Address typed	ᏗᏓᏂᎸᎩ ᏗᎪᏪᎵ ᏗᏟᏍᏙᏗ ᎨᏒᎢ
 #. text in the Options window; text in preview.rs; text in a download's Properties window
+#. Options → Remote → aria2 RPC: label before the address programs are given
 #. Options → DNS over HTTPS: label before the server's https:// address
 #, machine
 	Address:	ᏗᏟᎶᏍᏔᏅᎯ ᎦᎸᎠᏗ:
@@ -692,6 +693,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Argentina	ᎠᏥᏂᏘᏂᎠ
+#. text in the settings
+#. the aria2 RPC's secret (Options → Remote → aria2 RPC) in the system's keychain (Credential Manager, the keyring): its name there
+#, machine
+	aria2 RPC secret	aria2 RPC ᎤᏕᎵᏛ
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -941,7 +946,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Canada	ᎧᎾᏓ
-#. button in the Batch download window; button in categories.rs; text in the Checksum window; text in a dialog box; button in a dialog box; button in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's progress window; text in a download's progress window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zippreview.rs
+#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's progress window; text in a download's progress window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zippreview.rs
 #. button: stop downloading the update
 #, machine
 	Cancel	ᎠᎦᏘᎴᎢ
@@ -1340,6 +1345,10 @@
 #. crash report window button: copy the report's text
 #, machine
 	Copy report	ᏗᏟᎶᏍᏔᏅᎯ ᏗᎪᏪᎵ ᏗᎦᎴᏴᏍᏗ
+#. button in the Options window
+#. Options → Remote → aria2 RPC button: copy the secret
+#, machine
+	Copy secret	ᎤᏕᎵᏛ ᏚᏟᎶᏍᏓ
 #. text in a download's progress window
 #, machine
 	Copy the address	ᏗᏓᎴᏂᏍᎩ ᎭᏓᏗᏍᏓ
@@ -1529,6 +1538,10 @@
 #. column title: a paired phone's or computer's name
 #, machine
 	Device	ᎠᏓᏁᏟᏴᏍᏗ
+#. text in the Options window
+#. Options → Remote → Send to devices: label above the list of devices this MDM sends to
+#, machine
+	Devices this MDM sends to:	MDM ᎯᎠ ᏗᎦᎴᏴᏔᏅᎯ ᏗᎦᏃᎴᏍᏗ:
 #. text in the Add torrent window
 #. the DHT (finding peers without trackers) is turned off in Torrent settings
 #, machine
@@ -1974,6 +1987,10 @@
 #, machine
 	Event	ᏄᎵᏍᏔᏅᎢ
 #. text in the Options window
+#. Options → Remote → aria2 RPC, at the bottom: what programs can and can't do
+#, machine
+	Every call needs the secret. Programs can add, pause and remove downloads and see the list; they never run anything on this computer.	ᏂᎦᎥ ᏗᎦᎴᏴᏔᏅᎯ ᎤᏕᎵᏛ ᎤᏚᏓᎴ. ᏗᎦᎴᏴᏔᏅᎯ ᏰᎵᏉ ᏯᏂმატᏓ, ᏯᏂᏍᏓᏲᏍᏓ ᎠᎴ ᏯᏂᎲᏍᏓ ᏗᎦᏃᎴᏍᏗ ᎠᎴ ᏯᏂᎪᏩᏛᏓ ᎤᎾᏓᏎᏍᏗ; ᎥᏝ ᎢᎸᎯᏳ ᎪᎱᏍᏗ ᏱᏚᏂᎸᏫᏍᏓᏁᎰ ᎯᎠ ᎢᏗᏓᏛᏁᎯ.
+#. text in the Options window
 #. Options → Network adapter: every connection goes out through the chosen adapter, from this address (none goes another way); {ip} its address
 #, machine
 	Every connection goes through it, from {ip}.	ᏂᎦᏓ ᎠᏓමුᏍᏙᏗ ᎾᎿ ᎠᎶᎠ, {ip} ᏅᏓᏳᏓᎴᏅᏓ.
@@ -2294,6 +2311,10 @@
 #. remote control page (on a phone): question before unpairing this phone
 #, machine
 	Forget this device? It needs a new code to connect again.	ᎤᏅᏓᏗᏍᏗ ᎯᎠ ᎠᏓᏁᏟᏴᏍᏗ? ᎢᎬᏱ ᎢᏗᏢ ᎠᏎᏍᏙᏗ ᎤᏚᎵᎭ ᏔᎵᏁ ᏗᏓᏚᎪᏗ.
+#. text in the Options window
+#. Options → Remote → Send to devices: label above the list of MDMs found on the local network (not paired yet)
+#, machine
+	Found on this network:	ᎯᎠ ᎢᏗᏓᏛᏁᎯ ᏚᏃᏢᏔᏅᎯ:
 #. text in the Scheduler window
 #. Friday, as short as a calendar's column head (two letters in English)
 #, machine
@@ -2355,6 +2376,10 @@
 #. message or event log entry in the main window
 #, machine
 	from a torrent file	ᏗᏓᎴᏂᏍᏗ ᏗᏓᎴᏂᏍᏗ
+#. text in aria2.rs
+#. where a download came from (its Properties): a program that speaks aria2's RPC (AriaNg, a browser add-on, a script)
+#, machine
+	from an aria2 program	aria2 ᏗᎦᎴᏴᏔᏅᎯ ᏅᏓᏳᏓᎴᏅᎯ
 #. option (radio button) in the Options window
 #. Options → Sites Logins → Cookies for video sites: read the cookies of the browser chosen in the list after it
 #, machine
@@ -2767,10 +2792,16 @@
 #, machine
 	Issuer: {issuer}	ᏗᏓᎴᏂᏍᎩ: {issuer}
 #. text in the Options window
+#, machine
+	It could not be paired.	ᎥᏝ ᏱᏚᎾᏚᏓᎸ.
+#. text in the Options window
 #. Options → Remote → Status: it could not start; {error} = the system's reason
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	It could not start: {error}	ᎥᏝ ᎢᎬᏱ ᎢᏗᏢ: {error}
+#. message or event log entry in the main window
+#, machine
+	it does not answer. Check that MDM runs there, on the same network.	ᎥᏝ ᏱᎦᏁᎦ. ᏩᎦᏔᎯ MDM ᎾᎿ ᎢᏗᏓᏛᏁᎯ ᎨᏒᎢ, ᎾᏍᎩᏯ ᎢᏗᏓᏛᏁᎯ ᎨᏒᎢ.
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
 #, machine
@@ -2791,6 +2822,10 @@
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
 #, machine
 	it needs a password	ᎢᏗᎦᎴᏴᏔᏅᎯ ᎤᎾᏕᎳᎰᏒ
+#. text in the Options window
+#. Options → Remote → aria2 RPC: on, but it has no secret yet
+#, machine
+	It needs a secret first.	ᎢᎬᏱ ᎤᏕᎵᏛ ᎤᏚᏓᎴ.
 #. text in the Options window
 #, machine
 	It shows no code now. Click Pair a device there first.	ᎾᏍᎩ ᎥᏝ ᎪᏪᎵ ᎪᎯ ᎨᏒ ᏱᎬᏂᏏ. ᎢᎬᏱ ᎾᎿ ᎦᏙᏱ ᏗᏟᏍᏔᏅᎯ ᏗᏙᏓᎸᎢ ᎯᎪᎵᏯ.
@@ -3004,6 +3039,10 @@
 #. Options → Remote check box (off by default)
 #, machine
 	Let phones and computers on the local network control MDM	ᎤᎾᏕᏗ ᏗᏓᏚᎪᏗ ᎠᎴ ᏗᏓᏚᎪᏗ ᎢᏗᏢ ᎤᏃᎴᎢ ᎢᏗᏢ MDM
+#. checkbox in the Options window
+#. Options → Remote → aria2 RPC check box: web pages of other sites may call it (AriaNg opened in a browser tab); they still need the secret
+#, machine
+	Let web pages use it (AriaNg in a browser tab)	ᏫᏓᎧᎾᏓ ᏗᏓᎴᏔᏅᎯ ᏯᏂᎸᏫᏍᏓᏁᎵ (AriaNg ᏗᏓᎴᏔᏅᎯ ᏕᎦᏃᎴᏍᏗ)
 #. text in helpers.rs
 #. Video helpers: what the JavaScript runtime is for, after its name (yt-dlp is a program's name)
 #, machine
@@ -3729,6 +3768,10 @@
 #. RSS feeds window, Download rules: make a new rule
 #, machine
 	New rule	ᎢᏤ ᎢᏯᏛᏁᏗ
+#. button in the Options window
+#. Options → Remote → aria2 RPC button: make a new random secret (programs need the new one)
+#, machine
+	New secret	ᎢᏤ ᎤᏕᎵᏛ
 #. text in the Options window
 #. window title: adding a site rule
 #, machine
@@ -3757,7 +3800,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Niue	ᏂᏳ
-#. button in a dialog box; text in a download's progress window
+#. button in a dialog box; text in a dialog box; text in a download's progress window
 #, machine
 	No	ᎥᏝ
 #. text in the Options window
@@ -4071,6 +4114,10 @@
 #, machine
 	Off: a finished torrent stops, like any download.	ᎠᎴᏅᏗᏍᎬᎢ: ᎤᏍᏆᏛ torrent ᎠᎴᏅᏗᏍᎬᎢ, ᎾᏍᎩᏯ ᏂᎦᎥ ᏗᏗᏍᎪᎸᏔᏅᎢ.
 #. text in the Options window
+#. Options → Remote → aria2 RPC: it is off (the default)
+#, machine
+	Off: no program can send downloads this way.	ᎠᎦᏙᎲᏍᏔᏅᎯ: ᎥᏝ ᎢᎸᎯᏳ ᏗᎦᎴᏴᏔᏅᎯ ᏱᎦᏃᎴᏍᏗ ᎯᎠ ᎢᏗᏓᏛᏁᎯ.
+#. text in the Options window
 #. Options → Remote → Status: the remote control is off
 #, machine
 	Off: nothing on the network can reach MDM.	ᎢᏗᏢ: ᎥᏝ ᎢᏗᏢ ᎢᏗᏢ ᎢᏗᏢ MDM.
@@ -4085,13 +4132,17 @@
 #. Link grabber, a link's status: the server hasn't the file; {status} is the HTTP code (404)
 #, machine
 	Offline ({status})	ᎥᏝ ᎢᏗᎦᎴᏴᏔᏅᎯ ({status})
-#. button in the Batch download window; button in categories.rs; text in the Checksum window; text in a dialog box; button in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's Properties window; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; text in zippreview.rs
+#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's Properties window; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; text in zippreview.rs
 #, machine
 	OK	ᎣᏏᏃ
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
 	Oman	ᎣᎺᏂ
+#. text in the Options window
+#. Options → Remote → aria2 RPC: on; {address} = the address programs are given (http://127.0.0.1:6800/jsonrpc)
+#, machine
+	On at {address}	ᎠᎦᏙᎲᏍᏔᏅᎯ {address}
 #. text in the Scheduler window
 #. the Scheduler, under "Wake the computer to run this queue" (Windows): its power option "Allow wake timers" is off, on battery
 #, machine
@@ -4482,6 +4533,10 @@
 #. tooltip of the greyed Preview button in Download File Info
 #, machine
 	Preview isn't available yet	ᎢᎬᏱᏱ ᏗᎪᏩᏛᏗ ᏂᎨᏒᎾ
+#. link (opens a web page) in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phone.rs
+#. About's link: the website's privacy policy (what MDM sends and keeps)
+#, machine
+	Privacy policy	ᎤᏕᎵᏛ ᎢᏗᏓᏛᏁᎯ
 #. message or event log entry in the main window
 #. title of the notice shown once, the first time a download comes from a browser's private (incognito) window
 #, machine
@@ -4498,6 +4553,10 @@
 #. category name: programs and installers (exe, msi)
 #, machine
 	Programs	ᏗᏓᏁᏟᏴᏗ
+#. text in the Options window
+#. Options → Remote → aria2 RPC: what it does; AriaNg and aria2 are programs' names
+#, machine
+	Programs made for aria2 (AriaNg, browser add-ons that send downloads to aria2, scripts) can send their downloads to MDM. Give them the address and the secret below.	ᏗᎦᎴᏴᏔᏅᎯ aria2 ᎤᎬᏩᎵ ᏗᎦᎴᏴᏔᏅᎯ (AriaNg, ᏗᏓᎴᏔᏅᎯ ᏗᎦᏃᎴᏍᏗ aria2 ᏗᎦᎴᏴᏔᏅᎯ, ᏗᎦᎴᏴᏔᏅᎯ) ᏰᎵᏉ ᏯᏂᏃᎴᏍᏓ ᎤᎾᏤᎵ ᏗᎦᏃᎴᏍᏗ MDM ᎢᏗᏓᏛᏁᎯ. ᏕᎯᏁᎲᎦ ᏗᎦᎴᏴᏔᏅᎯ ᎠᎴ ᎤᏕᎵᏛ ᎭᏫᏂᏗᏢ.
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Properties of the selected download	ᎾᏍᎩᏯ ᎦᏁᏟᏴᏛ ᏗᏔᎴᏍᏗ ᎤᏤᎵᎦ ᏗᏟᎶᏍᏔᏅ
@@ -4908,6 +4967,10 @@
 #. text in the Batch download window
 #, machine
 	Second file:	ᏔᎵᏁ ᏗᏟᎶᏍᏔᏅᎢ:
+#. text in the Options window
+#. Options → Remote → aria2 RPC: label before the secret box (aria2's "RPC secret token")
+#, machine
+	Secret:	ᎤᏕᎵᏛ:
 #. text in a dialog box
 #. window title when a server's HTTPS certificate is refused
 #, machine
@@ -4953,6 +5016,10 @@
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)
 #, machine
 	Selected: {files}, {size}	ᎠᏑᏰᏛ: {files}, {size}
+#. text in the Options window
+#. Options → Remote → Send to devices: what the window does; "Remote" and "Pair a device" are MDM's page and button on the other device
+#, machine
+	Send downloads to a phone or another computer with MDM on this network. On it, turn on Remote and click Pair a device, then type its code here.	ᏗᎦᏃᎴᏍᏗ ᏗᏓᎴᏔᏅᎯ ᏗᎦᎴᏴᏔᏅᎯ ᎠᎴ ᎠᏂᏐᎢ ᎢᏗᏓᏛᏁᎯ MDM ᎯᎠ ᎢᏗᏓᏛᏁᎯ. ᎾᎿ, ᏫᏓᎧᎾᏓ ᏗᏓᎴᏔᏅᎯ ᎠᎴ ᏫᏓᏓᎳᏍᏓᏴᏓ ᏗᏓᎴᏔᏅᎯ ᏗᎦᎴᏴᏔᏅᎯ, ᎿᏉ ᏫᏓᎪᏪᎳ ᎾᏍᎩ ᎤᏤᎵ ᏗᎪᏪᎶᏗ ᎯᎠ.
 #. text in crashui.rs
 #. crash report window button: open GitHub's crash report form filled in
 #, machine
@@ -6969,8 +7036,16 @@
 #, machine
 	User names and passwords for servers/sites	ᎬᏔᏅᎢ ᏚᏙᎥᎢ ᎠᎴ ᏗᏍᎦᎶᏗ ᏗᏙᎳᏤᏗ/ᏗᏙᎳᏤᏗ
 #. text in the Options window
+#. Site rules: column title: the User-Agent the rule sends (the name a browser or program gives itself to sites)
+#, machine
+	User-Agent	ᏗᎦᎴᏴᏔᏅᎯ-ᎠᎾᏓᏁᎯ
+#. text in the Options window
 #, machine
 	User-Agent for manually added downloads:	ᎬᏔᏅᎢ-ᎠᏓᏁᎶᏗ ᏗᏙᎳᏤᏗ ᏗᎦᎷᎩ ᏗᏙᎳᏤᏗ:
+#. text in requestedit.rs
+#. Site rule / a download's Connection settings: label before the User-Agent box (the name the browser or program gives itself to sites)
+#, machine
+	User-Agent:	ᏗᎦᎴᏴᏔᏅᎯ-ᎠᎾᏓᏁᎯ:
 #. text in the Options window
 #, machine
 	User:	ᎬᏔᏅᎢ:
@@ -6985,6 +7060,18 @@
 #. a country's name (where a download's server is)
 #, machine
 	Uzbekistan	ᎤᏍᏇᎩᏍᏓᏂ
+#. text in a dialog box
+#. Certificate warning: certificate start date when end date is unavailable; {from} is YYYY-MM-DD
+#, machine
+	Validity: from {from}	ᎤᎵᏂᎩᏗ: {from} ᏅᏓᎬᏩᏓᎴᏅᏛ
+#. text in a dialog box
+#. Certificate warning: certificate expiry date when start date is unavailable; {to} is YYYY-MM-DD
+#, machine
+	Validity: until {to}	ᎤᎵᏂᎩᏗ: {to} ᎢᏯᏍᏗ
+#. text in a dialog box
+#. Certificate warning: certificate validity date range; {from} and {to} are YYYY-MM-DD
+#, machine
+	Validity: {from} – {to}	ᎤᎵᏂᎩᏗ: {from} – {to}
 #. text in a download's progress window
 #, machine
 	Value	ᎢᎬᎾᎵᏍᏗ
@@ -7020,6 +7107,11 @@
 #. a download's status while the finished file is checked against its checksum; {percent} how much is checked, e.g. "45%"
 #, machine
 	Verifying... ({percent})	ᏗᎪᎵᏰᏗ... ({percent})
+#. text in phone.rs
+#. the phone's Settings page, under About: the app's version, "Version 0.6.0"
+#. {version} = a version number (keep the braces as they are)
+#, machine
+	Version {version}	ᏗᎦᎴᏴᏔᏅᎯ {version}
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #. {version} = a version number (keep the braces as they are)
 #, machine
@@ -7244,7 +7336,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Yemen	ᏰᎻᏂ
-#. button in a dialog box; text in the Options window; text in a download's progress window
+#. button in a dialog box; text in a dialog box; text in the Options window; text in a download's progress window
 #, machine
 	Yes	ᎥᎥ
 #. button in helpers.rs
@@ -7489,6 +7581,11 @@
 #. said after Delete with files when some files stayed on the disk; {file} is the download's name; the files' paths follow it
 #, machine
 	{file}: these files stayed on the disk, because MDM didn't create them or another download uses them:	{file}: ᎯᎠ ᏗᏓᏁᏟᏴᏍᏗ ᏕᎨᏙᎲᎩ ᏗᏟᎶᏍᏙᏗ ᎾᎿ, ᏅᏗᎦᎵᏍᏙᏗᏍᎬᎩ MDM ᎥᏝ ᏱᏚᏬᏢᏁᎢ ᎠᎴ ᏅᏩᏓᎴ ᏗᎦᏁᏟᏴᏍᏗ ᏕᎦᎸᏫᏍᏓᏁᎰ:
+#. text in the Link grabber window
+#. Link grabber's Source line: a Google Drive folder ({folder}: its name) in which a folder showed the most items Drive's page lists ({n}: 50), so it may hold more than are listed; what gets them all (Drive's own Download button, which makes a zip)
+#. {n} = a number (keep the braces as they are)
+#, machine
+	{folder}: Google Drive's page lists only the first {n} items of a folder, so some may be missing; Drive's own Download gets the whole folder as a zip	{folder}: Google Drive's ᏗᏓᎴᏔᏅᎯ ᏕᎦᏃᎴᏍᏗ ᎢᎬᏱ {n} ᏗᎦᎴᏴᏔᏅᎯ ᏗᎦᏃᎴᏍᏗ, ᎾᏍᎩ ᎢᏳᏍᏗ ᎢᎦᏛ ᏯᏂᏩᏍᏗ; Drive's ᎤᏤᎵ ᏗᎦᏃᎴᏍᏗ ᏂᎦᎥ ᏗᎦᏃᎴᏍᏗ ᏗᎦᏃᎴᏍᏗ ᎢᏗᏓᏛᏁᎯ.
 #. message or event log entry in the main window; text in the Link grabber window
 #. Link grabber's Source line, after where the links came from: a folder (an FTP folder, a web server's "Index of" page) held more files or subfolders than Link grabber lists; {folder} is its name, {n} how many of its files are listed (10,000)
 #. {n} = a number (keep the braces as they are)
@@ -7542,9 +7639,17 @@
 #, machine
 	{ip} can't be reached through {adapter}: it has no address of that kind (IPv4 or IPv6)	{ip} ᎥᏝ ᏴᎦᎷᎩ {adapter} ᎬᏗ: ᎥᏝ ᎾᏍᎩ ᎢᏳᏍᏗ ᎤᏙᏪᎸ (IPv4 ᎠᎴ IPv6) ᏳᎭ.
 #. text in the Download video window
+#. in Download video's Sound list: a language's sound track that describes the picture for people who can't see it; {language} is the language's name
+#, machine
+	{language}, audio description	{language}, ᎧᏃᎮᏍᎩ ᏗᎦᎴᏴᏔᏅᎯ
+#. text in the Download video window
 #. in the Subtitles list of Download video: {language} = a language's name; the site made these subtitles automatically (speech recognition)
 #, machine
 	{language}, automatic	{language}, ᎪᏪᎵ ᎤᏩᏒ
+#. text in the Download video window
+#. in Download video's Sound list and the browser's video menu: the video's own sound, the language it was made in (the others are dubbed); {language} is the language's name
+#, machine
+	{language}, original	{language}, ᎤᏙᎯᏳᎯ
 #. text in a download's progress window
 #. {live} = peers connected now; {known} = peers heard of
 #, machine
@@ -7567,6 +7672,16 @@
 #. {name} = a file name; {error} = an error message (keep the braces as they are)
 #, machine
 	{name} could not be downloaded: {error}	{name} ᎥᏝ ᏰᎵ ᏯᏕᎳᎰᏍᏗ: {error}
+#. message or event log entry in the main window
+#. Send to device: a download could not be sent; {name} = its file name or address, {device} = the paired device's name, {why} = the reason
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	{name} could not be sent to {device}: {why}	{name} ᎥᏝ ᏱᏚᏃᎴᏍᏓ {device}: {why}
+#. message or event log entry in the main window
+#. Send to device: the download failed here, so its file can't be sent; {name} = its file name
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	{name} failed here, so it was not sent.	{name} ᎥᏝ ᏱᏚᏃᎴᏍᏓ, ᎾᏍᎩ ᎢᏳᏍᏗ ᎥᏝ ᏱᏚᏃᎴᏍᏓ.
 #. text in extracting archives (a download's log, the Archive password window)
 #. in the "7-Zip needed" window: {name} is the archive's file name; 7-Zip is a program's name
 #. {name} = a file name (keep the braces as they are)
@@ -7597,6 +7712,11 @@
 #. {name} = a file name (keep the braces as they are)
 #, machine
 	{name} isn't offered as {how}.	{name} ᎥᏝ {how} ᎢᎬᏁᏗ ᎨᏒ.
+#. message or event log entry in the main window
+#. Send to device: a download was sent; {name} = its file name or address, {device} = the paired phone's or computer's name
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	{name} was sent to {device}.	{name} ᏚᏃᎴᏍᏓ {device}.
 #. message or event log entry in the main window
 #. a video's or gallery's log: a newer yt-dlp (or gallery-dl) is in, and the download starts again with it; {name} = yt-dlp or gallery-dl, {version} = the new version
 #. {name} = a file name; {version} = a version number (keep the braces as they are)
@@ -7636,6 +7756,10 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 	{n} of {total} selected	{n} ᎤᏓᎴᏅᏔᏅᎯ {total} ᏚᎾᏑᏰᏒᎢ
+#. text in the Link grabber window
+#. Link grabber's Source line: a gated Hugging Face repository ({package}: "owner/name"), whose files download only for an account that accepted its terms: where to give the account's access token (Options → Sites Logins, keep the names as the Options window shows them)
+#, machine
+	{package} is gated: accept its terms on Hugging Face, then add your access token in Options → Sites Logins (site huggingface.co, the token as its password)	{package} ᎤᏚᏓᎴ: ᏫᏓᎧᎾᏓ ᎾᏍᎩ ᎤᏤᎵ ᏗᎦᎴᏴᏔᏅᎯ Hugging Face, ᎿᏉ ᏫᏓმატᏓ ᏂᎯ ᎤᏤᎵ ᏗᎦᎴᏴᏔᏅᎯ Options → Sites Logins (site huggingface.co, ᏗᎦᎴᏴᏔᏅᎯ ᎾᏍᎩ ᎤᏤᎵ ᏗᎦᎴᏴᏔᏅᎯ)
 #. text in the download list (sizes, speeds, status)
 #. a torrent's status while the user's debrid service downloads it, before MDM gets its files; {service} the service ("Real-Debrid"), {percent} how far it is ("45%")
 #, machine
@@ -7739,6 +7863,41 @@
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 #, machine
 	{site} didn't give the file this time: try again in a moment	{site} ᎥᏝ ᎯᎠ ᎢᏯᏓᏁᎸᎯ ᏱᎩ: ᏔᎵᏁ ᎢᏣᏓᏁᎸᎯ ᎨᏒᎢ.
+#. text in the Link grabber window
+#. Link grabber, the hover tip of a Google Drive folder's status ({site}: "Google Drive"): no folder at this link, or one the signed-in account may not open
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+#, machine
+	{site} has no such folder, or it isn't shared with you.	{site} ᎥᏝ ᎾᏍᎩᏯ ᏗᎦᎴᏴᏔᏅᎯ ᏱᏚᏓᎴ, ᎠᎴ ᎥᏝ ᏱᏚᏃᎴᏍᏓ ᏂᎯ.
+#. text in the Link grabber window
+#. Link grabber, the hover tip of a Hugging Face repository's or GitHub release's status; {site} is "Hugging Face" or "GitHub"
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+#, machine
+	{site} has no such repository, folder, release or tag, or it is private.	{site} ᎥᏝ ᎾᏍᎩᏯ ᏗᎦᎴᏴᏔᏅᎯ ᏱᏚᏓᎴ, ᎠᎴ ᎥᏝ ᏱᏚᏃᎴᏍᏓ ᏂᎯ.
+#. text in the Link grabber window
+#. Link grabber, a Google Drive folder's status (the cell's hover tip): Drive ({site}: "Google Drive") answered that it gets too many requests from this computer
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+#, machine
+	{site} is getting too many requests from this computer: try again later.	{site} ᎤᏃᎴᏍᏓ ᎤᏣᏘ ᏗᎦᎴᏴᏔᏅᎯ ᎯᎠ ᎢᏗᏓᏛᏁᎯ: ᏔᎵᏁ ᏫᏓᎧᎾᏓ ᎣᏂᏗᏢ.
+#. text in the Link grabber window
+#. Link grabber, a Hugging Face repository's or GitHub release's status (the cell's hover tip): the site ({site}: "Hugging Face", "GitHub") lets only so many requests through from a computer without an account; {n} minutes to wait
+#. {site} = a web site's name such as "example.com"; {n} = a number (keep the braces as they are)
+#, machine
+	{site} lets only so many requests through without an account: try again in {n} minute.	{site} ᎤᏃᎴᏍᏓ ᎤᏣᏘ ᏗᎦᎴᏴᏔᏅᎯ ᎥᏝ ᏱᏚᏃᎴᏍᏓ ᏂᎯ: ᏔᎵᏁ ᏫᏓᎧᎾᏓ {n} ᎢᏯᏕᏘᏴᎯ.
+#. text in the Link grabber window
+#. Link grabber, a Hugging Face repository's or GitHub release's status (the cell's hover tip): the site ({site}) lets only so many requests through without an account, and didn't say for how long
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+#, machine
+	{site} lets only so many requests through without an account: try again later.	{site} ᎤᏃᎴᏍᏓ ᎤᏣᏘ ᏗᎦᎴᏴᏔᏅᎯ ᎥᏝ ᏱᏚᏃᎴᏍᏓ ᏂᎯ: ᏔᎵᏁ ᏫᏓᎧᎾᏓ ᎣᏂᏗᏢ.
+#. text in the Link grabber window
+#. Link grabber, a Hugging Face repository's or GitHub release's status: the site ({site}) refused to list its files; {status} is the HTTP code (403)
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+#, machine
+	{site} refused to list its files ({status}).	{site} ᎤᏃᎴᏍᏓ ᎤᏣᏘ ᏗᎦᎴᏴᏔᏅᎯ ({status}).
+#. text in the Link grabber window
+#. Link grabber, a Hugging Face repository's or GitHub release's status: the site's ({site}) answer wasn't what it sends (changed, cut, or not its own)
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+#, machine
+	{site}'s list of files couldn't be read.	{site} ᎤᏃᎴᏍᏓ ᎤᏣᏘ ᏗᎦᎴᏴᏔᏅᎯ ᎥᏝ ᏱᏚᏃᎴᏍᏓ.
 #. text in a download's Properties window
 #. {size} = a file size such as "4.2 MB"; {bytes} = a number of bytes (keep the braces as they are)
 #, machine
@@ -7761,6 +7920,10 @@
 #. {s} = seconds (keep the braces as they are)
 #, machine
 	{s} sec	{s} ᎢᏯᏔᏬᏍᏔᏅᎯ
+#. text in phone.rs
+#. the phone's Settings page, under Look: the theme's name, then that it is light or dark as the phone is
+#, machine
+	{theme} · follows the phone's light or dark	{theme} · ᎢᎬᎾᏢᏙᎢ ᎢᏓᏟᏍᏔᏅᎢ ᏗᏟᏍᏔᏅᎢ
 #. text in a dialog box
 #. the title of another window of a kind while the first is open (several Download File Info windows, one per link): {title} the window's own title, {n} its number, "Download File Info (2)"
 #. {n} = a number (keep the braces as they are)
@@ -7800,6 +7963,10 @@ column	Added	ᏚᎾᏗᏔᏅᎯ
 #. noun: the download's description
 #, machine
 column	Description	ᏗᏟᎶᏍᏔᏅᎯ
+#. column title in the download list in the download list
+#. column title: how long the download was active from start to finish
+#, machine
+column	Download duration	ᎠᎾᏓᏛᏁᎲ ᎢᎪᎯᏛ
 #. column title in the download list in the download list
 #, machine
 column	File Name	ᏗᏟᎶᏍᏔᏅᎯ ᏚᏙᎥᎢ
@@ -9197,6 +9364,11 @@ menu	Download &video from a page...	Ꮧ&ᏓᏟᏍᏔᏅᎯ ᎢᏗᏁᏟᏴᏍᏗ
 #, machine
 menu	Download in order	ᎠᏓᎴᏂᏍᎬᎢ ᏗᎦᏁᏟᏴᏍᏗ
 #. menu command in the main window
+#. View → Draw with: opens a window offering to download Mesa's software renderer (llvmpipe, keep the name), which draws MDM's windows with far less of the processor than Windows' own (WARP)
+#. the trailing ... means it opens a window: keep it
+#, machine
+menu	Download Mesa's software renderer (llvmpipe)...	Mesa's software renderer (llvmpipe) ᏗᎦᏁᏟᏴᏍᏗ...
+#. menu command in the main window
 #. View menu: submenu choosing what draws MDM's windows: OpenGL, or Direct3D, Vulkan or Metal (graphics systems)
 #, machine
 menu	Draw with	ᏕᎪᏪᎵᏍᎬᎢ
@@ -9359,6 +9531,11 @@ menu	OpenGL's first frame didn't show within 10 seconds	OpenGL ᎤᎾᎴᏅᎲ�
 #. View → Draw with: a greyed note; why MDM no longer draws with OpenGL: MDM crashed or was closed while starting with it
 #, machine
 menu	OpenGL's last start ended before its first frame	OpenGL ᎤᎾᎴᏅᎲᎯ ᎥᏝ ᏱᎬᏂᎨᏒ ᏱᏄᎵᏍᏔᏅ ᎤᎾᎴᏅᎲᎯ ᎢᏴᏓ
+#. menu command in the main window
+#. right-click → Send to: opens the window that pairs MDM with a phone or another computer to send downloads to
+#. the trailing ... means it opens a window: keep it
+#, machine
+menu	Pair a device...	ᏗᏟᏍᏔᏅᎢ ᏗᎦᏁᏟᏴᏍᏗ...
 #. menu command in the main window; menu command in a download's progress window
 #. what double-clicking a download does — noun: show its properties
 #. noun: opens the download's Properties window
@@ -9427,12 +9604,29 @@ menu	Schedule	ᏗᏓᏟᎶᏍᏙᏗ
 #, machine
 menu	Select &all	ᏂᎦᏗᏳ &ᎠᏑᏰᏍᏗ
 #. menu command in the main window
+#. right-click menu: the submenu of the paired MDMs (a phone, another computer) a download can be sent to
+#, machine
+menu	Send to	ᎦᏅᏁᏗ
+#. menu command in the main window
+#. verb: sends the downloaded file to another app (Android's share sheet)
+#. the trailing ... means it opens a window: keep it
+#, machine
+menu	Share...	ᎦᏅᏁᏗ...
+#. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
 menu	Show &drop target	ᎬᏂᎨᏒ &ᎢᎬᏁᏗ ᏗᎦᏁᏟᏴᏍᏗ
 #. menu command in the main window
 #, machine
 menu	Show Mister Download Manager	ᎬᏂᎨᏒ ᎢᎬᏁᏗ Mister Download Manager
+#. menu command in the main window
+#. View → Draw with: a greyed note; Mesa's software renderer (llvmpipe, keep the name) failed on this computer, so Windows' own software renderer (WARP, keep the name) draws
+#, machine
+menu	Software (llvmpipe) didn't start here: WARP draws	Software (llvmpipe) ᎥᏝ ᎢᎬᎾᏢᏙᏗ ᏱᎩ: WARP ᏗᏟᏍᏔᏅᎢ
+#. menu command in the main window
+#. View → Draw with: a greyed note; Mesa's software renderer (llvmpipe, keep the name) is downloaded and draws the windows from MDM's next start
+#, machine
+menu	Software (llvmpipe) draws from the next start	Software (llvmpipe) ᏗᏟᏍᏔᏅᎢ ᎢᎬᎾᏢᏙᏗ ᎢᎬᎾᏢᏙᏗ
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine

@@ -388,6 +388,11 @@
 #. Site rules window: in the empty list of rules, under its title
 #, machine
 	A rule sets the connections, User-Agent, headers or proxy for one site.	규칙은 특정 사이트에 대한 연결, 사용자 에이전트, 헤더 또는 프록시를 설정합니다.
+#. text in the Options window
+#. Options → Remote → aria2 RPC: the secret typed is too short or has spaces; {n} = the least number of characters
+#. {n} = a number (keep the braces as they are)
+#, machine
+	A secret needs at least {n} characters and no spaces: the one before stays.	암호는 최소 {n}자 이상이어야 하며 공백을 포함할 수 없습니다. 이전 암호가 유지됩니다.
 #. text in errors.rs
 #. an error: a server on this computer redirected the download to the internet, which would not go through the chosen network adapter; {adapter} its name
 #, machine
@@ -608,6 +613,7 @@
 #, machine
 	Address typed	입력된 주소
 #. text in the Options window; text in preview.rs; text in a download's Properties window
+#. Options → Remote → aria2 RPC: label before the address programs are given
 #. Options → DNS over HTTPS: label before the server's https:// address
 #, machine
 	Address:	주소:
@@ -702,6 +708,10 @@
 #. text in a dialog box
 #, machine
 	Also delete the file from disk	디스크에서 파일도 삭제
+#. text in the Options window
+#. Options → Remote → aria2 RPC check box: also take calls from other devices, on the addresses chosen in Remote's "Listen on"
+#, machine
+	Also from the local network (Remote's Listen on)	로컬 네트워크에서도 허용(원격의 수신 대기)
 #. checkbox in the Options window
 #, machine
 	Also take files the browser would open (PDF, music, video)	브라우저가 열 파일(PDF, 음악, 비디오)도 가져오기
@@ -776,6 +786,10 @@
 #. Site rule: OK with a site another rule already has
 #, machine
 	Another rule is for this site already: change that one	이 사이트에 대한 규칙이 이미 있습니다. 해당 규칙을 변경하세요.
+#. checkbox in the Options window
+#. Options → Remote → aria2 RPC check box (off by default)
+#, machine
+	Answer aria2 RPC calls	aria2 RPC 호출에 응답
 #. text in the Options window
 #. Options → Proxy / Socks: Test's answer; {ms} milliseconds; {ip} the internet address the site saw (the proxy's, or this computer's without one)
 #, machine
@@ -834,6 +848,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Argentina	아르헨티나
+#. text in the settings
+#. the aria2 RPC's secret (Options → Remote → aria2 RPC) in the system's keychain (Credential Manager, the keyring): its name there
+#, machine
+	aria2 RPC secret	aria2 RPC 암호
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1083,7 +1101,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Canada	캐나다
-#. button in the Batch download window; button in categories.rs; text in the Checksum window; text in a dialog box; button in a dialog box; button in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's progress window; text in a download's progress window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zippreview.rs
+#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's progress window; text in a download's progress window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zippreview.rs
 #. button: stop downloading the update
 #, machine
 	Cancel	취소
@@ -1482,6 +1500,10 @@
 #. crash report window button: copy the report's text
 #, machine
 	Copy report	보고서 복사
+#. button in the Options window
+#. Options → Remote → aria2 RPC button: copy the secret
+#, machine
+	Copy secret	암호 복사
 #. text in a download's progress window
 #, machine
 	Copy the address	주소 복사
@@ -2120,6 +2142,10 @@
 #, machine
 	Event	이벤트
 #. text in the Options window
+#. Options → Remote → aria2 RPC, at the bottom: what programs can and can't do
+#, machine
+	Every call needs the secret. Programs can add, pause and remove downloads and see the list; they never run anything on this computer.	모든 호출에는 암호가 필요합니다. 프로그램은 다운로드를 추가, 일시 중지, 제거하고 목록을 볼 수 있지만, 이 컴퓨터에서 어떤 것도 실행할 수 없습니다.
+#. text in the Options window
 #. Options → Network adapter: every connection goes out through the chosen adapter, from this address (none goes another way); {ip} its address
 #, machine
 	Every connection goes through it, from {ip}.	모든 연결은 {ip}에서 시작하여 이 어댑터를 통해 이루어집니다.
@@ -2505,6 +2531,10 @@
 #. message or event log entry in the main window
 #, machine
 	from a torrent file	토렌트 파일에서
+#. text in aria2.rs
+#. where a download came from (its Properties): a program that speaks aria2's RPC (AriaNg, a browser add-on, a script)
+#, machine
+	from an aria2 program	aria2 프로그램에서
 #. option (radio button) in the Options window
 #. Options → Sites Logins → Cookies for video sites: read the cookies of the browser chosen in the list after it
 #, machine
@@ -2948,6 +2978,10 @@
 #, machine
 	it needs a password	암호가 필요합니다.
 #. text in the Options window
+#. Options → Remote → aria2 RPC: on, but it has no secret yet
+#, machine
+	It needs a secret first.	먼저 암호를 설정해야 합니다.
+#. text in the Options window
 #, machine
 	It shows no code now. Click Pair a device there first.	지금 코드가 표시되지 않습니다. 먼저 장치 페어링을 클릭하세요.
 #. text in extracting archives (a download's log, the Archive password window)
@@ -3160,6 +3194,10 @@
 #. Options → Remote check box (off by default)
 #, machine
 	Let phones and computers on the local network control MDM	로컬 네트워크의 휴대폰 및 컴퓨터가 MDM을 제어하도록 허용
+#. checkbox in the Options window
+#. Options → Remote → aria2 RPC check box: web pages of other sites may call it (AriaNg opened in a browser tab); they still need the secret
+#, machine
+	Let web pages use it (AriaNg in a browser tab)	웹 페이지에서 사용 허용(브라우저 탭의 AriaNg)
 #. text in helpers.rs
 #. Video helpers: what the JavaScript runtime is for, after its name (yt-dlp is a program's name)
 #, machine
@@ -3885,6 +3923,10 @@
 #. RSS feeds window, Download rules: make a new rule
 #, machine
 	New rule	새 규칙
+#. button in the Options window
+#. Options → Remote → aria2 RPC button: make a new random secret (programs need the new one)
+#, machine
+	New secret	새 암호
 #. text in the Options window
 #. window title: adding a site rule
 #, machine
@@ -3913,7 +3955,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Niue	니우에
-#. button in a dialog box; text in a download's progress window
+#. button in a dialog box; text in a dialog box; text in a download's progress window
 #, machine
 	No	아니요
 #. text in the Options window
@@ -4227,6 +4269,10 @@
 #, machine
 	Off: a finished torrent stops, like any download.	해제: 완료된 토렌트는 다른 다운로드와 마찬가지로 중지됩니다.
 #. text in the Options window
+#. Options → Remote → aria2 RPC: it is off (the default)
+#, machine
+	Off: no program can send downloads this way.	끔: 어떤 프로그램도 이 방식으로 다운로드를 보낼 수 없습니다.
+#. text in the Options window
 #. Options → Remote → Status: the remote control is off
 #, machine
 	Off: nothing on the network can reach MDM.	끔: 네트워크의 어떤 것도 MDM에 연결할 수 없습니다.
@@ -4241,13 +4287,17 @@
 #. Link grabber, a link's status: the server hasn't the file; {status} is the HTTP code (404)
 #, machine
 	Offline ({status})	오프라인({status})
-#. button in the Batch download window; button in categories.rs; text in the Checksum window; text in a dialog box; button in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's Properties window; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; text in zippreview.rs
+#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's Properties window; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; text in zippreview.rs
 #, machine
 	OK	확인
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
 	Oman	오만
+#. text in the Options window
+#. Options → Remote → aria2 RPC: on; {address} = the address programs are given (http://127.0.0.1:6800/jsonrpc)
+#, machine
+	On at {address}	{address}에서 켜짐
 #. text in the Scheduler window
 #. the Scheduler, under "Wake the computer to run this queue" (Windows): its power option "Allow wake timers" is off, on battery
 #, machine
@@ -4658,6 +4708,10 @@
 #. category name: programs and installers (exe, msi)
 #, machine
 	Programs	프로그램
+#. text in the Options window
+#. Options → Remote → aria2 RPC: what it does; AriaNg and aria2 are programs' names
+#, machine
+	Programs made for aria2 (AriaNg, browser add-ons that send downloads to aria2, scripts) can send their downloads to MDM. Give them the address and the secret below.	aria2용으로 만들어진 프로그램(AriaNg, aria2로 다운로드를 보내는 브라우저 추가 기능, 스크립트)은 MDM으로 다운로드를 보낼 수 있습니다. 아래 주소와 암호를 제공하세요.
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Properties of the selected download	선택한 다운로드 속성
@@ -5068,6 +5122,10 @@
 #. text in the Batch download window
 #, machine
 	Second file:	두 번째 파일:
+#. text in the Options window
+#. Options → Remote → aria2 RPC: label before the secret box (aria2's "RPC secret token")
+#, machine
+	Secret:	암호:
 #. text in a dialog box
 #. window title when a server's HTTPS certificate is refused
 #, machine
@@ -7433,7 +7491,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Yemen	예멘
-#. button in a dialog box; text in the Options window; text in a download's progress window
+#. button in a dialog box; text in a dialog box; text in the Options window; text in a download's progress window
 #, machine
 	Yes	예
 #. button in helpers.rs

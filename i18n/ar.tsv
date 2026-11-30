@@ -342,6 +342,11 @@
 #. Site rules window: in the empty list of rules, under its title
 #, machine
 	A rule sets the connections, User-Agent, headers or proxy for one site.	تحدد القاعدة الاتصالات أو User-Agent أو الرؤوس أو الوكيل لموقع واحد.
+#. text in the Options window
+#. Options → Remote → aria2 RPC: the secret typed is too short or has spaces; {n} = the least number of characters
+#. {n} = a number (keep the braces as they are)
+#, machine
+	A secret needs at least {n} characters and no spaces: the one before stays.	يجب أن يتكون المفتاح السري من {n} أحرف على الأقل وبدون مسافات: يبقى المفتاح السابق.
 #. text in errors.rs
 #. an error: a server on this computer redirected the download to the internet, which would not go through the chosen network adapter; {adapter} its name
 	a server on this computer sent the download elsewhere, which would not go through {adapter}	أرسل خادم على هذا الكمبيوتر التنزيل إلى مكان آخر، ولن يمر عبر {adapter}
@@ -530,6 +535,7 @@
 #, machine
 	Address typed	عنوان مكتوب
 #. text in the Options window; text in preview.rs; text in a download's Properties window
+#. Options → Remote → aria2 RPC: label before the address programs are given
 #. Options → DNS over HTTPS: label before the server's https:// address
 	Address:	العنوان:
 #. text in whereis.rs
@@ -606,6 +612,10 @@
 	Also attach the crash data (.dmp): it may hold addresses, cookies and passwords	إرفاق بيانات التعطل (.dmp) أيضا: قد تحتوي على عناوين وملفات تعريف الارتباط وكلمات المرور
 #. text in a dialog box
 	Also delete the file from disk	حذف الملف من القرص أيضا
+#. text in the Options window
+#. Options → Remote → aria2 RPC check box: also take calls from other devices, on the addresses chosen in Remote's "Listen on"
+#, machine
+	Also from the local network (Remote's Listen on)	أيضا من الشبكة المحلية (استماع عن بعد)
 #. checkbox in the Options window
 	Also take files the browser would open (PDF, music, video)	أخذ الملفات التي يفتحها المستعرض أيضا (PDF، موسيقى، فيديو)
 #. text in the Link grabber window
@@ -669,6 +679,10 @@
 #. Site rule: OK with a site another rule already has
 #, machine
 	Another rule is for this site already: change that one	توجد قاعدة أخرى لهذا الموقع بالفعل: غير تلك القاعدة
+#. checkbox in the Options window
+#. Options → Remote → aria2 RPC check box (off by default)
+#, machine
+	Answer aria2 RPC calls	الرد على مكالمات aria2 RPC
 #. text in the Options window
 #. Options → Proxy / Socks: Test's answer; {ms} milliseconds; {ip} the internet address the site saw (the proxy's, or this computer's without one)
 #, machine
@@ -717,6 +731,10 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Argentina	الأرجنتين
+#. text in the settings
+#. the aria2 RPC's secret (Options → Remote → aria2 RPC) in the system's keychain (Credential Manager, the keyring): its name there
+#, machine
+	aria2 RPC secret	مفتاح aria2 RPC السري
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Armenia	أرمينيا
@@ -912,7 +930,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Canada	كندا
-#. button in the Batch download window; button in categories.rs; text in the Checksum window; text in a dialog box; button in a dialog box; button in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's progress window; text in a download's progress window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zippreview.rs
+#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's progress window; text in a download's progress window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zippreview.rs
 #. button: stop downloading the update
 	Cancel	إلغاء
 #. text in errors.rs
@@ -1239,6 +1257,10 @@
 #. button in crashui.rs
 #. crash report window button: copy the report's text
 	Copy report	نسخ التقرير
+#. button in the Options window
+#. Options → Remote → aria2 RPC button: copy the secret
+#, machine
+	Copy secret	نسخ المفتاح السري
 #. text in a download's progress window
 #, machine
 	Copy the address	نسخ العنوان
@@ -1753,6 +1775,10 @@
 #. text in the Options window
 	Event	حدث
 #. text in the Options window
+#. Options → Remote → aria2 RPC, at the bottom: what programs can and can't do
+#, machine
+	Every call needs the secret. Programs can add, pause and remove downloads and see the list; they never run anything on this computer.	تتطلب كل مكالمة المفتاح السري. يمكن للبرامج إضافة التنزيلات وإيقافها مؤقتا وإزالتها ورؤية القائمة؛ ولا تشغل أي شيء على هذا الكمبيوتر أبدا.
+#. text in the Options window
 #. Options → Network adapter: every connection goes out through the chosen adapter, from this address (none goes another way); {ip} its address
 	Every connection goes through it, from {ip}.	يمر كل اتصال عبره، من {ip}.
 #. text in the Options window
@@ -2068,6 +2094,10 @@
 	From a private window: kept in the list	من نافذة خاصة: محفوظة في القائمة
 #. message or event log entry in the main window
 	from a torrent file	من ملف تورنت
+#. text in aria2.rs
+#. where a download came from (its Properties): a program that speaks aria2's RPC (AriaNg, a browser add-on, a script)
+#, machine
+	from an aria2 program	من برنامج aria2
 #. option (radio button) in the Options window
 #. Options → Sites Logins → Cookies for video sites: read the cookies of the browser chosen in the list after it
 	From browser:	من المستعرض:
@@ -2424,6 +2454,10 @@
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
 	it needs a password	يحتاج إلى كلمة مرور
 #. text in the Options window
+#. Options → Remote → aria2 RPC: on, but it has no secret yet
+#, machine
+	It needs a secret first.	يحتاج إلى مفتاح سري أولا.
+#. text in the Options window
 #, machine
 	It shows no code now. Click Pair a device there first.	لا يعرض أي رمز الآن. انقر على «إقران جهاز» هناك أولا.
 #. text in extracting archives (a download's log, the Archive password window)
@@ -2598,6 +2632,10 @@
 #. Options → Remote check box (off by default)
 #, machine
 	Let phones and computers on the local network control MDM	السماح للهواتف وأجهزة الكمبيوتر على الشبكة المحلية بالتحكم في MDM
+#. checkbox in the Options window
+#. Options → Remote → aria2 RPC check box: web pages of other sites may call it (AriaNg opened in a browser tab); they still need the secret
+#, machine
+	Let web pages use it (AriaNg in a browser tab)	السماح لصفحات الويب باستخدامه (AriaNg في علامة تبويب المستعرض)
 #. text in helpers.rs
 #. Video helpers: what the JavaScript runtime is for, after its name (yt-dlp is a program's name)
 #, machine
@@ -3207,6 +3245,10 @@
 #. RSS feeds window: the name a new download rule starts with
 #. RSS feeds window, Download rules: make a new rule
 	New rule	قاعدة جديدة
+#. button in the Options window
+#. Options → Remote → aria2 RPC button: make a new random secret (programs need the new one)
+#, machine
+	New secret	مفتاح سري جديد
 #. text in the Options window
 #. window title: adding a site rule
 #, machine
@@ -3230,7 +3272,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Niue	نيوي
-#. button in a dialog box; text in a download's progress window
+#. button in a dialog box; text in a dialog box; text in a download's progress window
 	No	لا
 #. text in the Options window
 #. Options → Accounts: the title in the empty list of debrid service accounts
@@ -3489,6 +3531,10 @@
 #. text in the Add torrent window
 	Off: a finished torrent stops, like any download.	إيقاف: يتوقف التورنت المكتمل، مثل أي تنزيل.
 #. text in the Options window
+#. Options → Remote → aria2 RPC: it is off (the default)
+#, machine
+	Off: no program can send downloads this way.	إيقاف: لا يمكن لأي برنامج إرسال التنزيلات بهذه الطريقة.
+#. text in the Options window
 #. Options → Remote → Status: the remote control is off
 #, machine
 	Off: nothing on the network can reach MDM.	إيقاف التشغيل: لا يمكن لأي شيء على الشبكة الوصول إلى MDM.
@@ -3501,11 +3547,15 @@
 #. text in the Link grabber window
 #. Link grabber, a link's status: the server hasn't the file; {status} is the HTTP code (404)
 	Offline ({status})	غير متصل ({status})
-#. button in the Batch download window; button in categories.rs; text in the Checksum window; text in a dialog box; button in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's Properties window; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; text in zippreview.rs
+#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's Properties window; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; text in zippreview.rs
 	OK	موافق
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Oman	عمان
+#. text in the Options window
+#. Options → Remote → aria2 RPC: on; {address} = the address programs are given (http://127.0.0.1:6800/jsonrpc)
+#, machine
+	On at {address}	تشغيل على {address}
 #. text in the Scheduler window
 #. the Scheduler, under "Wake the computer to run this queue" (Windows): its power option "Allow wake timers" is off, on battery
 	On battery, Windows' power options don't allow wake timers	عند استخدام البطارية، لا تسمح خيارات طاقة Windows بمؤقتات الإيقاظ
@@ -3849,6 +3899,10 @@
 #. text in the download list (sizes, speeds, status)
 #. category name: programs and installers (exe, msi)
 	Programs	البرامج
+#. text in the Options window
+#. Options → Remote → aria2 RPC: what it does; AriaNg and aria2 are programs' names
+#, machine
+	Programs made for aria2 (AriaNg, browser add-ons that send downloads to aria2, scripts) can send their downloads to MDM. Give them the address and the secret below.	يمكن للبرامج المصممة لـ aria2 (AriaNg، إضافات المستعرض التي ترسل التنزيلات إلى aria2، البرامج النصية) إرسال تنزيلاتها إلى MDM. امنحها العنوان والمفتاح السري أدناه.
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Properties of the selected download	خصائص التنزيل المحدد
 #. text in a download's progress window
@@ -4191,6 +4245,10 @@
 	Search:	بحث:
 #. text in the Batch download window
 	Second file:	الملف الثاني:
+#. text in the Options window
+#. Options → Remote → aria2 RPC: label before the secret box (aria2's "RPC secret token")
+#, machine
+	Secret:	المفتاح السري:
 #. text in a dialog box
 #. window title when a server's HTTPS certificate is refused
 #, machine
@@ -6174,7 +6232,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Yemen	اليمن
-#. button in a dialog box; text in the Options window; text in a download's progress window
+#. button in a dialog box; text in a dialog box; text in the Options window; text in a download's progress window
 	Yes	نعم
 #. button in helpers.rs
 #. the first start's helpers: download every missing helper (yt-dlp, ffmpeg, Node.js) at once (the recommended answer)

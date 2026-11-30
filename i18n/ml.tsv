@@ -388,6 +388,11 @@
 #. Site rules window: in the empty list of rules, under its title
 #, machine
 	A rule sets the connections, User-Agent, headers or proxy for one site.	ഒരു സൈറ്റിനായുള്ള കണക്ഷനുകൾ, യൂസർ-ഏജന്റ്, ഹെഡറുകൾ അല്ലെങ്കിൽ പ്രോക്സി എന്നിവ ഒരു റൂൾ സജ്ജമാക്കുന്നു.
+#. text in the Options window
+#. Options → Remote → aria2 RPC: the secret typed is too short or has spaces; {n} = the least number of characters
+#. {n} = a number (keep the braces as they are)
+#, machine
+	A secret needs at least {n} characters and no spaces: the one before stays.	രഹസ്യത്തിൽ കുറഞ്ഞത് {n} അക്ഷരങ്ങൾ ഉണ്ടായിരിക്കണം; ഇടവിടുകൾ പാടില്ല: മുമ്പത്തെ രഹസ്യം നിലനിൽക്കും.
 #. text in errors.rs
 #. an error: a server on this computer redirected the download to the internet, which would not go through the chosen network adapter; {adapter} its name
 #, machine
@@ -608,6 +613,7 @@
 #, machine
 	Address typed	വിലാസം ടൈപ്പ് ചെയ്തു
 #. text in the Options window; text in preview.rs; text in a download's Properties window
+#. Options → Remote → aria2 RPC: label before the address programs are given
 #. Options → DNS over HTTPS: label before the server's https:// address
 #, machine
 	Address:	വിലാസം:
@@ -702,6 +708,10 @@
 #. text in a dialog box
 #, machine
 	Also delete the file from disk	ഡിസ്കിൽ നിന്ന് ഫയൽ ഇല്ലാതാക്കുക
+#. text in the Options window
+#. Options → Remote → aria2 RPC check box: also take calls from other devices, on the addresses chosen in Remote's "Listen on"
+#, machine
+	Also from the local network (Remote's Listen on)	പ്രാദേശിക നെറ്റ്‌വർക്കിൽ നിന്നും (റിമോട്ടിന്റെ ലിസൺ ഓൺ)
 #. checkbox in the Options window
 #, machine
 	Also take files the browser would open (PDF, music, video)	ബ്രൗസർ തുറക്കുന്ന ഫയലുകളും (PDF, സംഗീതം, വീഡിയോ) എടുക്കുക
@@ -776,6 +786,10 @@
 #. Site rule: OK with a site another rule already has
 #, machine
 	Another rule is for this site already: change that one	ഈ സൈറ്റിനായി മറ്റൊരു നിയമം ഇതിനകം ഉണ്ട്: അത് മാറ്റുക
+#. checkbox in the Options window
+#. Options → Remote → aria2 RPC check box (off by default)
+#, machine
+	Answer aria2 RPC calls	aria2 RPC കോളുകൾക്ക് മറുപടി നൽകുക
 #. text in the Options window
 #. Options → Proxy / Socks: Test's answer; {ms} milliseconds; {ip} the internet address the site saw (the proxy's, or this computer's without one)
 #, machine
@@ -834,6 +848,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Argentina	അർജന്റീന
+#. text in the settings
+#. the aria2 RPC's secret (Options → Remote → aria2 RPC) in the system's keychain (Credential Manager, the keyring): its name there
+#, machine
+	aria2 RPC secret	aria2 RPC രഹസ്യം
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1083,7 +1101,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Canada	കാനഡ
-#. button in the Batch download window; button in categories.rs; text in the Checksum window; text in a dialog box; button in a dialog box; button in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's progress window; text in a download's progress window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zippreview.rs
+#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's progress window; text in a download's progress window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zippreview.rs
 #. button: stop downloading the update
 #, machine
 	Cancel	റദ്ദാക്കുക
@@ -1477,6 +1495,10 @@
 #. crash report window button: copy the report's text
 #, machine
 	Copy report	റിപ്പോർട്ട് പകർത്തുക
+#. button in the Options window
+#. Options → Remote → aria2 RPC button: copy the secret
+#, machine
+	Copy secret	രഹസ്യം പകർത്തുക
 #. text in a download's progress window
 #, machine
 	Copy the address	വിലാസം പകർത്തുക
@@ -2115,6 +2137,10 @@
 #, machine
 	Event	ഇവന്റ്
 #. text in the Options window
+#. Options → Remote → aria2 RPC, at the bottom: what programs can and can't do
+#, machine
+	Every call needs the secret. Programs can add, pause and remove downloads and see the list; they never run anything on this computer.	എല്ലാ അഭ്യർത്ഥനകൾക്കും രഹസ്യം ആവശ്യമാണ്. പ്രോഗ്രാമുകൾക്ക് ഡൗൺലോഡുകൾ ചേർക്കാനും താൽക്കാലികമായി നിർത്താനും നീക്കം ചെയ്യാനും പട്ടിക കാണാനും കഴിയും; ഈ കമ്പ്യൂട്ടറിൽ അവയൊന്നും പ്രവർത്തിപ്പിക്കാനാവില്ല.
+#. text in the Options window
 #. Options → Network adapter: every connection goes out through the chosen adapter, from this address (none goes another way); {ip} its address
 #, machine
 	Every connection goes through it, from {ip}.	ഓരോ കണക്ഷനും {ip} വിലാസത്തിൽ നിന്ന് ഇതിലൂടെ പോകുന്നു.
@@ -2500,6 +2526,10 @@
 #. message or event log entry in the main window
 #, machine
 	from a torrent file	ഒരു ടോറന്റ് ഫയലിൽ നിന്ന്
+#. text in aria2.rs
+#. where a download came from (its Properties): a program that speaks aria2's RPC (AriaNg, a browser add-on, a script)
+#, machine
+	from an aria2 program	ഒരു aria2 പ്രോഗ്രാമിൽ നിന്ന്
 #. option (radio button) in the Options window
 #. Options → Sites Logins → Cookies for video sites: read the cookies of the browser chosen in the list after it
 #, machine
@@ -2943,6 +2973,10 @@
 #, machine
 	it needs a password	അതിന് പാസ്‌വേഡ് ആവശ്യമാണ്
 #. text in the Options window
+#. Options → Remote → aria2 RPC: on, but it has no secret yet
+#, machine
+	It needs a secret first.	ആദ്യം ഒരു രഹസ്യം ആവശ്യമാണ്.
+#. text in the Options window
 #, machine
 	It shows no code now. Click Pair a device there first.	ഇപ്പോൾ ഇത് കോഡ് കാണിക്കുന്നില്ല. ആദ്യം അവിടെ ഉപകരണം ജോടിയാക്കുക എന്നതിൽ ക്ലിക്കുചെയ്യുക.
 #. text in extracting archives (a download's log, the Archive password window)
@@ -3155,6 +3189,10 @@
 #. Options → Remote check box (off by default)
 #, machine
 	Let phones and computers on the local network control MDM	പ്രാദേശിക നെറ്റ്‌വർക്കിലെ ഫോണുകൾക്കും കമ്പ്യൂട്ടറുകൾക്കും MDM നിയന്ത്രിക്കാൻ അനുവദിക്കുക
+#. checkbox in the Options window
+#. Options → Remote → aria2 RPC check box: web pages of other sites may call it (AriaNg opened in a browser tab); they still need the secret
+#, machine
+	Let web pages use it (AriaNg in a browser tab)	വെബ് പേജുകൾക്ക് ഇത് ഉപയോഗിക്കാനുള്ള അനുമതി (ബ്രൗസർ ടാബിൽ AriaNg)
 #. text in helpers.rs
 #. Video helpers: what the JavaScript runtime is for, after its name (yt-dlp is a program's name)
 #, machine
@@ -3880,6 +3918,10 @@
 #. RSS feeds window, Download rules: make a new rule
 #, machine
 	New rule	പുതിയ നിയമം
+#. button in the Options window
+#. Options → Remote → aria2 RPC button: make a new random secret (programs need the new one)
+#, machine
+	New secret	പുതിയ രഹസ്യം
 #. text in the Options window
 #. window title: adding a site rule
 #, machine
@@ -3908,7 +3950,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Niue	നിയു
-#. button in a dialog box; text in a download's progress window
+#. button in a dialog box; text in a dialog box; text in a download's progress window
 #, machine
 	No	ഇല്ല
 #. text in the Options window
@@ -4222,6 +4264,10 @@
 #, machine
 	Off: a finished torrent stops, like any download.	ഓഫ്: പൂർത്തിയാക്കിയ ടോറന്റ്, ഏതൊരു ഡൗൺലോഡ് പോലെയും നിർത്തുന്നു.
 #. text in the Options window
+#. Options → Remote → aria2 RPC: it is off (the default)
+#, machine
+	Off: no program can send downloads this way.	ഓഫ്: ഒരു പ്രോഗ്രാമിനും ഈ രീതിയിൽ ഡൗൺലോഡുകൾ അയയ്ക്കാൻ കഴിയില്ല.
+#. text in the Options window
 #. Options → Remote → Status: the remote control is off
 #, machine
 	Off: nothing on the network can reach MDM.	ഓഫ്: നെറ്റ്‌വർക്കിൽ ഒന്നിനും MDM-നെ സമീപിക്കാൻ കഴിയില്ല.
@@ -4236,13 +4282,17 @@
 #. Link grabber, a link's status: the server hasn't the file; {status} is the HTTP code (404)
 #, machine
 	Offline ({status})	ഓഫ്‌ലൈൻ ({status})
-#. button in the Batch download window; button in categories.rs; text in the Checksum window; text in a dialog box; button in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's Properties window; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; text in zippreview.rs
+#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's Properties window; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; text in zippreview.rs
 #, machine
 	OK	ശരി
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
 	Oman	ഒമാൻ
+#. text in the Options window
+#. Options → Remote → aria2 RPC: on; {address} = the address programs are given (http://127.0.0.1:6800/jsonrpc)
+#, machine
+	On at {address}	{address} എന്നതിൽ ഓൺ
 #. text in the Scheduler window
 #. the Scheduler, under "Wake the computer to run this queue" (Windows): its power option "Allow wake timers" is off, on battery
 #, machine
@@ -4653,6 +4703,10 @@
 #. category name: programs and installers (exe, msi)
 #, machine
 	Programs	പ്രോഗ്രാമുകൾ
+#. text in the Options window
+#. Options → Remote → aria2 RPC: what it does; AriaNg and aria2 are programs' names
+#, machine
+	Programs made for aria2 (AriaNg, browser add-ons that send downloads to aria2, scripts) can send their downloads to MDM. Give them the address and the secret below.	aria2-നായി നിർമ്മിച്ച പ്രോഗ്രാമുകൾക്ക് (AriaNg, aria2-ലേക്ക് ഡൗൺലോഡുകൾ അയയ്ക്കുന്ന ബ്രൗസർ ആഡ്-ഓണുകൾ, സ്ക്രിപ്റ്റുകൾ) MDM-ലേക്ക് അവയുടെ ഡൗൺലോഡുകൾ അയയ്ക്കാൻ കഴിയും. അവയ്ക്ക് താഴെയുള്ള വിലാസവും രഹസ്യവും നൽകുക.
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Properties of the selected download	തിരഞ്ഞെടുത്ത ഡൗൺലോഡിന്റെ പ്രോപ്പർട്ടികൾ
@@ -5063,6 +5117,10 @@
 #. text in the Batch download window
 #, machine
 	Second file:	രണ്ടാമത്തെ ഫയൽ:
+#. text in the Options window
+#. Options → Remote → aria2 RPC: label before the secret box (aria2's "RPC secret token")
+#, machine
+	Secret:	രഹസ്യം:
 #. text in a dialog box
 #. window title when a server's HTTPS certificate is refused
 #, machine
@@ -7424,7 +7482,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Yemen	യെമൻ
-#. button in a dialog box; text in the Options window; text in a download's progress window
+#. button in a dialog box; text in a dialog box; text in the Options window; text in a download's progress window
 #, machine
 	Yes	അതെ
 #. button in helpers.rs

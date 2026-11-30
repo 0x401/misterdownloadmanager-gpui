@@ -571,6 +571,11 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ **aria2's RPC**: AriaNg, browser add-ons made for aria2, NAS tools and scripts send their
+  downloads to MDM over aria2's JSON-RPC (HTTP and WebSocket, with its notifications), off by
+  default, with a secret, this computer only unless the local network is allowed
+  (**Options → Remote → aria2 RPC...**, `MDM_ARIA2=on` on a server)
+  ([#2171](https://github.com/anefzaoui/misterdownloadmanager/issues/2171))
 - ✅ **Send to device**: right-click a download → **Send to ▸** a paired phone or computer (and
   **Send to** in Download File Info and Download video); devices on the network found with
   DNS-SD, paired with the code they show; an unfinished download goes as its address with its

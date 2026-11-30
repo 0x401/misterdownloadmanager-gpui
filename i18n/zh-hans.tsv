@@ -330,6 +330,11 @@
 #. Site rules window: in the empty list of rules, under its title
 #, machine
 	A rule sets the connections, User-Agent, headers or proxy for one site.	规则为特定站点设置连接、User-Agent、标头或代理。
+#. text in the Options window
+#. Options → Remote → aria2 RPC: the secret typed is too short or has spaces; {n} = the least number of characters
+#. {n} = a number (keep the braces as they are)
+#, machine
+	A secret needs at least {n} characters and no spaces: the one before stays.	密钥至少需要 {n} 个字符且不能包含空格：之前的密钥保持不变。
 #. text in errors.rs
 #. an error: a server on this computer redirected the download to the internet, which would not go through the chosen network adapter; {adapter} its name
 #, machine
@@ -517,6 +522,7 @@
 #, machine
 	Address typed	手动输入的地址
 #. text in the Options window; text in preview.rs; text in a download's Properties window
+#. Options → Remote → aria2 RPC: label before the address programs are given
 #. Options → DNS over HTTPS: label before the server's https:// address
 	Address:	地址：
 #. text in whereis.rs
@@ -594,6 +600,10 @@
 	Also attach the crash data (.dmp): it may hold addresses, cookies and passwords	同时附加崩溃数据（.dmp）：可能包含地址、Cookie 和密码
 #. text in a dialog box
 	Also delete the file from disk	同时从磁盘中删除文件
+#. text in the Options window
+#. Options → Remote → aria2 RPC check box: also take calls from other devices, on the addresses chosen in Remote's "Listen on"
+#, machine
+	Also from the local network (Remote's Listen on)	也接受来自本地网络的调用（“远程”中的“监听地址”）
 #. checkbox in the Options window
 	Also take files the browser would open (PDF, music, video)	同时下载浏览器会打开的文件（PDF、音乐、视频）
 #. text in the Link grabber window
@@ -659,6 +669,10 @@
 #. Site rule: OK with a site another rule already has
 #, machine
 	Another rule is for this site already: change that one	此站点已有其他规则：请更改该规则
+#. checkbox in the Options window
+#. Options → Remote → aria2 RPC check box (off by default)
+#, machine
+	Answer aria2 RPC calls	应答 aria2 RPC 调用
 #. text in the Options window
 #. Options → Proxy / Socks: Test's answer; {ms} milliseconds; {ip} the internet address the site saw (the proxy's, or this computer's without one)
 #, machine
@@ -706,6 +720,10 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Argentina	阿根廷
+#. text in the settings
+#. the aria2 RPC's secret (Options → Remote → aria2 RPC) in the system's keychain (Credential Manager, the keyring): its name there
+#, machine
+	aria2 RPC secret	aria2 RPC 密钥
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Armenia	亚美尼亚
@@ -913,7 +931,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Canada	加拿大
-#. button in the Batch download window; button in categories.rs; text in the Checksum window; text in a dialog box; button in a dialog box; button in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's progress window; text in a download's progress window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zippreview.rs
+#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's progress window; text in a download's progress window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zippreview.rs
 #. button: stop downloading the update
 #, machine
 	Cancel	取消
@@ -1282,6 +1300,10 @@
 #. crash report window button: copy the report's text
 #, machine
 	Copy report	复制报告
+#. button in the Options window
+#. Options → Remote → aria2 RPC button: copy the secret
+#, machine
+	Copy secret	复制密钥
 #. text in a download's progress window
 #, machine
 	Copy the address	复制地址
@@ -1899,6 +1921,10 @@
 #, machine
 	Event	事件
 #. text in the Options window
+#. Options → Remote → aria2 RPC, at the bottom: what programs can and can't do
+#, machine
+	Every call needs the secret. Programs can add, pause and remove downloads and see the list; they never run anything on this computer.	每次调用都需要密钥。程序可以添加、暂停和删除下载并查看列表；它们绝不会在此计算机上运行任何程序。
+#. text in the Options window
 #. Options → Network adapter: every connection goes out through the chosen adapter, from this address (none goes another way); {ip} its address
 #, machine
 	Every connection goes through it, from {ip}.	每个连接都通过它发出，源地址为 {ip}。
@@ -2274,6 +2300,10 @@
 #. message or event log entry in the main window
 #, machine
 	from a torrent file	来自种子文件
+#. text in aria2.rs
+#. where a download came from (its Properties): a program that speaks aria2's RPC (AriaNg, a browser add-on, a script)
+#, machine
+	from an aria2 program	来自 aria2 程序
 #. option (radio button) in the Options window
 #. Options → Sites Logins → Cookies for video sites: read the cookies of the browser chosen in the list after it
 #, machine
@@ -2688,6 +2718,10 @@
 #, machine
 	it needs a password	需要密码
 #. text in the Options window
+#. Options → Remote → aria2 RPC: on, but it has no secret yet
+#, machine
+	It needs a secret first.	需要先设置密钥。
+#. text in the Options window
 #, machine
 	It shows no code now. Click Pair a device there first.	它现在没有显示代码。请先在该设备上点击“配对设备”。
 #. text in extracting archives (a download's log, the Archive password window)
@@ -2882,6 +2916,10 @@
 #. Options → Remote check box (off by default)
 #, machine
 	Let phones and computers on the local network control MDM	允许本地网络上的手机和电脑控制 MDM
+#. checkbox in the Options window
+#. Options → Remote → aria2 RPC check box: web pages of other sites may call it (AriaNg opened in a browser tab); they still need the secret
+#, machine
+	Let web pages use it (AriaNg in a browser tab)	允许网页使用它（浏览器选项卡中的 AriaNg）
 #. text in helpers.rs
 #. Video helpers: what the JavaScript runtime is for, after its name (yt-dlp is a program's name)
 #, machine
@@ -3572,6 +3610,10 @@
 #. RSS feeds window, Download rules: make a new rule
 #, machine
 	New rule	新建规则
+#. button in the Options window
+#. Options → Remote → aria2 RPC button: make a new random secret (programs need the new one)
+#, machine
+	New secret	新建密钥
 #. text in the Options window
 #. window title: adding a site rule
 #, machine
@@ -3595,7 +3637,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Niue	纽埃
-#. button in a dialog box; text in a download's progress window
+#. button in a dialog box; text in a dialog box; text in a download's progress window
 #, machine
 	No	否
 #. text in the Options window
@@ -3902,6 +3944,10 @@
 #, machine
 	Off: a finished torrent stops, like any download.	关闭：种子完成后即停止，与普通下载任务一样。
 #. text in the Options window
+#. Options → Remote → aria2 RPC: it is off (the default)
+#, machine
+	Off: no program can send downloads this way.	已关闭：没有程序可以通过此方式发送下载任务。
+#. text in the Options window
 #. Options → Remote → Status: the remote control is off
 #, machine
 	Off: nothing on the network can reach MDM.	关闭：网络上的任何设备都无法访问 MDM。
@@ -3916,12 +3962,16 @@
 #. Link grabber, a link's status: the server hasn't the file; {status} is the HTTP code (404)
 #, machine
 	Offline ({status})	离线（{status}）
-#. button in the Batch download window; button in categories.rs; text in the Checksum window; text in a dialog box; button in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's Properties window; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; text in zippreview.rs
+#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's Properties window; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; text in zippreview.rs
 #, machine
 	OK	确定
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Oman	阿曼
+#. text in the Options window
+#. Options → Remote → aria2 RPC: on; {address} = the address programs are given (http://127.0.0.1:6800/jsonrpc)
+#, machine
+	On at {address}	在 {address} 处开启
 #. text in the Scheduler window
 #. the Scheduler, under "Wake the computer to run this queue" (Windows): its power option "Allow wake timers" is off, on battery
 #, machine
@@ -4320,6 +4370,10 @@
 #. category name: programs and installers (exe, msi)
 #, machine
 	Programs	程序
+#. text in the Options window
+#. Options → Remote → aria2 RPC: what it does; AriaNg and aria2 are programs' names
+#, machine
+	Programs made for aria2 (AriaNg, browser add-ons that send downloads to aria2, scripts) can send their downloads to MDM. Give them the address and the secret below.	为 aria2 制作的程序（AriaNg、将下载发送到 aria2 的浏览器扩展、脚本）可以将它们的下载发送到 MDM。向它们提供下面的地址和密钥。
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Properties of the selected download	所选下载任务的属性
@@ -4712,6 +4766,10 @@
 #. text in the Batch download window
 #, machine
 	Second file:	第二个文件：
+#. text in the Options window
+#. Options → Remote → aria2 RPC: label before the secret box (aria2's "RPC secret token")
+#, machine
+	Secret:	密钥:
 #. text in a dialog box
 #. window title when a server's HTTPS certificate is refused
 #, machine
@@ -7012,7 +7070,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Yemen	也门
-#. button in a dialog box; text in the Options window; text in a download's progress window
+#. button in a dialog box; text in a dialog box; text in the Options window; text in a download's progress window
 #, machine
 	Yes	是
 #. button in helpers.rs

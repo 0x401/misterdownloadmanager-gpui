@@ -13,6 +13,7 @@ authors = ["Ahmed Nefzaoui"]
 publish = false
 
 [workspace.dependencies]
+mdm-aria2 = { path = "crates/aria2" }
 mdm-cli = { path = "crates/cli" }
 mdm-cnl = { path = "crates/cnl" }
 mdm-crash = { path = "crates/crash", default-features = false }

@@ -388,6 +388,11 @@
 #. Site rules window: in the empty list of rules, under its title
 #, machine
 	A rule sets the connections, User-Agent, headers or proxy for one site.	Une règle définit les connexions, l’agent utilisateur, les en-têtes ou le proxy pour un site.
+#. text in the Options window
+#. Options → Remote → aria2 RPC: the secret typed is too short or has spaces; {n} = the least number of characters
+#. {n} = a number (keep the braces as they are)
+#, machine
+	A secret needs at least {n} characters and no spaces: the one before stays.	Un secret doit contenir au moins {n} caractères et aucun espace : celui qui précède reste.
 #. text in errors.rs
 #. an error: a server on this computer redirected the download to the internet, which would not go through the chosen network adapter; {adapter} its name
 #, machine
@@ -608,6 +613,7 @@
 #, machine
 	Address typed	Adresse saisie
 #. text in the Options window; text in preview.rs; text in a download's Properties window
+#. Options → Remote → aria2 RPC: label before the address programs are given
 #. Options → DNS over HTTPS: label before the server's https:// address
 #, machine
 	Address:	Adresse :
@@ -702,6 +708,10 @@
 #. text in a dialog box
 #, machine
 	Also delete the file from disk	Supprimer aussi le fichier du disque
+#. text in the Options window
+#. Options → Remote → aria2 RPC check box: also take calls from other devices, on the addresses chosen in Remote's "Listen on"
+#, machine
+	Also from the local network (Remote's Listen on)	Également à partir du réseau local (Écouter sur de la section À distance)
 #. checkbox in the Options window
 #, machine
 	Also take files the browser would open (PDF, music, video)	Prendre aussi les fichiers que le navigateur ouvrirait (PDF, musique, vidéo)
@@ -776,6 +786,10 @@
 #. Site rule: OK with a site another rule already has
 #, machine
 	Another rule is for this site already: change that one	Une autre règle existe déjà pour ce site : modifiez-la
+#. checkbox in the Options window
+#. Options → Remote → aria2 RPC check box (off by default)
+#, machine
+	Answer aria2 RPC calls	Répondre aux appels RPC aria2
 #. text in the Options window
 #. Options → Proxy / Socks: Test's answer; {ms} milliseconds; {ip} the internet address the site saw (the proxy's, or this computer's without one)
 #, machine
@@ -834,6 +848,19 @@
 #. a country's name (where a download's server is)
 #, machine
 	Argentina	Argentine
+#. window title in the Options window
+#. window title: Options → Remote → aria2 RPC... (aria2 is a program's name: keep it)
+#, machine
+	aria2 RPC	RPC aria2
+#. text in the settings
+#. the aria2 RPC's secret (Options → Remote → aria2 RPC) in the system's keychain (Credential Manager, the keyring): its name there
+#, machine
+	aria2 RPC secret	Secret RPC aria2
+#. button in the Options window
+#. Options → Remote button: opens the settings of the aria2-compatible RPC server (AriaNg, browser add-ons made for aria2)
+#. the trailing ... means it opens a window: keep it
+#, machine
+	aria2 RPC...	RPC aria2...
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -1083,7 +1110,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Canada	Canada
-#. button in the Batch download window; button in categories.rs; text in the Checksum window; text in a dialog box; button in a dialog box; button in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's progress window; text in a download's progress window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zippreview.rs
+#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's progress window; text in a download's progress window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zippreview.rs
 #. button: stop downloading the update
 #, machine
 	Cancel	Annuler
@@ -1208,6 +1235,11 @@
 #. event log entry after Recheck: {have} and {total} are sizes ("1.2 GB of 4 GB there")
 #, machine
 	Checked: {have} of {total} there	Vérifié : {have} sur {total}
+#. text in softgl.rs
+#. the software renderer's window: the download is done, and its files are being checked and unpacked
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Checking and unpacking Mesa's software renderer...	Vérification et décompression du moteur de rendu logiciel de Mesa en cours...
 #. message or event log entry in the main window
 #. event log entry: a torrent's files are being read and checked again (Recheck)
 #, machine
@@ -1477,6 +1509,10 @@
 #. crash report window button: copy the report's text
 #, machine
 	Copy report	Copier le rapport
+#. button in the Options window
+#. Options → Remote → aria2 RPC button: copy the secret
+#, machine
+	Copy secret	Copier le secret
 #. text in a download's progress window
 #, machine
 	Copy the address	Copier l’adresse
@@ -2115,6 +2151,10 @@
 #, machine
 	Event	Événement
 #. text in the Options window
+#. Options → Remote → aria2 RPC, at the bottom: what programs can and can't do
+#, machine
+	Every call needs the secret. Programs can add, pause and remove downloads and see the list; they never run anything on this computer.	Chaque appel nécessite le secret. Les programmes peuvent ajouter, mettre en pause et supprimer des téléchargements et consulter la liste; ils n’exécutent jamais rien sur cet ordinateur.
+#. text in the Options window
 #. Options → Network adapter: every connection goes out through the chosen adapter, from this address (none goes another way); {ip} its address
 #, machine
 	Every connection goes through it, from {ip}.	Chaque connexion passe par cet adaptateur, à partir de {ip}.
@@ -2500,6 +2540,10 @@
 #. message or event log entry in the main window
 #, machine
 	from a torrent file	à partir d’un fichier torrent
+#. text in aria2.rs
+#. where a download came from (its Properties): a program that speaks aria2's RPC (AriaNg, a browser add-on, a script)
+#, machine
+	from an aria2 program	à partir d’un programme aria2
 #. option (radio button) in the Options window
 #. Options → Sites Logins → Cookies for video sites: read the cookies of the browser chosen in the list after it
 #, machine
@@ -2943,6 +2987,10 @@
 #, machine
 	it needs a password	il a besoin d’un mot de passe
 #. text in the Options window
+#. Options → Remote → aria2 RPC: on, but it has no secret yet
+#, machine
+	It needs a secret first.	Il faut d’abord un secret.
+#. text in the Options window
 #, machine
 	It shows no code now. Click Pair a device there first.	Il n’affiche plus de code. Cliquez d’abord sur « Apparier un appareil » sur celui-ci.
 #. text in extracting archives (a download's log, the Archive password window)
@@ -3155,6 +3203,10 @@
 #. Options → Remote check box (off by default)
 #, machine
 	Let phones and computers on the local network control MDM	Autoriser les téléphones et les ordinateurs du réseau local à contrôler MDM
+#. checkbox in the Options window
+#. Options → Remote → aria2 RPC check box: web pages of other sites may call it (AriaNg opened in a browser tab); they still need the secret
+#, machine
+	Let web pages use it (AriaNg in a browser tab)	Autoriser les pages web à l’utiliser (AriaNg dans un onglet de navigateur)
 #. text in helpers.rs
 #. Video helpers: what the JavaScript runtime is for, after its name (yt-dlp is a program's name)
 #, machine
@@ -3313,6 +3365,11 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Looking the page up...	Recherche de la page...
+#. text in softgl.rs
+#. the software renderer's window: while MDM reads its signed list of the software renderers it may download (Mesa's llvmpipe: it draws MDM's windows where there is no graphics card)
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Looking up Mesa's software renderer...	Recherche du moteur de rendu logiciel de Mesa en cours...
 #. text in preview.rs
 #. the preview pane: still looking whether the file is there
 #. the trailing ... means it is still going on: keep it
@@ -3875,6 +3932,10 @@
 #. RSS feeds window, Download rules: make a new rule
 #, machine
 	New rule	Nouvelle règle
+#. button in the Options window
+#. Options → Remote → aria2 RPC button: make a new random secret (programs need the new one)
+#, machine
+	New secret	Nouveau secret
 #. text in the Options window
 #. window title: adding a site rule
 #, machine
@@ -3903,7 +3964,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Niue	Niue
-#. button in a dialog box; text in a download's progress window
+#. button in a dialog box; text in a dialog box; text in a download's progress window
 #, machine
 	No	Non
 #. text in the Options window
@@ -4217,6 +4278,10 @@
 #, machine
 	Off: a finished torrent stops, like any download.	Désactivé : un torrent terminé s’arrête, comme tout téléchargement.
 #. text in the Options window
+#. Options → Remote → aria2 RPC: it is off (the default)
+#, machine
+	Off: no program can send downloads this way.	Désactivé : aucun programme ne peut envoyer de téléchargements de cette façon.
+#. text in the Options window
 #. Options → Remote → Status: the remote control is off
 #, machine
 	Off: nothing on the network can reach MDM.	Désactivé : rien sur le réseau ne peut atteindre MDM.
@@ -4231,13 +4296,17 @@
 #. Link grabber, a link's status: the server hasn't the file; {status} is the HTTP code (404)
 #, machine
 	Offline ({status})	Hors ligne ({status})
-#. button in the Batch download window; button in categories.rs; text in the Checksum window; text in a dialog box; button in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's Properties window; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; text in zippreview.rs
+#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; button in a download's Properties window; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; text in zippreview.rs
 #, machine
 	OK	OK
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
 	Oman	Oman
+#. text in the Options window
+#. Options → Remote → aria2 RPC: on; {address} = the address programs are given (http://127.0.0.1:6800/jsonrpc)
+#, machine
+	On at {address}	Activé à {address}
 #. text in the Scheduler window
 #. the Scheduler, under "Wake the computer to run this queue" (Windows): its power option "Allow wake timers" is off, on battery
 #, machine
@@ -4456,6 +4525,11 @@
 #. Options → Remote: label above the list of paired phones and computers
 #, machine
 	Paired devices:	Appareils jumelés :
+#. text in the Options window
+#. Options → Remote → Send to devices: pairing is going on
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Pairing...	Jumelage en cours...
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -4643,6 +4717,10 @@
 #. category name: programs and installers (exe, msi)
 #, machine
 	Programs	Programmes
+#. text in the Options window
+#. Options → Remote → aria2 RPC: what it does; AriaNg and aria2 are programs' names
+#, machine
+	Programs made for aria2 (AriaNg, browser add-ons that send downloads to aria2, scripts) can send their downloads to MDM. Give them the address and the secret below.	Les programmes conçus pour aria2 (AriaNg, les modules complémentaires de navigateur qui envoient des téléchargements à aria2, les scripts) peuvent envoyer leurs téléchargements à MDM. Donnez-leur l’adresse et le secret ci-dessous.
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Properties of the selected download	Propriétés du téléchargement sélectionné
@@ -5057,6 +5135,10 @@
 #. text in the Batch download window
 #, machine
 	Second file:	Deuxième fichier :
+#. text in the Options window
+#. Options → Remote → aria2 RPC: label before the secret box (aria2's "RPC secret token")
+#, machine
+	Secret:	Secret :
 #. text in a dialog box
 #. window title when a server's HTTPS certificate is refused
 #, machine
@@ -5126,6 +5208,11 @@
 #. window title: Options → Remote → Send to devices...
 #, machine
 	Send to devices	Envoyer à des appareils
+#. button in the Options window
+#. Options → Remote button: opens the window that pairs MDM with a phone or another computer it sends downloads to
+#. the trailing ... means it opens a window: keep it
+#, machine
+	Send to devices...	Envoyer aux appareils...
 #. text in the Options window
 #. Options → Accounts: checkbox: magnet links and .torrent files go to the first account's service, which downloads them; MDM then downloads the files from it (no connections to peers)
 #, machine
@@ -7417,7 +7504,7 @@
 #. a country's name (where a download's server is)
 #, machine
 	Yemen	Yémen
-#. button in a dialog box; text in the Options window; text in a download's progress window
+#. button in a dialog box; text in a dialog box; text in the Options window; text in a download's progress window
 #, machine
 	Yes	Oui
 #. button in helpers.rs
@@ -9621,6 +9708,11 @@ menu	OpenGL's first frame didn't show within 10 seconds	La première image OpenG
 #. View → Draw with: a greyed note; why MDM no longer draws with OpenGL: MDM crashed or was closed while starting with it
 #, machine
 menu	OpenGL's last start ended before its first frame	Le dernier démarrage avec OpenGL s’est terminé avant l’affichage de la première image
+#. menu command in the main window
+#. right-click → Send to: opens the window that pairs MDM with a phone or another computer to send downloads to
+#. the trailing ... means it opens a window: keep it
+#, machine
+menu	Pair a device...	Jumeler un appareil...
 #. menu command in the main window; menu command in a download's progress window
 #. what double-clicking a download does — noun: show its properties
 #. noun: opens the download's Properties window

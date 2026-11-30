@@ -131,20 +131,32 @@ jobs:
           ls -l "$(dirname "$so")"
           echo "| ${{ matrix.edition }} | ${{ matrix.abi }} | $(( ($(date +%s) - start) / 60 )) min | $(stat -c %s "$so") bytes | ${{ steps.rust-cache.outputs.cache-matched-key || 'none' }} |" >> "$GITHUB_STEP_SUMMARY"
 
-      # MDM's own crates out (rebuilt by every commit), the rest kept for the next run.
+      # MDM's own crates out (rebuilt by every commit), the rest kept for the next run. A cache
+      # step never fails the release: at worst the next run builds the dependencies again.
       - name: Rust cache, trimmed
+        id: trim
         if: github.ref == 'refs/heads/main' && steps.rust-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
         run: |
-          t="$RUNNER_TEMP/rust-target/${{ matrix.triple }}/release"
-          rm -rf "$t/incremental" "$t/examples"
-          find "$t" -maxdepth 1 -type f -delete
-          find "$t/deps" "$t/.fingerprint" "$t/build" -maxdepth 1 \
-            \( -name '*mdm*' -o -name '*misterdownloadmanager*' -o -name 'launcher-*' -o -name 'liblauncher-*' \) \
-            -exec rm -rf {} +
+          ls -la "$RUNNER_TEMP/cargo" "$RUNNER_TEMP/rust-target"
+          found=0
+          for t in $(find -L "$RUNNER_TEMP/rust-target" -mindepth 2 -maxdepth 3 -type d -name deps -printf '%h\n'); do
+            found=1
+            echo "trimming $t"
+            rm -rf "$t/incremental" "$t/examples"
+            find "$t" -maxdepth 1 -type f -delete
+            for d in deps .fingerprint build; do
+              [ -d "$t/$d" ] || continue
+              find "$t/$d" -mindepth 1 -maxdepth 1 \
+                \( -name '*mdm*' -o -name '*misterdownloadmanager*' -o -name 'launcher-*' -o -name 'liblauncher-*' \) \
+                -exec rm -rf {} +
+            done
+          done
           du -sh "$RUNNER_TEMP/rust-target"
+          [ "$found" = 1 ] || { echo "::warning::no Rust build under $RUNNER_TEMP/rust-target: nothing cached"; exit 1; }
 
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.ref == 'refs/heads/main' && steps.rust-cache.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/main' && steps.rust-cache.outputs.cache-hit != 'true' && steps.trim.outcome == 'success'
         continue-on-error: true # the other edition's job may have saved this key first
         with:
           path: |

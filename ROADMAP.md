@@ -2462,6 +2462,9 @@ Everything below ships together, in version 0.6.0, the next release.
   or the page's own controls or header are there, inside only where neither fits (full screen); a
   spot chosen for a site stays, and **Put the button back in its corner** returns it outside
   ([#2170](https://github.com/anefzaoui/misterdownloadmanager/issues/2170))
+- ✅ TikTok videos downloading again: the cookies yt-dlp hands over sent as the site set them,
+  not in the quotes Python writes them with, which TikTok's video servers refused
+  ([#2204](https://github.com/anefzaoui/misterdownloadmanager/issues/2204))
 
 ## Being worked on
 

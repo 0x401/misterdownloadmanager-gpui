@@ -1,5 +1,5 @@
 //! The few pieces several pages share: a key/value line, a status chip, and
-//! the sidebar's group heading and rule.
+//! the group heading used by the queues page.
 
 use gpui_kit::component::h_flex;
 use gpui_kit::component::label::Label;
@@ -51,10 +51,6 @@ pub(crate) fn nav_group(t: &Tokens, label: &'static str) -> impl IntoElement {
                 .id(label)
                 .text_color(t.text_secondary),
         )
-}
-
-pub(crate) fn divider(_t: &Tokens) -> impl IntoElement {
-    gpui_kit::component::separator::Separator::horizontal()
 }
 
 pub(crate) fn field(t: &Tokens, name: &'static str, value: String) -> impl IntoElement {

@@ -2,16 +2,85 @@
 //! that swaps a route into place.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::base::Selectable as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::label::Label;
-use gpui_kit::component::{TitleBar, h_flex, v_flex};
+use gpui_kit::component::sidebar::{
+    Sidebar, SidebarFooter, SidebarGroup, SidebarItem, SidebarMenu, SidebarMenuItem,
+};
+use gpui_kit::component::{Collapsible, TitleBar, h_flex, v_flex};
 use mdm_core::i18n::{t as tr, tc};
 
 use crate::theme::{self, Tokens, layout};
 
 use super::*;
+
+/// A `Sidebar` takes one child type; this shell has both plain menus and
+/// grouped ones. The adapter keeps both in the same component without
+/// inventing new visuals.
+#[derive(Clone)]
+enum SidebarSection {
+    Menu(SidebarMenu),
+    Group(SidebarGroup<SidebarMenu>),
+}
+
+impl Collapsible for SidebarSection {
+    fn collapsed(mut self, collapsed: bool) -> Self {
+        match &mut self {
+            Self::Menu(menu) => *menu = menu.clone().collapsed(collapsed),
+            Self::Group(group) => *group = group.clone().collapsed(collapsed),
+        }
+        self
+    }
+
+    fn is_collapsed(&self) -> bool {
+        match self {
+            Self::Menu(menu) => menu.is_collapsed(),
+            Self::Group(group) => group.is_collapsed(),
+        }
+    }
+}
+
+impl SidebarItem for SidebarSection {
+    fn render(
+        self,
+        id: impl Into<ElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> impl IntoElement {
+        match self {
+            Self::Menu(menu) => menu.render(id, window, cx).into_any_element(),
+            Self::Group(group) => group.render(id, window, cx).into_any_element(),
+        }
+    }
+}
+
+/// One navigation row. `SidebarMenuItem` supplies the row geometry, selection
+/// and keyboard behavior; the suffix carries this app's count and the click
+/// routes back into the shell entity.
+fn nav_item(
+    shell: Entity<Shell>,
+    key: &'static str,
+    label: &'static str,
+    trailing: String,
+    active: bool,
+    route: Route,
+    t: Tokens,
+) -> SidebarMenuItem {
+    let target = shell.clone();
+    SidebarMenuItem::new(label)
+        .accessibility_label(label)
+        .active(active)
+        .suffix(move |_, _| {
+            Label::new(trailing.clone())
+                .id(format!("{key}-count"))
+                .text_xs()
+                .text_color(t.text_tertiary)
+        })
+        .on_click(move |_, _, app: &mut App| {
+            app.update_entity(&target, |this, cx| this.go(route, cx));
+        })
+}
 
 impl Shell {
     pub(crate) fn title_bar(&self, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
@@ -48,56 +117,67 @@ impl Shell {
                     ),
             )
     }
-    /// The navigation column. Its foot holds the appearance switch and the
-    /// build version; Settings itself swaps the content area rather than the
-    /// sidebar.
+    /// The navigation column. `Sidebar` owns its geometry, theme colors,
+    /// scrolling and selected-row states; this shell only supplies the rows.
+    /// Its foot holds the appearance switch and the build version; Settings
+    /// itself swaps the content area rather than the sidebar.
     pub(crate) fn sidebar(&self, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
-        v_flex()
-            .w(layout::SIDEBAR_W)
-            .h_full()
-            .flex_shrink_0()
-            .bg(t.surface_sunken)
-            .border_r_1()
-            .border_color(t.border)
-            .p_2()
-            .gap_0p5()
-            .child(self.nav_filter(t, View::All, self.count(|_| true), cx))
-            .child(self.nav_filter(t, View::Unfinished, self.count(|s| s != Status::Done), cx))
-            .child(self.nav_filter(t, View::Done, self.count(|s| s == Status::Done), cx))
-            .child(self.nav_filter(t, View::Failed, self.count(|s| s == Status::Failed), cx))
-            .child(divider(t))
-            .child(nav_group(t, tr("Category")))
-            .children(
-                Category::ALL
-                    .into_iter()
-                    .map(|category| {
-                        let n = self
-                            .tasks
-                            .iter()
-                            .filter(|task| task.category == category)
-                            .count();
-                        self.nav_filter(t, View::Category(category), n.to_string(), cx)
-                    })
-                    .collect::<Vec<_>>(),
+        let entity = cx.entity();
+        let downloads = matches!(self.route, Route::Downloads(_));
+        let views = [View::All, View::Unfinished, View::Done, View::Failed]
+            .into_iter()
+            .map(|view| {
+                let count = match view {
+                    View::All => self.count(|_| true),
+                    View::Unfinished => self.count(|s| s != Status::Done),
+                    View::Done => self.count(|s| s == Status::Done),
+                    View::Failed => self.count(|s| s == Status::Failed),
+                    View::Category(_) => unreachable!("the four top views are listed above"),
+                };
+                nav_item(
+                    entity.clone(),
+                    view.key(),
+                    view.label(),
+                    count,
+                    downloads && self.view() == view,
+                    Route::Downloads(view),
+                    *t,
+                )
+            });
+        let categories = Category::ALL.into_iter().map(|category| {
+            let count = self
+                .tasks
+                .iter()
+                .filter(|task| task.category == category)
+                .count()
+                .to_string();
+            let view = View::Category(category);
+            nav_item(
+                entity.clone(),
+                view.key(),
+                view.label(),
+                count,
+                downloads && self.view() == view,
+                Route::Downloads(view),
+                *t,
             )
-            .child(nav_group(t, tc("column", "Queue")))
-            .child(
-                self.nav_row(
-                    t,
-                    "queues",
-                    tr("Queues"),
-                    self.tasks
-                        .iter()
-                        .filter(|task| task.status == Status::Queued)
-                        .count()
-                        .to_string(),
-                    matches!(self.route, Route::Queues),
-                    cx,
-                    Route::Queues,
-                ),
-            )
-            .child(self.nav_row(
-                t,
+        });
+        let queues = [
+            nav_item(
+                entity.clone(),
+                "queues",
+                tr("Queues"),
+                self.tasks
+                    .iter()
+                    .filter(|task| task.status == Status::Queued)
+                    .count()
+                    .to_string(),
+                matches!(self.route, Route::Queues),
+                Route::Queues,
+                *t,
+            ),
+            nav_item(
+                entity.clone(),
                 "scheduler",
                 tr("Scheduler"),
                 match self.settings.schedule.start_at {
@@ -105,124 +185,73 @@ impl Shell {
                     None => tr("Off").to_string(),
                 },
                 matches!(self.route, Route::Scheduler),
-                cx,
                 Route::Scheduler,
+                *t,
+            ),
+        ];
+        let settings = nav_item(
+            entity.clone(),
+            "settings",
+            tc("extension", "Settings"),
+            "⌘,".into(),
+            matches!(self.route, Route::Settings(_)),
+            Route::Settings(Section::General),
+            *t,
+        );
+
+        Sidebar::<SidebarSection>::new("shell-sidebar")
+            .w(layout::SIDEBAR_W)
+            .collapsible(false)
+            .child(SidebarSection::Menu(SidebarMenu::new().children(views)))
+            .child(SidebarSection::Group(
+                SidebarGroup::new(tr("Category"))
+                    .child(SidebarMenu::new().children(categories)),
             ))
-            .child(divider(t))
-            .child(self.nav_row(
-                t,
-                "settings",
-                tc("extension", "Settings"),
-                "⌘,".into(),
-                matches!(self.route, Route::Settings(_)),
-                cx,
-                Route::Settings(Section::General),
+            .child(SidebarSection::Group(
+                SidebarGroup::new(tc("column", "Queue"))
+                    .child(SidebarMenu::new().children(queues)),
             ))
-            .child(div().flex_1().min_h_0())
-            .child(divider(t))
-            .child(
-                v_flex()
-                    .gap_1()
-                    .child({
-                        // The label names the change, not the current mode: a
-                        // button says what pressing it does.
-                        let label = if self.dark {
-                            tr("Switch to light mode")
-                        } else {
-                            tr("Switch to dark mode")
-                        };
-                        Button::new("theme-toggle")
-                            .ghost()
-                            .w_full()
-                            .icon(if self.dark {
-                                IconName::Sun
+            .child(SidebarSection::Menu(
+                SidebarMenu::new().child(settings),
+            ))
+            .footer(
+                SidebarFooter::new().child(
+                    v_flex()
+                        .w_full()
+                        .gap_1()
+                        .child({
+                            // The label names the change, not the current mode: a
+                            // button says what pressing it does.
+                            let label = if self.dark {
+                                tr("Switch to light mode")
                             } else {
-                                IconName::Moon
-                            })
-                            .label(label)
-                            .tooltip(label)
-                            .accessibility_label(label)
-                            .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
-                                this.dark = !this.dark;
-                                theme::apply(cx, this.dark);
-                                cx.notify();
-                            }))
-                    })
-                    .child(
-                        Label::new(format!("v{}", env!("CARGO_PKG_VERSION")))
-                            .id("app-version")
-                            .px_2()
-                            .text_xs()
-                            .text_color(t.text_tertiary),
-                    ),
-            )
-    }
-    /// A sidebar row that chooses which downloads the list shows.
-    pub(crate) fn nav_filter(
-        &self,
-        t: &Tokens,
-        view: View,
-        trailing: String,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let active = self.view() == view && matches!(self.route, Route::Downloads(_));
-        let indented = matches!(view, View::Category(_));
-        // The Button supplies semantics, focus and keyboard activation; the
-        // row it holds keeps the list's layout — label left, count right.
-        Button::new(view.key())
-            .ghost()
-            .selected(active)
-            .w_full()
-            .accessibility_label(view.label())
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                this.go(Route::Downloads(view), cx);
-            }))
-            .child(
-                h_flex()
-                    .w_full()
-                    .justify_between()
-                    .items_center()
-                    .when(indented, |this| this.pl(rems(1.25)))
-                    .child(Label::new(view.label()).id(view.key()))
-                    .child(
-                        Label::new(trailing)
-                            .id(format!("{}-count", view.key()))
-                            .text_xs()
-                            .text_color(t.text_tertiary),
-                    ),
-            )
-            .into_any_element()
-    }
-    pub(crate) fn nav_row(
-        &self,
-        t: &Tokens,
-        key: &'static str,
-        label: &'static str,
-        trailing: String,
-        active: bool,
-        cx: &mut Context<Self>,
-        route: Route,
-    ) -> impl IntoElement {
-        Button::new(key)
-            .ghost()
-            .selected(active)
-            .w_full()
-            .accessibility_label(label)
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                this.go(route, cx);
-            }))
-            .child(
-                h_flex()
-                    .w_full()
-                    .justify_between()
-                    .items_center()
-                    .child(Label::new(label).id(key))
-                    .child(
-                        Label::new(trailing)
-                            .id(format!("{key}-count"))
-                            .text_xs()
-                            .text_color(t.text_tertiary),
-                    ),
+                                tr("Switch to dark mode")
+                            };
+                            Button::new("theme-toggle")
+                                .ghost()
+                                .w_full()
+                                .icon(if self.dark {
+                                    IconName::Sun
+                                } else {
+                                    IconName::Moon
+                                })
+                                .label(label)
+                                .tooltip(label)
+                                .accessibility_label(label)
+                                .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                                    this.dark = !this.dark;
+                                    theme::apply(cx, this.dark);
+                                    cx.notify();
+                                }))
+                        })
+                        .child(
+                            Label::new(format!("v{}", env!("CARGO_PKG_VERSION")))
+                                .id("app-version")
+                                .px_2()
+                                .text_xs()
+                                .text_color(t.text_tertiary),
+                        ),
+                ),
             )
     }
     pub(crate) fn content(
@@ -248,8 +277,11 @@ mod tests {
         assert!(source.contains("TitleBar::new()"));
         assert!(source.contains("Input::new(&self.search)"));
         assert!(source.contains("Button::new(\"new-download\")"));
-        assert!(source.contains("Button::new(view.key())"));
-        assert!(source.contains("Button::new(key)"));
+        assert!(source.contains("Sidebar::<SidebarSection>::new(\"shell-sidebar\")"));
+        assert!(source.contains("SidebarMenu::new().children(views)"));
+        assert!(source.contains("SidebarGroup::new(tr(\"Category\"))"));
+        assert!(source.contains("SidebarMenuItem::new(label)"));
+        assert!(source.contains("SidebarFooter::new()"));
         assert!(source.contains("Label::new(\"Mister Download Manager\")"));
         assert!(source.contains("Label::new(format!(\"v{}\""));
     }

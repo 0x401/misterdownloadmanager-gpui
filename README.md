@@ -19,13 +19,10 @@ gpui/
 
 复用的上游 crate：`mdm-engine`（分段下载）、`mdm-tools`（yt-dlp / ffmpeg / gallery-dl）、
 `mdm-torrent`、`mdm-extract`、`mdm-debrid`、`mdm-ipc`、`mdm-remote`、`mdm-cli`、`mdm-mcp`。
-它们通过路径依赖进入 GPUI workspace，因此两边共用同一套引擎能力与依赖版本。
 
 ## 构建与运行
 
-需要 Rust 1.98 或更高版本。GPUI 版本是仓库内的独立 workspace，所有命令都必须显式指定 `gpui/Cargo.toml`，不要用仓库根目录的 manifest（那边解析的是原版 egui 的依赖图）。
-
-### 开发构建（debug）
+### 开发
 
 ```bash
 cargo build --manifest-path gpui/Cargo.toml --workspace
@@ -36,10 +33,10 @@ cargo test  --manifest-path gpui/Cargo.toml --workspace
 
 | 可执行文件 | 用途 |
 |---|---|
-| `misterdownloadmanager-gpui` | 桌面主程序；参数中的链接会交给已运行的实例 |
-| `misterdownloadmanager-nmhost` | 浏览器原生消息 host（由主程序自动刷新） |
-| `misterdownloadmanager-cli` | 命令行：添加、查询、暂停、删除、配对等 |
-| `misterdownloadmanager-mcp` | MCP server，供 AI 助手查询和控制下载 |
+| `misterdownloadmanager-gpui` | 主程序 |
+| `misterdownloadmanager-nmhost` | 浏览器原生消息 host |
+| `misterdownloadmanager-cli` | 命令行 |
+| `misterdownloadmanager-mcp` | MCP server |
 
 启动主程序：
 
@@ -49,32 +46,20 @@ gpui/target/debug/misterdownloadmanager-gpui
 gpui/target/debug/misterdownloadmanager-gpui 'https://example.com/file.zip'
 ```
 
-### Release 构建
+### 发布
 
 ```bash
-cargo build --release --manifest-path gpui/Cargo.toml --workspace
+cargo build --release --manifest-path gpui/Cargo.toml --workspace # 产物在 gpui/target/release/
 ```
 
-产物在 `gpui/target/release/`，文件名与上表相同。`gpui/Cargo.toml` 的 `[profile.release]` 与原版保持一致：`lto = "fat"`、`codegen-units = 1`、`opt-level = "s"`、`debug = "line-tables-only"`，因此发布版更接近原版的体积；代价是 fat LTO 会跨整个依赖图优化，构建时间明显长于 debug。brotli 构建脚本单独保持 `opt-level = 3`，以免词条打包变慢。
+### 打包
 
-### 打包为 macOS 应用
-
-先完成 release 构建，再运行打包脚本（仅支持本机架构，macOS arm64 或 x86_64）：
+先完成发布，再运行打包脚本：
 
 ```bash
-cargo build --release --manifest-path gpui/Cargo.toml --workspace
-gpui/tools/package_app.sh           # 同时生成 .app 和 DMG
+gpui/tools/package_app.sh           # 同时生成 .app 和 DMG，产物位于 gpui/target/dist/
 gpui/tools/package_app.sh --no-dmg  # 只生成 .app
 ```
-
-脚本会：
-
-- 把四个发布版可执行文件复制到 `gpui/target/dist/Mister Download Manager.app/Contents/MacOS/`，并用 `strip -S -x` 去掉符号；
-- 复用仓库根目录的 artwork 生成 `AppIcon.icns`，并附带 `LICENSE` / `ATTRIBUTION.md`；
-- 写入 bundle id `io.github.anefzaoui.misterdownloadmanager.gpui`（与原版不同，可并存安装），对 helper 和 app 依次做 ad-hoc 签名并校验；
-- 默认用 ULMO 格式生成可拖入 Applications 的 DMG，文件名形如 `MisterDownloadManager-1.0.0-gpui-macos-arm64.dmg`，并打印 SHA-256。
-
-打包产物位于 `gpui/target/dist/`。ad-hoc 签名无需 Apple 账号，本机生成、没有下载隔离属性时可直接打开；分发给其他人时对方首次需要右键 → 打开。当前脚本不包含 Intel 交叉编译，也未做公证。
 
 ## 浏览器扩展
 

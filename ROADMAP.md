@@ -2473,6 +2473,13 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Website: the [Contributors](https://misterdownloadmanager.com/contributors.html) page opens
   with the maintainer, his pull requests, issues and commits, and his links, read from GitHub at
   every build
+- ✅ CI runs what a pull request affects: `tools/ci/affected.py` maps its files to the crates
+  that own or read them and to every crate that depends on those, builds and tests them on Linux,
+  adds Windows for the app's own files and Windows-only code and macOS for unix-only code, and
+  runs Android, CodeQL, fuzzing, the extension and the translations check only when their inputs
+  change; a file it doesn't know runs everything. Main, a new nightly run (every system and
+  processor; a failure opens an issue) and manual runs still run everything, and one `CI passed`
+  job gives the run's result
 - ✅ Website: the home page names its maker above the contributors' photos, and every photo
   there opens the Contributors page
 

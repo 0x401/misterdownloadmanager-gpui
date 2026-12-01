@@ -1,28 +1,10 @@
-# Mister Download Manager（GPUI 重写版）
+# Mister Download Manager GPUI
 
-本仓库的 `rewrite` 分支是用 **Rust + GPUI / gpui-kit** 重写的新版 Mister Download Manager。
-它保留原软件熟悉的工作方式：新建下载、分类列表、详情面板、计划任务、设置页、浏览器捕获、
-视频 / 种子 / 图床下载、远程控制与命令行；界面层则完全基于 GPUI 重新实现。
-
-项目的一个原则是**尽量复用上游现成能力**：下载引擎、视频工具、种子会话、解压、Debrid、
-命令协议与远程控制直接复用仓库里已有的 crate，GPUI 侧只负责状态、界面与接线，避免另写一套。
-
-## 主要功能
-
-- **下载主体**：多连接分段、断点续传、全局与单任务限速、并发上限、队列与优先级、按星期/时段的计划任务。
-- **站点适配**：站点规则覆盖连接数、User-Agent、请求头与仿浏览器连接；Referer / Cookie / POST 上下文透传；代理、PAC、SOCKS 与系统代理。
-- **详情面板**：服务器、大小、速度、分段图、校验和与解压结果；种子任务可展开 peers / trackers / pieces 三个标签。
-- **视频与图床**：复用 yt-dlp / ffmpeg 查询画质并下载，支持播放列表、字幕与章节；复用 gallery-dl 下载图集。
-- **磁力与种子**：在同一个新建下载页先解析文件列表，勾选后才能下载或稍后；复用 librqbit fork 做种、限速与详情统计。
-- **文件处理**：完成后自动解压 zip、7z、RAR 与分卷；MD5 / SHA-1 / SHA-256 等校验和校验。
-- **账户**：站点登录（Basic / Bearer）与 Real-Debrid、AllDebrid、Premiumize、TorBox、Mega-Debrid 账户管理。
-- **列表体验**：排序、搜索、多选、键盘操作、右键菜单、打开/定位文件、废纸篓、窗口位置记忆、⌘K 命令面板。
-- **自动化**：独立的 CLI 与 MCP 入口，与运行中的窗口共用命令通道；远程控制提供 HTTPS 页面、设备配对与证书指纹。
-- **其它**：单实例、便携模式、崩溃报告、明暗主题、91 种语言可选（中文/英文完整，其余新文案暂回退英文）。
+本项目 `rewrite` 分支用 **GPUI / GPUI Kit** 重写 Mister Download Manager 的 UI，在 **尽量复用上游现成能力** 的情况下构建更加现代化的布局。
 
 ## 代码结构
 
-GPUI 版本是仓库内的独立 workspace，根目录仍在的上游 workspace 互不干扰：
+GPUI 版本是仓库内的独立 workspace：
 
 ```
 gpui/
@@ -65,21 +47,9 @@ gpui/target/debug/misterdownloadmanager-gpui
 gpui/target/debug/misterdownloadmanager-gpui 'https://example.com/file.zip'
 ```
 
-## 浏览器联动
+## 浏览器扩展
 
-浏览器扩展使用仓库根目录的 `extension/`，原生 host 名为 `com.misterdownloadmanager.gpui.host`，
-与原 egui 版使用的 host 完全分离，不会改写其它程序的配置。
-
-1. 在浏览器中打开扩展开发者模式，加载未打包的 `extension/` 目录。
-2. 运行 `misterdownloadmanager-gpui --register` 注册 host；`--unregister` 可移除，`--browser-status` 查看状态。
-3. 启动主程序后，浏览器按钮即可把普通下载、视频页面、图片列表和批量链接送到同一个新建下载页。
-
-## 数据与便携模式
-
-主程序、CLI、MCP 和远程控制都使用 `mdm_core::store::data_dir()`，不会误读 egui 版的数据：
-
-- 可执行文件同级存在可写的 `data/` 目录时，列表、设置、IPC 端点都放在其中，整个目录可拷走。
-- 否则使用当前平台的 application-support 目录。
+浏览器扩展使用仓库根目录的 `extension/`，仅修改 host 为 `com.misterdownloadmanager.gpui.host`。要使用自行在浏览器中打开扩展开发者模式，加载未打包的 `extension/`目录。
 
 ## 当前限制
 

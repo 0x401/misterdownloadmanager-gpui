@@ -8,7 +8,7 @@ use gpui_kit::component::label::Label;
 use gpui_kit::component::sidebar::{
     Sidebar, SidebarFooter, SidebarGroup, SidebarItem, SidebarMenu, SidebarMenuItem,
 };
-use gpui_kit::component::{Collapsible, TitleBar, h_flex, v_flex};
+use gpui_kit::component::{Collapsible, TitleBar, h_flex};
 use mdm_core::i18n::{t as tr, tc};
 
 use crate::theme::{self, Tokens, layout};
@@ -227,12 +227,15 @@ impl Shell {
             ))
             .footer(
                 SidebarFooter::new().child(
-                    v_flex()
+                    h_flex()
                         .w_full()
-                        .gap_1()
+                        .items_center()
+                        .gap_2()
                         .child({
                             // The label names the change, not the current mode: a
-                            // button says what pressing it does.
+                            // button says what pressing it does. It is an icon-only
+                            // button here; the name stays as its tooltip and
+                            // accessible label.
                             let label = if self.dark {
                                 tr("Switch to light mode")
                             } else {
@@ -240,13 +243,11 @@ impl Shell {
                             };
                             Button::new("theme-toggle")
                                 .ghost()
-                                .w_full()
                                 .icon(if self.dark {
                                     IconName::Sun
                                 } else {
                                     IconName::Moon
                                 })
-                                .label(label)
                                 .tooltip(label)
                                 .accessibility_label(label)
                                 .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
@@ -258,7 +259,6 @@ impl Shell {
                         .child(
                             Label::new(format!("v{}", env!("CARGO_PKG_VERSION")))
                                 .id("app-version")
-                                .px_2()
                                 .text_xs()
                                 .text_color(t.text_tertiary),
                         ),
@@ -298,6 +298,9 @@ mod tests {
         assert!(source.contains("SidebarGroup::new(tc(\"column\", \"Queue\"))"));
         assert!(source.contains("SidebarMenuItem::new(label)"));
         assert!(source.contains("SidebarFooter::new()"));
+        assert!(source.contains("SidebarFooter::new().child(\n                    h_flex()"));
+        assert!(source.contains("Button::new(\"theme-toggle\")"));
+        assert!(!source.contains("\n                                .label(label)"));
         assert!(source.contains("Label::new(\"Mister Download Manager\")"));
         assert!(source.contains("Label::new(format!(\"v{}\""));
     }

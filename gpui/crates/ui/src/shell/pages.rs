@@ -7,7 +7,6 @@ use gpui_kit::component::{h_flex, v_flex};
 use mdm_core::i18n::{fmt, t as tr};
 use mdm_core::{Status, Task, bytes};
 
-use super::settings::setting_group;
 use crate::theme::{Tokens, layout};
 
 use super::*;
@@ -60,6 +59,48 @@ pub(crate) fn queue_row(t: &Tokens, task: &Task, position: Option<usize>) -> Any
         .into_any_element()
 }
 
+/// A scheduler card. Past the kit's Settings breakpoint the title and hint sit
+/// on the left with the control on the right; below it they stack. The control
+/// is built before the container query and owned by the returned element, so
+/// it can be moved into either branch.
+fn schedule_group(
+    t: Tokens,
+    title: &'static str,
+    hint: &'static str,
+    control: impl IntoElement,
+    wide: bool,
+) -> AnyElement {
+    let info = v_flex()
+        .gap_1()
+        .min_w_0()
+        .child(div().font_semibold().child(title))
+        .child(
+            div()
+                .text_xs()
+                .text_color(t.text_tertiary)
+                .child(hint),
+        );
+    let card = v_flex()
+        .w_full()
+        .gap_2()
+        .p_4()
+        .rounded(layout::RADIUS_XL)
+        .border_1()
+        .border_color(t.border)
+        .bg(t.surface);
+    if wide {
+        card.h_flex()
+            .items_center()
+            .justify_between()
+            .gap_4()
+            .child(info.flex_1())
+            .child(div().flex_shrink_0().child(control))
+            .into_any_element()
+    } else {
+        card.child(info).child(control).into_any_element()
+    }
+}
+
 impl Shell {
     /// A waiting row with a button to raise or lower its priority.
     pub(crate) fn waiting_row(
@@ -99,6 +140,35 @@ impl Shell {
         let days = self.settings.schedule.days;
         let start = self.settings.schedule.start_at;
         let stop = self.settings.schedule.stop_at;
+        let t = *t;
+
+        // The container query's callback owns its elements, so it cannot borrow
+        // the shell. Build the controls up front; their listeners already hold
+        // their own entity handle.
+        let toggle = self.schedule_toggle(&t, cx);
+        let start_control = self.time_row(&t, Which::Start, start, cx);
+        let stop_control = h_flex()
+            .gap_2()
+            .items_center()
+            .child(self.time_row(&t, Which::Stop, stop, cx))
+            .when(stop.is_some(), |this| {
+                this.child(
+                    Button::new("stop-clear")
+                        .label(tr("Not set"))
+                        .ghost()
+                        .small()
+                        .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                            this.settings.schedule.stop_at = None;
+                            this.persist_settings();
+                            cx.notify();
+                        })),
+                )
+            });
+        let days_control = h_flex().gap_1().flex_wrap().children(
+            (0..7)
+                .map(|day| self.weekday_chip(&t, day, days[day], cx))
+                .collect::<Vec<_>>(),
+        );
 
         v_flex()
             .flex_1()
@@ -114,55 +184,42 @@ impl Shell {
                     .child(div().font_semibold().child(tr("Scheduler"))),
             )
             .child(
-                v_flex()
-                    .p_6()
-                    .gap_4()
-                    .child(setting_group(
-                        t,
-                        tr("Run a queue on a schedule"),
-                        tr("At that time the queue's downloads start, and they all stop again at the stop time."),
-                        self.schedule_toggle(t, cx),
-                    ))
-                    .child(setting_group(
-                        t,
-                        tr("Start"),
-                        tr("The queue starts at this time every day."),
-                        self.time_row(t, Which::Start, start, cx),
-                    ))
-                    .child(setting_group(
-                        t,
-                        tr("Stop"),
-                        tr("Stop the downloads at that time; empty runs on."),
-                        h_flex()
-                            .gap_2()
-                            .items_center()
-                            .child(self.time_row(t, Which::Stop, stop, cx))
-                            .when(stop.is_some(), |this| {
-                                this.child(
-                                    Button::new("stop-clear")
-                                        .label(tr("Not set"))
-                                        .ghost()
-                                        .small()
-                                        .on_click(cx.listener(
-                                            |this, _: &ClickEvent, _window, cx| {
-                                                this.settings.schedule.stop_at = None;
-                                                this.persist_settings();
-                                                cx.notify();
-                                            },
-                                        )),
-                                )
-                            }),
-                    ))
-                    .child(setting_group(
-                        t,
-                        tr("Days"),
-                        tr("Only on these days."),
-                        h_flex().gap_1().children(
-                            (0..7)
-                                .map(|day| self.weekday_chip(t, day, days[day], cx))
-                                .collect::<Vec<_>>(),
-                        ),
-                    )),
+                v_flex().p_6().child(container_query(move |size, _, _| {
+                    // Same rule as the kit's Settings page: enough room puts
+                    // the control on the right, otherwise it stacks below.
+                    let wide = size.width > px(480.);
+                    v_flex()
+                        .w_full()
+                        .gap_4()
+                        .child(schedule_group(
+                            t,
+                            tr("Run a queue on a schedule"),
+                            tr("At that time the queue's downloads start, and they all stop again at the stop time."),
+                            toggle,
+                            wide,
+                        ))
+                        .child(schedule_group(
+                            t,
+                            tr("Start"),
+                            tr("The queue starts at this time every day."),
+                            start_control,
+                            wide,
+                        ))
+                        .child(schedule_group(
+                            t,
+                            tr("Stop"),
+                            tr("Stop the downloads at that time; empty runs on."),
+                            stop_control,
+                            wide,
+                        ))
+                        .child(schedule_group(
+                            t,
+                            tr("Days"),
+                            tr("Only on these days."),
+                            days_control,
+                            wide,
+                        ))
+                })),
             )
     }
     /// The schedule's on/off state as a single `Switch`. The caption beside

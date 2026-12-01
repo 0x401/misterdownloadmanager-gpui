@@ -56,7 +56,20 @@ pub fn config(settings: &Settings) -> mdm_remote::Config {
         port: settings.remote_port,
         listen: settings.remote_listen.clone(),
         hosts,
+        name: device_name(),
+        edition: mdm_remote::Edition::Full,
     }
+}
+
+/// The name a paired device sees: `MDM_DEVICE_NAME` when set, else this
+/// computer's. The upstream remote protocol needs one to pair and announce
+/// (#2141); it keeps the same cleaning rules as the original app.
+fn device_name() -> String {
+    std::env::var("MDM_DEVICE_NAME")
+        .ok()
+        .map(|name| mdm_remote::devices::clean_name(&name))
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(mdm_remote::addrs::display_name)
 }
 
 /// What the server is doing now, in words fit for the settings page.

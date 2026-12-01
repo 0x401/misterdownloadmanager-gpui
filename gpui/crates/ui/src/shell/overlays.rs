@@ -69,7 +69,7 @@ pub(crate) fn is_torrent_link(url: &str) -> bool {
 
 fn torrent_status(status: &mdm_core::torrent::LookupStatus) -> String {
     if status.peers == 0 {
-        tr("Looking for peers…").to_owned()
+        tr("Looking for peers...").to_owned()
     } else {
         fmt(
             tr("Looking for peers… {peers} peers, {connected} connected"),
@@ -347,9 +347,9 @@ impl Shell {
         match hub.probe(source) {
             Some(probe) => {
                 sheet.torrent_status = if probe.from_magnet() {
-                    tr("Looking for peers…").into()
+                    tr("Looking for peers...").into()
                 } else {
-                    tr("Reading the torrent…").into()
+                    tr("Reading the torrent...").into()
                 };
                 sheet.torrent_probe = Some(probe);
             }
@@ -1131,7 +1131,7 @@ impl Shell {
                             )
                             .child(
                                 Button::new("add-browse-dir")
-                                    .label(tr("Browse…"))
+                                    .label(tr("Browse..."))
                                     .ghost()
                                     .small()
                                     .on_click(cx.listener(

@@ -45,7 +45,7 @@ url = { version = "2.5.8", features = ["serde"] }
 # The translations: craft-i18n reads MDM's catalogs (`i18n/<locale>.tsv`, embedded
 # by mdm-core's build script) and looks the English source text up. The same
 # crate, at the same commit, the egui interface uses (D-003, D-019).
-craft-i18n = { git = "https://github.com/storytold/craft-libs", rev = "1a11a4897865f7410c40d25ca6e452ce399a1a2c" }
+craft-i18n = { git = "https://github.com/storytold/craft-libs", rev = "3eb5b528b08211844bc5c95c5a4fd169894d52ff" }
 # The catalogs travel packed in the program: brotli at its best in the build
 # script, unpacked once at the first look-up.
 brotli = "9.1"
@@ -80,17 +80,17 @@ image = { version = "0.25.10", default-features = false, features = ["png"] }
 # peer_filter) are not in the crates.io 9.1.0 release. Keep the same revisions
 # as the root workspace so the two builds share one torrent engine.
 [patch.crates-io]
-librqbit = { git = "https://github.com/anefzaoui/rqbit.git", rev = "4252ae1ee9d29aecf09bbae8b59c6ed0b0d70b43" }
-librqbit-bencode = { git = "https://github.com/anefzaoui/rqbit.git", rev = "4252ae1ee9d29aecf09bbae8b59c6ed0b0d70b43" }
-librqbit-buffers = { git = "https://github.com/anefzaoui/rqbit.git", rev = "4252ae1ee9d29aecf09bbae8b59c6ed0b0d70b43" }
-librqbit-clone-to-owned = { git = "https://github.com/anefzaoui/rqbit.git", rev = "4252ae1ee9d29aecf09bbae8b59c6ed0b0d70b43" }
-librqbit-core = { git = "https://github.com/anefzaoui/rqbit.git", rev = "4252ae1ee9d29aecf09bbae8b59c6ed0b0d70b43" }
-librqbit-dht = { git = "https://github.com/anefzaoui/rqbit.git", rev = "4252ae1ee9d29aecf09bbae8b59c6ed0b0d70b43" }
-librqbit-lsd = { git = "https://github.com/anefzaoui/rqbit.git", rev = "4252ae1ee9d29aecf09bbae8b59c6ed0b0d70b43" }
-librqbit-peer-protocol = { git = "https://github.com/anefzaoui/rqbit.git", rev = "4252ae1ee9d29aecf09bbae8b59c6ed0b0d70b43" }
-librqbit-sha1-wrapper = { git = "https://github.com/anefzaoui/rqbit.git", rev = "4252ae1ee9d29aecf09bbae8b59c6ed0b0d70b43" }
-librqbit-tracker-comms = { git = "https://github.com/anefzaoui/rqbit.git", rev = "4252ae1ee9d29aecf09bbae8b59c6ed0b0d70b43" }
-librqbit-upnp = { git = "https://github.com/anefzaoui/rqbit.git", rev = "4252ae1ee9d29aecf09bbae8b59c6ed0b0d70b43" }
+librqbit = { git = "https://github.com/anefzaoui/rqbit.git", rev = "3a84fb8d0abf3c5ee936a0833b88073bc5509a29" }
+librqbit-bencode = { git = "https://github.com/anefzaoui/rqbit.git", rev = "3a84fb8d0abf3c5ee936a0833b88073bc5509a29" }
+librqbit-buffers = { git = "https://github.com/anefzaoui/rqbit.git", rev = "3a84fb8d0abf3c5ee936a0833b88073bc5509a29" }
+librqbit-clone-to-owned = { git = "https://github.com/anefzaoui/rqbit.git", rev = "3a84fb8d0abf3c5ee936a0833b88073bc5509a29" }
+librqbit-core = { git = "https://github.com/anefzaoui/rqbit.git", rev = "3a84fb8d0abf3c5ee936a0833b88073bc5509a29" }
+librqbit-dht = { git = "https://github.com/anefzaoui/rqbit.git", rev = "3a84fb8d0abf3c5ee936a0833b88073bc5509a29" }
+librqbit-lsd = { git = "https://github.com/anefzaoui/rqbit.git", rev = "3a84fb8d0abf3c5ee936a0833b88073bc5509a29" }
+librqbit-peer-protocol = { git = "https://github.com/anefzaoui/rqbit.git", rev = "3a84fb8d0abf3c5ee936a0833b88073bc5509a29" }
+librqbit-sha1-wrapper = { git = "https://github.com/anefzaoui/rqbit.git", rev = "3a84fb8d0abf3c5ee936a0833b88073bc5509a29" }
+librqbit-tracker-comms = { git = "https://github.com/anefzaoui/rqbit.git", rev = "3a84fb8d0abf3c5ee936a0833b88073bc5509a29" }
+librqbit-upnp = { git = "https://github.com/anefzaoui/rqbit.git", rev = "3a84fb8d0abf3c5ee936a0833b88073bc5509a29" }
 librqbit-utp = { git = "https://github.com/ikatson/librqbit-utp.git", rev = "06e1c53c8df6edb2830d6aab64a6d4bed8479908" }
 
 # Keep release binaries close in size to the upstream egui build: the root

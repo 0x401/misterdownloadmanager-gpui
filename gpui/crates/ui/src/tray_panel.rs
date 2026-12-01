@@ -372,7 +372,7 @@ fn status_label(status: mdm_core::Status) -> &'static str {
     use mdm_core::Status::*;
     match status {
         Queued => tr("Queued"),
-        Connecting => tr("Connecting…"),
+        Connecting => tr("Connecting..."),
         Running => tr("Downloading"),
         Paused => tr("Paused"),
         Done => tr("Finished"),

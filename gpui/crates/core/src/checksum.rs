@@ -34,6 +34,7 @@ pub fn verify_file(path: &Path, text: &str) -> Verdict {
             mdm_engine::verify::Hash {
                 algo: hash.algo,
                 value: got,
+                origin: hash.origin,
             }
             .display(),
         ),

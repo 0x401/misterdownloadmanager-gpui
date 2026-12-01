@@ -9,7 +9,22 @@ mod helper;
 mod register;
 mod single_instance;
 
+use gpui_kit::App;
 use single_instance::Message;
+
+/// Restore the window when the process is alive but has none.
+///
+/// On macOS closing the last window leaves the app running; clicking the Dock
+/// icon, a second launch, or the browser's "Open Mister Download Manager"
+/// button all wake this process. `activate` alone only focuses an app with no
+/// windows, so the shell has to open one again.
+fn wake_window(cx: &mut App) {
+    if cx.windows().is_empty() {
+        mdm_ui::open_main_window(cx);
+    } else {
+        cx.activate(true);
+    }
+}
 
 /// Commands handled before the GPUI app starts. Native messaging is a helper
 /// mode: no window, no single-instance lock, just stdin/stdout.
@@ -90,9 +105,11 @@ fn main() {
     // The icons are files the kit bundles: without an asset source every
     // `Icon` and `svg()` draws nothing, and an icon-only button reads as an
     // empty square.
-    gpui_kit::application()
-        .with_assets(gpui_kit::assets::AllAssets)
-        .run(|cx| {
+    let app = gpui_kit::application().with_assets(gpui_kit::assets::AllAssets);
+    // The platform calls this on macOS when the Dock icon is clicked with no
+    // visible window. Register before run: `on_reopen` is a builder method.
+    app.on_reopen(|cx| wake_window(cx));
+    app.run(|cx| {
         gpui_kit::init(cx);
         // The kit's own components paint from its theme; the interface's tokens
         // point it at this design in one place (theme::apply).
@@ -124,10 +141,12 @@ fn main() {
                     .timer(std::time::Duration::from_millis(200))
                     .await;
                 match instance.take_message() {
-                    Some(Message::Wake) => cx.update(|app| app.activate(true)),
+                    Some(Message::Wake) => {
+                        cx.update(|app| wake_window(app));
+                    }
                     Some(Message::Download(url)) => {
                         mdm_ui::queue_link(url);
-                        cx.update(|app| app.activate(true));
+                        cx.update(|app| wake_window(app));
                     }
                     None => {}
                 }

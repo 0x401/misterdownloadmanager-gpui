@@ -2468,6 +2468,8 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Website: the [Contributors](https://misterdownloadmanager.com/contributors.html) page opens
   with the maintainer, his pull requests, issues and commits, and his links, read from GitHub at
   every build
+- ✅ Website: the home page names its maker above the contributors' photos, and every photo
+  there opens the Contributors page
 
 ## Being worked on
 

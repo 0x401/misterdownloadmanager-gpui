@@ -26,15 +26,34 @@ use crate::theme::{Tokens, layout};
 
 /// The columns, in the order they are drawn.
 pub(crate) const COLS: usize = 9;
-const COL_NAME: usize = 0;
-const COL_STATUS: usize = 1;
-const COL_PROGRESS: usize = 2;
-const COL_SIZE: usize = 3;
-const COL_SPEED: usize = 4;
-const COL_LEFT: usize = 5;
-const COL_CATEGORY: usize = 6;
+const COL_TYPE: usize = 0;
+const COL_NAME: usize = 1;
+const COL_SIZE: usize = 2;
+const COL_STATUS: usize = 3;
+const COL_PROGRESS: usize = 4;
+const COL_SPEED: usize = 5;
+const COL_LEFT: usize = 6;
 const COL_ADDED: usize = 7;
 const COL_ACTIONS: usize = 8;
+
+/// Every lane except the file name has a fixed width. Their sum plus
+/// [`MIN_NAME_W`] is the narrowest content area that still shows the whole
+/// table; the window's minimum width is derived from it.
+const FIXED_WIDTH: [f32; COLS] = [
+    44., 0., 88., 92., 136., 88., 88., 96., 72.,
+];
+pub(crate) const MIN_NAME_W: f32 = 180.;
+const DEFAULT_NAME_W: f32 = 280.;
+
+fn fixed_width_total() -> f32 {
+    FIXED_WIDTH.iter().sum()
+}
+
+/// The file name takes every pixel the fixed lanes leave behind, never less
+/// than the width that still shows a useful name.
+pub(crate) fn name_width(available: f32) -> f32 {
+    (available - fixed_width_total()).max(MIN_NAME_W)
+}
 
 /// One row as the cells draw it: what a [`Task`] says, copied out when the
 /// shell renders. The table reads these while it paints, which must not borrow
@@ -56,7 +75,6 @@ pub(crate) struct Row {
     pub(crate) selected: bool,
     pub(crate) finished: bool,
     pub(crate) has_link: bool,
-    pub(crate) note: Option<String>,
 }
 
 impl Row {
@@ -79,7 +97,6 @@ impl Row {
             selected,
             finished: task.status == Status::Done,
             has_link: !task.source.is_empty(),
-            note: task.error.clone().or_else(|| task.extract.clone()),
         }
     }
 }
@@ -90,6 +107,8 @@ pub(crate) struct Snapshot {
     pub(crate) rows: Vec<Row>,
     pub(crate) tokens: Tokens,
     pub(crate) density: Density,
+    /// The file-name lane's current width, recomputed when the window resizes.
+    pub(crate) name_width: f32,
     pub(crate) empty_title: String,
     pub(crate) empty_hint: String,
     pub(crate) show_new: bool,
@@ -101,6 +120,7 @@ impl Default for Snapshot {
             rows: Vec::new(),
             tokens: crate::theme::of(false),
             density: Density::default(),
+            name_width: DEFAULT_NAME_W,
             empty_title: String::new(),
             empty_hint: String::new(),
             show_new: false,
@@ -147,13 +167,13 @@ impl DownloadsTable {
 /// A column's name, in the interface's language.
 fn column_name(col_ix: usize) -> &'static str {
     match col_ix {
+        COL_TYPE => tr("Type"),
         COL_NAME => tr("File name"),
+        COL_SIZE => tr("Size"),
         COL_STATUS => tr("Status"),
         COL_PROGRESS => tr("Progress"),
-        COL_SIZE => tr("Size"),
         COL_SPEED => tr("Speed"),
         COL_LEFT => tr("Time left"),
-        COL_CATEGORY => tr("Category"),
         COL_ADDED => tr("Date added"),
         _ => tr("Actions"),
     }
@@ -182,25 +202,20 @@ impl TableDelegate for DownloadsTable {
     }
 
     fn column(&self, col_ix: usize, _: &App) -> Column {
-        // Fixed widths, chosen once: the list is read as a table, and a column
-        // that can be dragged narrower only ever hides what it holds. The
-        // total fits the window beside the sidebar.
-        // The total fits the list's width at the window's default size, so the
-        // table never opens with a horizontal scrollbar.
-        let width = match col_ix {
-            COL_NAME => 236.,
-            COL_STATUS => 92.,
-            COL_PROGRESS => 108.,
-            COL_SIZE => 88.,
-            COL_SPEED => 84.,
-            COL_LEFT => 88.,
-            COL_CATEGORY => 80.,
-            COL_ADDED => 92.,
-            _ => 72.,
+        // The table numbers columns by position; our keys and widths belong
+        // to the logical column drawn there, which matters after a drag.
+        let logical = self.logical(col_ix);
+        // The file name alone absorbs the space the window gives the list.
+        // Every other lane is fixed so comparisons stay on the same x when
+        // the window changes size.
+        let width = if logical == COL_NAME {
+            self.shared.borrow().name_width
+        } else {
+            FIXED_WIDTH.get(logical).copied().unwrap_or(72.)
         };
         // Column widths and the header height are the table component's own
         // Pixels-only API — an audited exception to the rem rule (§Zoom).
-        let column = Column::new(col_key(col_ix), column_name(col_ix))
+        let column = Column::new(col_key(logical), column_name(logical))
             .width(px(width))
             .min_width(px(width))
             .max_width(px(width))
@@ -209,7 +224,7 @@ impl TableDelegate for DownloadsTable {
             // padding itself, so the column rule can sit exactly on the
             // column's edge.
             .p_0();
-        match column_sort(col_ix) {
+        match column_sort(logical) {
             Some(_) => column.sortable(),
             None => column,
         }
@@ -309,7 +324,8 @@ impl TableDelegate for DownloadsTable {
         let t = self.tokens();
         let density = self.shared.borrow().density;
         let cell = match self.logical(col_ix) {
-            COL_NAME => name_cell(&t, &row),
+            COL_TYPE => type_cell(&t, &row),
+            COL_NAME => name_cell(&row),
             COL_STATUS => status_cell(&t, &row),
             COL_PROGRESS => progress_cell(&t, &row),
             COL_SIZE => text_cell(
@@ -327,7 +343,6 @@ impl TableDelegate for DownloadsTable {
                 },
             ),
             COL_LEFT => text_cell(&t, row.left.clone().unwrap_or_else(|| "—".to_owned())),
-            COL_CATEGORY => text_cell(&t, row.category.label().to_owned()),
             COL_ADDED => text_cell(&t, ago(row.added)),
             _ => actions_cell(&row, self.shell.clone(), cx),
         };
@@ -468,10 +483,11 @@ impl TableDelegate for DownloadsTable {
 /// remembers).
 fn col_key(col_ix: usize) -> &'static str {
     match col_ix {
+        COL_TYPE => "type",
         COL_NAME => "name",
+        COL_SIZE => "size",
         COL_STATUS => "status",
         COL_PROGRESS => "progress",
-        COL_SIZE => "size",
         COL_SPEED => "speed",
         COL_LEFT => "left",
         COL_ADDED => "added",
@@ -542,44 +558,29 @@ fn handle_click(
     });
 }
 
-fn name_cell(t: &Tokens, row: &Row) -> AnyElement {
-    let chip = match row.status {
-        Status::Failed => t.danger,
-        _ => t.text_tertiary,
-    };
-    let mut line = h_flex().items_center().gap_2().min_w_0().child(
-        // A fixed slot: the icon says what the file is, and a row whose kind
-        // has no icon keeps the same leading edge as its neighbours.
-        div()
-            .w(rems(1.25))
-            .h(rems(1.25))
-            .flex_shrink_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .text_color(t.text_tertiary)
-            .child(Icon::new(kind_icon(row.category))),
-    );
-    line = line.child(
-        div()
-            .flex_1()
-            .min_w_0()
-            .truncate()
-            .text_size(rems(0.8125))
-            .child(row.name.clone()),
-    );
-    if let Some(note) = &row.note {
-        line = line.child(
-            div()
-                .flex_shrink_0()
-                .text_xs()
-                .text_color(chip)
-                .max_w(rems(8.75))
-                .truncate()
-                .child(note.clone()),
-        );
-    }
-    line.into_any_element()
+/// The type lane is a glyph only; the icon carries the category that the
+/// separate name lane no longer repeats.
+fn type_cell(t: &Tokens, row: &Row) -> AnyElement {
+    div()
+        .size_full()
+        .flex()
+        .items_center()
+        .justify_center()
+        .text_color(t.text_tertiary)
+        .child(Icon::new(kind_icon(row.category)))
+        .into_any_element()
+}
+
+/// Just the file name. Status and error notes live in their own lanes or the
+/// inspector, so this column can give every pixel it gains to the name.
+fn name_cell(row: &Row) -> AnyElement {
+    div()
+        .flex_1()
+        .min_w_0()
+        .truncate()
+        .text_size(rems(0.8125))
+        .child(row.name.clone())
+        .into_any_element()
 }
 
 /// The icon a category's row leads with.
@@ -623,7 +624,8 @@ fn progress_cell(t: &Tokens, row: &Row) -> AnyElement {
         .items_center()
         .child(
             div()
-                .flex_1()
+                .w(px(64.))
+                .flex_shrink_0()
                 .h(rems(0.25))
                 .rounded_full()
                 .bg(t.track)
@@ -637,7 +639,9 @@ fn progress_cell(t: &Tokens, row: &Row) -> AnyElement {
         )
         .child(
             div()
+                .w(px(40.))
                 .flex_shrink_0()
+                .text_right()
                 .text_xs()
                 .text_color(t.text_tertiary)
                 .child(i18n::percent(progress as f64, 0)),
@@ -727,4 +731,46 @@ pub(crate) fn element(state: &Entity<TableState<DownloadsTable>>, density: Densi
         .h_full()
         .child(table)
         .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    // Importing `super::*` would also bring gpui's `test` attribute into
+    // scope, which recurses when it expands. Name only what the tests use.
+    use super::{
+        COL_ACTIONS, COL_ADDED, COL_LEFT, COL_NAME, COL_PROGRESS, COL_SIZE, COL_SPEED, COL_STATUS,
+        COL_TYPE, FIXED_WIDTH, MIN_NAME_W, fixed_width_total, name_width,
+    };
+    use crate::theme::layout;
+
+    #[test]
+    fn the_default_lanes_follow_type_name_size_status_and_progress() {
+        assert_eq!(COL_TYPE, 0);
+        assert_eq!(COL_NAME, 1);
+        assert_eq!(COL_SIZE, 2);
+        assert_eq!(COL_STATUS, 3);
+        assert_eq!(COL_PROGRESS, 4);
+        assert_eq!(COL_SPEED, 5);
+        assert_eq!(COL_LEFT, 6);
+        assert_eq!(COL_ADDED, 7);
+        assert_eq!(COL_ACTIONS, 8);
+    }
+
+    #[test]
+    fn only_the_file_name_lane_takes_extra_window_width() {
+        let min_content = fixed_width_total() + MIN_NAME_W;
+        assert_eq!(name_width(min_content), MIN_NAME_W);
+        assert_eq!(name_width(min_content + 120.), MIN_NAME_W + 120.);
+        assert_eq!(name_width(0.), MIN_NAME_W);
+        assert!(
+            FIXED_WIDTH
+                .iter()
+                .enumerate()
+                .all(|(ix, w)| (ix == COL_NAME) == (*w == 0.))
+        );
+        assert_eq!(
+            crate::WINDOW_MIN_W,
+            layout::SIDEBAR_W.as_f32() + min_content
+        );
+    }
 }

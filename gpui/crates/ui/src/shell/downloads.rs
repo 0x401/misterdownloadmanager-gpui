@@ -1063,10 +1063,17 @@ impl Shell {
     }
     /// Hands the table what it draws this frame: the rows `visible` names, the
     /// tokens and row height, and what the empty state says.
-    pub(crate) fn fill_table(&self, t: &Tokens, view: View, visible: &[usize]) {
+    pub(crate) fn fill_table(
+        &self,
+        t: &Tokens,
+        view: View,
+        visible: &[usize],
+        name_width: f32,
+    ) {
         let mut snap = self.table_data.borrow_mut();
         snap.tokens = *t;
         snap.density = self.density;
+        snap.name_width = name_width;
         snap.rows.clear();
         snap.rows.reserve(visible.len());
         for &ix in visible {
@@ -1092,10 +1099,19 @@ impl Shell {
         &self,
         t: &Tokens,
         view: View,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let visible = self.visible();
-        self.fill_table(t, view, &visible);
+        let available = window.viewport_size().width.as_f32() - layout::SIDEBAR_W.as_f32();
+        let name_width = self::table::name_width(available);
+        let width_changed = (self.table_data.borrow().name_width - name_width).abs() > 0.5;
+        self.fill_table(t, view, &visible, name_width);
+        // Column widths are cached by the table. Rebuild them only when the
+        // window actually changes the one lane that flexes.
+        if width_changed && let Some(state) = &self.table {
+            state.update(cx, |state, cx| state.refresh(cx));
+        }
         let table = self.table.clone();
         v_flex().flex_1().min_w_0().child(
             v_flex()
@@ -1111,7 +1127,9 @@ impl Shell {
                 // The selected download's properties sit under the list, above
                 // the status bar: queue counts, total speed, and the shown /
                 // selected counts all live at the window's bottom edge.
-                .when(self.shown().is_some(), |this| {
+                // The inspector describes one download. With a multi-selection
+                // there is no single subject, so it stays closed.
+                .when(self.shown().is_some() && self.selection.ids().len() == 1, |this| {
                     this.child(self.detail(t, cx))
                 })
                 .child(

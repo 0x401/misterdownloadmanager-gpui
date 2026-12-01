@@ -273,7 +273,7 @@ impl Shell {
     ) -> AnyElement {
         match self.route {
             Route::Settings(section) => self.settings(section, window, cx).into_any_element(),
-            Route::Downloads(view) => self.downloads(t, view, cx).into_any_element(),
+            Route::Downloads(view) => self.downloads(t, view, window, cx).into_any_element(),
             Route::Queues => self.queue_page(t, cx).into_any_element(),
             Route::Scheduler => self.schedule_page(t, cx).into_any_element(),
         }

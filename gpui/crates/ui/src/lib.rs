@@ -79,8 +79,9 @@ pub fn start_remote(sink: mdm_ipc::Sink) {
 /// The window's default size, in logical pixels.
 const WINDOW_W: f32 = 1180.0;
 const WINDOW_H: f32 = 760.0;
-/// Below this the settings section column folds into a dropdown (§2.2).
-const WINDOW_MIN_W: f32 = 880.0;
+/// The narrowest window that still shows every download column: the sidebar,
+/// the fixed lanes, and the file name's minimum width.
+pub(crate) const WINDOW_MIN_W: f32 = 1080.0;
 const WINDOW_MIN_H: f32 = 520.0;
 
 /// The kit puts macOS traffic lights 9px from the window edge. Give them the

@@ -9,13 +9,17 @@
 mod engine;
 mod shell;
 mod theme;
+mod tray_panel;
+mod tray_state;
 
 pub use engine::runtime_handle;
 pub use shell::{Route, Section, Shell};
 pub use theme::Tokens;
+pub use tray_state::TraySnapshot;
 
 use gpui_kit::component::TitleBar;
 use gpui_kit::*;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 /// Links handed to us from outside (a second launch, the command line) and
@@ -64,6 +68,67 @@ pub fn take_commands() -> Vec<mdm_ipc::Incoming> {
         .unwrap_or_default()
 }
 
+/// A command from the macOS menu-bar icon. The icon lives for the whole
+/// process, so it cannot call a window's method directly: the desktop shell
+/// queues the intent and the next shell tick carries it out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TrayAction {
+    AddUrl,
+    Batch,
+    BatchClipboard,
+    Limiter(bool),
+    Scheduler,
+    StartQueue,
+    StopQueue,
+    Options,
+    Exit,
+    ShowDownload(u64),
+    Pause(u64),
+    Resume(u64),
+    Cancel(u64),
+}
+
+static TRAY_ACTIONS: OnceLock<Mutex<Vec<TrayAction>>> = OnceLock::new();
+
+fn tray_actions() -> &'static Mutex<Vec<TrayAction>> {
+    TRAY_ACTIONS.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+/// Queue a menu-bar command for the shell's next tick.
+pub fn queue_tray_action(action: TrayAction) {
+    if let Ok(mut list) = tray_actions().lock() {
+        list.push(action);
+    }
+}
+
+/// Take the menu-bar commands since the last tick.
+pub fn take_tray_actions() -> Vec<TrayAction> {
+    tray_actions()
+        .lock()
+        .map(|mut list| std::mem::take(&mut *list))
+        .unwrap_or_default()
+}
+
+/// Publish the list's figures for the menu-bar icon.
+pub fn publish_tray_snapshot(tasks: &[mdm_core::Task], settings: &mdm_core::Settings) {
+    tray_state::publish(tasks, settings);
+}
+
+/// A copy of the figures for the menu-bar icon.
+pub fn tray_snapshot() -> TraySnapshot {
+    tray_state::snapshot()
+}
+
+/// Refresh and persist the figures while no window is open.
+pub fn poll_hidden_engines() {
+    tray_state::poll_hidden_engines();
+}
+
+/// Save the list before quitting from the menu.
+pub fn save_tray_snapshot() {
+    tray_state::save();
+}
+
 /// Start the HTTPS remote page on the process-wide download runtime. The
 /// runtime lives in [`engine`], not in the window, so it survives a window
 /// closing and reappearing.
@@ -79,6 +144,56 @@ const WINDOW_H: f32 = 760.0;
 /// the fixed lanes, and the file name's minimum width.
 pub(crate) const WINDOW_MIN_W: f32 = 1080.0;
 const WINDOW_MIN_H: f32 = 520.0;
+
+/// The main window's platform id, 0 when it has no window. The menu-bar icon
+/// and Dock reopen need to tell it from the small downloads panel.
+static MAIN_WINDOW_ID: AtomicU64 = AtomicU64::new(0);
+
+/// Is the main window open, whether or not another popup has the focus?
+pub fn has_main_window() -> bool {
+    MAIN_WINDOW_ID.load(Ordering::Relaxed) != 0
+}
+
+/// Forget a window that the platform just closed.
+pub fn clear_main_window(id: u64) -> bool {
+    if MAIN_WINDOW_ID.load(Ordering::Relaxed) == id {
+        MAIN_WINDOW_ID.store(0, Ordering::Relaxed);
+        true
+    } else {
+        false
+    }
+}
+
+/// Hide the main window by closing it. The engines are process-wide, so the
+/// downloads carry on and a click on the icon opens the list again.
+pub fn close_main_window(cx: &mut App) -> bool {
+    let id = MAIN_WINDOW_ID.load(Ordering::Relaxed);
+    let Some(handle) = cx.windows().into_iter().find(|w| w.window_id().as_u64() == id) else {
+        MAIN_WINDOW_ID.store(0, Ordering::Relaxed);
+        return false;
+    };
+    let closed = handle
+        .update(cx, |_, window, _| window.remove_window())
+        .is_ok();
+    if closed {
+        MAIN_WINDOW_ID.store(0, Ordering::Relaxed);
+    }
+    closed
+}
+
+/// Open the small downloads panel under the menu-bar icon. Returns false if
+/// one is already open.
+pub fn toggle_tray_panel(cx: &mut App, anchor: Option<(f32, f32)>) -> bool {
+    tray_panel::toggle(cx, anchor)
+}
+
+/// Whether a window with this id still exists (the panel closes itself on
+/// focus loss, so the icon cannot keep its handle).
+pub fn has_window(id: u64, cx: &mut App) -> bool {
+    cx.windows()
+        .into_iter()
+        .any(|window| window.window_id().as_u64() == id)
+}
 
 /// The kit puts macOS traffic lights 9px from the window edge. Give them the
 /// usual desktop inset instead, while keeping the bar's 80px reserved lane.
@@ -129,6 +244,7 @@ pub fn open_main_window(cx: &mut App) {
         cx.new(|cx| Shell::new(window, cx))
     })
     .expect("could not open the main window");
+    MAIN_WINDOW_ID.store(window.window_id().as_u64(), Ordering::Relaxed);
 
     // The downloads list takes the keys from the start, as a list view does —
     // otherwise the first arrow key goes nowhere until the user clicks a row.

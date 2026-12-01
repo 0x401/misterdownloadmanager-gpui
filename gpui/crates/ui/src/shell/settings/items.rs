@@ -393,6 +393,22 @@ pub(crate) fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
         ),
         switch_item(
             entity.clone(),
+            tr("Keep running when closing the window"),
+            tr("Checked, a click on MDM's icon shows what is downloading, with Pause and Cancel, and a double click opens the window; unchecked, a click shows or hides the window"),
+            vec![tr("System"), tr("menu bar"), tr("tray")],
+            |shell| shell.settings.close_to_tray,
+            |shell, on| shell.settings.close_to_tray = on,
+        ),
+        switch_item(
+            entity.clone(),
+            tr("Show downloads when the notification area icon is clicked"),
+            tr("Checked, a click on MDM's icon shows what is downloading, with Pause and Cancel, and a double click opens the window; unchecked, a click shows or hides the window"),
+            vec![tr("System"), tr("Downloads"), tr("tray")],
+            |shell| shell.settings.tray_panel,
+            |shell, on| shell.settings.tray_panel = on,
+        ),
+        switch_item(
+            entity.clone(),
             tr("Launch at startup"),
             tr("Start this program with the system."),
             vec![tr("System"), "LaunchAgent", tr("autostart")],

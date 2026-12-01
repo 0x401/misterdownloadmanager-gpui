@@ -8,9 +8,11 @@
 mod helper;
 mod register;
 mod single_instance;
+mod tray;
 
 use gpui_kit::App;
 use single_instance::Message;
+use tray::TrayCmd;
 
 /// Restore the window when the process is alive but has none.
 ///
@@ -19,10 +21,54 @@ use single_instance::Message;
 /// button all wake this process. `activate` alone only focuses an app with no
 /// windows, so the shell has to open one again.
 fn wake_window(cx: &mut App) {
-    if cx.windows().is_empty() {
+    if !mdm_ui::has_main_window() {
         mdm_ui::open_main_window(cx);
     } else {
         cx.activate(true);
+    }
+}
+
+/// A click on the menu-bar icon: the downloads panel, or show/hide the main
+/// window when that original option is turned off.
+fn click_tray(anchor: Option<(f32, f32)>, cx: &mut App) {
+    let settings = mdm_core::settings::load().unwrap_or_default();
+    if settings.tray_panel {
+        mdm_ui::toggle_tray_panel(cx, anchor);
+        return;
+    }
+    if mdm_ui::has_main_window() {
+        mdm_ui::close_main_window(cx);
+    } else {
+        mdm_ui::open_main_window(cx);
+    }
+}
+
+/// Run a menu command. Commands that change the list wake the window first:
+/// the shell owns the list and handles them on its next tick.
+fn run_tray_command(cmd: TrayCmd, cx: &mut App) {
+    match cmd {
+        TrayCmd::Show => wake_window(cx),
+        TrayCmd::Exit => {
+            mdm_ui::save_tray_snapshot();
+            cx.quit();
+        }
+        other => {
+            let action = match other {
+                TrayCmd::AddUrl => mdm_ui::TrayAction::AddUrl,
+                TrayCmd::Batch => mdm_ui::TrayAction::Batch,
+                TrayCmd::BatchClipboard => mdm_ui::TrayAction::BatchClipboard,
+                TrayCmd::LimiterOn => mdm_ui::TrayAction::Limiter(true),
+                TrayCmd::LimiterOff => mdm_ui::TrayAction::Limiter(false),
+                TrayCmd::Scheduler => mdm_ui::TrayAction::Scheduler,
+                TrayCmd::StartQueue => mdm_ui::TrayAction::StartQueue,
+                TrayCmd::StopQueue => mdm_ui::TrayAction::StopQueue,
+                TrayCmd::Options => mdm_ui::TrayAction::Options,
+                TrayCmd::ShowDownload(id) => mdm_ui::TrayAction::ShowDownload(id),
+                TrayCmd::Show | TrayCmd::Click(_) | TrayCmd::Exit => unreachable!(),
+            };
+            wake_window(cx);
+            mdm_ui::queue_tray_action(action);
+        }
     }
 }
 
@@ -120,14 +166,69 @@ fn main() {
             "Mister Download Manager",
         );
         cx.activate(true);
+        // The platform id goes stale when the traffic light closes the window;
+        // the Dock and menu bar must then open a fresh one.
+        cx.on_window_closed(|cx, id| {
+            if !mdm_ui::clear_main_window(id.as_u64()) {
+                return;
+            }
+            // The original quits on a plain close when "Keep running when
+            // closing the window" is off; the panel closing is not a quit.
+            let settings = mdm_core::settings::load().unwrap_or_default();
+            if !settings.close_to_tray {
+                mdm_ui::save_tray_snapshot();
+                cx.quit();
+            }
+        })
+        .detach();
         // Leave the browser's helper nothing stale to connect to on quit.
         cx.on_app_quit(|_| async {
+            mdm_ui::save_tray_snapshot();
             mdm_core::browser_ipc::clear_endpoint();
             mdm_core::remote::stop();
         })
         .detach();
         mdm_ui::open_main_window(cx);
         mdm_ui::start_remote(sink);
+        // The menu-bar icon belongs to the process, not to the window: it
+        // stays after the traffic light closes the list.
+        let mut tray = tray::Tray::new();
+        // Upstream's window tests use the same kind of switch to make the
+        // menu-bar state observable off-screen: print the native item's frame,
+        // and open the panel without having to click the real menu bar.
+        if std::env::var_os("MDM_TRAY_DEBUG").is_some() {
+            eprintln!(
+                "tray icon rect: {:?}",
+                tray.as_ref().and_then(|icon| icon.rect())
+            );
+        }
+        if std::env::var_os("MDM_TEST_TRAY_PANEL").is_some() {
+            mdm_ui::toggle_tray_panel(cx, None);
+        }
+        cx.spawn(async move |cx| loop {
+            mdm_ui::poll_hidden_engines();
+            if let Some(icon) = tray.as_mut() {
+                let snapshot = mdm_ui::tray_snapshot();
+                let settings = mdm_core::settings::load().unwrap_or_default();
+                icon.sync(&snapshot, &settings);
+                for cmd in icon.poll() {
+                    if let TrayCmd::Click(at) = cmd {
+                        // macOS reports a status item's frame in a different
+                        // origin from window coordinates; only a click's own
+                        // position is safe for placing the panel. With no
+                        // position the panel uses the display's top-right.
+                        let anchor = at.map(|(x, y)| (x as f32, y as f32));
+                        let _ = cx.update(|app| click_tray(anchor, app));
+                    } else {
+                        let _ = cx.update(|app| run_tray_command(cmd, app));
+                    }
+                }
+            }
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(200))
+                .await;
+        })
+        .detach();
         // A first launch with a link: the window is open now, so queue it.
         if let Message::Download(url) = message {
             mdm_ui::queue_link(url);

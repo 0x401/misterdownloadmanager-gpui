@@ -202,9 +202,14 @@ pub struct Settings {
     /// Keep downloads from a browser's private window in the saved list.
     /// Off: they live in memory only and go away when the app closes.
     pub keep_private_downloads: bool,
-    /// Keep running after the window is closed. The GPUI build has no tray,
-    /// so this only keeps the download runtime alive in the background.
+    /// Keep running after the window is closed. On macOS the window hides in
+    /// the menu-bar icon's app; downloads keep going either way.
+    #[serde(default = "default_close_to_tray")]
     pub close_to_tray: bool,
+    /// A click on the menu-bar icon shows the downloads panel; unticked, it
+    /// shows or hides the main window. New lists get the panel, as upstream does.
+    #[serde(default = "default_tray_panel")]
+    pub tray_panel: bool,
     /// The interface's language, a catalog's code (`zh-hans`, `de`…). `None`
     /// follows the system's own display language; English when none matches.
     #[serde(default)]
@@ -230,6 +235,18 @@ pub fn default_torrent_upload() -> u32 {
 /// Debrid routing is on by default, as upstream has it: it only affects links
 /// whose host a configured account actually takes.
 pub fn default_debrid_on() -> bool {
+    true
+}
+
+/// Closing the window hides it in the menu bar instead of quitting, as on the
+/// original. Existing lists that had this off keep their choice (the field is
+/// written once the settings are saved).
+pub fn default_close_to_tray() -> bool {
+    true
+}
+
+/// New lists get the small downloads panel over the menu-bar icon.
+pub fn default_tray_panel() -> bool {
     true
 }
 
@@ -302,7 +319,8 @@ impl Default for Settings {
             torrent_upload_on: false,
             torrent_upload_kb: default_torrent_upload(),
             keep_private_downloads: false,
-            close_to_tray: false,
+            close_to_tray: default_close_to_tray(),
+            tray_panel: default_tray_panel(),
             automation_api: false,
             remote_on: false,
             remote_port: default_remote_port(),
@@ -492,6 +510,7 @@ mod tests {
             torrent_upload_kb: 200,
             keep_private_downloads: true,
             close_to_tray: true,
+            tray_panel: true,
             automation_api: true,
             remote_on: true,
             remote_port: 9123,

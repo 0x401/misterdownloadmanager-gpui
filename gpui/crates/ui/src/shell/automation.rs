@@ -9,7 +9,7 @@ use gpui_kit::*;
 use mdm_core::i18n::{fmt, t as tr};
 use mdm_ipc::api::{ActAnswer, AddAnswer, ApiAnswer, ErrorAnswer, PairAnswer, line};
 
-use super::Shell;
+use super::{Route, Section, Shell, View};
 
 impl Shell {
     /// Drain commands handed over by the listener thread. Answers go back on
@@ -20,6 +20,88 @@ impl Shell {
             let answer = self.handle_command(incoming.cmd, window, cx);
             if let Some(reply) = incoming.reply {
                 let _ = reply.send(answer);
+            }
+        }
+    }
+
+    /// Commands from the process-wide menu-bar icon. They arrive on the same
+    /// tick as IPC commands so the shell stays the one owner of the list.
+    pub(crate) fn take_tray_actions(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        for action in crate::take_tray_actions() {
+            match action {
+                crate::TrayAction::AddUrl => {
+                    self.go(Route::Downloads(View::All), cx);
+                    self.surfaces.pending_add_url = Some(String::new());
+                }
+                crate::TrayAction::Batch | crate::TrayAction::BatchClipboard => {
+                    self.queue_clipboard_links();
+                    self.go(Route::Downloads(View::All), cx);
+                }
+                crate::TrayAction::Limiter(on) => {
+                    // The saved cap stays; toggling only changes whether it is
+                    // applied, so the original speed comes back with Turn on.
+                    if on && self.settings.speed_limit == 0 {
+                        self.settings.speed_limit = 10 * 1024;
+                    }
+                    if !on {
+                        self.settings.speed_limit = 0;
+                    }
+                    self.persist_settings();
+                    for task in self.tasks.clone() {
+                        let limit = self.limit_for(&task);
+                        for job in self.jobs().iter() {
+                            if job.id() == task.id {
+                                job.set_limit(limit);
+                            }
+                        }
+                    }
+                    self.publish_snapshot();
+                }
+                crate::TrayAction::Scheduler => self.go(Route::Scheduler, cx),
+                crate::TrayAction::StartQueue => self.start_queue(cx),
+                crate::TrayAction::StopQueue => self.stop_queue(cx),
+                crate::TrayAction::Options => self.go(Route::Settings(Section::General), cx),
+                crate::TrayAction::Exit => {
+                    self.persist();
+                    cx.quit();
+                }
+                crate::TrayAction::ShowDownload(id) => {
+                    self.go(Route::Downloads(View::All), cx);
+                    if id != 0 {
+                        self.selection.set(id);
+                    }
+                }
+                crate::TrayAction::Pause(id) | crate::TrayAction::Cancel(id) => {
+                    if let Some(at) = self.tasks.iter().position(|task| task.id == id) {
+                        self.stop_at(at, cx);
+                        self.persist();
+                    }
+                }
+                crate::TrayAction::Resume(id) => {
+                    if let Some(at) = self.tasks.iter().position(|task| task.id == id) {
+                        self.start_at(at, cx);
+                        self.persist();
+                    }
+                }
+            }
+        }
+        let _ = window;
+    }
+
+    /// The tray's batch commands add every address on the clipboard, as the
+    /// original's Link grabber does when the user takes the whole list.
+    fn queue_clipboard_links(&self) {
+        let Ok(mut clipboard) = arboard::Clipboard::new() else {
+            return;
+        };
+        let Ok(text) = clipboard.get_text() else {
+            return;
+        };
+        for line in text.lines() {
+            let link = line.trim();
+            let lower = link.to_ascii_lowercase();
+            if lower.starts_with("http://") || lower.starts_with("https://") {
+                crate::queue_link(link.to_owned());
             }
         }
     }

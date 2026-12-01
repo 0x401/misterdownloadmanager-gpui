@@ -913,6 +913,7 @@ impl Shell {
                         // The CLI, MCP, paired devices and automation programs
                         // all arrive on the same channel.
                         shell.take_commands(window, cx);
+                        shell.take_tray_actions(window, cx);
                         shell.open_pending_add(window, cx);
                         shell.poll_remote(cx);
                         // Only listen for our extension while our host is
@@ -951,6 +952,7 @@ impl Shell {
                         shell.poll_torrents(cx);
                         shell.poll_debrid(cx);
                         shell.poll_jobs(cx);
+                        shell.publish_snapshot();
                         shell.tick_schedule(cx);
                         shell.save_bounds_if_dirty();
                     })
@@ -1000,6 +1002,9 @@ impl Shell {
     /// Writes the list where the next run finds it. Cheap enough to do on every
     /// change: a few rows of JSON.
     pub(crate) fn persist(&self) {
+        // Quitting from the menu or the Dock writes the tray snapshot, so keep
+        // it in step with every list change, not only with the periodic tick.
+        self.publish_snapshot();
         // A private window's downloads stay in memory unless asked to keep
         // them; their cookies are never written either way.
         let to_save: Vec<Task> = if self.settings.keep_private_downloads {
@@ -1015,6 +1020,11 @@ impl Shell {
             eprintln!("the download list could not be written: {why}");
         }
     }
+    /// Give the process-wide menu-bar icon the figures it draws.
+    pub(crate) fn publish_snapshot(&self) {
+        crate::publish_tray_snapshot(&self.tasks, &self.settings);
+    }
+
     /// A row's own cap wins; 0 means the global setting decides.
     pub(crate) fn limit_for(&self, task: &Task) -> Option<u64> {
         if task.speed_limit > 0 {

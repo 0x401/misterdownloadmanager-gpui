@@ -67,7 +67,7 @@ gpui/tools/package_app.sh --no-dmg  # 只生成 .app
 
 ## 当前限制
 
-- 托盘 / Dock 的下载进度暂未实现（gpui 暂无相应 API）。
+- macOS 菜单栏图标、下载面板与 Speed Limiter 状态已实现；Dock 图标的进度提示暂未实现（GPUI 暂无相应 API）。
 - RTL 目前依赖 Unicode 双向排版，元素级镜像未做；AccessKit 无障碍接入待做。
 - 新增文案在 91 种语言中的大部分仍回退英文，等待翻译。
 - 浏览器面板的 compact / full / scale 样式使用扩展默认值。

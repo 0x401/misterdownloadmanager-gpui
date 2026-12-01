@@ -2465,6 +2465,9 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ TikTok videos downloading again: the cookies yt-dlp hands over sent as the site set them,
   not in the quotes Python writes them with, which TikTok's video servers refused
   ([#2204](https://github.com/anefzaoui/misterdownloadmanager/issues/2204))
+- ✅ Website: the [Contributors](https://misterdownloadmanager.com/contributors.html) page opens
+  with the maintainer, his pull requests, issues and commits, and his links, read from GitHub at
+  every build
 
 ## Being worked on
 

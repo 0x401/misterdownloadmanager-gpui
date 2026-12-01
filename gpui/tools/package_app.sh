@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# Packages the GPUI build as a macOS app (and, by default, a drag-to-install
+# disk image). It follows the upstream release steps in
+# tools/installer/build-macos.sh: the same artwork, icon sizes, ad-hoc signing
+# order and ULMO image, but only for this machine's architecture and without
+# the egui program's Safari extension.
+#
+#   gpui/tools/package_app.sh [--no-dmg]
+set -euo pipefail
+
+gpui_root="$(cd "$(dirname "$0")/.." && pwd)"
+repo_root="$(cd "$gpui_root/.." && pwd)"
+bin_dir="$gpui_root/target/release"
+dist="$gpui_root/target/dist"
+version="$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' "$gpui_root/Cargo.toml" | head -1)"
+short_version="$(printf '%s' "$version" | sed 's/-.*//')"
+arch="$(uname -m)"
+case "$arch" in
+  arm64) arch_name=arm64 ;;
+  x86_64) arch_name=x86_64 ;;
+  *) echo "unsupported architecture: $arch" >&2; exit 1 ;;
+esac
+
+# The browser helper lives beside the main program: register.rs looks for it
+# in current_exe()'s folder, so all four binaries belong in Contents/MacOS.
+programs=(
+  misterdownloadmanager-gpui
+  misterdownloadmanager-nmhost
+  misterdownloadmanager-cli
+  misterdownloadmanager-mcp
+)
+for p in "${programs[@]}"; do
+  [ -x "$bin_dir/$p" ] || {
+    echo "missing $bin_dir/$p (run: cargo build --release --manifest-path gpui/Cargo.toml --workspace)" >&2
+    exit 1
+  }
+done
+
+app="$dist/Mister Download Manager.app"
+rm -rf "$app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+for p in "${programs[@]}"; do
+  cp "$bin_dir/$p" "$app/Contents/MacOS/$p"
+  strip -S -x "$app/Contents/MacOS/$p"
+done
+cp "$repo_root/LICENSE" "$repo_root/ATTRIBUTION.md" "$app/Contents/Resources/"
+
+iconset="$(mktemp -d)/AppIcon.iconset"
+mkdir -p "$iconset"
+for s in 16 32 128 256 512; do
+  sips -z "$s" "$s" "$repo_root/art/Mister Download Manager.png" \
+    --out "$iconset/icon_${s}x${s}.png" >/dev/null
+  d=$((s * 2))
+  sips -z "$d" "$d" "$repo_root/art/Mister Download Manager.png" \
+    --out "$iconset/icon_${s}x${s}@2x.png" >/dev/null
+done
+iconutil -c icns "$iconset" -o "$app/Contents/Resources/AppIcon.icns"
+
+# A separate bundle id: the upstream egui app can stay installed alongside
+# this one. No torrent/magnet document types yet — the GPUI build does not
+# handle macOS open events for them.
+cat > "$app/Contents/Info.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>Mister Download Manager</string>
+  <key>CFBundleDisplayName</key><string>Mister Download Manager</string>
+  <key>CFBundleIdentifier</key><string>io.github.anefzaoui.misterdownloadmanager.gpui</string>
+  <key>CFBundleVersion</key><string>$short_version</string>
+  <key>CFBundleShortVersionString</key><string>$short_version</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleExecutable</key><string>misterdownloadmanager-gpui</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>LSMinimumSystemVersion</key><string>11.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+</dict>
+</plist>
+EOF
+plutil -lint "$app/Contents/Info.plist" >/dev/null
+
+# Sign the helpers first, then the app (not --deep: it would re-sign the
+# helpers without their own identity). Ad-hoc signing needs no Apple account;
+# a locally built app opens without Gatekeeper's download quarantine.
+for p in "${programs[@]}"; do
+  codesign --force --sign - "$app/Contents/MacOS/$p"
+done
+codesign --force --sign - "$app"
+codesign --verify --strict --deep "$app"
+
+echo "$app ($version, $arch_name)"
+
+if [ "${1:-}" != "--no-dmg" ]; then
+  stage="$(mktemp -d)"
+  cp -R "$app" "$stage/"
+  ln -s /Applications "$stage/Applications"
+  dmg="$dist/MisterDownloadManager-$version-macos-$arch_name.dmg"
+  rm -f "$dmg"
+  hdiutil create -volname "Mister Download Manager" -srcfolder "$stage" -ov \
+    -format ULMO "$dmg" >/dev/null
+  shasum -a 256 "$dmg" | sed "s|  .*|  $dmg|"
+fi

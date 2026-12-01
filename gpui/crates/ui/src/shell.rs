@@ -59,7 +59,6 @@ mod widgets;
 use browser::{BrowserLookup, PlaylistState};
 pub(crate) use browser::query_host_status;
 pub(crate) use files::*;
-pub(crate) use overlays::ConfirmAction;
 use overlays::OverlayState;
 pub(crate) use widgets::*;
 
@@ -883,14 +882,14 @@ impl Shell {
                         }
                         // The CLI, MCP, paired devices and automation programs
                         // all arrive on the same channel.
-                        shell.take_commands(cx);
+                        shell.take_commands(window, cx);
                         shell.open_pending_add(window, cx);
                         shell.poll_remote(cx);
                         // Only listen for our extension while our host is
                         // registered; unregistering drops the endpoint too.
                         shell.sync_browser_ipc();
                         shell.take_video_events(window, cx);
-                        shell.take_requests(cx);
+                        shell.take_requests(window, cx);
                         if let Some(ipc) = &shell.browser_ipc {
                             ipc.repair();
                         }

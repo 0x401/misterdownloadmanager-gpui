@@ -415,9 +415,9 @@ pub(crate) fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
         ),
         switch_item(
             entity.clone(),
-            tr("Confirm before deleting"),
-            tr("Ask before moving a download to the Trash."),
-            vec![tr("System"), tr("Confirm"), tr("Trash")],
+            tr("Confirm before deleting downloads"),
+            tr("Delete the selected downloads (asks first)"),
+            vec![tr("System"), tr("Confirm"), tr("Downloads")],
             |shell| shell.settings.confirm_delete,
             |shell, on| shell.settings.confirm_delete = on,
         ),

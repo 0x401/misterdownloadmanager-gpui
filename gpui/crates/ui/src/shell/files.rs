@@ -94,10 +94,60 @@ pub(crate) fn open_with(path: &std::path::Path, reveal: bool) {
     }
 }
 
-/// Puts a file in the Trash. Moving it there ourselves rather than asking the
-/// Finder: the Finder route needs Automation permission, and when it is refused
-/// it fails without saying so.
+/// The AppleScript upstream falls back to when macOS has no `trash` tool: the
+/// Finder moves the file as a person would. Paths are quoted the way
+/// `unix::to_trash` quotes them, so a name with a quote stays one file.
+pub(crate) fn finder_delete(path: &std::path::Path) -> String {
+    let quoted = path
+        .display()
+        .to_string()
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"");
+    format!("tell application \"Finder\" to delete POSIX file \"{quoted}\"")
+}
+
+/// Puts a file in the system's Trash, as upstream does: `trash` then the Finder
+/// on macOS, `gio trash` then `trash-put` on Linux. Where there is no system
+/// tool at all, move it into `~/.Trash` ourselves — numbering past a name the
+/// Trash already holds, and copying off another volume — so the file is still
+/// restorable. Upstream keeps a file when every system tool refuses it, so a
+/// refusal here is an error rather than a silent delete.
 pub(crate) fn trash(path: &std::path::Path) -> std::io::Result<()> {
+    let run = |command: &mut std::process::Command| -> bool {
+        command
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .is_ok_and(|status| status.success())
+    };
+    let moved = if cfg!(target_os = "macos") {
+        run(std::process::Command::new("trash").arg(path))
+            || run(
+                std::process::Command::new("osascript")
+                    .arg("-e")
+                    .arg(finder_delete(path)),
+            )
+    } else if cfg!(target_os = "linux") {
+        run(std::process::Command::new("gio")
+            .arg("trash")
+            .arg("--")
+            .arg(path))
+            || run(std::process::Command::new("trash-put").arg("--").arg(path))
+    } else {
+        false
+    };
+    if moved {
+        return Ok(());
+    }
+    if cfg!(target_os = "macos") || cfg!(target_os = "linux") {
+        return Err(std::io::Error::other("the system Trash refused the file"));
+    }
+    trash_by_rename(path)
+}
+
+/// The last resort on a platform without a system Trash tool.
+fn trash_by_rename(path: &std::path::Path) -> std::io::Result<()> {
     let home = std::env::var_os("HOME")
         .map(std::path::PathBuf::from)
         .ok_or_else(|| std::io::Error::other("no home folder"))?;

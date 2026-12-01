@@ -10,7 +10,7 @@ use gpui_kit::component::command::{Command, CommandItem};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{Icon, h_flex, v_flex};
-use mdm_core::i18n::{fmt, t as tr};
+use mdm_core::i18n::{fmt, t as tr, tn};
 
 use crate::theme::{Tokens, layout};
 
@@ -192,19 +192,17 @@ pub(crate) struct OverlayState {
     pub(crate) command_open: bool,
 }
 
-/// What a "move to trash?" confirmation does once it is accepted.
-#[derive(Clone, Copy)]
-pub(crate) enum ConfirmAction {
-    TrashSelection,
-    TrashRow(usize),
-}
-
-/// The question the window asks before a file leaves the list: the sentence
-/// that names what goes, the action the answer runs, and the handle that holds
-/// the keyboard inside the panel while it is up.
+/// Upstream's ConfirmDelete: the sentence names the rows, the file box starts
+/// ticked only for a delete "with files", and how many finished files go with
+/// it is said under the box. The box is never remembered (#1563): "don't show
+/// again" only turns off the question for a plain delete.
 pub(crate) struct ConfirmDialog {
     pub(crate) text: String,
-    pub(crate) action: ConfirmAction,
+    pub(crate) ids: Vec<u64>,
+    pub(crate) count: u64,
+    pub(crate) files: bool,
+    pub(crate) finished: u64,
+    pub(crate) dont_show: bool,
     pub(crate) focus: FocusHandle,
 }
 
@@ -1336,12 +1334,15 @@ impl Shell {
             )
             .into_any_element()
     }
-    /// Asks before the Trash. The panel traps the keyboard while it is up and
+    /// Asks before a delete. The panel traps the keyboard while it is up and
     /// gives the list its focus back when it goes.
-    pub(crate) fn confirm_trash(
+    pub(crate) fn confirm_delete(
         &mut self,
         text: String,
-        action: ConfirmAction,
+        ids: Vec<u64>,
+        count: u64,
+        files: bool,
+        finished: u64,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -1349,7 +1350,11 @@ impl Shell {
         focus.focus(window, cx);
         self.surfaces.confirm_dialog = Some(ConfirmDialog {
             text,
-            action,
+            ids,
+            count,
+            files,
+            finished,
+            dont_show: false,
             focus,
         });
         cx.notify();
@@ -1369,8 +1374,8 @@ impl Shell {
         cx.notify();
     }
 
-    /// A destructive confirmation: the sentence names what goes, the button
-    /// that takes it carries the danger styling, and Tab stays inside.
+    /// Upstream's ConfirmDelete: the sentence, the file box, the warning about
+    /// finished files, Yes / No, and "don't show again". Tab stays inside.
     pub(crate) fn confirm_dialog_view(
         &self,
         t: &Tokens,
@@ -1378,7 +1383,23 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let text = dialog.text.clone();
-        let action = dialog.action;
+        let ids = dialog.ids.clone();
+        let count = dialog.count;
+        let files = dialog.files;
+        let finished = dialog.finished;
+        let dont_show = dialog.dont_show;
+        let file_label = if count == 1 {
+            tr("Also delete the file from disk").to_string()
+        } else {
+            fmt(
+                &tn(
+                    count,
+                    "Also delete the {n} file from disk",
+                    "Also delete the {n} files from disk",
+                ),
+                &[("n", &data(count))],
+            )
+        };
         div()
             .absolute()
             .inset_0()
@@ -1398,9 +1419,9 @@ impl Shell {
             )
             .child(
                 v_flex()
-                    .w(rems(23.75))
+                    .w(rems(26.0))
                     .p_5()
-                    .gap_4()
+                    .gap_3()
                     .rounded(layout::RADIUS_XL)
                     .bg(t.surface)
                     .border_1()
@@ -1409,11 +1430,58 @@ impl Shell {
                     .track_focus(&dialog.focus)
                     .focus_trap("confirm-dialog", &dialog.focus)
                     .child(
+                        div()
+                            .text_sm()
+                            .font_semibold()
+                            .child(tr("Confirm deletion of downloads")),
+                    )
+                    .child(
                         h_flex()
+                            .w_full()
                             .gap_2()
                             .items_start()
                             .child(Icon::new(IconName::Trash).text_color(t.danger))
-                            .child(div().text_size(rems(0.9375)).font_semibold().child(text)),
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .text_size(rems(0.875))
+                                    .child(text),
+                            ),
+                    )
+                    .child(
+                        Checkbox::new("confirm-delete-files")
+                            .label(file_label)
+                            .checked(files)
+                            .on_change(cx.listener(|this, next: &bool, _window, cx| {
+                                if let Some(dialog) = &mut this.surfaces.confirm_dialog {
+                                    dialog.files = *next;
+                                }
+                                cx.notify();
+                            })),
+                    )
+                    .when(files && finished > 0, |this| {
+                        this.child(
+                            div().pl(rems(1.5)).text_xs().text_color(t.danger).child(fmt(
+                                &tn(
+                                    finished,
+                                    "This also deletes {n} finished file.",
+                                    "This also deletes {n} finished files.",
+                                ),
+                                &[("n", &data(finished))],
+                            )),
+                        )
+                    })
+                    .child(
+                        Checkbox::new("confirm-delete-dont-show")
+                            .label(tr("Don't show this dialog again"))
+                            .checked(dont_show)
+                            .on_change(cx.listener(|this, next: &bool, _window, cx| {
+                                if let Some(dialog) = &mut this.surfaces.confirm_dialog {
+                                    dialog.dont_show = *next;
+                                }
+                                cx.notify();
+                            })),
                     )
                     .child(
                         h_flex()
@@ -1421,26 +1489,28 @@ impl Shell {
                             .gap_2()
                             .child(
                                 Button::new("confirm-cancel")
-                                    .label(tr("Cancel"))
+                                    .label(tr("No"))
                                     .ghost()
                                     .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                                         this.close_confirm(window, cx);
                                     })),
                             )
                             .child(
-                                Button::new("confirm-trash")
-                                    .label(tr("Move to Trash"))
+                                Button::new("confirm-delete")
+                                    .label(tr("Yes"))
                                     .danger()
                                     .on_click(cx.listener(
                                         move |this, _: &ClickEvent, window, cx| {
                                             this.surfaces.confirm_dialog = None;
-                                            match action {
-                                                ConfirmAction::TrashSelection => {
-                                                    this.trash_selected_now(cx)
-                                                }
-                                                ConfirmAction::TrashRow(at) => {
-                                                    this.trash_row(at, cx)
-                                                }
+                                            if dont_show {
+                                                this.settings.confirm_delete = false;
+                                                this.persist();
+                                            }
+                                            if files {
+                                                let failures = this.trash_rows(&ids, cx);
+                                                this.report_delete_failures(failures, window, cx);
+                                            } else {
+                                                this.remove_rows(&ids, cx);
                                             }
                                             window.focus(&this.focus.clone(), cx);
                                             cx.notify();
@@ -1524,5 +1594,19 @@ mod tests {
         assert_eq!(sanitize_folder("A/Playlist: 2026"), "A_Playlist_ 2026");
         assert_eq!(sanitize_folder("  ..  "), "playlist");
         assert_eq!(sanitize_folder("正常标题"), "正常标题");
+    }
+
+    #[test]
+    fn the_delete_question_uses_upstreams_words_and_controls() {
+        let source = include_str!("overlays.rs");
+        for text in [
+            "Confirm deletion of downloads",
+            "Also delete the file from disk",
+            "This also deletes {n} finished file.",
+            "Don't show this dialog again",
+            ".label(tr(\"Yes\"))",
+        ] {
+            assert!(source.contains(text), "missing {text:?} in the dialog");
+        }
     }
 }

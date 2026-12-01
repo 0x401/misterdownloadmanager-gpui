@@ -15,9 +15,9 @@ impl Shell {
     /// Drain commands handed over by the listener thread. Answers go back on
     /// the one-shot channel the IPC layer made; the UI owns the list, so this
     /// must happen on the shell's tick, not on the listener's thread.
-    pub(crate) fn take_commands(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn take_commands(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         for incoming in crate::take_commands() {
-            let answer = self.handle_command(incoming.cmd, cx);
+            let answer = self.handle_command(incoming.cmd, window, cx);
             if let Some(reply) = incoming.reply {
                 let _ = reply.send(answer);
             }
@@ -58,7 +58,12 @@ impl Shell {
         mdm_core::remote::apply(&self.settings);
     }
 
-    fn handle_command(&mut self, cmd: mdm_ipc::Command, cx: &mut Context<Self>) -> String {
+    fn handle_command(
+        &mut self,
+        cmd: mdm_ipc::Command,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> String {
         if cmd.exit {
             self.persist();
             cx.quit();
@@ -104,7 +109,7 @@ impl Shell {
             });
         }
         if let Some(action) = cmd.action.as_deref() {
-            return self.act(action, &cmd.ids, cx);
+            return self.act(action, &cmd.ids, window, cx);
         }
         match cmd.query.as_deref() {
             Some("list") => line(&mdm_core::automation::list_answer(&self.tasks, cmd.remote)),
@@ -150,7 +155,13 @@ impl Shell {
 
     /// The actions the automation API and a paired device share. The result is
     /// the same `{"done": […], "skipped": […]}` the CLI and MCP read.
-    fn act(&mut self, action: &str, ids: &[u64], cx: &mut Context<Self>) -> String {
+    fn act(
+        &mut self,
+        action: &str,
+        ids: &[u64],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> String {
         use mdm_ipc::api::Skipped;
         if matches!(action, "start_queue" | "stop_queue") {
             if action == "start_queue" {
@@ -197,7 +208,8 @@ impl Shell {
                     why: "running: pause it first".into(),
                 }),
                 "delete" => {
-                    self.trash_row(at, cx);
+                    let failures = self.trash_rows(&[*id], cx);
+                    self.report_delete_failures(failures, window, cx);
                     done.push(*id);
                 }
                 other => {

@@ -3,8 +3,10 @@
 
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::InputState;
+use gpui_kit::component::notification::Notification;
 use gpui_kit::component::status_bar::StatusBar;
 use gpui_kit::component::tab::{Tab, TabBar};
+use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::{h_flex, v_flex};
 use mdm_core::i18n::{self, fmt, t as tr, tn};
 use mdm_core::{Pick, Status, Task, ago, bytes, rate};
@@ -17,6 +19,9 @@ use super::*;
 
 mod table;
 pub(crate) use table::{DownloadsTable, Shared, Snapshot};
+
+/// A file the system Trash refused: the row's name and the tool's reason.
+pub(crate) type DeleteFailure = (String, String);
 
 /// The peers / trackers / pieces tabs under a torrent's properties.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -281,64 +286,153 @@ impl Shell {
             open_with(&task.path(), reveal);
         }
     }
-    /// ⌘⌫: put the selected files in the Trash.
-    pub(crate) fn trash_selected(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.settings.confirm_delete {
-            let count = self.selection.ids().len();
-            let title = tn(
-                count as u64,
-                "Move the {n} chosen download and its file to the Trash?",
-                "Move the {n} chosen downloads and their files to the Trash?",
+    /// Upstream's question: one download, a named download, or many, with the
+    /// very same sentences ConfirmDelete asks.
+    fn delete_question(count: u64, first: &Task) -> String {
+        if count == 1 {
+            if first.status != Status::Done {
+                // The catalog's source has a literal newline here (TSV `\n`).
+                tr("The selected download is not complete. Are you sure you want to delete\n\
+                   it from Mister Download Manager list of downloads?")
+                .to_string()
+            } else {
+                fmt(
+                    tr("Are you sure you want to delete \"{name}\" from Mister Download Manager list of downloads?"),
+                    &[("name", &i18n::isolate(&first.name))],
+                )
+            }
+        } else {
+            fmt(
+                &tn(
+                    count,
+                    "Are you sure you want to delete {n} download from Mister Download Manager list of downloads?",
+                    "Are you sure you want to delete these {n} downloads from Mister Download Manager list of downloads?",
+                ),
+                &[("n", &data(count))],
             )
-            .to_string();
-            self.confirm_trash(title, ConfirmAction::TrashSelection, window, cx);
-            return;
         }
-        self.trash_selected_now(cx);
     }
-    /// The actual deletion, after any confirmation.
-    pub(crate) fn trash_selected_now(&mut self, cx: &mut Context<Self>) {
+    /// Delete / Shift+Delete: only settled rows go, and a delete with files
+    /// always asks — upstream never moves a file off the disk unasked (#1563).
+    pub(crate) fn ask_delete(
+        &mut self,
+        ids: Vec<u64>,
+        files: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let gone: Vec<&Task> = ids
+            .iter()
+            .filter_map(|id| {
+                self.tasks
+                    .iter()
+                    .find(|task| task.id == *id && !task.status.is_active())
+            })
+            .collect();
+        let Some(first) = gone.first() else {
+            return;
+        };
+        let count = gone.len() as u64;
+        if files || self.settings.confirm_delete {
+            let text = Self::delete_question(count, first);
+            let finished = gone
+                .iter()
+                .filter(|task| task.status == Status::Done)
+                .count() as u64;
+            self.confirm_delete(text, ids, count, files, finished, window, cx);
+        } else {
+            self.remove_rows(&ids, cx);
+        }
+    }
+    /// The selected rows, with their files only when the user asked for them.
+    pub(crate) fn delete_selected(
+        &mut self,
+        files: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let ids = self.selection.ids().to_vec();
-        for id in ids {
+        self.ask_delete(ids, files, window, cx);
+    }
+    /// Remove these rows and hand their files to the system Trash. A file that
+    /// is already gone is no failure, as in upstream's deleter.
+    pub(crate) fn trash_rows(&mut self, ids: &[u64], cx: &mut Context<Self>) -> Vec<DeleteFailure> {
+        let mut failures = Vec::new();
+        for &id in ids {
             let Some(at) = self.tasks.iter().position(|task| task.id == id) else {
                 continue;
             };
-            self.trash_row(at, cx);
+            if let Some(failure) = self.trash_row(at, cx) {
+                failures.push(failure);
+            }
         }
-        cx.notify();
+        failures
     }
-    /// Move one row's file and state to the trash, then drop the row.
-    pub(crate) fn trash_row(&mut self, at: usize, cx: &mut Context<Self>) {
-        // `remove_at` changes indices; take the path first.
-        let Some(task) = self.tasks.get(at) else {
-            return;
+    /// Move one row's file and state to the trash, then drop the row even if
+    /// the Trash kept the file. Returns the refusal to report, if any.
+    pub(crate) fn trash_row(&mut self, at: usize, cx: &mut Context<Self>) -> Option<DeleteFailure> {
+        // `remove_at` changes indices; take what we need first.
+        let (name, path, torrent_id) = {
+            let Some(task) = self.tasks.get(at) else {
+                return None;
+            };
+            // Upstream leaves a running download on the list.
+            if task.status.is_active() {
+                return None;
+            }
+            (task.name.clone(), task.path(), task.torrent_id)
         };
-        let path = task.path();
         // A finished torrent keeps seeding until its row is removed; deleting
         // the row also deletes what it wrote, as upstream's Trash does.
-        if let Some(torrent_id) = task.torrent_id
+        if let Some(torrent_id) = torrent_id
             && let Some(hub) = &self.torrent
         {
             hub.remove(torrent_id, true);
         }
-        match trash(&path) {
-            Ok(()) => {
+        let mut failure = None;
+        if path.exists() {
+            if let Err(why) = trash(&path) {
+                failure = Some((name, why.to_string()));
+            } else {
+                // Working data goes with it; upstream doesn't report a part
+                // file or resume state that the Trash kept.
                 let state = mdm_jobs::state_path(&path);
                 if state.exists() {
                     let _ = trash(&state);
                 }
-                self.remove_at(at, cx);
-            }
-            Err(why) => {
-                eprintln!("could not put {} in the trash: {why}", path.display());
-                if let Some(slot) = self.tasks.get_mut(at) {
-                    slot.error = Some(fmt(
-                        tr("Could not move it to the Trash: {why}"),
-                        &[("why", &data(why))],
-                    ));
-                }
             }
         }
+        self.remove_at(at, cx);
+        failure
+    }
+    /// Upstream's `deleter::failures_text`, said in a notification: the first
+    /// refusal by name, then how many more there were.
+    pub(crate) fn report_delete_failures(
+        &self,
+        failures: Vec<DeleteFailure>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((name, error)) = failures.first() else {
+            return;
+        };
+        let mut text = fmt(
+            tr("{file} could not be deleted from the disk: {error}"),
+            &[("file", &i18n::isolate(name)), ("error", &data(error))],
+        );
+        let more = failures.len() - 1;
+        if more > 0 {
+            text.push('\n');
+            text += &fmt(
+                &tn(
+                    more as u64,
+                    "{n} more file could not be deleted either.",
+                    "{n} more files could not be deleted either.",
+                ),
+                &[("n", &data(more))],
+            );
+        }
+        window.push_notification(Notification::error(text).title(tr("Delete")), cx);
     }
     /// Take the row at `at` out of the list.
     pub(crate) fn remove_at(&mut self, at: usize, cx: &mut Context<Self>) {
@@ -379,13 +473,13 @@ impl Shell {
         self.persist();
         cx.notify();
     }
-    /// Delete: the selected rows leave the list (no file is touched yet — the
-    /// engine owns the files, and it is not here until M2's second half).
-    pub(crate) fn remove_selected(&mut self, cx: &mut Context<Self>) {
+    /// Take exactly these rows off the list, whatever the selection holds.
+    pub(crate) fn remove_rows(&mut self, ids: &[u64], cx: &mut Context<Self>) {
         let before = self.row_ids();
-        self.tasks.retain(|t| !self.selection.contains(t.id));
+        self.tasks.retain(|task| !ids.contains(&task.id));
         let after = self.row_ids();
         self.selection.after_removal(&before, &after);
+        self.persist();
         cx.notify();
     }
     pub(crate) fn on_key(
@@ -423,7 +517,7 @@ impl Shell {
             ("c", true) => self.copy_link(cx),
             ("o", true) => self.open_selected(false),
             ("r", true) => self.open_selected(true),
-            ("backspace", true) => self.trash_selected(window, cx),
+            ("backspace", true) => self.delete_selected(true, window, cx),
             ("k", true) => {
                 let focus = self.search.read(cx).focus_handle(cx);
                 window.focus(&focus, cx);
@@ -436,7 +530,8 @@ impl Shell {
                 self.move_to(last, shift, cx);
             }
             ("space", false) => self.toggle_selected(cx),
-            ("delete", _) | ("backspace", _) => self.remove_selected(cx),
+            // Shift+Delete asks with the file box ticked, as upstream does.
+            ("delete", _) | ("backspace", _) => self.delete_selected(shift, window, cx),
             _ => {}
         }
     }
@@ -1215,18 +1310,8 @@ impl Shell {
                     result: String::new(),
                 });
             }
-            MenuAction::Trash => {
-                if self.settings.confirm_delete {
-                    let title = fmt(
-                        tr("Move “{name}” and its file to the Trash?"),
-                        &[("name", &i18n::isolate(&task.name))],
-                    );
-                    self.confirm_trash(title, ConfirmAction::TrashRow(row), window, cx);
-                } else {
-                    self.trash_row(row, cx);
-                }
-            }
-            MenuAction::Remove => self.remove_at(row, cx),
+            MenuAction::Trash => self.ask_delete(vec![task.id], true, window, cx),
+            MenuAction::Remove => self.ask_delete(vec![task.id], false, window, cx),
         }
         cx.notify();
     }
@@ -1665,9 +1750,29 @@ fn torrent_pieces(t: &Tokens, detail: &TorrentDetails) -> AnyElement {
 
 #[cfg(test)]
 mod tests {
-    use super::{fetch_url, peer_client, piece_columns};
+    use super::{Shell, fetch_url, peer_client, piece_columns};
     use mdm_core::Task;
     use mdm_core::torrent::Peer;
+
+    #[test]
+    fn the_delete_question_matches_upstream() {
+        let task = Task {
+            status: mdm_core::Status::Done,
+            ..Task::new(1, "a.bin", "/downloads")
+        };
+        let question = Shell::delete_question(1, &task);
+        assert!(
+            question.starts_with("确定要从 Mister Download Manager 下载列表中删除"),
+            "{question:?}"
+        );
+        assert!(question.contains("a.bin"));
+        let running = Task {
+            status: mdm_core::Status::Running,
+            ..task
+        };
+        assert!(Shell::delete_question(1, &running).starts_with("所选下载任务尚未完成"));
+        assert!(Shell::delete_question(3, &running).contains("这 3 个下载任务"));
+    }
 
     fn with_final(final_url: Option<&str>) -> Task {
         let mut task = Task::new(1, "a.bin", "/downloads");

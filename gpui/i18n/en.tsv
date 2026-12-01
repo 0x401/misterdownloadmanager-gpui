@@ -18,7 +18,6 @@
 	Agent written, but launchctl did not load it: {why}	Agent written, but launchctl did not load it: {why}
 	An unexpected exit writes the error to the crashes folder.	An unexpected exit writes the error to the crashes folder.
 	Appearance	Appearance
-	Ask before moving a download to the Trash.	Ask before moving a download to the Trash.
 	At that time the queue's downloads start, and they all stop again at the stop time.	At that time the queue's downloads start, and they all stop again at the stop time.
 	Audio {count}	Audio {count}
 	Automatic configuration script	Automatic configuration script
@@ -31,7 +30,6 @@
 	Connection lost	Connection lost
 	Connections per download	Connections per download
 	Could not connect to the server	Could not connect to the server
-	Could not move it to the Trash: {why}	Could not move it to the Trash: {why}
 	Could not restore it: {why}	Could not restore it: {why}
 	Could not run the extractor: {why}	Could not run the extractor: {why}
 	Could not set it: {why}	Could not set it: {why}
@@ -92,8 +90,6 @@
 	Looking up the qualities…	Looking up the qualities…
 	Make a folder named data beside the program, restart, and the list travels with it.	Make a folder named data beside the program, restart, and the list travels with it.
 	Manual	Manual
-	Move to Trash	Move to Trash
-	Move “{name}” and its file to the Trash?	Move “{name}” and its file to the Trash?
 	Movies	Movies
 	New downloads are saved in this folder.	New downloads are saved in this folder.
 	New downloads take this route; the ones already going stay as they are.	New downloads take this route; the ones already going stay as they are.
@@ -243,7 +239,6 @@
 	⌘F to search the settings	⌘F to search the settings
 	✓ Matches: the file is the one the checksum names	✓ Matches: the file is the one the checksum names
 	✗ Mismatch: the file's is {got}	✗ Mismatch: the file's is {got}
-@plural	Move the {n} chosen download and its file to the Trash?|Move the {n} chosen downloads and their files to the Trash?	Move the {n} chosen download and its file to the Trash?|Move the {n} chosen downloads and their files to the Trash?
 @plural	{n} day|{n} days	{n} day|{n} days
 @plural	{n} day ago|{n} days ago	{n} day ago|{n} days ago
 @plural	{n} hour ago|{n} hours ago	{n} hour ago|{n} hours ago

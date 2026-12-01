@@ -340,7 +340,7 @@ impl Shell {
     }
     /// Requests handed over by the browser extension: plain downloads, the
     /// popup's list and its buttons, and the quality menu's questions.
-    pub(crate) fn take_requests(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn take_requests(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(ipc) = &self.browser_ipc else {
             return;
         };
@@ -384,7 +384,7 @@ impl Shell {
                 }
                 mdm_core::browser_ipc::Request::RecentAct { act, reply } => {
                     use mdm_core::browser_reply::RecentActReply;
-                    let answer = self.recent_act(&act, cx);
+                    let answer = self.recent_act(&act, window, cx);
                     let _ = reply.send(json_line(&RecentActReply::from(answer)));
                 }
                 mdm_core::browser_ipc::Request::VideoLookup { lookup, context, reply } => {
@@ -635,6 +635,7 @@ impl Shell {
     pub(crate) fn recent_act(
         &mut self,
         act: &mdm_core::browser_ipc::RecentAct,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> mdm_core::browser_reply::RecentActAnswer {
         use mdm_core::browser_reply::recent_why;
@@ -694,11 +695,8 @@ impl Shell {
                 let Some(at) = at else {
                     return Answer::not(recent_why::GONE);
                 };
-                let path = self.tasks[at].path();
-                if path.exists() && trash(&path).is_err() {
-                    return Answer::not(recent_why::FAILED);
-                }
-                self.remove_at(at, cx);
+                let failure = self.trash_row(at, cx);
+                self.report_delete_failures(failure.into_iter().collect(), window, cx);
                 return Answer::done();
             }
             // Resume and redownload need the engine to restart a stopped job

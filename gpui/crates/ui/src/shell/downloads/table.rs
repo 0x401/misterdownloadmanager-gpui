@@ -428,7 +428,7 @@ impl TableDelegate for DownloadsTable {
         let menu = menu.separator();
         let menu = menu_item(
             menu,
-            tr("Move to Trash").to_owned(),
+            shell_tc("menu", "Remove with files").to_owned(),
             true,
             MenuAction::Trash,
             index,
@@ -436,7 +436,7 @@ impl TableDelegate for DownloadsTable {
         );
         menu_item(
             menu,
-            shell_tc("extension", "Remove from list").to_owned(),
+            shell_tc("menu", "Remove").to_owned(),
             true,
             MenuAction::Remove,
             index,

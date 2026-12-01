@@ -5,6 +5,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::base::Selectable as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::Input;
+use gpui_kit::component::label::Label;
 use gpui_kit::component::{TitleBar, h_flex, v_flex};
 use mdm_core::i18n::{t as tr, tc};
 
@@ -25,10 +26,10 @@ impl Shell {
                     .gap_3()
                     .items_center()
                     .child(
-                        div()
+                        Label::new("Mister Download Manager")
+                            .id("app-title")
                             .flex_shrink_0()
-                            .font_semibold()
-                            .child("Mister Download Manager"),
+                            .font_semibold(),
                     )
                     .child(
                         div()
@@ -148,11 +149,11 @@ impl Shell {
                             }))
                     })
                     .child(
-                        div()
+                        Label::new(format!("v{}", env!("CARGO_PKG_VERSION")))
+                            .id("app-version")
                             .px_2()
                             .text_xs()
-                            .text_color(t.text_tertiary)
-                            .child(format!("v{}", env!("CARGO_PKG_VERSION"))),
+                            .text_color(t.text_tertiary),
                     ),
             )
     }
@@ -182,8 +183,13 @@ impl Shell {
                     .justify_between()
                     .items_center()
                     .when(indented, |this| this.pl(rems(1.25)))
-                    .child(div().child(view.label()))
-                    .child(div().text_xs().text_color(t.text_tertiary).child(trailing)),
+                    .child(Label::new(view.label()).id(view.key()))
+                    .child(
+                        Label::new(trailing)
+                            .id(format!("{}-count", view.key()))
+                            .text_xs()
+                            .text_color(t.text_tertiary),
+                    ),
             )
             .into_any_element()
     }
@@ -210,8 +216,13 @@ impl Shell {
                     .w_full()
                     .justify_between()
                     .items_center()
-                    .child(div().child(label))
-                    .child(div().text_xs().text_color(t.text_tertiary).child(trailing)),
+                    .child(Label::new(label).id(key))
+                    .child(
+                        Label::new(trailing)
+                            .id(format!("{key}-count"))
+                            .text_xs()
+                            .text_color(t.text_tertiary),
+                    ),
             )
     }
     pub(crate) fn content(
@@ -226,5 +237,20 @@ impl Shell {
             Route::Queues => self.queue_page(t, cx).into_any_element(),
             Route::Scheduler => self.schedule_page(t, cx).into_any_element(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_window_frame_uses_kit_components() {
+        let source = include_str!("chrome.rs");
+        assert!(source.contains("TitleBar::new()"));
+        assert!(source.contains("Input::new(&self.search)"));
+        assert!(source.contains("Button::new(\"new-download\")"));
+        assert!(source.contains("Button::new(view.key())"));
+        assert!(source.contains("Button::new(key)"));
+        assert!(source.contains("Label::new(\"Mister Download Manager\")"));
+        assert!(source.contains("Label::new(format!(\"v{}\""));
     }
 }

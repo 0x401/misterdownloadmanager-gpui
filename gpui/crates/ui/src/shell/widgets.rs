@@ -2,6 +2,7 @@
 //! the sidebar's group heading and rule.
 
 use gpui_kit::component::h_flex;
+use gpui_kit::component::label::Label;
 use mdm_core::Status;
 use mdm_core::i18n::t as tr;
 
@@ -45,8 +46,11 @@ pub(crate) fn nav_group(t: &Tokens, label: &'static str) -> impl IntoElement {
         .h(rems(1.75))
         .px_2()
         .items_center()
-        .text_color(t.text_secondary)
-        .child(label)
+        .child(
+            Label::new(label)
+                .id(label)
+                .text_color(t.text_secondary),
+        )
 }
 
 pub(crate) fn divider(_t: &Tokens) -> impl IntoElement {

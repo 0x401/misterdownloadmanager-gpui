@@ -94,6 +94,10 @@ impl Shell {
                     .flex_1()
                     .gap_3()
                     .items_center()
+                    // TitleBar reserves space for the traffic lights on the
+                    // left but not on the right; keep the action aligned with
+                    // the content's own right gutter.
+                    .pr_4()
                     .child(
                         Label::new("Mister Download Manager")
                             .id("app-title")
@@ -277,6 +281,7 @@ mod tests {
         assert!(source.contains("TitleBar::new()"));
         assert!(source.contains("Input::new(&self.search)"));
         assert!(source.contains("Button::new(\"new-download\")"));
+        assert!(source.contains(".pr_4()"));
         assert!(source.contains("Sidebar::<SidebarSection>::new(\"shell-sidebar\")"));
         assert!(source.contains("SidebarMenu::new().children(views)"));
         assert!(source.contains("SidebarGroup::new(tr(\"Category\"))"));

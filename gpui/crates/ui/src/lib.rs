@@ -83,6 +83,13 @@ const WINDOW_H: f32 = 760.0;
 const WINDOW_MIN_W: f32 = 880.0;
 const WINDOW_MIN_H: f32 = 520.0;
 
+/// The kit puts macOS traffic lights 9px from the window edge. Give them the
+/// usual desktop inset instead, while keeping the bar's 80px reserved lane.
+#[cfg(target_os = "macos")]
+fn traffic_light_x() -> Pixels {
+    px(16.0)
+}
+
 /// The kit centres macOS traffic lights in a 34px bar. Shift them down by
 /// half the extra height of ours so they share the controls' centre line.
 #[cfg(target_os = "macos")]
@@ -112,7 +119,7 @@ pub fn open_main_window(cx: &mut App) {
     let titlebar = TitleBar::title_bar_options();
     #[cfg(target_os = "macos")]
     let titlebar = TitlebarOptions {
-        traffic_light_position: Some(point(px(9.0), traffic_light_y())),
+        traffic_light_position: Some(point(traffic_light_x(), traffic_light_y())),
         ..titlebar
     };
     let options = WindowOptions {
@@ -146,6 +153,12 @@ mod tests {
     #[test]
     fn traffic_lights_share_the_title_bar_centre_line() {
         assert_eq!(super::traffic_light_y(), px(20.0));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn traffic_lights_keep_a_comfortable_left_inset() {
+        assert_eq!(super::traffic_light_x(), px(16.0));
     }
 
     #[test]

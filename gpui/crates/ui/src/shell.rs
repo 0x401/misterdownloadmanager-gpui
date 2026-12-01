@@ -44,6 +44,7 @@ use mdm_core::i18n::{fmt, t as tr, tc};
 use mdm_core::settings::{ProxyMode, StartupView};
 use mdm_core::{Category, Pick, Selection, Settings, Status, Task};
 use mdm_jobs::{Job, Runner};
+use std::sync::Arc;
 
 mod automation;
 mod browser;
@@ -389,10 +390,11 @@ pub struct Shell {
     // Their fields and subscriptions move together as one unit.
     pub(crate) surfaces: OverlayState,
 
-    // The download engine — the rows, their jobs, and the table that paints
-    // them. `table_data` is the snapshot the delegate reads each frame.
-    pub(crate) runner: Runner,
-    pub(crate) jobs: Vec<Job>,
+    // The download engine — borrowed from the process-wide engines so closing
+    // this window does not stop the downloads. `table_data` is the snapshot
+    // the delegate reads each frame.
+    pub(crate) runner: Arc<Runner>,
+    pub(crate) jobs: Arc<std::sync::Mutex<Vec<Job>>>,
     pub(crate) next_id: u64,
     pub(crate) tasks: Vec<Task>,
     pub(crate) selection: Selection,
@@ -446,7 +448,7 @@ pub struct Shell {
 
     // Browser extension, video hub, and helper tools — everything reached
     // through another process or the native-messaging host.
-    pub(crate) video: Option<mdm_core::video::VideoHub>,
+    pub(crate) video: Option<Arc<mdm_core::video::VideoHub>>,
     pub(crate) video_lookup: Option<mdm_core::video::Lookup>,
     pub(crate) video_state: String,
     pub(crate) video_install: bool,
@@ -456,8 +458,8 @@ pub struct Shell {
     /// A playlist being listed for the Add sheet, with the entries ticked to
     /// download. None for a single video or a plain link.
     pub(crate) video_list: Option<PlaylistState>,
-    pub(crate) gallery: Option<mdm_core::gallery::GalleryHub>,
-    pub(crate) torrent: Option<mdm_core::torrent::TorrentHub>,
+    pub(crate) gallery: Option<Arc<mdm_core::gallery::GalleryHub>>,
+    pub(crate) torrent: Option<Arc<mdm_core::torrent::TorrentHub>>,
     /// The tabs under the properties strip for the selected torrent. Held on
     /// the shell so switching rows or settings does not lose the open tab.
     pub(crate) torrent_details: downloads::TorrentDetails,
@@ -594,10 +596,29 @@ impl Shell {
             eprintln!("the download list could not be read: {why}");
             Vec::new()
         });
-        // A video job lives only in the engine while the app runs; a saved
-        // video row has no job to poll after a restart. Mark it stopped so it
-        // doesn't spin as "running" forever.
+        // A video job lives only in the engine while the app runs. After a
+        // process restart there is no job to poll, so mark it stopped. On a
+        // window reopen the process-wide hub is still running: leave those
+        // rows alone and let the next tick read their real progress.
+        let engines = crate::engine::engine();
+        let video_live = |id: u64| {
+            engines
+                .video
+                .as_ref()
+                .is_some_and(|hub| hub.progress(id).is_some())
+        };
+        let gallery_live = |id: u64| {
+            engines
+                .gallery
+                .as_ref()
+                .is_some_and(|hub| hub.progress(id).is_some())
+        };
         for task in &mut tasks {
+            if task.video_id.is_some_and(video_live)
+                || task.gallery_id.is_some_and(gallery_live)
+            {
+                continue;
+            }
             if task.video_id.is_some() && task.status.is_active() {
                 task.status = Status::Paused;
                 task.rate = 0;
@@ -754,8 +775,8 @@ impl Shell {
             dark: theme::dark_from_env(),
             density: Density::default(),
             focus: cx.focus_handle(),
-            runner: Runner::new().expect("could not start the download runtime"),
-            jobs: Vec::new(),
+            runner: crate::engine::engine().runner.clone(),
+            jobs: crate::engine::engine().jobs.clone(),
             next_id,
             surfaces: OverlayState {
                 pending_add_url: None,
@@ -798,9 +819,9 @@ impl Shell {
             remote_devices: Vec::new(),
             pair_code: None,
             pair_note: String::new(),
-            video: mdm_core::video::VideoHub::new(),
-            gallery: mdm_core::gallery::GalleryHub::new(),
-            torrent: mdm_core::torrent::TorrentHub::new(&settings),
+            video: crate::engine::engine().video.clone(),
+            gallery: crate::engine::engine().gallery.clone(),
+            torrent: crate::engine::engine().torrent.clone(),
             torrent_details: downloads::TorrentDetails::default(),
             video_lookup: None,
             video_state: String::new(),
@@ -838,8 +859,17 @@ impl Shell {
                 if let Some(hash) = task.torrent_hash.as_deref()
                     && hub.has(hash)
                 {
-                    let job = hub.restore(hash.to_owned(), task.name.clone());
-                    task.torrent_id = Some(job);
+                    // A reopened window finds the job already in the process
+                    // session. Re-bridging would add a second job and leave
+                    // the old progress unpolled.
+                    if task
+                        .torrent_id
+                        .and_then(|id| hub.progress(id))
+                        .is_none()
+                    {
+                        let job = hub.restore(hash.to_owned(), task.name.clone());
+                        task.torrent_id = Some(job);
+                    }
                     task.error = None;
                 } else if task.torrent_id.is_some() {
                     task.status = Status::Paused;
@@ -961,6 +991,12 @@ impl Shell {
             }
         }
     }
+    /// Short locked access to the process-wide job handles. Never hold the
+    /// guard while calling back into the shell.
+    pub(crate) fn jobs(&self) -> std::sync::MutexGuard<'_, Vec<Job>> {
+        self.jobs.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     /// Writes the list where the next run finds it. Cheap enough to do on every
     /// change: a few rows of JSON.
     pub(crate) fn persist(&self) {
@@ -993,7 +1029,7 @@ impl Shell {
             let task = &self.tasks[at];
             (task.id, self.limit_for(task))
         };
-        if let Some(job) = self.jobs.iter().find(|job| job.id() == id) {
+        if let Some(job) = self.jobs().iter().find(|job| job.id() == id) {
             job.set_limit(limit);
         }
         self.persist();
@@ -1196,10 +1232,6 @@ impl Shell {
     /// The list's focus handle, for the window to hand it the keys at startup.
     pub fn focus_handle(&self) -> FocusHandle {
         self.focus.clone()
-    }
-    /// The runtime the downloads and the remote server share.
-    pub fn runner_handle(&self) -> tokio::runtime::Handle {
-        self.runner.handle()
     }
 }
 

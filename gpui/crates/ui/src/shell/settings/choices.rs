@@ -347,9 +347,10 @@ impl Shell {
                 this.persist_settings();
                 // Takes effect now; rows with their own cap keep it.
                 for task in this.tasks.clone() {
-                    if let Some(pos) = this.jobs.iter().position(|job| job.id() == task.id) {
+                    let pos = this.jobs().iter().position(|job| job.id() == task.id);
+                    if let Some(pos) = pos {
                         let limit = this.limit_for(&task);
-                        this.jobs[pos].set_limit(limit);
+                        this.jobs()[pos].set_limit(limit);
                     }
                 }
                 cx.notify();

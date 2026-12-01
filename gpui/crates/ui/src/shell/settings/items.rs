@@ -200,10 +200,10 @@ pub(crate) fn speed_item(entity: Entity<Shell>) -> SettingItem {
                         shell.settings.speed_limit = bytes;
                         shell.persist_settings();
                         for task in shell.tasks.clone() {
-                            if let Some(pos) = shell.jobs.iter().position(|job| job.id() == task.id)
-                            {
+                            let pos = shell.jobs().iter().position(|job| job.id() == task.id);
+                            if let Some(pos) = pos {
                                 let limit = shell.limit_for(&task);
-                                shell.jobs[pos].set_limit(limit);
+                                shell.jobs()[pos].set_limit(limit);
                             }
                         }
                         cx.notify();

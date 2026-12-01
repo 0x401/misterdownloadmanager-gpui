@@ -167,9 +167,11 @@ impl Shell {
         let Some(task) = self.tasks.get(at).cloned() else {
             return;
         };
-        if let Some(pos) = self.jobs.iter().position(|job| job.id() == task.id) {
-            self.jobs[pos].cancel();
-            self.jobs.remove(pos);
+        let pos = self.jobs().iter().position(|job| job.id() == task.id);
+        if let Some(pos) = pos {
+            let mut jobs = self.jobs();
+            jobs[pos].cancel();
+            jobs.remove(pos);
         }
         if let Some(video_id) = task.video_id {
             if let Some(hub) = &self.video {
@@ -201,7 +203,7 @@ impl Shell {
         let Some(task) = self.tasks.get(at).cloned() else {
             return;
         };
-        if self.jobs.iter().any(|job| job.id() == task.id) {
+        if self.jobs().iter().any(|job| job.id() == task.id) {
             return;
         }
         // A torrent resumes from librqbit's own saved state, not the HTTP
@@ -229,7 +231,7 @@ impl Shell {
             {
                 Ok(job) => {
                     job.set_limit(self.limit_for(&task));
-                    self.jobs.push(job);
+                    self.jobs().push(job);
                     if let Some(slot) = self.tasks.get_mut(at) {
                         slot.status = Status::Connecting;
                     }
@@ -444,9 +446,11 @@ impl Shell {
         let video_id = self.tasks[at].video_id;
         let gallery_id = self.tasks[at].gallery_id;
         let torrent_id = self.tasks[at].torrent_id;
-        if let Some(pos) = self.jobs.iter().position(|job| job.id() == id) {
-            self.jobs[pos].cancel();
-            self.jobs.remove(pos);
+        let pos = self.jobs().iter().position(|job| job.id() == id);
+        if let Some(pos) = pos {
+            let mut jobs = self.jobs();
+            jobs[pos].cancel();
+            jobs.remove(pos);
         }
         if let Some(video_id) = video_id {
             if let Some(hub) = &self.video {
@@ -732,7 +736,7 @@ impl Shell {
             .iter()
             .enumerate()
             .filter(|(_, task)| task.status == Status::Queued && !task.source.is_empty())
-            .filter(|(_, task)| !self.jobs.iter().any(|job| job.id() == task.id))
+            .filter(|(_, task)| !self.jobs().iter().any(|job| job.id() == task.id))
             .map(|(ix, _)| ix)
             .collect();
         waiting.sort_by_key(|ix| {
@@ -800,7 +804,7 @@ impl Shell {
             ) {
                 Ok(job) => {
                     job.set_limit(limit);
-                    self.jobs.push(job);
+                    self.jobs().push(job);
                     self.tasks[ix].status = Status::Connecting;
                     active += 1;
                     started = true;
@@ -1055,10 +1059,10 @@ impl Shell {
 
     /// Takes each running download's state and puts it in its row.
     pub(crate) fn poll_jobs(&mut self, cx: &mut Context<Self>) {
-        if self.jobs.is_empty() {
+        if self.jobs().is_empty() {
             return;
         }
-        let updates: Vec<Task> = self.jobs.iter_mut().map(|job| job.poll()).collect();
+        let updates: Vec<Task> = self.jobs().iter_mut().map(|job| job.poll()).collect();
         let mut changed = false;
         // A status is worth a write to disk; a byte count is not — that is 8
         // times a second while a download runs.
@@ -1105,9 +1109,9 @@ impl Shell {
             }
         }
         // A job that is over gives its slot to whatever waits behind it.
-        let finished = self.jobs.iter().any(|job| job.is_over());
+        let finished = self.jobs().iter().any(|job| job.is_over());
         if finished {
-            self.jobs.retain(|job| !job.is_over());
+            self.jobs().retain(|job| !job.is_over());
         }
         if settled {
             self.persist();

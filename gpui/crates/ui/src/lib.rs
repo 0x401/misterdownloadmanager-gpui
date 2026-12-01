@@ -6,9 +6,11 @@
 //! `shell::settings` (the preferences pages). [`theme`] holds the tokens.
 //! Nothing else opens a window.
 
+mod engine;
 mod shell;
 mod theme;
 
+pub use engine::runtime_handle;
 pub use shell::{Route, Section, Shell};
 pub use theme::Tokens;
 
@@ -62,18 +64,12 @@ pub fn take_commands() -> Vec<mdm_ipc::Incoming> {
         .unwrap_or_default()
 }
 
-/// The download runtime's handle, published when the shell is built so the
-/// desktop entry point can start the remote server on the same threads.
-static RUNTIME: OnceLock<tokio::runtime::Handle> = OnceLock::new();
-
-/// Start the HTTPS remote page on the app's download runtime. Safe to call
-/// once the main window has opened.
+/// Start the HTTPS remote page on the process-wide download runtime. The
+/// runtime lives in [`engine`], not in the window, so it survives a window
+/// closing and reappearing.
 pub fn start_remote(sink: mdm_ipc::Sink) {
-    let Some(handle) = RUNTIME.get() else {
-        return;
-    };
     let settings = mdm_core::settings::load().unwrap_or_default();
-    mdm_core::remote::start(handle, sink, &settings);
+    mdm_core::remote::start(&runtime_handle(), sink, &settings);
 }
 
 /// The window's default size, in logical pixels.
@@ -133,7 +129,6 @@ pub fn open_main_window(cx: &mut App) {
         cx.new(|cx| Shell::new(window, cx))
     })
     .expect("could not open the main window");
-    let _ = RUNTIME.set(view.read(cx).runner_handle());
 
     // The downloads list takes the keys from the start, as a list view does —
     // otherwise the first arrow key goes nowhere until the user clicks a row.

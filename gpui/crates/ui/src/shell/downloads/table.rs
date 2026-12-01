@@ -73,8 +73,6 @@ pub(crate) struct Row {
     pub(crate) category: Category,
     pub(crate) added: u64,
     pub(crate) selected: bool,
-    pub(crate) finished: bool,
-    pub(crate) has_link: bool,
 }
 
 impl Row {
@@ -95,8 +93,6 @@ impl Row {
             category: task.category,
             added: task.added,
             selected,
-            finished: task.status == Status::Done,
-            has_link: !task.source.is_empty(),
         }
     }
 }
@@ -375,30 +371,63 @@ impl TableDelegate for DownloadsTable {
         &mut self,
         row_ix: usize,
         menu: PopupMenu,
-        _window: &mut Window,
-        _cx: &mut Context<TableState<Self>>,
+        window: &mut Window,
+        cx: &mut Context<TableState<Self>>,
     ) -> PopupMenu {
         let Some(row) = self.row(row_ix) else {
             return menu;
         };
         let shell = self.shell.clone();
-        let index = row.index;
-        let finished = row.finished;
-        let has_link = row.has_link;
+        // Upstream keeps the whole selection when the right click lands on one
+        // of its rows; a click outside it selects the hovered row alone. Work
+        // out the targets *before* changing the selection, then open the menu
+        // for that set instead of for the row the pointer happens to be over.
+        let (targets, single, done, reveal, has_link, any_idle) = {
+            let state = shell.read(cx);
+            let targets = menu_targets(state.selection.ids(), row.id);
+            let chosen: Vec<&Task> = targets
+                .iter()
+                .filter_map(|id| state.tasks.iter().find(|task| task.id == *id))
+                .collect();
+            let single = chosen.len() == 1;
+            let done = single && chosen[0].status == Status::Done;
+            let reveal = single && (done || chosen[0].torrent_id.is_some());
+            let has_link = chosen.iter().any(|task| !task.source.is_empty());
+            let any_idle = chosen.iter().any(|task| !task.status.is_active());
+            (targets, single, done, reveal, has_link, any_idle)
+        };
+        let pos = {
+            let state = shell.read(cx);
+            state
+                .visible()
+                .iter()
+                .position(|&ix| ix == row.index)
+                .unwrap_or(0)
+        };
+        shell.update(cx, |shell, cx| {
+            window.focus(&shell.focus.clone(), cx);
+            let pick = if shell.selection.contains(row.id) {
+                mdm_core::Pick::Focus(pos)
+            } else {
+                mdm_core::Pick::Only(pos)
+            };
+            shell.select(pick, cx);
+        });
+
         let menu = menu_item(
             menu,
             tr("Open file").to_owned(),
-            finished,
+            done,
             MenuAction::Open,
-            index,
+            targets.clone(),
             shell.clone(),
         );
         let menu = menu_item(
             menu,
             tr("Open folder").to_owned(),
-            true,
+            reveal,
             MenuAction::Reveal,
-            index,
+            targets.clone(),
             shell.clone(),
         );
         let menu = menu_item(
@@ -406,40 +435,40 @@ impl TableDelegate for DownloadsTable {
             shell_tc("extension", "Copy link").to_owned(),
             has_link,
             MenuAction::CopyLink,
-            index,
+            targets.clone(),
             shell.clone(),
         );
         let menu = menu_item(
             menu,
             tr("Redownload").to_owned(),
-            has_link,
+            single && has_link,
             MenuAction::Redownload,
-            index,
+            targets.clone(),
             shell.clone(),
         );
         let menu = menu_item(
             menu,
             tr("Verify checksum").to_owned(),
-            true,
+            single,
             MenuAction::VerifyChecksum,
-            index,
+            targets.clone(),
             shell.clone(),
         );
         let menu = menu.separator();
         let menu = menu_item(
             menu,
             shell_tc("menu", "Remove with files").to_owned(),
-            true,
+            any_idle,
             MenuAction::Trash,
-            index,
+            targets.clone(),
             shell.clone(),
         );
         menu_item(
             menu,
             shell_tc("menu", "Remove").to_owned(),
-            true,
+            any_idle,
             MenuAction::Remove,
-            index,
+            targets,
             shell,
         )
     }
@@ -499,23 +528,35 @@ fn shell_tc(context: &str, source: &'static str) -> &'static str {
     mdm_core::i18n::tc(context, source)
 }
 
-/// One row menu entry: the action runs on the shell, and is greyed out when it
-/// can't be taken.
+/// One row menu entry: the action runs on every download the menu was opened
+/// for, and is greyed out when it can't be taken.
 fn menu_item(
     menu: PopupMenu,
     label: String,
     enabled: bool,
     action: MenuAction,
-    index: usize,
+    targets: Vec<u64>,
     shell: Entity<Shell>,
 ) -> PopupMenu {
     menu.item(
         PopupMenuItem::new(label)
             .disabled(!enabled)
             .on_click(move |_, window, cx| {
-                let _ = shell.update(cx, |shell, cx| shell.menu_do(action, index, window, cx));
+                let ids = targets.clone();
+                let _ = shell.update(cx, |shell, cx| shell.menu_do(action, ids, window, cx));
             }),
     )
+}
+
+/// The downloads a right-click acts on: the whole selection when the row is in
+/// it, otherwise just that row. A right-click outside the selection selects the
+/// hovered row, so this is also what the shell's selection holds afterwards.
+fn menu_targets(ids: &[u64], hovered: u64) -> Vec<u64> {
+    if ids.contains(&hovered) && ids.len() > 1 {
+        ids.to_vec()
+    } else {
+        vec![hovered]
+    }
 }
 
 /// A click on a row: the shell's focus, its selection (⌘ toggles, Shift takes
@@ -739,7 +780,7 @@ mod tests {
     // scope, which recurses when it expands. Name only what the tests use.
     use super::{
         COL_ACTIONS, COL_ADDED, COL_LEFT, COL_NAME, COL_PROGRESS, COL_SIZE, COL_SPEED, COL_STATUS,
-        COL_TYPE, FIXED_WIDTH, MIN_NAME_W, fixed_width_total, name_width,
+        COL_TYPE, FIXED_WIDTH, MIN_NAME_W, fixed_width_total, menu_targets, name_width,
     };
     use crate::theme::layout;
 
@@ -772,5 +813,17 @@ mod tests {
             crate::WINDOW_MIN_W,
             layout::SIDEBAR_W.as_f32() + min_content
         );
+    }
+
+    #[test]
+    fn right_click_inside_a_selection_targets_every_selected_row() {
+        assert_eq!(menu_targets(&[3, 7, 11], 7), vec![3, 7, 11]);
+    }
+
+    #[test]
+    fn right_click_outside_a_selection_targets_only_the_hovered_row() {
+        assert_eq!(menu_targets(&[3, 7, 11], 9), vec![9]);
+        assert_eq!(menu_targets(&[], 9), vec![9]);
+        assert_eq!(menu_targets(&[9], 9), vec![9]);
     }
 }

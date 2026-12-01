@@ -1270,35 +1270,66 @@ impl Shell {
                 ),
         )
     }
-    /// Runs a row menu's action on `row`.
+    /// Runs a row menu's action on every download it was opened for. A menu
+    /// opened inside a multi-selection acts on all of it; single-download
+    /// commands stay on the right-click's subject when there is only one.
     pub(crate) fn menu_do(
         &mut self,
         action: MenuAction,
-        row: usize,
+        ids: Vec<u64>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(task) = self.tasks.get(row).cloned() else {
+        let tasks: Vec<Task> = ids
+            .iter()
+            .filter_map(|id| self.tasks.iter().find(|task| task.id == *id).cloned())
+            .collect();
+        let Some(first) = tasks.first() else {
             cx.notify();
             return;
         };
         match action {
-            MenuAction::Open => open_with(&task.path(), false),
-            MenuAction::Reveal => open_with(&task.path(), true),
+            MenuAction::Open => {
+                for task in tasks.iter().filter(|task| task.status == Status::Done) {
+                    open_with(&task.path(), false);
+                }
+            }
+            MenuAction::Reveal => {
+                for task in tasks
+                    .iter()
+                    .filter(|task| task.status == Status::Done || task.torrent_id.is_some())
+                {
+                    open_with(&task.path(), true);
+                }
+            }
             MenuAction::CopyLink => {
-                if let Ok(mut clipboard) = arboard::Clipboard::new() {
-                    let _ = clipboard.set_text(task.source.clone());
+                let links: Vec<String> = tasks
+                    .iter()
+                    .map(|task| task.source.clone())
+                    .filter(|source| !source.is_empty())
+                    .collect();
+                if let Ok(mut clipboard) = arboard::Clipboard::new()
+                    && !links.is_empty()
+                {
+                    let _ = clipboard.set_text(links.join("\n"));
                 }
             }
             MenuAction::Redownload => {
-                self.start_download(task.source.clone(), task.checksum.clone(), cx)
+                for task in tasks.iter().filter(|task| !task.source.is_empty()) {
+                    self.start_download(task.source.clone(), task.checksum.clone(), cx);
+                }
             }
             MenuAction::VerifyChecksum => {
+                let row = self
+                    .tasks
+                    .iter()
+                    .position(|task| task.id == first.id)
+                    .unwrap_or(0);
                 let input = cx.new(|cx| {
                     InputState::new(window, cx).placeholder(tr("sha256:… or paste the hex digest"))
                 });
-                if !task.checksum.is_empty() {
-                    let known = task.checksum.clone();
+                if !first.checksum.is_empty() {
+                    let known = first.checksum.clone();
                     input.update(cx, |state, cx| state.set_value(known, window, cx));
                 }
                 let focus = input.read(cx).focus_handle(cx);
@@ -1310,8 +1341,8 @@ impl Shell {
                     result: String::new(),
                 });
             }
-            MenuAction::Trash => self.ask_delete(vec![task.id], true, window, cx),
-            MenuAction::Remove => self.ask_delete(vec![task.id], false, window, cx),
+            MenuAction::Trash => self.ask_delete(ids, true, window, cx),
+            MenuAction::Remove => self.ask_delete(ids, false, window, cx),
         }
         cx.notify();
     }

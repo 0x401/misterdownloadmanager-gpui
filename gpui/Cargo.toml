@@ -90,6 +90,17 @@ librqbit-tracker-comms = { git = "https://github.com/anefzaoui/rqbit.git", rev =
 librqbit-upnp = { git = "https://github.com/anefzaoui/rqbit.git", rev = "4252ae1ee9d29aecf09bbae8b59c6ed0b0d70b43" }
 librqbit-utp = { git = "https://github.com/ikatson/librqbit-utp.git", rev = "06e1c53c8df6edb2830d6aab64a6d4bed8479908" }
 
+# Keep release binaries close in size to the upstream egui build: the root
+# workspace uses the same settings. Fat LTO optimises across the whole program,
+# `s` targets size, and one codegen unit lets LTO see everything. This makes
+# release builds noticeably slower than debug builds; brotli's build script
+# stays at -O3 below so translation packing is still fast.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+opt-level = "s"
+debug = "line-tables-only"
+
 [profile.dev.package.brotli]
 opt-level = 3
 [profile.release.package.brotli]

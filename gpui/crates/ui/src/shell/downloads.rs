@@ -1104,32 +1104,13 @@ impl Shell {
                 .h_full()
                 .track_focus(&self.focus)
                 .on_key_down(cx.listener(Self::on_key))
-                .child(
-                    h_flex()
-                        .h(rems(2.75))
-                        .px_4()
-                        .items_center()
-                        .justify_between()
-                        .border_b_1()
-                        .border_color(t.border)
-                        .child(div().font_semibold().child(view.label()))
-                        .child(h_flex().gap_3().items_center().child(
-                            div().text_xs().text_color(t.text_tertiary).child(fmt(
-                                tr("{shown} shown · {selected} selected"),
-                                &[
-                                    ("shown", &data(visible.len())),
-                                    ("selected", &data(self.selection.ids().len())),
-                                ],
-                            )),
-                        )),
-                )
                 .child(match table {
                     Some(state) => self::table::element(&state, self.density),
                     None => div().flex_1().into_any_element(),
                 })
                 // The selected download's properties sit under the list, above
-                // the status bar: the counts and the total speed stay at the
-                // window's bottom edge, where they have always been.
+                // the status bar: queue counts, total speed, and the shown /
+                // selected counts all live at the window's bottom edge.
                 .when(self.shown().is_some(), |this| {
                     this.child(self.detail(t, cx))
                 })
@@ -1165,6 +1146,13 @@ impl Shell {
                         .right(fmt(
                             tr("Total speed ↓ {rate}"),
                             &[("rate", &data(rate(self.total_rate())))],
+                        ))
+                        .right(fmt(
+                            tr("{shown} shown · {selected} selected"),
+                            &[
+                                ("shown", &data(visible.len())),
+                                ("selected", &data(self.selection.ids().len())),
+                            ],
                         )),
                 ),
         )
@@ -1699,6 +1687,10 @@ mod tests {
         assert!(source.contains("StatusBar::new()"));
         assert!(source.contains(".left(fmt("));
         assert!(source.contains(".right(fmt("));
+        assert!(source.contains("tr(\"{shown} shown · {selected} selected\")"));
+        // Split the literal so the test's own source is not matched.
+        let old_header = concat!("div().font_semibold().child(", "view.label())");
+        assert!(!source.contains(old_header));
     }
 
     #[test]

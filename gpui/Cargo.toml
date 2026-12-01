@@ -19,8 +19,10 @@ unsafe_code = "deny"
 
 [workspace.dependencies]
 # The whole UI stack in one dependency: gpui + gpui-base + gpui-component + icons.
+# 0.12 makes the engine explicit; `gpui-pre` is required with default features off.
 # `x11` stays off: macOS first, Linux joins with its own feature later.
-gpui-kit = { version = "0.11.0", default-features = false, features = [
+gpui-kit = { version = "0.12.0", default-features = false, features = [
+    "gpui-pre",
     "component",
     "assets",
 ] }

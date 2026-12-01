@@ -21,6 +21,7 @@ use super::*;
 #[derive(Clone)]
 enum SidebarSection {
     Menu(SidebarMenu),
+    Item(SidebarMenuItem),
     Group(SidebarGroup<SidebarMenu>),
 }
 
@@ -28,6 +29,7 @@ impl Collapsible for SidebarSection {
     fn collapsed(mut self, collapsed: bool) -> Self {
         match &mut self {
             Self::Menu(menu) => *menu = menu.clone().collapsed(collapsed),
+            Self::Item(item) => *item = item.clone().collapsed(collapsed),
             Self::Group(group) => *group = group.clone().collapsed(collapsed),
         }
         self
@@ -36,6 +38,7 @@ impl Collapsible for SidebarSection {
     fn is_collapsed(&self) -> bool {
         match self {
             Self::Menu(menu) => menu.is_collapsed(),
+            Self::Item(item) => item.is_collapsed(),
             Self::Group(group) => group.is_collapsed(),
         }
     }
@@ -50,6 +53,7 @@ impl SidebarItem for SidebarSection {
     ) -> impl IntoElement {
         match self {
             Self::Menu(menu) => menu.render(id, window, cx).into_any_element(),
+            Self::Item(item) => item.render(id, window, cx).into_any_element(),
             Self::Group(group) => group.render(id, window, cx).into_any_element(),
         }
     }
@@ -148,24 +152,30 @@ impl Shell {
                     *t,
                 )
             });
-        let categories = Category::ALL.into_iter().map(|category| {
-            let count = self
-                .tasks
-                .iter()
-                .filter(|task| task.category == category)
-                .count()
-                .to_string();
-            let view = View::Category(category);
-            nav_item(
-                entity.clone(),
-                view.key(),
-                view.label(),
-                count,
-                downloads && self.view() == view,
-                Route::Downloads(view),
-                *t,
-            )
-        });
+        // A submenu owns its open state via a keyed window state: the caret
+        // handles keyboard focus and ARIA, and a click on the row toggles too.
+        let categories = SidebarMenuItem::new(tr("Category"))
+            .accessibility_label(tr("Category"))
+            .default_open(true)
+            .click_to_toggle(true)
+            .children(Category::ALL.into_iter().map(|category| {
+                let count = self
+                    .tasks
+                    .iter()
+                    .filter(|task| task.category == category)
+                    .count()
+                    .to_string();
+                let view = View::Category(category);
+                nav_item(
+                    entity.clone(),
+                    view.key(),
+                    view.label(),
+                    count,
+                    downloads && self.view() == view,
+                    Route::Downloads(view),
+                    *t,
+                )
+            }));
         let queues = [
             nav_item(
                 entity.clone(),
@@ -207,10 +217,7 @@ impl Shell {
             .w(layout::SIDEBAR_W)
             .collapsible(false)
             .child(SidebarSection::Menu(SidebarMenu::new().children(views)))
-            .child(SidebarSection::Group(
-                SidebarGroup::new(tr("Category"))
-                    .child(SidebarMenu::new().children(categories)),
-            ))
+            .child(SidebarSection::Item(categories))
             .child(SidebarSection::Group(
                 SidebarGroup::new(tc("column", "Queue"))
                     .child(SidebarMenu::new().children(queues)),
@@ -284,7 +291,11 @@ mod tests {
         assert!(source.contains(".pr_4()"));
         assert!(source.contains("Sidebar::<SidebarSection>::new(\"shell-sidebar\")"));
         assert!(source.contains("SidebarMenu::new().children(views)"));
-        assert!(source.contains("SidebarGroup::new(tr(\"Category\"))"));
+        assert!(source.contains("SidebarSection::Item(categories)"));
+        assert!(source.contains("SidebarMenuItem::new(tr(\"Category\"))"));
+        assert!(source.contains(".default_open(true)"));
+        assert!(source.contains(".click_to_toggle(true)"));
+        assert!(source.contains("SidebarGroup::new(tc(\"column\", \"Queue\"))"));
         assert!(source.contains("SidebarMenuItem::new(label)"));
         assert!(source.contains("SidebarFooter::new()"));
         assert!(source.contains("Label::new(\"Mister Download Manager\")"));

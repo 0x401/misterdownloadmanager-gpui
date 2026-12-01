@@ -3,6 +3,7 @@
 
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::InputState;
+use gpui_kit::component::status_bar::StatusBar;
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{h_flex, v_flex};
 use mdm_core::i18n::{self, fmt, t as tr, tn};
@@ -1133,44 +1134,38 @@ impl Shell {
                     this.child(self.detail(t, cx))
                 })
                 .child(
-                    h_flex()
+                    StatusBar::new()
                         .h(rems(1.75))
                         .flex_shrink_0()
                         .px_4()
-                        .items_center()
-                        .justify_between()
-                        .border_t_1()
-                        .border_color(t.border)
-                        .bg(t.surface_sunken)
-                        .child(
-                            div().text_xs().text_color(t.text_tertiary).child(fmt(
-                                tr("{active} downloading · {queued} queued"),
-                                &[
-                                    (
-                                        "active",
-                                        &data(
-                                            self.tasks
-                                                .iter()
-                                                .filter(|t| t.status.is_active())
-                                                .count(),
-                                        ),
+                        .text_color(t.text_tertiary)
+                        .left(fmt(
+                            tr("{active} downloading · {queued} queued"),
+                            &[
+                                (
+                                    "active",
+                                    &data(
+                                        self.tasks
+                                            .iter()
+                                            .filter(|t| t.status.is_active())
+                                            .count(),
                                     ),
-                                    (
-                                        "queued",
-                                        &data(
-                                            self.tasks
-                                                .iter()
-                                                .filter(|t| t.status == Status::Queued)
-                                                .count(),
-                                        ),
+                                ),
+                                (
+                                    "queued",
+                                    &data(
+                                        self.tasks
+                                            .iter()
+                                            .filter(|t| t.status == Status::Queued)
+                                            .count(),
                                     ),
-                                ],
-                            )),
-                        )
-                        .child(div().text_xs().text_color(t.text_tertiary).child(fmt(
+                                ),
+                            ],
+                        ))
+                        .right(fmt(
                             tr("Total speed ↓ {rate}"),
                             &[("rate", &data(rate(self.total_rate())))],
-                        ))),
+                        )),
                 ),
         )
     }
@@ -1695,6 +1690,15 @@ mod tests {
         assert_eq!(piece_columns(&[], 4), vec![0, 0, 0, 0]);
         assert_eq!(piece_columns(&[true, true, false, false], 2), vec![2, 0]);
         assert_eq!(piece_columns(&[true, false, false, false], 2), vec![1, 0]);
+    }
+
+    #[test]
+    fn the_download_status_bar_uses_the_kit_component() {
+        let source = include_str!("downloads.rs");
+        assert!(source.contains("use gpui_kit::component::status_bar::StatusBar;"));
+        assert!(source.contains("StatusBar::new()"));
+        assert!(source.contains(".left(fmt("));
+        assert!(source.contains(".right(fmt("));
     }
 
     #[test]

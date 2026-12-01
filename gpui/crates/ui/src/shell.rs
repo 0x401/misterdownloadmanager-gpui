@@ -42,7 +42,7 @@ use gpui_kit::*;
 // The look-up is `tr`, not `t`: in this crate `t` is the theme's tokens.
 use mdm_core::i18n::{fmt, t as tr, tc};
 use mdm_core::settings::{ProxyMode, StartupView};
-use mdm_core::{Category, Pick, Selection, Settings, Status, Task, rate};
+use mdm_core::{Category, Pick, Selection, Settings, Status, Task};
 use mdm_jobs::{Job, Runner};
 
 mod automation;

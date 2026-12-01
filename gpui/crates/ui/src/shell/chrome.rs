@@ -5,7 +5,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::base::Selectable as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::Input;
-use gpui_kit::component::{Icon, TitleBar, h_flex, v_flex};
+use gpui_kit::component::{TitleBar, h_flex, v_flex};
 use mdm_core::i18n::{t as tr, tc};
 
 use crate::theme::{self, Tokens, layout};
@@ -38,49 +38,18 @@ impl Shell {
                     )
                     .child(div().flex_1())
                     .child(
-                        h_flex()
-                            .flex_shrink_0()
-                            .gap_1()
-                            .items_center()
-                            .text_color(t.accent)
-                            .child(Icon::new(IconName::ArrowDown))
-                            .child(rate(self.total_rate())),
-                    )
-                    .child(
                         Button::new("new-download")
                             .icon(IconName::Plus)
                             .label(tr("New"))
                             .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                                 this.open_add(window, cx);
                             })),
-                    )
-                    .child({
-                        // The label names the change, not the current mode: a
-                        // button says what pressing it does.
-                        let label = if self.dark {
-                            tr("Switch to light mode")
-                        } else {
-                            tr("Switch to dark mode")
-                        };
-                        Button::new("theme-toggle")
-                            .icon(if self.dark {
-                                IconName::Sun
-                            } else {
-                                IconName::Moon
-                            })
-                            .ghost()
-                            .tooltip(label)
-                            .accessibility_label(label)
-                            .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
-                                this.dark = !this.dark;
-                                theme::apply(cx, this.dark);
-                                cx.notify();
-                            }))
-                    }),
+                    ),
             )
     }
-    /// The navigation column. Its foot holds Settings, which swaps the content
-    /// area for the settings rather than the sidebar itself.
+    /// The navigation column. Its foot holds the appearance switch and the
+    /// build version; Settings itself swaps the content area rather than the
+    /// sidebar.
     pub(crate) fn sidebar(&self, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         v_flex()
             .w(layout::SIDEBAR_W)
@@ -148,6 +117,44 @@ impl Shell {
                 cx,
                 Route::Settings(Section::General),
             ))
+            .child(div().flex_1().min_h_0())
+            .child(divider(t))
+            .child(
+                v_flex()
+                    .gap_1()
+                    .child({
+                        // The label names the change, not the current mode: a
+                        // button says what pressing it does.
+                        let label = if self.dark {
+                            tr("Switch to light mode")
+                        } else {
+                            tr("Switch to dark mode")
+                        };
+                        Button::new("theme-toggle")
+                            .ghost()
+                            .w_full()
+                            .icon(if self.dark {
+                                IconName::Sun
+                            } else {
+                                IconName::Moon
+                            })
+                            .label(label)
+                            .tooltip(label)
+                            .accessibility_label(label)
+                            .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                                this.dark = !this.dark;
+                                theme::apply(cx, this.dark);
+                                cx.notify();
+                            }))
+                    })
+                    .child(
+                        div()
+                            .px_2()
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child(format!("v{}", env!("CARGO_PKG_VERSION"))),
+                    ),
+            )
     }
     /// A sidebar row that chooses which downloads the list shows.
     pub(crate) fn nav_filter(

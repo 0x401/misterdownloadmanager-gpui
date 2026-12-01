@@ -83,6 +83,13 @@ const WINDOW_H: f32 = 760.0;
 const WINDOW_MIN_W: f32 = 880.0;
 const WINDOW_MIN_H: f32 = 520.0;
 
+/// The kit centres macOS traffic lights in a 34px bar. Shift them down by
+/// half the extra height of ours so they share the controls' centre line.
+#[cfg(target_os = "macos")]
+fn traffic_light_y() -> Pixels {
+    px(9.0) + (theme::layout::TITLE_H - px(34.0)) * 0.5
+}
+
 /// Opens the main window. Call after [`gpui_kit::init`].
 pub fn open_main_window(cx: &mut App) {
     // The kit's components paint from its own theme: point it at this design
@@ -102,9 +109,16 @@ pub fn open_main_window(cx: &mut App) {
         }
         _ => Bounds::centered(None, size(px(WINDOW_W), px(WINDOW_H)), cx),
     };
+    let titlebar = TitleBar::title_bar_options();
+    #[cfg(target_os = "macos")]
+    let titlebar = TitlebarOptions {
+        traffic_light_position: Some(point(px(9.0), traffic_light_y())),
+        ..titlebar
+    };
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         window_min_size: Some(size(px(WINDOW_MIN_W), px(WINDOW_MIN_H))),
+        titlebar: Some(titlebar),
         ..TitleBar::window_options()
     };
     let (window, view) = gpui_kit::open_window(options, cx, |window, cx| {
@@ -126,6 +140,13 @@ pub fn open_main_window(cx: &mut App) {
 #[cfg(test)]
 mod tests {
     use super::shell::{SUGGESTED_STEM_MAX, file_stem, suggested_filename};
+    use gpui_kit::px;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn traffic_lights_share_the_title_bar_centre_line() {
+        assert_eq!(super::traffic_light_y(), px(20.0));
+    }
 
     #[test]
     fn file_stem_drops_one_extension_only() {

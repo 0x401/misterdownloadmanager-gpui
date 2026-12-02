@@ -195,6 +195,9 @@ impl Shell {
                 code: Some(mdm_ipc::api::API_OFF.into()),
             });
         }
+        if let Some(ask) = cmd.send_to.clone() {
+            return self.send_to_answer(ask);
+        }
         if let Some(action) = cmd.action.as_deref() {
             return self.act(action, &cmd.ids, window, cx);
         }

@@ -754,6 +754,134 @@ impl Shell {
             tr("A phone or another computer on the local network can add downloads after pairing."),
             pair_group,
         ));
+        // Send to device: another MDM we give downloads to, and the ones
+        // announced on the local network waiting to be paired with.
+        let mut send_group = v_flex().gap_2();
+        let peers = mdm_core::remote::peers();
+        if peers.is_empty() {
+            send_group = send_group.child(
+                div()
+                    .text_xs()
+                    .text_color(t.text_tertiary)
+                    .child(tr("No paired device to send to.")),
+            );
+        }
+        for peer in peers {
+            let id = peer.id.clone();
+            let name = peer.name.clone();
+            let url = peer.url.clone();
+            send_group = send_group
+                .child(field(t, tr("Paired device"), format!("{name} · {url}")))
+                .child(
+                    Button::new(ElementId::Name(format!("sendto-forget-{id}").into()))
+                        .label(tr("Forget"))
+                        .small()
+                        .ghost()
+                        .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                            mdm_core::remote::forget_peer(&id);
+                            this.pair_note = tr("Device forgotten.").to_string();
+                            cx.notify();
+                        })),
+                );
+        }
+        for device in mdm_core::remote::found() {
+            let address = device.urls.into_iter().next().unwrap_or_default();
+            if address.is_empty() {
+                continue;
+            }
+            let name = device.name;
+            let fill = address.clone();
+            send_group = send_group.child(
+                h_flex()
+                    .gap_2()
+                    .items_center()
+                    .child(div().flex_1().min_w_0().text_xs().child(name))
+                    .child(
+                        Button::new(ElementId::Name(format!("sendto-use-{address}").into()))
+                            .label(tr("Use address"))
+                            .small()
+                            .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                                this.sendto_address.update(cx, |input, cx| {
+                                    input.set_value(&fill, window, cx);
+                                });
+                                cx.notify();
+                            })),
+                    ),
+            );
+        }
+        send_group = send_group
+            .child(self.text_field(t, tr("Address"), &self.sendto_address))
+            .child(self.text_field(t, tr("Pairing code"), &self.sendto_code))
+            .child(
+                Button::new("sendto-pair")
+                    .label(tr("Pair with this device"))
+                    .small()
+                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                        let address = this.sendto_address.read(cx).value().to_string();
+                        let code = this.sendto_code.read(cx).value().to_string();
+                        if !address.trim().is_empty() && !code.trim().is_empty() {
+                            this.cli_pairing = mdm_core::remote::pair_with(&address, &code);
+                            this.cli_paired = Some(tr("Pairing...").to_string());
+                        }
+                        cx.notify();
+                    })),
+            )
+            .child(self.text_field(t, tr("Send to device"), &self.sendto_device))
+            .child(self.text_field(t, tr("Address to send"), &self.sendto_link))
+            .child(
+                h_flex()
+                    .gap_2()
+                    .child(
+                        Button::new("sendto-selected")
+                            .label(tr("Send selected downloads"))
+                            .small()
+                            .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                                let device = this.sendto_device.read(cx).value().to_string();
+                                this.send_selection(&device, cx);
+                            })),
+                    )
+                    .child(
+                        Button::new("sendto-link")
+                            .label(tr("Send this link"))
+                            .small()
+                            .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                                let device = this.sendto_device.read(cx).value().to_string();
+                                let url = this.sendto_link.read(cx).value().to_string();
+                                if device.trim().is_empty() || url.trim().is_empty() {
+                                    return;
+                                }
+                                if let Some(peer) = mdm_core::remote::peers()
+                                    .into_iter()
+                                    .find(|p| p.id == device || p.name.eq_ignore_ascii_case(&device))
+                                {
+                                    this.send_task_to_url(&url, &peer.id);
+                                }
+                                cx.notify();
+                            })),
+                    ),
+            );
+        if let Some(note) = &self.cli_paired {
+            send_group = send_group.child(
+                div()
+                    .text_xs()
+                    .text_color(t.text_tertiary)
+                    .child(note.clone()),
+            );
+        }
+        if !self.pair_note.is_empty() {
+            send_group = send_group.child(
+                div()
+                    .text_xs()
+                    .text_color(t.text_tertiary)
+                    .child(self.pair_note.clone()),
+            );
+        }
+        page = page.child(setting_group(
+            t,
+            tr("Send to device"),
+            tr("Pair with another MDM on your network, then hand it downloads or links. A running download is sent when it finishes."),
+            send_group,
+        ));
         let (aria2_state, aria2_ok) = mdm_core::aria2::status();
         let aria2_on = self.on_off_choice(
             t,

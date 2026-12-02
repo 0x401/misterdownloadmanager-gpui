@@ -161,6 +161,56 @@ pub fn remove_device(id: &str) {
     }
 }
 
+/// MDMs this one is paired *to*, for Send to device. Unlike [`devices`],
+/// these are clients we send downloads to, not phones that send to us.
+pub fn peers() -> Vec<mdm_remote::Peer> {
+    slot()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .map(|r| r.peers())
+        .unwrap_or_default()
+}
+
+/// MDMs found on the local network, not paired yet.
+pub fn found() -> Vec<mdm_remote::Found> {
+    slot()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .map(|r| r.found())
+        .unwrap_or_default()
+}
+
+/// Pair with another MDM at its address using the code it shows. The result
+/// is polled by the settings page; the remote crate does the work off-thread.
+pub fn pair_with(
+    address: &str,
+    code: &str,
+) -> Option<std::sync::Arc<std::sync::Mutex<Option<Result<mdm_remote::Peer, mdm_remote::client::Error>>>>> {
+    slot()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .map(|r| r.pair_with(address, code, None))
+}
+
+/// Unpair from an MDM this one sends to.
+pub fn forget_peer(id: &str) {
+    if let Some(remote) = slot().lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        remote.forget_peer(id);
+    }
+}
+
+/// Start sending something to a paired MDM.
+pub fn send(id: &str, what: mdm_remote::What) -> Option<mdm_remote::Job> {
+    slot()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .and_then(|r| r.send(id, what))
+}
+
 /// Show a new code. `None` when the server wasn't started.
 pub fn start_pairing() -> Option<String> {
     slot()

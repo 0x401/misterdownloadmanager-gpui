@@ -54,6 +54,7 @@ mod downloads;
 mod files;
 mod overlays;
 mod pages;
+mod sendto;
 mod settings;
 mod widgets;
 
@@ -446,6 +447,15 @@ pub struct Shell {
     pub(crate) remote_devices: Vec<mdm_core::remote::Device>,
     pub(crate) pair_code: Option<(String, u32)>,
     pub(crate) pair_note: String,
+    // Send to device: MDMs we send to, transfers in flight, and the UI's fields.
+    pub(crate) send_jobs: Vec<mdm_remote::Job>,
+    pub(crate) send_after: Vec<(u64, String)>,
+    pub(crate) cli_pairing: Option<sendto::PairSlot>,
+    pub(crate) cli_paired: Option<String>,
+    pub(crate) sendto_address: Entity<InputState>,
+    pub(crate) sendto_code: Entity<InputState>,
+    pub(crate) sendto_device: Entity<InputState>,
+    pub(crate) sendto_link: Entity<InputState>,
     // aria2's RPC: questions arrive from the process-wide listener and are
     // answered here, where the one list lives. Removed results and look-ups
     // are in-memory, as in aria2 itself.
@@ -787,6 +797,16 @@ impl Shell {
                 },
             ));
         }
+        let sendto_address = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("192.168.1.20  or  https://192.168.1.20:8463")
+        });
+        let sendto_code = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Pairing code")));
+        let sendto_device = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(tr("A paired device's name or id"))
+        });
+        let sendto_link = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("https://example.com/file")
+        });
         let helper_ytdlp_path =
             cx.new(|cx| InputState::new(window, cx).placeholder(tr("Your own yt-dlp (optional)")));
         let helper_ffmpeg_path =
@@ -862,6 +882,14 @@ impl Shell {
             remote_devices: Vec::new(),
             pair_code: None,
             pair_note: String::new(),
+            send_jobs: Vec::new(),
+            send_after: Vec::new(),
+            cli_pairing: None,
+            cli_paired: None,
+            sendto_address,
+            sendto_code,
+            sendto_device,
+            sendto_link,
             aria2_removed: std::collections::VecDeque::new(),
             aria2_failed: std::collections::VecDeque::new(),
             aria2_pending: Vec::new(),
@@ -1002,6 +1030,7 @@ impl Shell {
                         shell.poll_aria2(cx);
                         shell.poll_torrents(cx);
                         shell.poll_debrid(cx);
+                        shell.poll_sends();
                         shell.poll_jobs(cx);
                         shell.publish_snapshot();
                         shell.tick_schedule(cx);

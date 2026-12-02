@@ -8,6 +8,7 @@
 use gpui_kit::component::input::Textarea;
 use gpui_kit::component::setting::{SettingField, SettingItem};
 use gpui_kit::component::switch::Switch;
+use gpui_kit::component::tab::{Tab, TabBar};
 use mdm_core::i18n::t as tr;
 
 use super::*;
@@ -535,8 +536,8 @@ pub(crate) fn complex_items(
     section: Section,
     entity: Entity<Shell>,
     proxy_mode: ProxyMode,
-    categories: Vec<(String, String)>,
     save_cat_label: String,
+    save_category: &str,
 ) -> Vec<SettingItem> {
     match section {
         Section::FileTypes => vec![
@@ -645,91 +646,104 @@ pub(crate) fn complex_items(
             },
         ],
         Section::SaveTo => {
-            let getter = entity.clone();
-            let setter = entity.clone();
-            let options: Vec<(gpui_kit::SharedString, gpui_kit::SharedString)> = categories
-                .into_iter()
-                .map(|(key, label)| (key.into(), label.into()))
-                .collect();
-            let category_item = SettingItem::new(
-                tr("Category"),
-                SettingField::dropdown(
-                    options,
-                    move |app: &App| {
-                        gpui_kit::SharedString::from(
-                            app.read_entity(&getter, |shell, _| shell.save_category.clone()),
+            let builtin = super::category_builtin(save_category);
+            let tabs_entity = entity.clone();
+            let category_tabs = SettingItem::render(move |_options, _window, app| {
+                app.update_entity(&tabs_entity, |shell, cx| {
+                    let cats = save_categories(&shell.settings);
+                    let selected = cats
+                        .iter()
+                        .position(|(key, _)| key == &shell.save_category)
+                        .unwrap_or(0);
+                    let labels: Vec<gpui_kit::SharedString> = cats
+                        .iter()
+                        .map(|(_, label)| label.clone().into())
+                        .collect();
+                    let bar = TabBar::new("save-category-tabs")
+                        .underline()
+                        .selected_index(selected)
+                        .children(labels.into_iter().map(|label| Tab::new().label(label)))
+                        .child(Tab::new().label("+").aria_label(tr("Add category")))
+                        .on_click(cx.listener(|this, ix: &usize, _window, cx| {
+                            let cats = save_categories(&this.settings);
+                            if *ix == cats.len() {
+                                this.save_category = super::add_save_category(&mut this.settings);
+                            } else if let Some((key, _)) = cats.get(*ix) {
+                                this.save_category = key.clone();
+                            }
+                            this.persist_settings();
+                            cx.notify();
+                        }));
+                    let bar = if super::category_builtin(&shell.save_category) {
+                        bar
+                    } else {
+                        bar.suffix(
+                            Button::new("save-category-delete")
+                                .label(tr("Delete category"))
+                                .small()
+                                .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                                    let key = this.save_category.clone();
+                                    super::remove_save_category(&mut this.settings, &key);
+                                    this.save_category = "general".to_owned();
+                                    this.persist_settings();
+                                    cx.notify();
+                                })),
                         )
+                    };
+                    bar.into_any_element()
+                })
+            })
+            .keywords([tr("Category"), tr("Save to")]);
+            let name_getter = entity.clone();
+            let name_setter = entity.clone();
+            let name_item = SettingItem::new(
+                tr("Name:"),
+                SettingField::input(
+                    move |app: &App| {
+                        app.read_entity(&name_getter, |shell, _| {
+                            super::save_category_label(&shell.settings, &shell.save_category).into()
+                        })
                     },
                     move |value: gpui_kit::SharedString, app: &mut App| {
-                        app.update_entity(&setter, |shell, cx| {
-                            shell.save_category = value.to_string();
+                        app.update_entity(&name_setter, |shell, cx| {
+                            let key = shell.save_category.clone();
+                            shell.save_category =
+                                super::rename_save_category(&mut shell.settings, &key, &value);
                             shell.persist_settings();
                             cx.notify();
                         });
                     },
                 ),
             )
-            .keywords([tr("Category"), tr("Save to")]);
-            let category = save_cat_label;
-            vec![
-                category_item,
-                block_item(
-                    entity.clone(),
-                    tr("Category properties"),
-                    vec![tr("New"), tr("Edit...")],
-                    |_shell, _t, cx| {
-                        h_flex()
-                            .justify_end()
-                            .gap_2()
-                            .child(
-                                Button::new("save-category-new")
-                                    .label(tr("New"))
-                                    .small()
-                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                                        this.open_category_dialog(None, window, cx);
-                                    })),
-                            )
-                            .child(
-                                Button::new("save-category-edit")
-                                    .label(tr("Edit..."))
-                                    .small()
-                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                                        let key = this.save_category.clone();
-                                        this.open_category_dialog(Some(key), window, cx);
-                                    })),
-                            )
-                            .into_any_element()
+            .disabled(builtin)
+            .keywords([tr("Save to"), tr("Name:")]);
+            let types_getter = entity.clone();
+            let types_setter = entity.clone();
+            let types_item = SettingItem::new(
+                tr("File types:"),
+                SettingField::input(
+                    move |app: &App| {
+                        app.read_entity(&types_getter, |shell, _| {
+                            super::category_types_text(&shell.settings, &shell.save_category).into()
+                        })
+                    },
+                    move |value: gpui_kit::SharedString, app: &mut App| {
+                        app.update_entity(&types_setter, |shell, cx| {
+                            let key = shell.save_category.clone();
+                            super::set_save_category_types(&mut shell.settings, &key, &value);
+                            shell.persist_settings();
+                            cx.notify();
+                        });
                     },
                 ),
-                {
-                    let getter = entity.clone();
-                    SettingItem::render(move |_options, _window, app| {
-                        app.update_entity(&getter, |shell, _cx| {
-                            let t = shell.tokens();
-                            let key = shell.save_category.clone();
-                            let label = fmt(
-                                tr("Automatically put in \"{category}\" category the following file types:"),
-                                &[("category", &save_category_label(&shell.settings, &key))],
-                            );
-                            h_flex()
-                                .w_full()
-                                .justify_between()
-                                .items_center()
-                                .gap_3()
-                                .child(div().flex_1().min_w_0().text_sm().child(label))
-                                .child(
-                                    div()
-                                        .w(rems(18.0))
-                                        .flex_shrink_0()
-                                        .truncate()
-                                        .text_xs()
-                                        .text_color(t.text_secondary)
-                                        .child(save_category_types(&shell.settings, &key)),
-                                )
-                                .into_any_element()
-                        })
-                    })
-                },
+            )
+            .disabled(builtin)
+            .keywords([tr("Save to"), tr("File types:")]);
+            let category = save_cat_label;
+            vec![
+                category_tabs,
+                name_item,
+                types_item,
                 {
                     let getter = entity.clone();
                     SettingItem::render(move |_options, window, app| {

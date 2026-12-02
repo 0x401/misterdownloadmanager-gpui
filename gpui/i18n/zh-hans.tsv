@@ -67,7 +67,6 @@
 	Run a queue on a schedule	按时间运行队列
 	Script	脚本
 	Segments	分段
-	Settings · {page}	设置 · {page}
 	Speed	速度
 	Speed limit	限速
 	Speed limit · {limit}	限速 · {limit}
@@ -104,7 +103,6 @@
 	Tools	工具
 	Total speed ↓ {rate}	总速度 ↓ {rate}
 	Try another word, or press Esc to clear the search	换个关键词，或按 Esc 清空搜索
-	Type a command or a setting…	输入命令或设置…
 	Use this program	使用此程序
 	Username (optional)	用户名（可选）
 	Video {count}	视频 {count}

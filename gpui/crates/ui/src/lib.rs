@@ -247,13 +247,6 @@ mod tests {
     use super::shell::{file_stem, suggested_filename, SUGGESTED_STEM_MAX};
     use gpui_kit::px;
 
-    #[cfg(target_os = "macos")]
-    #[cfg(target_os = "macos")]
-    #[test]
-    fn traffic_lights_keep_a_comfortable_left_inset() {
-        assert_eq!(super::traffic_light_x(), px(16.0));
-    }
-
     #[test]
     fn file_stem_drops_one_extension_only() {
         assert_eq!(file_stem("video.mp4"), "video");

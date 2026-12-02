@@ -16,7 +16,7 @@
 //! | [`downloads`]| the list's page, the properties strip, and the queue behind them  |
 //! | [`settings`] | the three-column preferences pages and their controls            |
 //! | [`pages`]    | the queue's running order and the scheduler's times              |
-//! | [`overlays`] | the Add sheet, the two dialogs, and the ⌘K palette               |
+//! | [`overlays`] | the Add sheet and the two dialogs                           |
 //! | [`browser`]  | the extension's native host, its quality menu, and its links     |
 //! | [`files`]    | sizes, ages, file names, and the system's open / trash calls     |
 //! | [`widgets`]  | the key/value line, the status chip, the sidebar's rule          |
@@ -32,7 +32,6 @@ use gpui_kit::StatefulInteractiveElement as _;
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::component::Disableable as _;
 use gpui_kit::component::button::ButtonVariants as _;
-use gpui_kit::component::command::CommandState;
 use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::table::TableState;
@@ -348,7 +347,7 @@ pub struct Shell {
     pub(crate) bounds_dirty: bool,
     pub(crate) bounds_saved: std::time::Instant,
 
-    // Floating surfaces — the Add sheet, the two dialogs, and the ⌘K palette.
+    // Floating surfaces — the Add sheet and the two dialogs.
     // Their fields and subscriptions move together as one unit.
     pub(crate) surfaces: OverlayState,
 
@@ -517,12 +516,7 @@ impl Render for Shell {
                 let key = event.keystroke.key.as_str();
                 let with_cmd =
                     event.keystroke.modifiers.platform || event.keystroke.modifiers.control;
-                if key == "k" && with_cmd {
-                    this.surfaces.command_open = true;
-                    let palette = this.surfaces.command.clone();
-                    palette.update(cx, |state, cx| state.focus(window, cx));
-                    cx.notify();
-                } else if key == "f" && with_cmd && matches!(this.route, Route::Settings(_)) {
+                if key == "f" && with_cmd && matches!(this.route, Route::Settings(_)) {
                     let focus = this.section_search.read(cx).focus_handle(cx);
                     window.focus(&focus, cx);
                 }
@@ -539,9 +533,6 @@ impl Render for Shell {
             .when_some(checksum_dialog, |this, dialog| this.child(dialog))
             .when_some(confirm_dialog, |this, dialog| this.child(dialog))
             .when_some(sheet, |this, sheet| this.child(sheet))
-            .when(self.surfaces.command_open, |this| {
-                this.child(self.command_palette(&t, cx))
-            })
     }
 }
 
@@ -941,7 +932,6 @@ impl Shell {
             .enumerate()
             .map(|(at, rule)| SiteRuleInputs::new(rule, at, window, cx))
             .collect();
-        let command = cx.new(|cx| CommandState::new(window, cx));
         let mut shell = Self {
             route: start_route(),
             dark: theme::dark_from_env(),
@@ -956,8 +946,6 @@ impl Shell {
                 _add_filename_subscription: None,
                 checksum_dialog: None,
                 confirm_dialog: None,
-                command,
-                command_open: std::env::var_os("MDM_COMMAND_PALETTE").is_some(),
             },
             general_note: String::new(),
             search,
@@ -1081,11 +1069,6 @@ impl Shell {
                     task.error = Some(tr("Start the torrent again after a restart").into());
                 }
             }
-        }
-
-        if shell.surfaces.command_open {
-            let palette = shell.surfaces.command.clone();
-            palette.update(cx, |state, cx| state.focus(window, cx));
         }
 
         let _bounds = cx.observe_window_bounds(window, |this, window, cx| {
@@ -1478,7 +1461,6 @@ impl Shell {
 mod tests {
     // `use super::*;` is deliberately avoided: it imports gpui's own `#[test]`
     // macro, which recurses forever when expanded. Name only what we need.
-    use super::overlays::{COMMANDS, CommandKind};
     use super::{Route, Section, View};
     use mdm_core::{Category, Status, Task};
 
@@ -1530,42 +1512,5 @@ mod tests {
             assert!(keys.insert(view.key()), "duplicate key for {view:?}");
         }
         assert_eq!(keys.len(), 10);
-    }
-
-    /// The palette is the keyboard's route into every settings page. If a page
-    /// is added to `Section::ALL`, it must be reachable from ⌘K too.
-    #[test]
-    fn palette_reaches_every_settings_page_once() {
-        let mut sections = std::collections::HashSet::new();
-        for kind in COMMANDS {
-            if let CommandKind::Settings(section) = kind {
-                assert!(
-                    sections.insert(*section),
-                    "duplicate command for {section:?}"
-                );
-            }
-        }
-        for section in Section::ALL {
-            assert!(
-                sections.contains(&section),
-                "settings page {section:?} is missing from the ⌘K palette"
-            );
-        }
-        assert_eq!(sections.len(), Section::ALL.len());
-    }
-
-    #[test]
-    fn palette_routes_land_on_the_right_view() {
-        assert_eq!(CommandKind::All.route(), Route::Downloads(View::All));
-        assert_eq!(CommandKind::Queues.route(), Route::Queues);
-        assert_eq!(CommandKind::Scheduler.route(), Route::Scheduler);
-        assert_eq!(
-            CommandKind::Settings(Section::Proxy).route(),
-            Route::Settings(Section::Proxy)
-        );
-        // Every palette entry has a route; none falls through to a default.
-        for kind in COMMANDS {
-            let _ = kind.route();
-        }
     }
 }

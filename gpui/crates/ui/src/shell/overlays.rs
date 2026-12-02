@@ -1,12 +1,11 @@
-//! Everything that floats above the window: the Add sheet, the checksum and
-//! trash dialogs, and the ⌘K command palette.
+//! Everything that floats above the window: the Add sheet, and the checksum and
+//! trash dialogs.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::FocusTrapElement as _;
 use gpui_kit::base::Selectable as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::checkbox::Checkbox;
-use gpui_kit::component::command::{Command, CommandItem};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{Icon, h_flex, v_flex};
@@ -42,18 +41,6 @@ pub(crate) enum QualityTab {
     #[default]
     Video,
     Audio,
-}
-
-/// What ⌘K can take you to.
-#[derive(Clone, Copy)]
-pub(crate) enum CommandKind {
-    All,
-    Unfinished,
-    Done,
-    Failed,
-    Queues,
-    Scheduler,
-    Settings(Section),
 }
 
 /// Recognise a torrent before anything is written to the download list. A
@@ -110,60 +97,6 @@ pub(crate) struct AddSheet {
     pub(crate) torrent_status: String,
 }
 
-impl CommandKind {
-    /// The palette row's name, in the interface's language.
-    fn label(self) -> String {
-        match self {
-            CommandKind::All => tr("All Downloads").to_owned(),
-            CommandKind::Unfinished => tr("Unfinished").to_owned(),
-            CommandKind::Done => tr("Finished").to_owned(),
-            CommandKind::Failed => tc("extension", "Failed").to_owned(),
-            CommandKind::Queues => tr("Queues").to_owned(),
-            CommandKind::Scheduler => tr("Scheduler").to_owned(),
-            CommandKind::Settings(section) => {
-                fmt(tr("Settings · {page}"), &[("page", tr(section.label()))])
-            }
-        }
-    }
-
-    /// Where picking this row goes. Kept pure so the palette's jump table can
-    /// be tested without a window (and stays in step with [`COMMANDS`]).
-    pub(crate) fn route(self) -> Route {
-        match self {
-            CommandKind::All => Route::Downloads(View::All),
-            CommandKind::Unfinished => Route::Downloads(View::Unfinished),
-            CommandKind::Done => Route::Downloads(View::Done),
-            CommandKind::Failed => Route::Downloads(View::Failed),
-            CommandKind::Queues => Route::Queues,
-            CommandKind::Scheduler => Route::Scheduler,
-            CommandKind::Settings(section) => Route::Settings(section),
-        }
-    }
-}
-
-pub(crate) const COMMANDS: &[CommandKind] = &[
-    CommandKind::All,
-    CommandKind::Unfinished,
-    CommandKind::Done,
-    CommandKind::Failed,
-    CommandKind::Queues,
-    CommandKind::Scheduler,
-    CommandKind::Settings(Section::General),
-    CommandKind::Settings(Section::FileTypes),
-    CommandKind::Settings(Section::SaveTo),
-    CommandKind::Settings(Section::Downloads),
-    CommandKind::Settings(Section::Connection),
-    CommandKind::Settings(Section::Proxy),
-    CommandKind::Settings(Section::Logins),
-    CommandKind::Settings(Section::Accounts),
-    CommandKind::Settings(Section::Sounds),
-    CommandKind::Settings(Section::Regional),
-    CommandKind::Settings(Section::Archives),
-    CommandKind::Settings(Section::Helpers),
-    CommandKind::Settings(Section::Torrents),
-    CommandKind::Settings(Section::Remote),
-];
-
 /// The "Verify checksum…" dialog on a task: paste the published hash, see
 /// whether the saved file matches it.
 pub(crate) struct ChecksumDialog {
@@ -174,9 +107,8 @@ pub(crate) struct ChecksumDialog {
     pub(crate) result: String,
 }
 
-/// Everything that floats above the list: the Add sheet, the two dialogs,
-/// and the ⌘K palette — plus the subscriptions that keep their fields in
-/// step with the shell. Grouped so the window's core state does not carry a
+/// Everything that floats above the list: the Add sheet and the two dialogs,
+/// plus the subscriptions that keep their fields in step with the shell. Grouped so the window's core state does not carry a
 /// dozen one-off fields, and every dismissal sits next to its surface.
 pub(crate) struct OverlayState {
     /// A magnet from the command line or another instance: opened by the next
@@ -187,8 +119,6 @@ pub(crate) struct OverlayState {
     pub(crate) _add_filename_subscription: Option<Subscription>,
     pub(crate) checksum_dialog: Option<ChecksumDialog>,
     pub(crate) confirm_dialog: Option<ConfirmDialog>,
-    pub(crate) command: Entity<CommandState>,
-    pub(crate) command_open: bool,
 }
 
 /// Upstream's ConfirmDelete: the sentence names the rows, the file box starts
@@ -1521,61 +1451,6 @@ impl Shell {
             .into_any_element()
     }
 
-    /// The ⌘K palette: a searchable list of places to go.
-    pub(crate) fn command_palette(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
-        let shell = cx.entity();
-        let items = COMMANDS
-            .iter()
-            .map(|kind| CommandItem::new().label(kind.label()))
-            .collect::<Vec<_>>();
-        div()
-            .absolute()
-            .inset_0()
-            .flex()
-            .justify_center()
-            .pt(rems(4.5))
-            .bg(t.scrim)
-            .child(
-                v_flex()
-                    .w(rems(28.75))
-                    .max_h(rems(26.25))
-                    .rounded(layout::RADIUS_XL)
-                    .border_1()
-                    .border_color(t.border_strong)
-                    .bg(t.surface)
-                    .shadow_lg()
-                    .child(
-                        Command::new(&self.surfaces.command)
-                            .items(items)
-                            .placeholder(tr("Type a command or a setting…"))
-                            .on_confirm({
-                                let shell = shell.clone();
-                                move |index, window, cx| {
-                                    let Some(kind) = COMMANDS.get(index.row) else {
-                                        return;
-                                    };
-                                    let kind = *kind;
-                                    let _ = shell.update(cx, |this, cx| {
-                                        this.surfaces.command_open = false;
-                                        this.go(kind.route(), cx);
-                                        // Escape/Enter dismisses the topmost
-                                        // surface and hands the keyboard back
-                                        // to the list underneath (§Feedback).
-                                        window.focus(&this.focus.clone(), cx);
-                                    });
-                                }
-                            })
-                            .on_cancel(move |window, cx| {
-                                let _ = shell.clone().update(cx, |this, cx| {
-                                    this.surfaces.command_open = false;
-                                    window.focus(&this.focus.clone(), cx);
-                                    cx.notify();
-                                });
-                            }),
-                    ),
-            )
-            .into_any_element()
-    }
 }
 
 #[cfg(test)]

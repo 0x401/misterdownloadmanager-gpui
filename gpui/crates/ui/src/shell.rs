@@ -604,6 +604,16 @@ pub(crate) enum MenuAction {
     Remove,
 }
 
+/// What the sidebar's category menu can do (the original's Categories
+/// right-click: Browse, Properties, Add category, Delete).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CategoryAction {
+    Browse,
+    Properties,
+    Add,
+    Delete,
+}
+
 impl Shell {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         // The list comes back from the last run: what was moving is paused now.

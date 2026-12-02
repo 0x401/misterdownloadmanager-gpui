@@ -15,6 +15,7 @@ use gpui_kit::base::Selectable as _;
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::component::Disableable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
 use gpui_kit::component::setting::SettingItem;
 use gpui_kit::component::{Sizable as _, h_flex, v_flex};
@@ -58,6 +59,13 @@ pub(crate) struct SettingsDialog {
 
 pub(crate) enum SettingsDialogKind {
     Addresses { input: Entity<TextareaState> },
+    /// The sidebar's Delete category: the original asks first, and offers to
+    /// drop the category's downloads from the list as well.
+    CategoryDelete {
+        key: String,
+        label: String,
+        remove_downloads: bool,
+    },
 }
 
 fn category_from_key(key: &str) -> Option<Category> {
@@ -335,6 +343,55 @@ pub(crate) fn remove_save_category(settings: &mut mdm_core::settings::Settings, 
 }
 
 impl Shell {
+    /// The sidebar's category right-click, as the original's Categories menu.
+    pub(crate) fn category_menu_do(
+        &mut self,
+        action: super::CategoryAction,
+        key: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match action {
+            super::CategoryAction::Browse => {
+                let folder = save_category_folder(&self.settings, &key);
+                crate::shell::open_with(std::path::Path::new(&folder), false);
+            }
+            super::CategoryAction::Properties => {
+                self.save_category = key;
+                self.go(super::Route::Settings(Section::SaveTo), cx);
+            }
+            super::CategoryAction::Add => {
+                let key = add_save_category(&mut self.settings);
+                self.save_category = key;
+                self.persist_settings();
+                self.go(super::Route::Settings(Section::SaveTo), cx);
+            }
+            super::CategoryAction::Delete => self.open_category_delete(&key, window, cx),
+        }
+        cx.notify();
+    }
+
+    /// Ask before deleting a category, as the original does.
+    pub(crate) fn open_category_delete(
+        &mut self,
+        key: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let label = save_category_label(&self.settings, key);
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
+        self.surfaces.settings_dialog = Some(SettingsDialog {
+            kind: SettingsDialogKind::CategoryDelete {
+                key: key.to_owned(),
+                label,
+                remove_downloads: false,
+            },
+            focus,
+        });
+        cx.notify();
+    }
+
     /// File types → "Edit list ...": one whole address per line, as the
     /// original's list dialog holds it.
     pub(crate) fn open_addresses_dialog(
@@ -381,6 +438,29 @@ impl Shell {
                     .map(str::to_owned)
                     .collect();
             }
+            SettingsDialogKind::CategoryDelete {
+                key,
+                remove_downloads,
+                ..
+            } => {
+                let builtin = category_from_key(&key);
+                if remove_downloads {
+                    if let Some(category) = builtin {
+                        self.tasks.retain(|task| task.category != category);
+                    }
+                } else if let Some(category) = builtin {
+                    for task in &mut self.tasks {
+                        if task.category == category {
+                            task.category = Category::Other;
+                        }
+                    }
+                }
+                remove_save_category(&mut self.settings, &key);
+                if self.save_category == key {
+                    self.save_category = "general".to_owned();
+                }
+                self.persist();
+            }
         }
         self.persist_settings();
         window.focus(&self.focus.clone(), cx);
@@ -393,14 +473,40 @@ impl Shell {
         dialog: &SettingsDialog,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let deleting = matches!(&dialog.kind, SettingsDialogKind::CategoryDelete { .. });
         let title = match &dialog.kind {
             SettingsDialogKind::Addresses { .. } => tr("Don't start downloading automatically from the following addresses:"),
+            SettingsDialogKind::CategoryDelete { .. } => tr("Delete category"),
         };
         let body: AnyElement = match &dialog.kind {
             SettingsDialogKind::Addresses { input } => v_flex()
                 .gap_3()
                 .child(Textarea::new(input).h(rems(9.0)).w_full())
                 .into_any_element(),
+            SettingsDialogKind::CategoryDelete { label, remove_downloads, .. } => {
+                v_flex()
+                    .gap_3()
+                    .child(
+                        div().text_sm().child(fmt(
+                            tr("Delete the category \"{category}\"? Its files stay where they are."),
+                            &[("category", label.as_str())],
+                        )),
+                    )
+                    .child(
+                        Checkbox::new("category-delete-remove")
+                            .label(tr("Remove its downloads from the list (running ones move to General)"))
+                            .checked(*remove_downloads)
+                            .on_click(cx.listener(|this, checked: &bool, _window, cx| {
+                                if let Some(dialog) = this.surfaces.settings_dialog.as_mut()
+                                    && let SettingsDialogKind::CategoryDelete { remove_downloads, .. } = &mut dialog.kind
+                                {
+                                    *remove_downloads = *checked;
+                                }
+                                cx.notify();
+                            })),
+                    )
+                    .into_any_element()
+            }
         };
         div()
             .absolute()
@@ -447,7 +553,7 @@ impl Shell {
                             )
                             .child(
                                 Button::new("settings-dialog-ok")
-                                    .label(tr("OK"))
+                                    .label(if deleting { tr("Delete") } else { tr("OK") })
                                     .primary()
                                     .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                                         this.commit_settings_dialog(window, cx);

@@ -5,6 +5,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::label::Label;
+use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::component::sidebar::{
     Sidebar, SidebarFooter, SidebarGroup, SidebarItem, SidebarMenu, SidebarMenuItem,
 };
@@ -87,6 +88,81 @@ fn nav_item(
             let route = route.clone();
             app.update_entity(&target, |this, cx| this.go(route, cx));
         })
+}
+
+/// One entry of the sidebar's category menu. It acts on the row that was
+/// right-clicked, not on whatever page happens to be open.
+fn category_menu_item(
+    menu: PopupMenu,
+    label: &'static str,
+    enabled: bool,
+    shell: Entity<Shell>,
+    action: CategoryAction,
+    key: String,
+) -> PopupMenu {
+    menu.item(
+        PopupMenuItem::new(label)
+            .disabled(!enabled)
+            .on_click(move |_, window, app| {
+                let key = key.clone();
+                let _ = app.update_entity(&shell, |shell, cx| {
+                    shell.category_menu_do(action, key, window, cx)
+                });
+            }),
+    )
+}
+
+/// A category row with the original's right-click menu: Browse, Properties,
+/// Add category and Delete (greyed for a category that cannot be edited).
+fn nav_category_item(
+    shell: Entity<Shell>,
+    view: View,
+    key: String,
+    label: String,
+    editable: bool,
+    count: String,
+    active: bool,
+    t: Tokens,
+) -> SidebarMenuItem {
+    let menu_shell = shell.clone();
+    let route = Route::Downloads(view.clone());
+    nav_item(shell, view.key(), label, count, active, route, t).context_menu(
+        move |menu, _window, _app| {
+            let menu = category_menu_item(
+                menu,
+                tc("menu", "Browse"),
+                true,
+                menu_shell.clone(),
+                CategoryAction::Browse,
+                key.clone(),
+            );
+            let menu = category_menu_item(
+                menu,
+                tc("menu", "Properties"),
+                true,
+                menu_shell.clone(),
+                CategoryAction::Properties,
+                key.clone(),
+            );
+            let menu = menu.separator();
+            let menu = category_menu_item(
+                menu,
+                tc("menu", "Add category"),
+                true,
+                menu_shell.clone(),
+                CategoryAction::Add,
+                key.clone(),
+            );
+            category_menu_item(
+                menu,
+                tc("menu", "Delete"),
+                editable,
+                menu_shell.clone(),
+                CategoryAction::Delete,
+                key.clone(),
+            )
+        },
+    )
 }
 
 impl Shell {
@@ -176,13 +252,15 @@ impl Shell {
                         .to_string();
                     let view = View::Category(category);
                     let label = self.settings.category_name(category);
-                    rows.push(nav_item(
+                    let active = downloads && self.view() == view;
+                    rows.push(nav_category_item(
                         entity.clone(),
-                        view.key(),
+                        view,
+                        category.key().to_owned(),
                         label,
+                        category.editable(),
                         count,
-                        downloads && self.view() == view,
-                        Route::Downloads(view),
+                        active,
                         *t,
                     ));
                 }
@@ -201,13 +279,15 @@ impl Shell {
                         .count()
                         .to_string();
                     let view = View::Custom(custom.name.clone());
-                    rows.push(nav_item(
+                    let active = downloads && self.view() == view;
+                    rows.push(nav_category_item(
                         entity.clone(),
-                        view.key(),
+                        view,
                         custom.name.clone(),
+                        custom.name.clone(),
+                        true,
                         count,
-                        downloads && self.view() == view,
-                        Route::Downloads(view),
+                        active,
                         *t,
                     ));
                 }

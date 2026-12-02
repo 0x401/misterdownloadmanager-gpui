@@ -18,7 +18,17 @@ gpui/
 ```
 
 复用的上游 crate：`mdm-engine`（分段下载）、`mdm-tools`（yt-dlp / ffmpeg / gallery-dl）、
-`mdm-torrent`、`mdm-extract`、`mdm-debrid`、`mdm-ipc`、`mdm-remote`、`mdm-cli`、`mdm-mcp`。
+`mdm-torrent`、`mdm-extract`、`mdm-debrid`、`mdm-ipc`、`mdm-remote`、`mdm-aria2`、`mdm-cli`、`mdm-mcp`。
+
+## 已对齐的上游能力
+
+- **aria2 兼容 RPC**：Options → Remote control 里开启，默认关闭；AriaNg 等程序可用
+  `http://127.0.0.1:6800/jsonrpc` 和 `token:` 密钥把下载交给本程序。
+- **Send to device**：配对其他 MDM、发现局域网设备、发送下载或链接，下载完成后再把文件传过去。
+- **下载时长列**：Downloads 设置中可选开启，只统计真正在下载的时间；顺序遵循上游，默认隐藏。
+- **启动参数**：`--categories <列表>` / `MDM_CATEGORIES` 可为扩展名指定类别与保存目录。
+- **自定义 trackers**：Torrents 设置中添加的 tracker 会写入每个新的公开种子，私有种子不受影响。
+- **后台与托盘**：关窗后下载继续，macOS 菜单栏图标提供下载面板、右键菜单和速度限制状态。
 
 ## 构建与运行
 

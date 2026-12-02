@@ -39,12 +39,9 @@
 	Desktop	Desktop
 	Downloading videos needs yt-dlp	Downloading videos needs yt-dlp
 	Extension	Extension
-	Extension registered	Extension registered
-	Extensions found	Extensions found
 	Extract archives	Extract archives
 	Extract failed	Extract failed
 	Extracted to {folder}	Extracted to {folder}
-	Fill in an address with a port, and tick at least one scheme.	Fill in an address with a port, and tick at least one scheme.
 	Fill in the program's path first	Fill in the program's path first
 	Folder	Folder
 	Follow	Follow
@@ -58,21 +55,17 @@
 	Installing…	Installing…
 	Keep	Keep
 	Keep the archive	Keep the archive
-	Latest	Latest
 	Launch at startup	Launch at startup
 	Light	Light
 	Link	Link
 	Looking up the qualities…	Looking up the qualities…
 	Manual	Manual
 	Movies	Movies
-	No crash recorded	No crash recorded
 	No download link in the clipboard	No download link in the clipboard
 	No home folder was found.	No home folder was found.
 	No limit	No limit
 	No longer starts with the system.	No longer starts with the system.
 	No matching downloads	No matching downloads
-	None found	None found
-	Not registered · press the button below	Not registered · press the button below
 	Not set	Not set
 	Nothing is downloading	Nothing is downloading
 	On	On
@@ -85,15 +78,11 @@
 	Paste the checksum the file's page publishes. A finished file is checked now; one still downloading, when it ends.	Paste the checksum the file's page publishes. A finished file is checked now; one still downloading, when it ends.
 	Play a sound	Play a sound
 	Play a sound when a download finishes	Play a sound when a download finishes
-	Portable mode	Portable mode
 	Progress	Progress
 	Proxy	Proxy
-	Proxy status	Proxy status
 	Read the clipboard again	Read the clipboard again
-	Ready	Ready
 	Receiver	Receiver
 	Register	Register
-	Registered	Registered
 	Regular	Regular
 	Remember the window's place	Remember the window's place
 	Restore default	Restore default
@@ -109,15 +98,12 @@
 	Speed	Speed
 	Speed limit	Speed limit
 	Speed limit · {limit}	Speed limit · {limit}
-	Standard mode	Standard mode
 	Starts with the system from now on.	Starts with the system from now on.
 	Startup page	Startup page
 	Stop the downloads at that time; empty runs on.	Stop the downloads at that time; empty runs on.
-	Straight to the network, no proxy.	Straight to the network, no proxy.
 	Switch to dark mode	Switch to dark mode
 	Switch to light mode	Switch to light mode
 	System	System
-	The address works; new downloads go through this proxy.	The address works; new downloads go through this proxy.
 	The archive	The archive
 	The clipboard can't be read	The clipboard can't be read
 	The connection closed early; Resume can carry on	The connection closed early; Resume can carry on
@@ -128,13 +114,10 @@
 	The file isn't finished downloading yet	The file isn't finished downloading yet
 	The folder to extract into is unclear	The folder to extract into is unclear
 	The folder {folder} is already there	The folder {folder} is already there
-	The proxy the system's network settings give.	The proxy the system's network settings give.
 	The queue is empty	The queue is empty
 	The queue starts at this time every day.	The queue starts at this time every day.
 	The resume state can't be read: {why}	The resume state can't be read: {why}
 	The save folder can't be used: {folder}	The save folder can't be used: {folder}
-	The script is ready; it decides the proxy for each address.	The script is ready; it decides the proxy for each address.
-	The script needs a FindProxyForURL function.	The script needs a FindProxyForURL function.
 	The server answered {status}	The server answered {status}
 	The server doesn't support segmented downloads	The server doesn't support segmented downloads
 	The server is busy ({status}); try again later	The server is busy ({status}); try again later
@@ -205,8 +188,6 @@
 	Subtitles	Subtitles
 	Put subtitles into the video	Put subtitles into the video
 	Keep subtitles beside the video	Keep subtitles beside the video
-	Video chapters	Video chapters
-	Split chapters	Split chapters
 	Listing the videos…	Listing the videos…
 	Listing videos… {count} of {total}	Listing videos… {count} of {total}
 	Listing videos… {count}	Listing videos… {count}
@@ -248,7 +229,6 @@
 	Share ratio to stop at	Share ratio to stop at
 	Minutes to share	Minutes to share
 	Combined upload cap (KB/s)	Combined upload cap (KB/s)
-	Add login	Add login
 	Disable	Disable
 	Enable	Enable
 	Checking the account…	Checking the account…

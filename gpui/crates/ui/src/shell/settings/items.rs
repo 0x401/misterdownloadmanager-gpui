@@ -5,7 +5,9 @@
 //! sentence under an item, so neither do these pages (the wording is its
 //! own too, so the shared catalogs already hold the translations).
 
+use gpui_kit::component::Disableable as _;
 use gpui_kit::component::setting::{SettingField, SettingItem};
+use gpui_kit::component::switch::Switch;
 use mdm_core::i18n::t as tr;
 
 use super::*;
@@ -262,96 +264,25 @@ pub(crate) fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
         ),
         block_item(
             entity.clone(),
-            tr("Portable mode"),
-            vec!["data", tr("portable")],
-            |_shell, t, _cx| {
-                field(
-                    t,
-                    tr("Current"),
-                    if mdm_core::store::portable_dir().is_some() {
-                        tr("Portable mode").to_string()
-                    } else {
-                        tr("Standard mode").to_string()
-                    },
-                )
-                .into_any_element()
-            },
-        ),
-        block_item(
-            entity.clone(),
             tr("Browser capture"),
-            vec![
-                tr("Extension"),
-                tr("Register"),
-                tr("Receiver"),
-                tr("Add-on"),
-            ],
-            |shell, t, cx| {
-                v_flex()
-                    .gap_2()
-                    .child(field(
-                        t,
-                        tr("Receiver"),
-                        if shell.browser_ipc.is_some() {
-                            tr("Ready").to_string()
-                        } else {
-                            tr("Off").to_string()
-                        },
-                    ))
-                    .child(field(
-                        t,
-                        tr("Extension registered"),
-                        if shell.host_registered {
-                            tr("Registered").to_string()
-                        } else {
-                            tr("Not registered · press the button below").to_string()
-                        },
-                    ))
-                    .child(field(
-                        t,
-                        tr("Extensions found"),
-                        if shell.extension_browsers.is_empty() {
-                            tr("None found").to_string()
-                        } else {
-                            shell
-                                .extension_browsers
-                                .iter()
-                                .map(|(name, version)| {
-                                    format!(
-                                        "{name}{}",
-                                        if version.is_empty() {
-                                            String::new()
-                                        } else {
-                                            format!(" v{version}")
-                                        }
-                                    )
-                                })
-                                .collect::<Vec<_>>()
-                                .join("、")
-                        },
-                    ))
-                    .child(shell.host_button(t, cx))
-                    .into_any_element()
-            },
+            vec![tr("Extension"), tr("Register"), "receiver", tr("Add-on")],
+            |shell, t, cx| shell.host_button(t, cx).into_any_element(),
         ),
         block_item(
             entity.clone(),
             tr("Crash reports"),
             vec!["crashes", tr("crash")],
-            |_shell, t, _cx| {
-                field(
-                    t,
-                    tr("Latest"),
-                    mdm_core::crash::latest()
-                        .map(|path| {
-                            path.file_name()
-                                .unwrap_or_default()
-                                .to_string_lossy()
-                                .into_owned()
-                        })
-                        .unwrap_or_else(|| tr("No crash recorded").to_string()),
-                )
-                .into_any_element()
+            |_shell, _t, cx| {
+                let dir = mdm_core::crash::dir();
+                Button::new("crash-open")
+                    .label(tr("Open folder"))
+                    .small()
+                    .w(rems(6.0))
+                    .on_click(cx.listener(move |_this, _: &ClickEvent, _window, cx| {
+                        crate::shell::open_with(&dir, false);
+                        cx.notify();
+                    }))
+                    .into_any_element()
             },
         ),
         switch_item(
@@ -380,21 +311,29 @@ pub(crate) fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
             tr("Launch Mister Download Manager on startup"),
             vec![tr("System"), "LaunchAgent", tr("autostart")],
             |shell, t, cx| {
+                // A portable copy writes nothing outside its folder: the
+                // switch is greyed, as the original greys it.
+                let portable = mdm_core::store::portable_dir().is_some();
                 v_flex()
                     .gap_2()
-                    .child(shell.bool_switch_named(
-                        "launch-startup",
-                        tr("Launch Mister Download Manager on startup"),
-                        shell.settings.launch_on_startup,
-                        cx,
-                        |this, on| match mdm_core::launch::set(on) {
-                            Ok(message) => {
-                                this.settings.launch_on_startup = on;
-                                this.general_note = message;
-                            }
-                            Err(why) => this.general_note = why,
-                        },
-                    ))
+                    .child(
+                        Switch::new("launch-startup")
+                            .accessibility_label(tr(
+                                "Launch Mister Download Manager on startup",
+                            ))
+                            .checked(!portable && shell.settings.launch_on_startup)
+                            .disabled(portable)
+                            .on_change(cx.listener(|this, on: &bool, _, cx| {
+                                match mdm_core::launch::set(*on) {
+                                    Ok(message) => {
+                                        this.settings.launch_on_startup = *on;
+                                        this.general_note = message;
+                                    }
+                                    Err(why) => this.general_note = why,
+                                }
+                                cx.notify();
+                            })),
+                    )
                     .when(!shell.general_note.is_empty(), |this| {
                         this.child(
                             div()
@@ -550,11 +489,13 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
             |shell, t, cx| {
                 v_flex()
                     .gap_3()
-                    .child(field(
-                        t,
-                        tr("Current"),
-                        shell.settings.save_to.display().to_string(),
-                    ))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .text_xs()
+                            .child(shell.settings.save_to.display().to_string()),
+                    )
                     .child(
                         h_flex().gap_1().children(
                             [
@@ -700,40 +641,9 @@ pub(crate) fn complex_items(
                 ),
             )
             .keywords(["Proxy", "Socks", "PAC", "system proxy"]);
-            // The status line and the fields a mode needs: a card appears
-            // only for the mode chosen, as the original's greyed fields do.
+            // Only the fields the chosen mode needs: a card appears for that
+            // mode alone, as the original greys the ones it doesn't use.
             let mut items = vec![mode_item];
-            if matches!(proxy_mode, ProxyMode::Manual | ProxyMode::Pac) {
-                items.push(block_item(
-                    entity.clone(),
-                    tr("Proxy status"),
-                    vec![tr("Proxy"), tr("Status")],
-                    |shell, t, _cx| {
-                        let ready = shell.settings.proxy.ready();
-                        let note = match shell.settings.proxy.mode {
-                            ProxyMode::None => tr("Straight to the network, no proxy."),
-                            ProxyMode::System => {
-                                tr("The proxy the system's network settings give.")
-                            }
-                            ProxyMode::Manual if ready => {
-                                tr("The address works; new downloads go through this proxy.")
-                            }
-                            ProxyMode::Manual => {
-                                tr("Fill in an address with a port, and tick at least one scheme.")
-                            }
-                            ProxyMode::Pac if ready => {
-                                tr("The script is ready; it decides the proxy for each address.")
-                            }
-                            ProxyMode::Pac => tr("The script needs a FindProxyForURL function."),
-                        };
-                        div()
-                            .text_xs()
-                            .text_color(if ready { t.text_tertiary } else { t.danger })
-                            .child(note)
-                            .into_any_element()
-                    },
-                ));
-            }
             if proxy_mode == ProxyMode::Manual {
                 items.push(block_item(
                     entity.clone(),
@@ -939,7 +849,7 @@ pub(crate) fn section_keywords(section: Section) -> Vec<&'static str> {
         Section::General => vec![
             "On startup",
             "Startup page",
-            "Portable mode",
+            "portable",
             "Browser capture",
             "Register",
             "Extension",

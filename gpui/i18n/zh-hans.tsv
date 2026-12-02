@@ -40,12 +40,9 @@
 	Desktop	桌面
 	Downloading videos needs yt-dlp	需要安装 yt-dlp 才能下载视频
 	Extension	扩展
-	Extension registered	扩展注册
-	Extensions found	已装扩展
 	Extract archives	自动解压
 	Extract failed	解压失败
 	Extracted to {folder}	已解压到 {folder}
-	Fill in an address with a port, and tick at least one scheme.	请填写带端口的地址，并至少勾选一种协议。
 	Fill in the program's path first	请先填写程序路径
 	Folder	文件夹
 	Follow	跟随
@@ -59,21 +56,17 @@
 	Installing…	安装中…
 	Keep	保留
 	Keep the archive	保留原压缩包
-	Latest	最近
 	Launch at startup	开机启动
 	Light	浅色
 	Link	链接
 	Looking up the qualities…	正在查询视频画质…
 	Manual	手动配置
 	Movies	影片
-	No crash recorded	没有崩溃记录
 	No download link in the clipboard	剪贴板里没有可下载的链接
 	No home folder was found.	找不到用户主目录。
 	No limit	不限
 	No longer starts with the system.	已取消开机启动。
 	No matching downloads	没有匹配的下载
-	None found	未检测到
-	Not registered · press the button below	未注册 · 点下方按钮
 	Not set	未设置
 	Nothing is downloading	没有正在下载的任务
 	On	开
@@ -86,15 +79,11 @@
 	Paste the checksum the file's page publishes. A finished file is checked now; one still downloading, when it ends.	粘贴官方公布的文件哈希；已完成的文件会立即校验，未完成的在下载结束时校验。
 	Play a sound	播放提示音
 	Play a sound when a download finishes	下载完成时播放提示音
-	Portable mode	便携模式
 	Progress	进度
 	Proxy	代理
-	Proxy status	代理状态
 	Read the clipboard again	重新读取剪贴板
-	Ready	已就绪
 	Receiver	接收
 	Register	注册
-	Registered	已注册
 	Regular	标准
 	Remember the window's place	记住窗口位置
 	Restore default	恢复默认
@@ -110,15 +99,12 @@
 	Speed	速度
 	Speed limit	限速
 	Speed limit · {limit}	限速 · {limit}
-	Standard mode	标准模式
 	Starts with the system from now on.	已设置开机启动。
 	Startup page	启动页
 	Stop the downloads at that time; empty runs on.	到点停下手上的下载；留空则一直跑。
-	Straight to the network, no proxy.	直接连接，不经过代理。
 	Switch to dark mode	切换到深色模式
 	Switch to light mode	切换到浅色模式
 	System	系统设置
-	The address works; new downloads go through this proxy.	地址可用，新下载会走这个代理。
 	The archive	原压缩包
 	The clipboard can't be read	读不到剪贴板
 	The connection closed early; Resume can carry on	连接提前中断，可重试续传
@@ -129,13 +115,10 @@
 	The file isn't finished downloading yet	文件尚未下载完成
 	The folder to extract into is unclear	无法确定解压目录
 	The folder {folder} is already there	目标文件夹已存在：{folder}
-	The proxy the system's network settings give.	沿用系统网络设置里的代理。
 	The queue is empty	队列是空的
 	The queue starts at this time every day.	每天这个时间放开队列。
 	The resume state can't be read: {why}	续传状态无法读取：{why}
 	The save folder can't be used: {folder}	保存位置不可用：{folder}
-	The script is ready; it decides the proxy for each address.	脚本已就绪，按地址决定走哪个代理。
-	The script needs a FindProxyForURL function.	脚本需要包含 FindProxyForURL 函数。
 	The server answered {status}	服务器返回 {status}
 	The server doesn't support segmented downloads	服务器不支持分段下载
 	The server is busy ({status}); try again later	服务器繁忙（{status}），稍后再试
@@ -221,7 +204,6 @@
 	Share ratio to stop at	停止时的分享率
 	Minutes to share	做种分钟数
 	Combined upload cap (KB/s)	总上传上限（KB/s）
-	Add login	添加登录
 	Disable	停用
 	Enable	启用
 	Checking the account…	正在检查账户…

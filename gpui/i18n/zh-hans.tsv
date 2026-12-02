@@ -15,6 +15,9 @@
 	Agent written, but launchctl did not load it: {why}	配置已写入，但 launchctl 没有立即加载：{why}
 	At that time the queue's downloads start, and they all stop again at the stop time.	到点时把停在队列里的下载全部放行，到停止时间再全部停下。
 	Audio {count}	音频 {count}
+	Blocklist	屏蔽列表
+	This copy isn't in an app bundle, so there's nothing to register	这个副本不在 .app 包内，系统没有可登记的对象
+	This system has no way for a program to declare that here	这个系统没有让程序这样声明的机制
 	Browser capture	浏览器捕获
 	Browser-like	仿浏览器
 	Checksum	校验和
@@ -154,8 +157,6 @@
 	Looking for peers… {peers} peers, {connected} connected	正在寻找做种者… {peers} 个做种者，{connected} 个已连接
 	{count} of {total} files	已选择 {count} / {total} 个文件
 	No files selected	未选择文件
-	Share ratio to stop at	停止时的分享率
-	Minutes to share	做种分钟数
 	Disable	停用
 	Enable	启用
 	Checking the account…	正在检查账户…

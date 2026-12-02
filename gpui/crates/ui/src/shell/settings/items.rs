@@ -749,37 +749,45 @@ pub(crate) fn complex_items(
                 |shell| shell.settings.torrent_keep_sharing,
                 |shell, on| shell.settings.torrent_keep_sharing = on,
             ),
-            switch_item(
+            // The original's two sharing limits: its sentence, then the box.
+            block_item(
                 entity.clone(),
                 tr("Stop sharing at a share ratio of"),
                 vec![tr("Ratio"), tr("Seed"), tr("Sharing")],
-                |shell| shell.settings.torrent_stop_ratio_on,
-                |shell, on| shell.settings.torrent_stop_ratio_on = on,
+                |shell, _t, cx| {
+                    h_flex()
+                        .gap_3()
+                        .items_center()
+                        .child(shell.bool_switch_named(
+                            "torrent-stop-ratio",
+                            tr("Stop sharing at a share ratio of"),
+                            shell.settings.torrent_stop_ratio_on,
+                            cx,
+                            |this, on| this.settings.torrent_stop_ratio_on = on,
+                        ))
+                        .child(Input::new(&shell.torrent_ratio).small().w(rems(6.0)))
+                        .into_any_element()
+                },
             ),
-            number_item(
-                entity.clone(),
-                tr("Share ratio to stop at"),
-                vec![tr("Ratio"), tr("Seed")],
-                100.0,
-                1000.0,
-                |shell| f64::from(shell.settings.torrent_stop_ratio),
-                |shell, value| shell.settings.torrent_stop_ratio = value,
-            ),
-            switch_item(
+            block_item(
                 entity.clone(),
                 tr("Stop sharing after sharing for"),
                 vec![tr("Time"), tr("Seed"), tr("Sharing")],
-                |shell| shell.settings.torrent_stop_minutes_on,
-                |shell, on| shell.settings.torrent_stop_minutes_on = on,
-            ),
-            number_item(
-                entity.clone(),
-                tr("Minutes to share"),
-                vec![tr("minutes"), tr("Seed")],
-                1.0,
-                10080.0,
-                |shell| f64::from(shell.settings.torrent_stop_minutes),
-                |shell, value| shell.settings.torrent_stop_minutes = value,
+                |shell, t, cx| {
+                    h_flex()
+                        .gap_3()
+                        .items_center()
+                        .child(shell.bool_switch_named(
+                            "torrent-stop-minutes",
+                            tr("Stop sharing after sharing for"),
+                            shell.settings.torrent_stop_minutes_on,
+                            cx,
+                            |this, on| this.settings.torrent_stop_minutes_on = on,
+                        ))
+                        .child(Input::new(&shell.torrent_minutes).small().w(rems(6.0)))
+                        .child(div().text_xs().text_color(t.text_tertiary).child(tr("minutes")))
+                        .into_any_element()
+                },
             ),
             switch_item(
                 entity.clone(),
@@ -847,6 +855,58 @@ pub(crate) fn complex_items(
                 1_000_000.0,
                 |shell| f64::from(shell.settings.torrent_upload_kb),
                 |shell, value| shell.settings.torrent_upload_kb = value as u32,
+            ),
+            // The system's own handler switch, as the original has it, and the
+            // engine that stops when nothing runs.
+            block_item(
+                entity.clone(),
+                tr("Open magnet links and .torrent files with Mister Download Manager"),
+                vec![tr("Magnet"), ".torrent", tr("Torrents")],
+                |shell, t, cx| {
+                    v_flex()
+                        .gap_2()
+                        .child(shell.bool_switch(
+                            "torrent-associations",
+                            tr("Open magnet links and .torrent files with Mister Download Manager"),
+                            shell.settings.torrent_associations,
+                            cx,
+                            |this, on| {
+                                match mdm_core::launch::associate_torrent_types(on) {
+                                    Ok(()) => {
+                                        this.settings.torrent_associations = on;
+                                        this.torrent_note.clear();
+                                    }
+                                    Err(why) => this.torrent_note = why,
+                                }
+                            },
+                        ))
+                        .when(!shell.torrent_note.is_empty(), |this| {
+                            this.child(
+                                div()
+                                    .text_xs()
+                                    .text_color(t.danger)
+                                    .child(shell.torrent_note.clone()),
+                            )
+                        })
+                        .into_any_element()
+                },
+            ),
+            switch_item(
+                entity.clone(),
+                tr("Stop the torrent engine when no torrent is running"),
+                vec!["idle", "engine", tr("Torrents")],
+                |shell| shell.settings.torrent_stop_idle,
+                |shell, on| shell.settings.torrent_stop_idle = on,
+            ),
+            block_item(
+                entity.clone(),
+                tr("Blocklist"),
+                vec!["blocklist", "peers", "Torrents"],
+                |shell, _t, _cx| {
+                    Input::new(&shell.torrent_blocklist)
+                        .w_full()
+                        .into_any_element()
+                },
             ),
             block_item(
                 entity,

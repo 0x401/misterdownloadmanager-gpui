@@ -187,12 +187,32 @@ pub fn chosen_files(files: &[FileEntry], chosen: &[bool]) -> Option<Vec<usize>> 
     (!all).then_some(indexes)
 }
 
-/// Owns one torrent session for the app's lifetime.
+/// Everything a session is built from, kept so one can be started again after
+/// the engine stopped while idle.
+struct SessionPlan {
+    listen: bool,
+    upnp: bool,
+    port: u16,
+    utp: bool,
+    dht: bool,
+    lsd: bool,
+    proxy: Option<String>,
+    blocklist: Option<std::path::PathBuf>,
+    /// Stop the engine when no torrent is running (Options → Torrent settings).
+    stop_idle: bool,
+}
+
+/// Owns the torrent session: started at launch, and again when a torrent comes
+/// after the engine was stopped while idle.
 pub struct TorrentHub {
     runtime: tokio::runtime::Runtime,
     /// The user's own trackers, added to every new public torrent (#1959).
     extra_trackers: Arc<Mutex<Vec<String>>>,
-    session: Option<Arc<mdm_torrent::Torrents>>,
+    plan: SessionPlan,
+    /// The upload cap the settings ask for, kept so a session started again
+    /// after an idle stop has it too.
+    upload_cap: Mutex<Option<u64>>,
+    session: Mutex<Option<Arc<mdm_torrent::Torrents>>>,
     startup_error: Option<String>,
     jobs: Arc<Mutex<HashMap<u64, Job>>>,
     next_id: AtomicU64,
@@ -222,6 +242,8 @@ impl TorrentHub {
         cfg.utp = settings.torrent_utp;
         cfg.dht = settings.torrent_dht;
         cfg.lsd = settings.torrent_lsd;
+        let blocklist = blocklist_file(&settings.torrent_blocklist, &runtime);
+        cfg.blocklist = blocklist.clone();
         let (session, startup_error) = match runtime.block_on(mdm_torrent::Torrents::start(cfg)) {
             Ok(session) => (Some(Arc::new(session)), None),
             Err(why) => (None, Some(why.to_string())),
@@ -230,10 +252,26 @@ impl TorrentHub {
         if let Some(session) = &session {
             session.set_upload_limit(upload_limit(settings));
         }
+        let plan = SessionPlan {
+            listen: settings.torrent_incoming,
+            upnp: settings.torrent_upnp,
+            port: settings.torrent_port,
+            utp: settings.torrent_utp,
+            dht: settings.torrent_dht,
+            lsd: settings.torrent_lsd,
+            proxy: settings
+                .torrent_proxy
+                .then(|| torrent_proxy(&settings.proxy))
+                .flatten(),
+            blocklist,
+            stop_idle: settings.torrent_stop_idle,
+        };
         Some(Self {
             runtime,
             extra_trackers: Arc::new(Mutex::new(settings.torrent_extra_trackers.clone())),
-            session,
+            plan,
+            upload_cap: Mutex::new(upload_limit(settings)),
+            session: Mutex::new(session),
             startup_error,
             jobs: Arc::new(Mutex::new(HashMap::new())),
             next_id: AtomicU64::new(1),
@@ -246,16 +284,72 @@ impl TorrentHub {
     pub fn update_settings(&self, settings: &Settings) {
         *self.extra_trackers.lock().unwrap() = settings.torrent_extra_trackers.clone();
         *self.limits.lock().unwrap() = SharingLimits::of(settings);
-        if let Some(session) = &self.session {
+        *self.upload_cap.lock().unwrap() = upload_limit(settings);
+        if let Some(session) = self.session() {
             session.set_upload_limit(upload_limit(settings));
         }
     }
 
+    /// The session, when one is running; reading it never starts one.
+    fn session(&self) -> Option<Arc<mdm_torrent::Torrents>> {
+        self.session.lock().ok()?.clone()
+    }
+
+    /// The session, started now when the engine was stopped while idle.
+    fn ensure_session(&self) -> Option<Arc<mdm_torrent::Torrents>> {
+        if let Some(session) = self.session() {
+            return Some(session);
+        }
+        let mut cfg = mdm_torrent::Config::new(crate::store::data_dir().join("torrent"));
+        cfg.require_authorization = false;
+        cfg.proxy = self.plan.proxy.clone();
+        cfg.listen = self.plan.listen;
+        cfg.upnp = self.plan.upnp;
+        cfg.port = (self.plan.port > 0).then_some(self.plan.port);
+        cfg.utp = self.plan.utp;
+        cfg.dht = self.plan.dht;
+        cfg.lsd = self.plan.lsd;
+        cfg.blocklist = self.plan.blocklist.clone();
+        let started = self
+            .runtime
+            .block_on(mdm_torrent::Torrents::start(cfg))
+            .ok()
+            .map(Arc::new);
+        if let Some(session) = &started {
+            session.set_upload_limit(self.upload_limit_now());
+        }
+        let mut slot = self.session.lock().ok()?;
+        *slot = started;
+        slot.clone()
+    }
+
+    /// Options → Torrent settings: with nothing running, the engine lets go of
+    /// its DHT, its listening port and the session's memory.
+    pub fn stop_if_idle(&self) {
+        if !self.plan.stop_idle {
+            return;
+        }
+        let busy = self
+            .jobs
+            .lock()
+            .map(|jobs| jobs.values().any(|job| !job.ended))
+            .unwrap_or(true);
+        if busy {
+            return;
+        }
+        if let Ok(mut slot) = self.session.lock() {
+            slot.take();
+        }
+    }
+
+    /// The upload cap the settings ask for now.
+    fn upload_limit_now(&self) -> Option<u64> {
+        self.upload_cap.lock().ok().and_then(|cap| *cap)
+    }
+
     /// A torrent the saved session already knows (resume data from last run).
     pub fn has(&self, hash: &str) -> bool {
-        self.session
-            .as_ref()
-            .is_some_and(|session| session.has(hash))
+        self.session().is_some_and(|session| session.has(hash))
     }
 
     /// Bridge a row restored from the list back to a torrent in the saved
@@ -303,7 +397,7 @@ impl TorrentHub {
     /// runs on the session's runtime; the Add sheet polls [`Probe`] each tick.
     /// The same 180 seconds upstream's Add torrent dialog gives a magnet.
     pub fn probe(&self, source: Source) -> Option<Probe> {
-        let session = self.session.clone()?;
+        let session = self.ensure_session()?;
         let list = self.extra_tracker_lock();
         let source = match source {
             Source::File(bytes) => match with_extra_trackers(&bytes, &list) {
@@ -362,7 +456,7 @@ impl TorrentHub {
         if let Ok(mut jobs) = self.jobs.lock() {
             jobs.insert(id, job);
         }
-        let Some(session) = self.session.clone() else {
+        let Some(session) = self.ensure_session() else {
             return id;
         };
         add_meta(
@@ -400,7 +494,7 @@ impl TorrentHub {
         if let Ok(mut jobs) = self.jobs.lock() {
             jobs.insert(id, job);
         }
-        let Some(session) = self.session.clone() else {
+        let Some(session) = self.ensure_session() else {
             return id;
         };
         let jobs = self.jobs.clone();
@@ -442,8 +536,8 @@ impl TorrentHub {
     pub fn progress(&self, id: u64) -> Option<Progress> {
         let mut jobs = self.jobs.lock().ok()?;
         let job = jobs.get_mut(&id)?;
-        let session = self.session.as_ref();
-        if let (Some(session), Some(hash)) = (session, job.hash.as_deref()) {
+        let session = self.session();
+        if let (Some(session), Some(hash)) = (session.as_ref(), job.hash.as_deref()) {
             if let Some(stats) = session.seen(hash) {
                 // Uploads restart at zero on resume; count every new byte.
                 job.uploaded_total = job
@@ -559,8 +653,7 @@ impl TorrentHub {
             let jobs = self.jobs.lock().ok()?;
             jobs.get(&id)?.hash.clone()?
         };
-        self.session
-            .as_ref()
+        self.session()
             .map(|session| session.seen_swarm(&hash))
     }
 
@@ -574,8 +667,7 @@ impl TorrentHub {
         let Some(hash) = hash else {
             return 0;
         };
-        self.session
-            .as_ref()
+        self.session()
             .and_then(|session| session.seen_files(&hash))
             .map_or(0, |(_, _, piece)| piece)
     }
@@ -593,8 +685,7 @@ impl TorrentHub {
             job.paused = true;
             job.hash.clone()
         };
-        if let (Some(session), Some(hash)) = (&self.session, hash) {
-            let session = session.clone();
+        if let (Some(session), Some(hash)) = (self.session(), hash) {
             self.runtime.handle().spawn(async move {
                 let _ = session.pause(&hash).await;
             });
@@ -618,8 +709,7 @@ impl TorrentHub {
             }
             job.hash.clone()
         };
-        if let (Some(session), Some(hash)) = (&self.session, hash) {
-            let session = session.clone();
+        if let (Some(session), Some(hash)) = (self.session(), hash) {
             self.runtime.handle().spawn(async move {
                 let _ = session.resume(&hash).await;
             });
@@ -637,8 +727,7 @@ impl TorrentHub {
         let Some(job) = job else {
             return;
         };
-        if let (Some(session), Some(hash)) = (&self.session, job.hash) {
-            let session = session.clone();
+        if let (Some(session), Some(hash)) = (self.session(), job.hash) {
             self.runtime.handle().spawn(async move {
                 let _ = session.remove(&hash, delete_files).await;
             });
@@ -726,6 +815,37 @@ fn snapshot(job: &Job, name: String, state: State) -> Progress {
         up_speed: stats.map_or(0.0, |s| s.up_speed),
         peers: stats.map_or(0, |s| s.peers_live),
     }
+}
+
+/// The blocklist, converted once a week from the address Options → Torrent
+/// settings gives: the file handed to librqbit, or None when there is none.
+fn blocklist_file(address: &str, runtime: &tokio::runtime::Runtime) -> Option<std::path::PathBuf> {
+    let address = address.trim();
+    if address.is_empty() {
+        return None;
+    }
+    let dir = crate::store::data_dir().join("torrent");
+    let path = dir.join("blocklist.p2p");
+    let fresh = std::fs::metadata(&path)
+        .and_then(|meta| meta.modified())
+        .ok()
+        .and_then(|at| at.elapsed().ok())
+        .is_some_and(|age| age.as_secs() < 7 * 86_400);
+    if fresh {
+        return Some(path);
+    }
+    let bytes = runtime.block_on(async {
+        let client = reqwest::Client::builder()
+            .timeout(Duration::from_secs(90))
+            .build()
+            .ok()?;
+        let answer = client.get(address).send().await.ok()?;
+        Some(answer.bytes().await.ok()?.to_vec())
+    })?;
+    let converted = mdm_torrent::blocklist::convert(&bytes)?;
+    std::fs::create_dir_all(&dir).ok()?;
+    std::fs::write(&path, converted.text).ok()?;
+    Some(path)
 }
 
 fn upload_limit(settings: &Settings) -> Option<u64> {

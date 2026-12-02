@@ -5700,6 +5700,7 @@ dependencies = [
  "mdm-remote",
  "mdm-tools",
  "mdm-torrent",
+ "reqwest",
  "serde",
  "serde_json",
  "tokio",

@@ -233,6 +233,16 @@ pub struct Settings {
     /// Tell the local network which torrents we have.
     #[serde(default = "on_by_default")]
     pub torrent_lsd: bool,
+    /// Stop the torrent engine when no torrent is running.
+    #[serde(default = "on_by_default")]
+    pub torrent_stop_idle: bool,
+    /// A blocklist's address (empty: none).
+    #[serde(default)]
+    pub torrent_blocklist: String,
+    /// Open magnet links and .torrent files with MDM, where the system lets a
+    /// program say so.
+    #[serde(default)]
+    pub torrent_associations: bool,
     /// Send peer-to-peer traffic through the manual SOCKS5 proxy, as upstream
     /// does. HTTP proxies are ignored: UDP trackers and DHT would bypass them.
     #[serde(default)]
@@ -431,6 +441,9 @@ impl Default for Settings {
             torrent_utp: true,
             torrent_dht: true,
             torrent_lsd: true,
+            torrent_stop_idle: true,
+            torrent_blocklist: String::new(),
+            torrent_associations: false,
             torrent_proxy: false,
             torrent_stop_ratio_on: false,
             torrent_stop_ratio: default_torrent_ratio(),
@@ -661,6 +674,9 @@ mod tests {
             torrent_utp: false,
             torrent_dht: false,
             torrent_lsd: false,
+            torrent_stop_idle: true,
+            torrent_blocklist: "https://example.org/blocklist.gz".into(),
+            torrent_associations: true,
             torrent_proxy: true,
             torrent_stop_ratio_on: true,
             torrent_stop_ratio: 250,

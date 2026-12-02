@@ -22,6 +22,7 @@ mdm-ipc.workspace = true
 mdm-remote.workspace = true
 mdm-aria2.workspace = true
 tokio.workspace = true
+reqwest.workspace = true
 # The interface's language: every English text of the UI is looked up here
 # (i18n.rs), the catalogs unpacked from the program's own bytes.
 craft-i18n.workspace = true

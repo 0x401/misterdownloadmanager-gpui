@@ -420,6 +420,12 @@ pub struct Shell {
     pub(crate) sendto_device: Entity<InputState>,
     pub(crate) sendto_link: Entity<InputState>,
     pub(crate) torrent_trackers: Entity<InputState>,
+    pub(crate) torrent_ratio: Entity<InputState>,
+    pub(crate) torrent_blocklist: Entity<InputState>,
+    /// What registering magnet links and .torrent files said, when it failed.
+    pub(crate) torrent_note: String,
+    pub(crate) torrent_minutes: Entity<InputState>,
+    pub(crate) _torrent_limit_subscriptions: Vec<Subscription>,
     pub(crate) _torrent_trackers_subscription: Subscription,
     pub(crate) seven_zip_path: Entity<InputState>,
     pub(crate) _seven_zip_subscription: Subscription,
@@ -771,6 +777,51 @@ impl Shell {
         let sendto_link = cx.new(|cx| {
             InputState::new(window, cx).placeholder("https://example.com/file")
         });
+        let torrent_blocklist = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("https://example.org/blocklist.gz")
+                .default_value(settings.torrent_blocklist.clone())
+        });
+        let torrent_blocklist_subscription = cx.subscribe_in(
+            &torrent_blocklist,
+            window,
+            |this: &mut Self, state, event: &InputEvent, _window, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.settings.torrent_blocklist = state.read(cx).value().trim().to_owned();
+                    this.persist_settings();
+                    cx.notify();
+                }
+            },
+        );
+        let torrent_ratio = cx.new(|cx| {
+            InputState::new(window, cx)
+                .default_value(format!("{:.2}", f64::from(settings.torrent_stop_ratio) / 100.0))
+        });
+        let torrent_minutes = cx.new(|cx| {
+            InputState::new(window, cx).default_value(settings.torrent_stop_minutes.to_string())
+        });
+        let mut torrent_limit_subscriptions = Vec::new();
+        for (is_ratio, input) in [(true, &torrent_ratio), (false, &torrent_minutes)] {
+            torrent_limit_subscriptions.push(cx.subscribe_in(
+                input,
+                window,
+                move |this: &mut Self, state, event: &InputEvent, _window, cx| {
+                    if !matches!(event, InputEvent::Change) {
+                        return;
+                    }
+                    let value = state.read(cx).value().trim().to_owned();
+                    if is_ratio {
+                        if let Some(hundredths) = ratio_hundredths(&value) {
+                            this.settings.torrent_stop_ratio = hundredths;
+                            this.persist_settings();
+                        }
+                    } else if let Ok(minutes) = value.parse::<u32>() {
+                        this.settings.torrent_stop_minutes = minutes.clamp(1, 100_800);
+                        this.persist_settings();
+                    }
+                },
+            ));
+        }
         let torrent_trackers = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder("udp://tracker.example.org:6969/announce, one per line")
@@ -910,6 +961,15 @@ impl Shell {
             sendto_link,
             torrent_trackers,
             _torrent_trackers_subscription: torrent_trackers_subscription,
+            torrent_ratio,
+            torrent_blocklist,
+            torrent_note: String::new(),
+            torrent_minutes,
+            _torrent_limit_subscriptions: {
+                let mut subs = torrent_limit_subscriptions;
+                subs.push(torrent_blocklist_subscription);
+                subs
+            },
             seven_zip_path,
             _seven_zip_subscription: seven_zip_subscription,
             archive_passwords,
@@ -1054,6 +1114,11 @@ impl Shell {
                         shell.poll_torrent_probe(cx);
                         shell.poll_aria2(cx);
                         shell.poll_torrents(cx);
+                        // Options → Torrent settings: with nothing running, the
+                        // engine lets go of its DHT and its listening port.
+                        if let Some(hub) = &shell.torrent {
+                            hub.stop_if_idle();
+                        }
                         shell.poll_debrid(cx);
                         shell.poll_sends();
                         shell.poll_jobs(cx);

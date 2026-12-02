@@ -14,6 +14,9 @@
 	Agent written, but launchctl did not load it: {why}	Agent written, but launchctl did not load it: {why}
 	At that time the queue's downloads start, and they all stop again at the stop time.	At that time the queue's downloads start, and they all stop again at the stop time.
 	Audio {count}	Audio {count}
+	Blocklist	Blocklist
+	This copy isn't in an app bundle, so there's nothing to register	This copy isn't in an app bundle, so there's nothing to register
+	This system has no way for a program to declare that here	This system has no way for a program to declare that here
 	Browser capture	Browser capture
 	Browser-like	Browser-like
 	Checksum	Checksum
@@ -180,8 +183,6 @@
 	Looking for peers… {peers} peers, {connected} connected	Looking for peers… {peers} peers, {connected} connected
 	{count} of {total} files	{count} of {total} files
 	No files selected	No files selected
-	Share ratio to stop at	Share ratio to stop at
-	Minutes to share	Minutes to share
 	Disable	Disable
 	Enable	Enable
 	Checking the account…	Checking the account…

@@ -6,6 +6,39 @@
 
 use std::path::PathBuf;
 
+/// Options → Torrent settings: tells LaunchServices this copy opens magnet
+/// links and .torrent files, so the system offers it in "Open with". Only a
+/// copy inside an .app bundle can: the declaration lives in its Info.plist.
+pub fn associate_torrent_types(on: bool) -> Result<(), String> {
+    use crate::i18n::t;
+    #[cfg(target_os = "macos")]
+    {
+        let exe = std::env::current_exe().map_err(|why| why.to_string())?;
+        let bundle = exe
+            .ancestors()
+            .find(|path| path.extension().is_some_and(|ext| ext == "app"))
+            .ok_or_else(|| {
+                t("This copy isn't in an app bundle, so there's nothing to register").to_string()
+            })?;
+        let tool = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
+        let status = std::process::Command::new(tool)
+            .arg(if on { "-f" } else { "-u" })
+            .arg(bundle)
+            .status()
+            .map_err(|why| why.to_string())?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(format!("lsregister exited with {status}"))
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = on;
+        Err(t("This system has no way for a program to declare that here").to_string())
+    }
+}
+
 /// Whether a start-with-computer entry can be made here and now.
 pub fn supported() -> bool {
     if crate::store::portable_dir().is_some() {

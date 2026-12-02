@@ -89,6 +89,14 @@ pub(crate) fn pick_sound_file() -> Option<String> {
     (!path.is_empty()).then_some(path)
 }
 
+/// A typed share ratio ("2", "1.5", "0,75") in hundredths, at least 0.01;
+/// None when it isn't a number.
+pub(crate) fn ratio_hundredths(text: &str) -> Option<u32> {
+    let value: f64 = text.trim().replace(',', ".").parse().ok()?;
+    (value.is_finite() && value > 0.0)
+        .then(|| ((value * 100.0).round() as u32).clamp(1, 1_000_000))
+}
+
 /// An error message cut to what a row can show.
 pub(crate) fn shorten(text: &str, limit: usize) -> String {
     if text.chars().count() <= limit {

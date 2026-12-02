@@ -168,7 +168,11 @@ pub fn clear_main_window(id: u64) -> bool {
 /// downloads carry on and a click on the icon opens the list again.
 pub fn close_main_window(cx: &mut App) -> bool {
     let id = MAIN_WINDOW_ID.load(Ordering::Relaxed);
-    let Some(handle) = cx.windows().into_iter().find(|w| w.window_id().as_u64() == id) else {
+    let Some(handle) = cx
+        .windows()
+        .into_iter()
+        .find(|w| w.window_id().as_u64() == id)
+    else {
         MAIN_WINDOW_ID.store(0, Ordering::Relaxed);
         return false;
     };
@@ -195,20 +199,6 @@ pub fn has_window(id: u64, cx: &mut App) -> bool {
         .any(|window| window.window_id().as_u64() == id)
 }
 
-/// The kit puts macOS traffic lights 9px from the window edge. Give them the
-/// usual desktop inset instead, while keeping the bar's 80px reserved lane.
-#[cfg(target_os = "macos")]
-fn traffic_light_x() -> Pixels {
-    px(16.0)
-}
-
-/// The kit centres macOS traffic lights in a 34px bar. Shift them down by
-/// half the extra height of ours so they share the controls' centre line.
-#[cfg(target_os = "macos")]
-fn traffic_light_y() -> Pixels {
-    px(9.0) + (theme::layout::TITLE_H - px(34.0)) * 0.5
-}
-
 /// Opens the main window. Call after [`gpui_kit::init`].
 pub fn open_main_window(cx: &mut App) {
     // The kit's components paint from its own theme: point it at this design
@@ -229,11 +219,7 @@ pub fn open_main_window(cx: &mut App) {
         _ => Bounds::centered(None, size(px(WINDOW_W), px(WINDOW_H)), cx),
     };
     let titlebar = TitleBar::title_bar_options();
-    #[cfg(target_os = "macos")]
-    let titlebar = TitlebarOptions {
-        traffic_light_position: Some(point(traffic_light_x(), traffic_light_y())),
-        ..titlebar
-    };
+
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         window_min_size: Some(size(px(WINDOW_MIN_W), px(WINDOW_MIN_H))),
@@ -258,15 +244,10 @@ pub fn open_main_window(cx: &mut App) {
 
 #[cfg(test)]
 mod tests {
-    use super::shell::{SUGGESTED_STEM_MAX, file_stem, suggested_filename};
+    use super::shell::{file_stem, suggested_filename, SUGGESTED_STEM_MAX};
     use gpui_kit::px;
 
     #[cfg(target_os = "macos")]
-    #[test]
-    fn traffic_lights_share_the_title_bar_centre_line() {
-        assert_eq!(super::traffic_light_y(), px(20.0));
-    }
-
     #[cfg(target_os = "macos")]
     #[test]
     fn traffic_lights_keep_a_comfortable_left_inset() {

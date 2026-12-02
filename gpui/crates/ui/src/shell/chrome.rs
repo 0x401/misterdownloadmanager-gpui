@@ -8,10 +8,10 @@ use gpui_kit::component::label::Label;
 use gpui_kit::component::sidebar::{
     Sidebar, SidebarFooter, SidebarGroup, SidebarItem, SidebarMenu, SidebarMenuItem,
 };
-use gpui_kit::component::{Collapsible, TitleBar, h_flex};
+use gpui_kit::component::{h_flex, Collapsible, TitleBar};
 use mdm_core::i18n::{t as tr, tc};
 
-use crate::theme::{self, Tokens, layout};
+use crate::theme::{self, layout, Tokens};
 
 use super::*;
 
@@ -89,7 +89,6 @@ fn nav_item(
 impl Shell {
     pub(crate) fn title_bar(&self, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         TitleBar::new()
-            .h(layout::TITLE_H)
             .bg(t.canvas)
             .text_color(t.text_primary)
             .border_color(t.border)
@@ -219,12 +218,9 @@ impl Shell {
             .child(SidebarSection::Menu(SidebarMenu::new().children(views)))
             .child(SidebarSection::Item(categories))
             .child(SidebarSection::Group(
-                SidebarGroup::new(tc("column", "Queue"))
-                    .child(SidebarMenu::new().children(queues)),
+                SidebarGroup::new(tc("column", "Queue")).child(SidebarMenu::new().children(queues)),
             ))
-            .child(SidebarSection::Menu(
-                SidebarMenu::new().child(settings),
-            ))
+            .child(SidebarSection::Menu(SidebarMenu::new().child(settings)))
             .footer(
                 SidebarFooter::new().child(
                     h_flex()

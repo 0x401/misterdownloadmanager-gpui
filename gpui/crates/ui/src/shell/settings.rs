@@ -64,6 +64,48 @@ fn category_from_key(key: &str) -> Option<Category> {
     Category::ALL.into_iter().find(|c| c.key() == key)
 }
 
+/// The edit a shipped category has, making an empty one when needed.
+fn builtin_entry_mut<'a>(
+    settings: &'a mut mdm_core::settings::Settings,
+    key: &str,
+) -> &'a mut mdm_core::settings::BuiltinCategoryEdit {
+    if let Some(at) = settings
+        .builtin_categories
+        .iter()
+        .position(|e| e.category == key)
+    {
+        return &mut settings.builtin_categories[at];
+    }
+    settings
+        .builtin_categories
+        .push(mdm_core::settings::BuiltinCategoryEdit {
+            category: key.to_owned(),
+            name: None,
+            types: None,
+            deleted: false,
+        });
+    settings.builtin_categories.last_mut().unwrap()
+}
+
+/// An edit that says nothing any more (shipped name and types, not deleted)
+/// goes, just as the original stores only what the user changed.
+fn tidy_builtin(settings: &mut mdm_core::settings::Settings) {
+    settings
+        .builtin_categories
+        .retain(|e| e.name.is_some() || e.types.is_some() || e.deleted);
+}
+
+/// Restore the five by-file-type categories as shipped: names, types, folders
+/// and deleted flags. General, Other and the user's own are left alone.
+pub(crate) fn restore_builtin_categories(settings: &mut mdm_core::settings::Settings) {
+    settings.builtin_categories.retain(|e| {
+        category_from_key(&e.category).is_none_or(|category| !category.editable())
+    });
+    settings
+        .rules
+        .retain(|rule| rule.category == Category::Other);
+}
+
 fn upper_types(types: &[String]) -> String {
     types
         .iter()
@@ -93,7 +135,8 @@ pub(crate) fn save_categories(settings: &mdm_core::settings::Settings) -> Vec<(S
     out.extend(
         Category::ALL
             .into_iter()
-            .map(|c| (c.key().to_owned(), c.label().to_owned())),
+            .filter(|c| !settings.builtin_deleted(c.key()))
+            .map(|c| (c.key().to_owned(), settings.category_name(c))),
     );
     out.extend(
         settings
@@ -109,7 +152,7 @@ pub(crate) fn save_category_label(settings: &mdm_core::settings::Settings, key: 
         return tr("General").to_owned();
     }
     if let Some(category) = category_from_key(key) {
-        return category.label().to_owned();
+        return settings.category_name(category);
     }
     settings
         .custom_categories
@@ -169,15 +212,20 @@ pub(crate) fn set_save_category_folder(
     }
 }
 
-/// General and the six shipped categories keep their names and types; only
-/// their folder can be moved. A custom one can be renamed, re-typed and
-/// deleted from the Save to tabs.
+/// General and Other catch everything a named category did not, so their
+/// names and types stay as shipped. The five by-file-type categories can be
+/// renamed, re-typed and deleted, just like the user's own.
+pub(crate) fn category_readonly(key: &str) -> bool {
+    key == "general" || key == "other"
+}
+
+/// Any built-in key, for choosing a free name for a new category.
 pub(crate) fn category_builtin(key: &str) -> bool {
     key == "general" || category_from_key(key).is_some() || key == "torrents"
 }
 
-/// The type string shown/edited in a category's inline fields. The shipped
-/// ones stay as they were named; a custom category uses its own types.
+/// The type string shown/edited in a category's inline fields. A built-in
+/// one's shipped types are the default; the user's edit overrides them.
 pub(crate) fn category_types_text(settings: &mdm_core::settings::Settings, key: &str) -> String {
     if key == "general" || key == "other" {
         return tr("The file types that are not listed in any other category").to_owned();
@@ -185,27 +233,25 @@ pub(crate) fn category_types_text(settings: &mdm_core::settings::Settings, key: 
     if let Some(custom) = settings.custom_categories.iter().find(|c| c.name == key) {
         return upper_types(&custom.types);
     }
-    let shipped: &[&str] = match key {
-        "compressed" => &["zip", "rar", "r0*", "r1*", "arj", "gz", "sit", "sitx", "sea", "ace", "bz2", "7z"],
-        "documents" => &["doc", "pdf", "ppt", "pps", "docx", "pptx"],
-        "music" => &["mp3", "wav", "wma", "mpa", "ram", "ra", "aac", "aif", "m4a", "tsa"],
-        "programs" => &["exe", "msi"],
-        "video" => &[
-            "avi", "mpg", "mpe", "mpeg", "asf", "wmv", "mov", "qt", "rm", "mp4", "flv", "m4v",
-            "webm", "ogv", "ogg", "mkv", "ts", "tsv",
-        ],
-        _ => return String::new(),
-    };
-    upper_types(
-        &shipped
-            .iter()
-            .map(|ext| (*ext).to_owned())
-            .collect::<Vec<_>>(),
-    )
+    category_from_key(key)
+        .map(|category| upper_types(&settings.category_types(category)))
+        .unwrap_or_default()
 }
 
-/// Rename a custom category, moving its folder with it. The old key no
-/// longer names anything, so the caller must select the returned key.
+/// Type text as stored: upper-case, whitespace separated.
+fn typed_types(value: &str) -> Vec<String> {
+    value
+        .split(|c: char| c.is_whitespace() || c == ',' || c == ';')
+        .filter_map(|ext| {
+            let ext = ext.trim().trim_start_matches('.').to_ascii_lowercase();
+            (!ext.is_empty()).then_some(ext)
+        })
+        .collect()
+}
+
+/// Rename a category. A built-in one keeps its stable key (only the shown
+/// name changes); a custom one's key is its name, so the caller must select
+/// the returned one.
 pub(crate) fn rename_save_category(
     settings: &mut mdm_core::settings::Settings,
     key: &str,
@@ -213,6 +259,13 @@ pub(crate) fn rename_save_category(
 ) -> String {
     let name = value.trim();
     if name.is_empty() {
+        return key.to_owned();
+    }
+    if let Some(category) = category_from_key(key) {
+        let shipped = category.label();
+        let edit = builtin_entry_mut(settings, key);
+        edit.name = (name != shipped && name != key).then(|| name.to_owned());
+        tidy_builtin(settings);
         return key.to_owned();
     }
     if let Some(custom) = settings
@@ -231,18 +284,28 @@ pub(crate) fn set_save_category_types(
     key: &str,
     value: &str,
 ) {
+    let types = typed_types(value);
+    if let Some(category) = category_from_key(key) {
+        let shipped: Vec<String> = category
+            .shipped_types()
+            .iter()
+            .map(|ext| (*ext).to_owned())
+            .collect();
+        let same = types.len() == shipped.len()
+            && types
+                .iter()
+                .zip(&shipped)
+                .all(|(got, want)| got.eq_ignore_ascii_case(want));
+        builtin_entry_mut(settings, key).types = (!same).then(|| upper_types(&types));
+        tidy_builtin(settings);
+        return;
+    }
     if let Some(custom) = settings
         .custom_categories
         .iter_mut()
         .find(|c| c.name == key)
     {
-        custom.types = value
-            .split(|c: char| c.is_whitespace() || c == ',' || c == ';')
-            .filter_map(|ext| {
-                let ext = ext.trim().trim_start_matches('.').to_ascii_lowercase();
-                (!ext.is_empty()).then_some(ext)
-            })
-            .collect();
+        custom.types = types;
     }
 }
 
@@ -264,6 +327,10 @@ pub(crate) fn add_save_category(settings: &mut mdm_core::settings::Settings) -> 
 }
 
 pub(crate) fn remove_save_category(settings: &mut mdm_core::settings::Settings, key: &str) {
+    if category_from_key(key).is_some() {
+        builtin_entry_mut(settings, key).deleted = true;
+        return;
+    }
     settings.custom_categories.retain(|c| c.name != key);
 }
 

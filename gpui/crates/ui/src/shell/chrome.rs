@@ -64,15 +64,17 @@ impl SidebarItem for SidebarSection {
 /// routes back into the shell entity.
 fn nav_item(
     shell: Entity<Shell>,
-    key: &'static str,
-    label: &'static str,
+    key: impl Into<String>,
+    label: impl Into<String>,
     trailing: String,
     active: bool,
     route: Route,
     t: Tokens,
 ) -> SidebarMenuItem {
     let target = shell.clone();
-    SidebarMenuItem::new(label)
+    let key = key.into();
+    let label = gpui_kit::SharedString::from(label.into());
+    SidebarMenuItem::new(label.clone())
         .accessibility_label(label)
         .active(active)
         .suffix(move |_, _| {
@@ -82,6 +84,7 @@ fn nav_item(
                 .text_color(t.text_tertiary)
         })
         .on_click(move |_, _, app: &mut App| {
+            let route = route.clone();
             app.update_entity(&target, |this, cx| this.go(route, cx));
         })
 }
@@ -130,16 +133,18 @@ impl Shell {
     /// itself swaps the content area rather than the sidebar.
     pub(crate) fn sidebar(&self, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
         let entity = cx.entity();
-        let downloads = matches!(self.route, Route::Downloads(_));
+        let downloads = matches!(&self.route, Route::Downloads(_));
         let views = [View::All, View::Unfinished, View::Done, View::Failed]
             .into_iter()
             .map(|view| {
-                let count = match view {
+                let count = match &view {
                     View::All => self.count(|_| true),
                     View::Unfinished => self.count(|s| s != Status::Done),
                     View::Done => self.count(|s| s == Status::Done),
                     View::Failed => self.count(|s| s == Status::Failed),
-                    View::Category(_) => unreachable!("the four top views are listed above"),
+                    View::Category(_) | View::Custom(_) => {
+                        unreachable!("the four top views are listed above")
+                    }
                 };
                 nav_item(
                     entity.clone(),
@@ -157,24 +162,57 @@ impl Shell {
             .accessibility_label(tr("Category"))
             .default_open(true)
             .click_to_toggle(true)
-            .children(Category::ALL.into_iter().map(|category| {
-                let count = self
-                    .tasks
-                    .iter()
-                    .filter(|task| task.category == category)
-                    .count()
-                    .to_string();
-                let view = View::Category(category);
-                nav_item(
-                    entity.clone(),
-                    view.key(),
-                    view.label(),
-                    count,
-                    downloads && self.view() == view,
-                    Route::Downloads(view),
-                    *t,
-                )
-            }));
+            .children({
+                let mut rows: Vec<SidebarMenuItem> = Vec::new();
+                for category in Category::ALL {
+                    if self.settings.builtin_deleted(category.key()) {
+                        continue;
+                    }
+                    let count = self
+                        .tasks
+                        .iter()
+                        .filter(|task| task.category == category)
+                        .count()
+                        .to_string();
+                    let view = View::Category(category);
+                    let label = self.settings.category_name(category);
+                    rows.push(nav_item(
+                        entity.clone(),
+                        view.key(),
+                        label,
+                        count,
+                        downloads && self.view() == view,
+                        Route::Downloads(view),
+                        *t,
+                    ));
+                }
+                for custom in &self.settings.custom_categories {
+                    let count = self
+                        .tasks
+                        .iter()
+                        .filter(|task| {
+                            let ext = task
+                                .name
+                                .rsplit_once('.')
+                                .map(|(_, e)| e.to_ascii_lowercase())
+                                .unwrap_or_default();
+                            custom.types.iter().any(|t| t == &ext)
+                        })
+                        .count()
+                        .to_string();
+                    let view = View::Custom(custom.name.clone());
+                    rows.push(nav_item(
+                        entity.clone(),
+                        view.key(),
+                        custom.name.clone(),
+                        count,
+                        downloads && self.view() == view,
+                        Route::Downloads(view),
+                        *t,
+                    ));
+                }
+                rows
+            });
         let queues = [
             nav_item(
                 entity.clone(),
@@ -185,7 +223,7 @@ impl Shell {
                     .filter(|task| task.status == Status::Queued)
                     .count()
                     .to_string(),
-                matches!(self.route, Route::Queues),
+                matches!(&self.route, Route::Queues),
                 Route::Queues,
                 *t,
             ),
@@ -197,7 +235,7 @@ impl Shell {
                     Some((h, m, _)) => format!("{h:02}:{m:02}"),
                     None => tr("Off").to_string(),
                 },
-                matches!(self.route, Route::Scheduler),
+                matches!(&self.route, Route::Scheduler),
                 Route::Scheduler,
                 *t,
             ),
@@ -207,7 +245,7 @@ impl Shell {
             "settings",
             tc("extension", "Settings"),
             "⌘,".into(),
-            matches!(self.route, Route::Settings(_)),
+            matches!(&self.route, Route::Settings(_)),
             Route::Settings(Section::General),
             *t,
         );
@@ -267,9 +305,9 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        match self.route {
-            Route::Settings(section) => self.settings(section, window, cx).into_any_element(),
-            Route::Downloads(view) => self.downloads(t, view, window, cx).into_any_element(),
+        match &self.route {
+            Route::Settings(section) => self.settings(*section, window, cx).into_any_element(),
+            Route::Downloads(view) => self.downloads(t, view.clone(), window, cx).into_any_element(),
             Route::Queues => self.queue_page(t, cx).into_any_element(),
             Route::Scheduler => self.schedule_page(t, cx).into_any_element(),
         }

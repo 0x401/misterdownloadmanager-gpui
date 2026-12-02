@@ -646,7 +646,7 @@ pub(crate) fn complex_items(
             },
         ],
         Section::SaveTo => {
-            let builtin = super::category_builtin(save_category);
+            let readonly = super::category_readonly(save_category);
             let tabs_entity = entity.clone();
             let category_tabs = SettingItem::render(move |_options, _window, app| {
                 app.update_entity(&tabs_entity, |shell, cx| {
@@ -674,10 +674,9 @@ pub(crate) fn complex_items(
                             this.persist_settings();
                             cx.notify();
                         }));
-                    let bar = if super::category_builtin(&shell.save_category) {
-                        bar
-                    } else {
-                        bar.suffix(
+                    let mut actions: Vec<AnyElement> = Vec::new();
+                    if !super::category_readonly(&shell.save_category) {
+                        actions.push(
                             Button::new("save-category-delete")
                                 .label(tr("Delete category"))
                                 .small()
@@ -687,10 +686,23 @@ pub(crate) fn complex_items(
                                     this.save_category = "general".to_owned();
                                     this.persist_settings();
                                     cx.notify();
-                                })),
-                        )
-                    };
-                    bar.into_any_element()
+                                }))
+                                .into_any_element(),
+                        );
+                    }
+                    actions.push(
+                        Button::new("save-category-restore")
+                            .label(tr("Restore the built-in categories"))
+                            .small()
+                            .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                                super::restore_builtin_categories(&mut this.settings);
+                                this.save_category = "general".to_owned();
+                                this.persist_settings();
+                                cx.notify();
+                            }))
+                            .into_any_element(),
+                    );
+                    bar.suffix(h_flex().gap_2().children(actions)).into_any_element()
                 })
             })
             .keywords([tr("Category"), tr("Save to")]);
@@ -715,7 +727,7 @@ pub(crate) fn complex_items(
                     },
                 ),
             )
-            .disabled(builtin)
+            .disabled(readonly)
             .keywords([tr("Save to"), tr("Name:")]);
             let types_getter = entity.clone();
             let types_setter = entity.clone();
@@ -737,7 +749,7 @@ pub(crate) fn complex_items(
                     },
                 ),
             )
-            .disabled(builtin)
+            .disabled(readonly)
             .keywords([tr("Save to"), tr("File types:")]);
             let category = save_cat_label;
             vec![

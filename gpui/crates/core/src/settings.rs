@@ -99,6 +99,24 @@ impl ProxySettings {
     }
 }
 
+/// A shipped category the user changed in Options → Save to (#93): a name,
+/// other file types, or deleted. What it leaves as `None` still follows the
+/// shipped value; the folder lives in `rules`, under the category's key.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BuiltinCategoryEdit {
+    /// Stable key of the shipped category, e.g. `video`.
+    pub category: String,
+    /// The name as typed, when it differs from the shipped one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// File types as the Options field shows them, when edited.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub types: Option<String>,
+    /// Hidden from the sidebar and Options, and takes no new files.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub deleted: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -148,6 +166,9 @@ pub struct Settings {
     /// their extensions to a folder of their own.
     #[serde(default)]
     pub custom_categories: Vec<crate::custom_categories::CustomCategory>,
+    /// Edits to the shipped categories: renamed, re-typed or deleted.
+    #[serde(default)]
+    pub builtin_categories: Vec<BuiltinCategoryEdit>,
     /// Per-site overrides for connections and User-Agent.
     #[serde(default)]
     pub site_rules: Vec<crate::siterules::SiteRule>,
@@ -465,6 +486,7 @@ impl Default for Settings {
             schedule: Schedule::default(),
             rules: Vec::new(),
             custom_categories: Vec::new(),
+            builtin_categories: Vec::new(),
             site_rules: Vec::new(),
             site_logins: Vec::new(),
             debrid_on: default_debrid_on(),
@@ -519,6 +541,68 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// The user's edit for a shipped category, if there is one.
+    pub fn builtin_edit(&self, key: &str) -> Option<&BuiltinCategoryEdit> {
+        self.builtin_categories.iter().find(|e| e.category == key)
+    }
+
+    /// A shipped category the user marked deleted takes no new files.
+    pub fn builtin_deleted(&self, key: &str) -> bool {
+        self.builtin_edit(key).is_some_and(|e| e.deleted)
+    }
+
+    /// The name shown for a built-in category: the user's, or the shipped one.
+    pub fn category_name(&self, category: Category) -> String {
+        self.builtin_edit(category.key())
+            .and_then(|e| e.name.clone())
+            .filter(|name| !name.is_empty())
+            .unwrap_or_else(|| category.label().to_owned())
+    }
+
+    /// The file types a built-in category takes, as edited in Options.
+    pub fn category_types(&self, category: Category) -> Vec<String> {
+        const PARSE: fn(&str) -> Vec<String> = |text| {
+            text.split(|c: char| c.is_whitespace() || c == ',' || c == ';')
+                .filter_map(|part| {
+                    let ext = part.trim().trim_start_matches('.').to_ascii_lowercase();
+                    (!ext.is_empty()).then_some(ext)
+                })
+                .collect()
+        };
+        if let Some(types) = self.builtin_edit(category.key()).and_then(|e| e.types.as_ref()) {
+            return PARSE(types);
+        }
+        category
+            .shipped_types()
+            .iter()
+            .map(|ext| (*ext).to_owned())
+            .collect()
+    }
+
+    /// Which built-in category a file belongs to after the user's edits.
+    /// Custom categories are checked by their folder in `destination_for`.
+    pub fn category_of(&self, name: &str) -> Category {
+        let ext = name
+            .rsplit_once('.')
+            .map(|(_, e)| e.to_ascii_lowercase())
+            .unwrap_or_default();
+        for category in Category::ALL {
+            if self.builtin_deleted(category.key()) {
+                continue;
+            }
+            let hit = self.category_types(category).into_iter().any(|pattern| {
+                match pattern.strip_suffix('*') {
+                    Some(prefix) => ext.starts_with(prefix),
+                    None => ext == pattern,
+                }
+            });
+            if hit {
+                return category;
+            }
+        }
+        Category::Other
+    }
+
     /// `max_connections`, kept inside the range the engine accepts.
     pub fn connections(&self) -> u32 {
         self.max_connections.clamp(MIN_CONNECTIONS, MAX_CONNECTIONS)
@@ -549,7 +633,7 @@ impl Settings {
         {
             return folder.clone();
         }
-        let category = Category::of(name);
+        let category = self.category_of(name);
         self.rules
             .iter()
             .find(|rule| rule.category == category)
@@ -710,6 +794,7 @@ mod tests {
             schedule: Schedule::default(),
             rules: Vec::new(),
             custom_categories: Vec::new(),
+            builtin_categories: Vec::new(),
             site_rules: Vec::new(),
             site_logins: Vec::new(),
             debrid_on: default_debrid_on(),
@@ -893,6 +978,36 @@ mod tests {
         assert_eq!(loaded.proxy, settings.proxy);
         assert_eq!(loaded.proxy.mode, ProxyMode::Manual);
 
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn edited_builtin_categories_route_files_and_survive_a_round_trip() {
+        let mut settings = Settings::default();
+        settings.builtin_categories.push(BuiltinCategoryEdit {
+            category: "video".into(),
+            name: Some("Films".into()),
+            types: Some("MKV WEBM".into()),
+            deleted: false,
+        });
+        settings.builtin_categories.push(BuiltinCategoryEdit {
+            category: "music".into(),
+            name: None,
+            types: None,
+            deleted: true,
+        });
+        assert_eq!(settings.category_name(Category::Video), "Films");
+        assert_eq!(settings.category_of("clip.mkv"), Category::Video);
+        assert_eq!(settings.category_of("track.mp3"), Category::Other);
+        assert!(settings.builtin_deleted("music"));
+
+        let dir = std::env::temp_dir().join(format!("mdm-categories-{}", std::process::id()));
+        let file = dir.join("settings.json");
+        let _ = std::fs::remove_dir_all(&dir);
+        save_to(&file, &settings).expect("saved");
+        let loaded = load_from(&file).expect("loaded");
+        assert_eq!(loaded.builtin_categories, settings.builtin_categories);
+        assert_eq!(loaded.category_of("clip.mkv"), Category::Video);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

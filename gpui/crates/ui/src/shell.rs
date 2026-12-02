@@ -65,39 +65,45 @@ use overlays::OverlayState;
 pub(crate) use widgets::*;
 
 /// Which downloads the list shows: the sidebar's rows.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum View {
     All,
     Unfinished,
     Done,
     Failed,
+    /// One of the six built-in categories, with the user's name if renamed.
     Category(Category),
+    /// A category created in Options → Save to, by its stable name.
+    Custom(String),
 }
 
 impl View {
-    pub fn label(self) -> &'static str {
+    pub fn label(&self) -> String {
         match self {
-            View::All => tr("All Downloads"),
-            View::Unfinished => tr("Unfinished"),
-            View::Done => tr("Finished"),
-            View::Failed => tc("extension", "Failed"),
-            View::Category(category) => category.label(),
+            View::All => tr("All Downloads").to_owned(),
+            View::Unfinished => tr("Unfinished").to_owned(),
+            View::Done => tr("Finished").to_owned(),
+            View::Failed => tc("extension", "Failed").to_owned(),
+            View::Category(category) => category.label().to_owned(),
+            View::Custom(name) => name.clone(),
         }
     }
 
-    /// Does `task` belong in this view?
-    pub fn matches(self, task: &Task) -> bool {
+    /// Does `task` belong in this view? Rows keep a built-in category; a
+    /// custom one is for the sidebar's own list, so it matches nothing here.
+    pub fn matches(&self, task: &Task) -> bool {
         match self {
             View::All => true,
             View::Unfinished => task.status != Status::Done,
             View::Done => task.status == Status::Done,
             View::Failed => task.status == Status::Failed,
-            View::Category(category) => task.category == category,
+            View::Category(category) => task.category == *category,
+            View::Custom(_) => false,
         }
     }
 
     /// What the list says when this view has nothing.
-    pub fn empty_hint(self) -> &'static str {
+    pub fn empty_hint(&self) -> &'static str {
         match self {
             View::All => tr("Paste a link, or press “＋ New” at the top right"),
             _ => tr("This category or queue holds no downloads yet."),
@@ -105,25 +111,26 @@ impl View {
     }
 
     /// The row's stable element id: a translated label is not an identity, it
-    /// changes with the language.
-    fn key(self) -> &'static str {
+    /// changes with the language. A custom name is already user-owned.
+    fn key(&self) -> String {
         match self {
-            View::All => "nav-view-all",
-            View::Unfinished => "nav-view-unfinished",
-            View::Done => "nav-view-done",
-            View::Failed => "nav-view-failed",
-            View::Category(Category::Video) => "nav-category-video",
-            View::Category(Category::Music) => "nav-category-music",
-            View::Category(Category::Documents) => "nav-category-documents",
-            View::Category(Category::Programs) => "nav-category-programs",
-            View::Category(Category::Compressed) => "nav-category-compressed",
-            View::Category(Category::Other) => "nav-category-other",
+            View::All => "nav-view-all".to_owned(),
+            View::Unfinished => "nav-view-unfinished".to_owned(),
+            View::Done => "nav-view-done".to_owned(),
+            View::Failed => "nav-view-failed".to_owned(),
+            View::Category(Category::Video) => "nav-category-video".to_owned(),
+            View::Category(Category::Music) => "nav-category-music".to_owned(),
+            View::Category(Category::Documents) => "nav-category-documents".to_owned(),
+            View::Category(Category::Programs) => "nav-category-programs".to_owned(),
+            View::Category(Category::Compressed) => "nav-category-compressed".to_owned(),
+            View::Category(Category::Other) => "nav-category-other".to_owned(),
+            View::Custom(name) => format!("nav-category-custom-{name}"),
         }
     }
 }
 
 /// What the content area shows.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Route {
     Downloads(View),
     Settings(Section),
@@ -530,7 +537,7 @@ impl Render for Shell {
                 let key = event.keystroke.key.as_str();
                 let with_cmd =
                     event.keystroke.modifiers.platform || event.keystroke.modifiers.control;
-                if key == "f" && with_cmd && matches!(this.route, Route::Settings(_)) {
+                if key == "f" && with_cmd && matches!(&this.route, Route::Settings(_)) {
                     let focus = this.section_search.read(cx).focus_handle(cx);
                     window.focus(&focus, cx);
                 }
@@ -1197,7 +1204,7 @@ impl Shell {
                                 shell.host_registered = registered;
                                 cx.notify();
                             }
-                            if matches!(shell.route, Route::Settings(_)) {
+                            if matches!(&shell.route, Route::Settings(_)) {
                                 let seen = mdm_core::extension_seen::browsers();
                                 if seen != shell.extension_browsers {
                                     shell.extension_browsers = seen;
@@ -1446,8 +1453,8 @@ impl Shell {
     }
     /// The view the content area is on, when it is the downloads list.
     pub(crate) fn view(&self) -> View {
-        match self.route {
-            Route::Downloads(view) => view,
+        match &self.route {
+            Route::Downloads(view) => view.clone(),
             _ => View::All,
         }
     }

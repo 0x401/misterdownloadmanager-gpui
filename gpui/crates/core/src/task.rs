@@ -70,6 +70,30 @@ impl Category {
         }
     }
 
+    /// Only the five by-file-type categories can be renamed, re-typed and
+    /// deleted; "Other" catches everything a named category did not, as the
+    /// original's General does.
+    pub fn editable(self) -> bool {
+        self != Category::Other
+    }
+
+    /// The file types this category takes as shipped, as Options shows them.
+    pub fn shipped_types(self) -> &'static [&'static str] {
+        match self {
+            Category::Compressed => &[
+                "zip", "rar", "r0*", "r1*", "arj", "gz", "sit", "sitx", "sea", "ace", "bz2", "7z",
+            ],
+            Category::Documents => &["doc", "pdf", "ppt", "pps", "docx", "pptx"],
+            Category::Music => &["mp3", "wav", "wma", "mpa", "ram", "ra", "aac", "aif", "m4a", "tsa"],
+            Category::Programs => &["exe", "msi"],
+            Category::Video => &[
+                "avi", "mpg", "mpe", "mpeg", "asf", "wmv", "mov", "qt", "rm", "mp4", "flv", "m4v",
+                "webm", "ogv", "ogg", "mkv", "ts", "tsv",
+            ],
+            Category::Other => &[],
+        }
+    }
+
     /// The category's stable name: what an `ElementId` or a saved value uses,
     /// never the label the window shows (that one changes with the language).
     pub fn key(self) -> &'static str {

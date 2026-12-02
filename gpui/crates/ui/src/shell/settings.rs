@@ -16,7 +16,7 @@ use gpui_kit::base::StyledExt as _;
 use gpui_kit::component::Disableable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
-use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
+use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 use gpui_kit::component::setting::SettingItem;
 use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -59,6 +59,18 @@ pub(crate) struct SettingsDialog {
 
 pub(crate) enum SettingsDialogKind {
     Addresses { input: Entity<TextareaState> },
+    /// The sidebar's Properties / Add category: the original's own category
+    /// dialog — name, file types and folder — instead of jumping to Options →
+    /// Save to. General and Other keep their name and types, as there.
+    CategoryEdit {
+        /// `None` while adding; the key of the category being edited.
+        key: Option<String>,
+        name: Entity<InputState>,
+        types: Entity<InputState>,
+        folder: Entity<InputState>,
+        /// A typed name has to re-render OK's enabled state.
+        _subscription: Subscription,
+    },
     /// The sidebar's Delete category: the original asks first, and offers to
     /// drop the category's downloads from the list as well.
     CategoryDelete {
@@ -66,6 +78,24 @@ pub(crate) enum SettingsDialogKind {
         label: String,
         remove_downloads: bool,
     },
+}
+
+/// Whether `name` belongs to another category. The original compares in any
+/// script's case and checks the translated names too; the key stands for the
+/// shipped one here.
+fn category_name_taken(
+    settings: &mdm_core::settings::Settings,
+    name: &str,
+    own: Option<&str>,
+) -> bool {
+    if name.is_empty() {
+        return false;
+    }
+    let name = name.to_lowercase();
+    save_categories(settings).iter().any(|(key, label)| {
+        Some(key.as_str()) != own
+            && (label.to_lowercase() == name || key.to_lowercase() == name)
+    })
 }
 
 fn category_from_key(key: &str) -> Option<Category> {
@@ -356,18 +386,60 @@ impl Shell {
                 let folder = save_category_folder(&self.settings, &key);
                 crate::shell::open_with(std::path::Path::new(&folder), false);
             }
-            super::CategoryAction::Properties => {
-                self.save_category = key;
-                self.go(super::Route::Settings(Section::SaveTo), cx);
-            }
-            super::CategoryAction::Add => {
-                let key = add_save_category(&mut self.settings);
-                self.save_category = key;
-                self.persist_settings();
-                self.go(super::Route::Settings(Section::SaveTo), cx);
-            }
+            super::CategoryAction::Properties => self.open_category_edit(&key, window, cx),
+            super::CategoryAction::Add => self.open_category_edit("", window, cx),
             super::CategoryAction::Delete => self.open_category_delete(&key, window, cx),
         }
+        cx.notify();
+    }
+
+    /// Properties (`key` is a category) and Add category (`key` empty): the
+    /// original's category dialog, fields filled from `key`.
+    pub(crate) fn open_category_edit(
+        &mut self,
+        key: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let editing = (!key.is_empty()).then(|| key.to_owned());
+        let name = editing
+            .as_deref()
+            .map(|key| save_category_label(&self.settings, key))
+            .unwrap_or_default();
+        let types = editing
+            .as_deref()
+            .map(|key| category_types_text(&self.settings, key))
+            .unwrap_or_default();
+        let folder = editing
+            .as_deref()
+            .map(|key| save_category_folder(&self.settings, key))
+            .unwrap_or_else(|| self.settings.save_to.display().to_string());
+
+        let name = cx.new(|cx| InputState::new(window, cx).default_value(name));
+        let types = cx.new(|cx| InputState::new(window, cx).default_value(types));
+        let folder = cx.new(|cx| InputState::new(window, cx).default_value(folder));
+
+        // OK greys while the name is empty or another category's, so typing
+        // has to repaint the dialog.
+        let subscription = cx.subscribe_in(
+            &name,
+            window,
+            |_: &mut Self, _: &Entity<InputState>, _: &InputEvent, _: &mut Window, cx| {
+                cx.notify()
+            },
+        );
+        let focus = name.read(cx).focus_handle(cx);
+        window.focus(&focus, cx);
+        self.surfaces.settings_dialog = Some(SettingsDialog {
+            kind: SettingsDialogKind::CategoryEdit {
+                key: editing,
+                name,
+                types,
+                folder,
+                _subscription: subscription,
+            },
+            focus,
+        });
         cx.notify();
     }
 
@@ -425,6 +497,21 @@ impl Shell {
     }
 
     fn commit_settings_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // A name that is empty or another category's keeps the dialog up: its
+        // OK is greyed, but a click could still arrive while it repaints.
+        if let Some(SettingsDialog {
+            kind: SettingsDialogKind::CategoryEdit { key, name, .. },
+            ..
+        }) = &self.surfaces.settings_dialog
+        {
+            let value = name.read(cx).value().trim().to_owned();
+            let readonly = key.as_deref().is_some_and(category_readonly);
+            if !readonly
+                && (value.is_empty() || category_name_taken(&self.settings, &value, key.as_deref()))
+            {
+                return;
+            }
+        }
         let Some(dialog) = self.surfaces.settings_dialog.take() else {
             return;
         };
@@ -437,6 +524,44 @@ impl Shell {
                     .filter(|line| !line.is_empty())
                     .map(str::to_owned)
                     .collect();
+            }
+            SettingsDialogKind::CategoryEdit {
+                key,
+                name,
+                types,
+                folder,
+                ..
+            } => {
+                let value = name.read(cx).value().trim().to_owned();
+                let types = types.read(cx).value().to_string();
+                let folder = folder.read(cx).value().to_string();
+                match key {
+                    None => {
+                        self.settings
+                            .custom_categories
+                            .push(custom_category(&value, &types, &folder));
+                        self.save_category = value;
+                    }
+                    Some(key) => {
+                        let old = key.clone();
+                        let mut key = key;
+                        if !category_readonly(&old) {
+                            key = rename_save_category(&mut self.settings, &key, &value);
+                            set_save_category_types(&mut self.settings, &key, &types);
+                        }
+                        set_save_category_folder(&mut self.settings, &key, &folder);
+                        // A custom category's key is its name: keep the open
+                        // list pointed at the row that was just renamed.
+                        if let super::Route::Downloads(super::View::Custom(name)) = &mut self.route
+                            && *name == old
+                        {
+                            *name = key.clone();
+                        }
+                        if self.save_category == old {
+                            self.save_category = key;
+                        }
+                    }
+                }
             }
             SettingsDialogKind::CategoryDelete {
                 key,
@@ -474,15 +599,110 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let deleting = matches!(&dialog.kind, SettingsDialogKind::CategoryDelete { .. });
+        let editing = matches!(&dialog.kind, SettingsDialogKind::CategoryEdit { .. });
         let title = match &dialog.kind {
             SettingsDialogKind::Addresses { .. } => tr("Don't start downloading automatically from the following addresses:"),
+            SettingsDialogKind::CategoryEdit { key: None, .. } => tr("Add category"),
+            SettingsDialogKind::CategoryEdit { key: Some(_), .. } => tr("Category properties"),
             SettingsDialogKind::CategoryDelete { .. } => tr("Delete category"),
         };
+        let mut disabled = false;
         let body: AnyElement = match &dialog.kind {
             SettingsDialogKind::Addresses { input } => v_flex()
                 .gap_3()
                 .child(Textarea::new(input).h(rems(9.0)).w_full())
                 .into_any_element(),
+            SettingsDialogKind::CategoryEdit {
+                key,
+                name,
+                types,
+                folder,
+                ..
+            } => {
+                let readonly = key.as_deref().is_some_and(category_readonly);
+                let value = name.read(cx).value().trim().to_owned();
+                let taken =
+                    !readonly && category_name_taken(&self.settings, &value, key.as_deref());
+                disabled = !readonly && (value.is_empty() || taken);
+                let row = |label: &'static str, control: AnyElement| {
+                    h_flex()
+                        .items_center()
+                        .gap_2()
+                        .child(div().w(rems(5.0)).text_sm().child(tr(label)))
+                        .child(div().flex_1().min_w_0().child(control))
+                };
+                let folder_prompt = tr("Category folder").to_owned();
+                let picked_input = folder.clone();
+                let prompt = folder_prompt.clone();
+                v_flex()
+                    .gap_2()
+                    .child(row(
+                        "Name:",
+                        Input::new(name)
+                            .w_full()
+                            .disabled(readonly)
+                            .into_any_element(),
+                    ))
+                    .when(taken, |this| {
+                        this.child(
+                            div()
+                                .pl(rems(5.5))
+                                .text_xs()
+                                .text_color(t.danger)
+                                .child(tr("There is already a category with this name")),
+                        )
+                    })
+                    .child(row(
+                        "File types:",
+                        Input::new(types)
+                            .w_full()
+                            .disabled(readonly)
+                            .into_any_element(),
+                    ))
+                    .child(
+                        div()
+                            .pl(rems(5.5))
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child(tr(
+                                "Extensions separated by spaces, for example MP4 MKV R0*",
+                            )),
+                    )
+                    .child(row(
+                        "Folder:",
+                        h_flex()
+                            .gap_2()
+                            .child(div().flex_1().min_w_0().child(Input::new(folder).w_full()))
+                            .child(
+                                Button::new("category-edit-browse")
+                                    .label(tr("Browse"))
+                                    .small()
+                                    .on_click(cx.listener(move |_, _: &ClickEvent, window, cx| {
+                                        let input = picked_input.clone();
+                                        let prompt = prompt.clone();
+                                        cx.spawn_in(window, async move |_, cx| {
+                                            let picked = cx
+                                                .background_executor()
+                                                .spawn(async move {
+                                                    crate::shell::pick_folder(&prompt)
+                                                })
+                                                .await;
+                                            if let Some(path) = picked {
+                                                let _ = input.update_in(
+                                                    cx,
+                                                    |input, window, cx| {
+                                                        input.set_value(&path, window, cx);
+                                                    },
+                                                );
+                                            }
+                                        })
+                                        .detach();
+                                    })),
+                            )
+                            .into_any_element(),
+                    ))
+                    .into_any_element()
+            }
             SettingsDialogKind::CategoryDelete { label, remove_downloads, .. } => {
                 v_flex()
                     .gap_3()
@@ -527,7 +747,7 @@ impl Shell {
             )
             .child(
                 v_flex()
-                    .w(rems(28.0))
+                    .w(rems(if editing { 32.0 } else { 28.0 }))
                     .p_5()
                     .gap_3()
                     .rounded(layout::RADIUS_XL)
@@ -555,6 +775,7 @@ impl Shell {
                                 Button::new("settings-dialog-ok")
                                     .label(if deleting { tr("Delete") } else { tr("OK") })
                                     .primary()
+                                    .disabled(disabled)
                                     .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                                         this.commit_settings_dialog(window, cx);
                                     })),
@@ -1363,5 +1584,20 @@ impl Shell {
         self.debrid
             .sign_in_by_code(self.settings.next_debrid_id(), service, stop);
         cx.notify();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::category_name_taken;
+
+    #[test]
+    fn a_name_another_category_has_is_taken() {
+        let settings = mdm_core::settings::Settings::default();
+        assert!(category_name_taken(&settings, "video", None));
+        // The category being edited may keep its own name.
+        assert!(!category_name_taken(&settings, "video", Some("video")));
+        assert!(!category_name_taken(&settings, "", None));
+        assert!(!category_name_taken(&settings, "a name nobody has", None));
     }
 }

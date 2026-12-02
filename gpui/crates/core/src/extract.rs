@@ -59,11 +59,33 @@ pub enum Kind {
     Xz,
 }
 
+/// What Options → Archives asks for when an archive finishes.
+#[derive(Clone, Default)]
+pub struct Options {
+    /// Where the contents go.
+    pub into: Into,
+    /// 7-Zip's program when one was chosen; None finds it.
+    pub tool: Option<PathBuf>,
+    /// Passwords tried in order when the archive is encrypted.
+    pub passwords: Vec<String>,
+}
+
+impl std::fmt::Debug for Options {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Options")
+            .field("into", &self.into)
+            .field("tool", &self.tool)
+            .field("passwords", &self.passwords.len())
+            .finish()
+    }
+}
+
 /// Where a finished archive's contents go (Options → Archives).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Into {
     /// A folder named after it when it holds several things at its top: one
     /// folder or one file goes straight into the archive's folder.
+    #[default]
     Smart,
     /// Always a folder named after it.
     Folder,
@@ -107,37 +129,36 @@ pub fn target(path: &Path) -> Option<PathBuf> {
 }
 
 /// Unpack `path` into its sibling folder. Returns the folder on success.
-pub fn unpack(path: &Path, into: Into) -> Result<PathBuf, String> {
+pub fn unpack(path: &Path, options: &Options) -> Result<PathBuf, String> {
+    let into = options.into;
     use crate::i18n::{fmt, t};
     let kind = kind(path).ok_or_else(|| t("This isn't an archive this can extract").to_string())?;
 
     match kind {
         Kind::SevenZip | Kind::Rar | Kind::Gz | Kind::Xz => {
-            let size = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
-            let mut limits = mdm_extract::Limits::for_archive(size);
-            if let Some(volume) = mdm_engine::disk::volume_of(path) {
-                limits.total = limits
-                    .total
-                    .min(volume.free.saturating_sub(mdm_engine::disk::MARGIN));
+            // No password first, then each saved one in turn: an encrypted
+            // archive asks for it before anything is written.
+            let mut outcome = unpack_with_7zip(path, &options.tool, None, into);
+            if matches!(
+                outcome,
+                Err(mdm_extract::Error::NeedsPassword | mdm_extract::Error::WrongPassword)
+            ) {
+                for password in &options.passwords {
+                    outcome = unpack_with_7zip(
+                        path,
+                        &options.tool,
+                        Some(password.clone()),
+                        into,
+                    );
+                    if !matches!(
+                        outcome,
+                        Err(mdm_extract::Error::NeedsPassword | mdm_extract::Error::WrongPassword)
+                    ) {
+                        break;
+                    }
+                }
             }
-            let mut on_file = |_: &Path| {};
-            let mut policy = mdm_extract::Policy {
-                dest: path.parent().map(Path::to_path_buf).unwrap_or_default(),
-                subfolder: match into {
-                    Into::Smart => mdm_extract::Subfolder::Smart,
-                    Into::Folder => mdm_extract::Subfolder::Always,
-                    Into::Here => mdm_extract::Subfolder::Never,
-                },
-                password: None,
-                limits,
-                tool: mdm_extract::find_7zip(),
-                hatchzip: None,
-                in_place: false,
-                runs: None,
-                on_file: &mut on_file,
-                cancel: None,
-            };
-            let report = mdm_extract::extract(path, &mut policy).map_err(|e| {
+            let report = outcome.map_err(|e| {
                 let why = match &e {
                     mdm_extract::Error::NoTool => {
                         t("7z and RAR archives need 7-Zip, and none was found").to_string()
@@ -152,6 +173,79 @@ pub fn unpack(path: &Path, into: Into) -> Result<PathBuf, String> {
         }
         _ => unpack_with_system_tools(path, kind, into),
     }
+}
+
+/// One attempt with 7-Zip (or without, when none is installed): where the
+/// contents go, the program, and the password to try.
+fn unpack_with_7zip(
+    path: &Path,
+    tool: &Option<PathBuf>,
+    password: Option<String>,
+    into: Into,
+) -> Result<mdm_extract::Report, mdm_extract::Error> {
+    let size = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+    let mut limits = mdm_extract::Limits::for_archive(size);
+    if let Some(volume) = mdm_engine::disk::volume_of(path) {
+        limits.total = limits
+            .total
+            .min(volume.free.saturating_sub(mdm_engine::disk::MARGIN));
+    }
+    let mut on_file = |_: &Path| {};
+    let mut policy = mdm_extract::Policy {
+        dest: path.parent().map(Path::to_path_buf).unwrap_or_default(),
+        subfolder: match into {
+            Into::Smart => mdm_extract::Subfolder::Smart,
+            Into::Folder => mdm_extract::Subfolder::Always,
+            Into::Here => mdm_extract::Subfolder::Never,
+        },
+        password,
+        limits,
+        tool: tool.clone().or_else(mdm_extract::find_7zip),
+        hatchzip: None,
+        in_place: false,
+        runs: None,
+        on_file: &mut on_file,
+        cancel: None,
+    };
+    mdm_extract::extract(path, &mut policy)
+}
+
+/// The 7-Zip program found on this computer, if any (Options → Archives
+/// shows it and lets another one be chosen).
+pub fn seven_zip() -> Option<PathBuf> {
+    mdm_extract::find_7zip()
+}
+
+/// Reads a downloaded archive back, as Options → Archives asks: the system's
+/// own tester, or 7-Zip's. Err: what the tool said, cut to a row's length.
+pub fn verify(path: &Path, tool: Option<&Path>) -> Result<(), String> {
+    let Some(kind) = kind(path) else {
+        return Ok(());
+    };
+    let (program, flag): (PathBuf, &str) = match kind {
+        Kind::Zip => (PathBuf::from("unzip"), "-tq"),
+        Kind::Gz | Kind::TarGz => (PathBuf::from("gzip"), "-t"),
+        Kind::TarBz2 => (PathBuf::from("bzip2"), "-t"),
+        Kind::TarXz | Kind::Xz => (PathBuf::from("xz"), "-t"),
+        // A plain tar has no checksum to test.
+        Kind::Tar => return Ok(()),
+        Kind::SevenZip | Kind::Rar => {
+            let Some(tool) = tool.map(Path::to_path_buf).or_else(mdm_extract::find_7zip) else {
+                return Err(String::new());
+            };
+            (tool, "t")
+        }
+    };
+    let output = Command::new(&program)
+        .arg(flag)
+        .arg(path)
+        .output()
+        .map_err(|e| e.to_string())?;
+    if output.status.success() {
+        return Ok(());
+    }
+    let why = String::from_utf8_lossy(&output.stderr);
+    Err(why.trim().chars().take(160).collect())
 }
 
 /// Zip and tar still use the tools the system already has, as before.

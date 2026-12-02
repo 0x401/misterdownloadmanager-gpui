@@ -1189,22 +1189,57 @@ impl Shell {
 
         if !to_extract.is_empty() {
             let keep = self.settings.keep_archive;
-            let into = mdm_core::extract::Into::from_setting(self.settings.extract_subfolder);
+            let options = mdm_core::extract::Options {
+                into: mdm_core::extract::Into::from_setting(self.settings.extract_subfolder),
+                tool: {
+                    let chosen = self.settings.seven_zip_path.trim();
+                    (!chosen.is_empty()).then(|| std::path::PathBuf::from(chosen))
+                },
+                passwords: self
+                    .settings
+                    .archive_passwords
+                    .lines()
+                    .map(str::trim)
+                    .filter(|line| !line.is_empty())
+                    .map(str::to_owned)
+                    .collect(),
+            };
+            // Options → Archives asks for the archive to be read back once it
+            // was unpacked, up to the size given there.
+            let test = self.settings.test_archives;
+            let limit = u64::from(self.settings.test_archives_gb) * 1_000_000_000;
             cx.spawn(async move |this, cx| {
                 for (id, path) in to_extract {
                     let to_unpack = path.clone();
+                    let options = options.clone();
                     let outcome = cx
                         .background_executor()
-                        .spawn(async move { mdm_core::extract::unpack(&to_unpack, into) })
+                        .spawn(async move {
+                            let dir = mdm_core::extract::unpack(&to_unpack, &options)?;
+                            let size =
+                                std::fs::metadata(&to_unpack).map(|m| m.len()).unwrap_or(0);
+                            let fault = if test && size <= limit {
+                                mdm_core::extract::verify(&to_unpack, options.tool.as_deref()).err()
+                            } else {
+                                None
+                            };
+                            Ok::<_, String>((dir, fault))
+                        })
                         .await;
                     let _ = this.update(cx, |shell, cx| {
                         if let Some(task) = shell.tasks.iter_mut().find(|task| task.id == id) {
                             match outcome {
-                                Ok(dir) => {
-                                    task.extract = Some(fmt(
-                                        tr("Extracted to {folder}"),
-                                        &[("folder", &data(dir.display()))],
-                                    ));
+                                Ok((dir, fault)) => {
+                                    task.extract = Some(match fault {
+                                        Some(why) => fmt(
+                                            tr("The archive didn't pass its test: {why}"),
+                                            &[("why", &data(why))],
+                                        ),
+                                        None => fmt(
+                                            tr("Extracted to {folder}"),
+                                            &[("folder", &data(dir.display()))],
+                                        ),
+                                    });
                                     if !keep {
                                         let _ = std::fs::remove_file(&path);
                                     }

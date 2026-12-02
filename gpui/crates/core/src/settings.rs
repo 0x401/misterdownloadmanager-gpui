@@ -128,6 +128,18 @@ pub struct Settings {
     /// the archive's folder.
     #[serde(default)]
     pub extract_subfolder: u8,
+    /// Test an archive after its download completes (Options → Archives).
+    #[serde(default = "default_test_archives")]
+    pub test_archives: bool,
+    /// Only test archives up to this many GB.
+    #[serde(default = "default_test_gb")]
+    pub test_archives_gb: u32,
+    /// 7-Zip's program, when one was chosen; empty finds it.
+    #[serde(default)]
+    pub seven_zip_path: String,
+    /// Archive passwords tried in order, one per line.
+    #[serde(default)]
+    pub archive_passwords: String,
     /// When the queue runs by itself.
     pub schedule: Schedule,
     /// Folders for categories that do not go to `save_to`.
@@ -261,6 +273,16 @@ impl SoundEvent {
     }
 }
 
+/// The original tests an archive once its download completes.
+fn default_test_archives() -> bool {
+    true
+}
+
+/// ...up to this many gigabytes, as its Archives page has it.
+fn default_test_gb() -> u32 {
+    4
+}
+
 /// No sound until one is chosen for an event, as the original has it.
 fn default_sounds() -> [(bool, String); 4] {
     Default::default()
@@ -357,6 +379,10 @@ impl Default for Settings {
             auto_extract: false,
             keep_archive: true,
             extract_subfolder: 0,
+            test_archives: default_test_archives(),
+            test_archives_gb: default_test_gb(),
+            seven_zip_path: String::new(),
+            archive_passwords: String::new(),
             schedule: Schedule::default(),
             rules: Vec::new(),
             custom_categories: Vec::new(),
@@ -576,6 +602,10 @@ mod tests {
             auto_extract: true,
             keep_archive: false,
             extract_subfolder: 2,
+            test_archives: false,
+            test_archives_gb: 8,
+            seven_zip_path: "/usr/local/bin/7z".into(),
+            archive_passwords: "one\ntwo".into(),
             schedule: Schedule::default(),
             rules: Vec::new(),
             custom_categories: Vec::new(),

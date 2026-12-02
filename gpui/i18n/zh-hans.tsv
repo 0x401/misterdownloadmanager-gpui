@@ -76,6 +76,7 @@
 	Switch to dark mode	切换到深色模式
 	Switch to light mode	切换到浅色模式
 	System	系统设置
+	The archive didn't pass its test: {why}	压缩包未通过校验：{why}
 	The clipboard can't be read	读不到剪贴板
 	The connection closed early; Resume can carry on	连接提前中断，可重试续传
 	The connection timed out	连接超时

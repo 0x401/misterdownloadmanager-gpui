@@ -75,6 +75,7 @@
 	Switch to dark mode	Switch to dark mode
 	Switch to light mode	Switch to light mode
 	System	System
+	The archive didn't pass its test: {why}	The archive didn't pass its test: {why}
 	The clipboard can't be read	The clipboard can't be read
 	The connection closed early; Resume can carry on	The connection closed early; Resume can carry on
 	The connection timed out	The connection timed out

@@ -33,7 +33,7 @@ use gpui_kit::base::StyledExt as _;
 use gpui_kit::component::Disableable as _;
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::command::CommandState;
-use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::table::TableState;
 use gpui_kit::component::{Sizable as _, h_flex, v_flex};
@@ -421,6 +421,10 @@ pub struct Shell {
     pub(crate) sendto_link: Entity<InputState>,
     pub(crate) torrent_trackers: Entity<InputState>,
     pub(crate) _torrent_trackers_subscription: Subscription,
+    pub(crate) seven_zip_path: Entity<InputState>,
+    pub(crate) _seven_zip_subscription: Subscription,
+    pub(crate) archive_passwords: Entity<TextareaState>,
+    pub(crate) _archive_passwords_subscription: Subscription,
     // aria2's RPC: questions arrive from the process-wide listener and are
     // answered here, where the one list lives. Removed results and look-ups
     // are in-memory, as in aria2 itself.
@@ -790,6 +794,38 @@ impl Shell {
                 }
             },
         );
+        let seven_zip_path = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("7z")
+                .default_value(settings.seven_zip_path.clone())
+        });
+        let seven_zip_subscription = cx.subscribe_in(
+            &seven_zip_path,
+            window,
+            |this: &mut Self, state, event: &InputEvent, _window, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.settings.seven_zip_path = state.read(cx).value().trim().to_owned();
+                    this.persist_settings();
+                    cx.notify();
+                }
+            },
+        );
+        let archive_passwords = cx.new(|cx| {
+            let mut state = TextareaState::new(window, cx);
+            state.set_value(&settings.archive_passwords, window, cx);
+            state
+        });
+        let archive_passwords_subscription = cx.subscribe_in(
+            &archive_passwords,
+            window,
+            |this: &mut Self, state, event: &InputEvent, _window, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.settings.archive_passwords = state.read(cx).value().to_string();
+                    this.persist_settings();
+                    cx.notify();
+                }
+            },
+        );
         let helper_ytdlp_path =
             cx.new(|cx| InputState::new(window, cx).placeholder(tr("Your own yt-dlp (optional)")));
         let helper_ffmpeg_path =
@@ -874,6 +910,10 @@ impl Shell {
             sendto_link,
             torrent_trackers,
             _torrent_trackers_subscription: torrent_trackers_subscription,
+            seven_zip_path,
+            _seven_zip_subscription: seven_zip_subscription,
+            archive_passwords,
+            _archive_passwords_subscription: archive_passwords_subscription,
             aria2_removed: std::collections::VecDeque::new(),
             aria2_failed: std::collections::VecDeque::new(),
             aria2_pending: Vec::new(),

@@ -5,7 +5,7 @@
 //! sentence under an item, so neither do these pages (the wording is its
 //! own too, so the shared catalogs already hold the translations).
 
-use gpui_kit::component::Disableable as _;
+use gpui_kit::component::input::Textarea;
 use gpui_kit::component::setting::{SettingField, SettingItem};
 use gpui_kit::component::switch::Switch;
 use mdm_core::i18n::t as tr;
@@ -385,7 +385,7 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
                 |shell, on| shell.settings.keep_archive = !on,
             ),
             dropdown_item(
-                entity,
+                entity.clone(),
                 tr("What an archive holds goes:"),
                 vec![tr("Extract"), tr("Folder")],
                 vec![
@@ -402,6 +402,95 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
                     _ => "0",
                 },
                 |shell, value| shell.settings.extract_subfolder = value.parse().unwrap_or(0),
+            ),
+            switch_item(
+                entity.clone(),
+                tr("Test archives when their download completes"),
+                vec![tr("Test archive"), tr("Archives")],
+                |shell| shell.settings.test_archives,
+                |shell, on| shell.settings.test_archives = on,
+            ),
+            // The size limit, in whole gigabytes: the unit rides on the choice.
+            dropdown_item(
+                entity.clone(),
+                tr("Test archives up to"),
+                vec![tr("Test archive"), "GB"],
+                vec![
+                    ("1 GB", "1"),
+                    ("2 GB", "2"),
+                    ("4 GB", "4"),
+                    ("8 GB", "8"),
+                    ("16 GB", "16"),
+                    ("32 GB", "32"),
+                ],
+                |shell| match shell.settings.test_archives_gb {
+                    1 => "1",
+                    2 => "2",
+                    8 => "8",
+                    16 => "16",
+                    32 => "32",
+                    _ => "4",
+                },
+                |shell, value| {
+                    shell.settings.test_archives_gb = value.parse().unwrap_or(4);
+                },
+            ),
+            // 7-Zip, as the original's row: which program extracts 7z and RAR,
+            // and where a different one is chosen.
+            block_item(
+                entity.clone(),
+                "7-Zip",
+                vec!["7z", "RAR", tr("Archives"), tr("Find 7-Zip automatically")],
+                |shell, _t, cx| {
+                    let chosen = shell.settings.seven_zip_path.trim().to_owned();
+                    let program = if chosen.is_empty() {
+                        mdm_core::extract::seven_zip()
+                    } else {
+                        Some(std::path::PathBuf::from(&chosen))
+                    };
+                    let status = match &program {
+                        Some(path) => fmt(
+                            tr("7z and RAR archives are extracted by 7-Zip ({path})."),
+                            &[("path", &data(path.display()))],
+                        ),
+                        None => tr(
+                            "7z and RAR archives need 7-Zip (7-zip.org), which isn't installed.",
+                        )
+                        .to_string(),
+                    };
+                    v_flex()
+                        .gap_2()
+                        .child(div().text_xs().child(status))
+                        .child(Input::new(&shell.seven_zip_path).small().w_full())
+                        .when(!chosen.is_empty(), |this| {
+                            this.child(
+                                Button::new("seven-zip-auto")
+                                    .label(tr("Find 7-Zip automatically"))
+                                    .small()
+                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                        this.settings.seven_zip_path.clear();
+                                        this.seven_zip_path.update(cx, |input, cx| {
+                                            input.set_value("", window, cx);
+                                        });
+                                        this.persist_settings();
+                                        cx.notify();
+                                    })),
+                            )
+                        })
+                        .into_any_element()
+                },
+            ),
+            // The passwords Options → Archives tries, one per line.
+            block_item(
+                entity,
+                tr("Archive passwords"),
+                vec![tr("Archive password"), tr("Archives")],
+                |shell, _t, _cx| {
+                    v_flex()
+                        .gap_2()
+                        .child(Textarea::new(&shell.archive_passwords).h(rems(3.5)))
+                        .into_any_element()
+                },
             ),
         ],
         Section::FileTypes => vec![block_item(

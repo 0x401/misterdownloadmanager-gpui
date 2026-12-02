@@ -31,17 +31,10 @@ serde = { version = "1", features = ["derive"] }
 
 # mdm-debrid and its network client reuse the engine's own versions, so the two
 # workspaces resolve the same HTTP/TLS stack.
-axum = { version = "0.8.9", features = ["ws"] }
 base64 = "0.23.1"
-bytes = "1.12.1"
-chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
-futures = "0.3.34"
 reqwest = { version = "0.13.5", default-features = false, features = [
     "rustls", "stream", "system-proxy", "socks",
 ] }
-serde_json = "1.0.154"
-tokio-util = "0.7.20"
-url = { version = "2.5.8", features = ["serde"] }
 
 # The translations: craft-i18n reads MDM's catalogs (`i18n/<locale>.tsv`, embedded
 # by mdm-core's build script) and looks the English source text up. The same
@@ -69,7 +62,6 @@ mdm-aria2 = { path = "../crates/aria2" }
 mdm-mcp = { path = "../crates/mcp" }
 mdm-cli = { path = "../crates/cli" }
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "time", "net", "sync", "io-util", "macros"] }
-tracing = "0.1.44"
 rmcp = { version = "3.9.0", default-features = false, features = ["server", "macros", "transport-io"] }
 # The macOS menu bar icon and its menu; the same crate the original uses.
 tray-icon = "0.26.1"

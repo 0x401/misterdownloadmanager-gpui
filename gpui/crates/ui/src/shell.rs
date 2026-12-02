@@ -1461,7 +1461,7 @@ impl Shell {
 mod tests {
     // `use super::*;` is deliberately avoided: it imports gpui's own `#[test]`
     // macro, which recurses forever when expanded. Name only what we need.
-    use super::{Route, Section, View};
+    use super::View;
     use mdm_core::{Category, Status, Task};
 
     /// A row of a given status; the category comes from the file name the same

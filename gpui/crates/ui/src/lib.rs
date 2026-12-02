@@ -245,7 +245,6 @@ pub fn open_main_window(cx: &mut App) {
 #[cfg(test)]
 mod tests {
     use super::shell::{file_stem, suggested_filename, SUGGESTED_STEM_MAX};
-    use gpui_kit::px;
 
     #[test]
     fn file_stem_drops_one_extension_only() {

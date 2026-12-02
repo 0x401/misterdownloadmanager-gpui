@@ -271,63 +271,35 @@ const SOUND_EVENTS: [&str; 4] = [
 /// One Independent SettingItem per block on the General page.
 pub(crate) fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
     vec![
-        block_item(
+        // The register button alone: a row, like the switches around it.
+        row_item(
             entity.clone(),
             tr("Browser capture"),
             vec![tr("Extension"), tr("Register"), "receiver", tr("Add-on")],
-            |shell, t, cx| shell.host_button(t, cx).into_any_element(),
+            |shell, t, cx| shell.host_button(t, cx),
         ),
-        switch_item(
-            entity.clone(),
-            tr("Keep running when closing the window"),
-            vec![tr("System"), tr("menu bar"), tr("tray")],
-            |shell| shell.settings.close_to_tray,
-            |shell, on| shell.settings.close_to_tray = on,
-        ),
-        switch_item(
-            entity.clone(),
-            tr("Show downloads when the notification area icon is clicked"),
-            vec![tr("System"), tr("Downloads"), tr("tray")],
-            |shell| shell.settings.tray_panel,
-            |shell, on| shell.settings.tray_panel = on,
-        ),
-        block_item(
+        // One row, like every other switch: the portable copy's reason is the
+        // system's, and the original greys the switch without a sentence.
+        row_item(
             entity.clone(),
             tr("Launch Mister Download Manager on startup"),
             vec![tr("System"), "LaunchAgent", tr("autostart")],
-            |shell, t, cx| {
-                // A portable copy writes nothing outside its folder: the
-                // switch is greyed, as the original greys it.
+            |shell, _t, cx| {
                 let portable = mdm_core::store::portable_dir().is_some();
-                v_flex()
-                    .gap_2()
-                    .child(
-                        Switch::new("launch-startup")
-                            .accessibility_label(tr("Launch Mister Download Manager on startup"))
-                            .checked(!portable && shell.settings.launch_on_startup)
-                            .disabled(portable)
-                            .on_change(cx.listener(|this, on: &bool, _, cx| {
-                                match mdm_core::launch::set(*on) {
-                                    Ok(message) => {
-                                        this.settings.launch_on_startup = *on;
-                                        this.general_note = message;
-                                    }
-                                    Err(why) => this.general_note = why,
-                                }
-                                cx.notify();
-                            })),
-                    )
-                    .when(!shell.general_note.is_empty(), |this| {
-                        this.child(
-                            div()
-                                .text_xs()
-                                .text_color(t.text_tertiary)
-                                .child(shell.general_note.clone()),
-                        )
-                    })
+                Switch::new("launch-startup")
+                    .accessibility_label(tr("Launch Mister Download Manager on startup"))
+                    .checked(!portable && shell.settings.launch_on_startup)
+                    .disabled(portable)
+                    .on_change(cx.listener(|this, on: &bool, _, cx| {
+                        if mdm_core::launch::set(*on).is_ok() {
+                            this.settings.launch_on_startup = *on;
+                        }
+                        cx.notify();
+                    }))
                     .into_any_element()
             },
         ),
+
         switch_item(
             entity.clone(),
             tr("Keep private-window downloads in the list"),

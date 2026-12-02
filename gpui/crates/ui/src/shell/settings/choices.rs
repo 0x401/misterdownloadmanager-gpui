@@ -308,11 +308,12 @@ impl Shell {
         } else {
             tr("Register")
         };
+        // Its width is the label's: "Remove" is wider than "Register", and a
+        // fixed width cut one of them short.
         Button::new("host-toggle")
             .label(label)
             .primary()
             .small()
-            .w(rems(3.75))
             .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                 this.toggle_browser_host(!registered, cx);
             }))

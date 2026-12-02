@@ -6,7 +6,6 @@ use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::switch::Switch;
 use mdm_core::Category;
 use mdm_core::i18n::t as tr;
-use mdm_core::settings::{ProxyMode, StartupView};
 
 use super::*;
 
@@ -88,44 +87,6 @@ impl Shell {
         }))
         .into_any_element()
     }
-    pub(crate) fn startup_choice(
-        &self,
-        _t: &Tokens,
-        view: StartupView,
-        label: &'static str,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let active = self.settings.startup_view == view;
-        Button::new(ElementId::Name(format!("startup-{label}").into()))
-            .label(label)
-            .small()
-            .selected(active)
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                this.settings.startup_view = view;
-                this.persist_settings();
-                cx.notify();
-            }))
-            .into_any_element()
-    }
-    pub(crate) fn proxy_mode(
-        &self,
-        _t: &Tokens,
-        mode: ProxyMode,
-        label: &'static str,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let active = self.settings.proxy.mode == mode;
-        Button::new(ElementId::Name(format!("proxy-mode-{label}").into()))
-            .label(label)
-            .small()
-            .selected(active)
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                this.settings.proxy.mode = mode;
-                this.persist_settings();
-                cx.notify();
-            }))
-            .into_any_element()
-    }
     pub(crate) fn proxy_input(
         &self,
         t: &Tokens,
@@ -169,30 +130,6 @@ impl Shell {
             .into_any_element()
     }
 
-    pub(crate) fn proxy_toggle(
-        &self,
-        _t: &Tokens,
-        which: ProxyToggle,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let (label, on) = match which {
-            ProxyToggle::Http => ("HTTP", self.settings.proxy.http),
-            ProxyToggle::Https => ("HTTPS", self.settings.proxy.https),
-        };
-        self.bool_switch(
-            match which {
-                ProxyToggle::Http => "proxy-toggle-http",
-                ProxyToggle::Https => "proxy-toggle-https",
-            },
-            label,
-            on,
-            cx,
-            move |this, on| match which {
-                ProxyToggle::Http => this.settings.proxy.http = on,
-                ProxyToggle::Https => this.settings.proxy.https = on,
-            },
-        )
-    }
     pub(crate) fn folder_choice(
         &self,
         _t: &Tokens,
@@ -213,18 +150,6 @@ impl Shell {
             .into_any_element()
     }
     /// The sound-on-finish boolean, as one switch.
-    pub(crate) fn sound_choice(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
-        self.on_off_choice(
-            t,
-            "sound",
-            tr("Play a sound"),
-            self.settings.sound_on_done,
-            cx,
-            |this, on| {
-                this.settings.sound_on_done = on;
-            },
-        )
-    }
 
     /// A boolean setting shown as one `Switch`, replacing the old On/Off
     /// button pair. `label` names the setting, so the control has an
@@ -262,39 +187,6 @@ impl Shell {
     ) -> AnyElement {
         self.bool_switch_named(id, label, active_value, cx, set)
     }
-    pub(crate) fn active_step(
-        &self,
-        _t: &Tokens,
-        glyph: &'static str,
-        by: i32,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        Button::new(ElementId::Name(format!("active-{by}").into()))
-            .label(glyph)
-            .small()
-            .ghost()
-            .tooltip(if by > 0 {
-                tr("Increase")
-            } else {
-                tr("Decrease")
-            })
-            .accessibility_label(if by > 0 {
-                tr("Increase")
-            } else {
-                tr("Decrease")
-            })
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                let next = this.settings.active() as i32 + by;
-                this.settings.max_active = next.clamp(
-                    mdm_core::settings::MIN_ACTIVE as i32,
-                    mdm_core::settings::MAX_ACTIVE as i32,
-                ) as u32;
-                this.persist_settings();
-                this.pump(cx);
-                cx.notify();
-            }))
-            .into_any_element()
-    }
     pub(crate) fn row_limit_choice(
         &self,
         _t: &Tokens,
@@ -323,37 +215,6 @@ impl Shell {
                     this.tasks[at].speed_limit = bytes;
                     this.apply_limit(at, cx);
                 }
-            }))
-            .into_any_element()
-    }
-    pub(crate) fn speed_choice(
-        &self,
-        _t: &Tokens,
-        bytes: u64,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let active = self.settings.speed_limit == bytes;
-        let label = if bytes == 0 {
-            tr("No limit").to_string()
-        } else {
-            format!("{} MB/s", bytes / 1_000_000)
-        };
-        Button::new(ElementId::Name(format!("speed-{bytes}").into()))
-            .label(label)
-            .small()
-            .selected(active)
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                this.settings.speed_limit = bytes;
-                this.persist_settings();
-                // Takes effect now; rows with their own cap keep it.
-                for task in this.tasks.clone() {
-                    let pos = this.jobs().iter().position(|job| job.id() == task.id);
-                    if let Some(pos) = pos {
-                        let limit = this.limit_for(&task);
-                        this.jobs()[pos].set_limit(limit);
-                    }
-                }
-                cx.notify();
             }))
             .into_any_element()
     }
@@ -398,72 +259,5 @@ impl Shell {
         // what the browser will actually do.
         self.host_registered = query_host_status();
         cx.notify();
-    }
-    pub(crate) fn step_button(
-        &self,
-        _t: &Tokens,
-        glyph: &'static str,
-        by: i32,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        Button::new(ElementId::Name(format!("conn-{by}").into()))
-            .label(glyph)
-            .small()
-            .ghost()
-            .tooltip(if by > 0 {
-                tr("Increase")
-            } else {
-                tr("Decrease")
-            })
-            .accessibility_label(if by > 0 {
-                tr("Increase")
-            } else {
-                tr("Decrease")
-            })
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                let next = this.settings.connections() as i32 + by;
-                this.settings.max_connections = next.clamp(
-                    mdm_core::settings::MIN_CONNECTIONS as i32,
-                    mdm_core::settings::MAX_CONNECTIONS as i32,
-                ) as u32;
-                this.persist_settings();
-                cx.notify();
-            }))
-            .into_any_element()
-    }
-    pub(crate) fn theme_choice(
-        &self,
-        _t: &Tokens,
-        label: &'static str,
-        dark: bool,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let active = self.dark == dark;
-        Button::new(label)
-            .label(label)
-            .small()
-            .selected(active)
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                this.dark = dark;
-                cx.notify();
-            }))
-            .into_any_element()
-    }
-    pub(crate) fn density_choice(
-        &self,
-        _t: &Tokens,
-        density: Density,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let active = self.density == density;
-        Button::new(density.label())
-            .label(density.label())
-            .small()
-            .selected(active)
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                this.density = density;
-                cx.notify();
-            }))
-            .into_any_element()
     }
 }

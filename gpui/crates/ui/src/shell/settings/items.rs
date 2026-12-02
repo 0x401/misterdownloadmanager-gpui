@@ -1,5 +1,9 @@
 //! The setting rows themselves: one factory per control kind, and the
 //! lists a page hands to gpui-kit's `Settings` so its search can match them.
+//!
+//! A row is a title and its control: the original Options dialog writes no
+//! sentence under an item, so neither do these pages (the wording is its
+//! own too, so the shared catalogs already hold the translations).
 
 use gpui_kit::component::setting::{SettingField, SettingItem};
 use mdm_core::i18n::t as tr;
@@ -11,7 +15,6 @@ use super::*;
 pub(crate) fn block_item<F>(
     entity: Entity<Shell>,
     title: &'static str,
-    hint: &'static str,
     keywords: Vec<&'static str>,
     render: F,
 ) -> SettingItem
@@ -22,17 +25,13 @@ where
     SettingItem::render(move |_options, _window, app| {
         app.update_entity(&getter, |shell, cx| {
             let t = shell.tokens();
-            // Keep the original card (title + hint + border) around the control.
+            // Keep the original card (title + border) around the control.
             // Without it the fields would float loose on the page.
-            setting_group(&t, title, hint, render(shell, &t, cx)).into_any_element()
+            setting_group(&t, title, render(shell, &t, cx)).into_any_element()
         })
     })
     .layout(gpui_kit::Axis::Vertical)
-    .keywords(
-        std::iter::once(title)
-            .chain(std::iter::once(hint))
-            .chain(keywords.into_iter()),
-    )
+    .keywords(std::iter::once(title).chain(keywords))
 }
 
 /// The interface's language: every catalog the suite ships (91 of them, each
@@ -72,9 +71,6 @@ pub(crate) fn language_item(entity: Entity<Shell>) -> SettingItem {
             },
         ),
     )
-    .description(tr(
-        "Every window's language. Follow the system uses the one the system is set to.",
-    ))
     .keywords(["Language", "language", "Regional"])
 }
 
@@ -83,7 +79,6 @@ pub(crate) fn language_item(entity: Entity<Shell>) -> SettingItem {
 pub(crate) fn dropdown_item<F, G>(
     entity: Entity<Shell>,
     title: &'static str,
-    hint: &'static str,
     keywords: Vec<&'static str>,
     options: Vec<(&'static str, &'static str)>,
     get: F,
@@ -118,19 +113,13 @@ where
             },
         ),
     )
-    .description(hint)
-    .keywords(
-        std::iter::once(title)
-            .chain(std::iter::once(hint))
-            .chain(keywords.into_iter()),
-    )
+    .keywords(std::iter::once(title).chain(keywords))
 }
 
 /// A bounded integer setting with gpui-kit's native NumberInput field.
 pub(crate) fn number_item<F, G>(
     entity: Entity<Shell>,
     title: &'static str,
-    hint: &'static str,
     keywords: Vec<&'static str>,
     min: f64,
     max: f64,
@@ -162,12 +151,7 @@ where
             },
         ),
     )
-    .description(hint)
-    .keywords(
-        std::iter::once(title)
-            .chain(std::iter::once(hint))
-            .chain(keywords.into_iter()),
-    )
+    .keywords(std::iter::once(title).chain(keywords))
 }
 
 /// Global speed cap as a native Dropdown, applying the new cap to live jobs.
@@ -212,9 +196,6 @@ pub(crate) fn speed_item(entity: Entity<Shell>) -> SettingItem {
             },
         ),
     )
-    .description(tr(
-        "The whole program's download limit; it applies to running downloads at once.",
-    ))
     .keywords(["Speed limit", "Speed", "MB", "KB", "Downloads"])
 }
 
@@ -223,7 +204,6 @@ pub(crate) fn speed_item(entity: Entity<Shell>) -> SettingItem {
 pub(crate) fn switch_item<F, G>(
     entity: Entity<Shell>,
     title: &'static str,
-    hint: &'static str,
     keywords: Vec<&'static str>,
     get: F,
     set: G,
@@ -247,12 +227,7 @@ where
             },
         ),
     )
-    .description(hint)
-    .keywords(
-        std::iter::once(title)
-            .chain(std::iter::once(hint))
-            .chain(keywords.into_iter()),
-    )
+    .keywords(std::iter::once(title).chain(keywords))
 }
 
 /// One Independent SettingItem per block on the General page.
@@ -261,7 +236,6 @@ pub(crate) fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
         dropdown_item(
             entity.clone(),
             tr("Show on startup"),
-            tr("Which page the program opens on."),
             vec![
                 tr("Startup page"),
                 tr("All Downloads"),
@@ -289,7 +263,6 @@ pub(crate) fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
         block_item(
             entity.clone(),
             tr("Portable mode"),
-            tr("Downloads and settings travel with the program's folder."),
             vec!["data", tr("portable")],
             |_shell, t, _cx| {
                 field(
@@ -307,7 +280,6 @@ pub(crate) fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
         block_item(
             entity.clone(),
             tr("Browser capture"),
-            tr("The extension hands downloads to this program."),
             vec![
                 tr("Extension"),
                 tr("Register"),
@@ -365,7 +337,6 @@ pub(crate) fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
         block_item(
             entity.clone(),
             tr("Crash reports"),
-            tr("Errors are written to the crashes folder."),
             vec!["crashes", tr("crash")],
             |_shell, t, _cx| {
                 field(
@@ -386,7 +357,6 @@ pub(crate) fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
         switch_item(
             entity.clone(),
             tr("Remember the window's place"),
-            tr("The window opens where and as large as it was last time."),
             vec![tr("Window position"), tr("Size"), tr("memory")],
             |shell| shell.settings.restore_window,
             |shell, on| shell.settings.restore_window = on,
@@ -394,7 +364,6 @@ pub(crate) fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
         switch_item(
             entity.clone(),
             tr("Keep running when closing the window"),
-            tr("Checked, a click on MDM's icon shows what is downloading, with Pause and Cancel, and a double click opens the window; unchecked, a click shows or hides the window"),
             vec![tr("System"), tr("menu bar"), tr("tray")],
             |shell| shell.settings.close_to_tray,
             |shell, on| shell.settings.close_to_tray = on,
@@ -402,29 +371,44 @@ pub(crate) fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
         switch_item(
             entity.clone(),
             tr("Show downloads when the notification area icon is clicked"),
-            tr("Checked, a click on MDM's icon shows what is downloading, with Pause and Cancel, and a double click opens the window; unchecked, a click shows or hides the window"),
             vec![tr("System"), tr("Downloads"), tr("tray")],
             |shell| shell.settings.tray_panel,
             |shell, on| shell.settings.tray_panel = on,
         ),
-        switch_item(
+        block_item(
             entity.clone(),
-            tr("Launch at startup"),
-            tr("Start this program with the system."),
+            tr("Launch Mister Download Manager on startup"),
             vec![tr("System"), "LaunchAgent", tr("autostart")],
-            |shell| shell.settings.launch_on_startup,
-            |shell, on| match mdm_core::launch::set(on) {
-                Ok(message) => {
-                    shell.settings.launch_on_startup = on;
-                    shell.general_note = message;
-                }
-                Err(why) => shell.general_note = why,
+            |shell, t, cx| {
+                v_flex()
+                    .gap_2()
+                    .child(shell.bool_switch_named(
+                        "launch-startup",
+                        tr("Launch Mister Download Manager on startup"),
+                        shell.settings.launch_on_startup,
+                        cx,
+                        |this, on| match mdm_core::launch::set(on) {
+                            Ok(message) => {
+                                this.settings.launch_on_startup = on;
+                                this.general_note = message;
+                            }
+                            Err(why) => this.general_note = why,
+                        },
+                    ))
+                    .when(!shell.general_note.is_empty(), |this| {
+                        this.child(
+                            div()
+                                .text_xs()
+                                .text_color(t.text_tertiary)
+                                .child(shell.general_note.clone()),
+                        )
+                    })
+                    .into_any_element()
             },
         ),
         switch_item(
             entity.clone(),
-            tr("Keep private downloads"),
-            tr("A private window's downloads stay in the list after it closes."),
+            tr("Keep private-window downloads in the list"),
             vec![tr("System"), tr("private"), tr("private")],
             |shell| shell.settings.keep_private_downloads,
             |shell, on| shell.settings.keep_private_downloads = on,
@@ -432,27 +416,9 @@ pub(crate) fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
         switch_item(
             entity.clone(),
             tr("Confirm before deleting downloads"),
-            tr("Delete the selected downloads (asks first)"),
             vec![tr("System"), tr("Confirm"), tr("Downloads")],
             |shell| shell.settings.confirm_delete,
             |shell, on| shell.settings.confirm_delete = on,
-        ),
-        block_item(
-            entity,
-            tr("Launch at startup status"),
-            tr("How setting the launch at startup went last time."),
-            vec![tr("System"), tr("Result")],
-            |shell, t, _cx| {
-                div()
-                    .text_xs()
-                    .text_color(t.text_tertiary)
-                    .child(if shell.general_note.is_empty() {
-                        tr("The launch setting hasn't been changed yet").to_string()
-                    } else {
-                        shell.general_note.clone()
-                    })
-                    .into_any_element()
-            },
         ),
     ]
 }
@@ -464,7 +430,6 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
             dropdown_item(
                 entity.clone(),
                 tc("menu", "Theme"),
-                tr("The interface's colours."),
                 vec![tr("Light"), tr("Dark"), tr("Appearance")],
                 vec![(tr("Light"), "light"), (tr("Dark"), "dark")],
                 |shell| if shell.dark { "dark" } else { "light" },
@@ -472,8 +437,7 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
             ),
             dropdown_item(
                 entity,
-                tr("List density"),
-                tr("How tall each row of the list is."),
+                tr("Density"),
                 vec![tr("Compact"), tr("Cozy"), tr("Density")],
                 vec![
                     (tr("Compact"), "compact"),
@@ -497,20 +461,46 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
         Section::Downloads => vec![
             number_item(
                 entity.clone(),
-                tr("Downloads at a time"),
-                tr("How many downloads run at once; the rest wait."),
+                tr("Simultaneous downloads"),
                 vec![tr("concurrent"), tr("count"), tr("queue")],
                 mdm_core::settings::MIN_ACTIVE as f64,
                 mdm_core::settings::MAX_ACTIVE as f64,
                 |shell| shell.settings.active() as f64,
                 |shell, value| shell.settings.max_active = value,
             ),
-            speed_item(entity),
+            speed_item(entity.clone()),
+            // MDM's own columns and video options: each a switch of its own.
+            switch_item(
+                entity.clone(),
+                tc("column", "Download duration"),
+                vec![tr("column"), tr("time")],
+                |shell| shell.settings.show_duration,
+                |shell, on| {
+                    shell.settings.show_duration = on;
+                },
+            ),
+            switch_item(
+                entity.clone(),
+                tr("Embed chapters"),
+                vec![tr("chapters"), "ffmpeg"],
+                |shell| shell.settings.video_chapters,
+                |shell, on| {
+                    shell.settings.video_chapters = on;
+                },
+            ),
+            switch_item(
+                entity,
+                tr("Split into chapters"),
+                vec![tr("chapters"), tr("Split")],
+                |shell| shell.settings.video_split_chapters,
+                |shell, on| {
+                    shell.settings.video_split_chapters = on;
+                },
+            ),
         ],
         Section::Sounds => vec![switch_item(
             entity,
-            tr("Play a sound when a download finishes"),
-            tr("A short sound plays when a download finishes."),
+            tr("Play a sound"),
             vec![tr("Sounds"), tr("sound"), tr("sound")],
             |shell| shell.settings.sound_on_done,
             |shell, on| shell.settings.sound_on_done = on,
@@ -520,9 +510,6 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
             switch_item(
                 entity.clone(),
                 tr("Extract archives"),
-                tr(
-                    "Zip, tar and the like are extracted to a folder of the same name when they finish.",
-                ),
                 vec!["zip", "tar", tr("Archives")],
                 |shell| shell.settings.auto_extract,
                 |shell, on| shell.settings.auto_extract = on,
@@ -530,7 +517,6 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
             switch_item(
                 entity,
                 tr("Keep the archive"),
-                tr("The archive downloaded stays after extracting."),
                 vec![tr("Keep"), tr("Delete")],
                 |shell| shell.settings.keep_archive,
                 |shell, on| shell.settings.keep_archive = on,
@@ -539,7 +525,6 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
         Section::FileTypes => vec![block_item(
             entity,
             tr("A folder per file type"),
-            tr("Each category can have a folder of its own."),
             vec![tr("Category"), tr("Folder"), tr("Folder")],
             |shell, t, cx| {
                 v_flex()
@@ -556,7 +541,6 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
         Section::SaveTo => vec![block_item(
             entity,
             tr("Save to"),
-            tr("New downloads are saved in this folder."),
             vec![
                 tr("default folder"),
                 tr("Desktop"),
@@ -596,13 +580,16 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
 }
 
 /// Independent items for the pages with larger controls.
-pub(crate) fn complex_items(section: Section, entity: Entity<Shell>) -> Vec<SettingItem> {
+pub(crate) fn complex_items(
+    section: Section,
+    entity: Entity<Shell>,
+    proxy_mode: ProxyMode,
+) -> Vec<SettingItem> {
     match section {
         Section::Connection => vec![
             number_item(
                 entity.clone(),
-                tr("Connections per download"),
-                tr("How many connections one download may open at once (1–32)."),
+                tr("Default max. conn. number"),
                 vec![tr("Segments"), tr("concurrent"), tr("Connection")],
                 mdm_core::settings::MIN_CONNECTIONS as f64,
                 mdm_core::settings::MAX_CONNECTIONS as f64,
@@ -612,7 +599,6 @@ pub(crate) fn complex_items(section: Section, entity: Entity<Shell>) -> Vec<Sett
             block_item(
                 entity,
                 tr("Site rules"),
-                tr("Per site: connections, user agent, headers, browser-like connections."),
                 vec![tr("Headers"), tr("Browser-like"), "User-Agent", tr("site")],
                 |shell, t, cx| {
                     v_flex()
@@ -676,13 +662,19 @@ pub(crate) fn complex_items(section: Section, entity: Entity<Shell>) -> Vec<Sett
             let getter = entity.clone();
             let setter = entity.clone();
             let mode_item = SettingItem::new(
-                tr("Proxy mode"),
+                tr("Proxy / Socks"),
                 SettingField::dropdown(
                     vec![
-                        ("none".into(), tr("No proxy").into()),
-                        ("system".into(), tr("System").into()),
-                        ("manual".into(), tr("Manual").into()),
-                        ("pac".into(), tr("Automatic").into()),
+                        ("none".into(), tr("No proxy/socks").into()),
+                        ("system".into(), tr("Use system settings").into()),
+                        (
+                            "manual".into(),
+                            tr("Manual proxy/socks configuration").into(),
+                        ),
+                        (
+                            "pac".into(),
+                            tr("Use automatic configuration script").into(),
+                        ),
                     ],
                     move |app: &App| {
                         let m = app.read_entity(&getter, |shell, _| shell.settings.proxy.mode);
@@ -707,110 +699,108 @@ pub(crate) fn complex_items(section: Section, entity: Entity<Shell>) -> Vec<Sett
                     },
                 ),
             )
-            .description(tr(
-                "New downloads take this route; the ones already going stay as they are.",
-            ))
             .keywords(["Proxy", "Socks", "PAC", "system proxy"]);
-            let note_item = block_item(
-                entity.clone(),
-                tr("Proxy status"),
-                tr("Whether the proxy as set can be used."),
-                vec![tr("Proxy"), tr("Status")],
-                |shell, t, _cx| {
-                    let ready = shell.settings.proxy.ready();
-                    let note = match shell.settings.proxy.mode {
-                        ProxyMode::None => tr("Straight to the network, no proxy."),
-                        ProxyMode::System => tr("The proxy the system's network settings give."),
-                        ProxyMode::Manual if ready => {
-                            tr("The address works; new downloads go through this proxy.")
-                        }
-                        ProxyMode::Manual => {
-                            tr("Fill in an address with a port, and tick at least one scheme.")
-                        }
-                        ProxyMode::Pac if ready => {
-                            tr("The script is ready; it decides the proxy for each address.")
-                        }
-                        ProxyMode::Pac => tr("The script needs a FindProxyForURL function."),
-                    };
-                    div()
-                        .text_xs()
-                        .text_color(if ready { t.text_tertiary } else { t.danger })
-                        .child(note)
-                        .into_any_element()
-                },
-            );
-            let manual_item = block_item(
-                entity.clone(),
-                tr("Manual"),
-                tr("Write it as http://host:port."),
-                vec![
-                    tr("Address"),
-                    tr("UserName"),
-                    tr("Password"),
-                    "HTTP",
-                    "Socks",
-                ],
-                |shell, t, cx| {
-                    if shell.settings.proxy.mode != ProxyMode::Manual {
-                        return div().into_any_element();
-                    }
-                    v_flex()
-                        .gap_3()
-                        .child(shell.proxy_input(t, tr("Address"), &shell.proxy_url))
-                        .child(shell.proxy_input(t, tr("UserName"), &shell.proxy_user))
-                        .child(shell.proxy_input(t, tr("Password"), &shell.proxy_password))
-                        .child(
-                            h_flex()
-                                .gap_2()
-                                .items_center()
-                                .child(
-                                    div()
-                                        .w(rems(4.0))
-                                        .flex_shrink_0()
-                                        .text_xs()
-                                        .text_color(t.text_tertiary)
-                                        .child(tr("For")),
-                                )
-                                .child(shell.bool_switch(
-                                    "proxy-http",
-                                    "HTTP",
-                                    shell.settings.proxy.http,
-                                    cx,
-                                    |this, on| this.settings.proxy.http = on,
-                                ))
-                                .child(shell.bool_switch(
-                                    "proxy-https",
-                                    "HTTPS",
-                                    shell.settings.proxy.https,
-                                    cx,
-                                    |this, on| this.settings.proxy.https = on,
-                                )),
-                        )
-                        .into_any_element()
-                },
-            );
-            let pac_item = block_item(
-                entity,
-                tr("Automatic configuration script"),
-                tr("Paste the PAC script."),
-                vec!["PAC", tr("Script"), "FindProxyForURL"],
-                |shell, t, _cx| {
-                    if shell.settings.proxy.mode != ProxyMode::Pac {
-                        return div().into_any_element();
-                    }
-                    v_flex()
-                        .gap_3()
-                        .child(shell.proxy_input(t, tr("Script"), &shell.proxy_script))
-                        .into_any_element()
-                },
-            );
-            vec![mode_item, note_item, manual_item, pac_item]
+            // The status line and the fields a mode needs: a card appears
+            // only for the mode chosen, as the original's greyed fields do.
+            let mut items = vec![mode_item];
+            if matches!(proxy_mode, ProxyMode::Manual | ProxyMode::Pac) {
+                items.push(block_item(
+                    entity.clone(),
+                    tr("Proxy status"),
+                    vec![tr("Proxy"), tr("Status")],
+                    |shell, t, _cx| {
+                        let ready = shell.settings.proxy.ready();
+                        let note = match shell.settings.proxy.mode {
+                            ProxyMode::None => tr("Straight to the network, no proxy."),
+                            ProxyMode::System => {
+                                tr("The proxy the system's network settings give.")
+                            }
+                            ProxyMode::Manual if ready => {
+                                tr("The address works; new downloads go through this proxy.")
+                            }
+                            ProxyMode::Manual => {
+                                tr("Fill in an address with a port, and tick at least one scheme.")
+                            }
+                            ProxyMode::Pac if ready => {
+                                tr("The script is ready; it decides the proxy for each address.")
+                            }
+                            ProxyMode::Pac => tr("The script needs a FindProxyForURL function."),
+                        };
+                        div()
+                            .text_xs()
+                            .text_color(if ready { t.text_tertiary } else { t.danger })
+                            .child(note)
+                            .into_any_element()
+                    },
+                ));
+            }
+            if proxy_mode == ProxyMode::Manual {
+                items.push(block_item(
+                    entity.clone(),
+                    tr("Manual proxy/socks configuration"),
+                    vec![
+                        tr("Address"),
+                        tr("UserName"),
+                        tr("Password"),
+                        "HTTP",
+                        "Socks",
+                    ],
+                    |shell, t, cx| {
+                        v_flex()
+                            .gap_3()
+                            .child(shell.proxy_input(t, tr("Address"), &shell.proxy_url))
+                            .child(shell.proxy_input(t, tr("UserName"), &shell.proxy_user))
+                            .child(shell.proxy_input(t, tr("Password"), &shell.proxy_password))
+                            .child(
+                                h_flex()
+                                    .gap_2()
+                                    .items_center()
+                                    .child(
+                                        div()
+                                            .w(rems(4.0))
+                                            .flex_shrink_0()
+                                            .text_xs()
+                                            .text_color(t.text_tertiary)
+                                            .child(tr("Type")),
+                                    )
+                                    .child(shell.bool_switch(
+                                        "proxy-http",
+                                        "HTTP",
+                                        shell.settings.proxy.http,
+                                        cx,
+                                        |this, on| this.settings.proxy.http = on,
+                                    ))
+                                    .child(shell.bool_switch(
+                                        "proxy-https",
+                                        "HTTPS",
+                                        shell.settings.proxy.https,
+                                        cx,
+                                        |this, on| this.settings.proxy.https = on,
+                                    )),
+                            )
+                            .into_any_element()
+                    },
+                ));
+            }
+            if proxy_mode == ProxyMode::Pac {
+                items.push(block_item(
+                    entity,
+                    tr("Use automatic configuration script"),
+                    vec!["PAC", tr("Script"), "FindProxyForURL"],
+                    |shell, t, _cx| {
+                        v_flex()
+                            .gap_3()
+                            .child(shell.proxy_input(t, tr("Script"), &shell.proxy_script))
+                            .into_any_element()
+                    },
+                ));
+            }
+            items
         }
         Section::Torrents => vec![
             block_item(
                 entity.clone(),
                 tr("Custom trackers"),
-                tr("Added to every new public torrent. Private torrents are left alone."),
                 vec![tr("Trackers"), tr("Torrents"), tr("Public")],
                 |shell, _t, _cx| {
                     Input::new(&shell.torrent_trackers)
@@ -821,7 +811,6 @@ pub(crate) fn complex_items(section: Section, entity: Entity<Shell>) -> Vec<Sett
             block_item(
                 entity.clone(),
                 tr("Peer-to-peer traffic"),
-                tr("Magnet links and .torrent files run in the same session as the original app."),
                 vec!["Magnet", ".torrent", "SOCKS5", "DHT"],
                 |shell, _t, cx| {
                     v_flex()
@@ -833,19 +822,12 @@ pub(crate) fn complex_items(section: Section, entity: Entity<Shell>) -> Vec<Sett
                             cx,
                             |this, on| this.settings.torrent_proxy = on,
                         ))
-                        .child(
-                            div()
-                                .text_xs()
-                                .text_color(_t.text_tertiary)
-                                .child(tr("Only a manual SOCKS5 proxy is used: an HTTP one would let UDP trackers and DHT go around it. Changing this takes effect at the next start.")),
-                        )
                         .into_any_element()
                 },
             ),
             block_item(
                 entity.clone(),
                 tr("Sharing limits"),
-                tr("A finished torrent keeps sharing until one of these limits is reached; with none set it shares forever."),
                 vec![tr("Sharing"), tr("Ratio"), tr("Seed")],
                 |shell, _t, cx| {
                     v_flex()
@@ -877,7 +859,6 @@ pub(crate) fn complex_items(section: Section, entity: Entity<Shell>) -> Vec<Sett
             number_item(
                 entity.clone(),
                 tr("Share ratio to stop at"),
-                tr("Sent bytes divided by the bytes received, as a percentage (200% = 2.0)."),
                 vec![tr("Ratio"), tr("Seed")],
                 100.0,
                 1000.0,
@@ -887,7 +868,6 @@ pub(crate) fn complex_items(section: Section, entity: Entity<Shell>) -> Vec<Sett
             number_item(
                 entity.clone(),
                 tr("Minutes to share"),
-                tr("How long a finished torrent is shared before it stops."),
                 vec![tr("Time"), tr("Seed")],
                 1.0,
                 10080.0,
@@ -897,7 +877,6 @@ pub(crate) fn complex_items(section: Section, entity: Entity<Shell>) -> Vec<Sett
             number_item(
                 entity,
                 tr("Combined upload cap (KB/s)"),
-                tr("How fast all torrents together may send data; 0 means no cap."),
                 vec![tr("Upload"), tr("Speed")],
                 1.0,
                 100_000.0,
@@ -905,54 +884,56 @@ pub(crate) fn complex_items(section: Section, entity: Entity<Shell>) -> Vec<Sett
                 |shell, value| shell.settings.torrent_upload_kb = value,
             ),
         ],
-        Section::Helpers => {
-            vec![
-                block_item(
-                    entity.clone(),
-                    "yt-dlp",
-                    tr("Reads video sites and lists their qualities."),
-                    vec![tr("Video"), tr("Quality"), tr("Install")],
-                    |shell, t, cx| {
-                        shell.helper_group(t, mdm_core::helpers::HelperKind::YtDlp, tr("Reads video sites, lists their qualities and downloads videos."), cx).into_any_element()
-                    },
-                ),
-                block_item(
-                    entity.clone(),
-                    "ffmpeg",
-                    tr("Joins picture and sound, and converts formats."),
-                    vec![tr("join"), tr("convert")],
-                    |shell, t, cx| {
-                        shell.helper_group(t, mdm_core::helpers::HelperKind::Ffmpeg, tr("Joins picture and sound, and converts formats; a copy installed on the system works too."), cx).into_any_element()
-                    },
-                ),
-                block_item(
-                    entity.clone(),
-                    "Node.js",
-                    tr("Runs JavaScript for video sites like YouTube."),
-                    vec![tr("JavaScript"), tr("runtime"), tr("YouTube")],
-                    |shell, t, cx| {
-                        shell.helper_group(t, mdm_core::helpers::HelperKind::JsRuntime, tr("Runs JavaScript for sites like YouTube so all video qualities are listed."), cx).into_any_element()
-                    },
-                ),
-                block_item(
-                    entity,
-                    "gallery-dl",
-                    tr("Downloads the images of a gallery page."),
-                    vec![tr("image"), tr("gallery"), tr("Install")],
-                    |shell, t, cx| {
-                        shell.helper_group(t, mdm_core::helpers::HelperKind::GalleryDl, tr("Downloads the images of a gallery page into one folder."), cx).into_any_element()
-                    },
-                ),
-            ]
-        }
+        Section::Helpers => vec![
+            block_item(
+                entity.clone(),
+                "yt-dlp",
+                vec![tr("Video"), tr("Quality"), tr("Install")],
+                |shell, t, cx| {
+                    shell
+                        .helper_group(t, mdm_core::helpers::HelperKind::YtDlp, cx)
+                        .into_any_element()
+                },
+            ),
+            block_item(
+                entity.clone(),
+                "ffmpeg",
+                vec![tr("join"), tr("convert")],
+                |shell, t, cx| {
+                    shell
+                        .helper_group(t, mdm_core::helpers::HelperKind::Ffmpeg, cx)
+                        .into_any_element()
+                },
+            ),
+            block_item(
+                entity.clone(),
+                "Node.js",
+                vec![tr("JavaScript"), tr("runtime"), tr("YouTube")],
+                |shell, t, cx| {
+                    shell
+                        .helper_group(t, mdm_core::helpers::HelperKind::JsRuntime, cx)
+                        .into_any_element()
+                },
+            ),
+            block_item(
+                entity,
+                "gallery-dl",
+                vec![tr("image"), tr("gallery"), tr("Install")],
+                |shell, t, cx| {
+                    shell
+                        .helper_group(t, mdm_core::helpers::HelperKind::GalleryDl, cx)
+                        .into_any_element()
+                },
+            ),
+        ],
         _ => Vec::new(),
     }
 }
 
 /// Search words for one section. gpui-kit searches only a SettingItem's
-/// title, description and keywords. Since each section's view is one custom
-/// item, list every block it holds here so a search for a block's name still
-/// finds its page.
+/// title and keywords. Since each section's view is one custom item, list
+/// every block it holds here so a search for a block's name still finds its
+/// page.
 pub(crate) fn section_keywords(section: Section) -> Vec<&'static str> {
     match section {
         Section::General => vec![
@@ -1036,14 +1017,7 @@ pub(crate) fn section_keywords(section: Section) -> Vec<&'static str> {
         ],
         Section::Helpers => vec!["Tools", "yt-dlp", "ffmpeg", "Video", "Quality", "Install"],
         Section::Torrents => vec![
-            "Torrents",
-            "Magnet",
-            ".torrent",
-            "SOCKS5",
-            "Sharing",
-            "Ratio",
-            "Seed",
-            "Upload",
+            "Torrents", "Magnet", ".torrent", "SOCKS5", "Sharing", "Ratio", "Seed", "Upload",
         ],
         Section::Remote => vec!["Remote control", "remote", "pairing", "port", "phone"],
     }

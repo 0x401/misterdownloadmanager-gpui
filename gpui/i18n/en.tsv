@@ -7,16 +7,12 @@
 	A file of that name is downloading: {file}	A file of that name is downloading: {file}
 	A folder per file type	A folder per file type
 	A portable copy writes nothing outside its folder, so it can't start with the system.	A portable copy writes nothing outside its folder, so it can't start with the system.
-	A private window's downloads stay in the list after it closes.	A private window's downloads stay in the list after it closes.
-	A short sound plays when a download finishes.	A short sound plays when a download finishes.
-	A sound plays when a download finishes.	A sound plays when a download finishes.
 	Actions	Actions
 	Add a rule	Add a rule
 	Add-on	Add-on
 	Added	Added
 	Agent written, but launchctl could not run: {why}	Agent written, but launchctl could not run: {why}
 	Agent written, but launchctl did not load it: {why}	Agent written, but launchctl did not load it: {why}
-	An unexpected exit writes the error to the crashes folder.	An unexpected exit writes the error to the crashes folder.
 	Appearance	Appearance
 	At that time the queue's downloads start, and they all stop again at the stop time.	At that time the queue's downloads start, and they all stop again at the stop time.
 	Audio {count}	Audio {count}
@@ -28,7 +24,6 @@
 	Choose the quality again after a restart	Choose the quality again after a restart
 	Confirm before deleting	Confirm before deleting
 	Connection lost	Connection lost
-	Connections per download	Connections per download
 	Could not connect to the server	Could not connect to the server
 	Could not restore it: {why}	Could not restore it: {why}
 	Could not run the extractor: {why}	Could not run the extractor: {why}
@@ -43,13 +38,6 @@
 	Density	Density
 	Desktop	Desktop
 	Downloading videos needs yt-dlp	Downloading videos needs yt-dlp
-	Downloads and settings travel with the program's folder.	Downloads and settings travel with the program's folder.
-	Downloads at a time	Downloads at a time
-	Each category can have a folder of its own.	Each category can have a folder of its own.
-	Each category can have a folder of its own; Default follows the save folder.	Each category can have a folder of its own; Default follows the save folder.
-	Edit the table directly; a site is a domain or *.example.com, and the first rule wins.	Edit the table directly; a site is a domain or *.example.com, and the first rule wins.
-	Errors are written to the crashes folder.	Errors are written to the crashes folder.
-	Every window's language. Follow the system uses the one the system is set to.	Every window's language. Follow the system uses the one the system is set to.
 	Extension	Extension
 	Extension registered	Extension registered
 	Extensions found	Extensions found
@@ -62,37 +50,21 @@
 	Follow	Follow
 	Follow the global limit	Follow the global limit
 	Follow the system	Follow the system
-	Follow the system, or fix one.	Follow the system, or fix one.
 	For	For
-	Headers (Name: value, one per line)	Headers (Name: value, one per line)
-	How many connections one download may open at once (1–32).	How many connections one download may open at once (1–32).
-	How many downloads run at once; the rest wait in the list.	How many downloads run at once; the rest wait in the list.
-	How many downloads run at once; the rest wait.	How many downloads run at once; the rest wait.
-	How setting the launch at startup went last time.	How setting the launch at startup went last time.
-	How tall each row of the list is.	How tall each row of the list is.
 	Install	Install
 	Install / Update	Install / Update
-	Install our browser extension and register the local service, and the page's downloads and videos come here.	Install our browser extension and register the local service, and the page's downloads and videos come here.
 	Installing yt-dlp…	Installing yt-dlp…
 	Installing {name}…	Installing {name}…
 	Installing…	Installing…
-	Joins picture and sound, and converts formats.	Joins picture and sound, and converts formats.
-	Joins picture and sound, and converts formats; a copy installed on the system works too.	Joins picture and sound, and converts formats; a copy installed on the system works too.
 	Keep	Keep
-	Keep private downloads	Keep private downloads
 	Keep the archive	Keep the archive
 	Latest	Latest
 	Launch at startup	Launch at startup
-	Launch at startup status	Launch at startup status
 	Light	Light
 	Link	Link
-	List density	List density
 	Looking up the qualities…	Looking up the qualities…
-	Make a folder named data beside the program, restart, and the list travels with it.	Make a folder named data beside the program, restart, and the list travels with it.
 	Manual	Manual
 	Movies	Movies
-	New downloads are saved in this folder.	New downloads are saved in this folder.
-	New downloads take this route; the ones already going stay as they are.	New downloads take this route; the ones already going stay as they are.
 	No crash recorded	No crash recorded
 	No download link in the clipboard	No download link in the clipboard
 	No home folder was found.	No home folder was found.
@@ -105,26 +77,19 @@
 	Nothing is downloading	Nothing is downloading
 	On	On
 	On startup	On startup
-	On: the download list, settings and queues live in the data folder beside the program.	On: the download list, settings and queues live in the data folder beside the program.
 	Only on these days.	Only on these days.
 	Open file	Open file
 	Password (optional)	Password (optional)
 	Paste a link, or press “＋ New” at the top right	Paste a link, or press “＋ New” at the top right
 	Paste or type a link	Paste or type a link
-	Paste the PAC script.	Paste the PAC script.
-	Paste the PAC script; it decides the proxy for each address.	Paste the PAC script; it decides the proxy for each address.
 	Paste the checksum the file's page publishes. A finished file is checked now; one still downloading, when it ends.	Paste the checksum the file's page publishes. A finished file is checked now; one still downloading, when it ends.
-	Per site: connections, user agent, headers, browser-like connections.	Per site: connections, user agent, headers, browser-like connections.
 	Play a sound	Play a sound
 	Play a sound when a download finishes	Play a sound when a download finishes
 	Portable mode	Portable mode
 	Progress	Progress
 	Proxy	Proxy
-	Proxy mode	Proxy mode
 	Proxy status	Proxy status
 	Read the clipboard again	Read the clipboard again
-	Reads video sites and lists their qualities.	Reads video sites and lists their qualities.
-	Reads video sites, lists their qualities and downloads videos.	Reads video sites, lists their qualities and downloads videos.
 	Ready	Ready
 	Receiver	Receiver
 	Register	Register
@@ -145,10 +110,8 @@
 	Speed limit	Speed limit
 	Speed limit · {limit}	Speed limit · {limit}
 	Standard mode	Standard mode
-	Start this program with the system.	Start this program with the system.
 	Starts with the system from now on.	Starts with the system from now on.
 	Startup page	Startup page
-	Startup writes a LaunchAgent for you; how private downloads are cleared; what deleting asks first.	Startup writes a LaunchAgent for you; how private downloads are cleared; what deleting asks first.
 	Stop the downloads at that time; empty runs on.	Stop the downloads at that time; empty runs on.
 	Straight to the network, no proxy.	Straight to the network, no proxy.
 	Switch to dark mode	Switch to dark mode
@@ -156,19 +119,15 @@
 	System	System
 	The address works; new downloads go through this proxy.	The address works; new downloads go through this proxy.
 	The archive	The archive
-	The archive downloaded stays after extracting.	The archive downloaded stays after extracting.
 	The clipboard can't be read	The clipboard can't be read
 	The connection closed early; Resume can carry on	The connection closed early; Resume can carry on
 	The connection timed out	The connection timed out
 	The disk is full	The disk is full
 	The disk or network place is gone	The disk or network place is gone
-	The extension hands downloads to this program.	The extension hands downloads to this program.
 	The file changed on the server; it has to be downloaded again	The file changed on the server; it has to be downloaded again
 	The file isn't finished downloading yet	The file isn't finished downloading yet
 	The folder to extract into is unclear	The folder to extract into is unclear
 	The folder {folder} is already there	The folder {folder} is already there
-	The interface's colours.	The interface's colours.
-	The launch setting hasn't been changed yet	The launch setting hasn't been changed yet
 	The proxy the system's network settings give.	The proxy the system's network settings give.
 	The queue is empty	The queue is empty
 	The queue starts at this time every day.	The queue starts at this time every day.
@@ -182,13 +141,8 @@
 	The server sent something else than the file	The server sent something else than the file
 	The site's bot check refused this request	The site's bot check refused this request
 	The video download could not start	The video download could not start
-	The whole program's download limit; it applies to running downloads at once.	The whole program's download limit; it applies to running downloads at once.
-	The window opens where and as large as it was last time.	The window opens where and as large as it was last time.
-	The window opens where and as large as you left it.	The window opens where and as large as you left it.
-	This is a playlist: {title} (downloading all of it isn't supported yet)	This is a playlist: {title} (downloading all of it isn't supported yet)
 	This isn't an archive this can extract	This isn't an archive this can extract
 	This page has no downloadable quality	This page has no downloadable quality
-	This page's options arrive with M3.	This page's options arrive with M3.
 	This platform has no launch at startup yet.	This platform has no launch at startup yet.
 	Thread: {thread}\nWhere: {where}\n\n{payload}\n\n{backtrace}	Thread: {thread}\nWhere: {where}\n\n{payload}\n\n{backtrace}
 	Time: {time}	Time: {time}
@@ -201,17 +155,10 @@
 	Username (optional)	Username (optional)
 	Video {count}	Video {count}
 	When a download finishes	When a download finishes
-	Whether the archive stays after extracting.	Whether the archive stays after extracting.
-	Whether the proxy as set can be used.	Whether the proxy as set can be used.
-	Which page the program opens on.	Which page the program opens on.
 	Window position	Window position
-	Write it as http://host:port or socks5h://host:port.	Write it as http://host:port or socks5h://host:port.
-	Write it as http://host:port.	Write it as http://host:port.
 	Writing to the disk failed: {why}	Writing to the disk failed: {why}
 	Your own ffmpeg (optional)	Your own ffmpeg (optional)
 	Your own yt-dlp (optional)	Your own yt-dlp (optional)
-	Zip, tar and the like are extracted to a folder of the same name when they finish.	Zip, tar and the like are extracted to a folder of the same name when they finish.
-	Zip, tar, tar.gz and the like are extracted to a folder of the same name when they finish.	Zip, tar, tar.gz and the like are extracted to a folder of the same name when they finish.
 	autostart	autostart
 	concurrent	concurrent
 	convert	convert
@@ -246,16 +193,11 @@
 @plural	{n} minute ago|{n} minutes ago	{n} minute ago|{n} minutes ago
 @plural	{n} month ago|{n} months ago	{n} month ago|{n} months ago
 @plural	{n} second|{n} seconds	{n} second|{n} seconds
-	Increase	Increase
-	Decrease	Decrease
 	Toggle priority	Toggle priority
 	Remove site rule	Remove site rule
 	YouTube needs a JavaScript runtime to list its video qualities: install Node.js or Deno, then look it up again	YouTube needs a JavaScript runtime to list its video qualities: install Node.js or Deno, then look it up again
 	How to install one	How to install one
 	Install Node.js	Install Node.js
-	Install a JavaScript runtime	Install a JavaScript runtime
-	Runs JavaScript for sites like YouTube so all video qualities are listed.	Runs JavaScript for sites like YouTube so all video qualities are listed.
-	Runs JavaScript for video sites like YouTube.	Runs JavaScript for video sites like YouTube.
 	Your own Node.js or Deno (optional)	Your own Node.js or Deno (optional)
 	Installing Node.js…	Installing Node.js…
 	No subtitles	No subtitles
@@ -264,11 +206,7 @@
 	Put subtitles into the video	Put subtitles into the video
 	Keep subtitles beside the video	Keep subtitles beside the video
 	Video chapters	Video chapters
-	Keep a video's chapters in the saved file (needs ffmpeg).	Keep a video's chapters in the saved file (needs ffmpeg).
-	Embed chapters	Embed chapters
 	Split chapters	Split chapters
-	Save one file per chapter instead of one with them all.	Save one file per chapter instead of one with them all.
-	Split into chapters	Split into chapters
 	Listing the videos…	Listing the videos…
 	Listing videos… {count} of {total}	Listing videos… {count} of {total}
 	Listing videos… {count}	Listing videos… {count}
@@ -290,13 +228,10 @@
 	The gallery could not start. Install gallery-dl in Helpers.	The gallery could not start. Install gallery-dl in Helpers.
 	Start the gallery again after a restart	Start the gallery again after a restart
 	Your own gallery-dl (optional)	Your own gallery-dl (optional)
-	Downloads the images of a gallery page into one folder.	Downloads the images of a gallery page into one folder.
-	Downloads the images of a gallery page.	Downloads the images of a gallery page.
 	Torrent	Torrent
 	Torrents	Torrents
 	The torrent session could not start	The torrent session could not start
 	Start the torrent again after a restart	Start the torrent again after a restart
-	Reading the torrent…	Reading the torrent…
 	Looking for peers…	Looking for peers…
 	Looking for peers… {peers} peers, {connected} connected	Looking for peers… {peers} peers, {connected} connected
 	{count} of {total} files	{count} of {total} files
@@ -305,20 +240,14 @@
 	Download Now	Download Now
 	Later	Later
 	Peer-to-peer traffic	Peer-to-peer traffic
-	Magnet links and .torrent files run in the same session as the original app.	Magnet links and .torrent files run in the same session as the original app.
 	Send torrents through the manual SOCKS5 proxy	Send torrents through the manual SOCKS5 proxy
-	Only a manual SOCKS5 proxy is used: an HTTP one would let UDP trackers and DHT go around it. Changing this takes effect at the next start.	Only a manual SOCKS5 proxy is used: an HTTP one would let UDP trackers and DHT go around it. Changing this takes effect at the next start.
 	Sharing limits	Sharing limits
-	A finished torrent keeps sharing until one of these limits is reached; with none set it shares forever.	A finished torrent keeps sharing until one of these limits is reached; with none set it shares forever.
 	Stop at a share ratio	Stop at a share ratio
 	Stop after this much time	Stop after this much time
 	Limit the combined upload speed	Limit the combined upload speed
 	Share ratio to stop at	Share ratio to stop at
-	Sent bytes divided by the bytes received, as a percentage (200% = 2.0).	Sent bytes divided by the bytes received, as a percentage (200% = 2.0).
 	Minutes to share	Minutes to share
-	How long a finished torrent is shared before it stops.	How long a finished torrent is shared before it stops.
 	Combined upload cap (KB/s)	Combined upload cap (KB/s)
-	How fast all torrents together may send data; 0 means no cap.	How fast all torrents together may send data; 0 means no cap.
 	Add login	Add login
 	Disable	Disable
 	Enable	Enable
@@ -334,8 +263,6 @@
 	This service signs in with its API key.	This service signs in with its API key.
 	example.com or *.example.com/path	example.com or *.example.com/path
 	Password or access token	Password or access token
-	Needed by sites that ask for a name and password. Use the host, or *.example.com for subdomains, optionally with a path.	Needed by sites that ask for a name and password. Use the host, or *.example.com for subdomains, optionally with a path.
-	Your own account at a Debrid service turns a file-host link into a direct download.	Your own account at a Debrid service turns a file-host link into a direct download.
 	Not started	Not started
 	Off	Off
 	Listening on {n} address	Listening on {n} address
@@ -346,8 +273,6 @@
 	Allow local programs to control downloads	Allow local programs to control downloads
 	Serve the remote page on the local network	Serve the remote page on the local network
 	Automation API	Automation API
-	The command line, MCP assistants and paired devices use this to list and control downloads. Off by default.	The command line, MCP assistants and paired devices use this to list and control downloads. Off by default.
-	Open the page shown here on a phone, then pair it with the code below. The page is served over HTTPS on your local network only.	Open the page shown here on a phone, then pair it with the code below. The page is served over HTTPS on your local network only.
 	All local addresses, or one address	All local addresses, or one address
 	Port	Port
 	Listen address	Listen address

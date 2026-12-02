@@ -6,7 +6,7 @@ use gpui_kit::component::label::Label;
 use mdm_core::Status;
 use mdm_core::i18n::t as tr;
 
-use crate::theme::{Tokens, layout};
+use crate::theme::Tokens;
 
 use super::*;
 
@@ -20,27 +20,6 @@ pub(crate) fn status_look(t: &Tokens, status: Status) -> (&'static str, Rgba, Rg
         Status::Failed => (tr("Connection lost"), t.danger_soft, t.danger),
     }
 }
-
-/// A segmented control's option that changes nothing yet.
-pub(crate) fn pill(t: &Tokens, label: &'static str, active: bool) -> impl IntoElement {
-    div()
-        .px_3()
-        .h(rems(1.625))
-        .flex()
-        .items_center()
-        .rounded(layout::RADIUS_MD)
-        .border_1()
-        .when(active, |this| {
-            this.border_color(t.accent)
-                .bg(t.accent_soft)
-                .text_color(t.accent)
-        })
-        .when(!active, |this| {
-            this.border_color(t.border).text_color(t.text_tertiary)
-        })
-        .child(label)
-}
-
 pub(crate) fn nav_group(t: &Tokens, label: &'static str) -> impl IntoElement {
     h_flex()
         .h(rems(1.75))

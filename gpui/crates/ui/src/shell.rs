@@ -177,11 +177,11 @@ impl Section {
             Section::General => tr("General"),
             Section::Appearance => tr("Appearance"),
             Section::FileTypes => tr("File types"),
-            Section::SaveTo => tr("Save To"),
+            Section::SaveTo => tr("Save to"),
             Section::Downloads => tr("Downloads"),
             Section::Connection => tr("Connection"),
             Section::Proxy => tr("Proxy / Socks"),
-            Section::Logins => tr("Site logins"),
+            Section::Logins => tr("Sites Logins"),
             Section::Accounts => tr("Accounts"),
             Section::Sounds => tr("Sounds"),
             Section::Regional => tr("Regional"),
@@ -203,16 +203,6 @@ pub enum Density {
 }
 
 impl Density {
-    pub(crate) fn label(self) -> &'static str {
-        match self {
-            Density::Compact => tr("Compact"),
-            Density::Regular => tr("Regular"),
-            Density::Cozy => tr("Cozy"),
-        }
-    }
-
-    pub const ALL: [Density; 3] = [Density::Compact, Density::Regular, Density::Cozy];
-
     /// The row's inner padding and the gap between its two lines.
     pub(crate) fn padding(self) -> (f32, f32) {
         match self {
@@ -342,13 +332,6 @@ pub(crate) enum ProxyField {
     User,
     Password,
     Script,
-}
-
-/// Which protocol the manual proxy applies to.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ProxyToggle {
-    Http,
-    Https,
 }
 
 /// Which of a schedule's two times a control edits.

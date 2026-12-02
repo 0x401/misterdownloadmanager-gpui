@@ -809,6 +809,17 @@ pub(crate) fn complex_items(section: Section, entity: Entity<Shell>) -> Vec<Sett
         Section::Torrents => vec![
             block_item(
                 entity.clone(),
+                tr("Custom trackers"),
+                tr("Added to every new public torrent. Private torrents are left alone."),
+                vec![tr("Trackers"), tr("Torrents"), tr("Public")],
+                |shell, _t, _cx| {
+                    Input::new(&shell.torrent_trackers)
+                        .w_full()
+                        .into_any_element()
+                },
+            ),
+            block_item(
+                entity.clone(),
                 tr("Peer-to-peer traffic"),
                 tr("Magnet links and .torrent files run in the same session as the original app."),
                 vec!["Magnet", ".torrent", "SOCKS5", "DHT"],

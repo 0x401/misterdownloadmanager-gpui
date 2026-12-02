@@ -460,6 +460,8 @@ pub struct Shell {
     pub(crate) sendto_code: Entity<InputState>,
     pub(crate) sendto_device: Entity<InputState>,
     pub(crate) sendto_link: Entity<InputState>,
+    pub(crate) torrent_trackers: Entity<InputState>,
+    pub(crate) _torrent_trackers_subscription: Subscription,
     // aria2's RPC: questions arrive from the process-wide listener and are
     // answered here, where the one list lives. Removed results and look-ups
     // are in-memory, as in aria2 itself.
@@ -811,6 +813,29 @@ impl Shell {
         let sendto_link = cx.new(|cx| {
             InputState::new(window, cx).placeholder("https://example.com/file")
         });
+        let torrent_trackers = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("udp://tracker.example.org:6969/announce, one per line")
+                .default_value(settings.torrent_extra_trackers.join("\n"))
+        });
+        let torrent_trackers_subscription = cx.subscribe_in(
+            &torrent_trackers,
+            window,
+            |this: &mut Self, state, event: &InputEvent, _window, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.settings.torrent_extra_trackers = state
+                        .read(cx)
+                        .value()
+                        .lines()
+                        .map(str::trim)
+                        .filter(|line| !line.is_empty())
+                        .map(str::to_owned)
+                        .collect();
+                    this.persist_settings();
+                    cx.notify();
+                }
+            },
+        );
         let helper_ytdlp_path =
             cx.new(|cx| InputState::new(window, cx).placeholder(tr("Your own yt-dlp (optional)")));
         let helper_ffmpeg_path =
@@ -894,6 +919,8 @@ impl Shell {
             sendto_code,
             sendto_device,
             sendto_link,
+            torrent_trackers,
+            _torrent_trackers_subscription: torrent_trackers_subscription,
             aria2_removed: std::collections::VecDeque::new(),
             aria2_failed: std::collections::VecDeque::new(),
             aria2_pending: Vec::new(),

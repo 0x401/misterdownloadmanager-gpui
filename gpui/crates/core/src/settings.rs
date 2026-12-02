@@ -203,6 +203,9 @@ pub struct Settings {
     /// Split a video into one file per chapter instead of one file with them.
     #[serde(default)]
     pub video_split_chapters: bool,
+    /// The user's own trackers, added to every new public torrent (#1959).
+    #[serde(default)]
+    pub torrent_extra_trackers: Vec<String>,
     /// Send peer-to-peer traffic through the manual SOCKS5 proxy, as upstream
     /// does. HTTP proxies are ignored: UDP trackers and DHT would bypass them.
     #[serde(default)]
@@ -340,6 +343,7 @@ impl Default for Settings {
             launch_on_startup: false,
             video_chapters: false,
             video_split_chapters: false,
+            torrent_extra_trackers: Vec::new(),
             torrent_proxy: false,
             torrent_stop_ratio_on: false,
             torrent_stop_ratio: default_torrent_ratio(),
@@ -542,6 +546,7 @@ mod tests {
             launch_on_startup: true,
             video_chapters: true,
             video_split_chapters: true,
+            torrent_extra_trackers: vec!["udp://tracker.example.org:6969/announce".into()],
             torrent_proxy: true,
             torrent_stop_ratio_on: true,
             torrent_stop_ratio: 250,

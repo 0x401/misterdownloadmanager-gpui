@@ -83,6 +83,26 @@ impl SharingLimits {
 
 /// Only a manual SOCKS5 proxy is usable for peers and trackers, as upstream
 /// does: HTTP proxies would leave UDP trackers and DHT going around them.
+/// The user's own trackers added to a new *public* torrent (#1959), as the
+/// original does: the info dictionary stays byte for byte, and a private
+/// torrent is left alone. `None` means private; otherwise the bytes to add
+/// and how many trackers were new.
+pub fn with_extra_trackers(bytes: &[u8], list: &[String]) -> Option<(Vec<u8>, usize)> {
+    if mdm_torrent::trackers::private(bytes) {
+        return None;
+    }
+    let added = mdm_torrent::trackers::add_if_public(bytes, list);
+    match added {
+        Some(with) => Some((
+            with.clone(),
+            mdm_torrent::trackers::listed(&with)
+                .len()
+                .saturating_sub(mdm_torrent::trackers::listed(bytes).len()),
+        )),
+        None => Some((bytes.to_vec(), 0)),
+    }
+}
+
 pub fn torrent_proxy(p: &ProxySettings) -> Option<String> {
     if p.mode != ProxyMode::Manual {
         return None;
@@ -163,6 +183,8 @@ pub fn chosen_files(files: &[FileEntry], chosen: &[bool]) -> Option<Vec<usize>> 
 /// Owns one torrent session for the app's lifetime.
 pub struct TorrentHub {
     runtime: tokio::runtime::Runtime,
+    /// The user's own trackers, added to every new public torrent (#1959).
+    extra_trackers: Arc<Mutex<Vec<String>>>,
     session: Option<Arc<mdm_torrent::Torrents>>,
     startup_error: Option<String>,
     jobs: Arc<Mutex<HashMap<u64, Job>>>,
@@ -197,6 +219,7 @@ impl TorrentHub {
         }
         Some(Self {
             runtime,
+            extra_trackers: Arc::new(Mutex::new(settings.torrent_extra_trackers.clone())),
             session,
             startup_error,
             jobs: Arc::new(Mutex::new(HashMap::new())),
@@ -208,6 +231,7 @@ impl TorrentHub {
     /// Settings changed: sharing limits and the global upload cap take effect
     /// at once. The SOCKS5 choice needs a new session and is read at startup.
     pub fn update_settings(&self, settings: &Settings) {
+        *self.extra_trackers.lock().unwrap() = settings.torrent_extra_trackers.clone();
         *self.limits.lock().unwrap() = SharingLimits::of(settings);
         if let Some(session) = &self.session {
             session.set_upload_limit(upload_limit(settings));
@@ -255,11 +279,26 @@ impl TorrentHub {
         Some(Source::File(bytes))
     }
 
+    fn extra_tracker_lock(&self) -> Vec<String> {
+        self.extra_trackers
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
     /// Ask the session for a torrent's file list before adding it. The lookup
     /// runs on the session's runtime; the Add sheet polls [`Probe`] each tick.
     /// The same 180 seconds upstream's Add torrent dialog gives a magnet.
     pub fn probe(&self, source: Source) -> Option<Probe> {
         let session = self.session.clone()?;
+        let list = self.extra_tracker_lock();
+        let source = match source {
+            Source::File(bytes) => match with_extra_trackers(&bytes, &list) {
+                Some((with, _)) => Source::File(with),
+                None => Source::File(bytes),
+            },
+            other => other,
+        };
         let result = Arc::new(Mutex::new(None));
         let progress = Arc::new(Lookup::default());
         let from_magnet = matches!(&source, Source::Magnet(_));

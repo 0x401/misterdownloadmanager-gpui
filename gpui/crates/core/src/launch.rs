@@ -6,20 +6,35 @@
 
 use std::path::PathBuf;
 
+/// Whether this copy can declare the torrent types at all: only one inside an
+/// .app bundle, whose Info.plist carries the declaration.
+pub fn associations_possible() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        std::env::current_exe().is_ok_and(|exe| {
+            exe.ancestors()
+                .any(|path| path.extension().is_some_and(|ext| ext == "app"))
+        })
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        false
+    }
+}
+
 /// Options → Torrent settings: tells LaunchServices this copy opens magnet
 /// links and .torrent files, so the system offers it in "Open with". Only a
 /// copy inside an .app bundle can: the declaration lives in its Info.plist.
 pub fn associate_torrent_types(on: bool) -> Result<(), String> {
-    use crate::i18n::t;
     #[cfg(target_os = "macos")]
     {
         let exe = std::env::current_exe().map_err(|why| why.to_string())?;
         let bundle = exe
             .ancestors()
             .find(|path| path.extension().is_some_and(|ext| ext == "app"))
-            .ok_or_else(|| {
-                t("This copy isn't in an app bundle, so there's nothing to register").to_string()
-            })?;
+            // Only reachable when the switch was forced on, which the page
+            // never offers: the system's own words are enough here.
+            .ok_or_else(|| "not running from an app bundle".to_string())?;
         let tool = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
         let status = std::process::Command::new(tool)
             .arg(if on { "-f" } else { "-u" })
@@ -35,7 +50,7 @@ pub fn associate_torrent_types(on: bool) -> Result<(), String> {
     #[cfg(not(target_os = "macos"))]
     {
         let _ = on;
-        Err(t("This system has no way for a program to declare that here").to_string())
+        Err("this system has no way for a program to declare that".to_string())
     }
 }
 

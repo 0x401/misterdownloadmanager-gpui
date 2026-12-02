@@ -422,6 +422,8 @@ pub struct Shell {
     pub(crate) torrent_trackers: Entity<InputState>,
     pub(crate) torrent_ratio: Entity<InputState>,
     pub(crate) torrent_blocklist: Entity<InputState>,
+    pub(crate) torrent_port: Entity<InputState>,
+    pub(crate) torrent_upload: Entity<InputState>,
     /// What registering magnet links and .torrent files said, when it failed.
     pub(crate) torrent_note: String,
     pub(crate) torrent_minutes: Entity<InputState>,
@@ -541,6 +543,15 @@ impl Render for Shell {
                 this.child(self.command_palette(&t, cx))
             })
     }
+}
+
+/// Which torrent box a typed number belongs to.
+#[derive(Clone, Copy)]
+enum TorrentField {
+    Ratio,
+    Minutes,
+    Port,
+    Upload,
 }
 
 /// Where the window starts. The screenshot harness (PLAN.md §7) and quick
@@ -793,6 +804,12 @@ impl Shell {
                 }
             },
         );
+        let torrent_port = cx.new(|cx| {
+            InputState::new(window, cx).default_value(settings.torrent_port.to_string())
+        });
+        let torrent_upload = cx.new(|cx| {
+            InputState::new(window, cx).default_value(settings.torrent_upload_kb.to_string())
+        });
         let torrent_ratio = cx.new(|cx| {
             InputState::new(window, cx)
                 .default_value(format!("{:.2}", f64::from(settings.torrent_stop_ratio) / 100.0))
@@ -801,7 +818,12 @@ impl Shell {
             InputState::new(window, cx).default_value(settings.torrent_stop_minutes.to_string())
         });
         let mut torrent_limit_subscriptions = Vec::new();
-        for (is_ratio, input) in [(true, &torrent_ratio), (false, &torrent_minutes)] {
+        for (field, input) in [
+            (TorrentField::Ratio, &torrent_ratio),
+            (TorrentField::Minutes, &torrent_minutes),
+            (TorrentField::Port, &torrent_port),
+            (TorrentField::Upload, &torrent_upload),
+        ] {
             torrent_limit_subscriptions.push(cx.subscribe_in(
                 input,
                 window,
@@ -810,14 +832,31 @@ impl Shell {
                         return;
                     }
                     let value = state.read(cx).value().trim().to_owned();
-                    if is_ratio {
-                        if let Some(hundredths) = ratio_hundredths(&value) {
-                            this.settings.torrent_stop_ratio = hundredths;
-                            this.persist_settings();
+                    match field {
+                        TorrentField::Ratio => {
+                            if let Some(hundredths) = ratio_hundredths(&value) {
+                                this.settings.torrent_stop_ratio = hundredths;
+                                this.persist_settings();
+                            }
                         }
-                    } else if let Ok(minutes) = value.parse::<u32>() {
-                        this.settings.torrent_stop_minutes = minutes.clamp(1, 100_800);
-                        this.persist_settings();
+                        TorrentField::Minutes => {
+                            if let Ok(minutes) = value.parse::<u32>() {
+                                this.settings.torrent_stop_minutes = minutes.clamp(1, 100_800);
+                                this.persist_settings();
+                            }
+                        }
+                        TorrentField::Port => {
+                            if let Ok(port) = value.parse::<u16>() {
+                                this.settings.torrent_port = port;
+                                this.persist_settings();
+                            }
+                        }
+                        TorrentField::Upload => {
+                            if let Ok(kb) = value.parse::<u32>() {
+                                this.settings.torrent_upload_kb = kb.clamp(1, 1_000_000);
+                                this.persist_settings();
+                            }
+                        }
                     }
                 },
             ));
@@ -963,6 +1002,8 @@ impl Shell {
             _torrent_trackers_subscription: torrent_trackers_subscription,
             torrent_ratio,
             torrent_blocklist,
+            torrent_port,
+            torrent_upload,
             torrent_note: String::new(),
             torrent_minutes,
             _torrent_limit_subscriptions: {

@@ -15,9 +15,6 @@
 	Agent written, but launchctl did not load it: {why}	配置已写入，但 launchctl 没有立即加载：{why}
 	At that time the queue's downloads start, and they all stop again at the stop time.	到点时把停在队列里的下载全部放行，到停止时间再全部停下。
 	Audio {count}	音频 {count}
-	Blocklist	屏蔽列表
-	This copy isn't in an app bundle, so there's nothing to register	这个副本不在 .app 包内，系统没有可登记的对象
-	This system has no way for a program to declare that here	这个系统没有让程序这样声明的机制
 	Browser capture	浏览器捕获
 	Browser-like	仿浏览器
 	Checksum	校验和

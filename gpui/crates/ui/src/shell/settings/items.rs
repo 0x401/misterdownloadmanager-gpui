@@ -36,6 +36,34 @@ where
     .keywords(std::iter::once(title).chain(keywords))
 }
 
+/// One row: a title and a control of its own, with no card around it. Used
+/// where the control holds more than a switch (a switch and its box, say).
+pub(crate) fn row_item<F>(
+    entity: Entity<Shell>,
+    title: &'static str,
+    keywords: Vec<&'static str>,
+    render: F,
+) -> SettingItem
+where
+    F: Fn(&Shell, &Tokens, &mut Context<Shell>) -> AnyElement + 'static,
+{
+    let getter = entity.clone();
+    SettingItem::render(move |_options, _window, app| {
+        app.update_entity(&getter, |shell, cx| {
+            let t = shell.tokens();
+            h_flex()
+                .w_full()
+                .justify_between()
+                .items_center()
+                .gap_3()
+                .child(div().flex_1().min_w_0().text_sm().child(title))
+                .child(render(shell, &t, cx))
+                .into_any_element()
+        })
+    })
+    .keywords(std::iter::once(title).chain(keywords))
+}
+
 /// The interface's language: every catalog the suite ships (91 of them, each
 /// by its own name), and the system's own language first.
 pub(crate) fn language_item(entity: Entity<Shell>) -> SettingItem {
@@ -739,8 +767,243 @@ pub(crate) fn complex_items(
             }
             items
         }
-        // The original's Torrent settings window, item by item: sharing, the
-        // network, the upload cap, and the user's own trackers.
+        // The original's Torrent settings window: a sentence with its switch
+        // and box on one line, then the network leaves, each a row of its own.
+        Section::Torrents => vec![
+            switch_item(
+                entity.clone(),
+                tr("Keep sharing torrents after they finish"),
+                vec![tr("Seed"), tr("Sharing"), tr("Torrents")],
+                |shell| shell.settings.torrent_keep_sharing,
+                |shell, on| shell.settings.torrent_keep_sharing = on,
+            ),
+            row_item(
+                entity.clone(),
+                tr("Stop sharing at a share ratio of"),
+                vec![tr("Ratio"), tr("Seed"), tr("Sharing")],
+                |shell, _t, cx| {
+                    let on = shell.settings.torrent_stop_ratio_on;
+                    h_flex()
+                        .gap_3()
+                        .items_center()
+                        .child(
+                            Input::new(&shell.torrent_ratio)
+                                .small()
+                                .w(rems(6.0))
+                                .disabled(!on),
+                        )
+                        .child(shell.bool_switch_named(
+                            "torrent-stop-ratio",
+                            tr("Stop sharing at a share ratio of"),
+                            on,
+                            cx,
+                            |this, on| this.settings.torrent_stop_ratio_on = on,
+                        ))
+                        .into_any_element()
+                },
+            ),
+            row_item(
+                entity.clone(),
+                tr("Stop sharing after sharing for"),
+                vec![tr("Time"), tr("Seed"), tr("Sharing")],
+                |shell, t, cx| {
+                    let on = shell.settings.torrent_stop_minutes_on;
+                    h_flex()
+                        .gap_3()
+                        .items_center()
+                        .child(
+                            Input::new(&shell.torrent_minutes)
+                                .small()
+                                .w(rems(6.0))
+                                .disabled(!on),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(if on { t.text_secondary } else { t.text_tertiary })
+                                .child(tr("minutes")),
+                        )
+                        .child(shell.bool_switch_named(
+                            "torrent-stop-minutes",
+                            tr("Stop sharing after sharing for"),
+                            on,
+                            cx,
+                            |this, on| this.settings.torrent_stop_minutes_on = on,
+                        ))
+                        .into_any_element()
+                },
+            ),
+            // The listening port belongs to the switch beside it: greyed while
+            // incoming connections are off, as the original greys it.
+            row_item(
+                entity.clone(),
+                tr("Accept incoming connections"),
+                vec!["TCP", "port", "Torrents"],
+                |shell, t, cx| {
+                    let on = shell.settings.torrent_incoming;
+                    h_flex()
+                        .gap_3()
+                        .items_center()
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(if on { t.text_secondary } else { t.text_tertiary })
+                                .child(tr("Port:")),
+                        )
+                        .child(
+                            Input::new(&shell.torrent_port)
+                                .small()
+                                .w(rems(5.0))
+                                .disabled(!on),
+                        )
+                        .child(shell.bool_switch_named(
+                            "torrent-incoming",
+                            tr("Accept incoming connections"),
+                            on,
+                            cx,
+                            |this, on| this.settings.torrent_incoming = on,
+                        ))
+                        .into_any_element()
+                },
+            ),
+            switch_item(
+                entity.clone(),
+                tr("Map the port on the router (UPnP)"),
+                vec!["UPnP", "router", "port"],
+                |shell| shell.settings.torrent_upnp,
+                |shell, on| shell.settings.torrent_upnp = on,
+            ),
+            switch_item(
+                entity.clone(),
+                tr("Connect over uTP too (UDP)"),
+                vec!["uTP", "UDP", "peers"],
+                |shell| shell.settings.torrent_utp,
+                |shell, on| shell.settings.torrent_utp = on,
+            ),
+            switch_item(
+                entity.clone(),
+                tr("Find peers through the DHT"),
+                vec!["DHT", "peers", "trackers"],
+                |shell| shell.settings.torrent_dht,
+                |shell, on| shell.settings.torrent_dht = on,
+            ),
+            switch_item(
+                entity.clone(),
+                tr("Find peers on the local network"),
+                vec!["LSD", "local", "peers"],
+                |shell| shell.settings.torrent_lsd,
+                |shell, on| shell.settings.torrent_lsd = on,
+            ),
+            switch_item(
+                entity.clone(),
+                tr("Use the proxy (Options → Proxy / Socks, SOCKS5)"),
+                vec!["SOCKS5", "proxy", "Torrents"],
+                |shell| shell.settings.torrent_proxy,
+                |shell, on| shell.settings.torrent_proxy = on,
+            ),
+            row_item(
+                entity.clone(),
+                tr("Open magnet links and .torrent files with Mister Download Manager"),
+                vec![tr("Magnet"), ".torrent", tr("Torrents")],
+                |shell, t, cx| {
+                    v_flex()
+                        .gap_1()
+                        .items_end()
+                        .child(shell.bool_switch_named(
+                            "torrent-associations",
+                            tr("Open magnet links and .torrent files with Mister Download Manager"),
+                            shell.settings.torrent_associations,
+                            cx,
+                            |this, on| match mdm_core::launch::associate_torrent_types(on) {
+                                Ok(()) => {
+                                    this.settings.torrent_associations = on;
+                                    this.torrent_note.clear();
+                                }
+                                Err(why) => this.torrent_note = why,
+                            },
+                        ))
+                        .when(!shell.torrent_note.is_empty(), |this| {
+                            this.child(
+                                div()
+                                    .text_xs()
+                                    .text_color(t.danger)
+                                    .child(shell.torrent_note.clone()),
+                            )
+                        })
+                        .into_any_element()
+                },
+            ),
+            switch_item(
+                entity.clone(),
+                tr("Stop the torrent engine when no torrent is running"),
+                vec!["idle", "engine", tr("Torrents")],
+                |shell| shell.settings.torrent_stop_idle,
+                |shell, on| shell.settings.torrent_stop_idle = on,
+            ),
+            row_item(
+                entity.clone(),
+                tr("Limit uploading for all torrents to"),
+                vec![tr("Upload"), tr("Seed"), tr("Speed")],
+                |shell, t, cx| {
+                    let on = shell.settings.torrent_upload_on;
+                    h_flex()
+                        .gap_3()
+                        .items_center()
+                        .child(
+                            Input::new(&shell.torrent_upload)
+                                .small()
+                                .w(rems(6.0))
+                                .disabled(!on),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(if on { t.text_secondary } else { t.text_tertiary })
+                                .child(tr("KBytes/sec")),
+                        )
+                        .child(shell.bool_switch_named(
+                            "torrent-upload",
+                            tr("Limit uploading for all torrents to"),
+                            on,
+                            cx,
+                            |this, on| this.settings.torrent_upload_on = on,
+                        ))
+                        .into_any_element()
+                },
+            ),
+            // A field with what the original writes under it: the address, the
+            // refresh, and when a change lands.
+            block_item(
+                entity.clone(),
+                tr("Block the addresses in this list (P2P or eMule format):"),
+                vec!["blocklist", "P2P", "eMule", tr("Torrents")],
+                |shell, t, _cx| {
+                    v_flex()
+                        .gap_2()
+                        .child(Input::new(&shell.torrent_blocklist).w_full())
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(t.text_tertiary)
+                                .child(tr(
+                                    "Fetched again every 7 days. Changes apply when no torrent is running.",
+                                )),
+                        )
+                        .into_any_element()
+                },
+            ),
+            row_item(
+                entity,
+                tr("Custom trackers"),
+                vec![tr("Trackers"), tr("Torrents"), tr("Public")],
+                |shell, _t, _cx| {
+                    Input::new(&shell.torrent_trackers)
+                        .small()
+                        .w(rems(18.0))
+                        .into_any_element()
+                },
+            ),
+        ],
         Section::Torrents => vec![
             switch_item(
                 entity.clone(),
@@ -863,23 +1126,32 @@ pub(crate) fn complex_items(
                 tr("Open magnet links and .torrent files with Mister Download Manager"),
                 vec![tr("Magnet"), ".torrent", tr("Torrents")],
                 |shell, t, cx| {
+                    // Only a copy in an .app bundle can say this; elsewhere the
+                    // switch is greyed, as the original greys what the system
+                    // won't do.
+                    let possible = mdm_core::launch::associations_possible();
                     v_flex()
                         .gap_2()
-                        .child(shell.bool_switch(
-                            "torrent-associations",
-                            tr("Open magnet links and .torrent files with Mister Download Manager"),
-                            shell.settings.torrent_associations,
-                            cx,
-                            |this, on| {
-                                match mdm_core::launch::associate_torrent_types(on) {
-                                    Ok(()) => {
-                                        this.settings.torrent_associations = on;
-                                        this.torrent_note.clear();
+                        .child(
+                            Switch::new("torrent-associations")
+                                .label(tr(
+                                    "Open magnet links and .torrent files with Mister Download Manager",
+                                ))
+                                .checked(shell.settings.torrent_associations)
+                                .disabled(!possible)
+                                .on_change(cx.listener(|this, on: &bool, _, cx| {
+                                    match mdm_core::launch::associate_torrent_types(*on) {
+                                        Ok(()) => {
+                                            this.settings.torrent_associations = *on;
+                                            this.torrent_note.clear();
+                                        }
+                                        // The system's words, not a sentence
+                                        // this interface made up.
+                                        Err(why) => this.torrent_note = why,
                                     }
-                                    Err(why) => this.torrent_note = why,
-                                }
-                            },
-                        ))
+                                    cx.notify();
+                                })),
+                        )
                         .when(!shell.torrent_note.is_empty(), |this| {
                             this.child(
                                 div()
@@ -898,13 +1170,23 @@ pub(crate) fn complex_items(
                 |shell| shell.settings.torrent_stop_idle,
                 |shell, on| shell.settings.torrent_stop_idle = on,
             ),
+            // The original's blocklist field, in its words.
             block_item(
                 entity.clone(),
-                tr("Blocklist"),
-                vec!["blocklist", "peers", "Torrents"],
-                |shell, _t, _cx| {
-                    Input::new(&shell.torrent_blocklist)
-                        .w_full()
+                tr("Block the addresses in this list (P2P or eMule format):"),
+                vec!["blocklist", "P2P", "eMule", tr("Torrents")],
+                |shell, t, _cx| {
+                    v_flex()
+                        .gap_2()
+                        .child(Input::new(&shell.torrent_blocklist).w_full())
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(t.text_tertiary)
+                                .child(tr(
+                                    "Fetched again every 7 days. Changes apply when no torrent is running.",
+                                )),
+                        )
                         .into_any_element()
                 },
             ),

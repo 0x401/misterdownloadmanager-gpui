@@ -1206,7 +1206,6 @@ impl Shell {
     ) {
         let mut snap = self.table_data.borrow_mut();
         snap.tokens = *t;
-        snap.density = self.density;
         snap.show_duration = self.settings.show_duration;
         snap.name_width = name_width;
         snap.rows.clear();
@@ -1256,7 +1255,7 @@ impl Shell {
                 .track_focus(&self.focus)
                 .on_key_down(cx.listener(Self::on_key))
                 .child(match table {
-                    Some(state) => self::table::element(&state, self.density),
+                    Some(state) => self::table::element(&state),
                     None => div().flex_1().into_any_element(),
                 })
                 // The selected download's properties sit under the list, above

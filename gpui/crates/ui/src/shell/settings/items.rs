@@ -235,62 +235,11 @@ where
 /// One Independent SettingItem per block on the General page.
 pub(crate) fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
     vec![
-        dropdown_item(
-            entity.clone(),
-            tr("Show on startup"),
-            vec![
-                tr("Startup page"),
-                tr("All Downloads"),
-                tr("Unfinished"),
-                tc("column", "Queue"),
-            ],
-            vec![
-                (tr("All Downloads"), "all"),
-                (tr("Unfinished"), "unfinished"),
-                (tr("Queues"), "queues"),
-            ],
-            |shell| match shell.settings.startup_view {
-                StartupView::All => "all",
-                StartupView::Unfinished => "unfinished",
-                StartupView::Queues => "queues",
-            },
-            |shell, value| {
-                shell.settings.startup_view = match value {
-                    "unfinished" => StartupView::Unfinished,
-                    "queues" => StartupView::Queues,
-                    _ => StartupView::All,
-                };
-            },
-        ),
         block_item(
             entity.clone(),
             tr("Browser capture"),
             vec![tr("Extension"), tr("Register"), "receiver", tr("Add-on")],
             |shell, t, cx| shell.host_button(t, cx).into_any_element(),
-        ),
-        block_item(
-            entity.clone(),
-            tr("Crash reports"),
-            vec!["crashes", tr("crash")],
-            |_shell, _t, cx| {
-                let dir = mdm_core::crash::dir();
-                Button::new("crash-open")
-                    .label(tr("Open folder"))
-                    .small()
-                    .w(rems(6.0))
-                    .on_click(cx.listener(move |_this, _: &ClickEvent, _window, cx| {
-                        crate::shell::open_with(&dir, false);
-                        cx.notify();
-                    }))
-                    .into_any_element()
-            },
-        ),
-        switch_item(
-            entity.clone(),
-            tr("Remember the window's place"),
-            vec![tr("Window position"), tr("Size"), tr("memory")],
-            |shell| shell.settings.restore_window,
-            |shell, on| shell.settings.restore_window = on,
         ),
         switch_item(
             entity.clone(),
@@ -365,48 +314,7 @@ pub(crate) fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
 /// Independent items for the remaining simple pages.
 pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<SettingItem> {
     match section {
-        Section::Appearance => vec![
-            dropdown_item(
-                entity.clone(),
-                tc("menu", "Theme"),
-                vec![tr("Light"), tr("Dark"), tr("Appearance")],
-                vec![(tr("Light"), "light"), (tr("Dark"), "dark")],
-                |shell| if shell.dark { "dark" } else { "light" },
-                |shell, value| shell.dark = value == "dark",
-            ),
-            dropdown_item(
-                entity,
-                tr("Density"),
-                vec![tr("Compact"), tr("Cozy"), tr("Density")],
-                vec![
-                    (tr("Compact"), "compact"),
-                    (tr("Regular"), "regular"),
-                    (tr("Cozy"), "cozy"),
-                ],
-                |shell| match shell.density {
-                    Density::Compact => "compact",
-                    Density::Regular => "regular",
-                    Density::Cozy => "cozy",
-                },
-                |shell, value| {
-                    shell.density = match value {
-                        "compact" => Density::Compact,
-                        "cozy" => Density::Cozy,
-                        _ => Density::Regular,
-                    };
-                },
-            ),
-        ],
         Section::Downloads => vec![
-            number_item(
-                entity.clone(),
-                tr("Simultaneous downloads"),
-                vec![tr("concurrent"), tr("count"), tr("queue")],
-                mdm_core::settings::MIN_ACTIVE as f64,
-                mdm_core::settings::MAX_ACTIVE as f64,
-                |shell| shell.settings.active() as f64,
-                |shell, value| shell.settings.max_active = value,
-            ),
             speed_item(entity.clone()),
             // MDM's own columns and video options: each a switch of its own.
             switch_item(
@@ -445,20 +353,22 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
             |shell, on| shell.settings.sound_on_done = on,
         )],
         Section::Regional => vec![language_item(entity)],
+        // The original's two check boxes, in its words: extract on completion,
+        // then move the archive to the Trash.
         Section::Archives => vec![
             switch_item(
                 entity.clone(),
-                tr("Extract archives"),
+                tr("Extract archives when their download completes"),
                 vec!["zip", "tar", tr("Archives")],
                 |shell| shell.settings.auto_extract,
                 |shell, on| shell.settings.auto_extract = on,
             ),
             switch_item(
                 entity,
-                tr("Keep the archive"),
+                tr("Then move the archives to the Trash"),
                 vec![tr("Keep"), tr("Delete")],
-                |shell| shell.settings.keep_archive,
-                |shell, on| shell.settings.keep_archive = on,
+                |shell| !shell.settings.keep_archive,
+                |shell, on| shell.settings.keep_archive = !on,
             ),
         ],
         Section::FileTypes => vec![block_item(
@@ -847,28 +757,15 @@ pub(crate) fn complex_items(
 pub(crate) fn section_keywords(section: Section) -> Vec<&'static str> {
     match section {
         Section::General => vec![
-            "On startup",
-            "Startup page",
             "portable",
             "Browser capture",
             "Register",
             "Extension",
-            "Crash reports",
-            "Window position",
             "System",
             "Launch at startup",
             "private",
             "delete confirmation",
             "General",
-        ],
-        Section::Appearance => vec![
-            "Theme",
-            "Light",
-            "Dark",
-            "Density",
-            "Appearance",
-            "Compact",
-            "Cozy",
         ],
         Section::FileTypes => vec![
             "File types",
@@ -887,11 +784,9 @@ pub(crate) fn section_keywords(section: Section) -> Vec<&'static str> {
             "Movies",
         ],
         Section::Downloads => vec![
-            "Simultaneous downloads",
-            "concurrent",
             "Speed limit",
             "Speed",
-            "download count",
+            "download time",
         ],
         Section::Connection => vec![
             "Connections",
@@ -919,7 +814,7 @@ pub(crate) fn section_keywords(section: Section) -> Vec<&'static str> {
         ],
         Section::Archives => vec![
             "Extract archives",
-            "The archive",
+            "archives",
             "Archives",
             "Extract",
             "7z",

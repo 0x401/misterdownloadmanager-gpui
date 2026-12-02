@@ -41,7 +41,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 // The look-up is `tr`, not `t`: in this crate `t` is the theme's tokens.
 use mdm_core::i18n::{fmt, t as tr, tc};
-use mdm_core::settings::{ProxyMode, StartupView};
+use mdm_core::settings::ProxyMode;
 use mdm_core::{Category, Pick, Selection, Settings, Status, Task};
 use mdm_jobs::{Job, Runner};
 use std::sync::Arc;
@@ -132,12 +132,11 @@ pub enum Route {
     Scheduler,
 }
 
-/// The settings sections: the twelve pages the egui program had, plus
-/// Appearance (light/dark, accent, density).
+/// The settings sections: the pages the egui program had, plus the ones this
+/// interface added (tools, torrents).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Section {
     General,
-    Appearance,
     FileTypes,
     SaveTo,
     Downloads,
@@ -154,9 +153,8 @@ pub enum Section {
 }
 
 impl Section {
-    pub const ALL: [Section; 15] = [
+    pub const ALL: [Section; 14] = [
         Section::General,
-        Section::Appearance,
         Section::FileTypes,
         Section::SaveTo,
         Section::Downloads,
@@ -175,7 +173,6 @@ impl Section {
     pub fn label(self) -> &'static str {
         match self {
             Section::General => tr("General"),
-            Section::Appearance => tr("Appearance"),
             Section::FileTypes => tr("File types"),
             Section::SaveTo => tr("Save to"),
             Section::Downloads => tr("Downloads"),
@@ -189,26 +186,6 @@ impl Section {
             Section::Helpers => tr("Tools"),
             Section::Torrents => tr("Torrents"),
             Section::Remote => tr("Remote control"),
-        }
-    }
-}
-
-/// How tall a list row is. The Appearance page sets it; the list reads it.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub enum Density {
-    Compact,
-    #[default]
-    Regular,
-    Cozy,
-}
-
-impl Density {
-    /// The row's inner padding and the gap between its two lines.
-    pub(crate) fn padding(self) -> (f32, f32) {
-        match self {
-            Density::Compact => (8.0, 4.0),
-            Density::Regular => (12.0, 8.0),
-            Density::Cozy => (16.0, 12.0),
         }
     }
 }
@@ -367,7 +344,6 @@ pub struct Shell {
     // Navigation and window chrome — what route is on screen and how it looks.
     pub(crate) route: Route,
     pub(crate) dark: bool,
-    pub(crate) density: Density,
     pub(crate) focus: FocusHandle,
     pub(crate) bounds_dirty: bool,
     pub(crate) bounds_saved: std::time::Instant,
@@ -558,16 +534,11 @@ impl Render for Shell {
 }
 
 /// Where the window starts. The screenshot harness (PLAN.md §7) and quick
-/// hands-on checks pick a route with `MDM_START_ROUTE=settings:appearance`
+/// hands-on checks pick a route with `MDM_START_ROUTE=settings:connection`
 /// and a mode with `MDM_DARK=1`; a normal launch starts on the downloads.
 fn start_route() -> Route {
     let Ok(value) = std::env::var("MDM_START_ROUTE") else {
-        let settings = mdm_core::settings::load().unwrap_or_default();
-        return match settings.startup_view {
-            StartupView::All => Route::Downloads(View::All),
-            StartupView::Unfinished => Route::Downloads(View::Unfinished),
-            StartupView::Queues => Route::Queues,
-        };
+        return Route::Downloads(View::All);
     };
     match value.as_str() {
         "scheduler" => return Route::Scheduler,
@@ -848,7 +819,6 @@ impl Shell {
         let mut shell = Self {
             route: start_route(),
             dark: theme::dark_from_env(),
-            density: Density::default(),
             focus: cx.focus_handle(),
             runner: crate::engine::engine().runner.clone(),
             jobs: crate::engine::engine().jobs.clone(),
@@ -1354,7 +1324,7 @@ mod tests {
     // `use super::*;` is deliberately avoided: it imports gpui's own `#[test]`
     // macro, which recurses forever when expanded. Name only what we need.
     use super::overlays::{COMMANDS, CommandKind};
-    use super::{Density, Route, Section, View};
+    use super::{Route, Section, View};
     use mdm_core::{Category, Status, Task};
 
     /// A row of a given status; the category comes from the file name the same
@@ -1405,15 +1375,6 @@ mod tests {
             assert!(keys.insert(view.key()), "duplicate key for {view:?}");
         }
         assert_eq!(keys.len(), 10);
-    }
-
-    #[test]
-    fn density_padding_grows_with_the_row() {
-        let (compact, compact_gap) = Density::Compact.padding();
-        let (regular, regular_gap) = Density::Regular.padding();
-        let (cozy, cozy_gap) = Density::Cozy.padding();
-        assert!(compact < regular && regular < cozy);
-        assert!(compact_gap < regular_gap && regular_gap < cozy_gap);
     }
 
     /// The palette is the keyboard's route into every settings page. If a page

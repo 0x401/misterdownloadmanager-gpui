@@ -149,7 +149,6 @@ pub(crate) const COMMANDS: &[CommandKind] = &[
     CommandKind::Queues,
     CommandKind::Scheduler,
     CommandKind::Settings(Section::General),
-    CommandKind::Settings(Section::Appearance),
     CommandKind::Settings(Section::FileTypes),
     CommandKind::Settings(Section::SaveTo),
     CommandKind::Settings(Section::Downloads),

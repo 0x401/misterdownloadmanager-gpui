@@ -12,7 +12,6 @@
 	Added	Added
 	Agent written, but launchctl could not run: {why}	Agent written, but launchctl could not run: {why}
 	Agent written, but launchctl did not load it: {why}	Agent written, but launchctl did not load it: {why}
-	Appearance	Appearance
 	At that time the queue's downloads start, and they all stop again at the stop time.	At that time the queue's downloads start, and they all stop again at the stop time.
 	Audio {count}	Audio {count}
 	Browser capture	Browser capture
@@ -26,11 +25,8 @@
 	Could not run the extractor: {why}	Could not run the extractor: {why}
 	Could not set it: {why}	Could not set it: {why}
 	Couldn't extract it: {why}	Couldn't extract it: {why}
-	Cozy	Cozy
-	Crash reports	Crash reports
 	Date added	Date added
 	Days	Days
-	Density	Density
 	Desktop	Desktop
 	Downloading videos needs yt-dlp	Downloading videos needs yt-dlp
 	Extension	Extension
@@ -67,20 +63,15 @@
 	Progress	Progress
 	Read the clipboard again	Read the clipboard again
 	Register	Register
-	Regular	Regular
-	Remember the window's place	Remember the window's place
 	Restore default	Restore default
 	Run a queue on a schedule	Run a queue on a schedule
 	Script	Script
 	Segments	Segments
 	Settings · {page}	Settings · {page}
-	Show on startup	Show on startup
-	Simultaneous downloads	Simultaneous downloads
 	Speed	Speed
 	Speed limit	Speed limit
 	Speed limit · {limit}	Speed limit · {limit}
 	Starts with the system from now on.	Starts with the system from now on.
-	Startup page	Startup page
 	Stop the downloads at that time; empty runs on.	Stop the downloads at that time; empty runs on.
 	Switch to dark mode	Switch to dark mode
 	Switch to light mode	Switch to light mode
@@ -116,7 +107,6 @@
 	Use this program	Use this program
 	Username (optional)	Username (optional)
 	Video {count}	Video {count}
-	Window position	Window position
 	Writing to the disk failed: {why}	Writing to the disk failed: {why}
 	Your own ffmpeg (optional)	Your own ffmpeg (optional)
 	Your own yt-dlp (optional)	Your own yt-dlp (optional)

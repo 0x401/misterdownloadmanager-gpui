@@ -13,7 +13,6 @@
 	Added	加入
 	Agent written, but launchctl could not run: {why}	配置已写入，但无法调用 launchctl：{why}
 	Agent written, but launchctl did not load it: {why}	配置已写入，但 launchctl 没有立即加载：{why}
-	Appearance	外观
 	At that time the queue's downloads start, and they all stop again at the stop time.	到点时把停在队列里的下载全部放行，到停止时间再全部停下。
 	Audio {count}	音频 {count}
 	Browser capture	浏览器捕获
@@ -27,11 +26,8 @@
 	Could not run the extractor: {why}	无法运行解压工具：{why}
 	Could not set it: {why}	设置失败：{why}
 	Couldn't extract it: {why}	解压失败：{why}
-	Cozy	舒适
-	Crash reports	崩溃报告
 	Date added	添加时间
 	Days	星期
-	Density	密度
 	Desktop	桌面
 	Downloading videos needs yt-dlp	需要安装 yt-dlp 才能下载视频
 	Extension	扩展
@@ -68,20 +64,15 @@
 	Progress	进度
 	Read the clipboard again	重新读取剪贴板
 	Register	注册
-	Regular	标准
-	Remember the window's place	记住窗口位置
 	Restore default	恢复默认
 	Run a queue on a schedule	按时间运行队列
 	Script	脚本
 	Segments	分段
 	Settings · {page}	设置 · {page}
-	Show on startup	启动时显示
-	Simultaneous downloads	同时下载
 	Speed	速度
 	Speed limit	限速
 	Speed limit · {limit}	限速 · {limit}
 	Starts with the system from now on.	已设置开机启动。
-	Startup page	启动页
 	Stop the downloads at that time; empty runs on.	到点停下手上的下载；留空则一直跑。
 	Switch to dark mode	切换到深色模式
 	Switch to light mode	切换到浅色模式
@@ -117,7 +108,6 @@
 	Use this program	使用此程序
 	Username (optional)	用户名（可选）
 	Video {count}	视频 {count}
-	Window position	窗口位置
 	Writing to the disk failed: {why}	写入磁盘失败：{why}
 	Your own ffmpeg (optional)	自己的 ffmpeg 程序路径（可选）
 	Your own yt-dlp (optional)	自己的 yt-dlp 程序路径（可选）

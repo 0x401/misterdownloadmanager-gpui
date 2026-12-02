@@ -223,7 +223,7 @@ pub fn open_main_window(cx: &mut App) {
     // documented px() exceptions in the design guide (§Zoom), not interface
     // layout. Everything inside the window uses the rem scale.
     let bounds = match settings.window {
-        Some((x, y, w, h)) if settings.restore_window && w >= WINDOW_MIN_W && h >= WINDOW_MIN_H => {
+        Some((x, y, w, h)) if w >= WINDOW_MIN_W && h >= WINDOW_MIN_H => {
             Bounds::new(point(px(x), px(y)), size(px(w), px(h)))
         }
         _ => Bounds::centered(None, size(px(WINDOW_W), px(WINDOW_H)), cx),

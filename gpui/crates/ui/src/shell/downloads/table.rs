@@ -21,7 +21,7 @@ use gpui_kit::*;
 use mdm_core::i18n::{self, t as tr, tc};
 use mdm_core::{Category, Status, Task, ago, bytes, eta, rate};
 
-use crate::shell::{self, Density, MenuAction, Shell, SortKey};
+use crate::shell::{self, MenuAction, Shell, SortKey};
 use crate::theme::{Tokens, layout};
 
 /// The columns, in the order they are drawn.
@@ -112,7 +112,6 @@ impl Row {
 pub(crate) struct Snapshot {
     pub(crate) rows: Vec<Row>,
     pub(crate) tokens: Tokens,
-    pub(crate) density: Density,
     /// Whether the optional Download duration lane is shown.
     pub(crate) show_duration: bool,
     /// The file-name lane's current width, recomputed when the window resizes.
@@ -127,7 +126,6 @@ impl Default for Snapshot {
         Self {
             rows: Vec::new(),
             tokens: crate::theme::of(false),
-            density: Density::default(),
             show_duration: false,
             name_width: DEFAULT_NAME_W,
             empty_title: String::new(),
@@ -350,7 +348,6 @@ impl TableDelegate for DownloadsTable {
             return div().into_any_element();
         };
         let t = self.tokens();
-        let density = self.shared.borrow().density;
         let cell = match self.logical(col_ix) {
             COL_TYPE => type_cell(&t, &row),
             COL_NAME => name_cell(&row),
@@ -380,7 +377,7 @@ impl TableDelegate for DownloadsTable {
             COL_ADDED => text_cell(&t, ago(row.added)),
             _ => actions_cell(&row, self.shell.clone(), cx),
         };
-        let (pad_y, _) = density.padding();
+        let pad_y = 12.0f32;
         // The actions lane holds two icon buttons, so it spends its width on
         // them instead of on the inset a text cell needs.
         let pad_x = if self.logical(col_ix) == COL_ACTIONS {
@@ -791,7 +788,7 @@ fn actions_cell(
 /// The table's element, for the shell's content area. It is given the whole
 /// width the list has: a table left to size itself shrinks to the width of its
 /// first frame and stays there.
-pub(crate) fn element(state: &Entity<TableState<DownloadsTable>>, density: Density) -> AnyElement {
+pub(crate) fn element(state: &Entity<TableState<DownloadsTable>>) -> AnyElement {
     let table = DataTable::new(state)
         .bordered(false)
         .stripe(false)
@@ -799,11 +796,6 @@ pub(crate) fn element(state: &Entity<TableState<DownloadsTable>>, density: Densi
         // for geometry the component owns.
         .header_row_height(px(30.))
         .scrollbar_visible(true, true);
-    let table: AnyElement = match density {
-        Density::Compact => table.small().into_any_element(),
-        Density::Regular => table.into_any_element(),
-        Density::Cozy => table.large().into_any_element(),
-    };
     div()
         .flex_1()
         .w_full()

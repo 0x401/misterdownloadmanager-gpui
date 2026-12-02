@@ -5,7 +5,7 @@
 //! Methods here are `impl Shell` in another module of the same crate; they
 //! read and write the same Shell fields as the ones left behind.
 
-use super::{Density, Section, Shell, SiteRuleInputs, data, field, home_dir, query_host_status};
+use super::{Section, Shell, SiteRuleInputs, data, field, home_dir, query_host_status};
 use crate::theme::{Tokens, layout};
 use gpui_kit::StatefulInteractiveElement as _;
 use gpui_kit::base::Selectable as _;
@@ -20,7 +20,7 @@ use gpui_kit::*;
 // The look-up is `tr`, not `t`: in this crate `t` is the theme's tokens.
 use mdm_core::Category;
 use mdm_core::i18n::{self, fmt, t as tr, tc};
-use mdm_core::settings::{ProxyMode, StartupView};
+use mdm_core::settings::ProxyMode;
 
 mod choices;
 mod items;

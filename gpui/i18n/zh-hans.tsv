@@ -154,14 +154,8 @@
 	Looking for peers… {peers} peers, {connected} connected	正在寻找做种者… {peers} 个做种者，{connected} 个已连接
 	{count} of {total} files	已选择 {count} / {total} 个文件
 	No files selected	未选择文件
-	Peer-to-peer traffic	P2P 流量
-	Send torrents through the manual SOCKS5 proxy	让种子流量走手动设置的 SOCKS5 代理
-	Sharing limits	做种限制
-	Stop after this much time	做种达到此时长后停止
-	Limit the combined upload speed	限制总上传速度
 	Share ratio to stop at	停止时的分享率
 	Minutes to share	做种分钟数
-	Combined upload cap (KB/s)	总上传上限（KB/s）
 	Disable	停用
 	Enable	启用
 	Checking the account…	正在检查账户…

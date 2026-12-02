@@ -55,6 +55,9 @@ pub struct Progress {
 pub struct SharingLimits {
     pub ratio: Option<f64>,
     pub secs: Option<u64>,
+    /// Sharing is off (Options → Torrent settings): a finished torrent stops
+    /// like any download.
+    pub stop_when_done: bool,
 }
 
 impl SharingLimits {
@@ -66,11 +69,15 @@ impl SharingLimits {
             secs: settings
                 .torrent_stop_minutes_on
                 .then(|| u64::from(settings.torrent_stop_minutes.max(1)) * 60),
+            stop_when_done: !settings.torrent_keep_sharing,
         }
     }
 
     /// Whether a finished torrent has reached either limit.
     pub fn reached(self, uploaded: u64, done: u64, secs: u64) -> bool {
+        if self.stop_when_done {
+            return true;
+        }
         if let Some(r) = self.ratio
             && done > 0
             && uploaded as f64 / done as f64 >= r
@@ -209,6 +216,12 @@ impl TorrentHub {
             .then(|| torrent_proxy(&settings.proxy))
             .flatten();
         cfg.proxy = proxy;
+        cfg.listen = settings.torrent_incoming;
+        cfg.upnp = settings.torrent_upnp;
+        cfg.port = (settings.torrent_port > 0).then_some(settings.torrent_port);
+        cfg.utp = settings.torrent_utp;
+        cfg.dht = settings.torrent_dht;
+        cfg.lsd = settings.torrent_lsd;
         let (session, startup_error) = match runtime.block_on(mdm_torrent::Torrents::start(cfg)) {
             Ok(session) => (Some(Arc::new(session)), None),
             Err(why) => (None, Some(why.to_string())),
@@ -743,12 +756,18 @@ mod tests {
         let limits = SharingLimits {
             ratio: Some(2.0),
             secs: Some(60),
+            stop_when_done: false,
         };
         assert!(!limits.reached(100, 100, 10));
         assert!(limits.reached(200, 100, 10), "ratio reached");
         assert!(!limits.reached(10, 0, 10), "nothing done yet");
         assert!(limits.reached(10, 100, 60), "time reached");
         assert!(!SharingLimits::default().reached(u64::MAX, 100, u64::MAX));
+        let off = SharingLimits {
+            stop_when_done: true,
+            ..Default::default()
+        };
+        assert!(off.reached(0, 100, 0), "sharing off: stops once finished");
     }
 
     #[test]

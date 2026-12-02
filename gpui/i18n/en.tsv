@@ -180,14 +180,8 @@
 	Looking for peers… {peers} peers, {connected} connected	Looking for peers… {peers} peers, {connected} connected
 	{count} of {total} files	{count} of {total} files
 	No files selected	No files selected
-	Peer-to-peer traffic	Peer-to-peer traffic
-	Send torrents through the manual SOCKS5 proxy	Send torrents through the manual SOCKS5 proxy
-	Sharing limits	Sharing limits
-	Stop after this much time	Stop after this much time
-	Limit the combined upload speed	Limit the combined upload speed
 	Share ratio to stop at	Share ratio to stop at
 	Minutes to share	Minutes to share
-	Combined upload cap (KB/s)	Combined upload cap (KB/s)
 	Disable	Disable
 	Enable	Enable
 	Checking the account…	Checking the account…

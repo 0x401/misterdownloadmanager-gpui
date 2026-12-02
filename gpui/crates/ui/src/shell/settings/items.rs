@@ -739,64 +739,22 @@ pub(crate) fn complex_items(
             }
             items
         }
+        // The original's Torrent settings window, item by item: sharing, the
+        // network, the upload cap, and the user's own trackers.
         Section::Torrents => vec![
-            block_item(
+            switch_item(
                 entity.clone(),
-                tr("Custom trackers"),
-                vec![tr("Trackers"), tr("Torrents"), tr("Public")],
-                |shell, _t, _cx| {
-                    Input::new(&shell.torrent_trackers)
-                        .w_full()
-                        .into_any_element()
-                },
+                tr("Keep sharing torrents after they finish"),
+                vec![tr("Seed"), tr("Sharing"), tr("Torrents")],
+                |shell| shell.settings.torrent_keep_sharing,
+                |shell, on| shell.settings.torrent_keep_sharing = on,
             ),
-            block_item(
+            switch_item(
                 entity.clone(),
-                tr("Peer-to-peer traffic"),
-                vec!["Magnet", ".torrent", "SOCKS5", "DHT"],
-                |shell, _t, cx| {
-                    v_flex()
-                        .gap_2()
-                        .child(shell.bool_switch(
-                            "torrent-proxy",
-                            tr("Send torrents through the manual SOCKS5 proxy"),
-                            shell.settings.torrent_proxy,
-                            cx,
-                            |this, on| this.settings.torrent_proxy = on,
-                        ))
-                        .into_any_element()
-                },
-            ),
-            block_item(
-                entity.clone(),
-                tr("Sharing limits"),
-                vec![tr("Sharing"), tr("Ratio"), tr("Seed")],
-                |shell, _t, cx| {
-                    v_flex()
-                        .gap_2()
-                        .child(shell.bool_switch(
-                            "torrent-stop-ratio",
-                            tr("Stop at a share ratio"),
-                            shell.settings.torrent_stop_ratio_on,
-                            cx,
-                            |this, on| this.settings.torrent_stop_ratio_on = on,
-                        ))
-                        .child(shell.bool_switch(
-                            "torrent-stop-minutes",
-                            tr("Stop after this much time"),
-                            shell.settings.torrent_stop_minutes_on,
-                            cx,
-                            |this, on| this.settings.torrent_stop_minutes_on = on,
-                        ))
-                        .child(shell.bool_switch(
-                            "torrent-upload-cap",
-                            tr("Limit the combined upload speed"),
-                            shell.settings.torrent_upload_on,
-                            cx,
-                            |this, on| this.settings.torrent_upload_on = on,
-                        ))
-                        .into_any_element()
-                },
+                tr("Stop sharing at a share ratio of"),
+                vec![tr("Ratio"), tr("Seed"), tr("Sharing")],
+                |shell| shell.settings.torrent_stop_ratio_on,
+                |shell, on| shell.settings.torrent_stop_ratio_on = on,
             ),
             number_item(
                 entity.clone(),
@@ -807,23 +765,98 @@ pub(crate) fn complex_items(
                 |shell| f64::from(shell.settings.torrent_stop_ratio),
                 |shell, value| shell.settings.torrent_stop_ratio = value,
             ),
+            switch_item(
+                entity.clone(),
+                tr("Stop sharing after sharing for"),
+                vec![tr("Time"), tr("Seed"), tr("Sharing")],
+                |shell| shell.settings.torrent_stop_minutes_on,
+                |shell, on| shell.settings.torrent_stop_minutes_on = on,
+            ),
             number_item(
                 entity.clone(),
                 tr("Minutes to share"),
-                vec![tr("Time"), tr("Seed")],
+                vec![tr("minutes"), tr("Seed")],
                 1.0,
                 10080.0,
                 |shell| f64::from(shell.settings.torrent_stop_minutes),
                 |shell, value| shell.settings.torrent_stop_minutes = value,
             ),
+            switch_item(
+                entity.clone(),
+                tr("Accept incoming connections"),
+                vec!["TCP", "peers", "Torrents"],
+                |shell| shell.settings.torrent_incoming,
+                |shell, on| shell.settings.torrent_incoming = on,
+            ),
             number_item(
-                entity,
-                tr("Combined upload cap (KB/s)"),
-                vec![tr("Upload"), tr("Speed")],
+                entity.clone(),
+                tr("Port:"),
+                vec!["port", "listen", "TCP"],
+                0.0,
+                65535.0,
+                |shell| f64::from(shell.settings.torrent_port),
+                |shell, value| shell.settings.torrent_port = value as u16,
+            ),
+            switch_item(
+                entity.clone(),
+                tr("Map the port on the router (UPnP)"),
+                vec!["UPnP", "router", "port"],
+                |shell| shell.settings.torrent_upnp,
+                |shell, on| shell.settings.torrent_upnp = on,
+            ),
+            switch_item(
+                entity.clone(),
+                tr("Connect over uTP too (UDP)"),
+                vec!["uTP", "UDP", "peers"],
+                |shell| shell.settings.torrent_utp,
+                |shell, on| shell.settings.torrent_utp = on,
+            ),
+            switch_item(
+                entity.clone(),
+                tr("Find peers through the DHT"),
+                vec!["DHT", "peers", "trackers"],
+                |shell| shell.settings.torrent_dht,
+                |shell, on| shell.settings.torrent_dht = on,
+            ),
+            switch_item(
+                entity.clone(),
+                tr("Find peers on the local network"),
+                vec!["LSD", "local", "peers"],
+                |shell| shell.settings.torrent_lsd,
+                |shell, on| shell.settings.torrent_lsd = on,
+            ),
+            switch_item(
+                entity.clone(),
+                tr("Use the proxy (Options → Proxy / Socks, SOCKS5)"),
+                vec!["SOCKS5", "proxy", "Torrents"],
+                |shell| shell.settings.torrent_proxy,
+                |shell, on| shell.settings.torrent_proxy = on,
+            ),
+            switch_item(
+                entity.clone(),
+                tr("Limit uploading for all torrents to"),
+                vec![tr("Upload"), tr("Seed"), tr("Speed")],
+                |shell| shell.settings.torrent_upload_on,
+                |shell, on| shell.settings.torrent_upload_on = on,
+            ),
+            number_item(
+                entity.clone(),
+                tr("KBytes/sec"),
+                vec![tr("Upload"), "speed", tr("Seed")],
                 1.0,
-                100_000.0,
+                1_000_000.0,
                 |shell| f64::from(shell.settings.torrent_upload_kb),
-                |shell, value| shell.settings.torrent_upload_kb = value,
+                |shell, value| shell.settings.torrent_upload_kb = value as u32,
+            ),
+            block_item(
+                entity,
+                tr("Custom trackers"),
+                vec![tr("Trackers"), tr("Torrents"), tr("Public")],
+                |shell, _t, _cx| {
+                    Input::new(&shell.torrent_trackers)
+                        .w_full()
+                        .into_any_element()
+                },
             ),
         ],
         Section::Helpers => vec![
@@ -940,7 +973,20 @@ pub(crate) fn section_keywords(section: Section) -> Vec<&'static str> {
         ],
         Section::Helpers => vec!["Tools", "yt-dlp", "ffmpeg", "Video", "Quality", "Install"],
         Section::Torrents => vec![
-            "Torrents", "Magnet", ".torrent", "SOCKS5", "Sharing", "Ratio", "Seed", "Upload",
+            "Torrents",
+            "Magnet",
+            ".torrent",
+            "SOCKS5",
+            "Sharing",
+            "Ratio",
+            "Seed",
+            "Upload",
+            "DHT",
+            "uTP",
+            "UPnP",
+            "Port",
+            "LSD",
+            "trackers",
         ],
         Section::Remote => vec!["Remote control", "remote", "pairing", "port", "phone"],
     }

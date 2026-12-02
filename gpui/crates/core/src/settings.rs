@@ -212,6 +212,27 @@ pub struct Settings {
     /// The user's own trackers, added to every new public torrent (#1959).
     #[serde(default)]
     pub torrent_extra_trackers: Vec<String>,
+    /// Keep sharing a finished torrent (Options → Torrent settings).
+    #[serde(default = "on_by_default")]
+    pub torrent_keep_sharing: bool,
+    /// Accept connections from other peers.
+    #[serde(default = "on_by_default")]
+    pub torrent_incoming: bool,
+    /// Ask the router to forward the listening port (UPnP).
+    #[serde(default = "on_by_default")]
+    pub torrent_upnp: bool,
+    /// The port to listen on; 0 picks one at each start.
+    #[serde(default)]
+    pub torrent_port: u16,
+    /// BitTorrent over UDP beside TCP, as many peers use.
+    #[serde(default = "on_by_default")]
+    pub torrent_utp: bool,
+    /// Find peers without trackers.
+    #[serde(default = "on_by_default")]
+    pub torrent_dht: bool,
+    /// Tell the local network which torrents we have.
+    #[serde(default = "on_by_default")]
+    pub torrent_lsd: bool,
     /// Send peer-to-peer traffic through the manual SOCKS5 proxy, as upstream
     /// does. HTTP proxies are ignored: UDP trackers and DHT would bypass them.
     #[serde(default)]
@@ -271,6 +292,11 @@ impl SoundEvent {
             SoundEvent::QueueStopped => 3,
         }
     }
+}
+
+/// Settings that are on unless turned off, as the original has them.
+fn on_by_default() -> bool {
+    true
 }
 
 /// The original tests an archive once its download completes.
@@ -398,6 +424,13 @@ impl Default for Settings {
             video_chapters: false,
             video_split_chapters: false,
             torrent_extra_trackers: Vec::new(),
+            torrent_keep_sharing: true,
+            torrent_incoming: true,
+            torrent_upnp: true,
+            torrent_port: 0,
+            torrent_utp: true,
+            torrent_dht: true,
+            torrent_lsd: true,
             torrent_proxy: false,
             torrent_stop_ratio_on: false,
             torrent_stop_ratio: default_torrent_ratio(),
@@ -621,6 +654,13 @@ mod tests {
             video_chapters: true,
             video_split_chapters: true,
             torrent_extra_trackers: vec!["udp://tracker.example.org:6969/announce".into()],
+            torrent_keep_sharing: false,
+            torrent_incoming: false,
+            torrent_upnp: false,
+            torrent_port: 51413,
+            torrent_utp: false,
+            torrent_dht: false,
+            torrent_lsd: false,
             torrent_proxy: true,
             torrent_stop_ratio_on: true,
             torrent_stop_ratio: 250,

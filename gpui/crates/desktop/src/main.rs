@@ -186,10 +186,16 @@ fn main() {
             mdm_ui::save_tray_snapshot();
             mdm_core::browser_ipc::clear_endpoint();
             mdm_core::remote::stop();
+            mdm_core::aria2::stop();
         })
         .detach();
         mdm_ui::open_main_window(cx);
-        mdm_ui::start_remote(sink);
+        mdm_ui::start_remote(sink.clone());
+        // aria2's RPC is a process listener, like the remote page: it keeps
+        // answering while the window is closed. Its questions come back over
+        // the same command channel, answered by the shell on its next tick.
+        let settings = mdm_core::settings::load().unwrap_or_default();
+        mdm_core::aria2::start(&mdm_ui::runtime_handle(), sink, &settings);
         // The menu-bar icon belongs to the process, not to the window: it
         // stays after the traffic light closes the list.
         let mut tray = tray::Tray::new();

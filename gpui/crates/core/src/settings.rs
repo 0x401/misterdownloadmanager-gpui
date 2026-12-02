@@ -167,6 +167,21 @@ pub struct Settings {
     /// An address to listen on; empty means every local network address.
     #[serde(default)]
     pub remote_listen: String,
+    /// Answer aria2's JSON-RPC, so programs made for aria2 hand downloads to us.
+    #[serde(default)]
+    pub aria2_on: bool,
+    /// The port aria2's programs try first (6800).
+    #[serde(default = "default_aria2_port")]
+    pub aria2_port: u16,
+    /// Also listen on the remote control's local network addresses.
+    #[serde(default)]
+    pub aria2_network: bool,
+    /// Allow web pages of other sites to call the RPC (AriaNg in a browser tab).
+    #[serde(default)]
+    pub aria2_pages: bool,
+    /// The `token:` secret every caller must send. Filled on first enable.
+    #[serde(default)]
+    pub aria2_token: String,
     /// Ask before putting a download (and its file) in the trash.
     pub confirm_delete: bool,
     /// Start with the computer. On macOS this is a LaunchAgent; portable
@@ -218,6 +233,10 @@ pub struct Settings {
 
 pub fn default_remote_port() -> u16 {
     mdm_remote::PORT
+}
+
+pub fn default_aria2_port() -> u16 {
+    mdm_aria2::PORT
 }
 
 pub fn default_torrent_ratio() -> u32 {
@@ -325,6 +344,11 @@ impl Default for Settings {
             remote_on: false,
             remote_port: default_remote_port(),
             remote_listen: String::new(),
+            aria2_on: false,
+            aria2_port: default_aria2_port(),
+            aria2_network: false,
+            aria2_pages: false,
+            aria2_token: String::new(),
             lang: None,
         }
     }
@@ -515,6 +539,11 @@ mod tests {
             remote_on: true,
             remote_port: 9123,
             remote_listen: "127.0.0.1".into(),
+            aria2_on: true,
+            aria2_port: 6801,
+            aria2_network: true,
+            aria2_pages: true,
+            aria2_token: "0123456789abcdef".into(),
             lang: Some("zh-hans".into()),
         };
         save_to(&file, &settings).expect("saved");

@@ -748,11 +748,78 @@ impl Shell {
                     })),
             );
         }
-        page.child(setting_group(
+        page = page.child(setting_group(
             t,
             tr("Paired devices"),
             tr("A phone or another computer on the local network can add downloads after pairing."),
             pair_group,
+        ));
+        let (aria2_state, aria2_ok) = mdm_core::aria2::status();
+        let aria2_on = self.on_off_choice(
+            t,
+            "aria2-on",
+            tr("Answer aria2 RPC calls"),
+            self.settings.aria2_on,
+            cx,
+            |this, on| {
+                this.settings.aria2_on = on;
+                this.persist_settings();
+            },
+        );
+        let aria2_network = self.on_off_choice(
+            t,
+            "aria2-network",
+            tr("Also listen on the local network"),
+            self.settings.aria2_network,
+            cx,
+            |this, on| {
+                this.settings.aria2_network = on;
+                this.persist_settings();
+            },
+        );
+        let aria2_pages = self.on_off_choice(
+            t,
+            "aria2-pages",
+            tr("Allow web pages to call it"),
+            self.settings.aria2_pages,
+            cx,
+            |this, on| {
+                this.settings.aria2_pages = on;
+                this.persist_settings();
+            },
+        );
+        page.child(setting_group(
+            t,
+            tr("aria2 RPC"),
+            tr("Programs made for aria2 (AriaNg, browser add-ons, scripts) can hand their downloads to MDM at the address below. They need the secret."),
+            v_flex()
+                .gap_2()
+                .child(aria2_on)
+                .child(self.text_field(t, tr("Port"), &self.aria2_port))
+                .child(self.text_field(t, tr("Secret token"), &self.aria2_token))
+                .child(
+                    Button::new("aria2-new-secret")
+                        .label(tr("New secret"))
+                        .small()
+                        .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                            let secret = mdm_core::aria2::new_secret();
+                            this.settings.aria2_token = secret.clone();
+                            this.aria2_token.update(cx, |input, cx| {
+                                input.set_value(&secret, window, cx);
+                            });
+                            this.persist_settings();
+                            cx.notify();
+                        })),
+                )
+                .child(aria2_network)
+                .child(aria2_pages)
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(if aria2_ok { t.text_tertiary } else { t.danger })
+                        .child(aria2_state),
+                )
+                .child(field(t, tr("Address"), mdm_core::aria2::url())),
         ))
         .into_any_element()
     }

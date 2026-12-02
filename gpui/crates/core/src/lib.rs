@@ -8,6 +8,7 @@
 //! list shows, and grows as the panels that read its other fields arrive.
 
 pub mod address;
+pub mod aria2;
 pub mod automation;
 pub mod browser_ipc;
 pub mod browser_reply;

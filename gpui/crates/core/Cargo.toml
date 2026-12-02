@@ -20,6 +20,7 @@ mdm-torrent.workspace = true
 mdm-debrid.workspace = true
 mdm-ipc.workspace = true
 mdm-remote.workspace = true
+mdm-aria2.workspace = true
 tokio.workspace = true
 # The interface's language: every English text of the UI is looked up here
 # (i18n.rs), the catalogs unpacked from the program's own bytes.

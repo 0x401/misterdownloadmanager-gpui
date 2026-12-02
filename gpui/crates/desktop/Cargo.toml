@@ -30,6 +30,7 @@ path = "src/mcp.rs"
 mdm-core = { path = "../core" }
 mdm-ui = { path = "../ui" }
 mdm-ipc.workspace = true
+mdm-aria2.workspace = true
 mdm-cli.workspace = true
 mdm-mcp.workspace = true
 gpui-kit.workspace = true

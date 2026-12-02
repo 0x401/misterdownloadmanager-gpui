@@ -744,24 +744,36 @@ impl Shell {
             (std::cmp::Reverse(task.priority), task.added, task.id)
         });
 
-        let connections = self.settings.connections();
         let mut started = false;
         for ix in waiting {
             if active >= limit {
                 break;
             }
-            let (id, url, dir, limit, checksum, applied, cookies, referer, post, browser_proxy, auth, unlocker) = {
+            let (id, url, dir, limit, checksum, applied, cookies, referer, post, browser_proxy, auth, unlocker, connections) = {
                 let task = &self.tasks[ix];
                 let url = fetch_url(task);
                 let auth = self.download_auth(&url);
                 let unlocker = self.download_unlocker(&url);
+                let mut applied = mdm_core::siterules::for_url(&self.settings.site_rules, &task.source);
+                if applied.user_agent.is_none() {
+                    applied.user_agent = task.user_agent.clone();
+                }
+                for (name, value) in &task.headers {
+                    if !applied.headers.iter().any(|(n, _)| n.eq_ignore_ascii_case(name)) {
+                        applied.headers.push((name.clone(), value.clone()));
+                    }
+                }
+                let connections = task
+                    .own_connections
+                    .unwrap_or(self.settings.connections())
+                    .clamp(mdm_core::settings::MIN_CONNECTIONS, self.settings.max_connections);
                 (
                     task.id,
                     url,
                     task.dir.clone(),
                     self.limit_for(task),
                     task.checksum.clone(),
-                    mdm_core::siterules::for_url(&self.settings.site_rules, &task.source),
+                    applied,
                     task.cookies.clone(),
                     task.referer.clone(),
                     task.post.clone(),
@@ -786,6 +798,7 @@ impl Shell {
                     },
                     auth,
                     unlocker,
+                    connections,
                 )
             };
             match self.runner.start(

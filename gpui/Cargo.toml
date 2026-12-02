@@ -31,6 +31,7 @@ serde = { version = "1", features = ["derive"] }
 
 # mdm-debrid and its network client reuse the engine's own versions, so the two
 # workspaces resolve the same HTTP/TLS stack.
+axum = { version = "0.8.9", features = ["ws"] }
 base64 = "0.23.1"
 bytes = "1.12.1"
 chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
@@ -64,9 +65,11 @@ mdm-debrid = { path = "../crates/debrid" }
 # one wire format between the app, its CLI, its MCP server and paired devices.
 mdm-ipc = { path = "../crates/ipc" }
 mdm-remote = { path = "../crates/remote" }
+mdm-aria2 = { path = "../crates/aria2" }
 mdm-mcp = { path = "../crates/mcp" }
 mdm-cli = { path = "../crates/cli" }
-tokio = { version = "1.54.1", features = ["rt-multi-thread", "time"] }
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "time", "net", "sync", "io-util", "macros"] }
+tracing = "0.1.44"
 rmcp = { version = "3.9.0", default-features = false, features = ["server", "macros", "transport-io"] }
 # The macOS menu bar icon and its menu; the same crate the original uses.
 tray-icon = "0.26.1"

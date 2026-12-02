@@ -199,6 +199,19 @@ pub struct Task {
     /// The info hash, saved so a restored session can be bridged to its row.
     #[serde(default)]
     pub torrent_hash: Option<String>,
+    /// The GID an aria2 program gave this download, kept so its programs can
+    /// find it again after a restart. Downloads of our own use `gid_of(id)`.
+    #[serde(default)]
+    pub aria2_gid: Option<String>,
+    /// A User-Agent sent by an aria2 program (or a site rule) for this row.
+    #[serde(default)]
+    pub user_agent: Option<String>,
+    /// Extra headers an aria2 program sent with the link.
+    #[serde(default)]
+    pub headers: Vec<(String, String)>,
+    /// A connection cap this download was given instead of Options' value.
+    #[serde(default)]
+    pub own_connections: Option<u32>,
 }
 
 impl Task {
@@ -236,6 +249,10 @@ impl Task {
             gallery_id: None,
             torrent_id: None,
             torrent_hash: None,
+            aria2_gid: None,
+            user_agent: None,
+            headers: Vec::new(),
+            own_connections: None,
         }
     }
 

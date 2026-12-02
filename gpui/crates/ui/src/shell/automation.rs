@@ -146,6 +146,11 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> String {
+        // aria2's RPC is a server of its own: enabled only by its setting,
+        // never by the automation API switch or a paired device's permission.
+        if let Some(ask) = &cmd.aria2 {
+            return self.aria2_answer(ask, cx);
+        }
         if cmd.exit {
             self.persist();
             cx.quit();

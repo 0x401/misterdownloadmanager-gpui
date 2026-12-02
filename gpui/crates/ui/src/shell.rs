@@ -46,6 +46,7 @@ use mdm_core::{Category, Pick, Selection, Settings, Status, Task};
 use mdm_jobs::{Job, Runner};
 use std::sync::Arc;
 
+mod aria2;
 mod automation;
 mod browser;
 mod chrome;
@@ -445,6 +446,16 @@ pub struct Shell {
     pub(crate) remote_devices: Vec<mdm_core::remote::Device>,
     pub(crate) pair_code: Option<(String, u32)>,
     pub(crate) pair_note: String,
+    // aria2's RPC: questions arrive from the process-wide listener and are
+    // answered here, where the one list lives. Removed results and look-ups
+    // are in-memory, as in aria2 itself.
+    pub(crate) aria2_removed: std::collections::VecDeque<mdm_ipc::aria2::Row>,
+    pub(crate) aria2_failed: std::collections::VecDeque<mdm_ipc::aria2::Row>,
+    pub(crate) aria2_pending: Vec<aria2::Pending>,
+    pub(crate) aria2_hidden: std::collections::HashSet<u64>,
+    pub(crate) aria2_port: Entity<InputState>,
+    pub(crate) aria2_token: Entity<InputState>,
+    pub(crate) _aria2_subscriptions: Vec<Subscription>,
 
     // Browser extension, video hub, and helper tools — everything reached
     // through another process or the native-messaging host.
@@ -744,6 +755,38 @@ impl Shell {
                 },
             ));
         }
+        let aria2_port = cx.new(|cx| {
+            InputState::new(window, cx).default_value(settings.aria2_port.to_string())
+        });
+        let aria2_token = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(tr("A secret of at least 16 characters"))
+                .default_value(settings.aria2_token.clone())
+        });
+        let mut aria2_subscriptions = Vec::new();
+        for (is_port, input) in [(true, &aria2_port), (false, &aria2_token)] {
+            aria2_subscriptions.push(cx.subscribe_in(
+                input,
+                window,
+                move |this: &mut Self, state, event: &InputEvent, _window, cx| {
+                    if !matches!(event, InputEvent::Change) {
+                        return;
+                    }
+                    let value = state.read(cx).value().trim().to_string();
+                    if is_port {
+                        if let Ok(port) = value.parse::<u16>()
+                            && port > 0
+                        {
+                            this.settings.aria2_port = port;
+                            this.persist_settings();
+                        }
+                    } else {
+                        this.settings.aria2_token = value;
+                        this.persist_settings();
+                    }
+                },
+            ));
+        }
         let helper_ytdlp_path =
             cx.new(|cx| InputState::new(window, cx).placeholder(tr("Your own yt-dlp (optional)")));
         let helper_ffmpeg_path =
@@ -819,6 +862,13 @@ impl Shell {
             remote_devices: Vec::new(),
             pair_code: None,
             pair_note: String::new(),
+            aria2_removed: std::collections::VecDeque::new(),
+            aria2_failed: std::collections::VecDeque::new(),
+            aria2_pending: Vec::new(),
+            aria2_hidden: std::collections::HashSet::new(),
+            aria2_port,
+            aria2_token,
+            _aria2_subscriptions: aria2_subscriptions,
             video: crate::engine::engine().video.clone(),
             gallery: crate::engine::engine().gallery.clone(),
             torrent: crate::engine::engine().torrent.clone(),
@@ -949,6 +999,7 @@ impl Shell {
                         shell.poll_videos(cx);
                         shell.poll_galleries(cx);
                         shell.poll_torrent_probe(cx);
+                        shell.poll_aria2(cx);
                         shell.poll_torrents(cx);
                         shell.poll_debrid(cx);
                         shell.poll_jobs(cx);
@@ -1104,6 +1155,7 @@ impl Shell {
             hub.update_settings(&self.settings);
         }
         self.sync_remote();
+        mdm_core::aria2::apply(&self.settings);
         if let Err(why) = mdm_core::settings::save(&self.settings) {
             eprintln!("the settings could not be written: {why}");
         }

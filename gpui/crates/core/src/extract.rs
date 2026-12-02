@@ -24,9 +24,7 @@ pub fn kind(path: &Path) -> Option<Kind> {
     } else if let Some(volume) = mdm_extract::volume_key(&name) {
         // `x.7z.001`, `movie.part1.rar`, `x.r00`, …
         match volume.kind {
-            mdm_extract::VolumeKind::RarPart | mdm_extract::VolumeKind::RarOld => {
-                Some(Kind::Rar)
-            }
+            mdm_extract::VolumeKind::RarPart | mdm_extract::VolumeKind::RarOld => Some(Kind::Rar),
             mdm_extract::VolumeKind::Split => {
                 if volume.base.to_lowercase().ends_with(".zip") {
                     Some(Kind::Zip)
@@ -61,6 +59,29 @@ pub enum Kind {
     Xz,
 }
 
+/// Where a finished archive's contents go (Options → Archives).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Into {
+    /// A folder named after it when it holds several things at its top: one
+    /// folder or one file goes straight into the archive's folder.
+    Smart,
+    /// Always a folder named after it.
+    Folder,
+    /// Straight into the archive's folder.
+    Here,
+}
+
+impl Into {
+    /// The setting's number, as Options → Archives stores it.
+    pub fn from_setting(value: u8) -> Self {
+        match value {
+            1 => Into::Folder,
+            2 => Into::Here,
+            _ => Into::Smart,
+        }
+    }
+}
+
 /// The folder the archive is unpacked into: its own name, without the suffix.
 pub fn target(path: &Path) -> Option<PathBuf> {
     let parent = path.parent()?;
@@ -86,10 +107,9 @@ pub fn target(path: &Path) -> Option<PathBuf> {
 }
 
 /// Unpack `path` into its sibling folder. Returns the folder on success.
-pub fn unpack(path: &Path) -> Result<PathBuf, String> {
+pub fn unpack(path: &Path, into: Into) -> Result<PathBuf, String> {
     use crate::i18n::{fmt, t};
-    let kind = kind(path)
-        .ok_or_else(|| t("This isn't an archive this can extract").to_string())?;
+    let kind = kind(path).ok_or_else(|| t("This isn't an archive this can extract").to_string())?;
 
     match kind {
         Kind::SevenZip | Kind::Rar | Kind::Gz | Kind::Xz => {
@@ -103,7 +123,11 @@ pub fn unpack(path: &Path) -> Result<PathBuf, String> {
             let mut on_file = |_: &Path| {};
             let mut policy = mdm_extract::Policy {
                 dest: path.parent().map(Path::to_path_buf).unwrap_or_default(),
-                subfolder: mdm_extract::Subfolder::Smart,
+                subfolder: match into {
+                    Into::Smart => mdm_extract::Subfolder::Smart,
+                    Into::Folder => mdm_extract::Subfolder::Always,
+                    Into::Here => mdm_extract::Subfolder::Never,
+                },
                 password: None,
                 limits,
                 tool: mdm_extract::find_7zip(),
@@ -118,38 +142,46 @@ pub fn unpack(path: &Path) -> Result<PathBuf, String> {
                     mdm_extract::Error::NoTool => {
                         t("7z and RAR archives need 7-Zip, and none was found").to_string()
                     }
-                    mdm_extract::Error::NeedsPassword => {
-                        t("needs a password").to_string()
-                    }
-                    mdm_extract::Error::WrongPassword => {
-                        t("wrong password").to_string()
-                    }
+                    mdm_extract::Error::NeedsPassword => t("needs a password").to_string(),
+                    mdm_extract::Error::WrongPassword => t("wrong password").to_string(),
                     _ => e.to_string(),
                 };
                 fmt(t("Couldn't extract it: {why}"), &[("why", &why)])
             })?;
             Ok(report.folder)
         }
-        _ => unpack_with_system_tools(path, kind),
+        _ => unpack_with_system_tools(path, kind, into),
     }
 }
 
 /// Zip and tar still use the tools the system already has, as before.
-fn unpack_with_system_tools(path: &Path, kind: Kind) -> Result<PathBuf, String> {
+fn unpack_with_system_tools(path: &Path, kind: Kind, into: Into) -> Result<PathBuf, String> {
     use crate::i18n::{fmt, t};
-    let into = target(path).ok_or_else(|| t("The folder to extract into is unclear").to_string())?;
-    if into.exists() {
-        return Err(fmt(
-            t("The folder {folder} is already there"),
-            &[("folder", &into.display().to_string())],
-        ));
+    // A folder of its own only when asked for, or when the archive holds
+    // several things; otherwise the contents land beside it.
+    let own_folder =
+        matches!(into, Into::Folder) || (matches!(into, Into::Smart) && several_things(path, kind));
+    let dest = if own_folder {
+        target(path).ok_or_else(|| t("The folder to extract into is unclear").to_string())?
+    } else {
+        path.parent()
+            .map(Path::to_path_buf)
+            .ok_or_else(|| t("The folder to extract into is unclear").to_string())?
+    };
+    if own_folder {
+        if dest.exists() {
+            return Err(fmt(
+                t("The folder {folder} is already there"),
+                &[("folder", &dest.display().to_string())],
+            ));
+        }
+        std::fs::create_dir_all(&dest).map_err(|e| {
+            fmt(
+                t("The folder could not be created: {error}"),
+                &[("error", &e.to_string())],
+            )
+        })?;
     }
-    std::fs::create_dir_all(&into).map_err(|e| {
-        fmt(
-            t("The folder could not be created: {error}"),
-            &[("error", &e.to_string())],
-        )
-    })?;
 
     let (mut command, flag, dir_flag): (Command, &str, &str) = match kind {
         Kind::Zip => (Command::new("unzip"), "-q", "-d"),
@@ -159,7 +191,7 @@ fn unpack_with_system_tools(path: &Path, kind: Kind) -> Result<PathBuf, String> 
         Kind::TarXz => (Command::new("tar"), "-xJf", "-C"),
         _ => unreachable!("handled by mdm-extract"),
     };
-    command.arg(flag).arg(path).arg(dir_flag).arg(&into);
+    command.arg(flag).arg(path).arg(dir_flag).arg(&dest);
 
     let result = command.output().map_err(|e| {
         fmt(
@@ -168,14 +200,59 @@ fn unpack_with_system_tools(path: &Path, kind: Kind) -> Result<PathBuf, String> 
         )
     })?;
     if !result.status.success() {
-        let _ = std::fs::remove_dir_all(&into);
+        if own_folder {
+            let _ = std::fs::remove_dir_all(&dest);
+        }
         let why = String::from_utf8_lossy(&result.stderr).trim().to_string();
         return Err(fmt(
             t("Couldn't extract it: {why}"),
             &[("why", &why.chars().take(160).collect::<String>())],
         ));
     }
-    Ok(into)
+    Ok(dest)
+}
+
+/// Does the archive hold more than one thing at its top? A zip or tar is
+/// listed with the system's own tool; when that fails, a folder is made, as
+/// before.
+fn several_things(path: &Path, kind: Kind) -> bool {
+    let mut command = match kind {
+        Kind::Zip => {
+            let mut c = Command::new("unzip");
+            c.arg("-Z1");
+            c
+        }
+        Kind::Tar => Command::new("tar"),
+        Kind::TarGz => Command::new("tar"),
+        Kind::TarBz2 => Command::new("tar"),
+        Kind::TarXz => Command::new("tar"),
+        _ => return true,
+    };
+    if kind != Kind::Zip {
+        command.arg("-tf");
+    }
+    let Ok(output) = command.arg(path).output() else {
+        return true;
+    };
+    if !output.status.success() {
+        return true;
+    }
+    top_levels(&String::from_utf8_lossy(&output.stdout)) > 1
+}
+
+/// How many different first names the listing has (`a/`, `a/b.txt` are one).
+fn top_levels(listing: &str) -> usize {
+    let mut names: Vec<&str> = Vec::new();
+    for line in listing.lines() {
+        let name = line.trim_start_matches("./").trim_end_matches('/');
+        let Some(first) = name.split('/').next().filter(|f| !f.is_empty()) else {
+            continue;
+        };
+        if !names.contains(&first) {
+            names.push(first);
+        }
+    }
+    names.len()
 }
 
 #[cfg(test)]
@@ -198,6 +275,23 @@ mod tests {
         assert_eq!(kind(Path::new("movie.part1.rar")), Some(Kind::Rar));
         assert_eq!(kind(Path::new("one.gz")), Some(Kind::Gz));
         assert_eq!(kind(Path::new("one.xz")), Some(Kind::Xz));
+    }
+
+    #[test]
+    fn one_top_name_means_one_thing() {
+        assert_eq!(top_levels("pack/\npack/a.txt\npack/b.txt\n"), 1);
+        assert_eq!(top_levels("./pack/\n./pack/a.txt\n"), 1);
+        assert_eq!(top_levels("a.txt\nb.txt\n"), 2);
+        assert_eq!(top_levels("a/\nb.txt\n"), 2);
+        assert_eq!(top_levels(""), 0);
+    }
+
+    #[test]
+    fn the_setting_picks_the_destination() {
+        assert_eq!(Into::from_setting(0), Into::Smart);
+        assert_eq!(Into::from_setting(1), Into::Folder);
+        assert_eq!(Into::from_setting(2), Into::Here);
+        assert_eq!(Into::from_setting(9), Into::Smart);
     }
 
     #[test]

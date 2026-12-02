@@ -1139,6 +1139,7 @@ impl Shell {
                     }
                 }
                 self.persist();
+                self.play_event_sound(mdm_core::settings::SoundEvent::QueueStarted);
                 self.pump(cx);
             }
             Some(mdm_core::Action::Stop) => {
@@ -1148,10 +1149,18 @@ impl Shell {
                     }
                 }
                 self.persist();
+                self.play_event_sound(mdm_core::settings::SoundEvent::QueueStopped);
             }
             None => {}
         }
     }
+    /// Options → Sounds: plays the file chosen for `event`, when it is on.
+    pub(crate) fn play_event_sound(&self, event: mdm_core::settings::SoundEvent) {
+        if let Some(file) = self.settings.sound(event) {
+            play_sound(file);
+        }
+    }
+
     /// Writes the window's place at most every couple of seconds: a drag sends
     /// an event per pixel, and the file is not worth that many writes.
     pub(crate) fn save_bounds_if_dirty(&mut self) {

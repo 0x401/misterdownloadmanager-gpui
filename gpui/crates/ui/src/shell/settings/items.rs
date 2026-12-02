@@ -232,6 +232,14 @@ where
     .keywords(std::iter::once(title).chain(keywords))
 }
 
+/// Options → Sounds' events, in its order (and in `Settings::sounds`).
+const SOUND_EVENTS: [&str; 4] = [
+    "Download complete",
+    "Download failed",
+    "Queue processing started",
+    "Queue processing stopped/finished",
+];
+
 /// One Independent SettingItem per block on the General page.
 pub(crate) fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
     vec![
@@ -267,9 +275,7 @@ pub(crate) fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
                     .gap_2()
                     .child(
                         Switch::new("launch-startup")
-                            .accessibility_label(tr(
-                                "Launch Mister Download Manager on startup",
-                            ))
+                            .accessibility_label(tr("Launch Mister Download Manager on startup"))
                             .checked(!portable && shell.settings.launch_on_startup)
                             .disabled(portable)
                             .on_change(cx.listener(|this, on: &bool, _, cx| {
@@ -345,12 +351,20 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
                 },
             ),
         ],
-        Section::Sounds => vec![switch_item(
+        // The original's Sounds page: one row per event, its switch and the
+        // file it plays.
+        Section::Sounds => vec![block_item(
             entity,
-            tr("Play a sound"),
-            vec![tr("Sounds"), tr("sound"), tr("sound")],
-            |shell| shell.settings.sound_on_done,
-            |shell, on| shell.settings.sound_on_done = on,
+            tr("Select sounds for Mister Download Manager events"),
+            vec![tr("Event"), tr("Sound file"), tr("Sounds")],
+            |shell, t, cx| {
+                v_flex()
+                    .gap_2()
+                    .children(
+                        (0..SOUND_EVENTS.len()).map(|i| shell.sound_row(t, i, SOUND_EVENTS[i], cx)),
+                    )
+                    .into_any_element()
+            },
         )],
         Section::Regional => vec![language_item(entity)],
         // The original's two check boxes, in its words: extract on completion,
@@ -364,11 +378,30 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
                 |shell, on| shell.settings.auto_extract = on,
             ),
             switch_item(
-                entity,
+                entity.clone(),
                 tr("Then move the archives to the Trash"),
                 vec![tr("Keep"), tr("Delete")],
                 |shell| !shell.settings.keep_archive,
                 |shell, on| shell.settings.keep_archive = !on,
+            ),
+            dropdown_item(
+                entity,
+                tr("What an archive holds goes:"),
+                vec![tr("Extract"), tr("Folder")],
+                vec![
+                    (
+                        tr("Into a folder named after it, when it holds several things"),
+                        "0",
+                    ),
+                    (tr("Always into a folder named after it"), "1"),
+                    (tr("Straight into the archive's folder"), "2"),
+                ],
+                |shell| match shell.settings.extract_subfolder {
+                    1 => "1",
+                    2 => "2",
+                    _ => "0",
+                },
+                |shell, value| shell.settings.extract_subfolder = value.parse().unwrap_or(0),
             ),
         ],
         Section::FileTypes => vec![block_item(
@@ -783,11 +816,7 @@ pub(crate) fn section_keywords(section: Section) -> Vec<&'static str> {
             "Documents",
             "Movies",
         ],
-        Section::Downloads => vec![
-            "Speed limit",
-            "Speed",
-            "download time",
-        ],
+        Section::Downloads => vec!["Speed limit", "Speed", "download time"],
         Section::Connection => vec![
             "Connections",
             "Segments",
@@ -808,7 +837,7 @@ pub(crate) fn section_keywords(section: Section) -> Vec<&'static str> {
         ],
         Section::Logins => vec!["Site logins", "Username", "Password", "Site"],
         Section::Accounts => vec!["Accounts", "Debrid", "login"],
-        Section::Sounds => vec!["When a download finishes", "Sounds", "sound", "sound"],
+        Section::Sounds => vec!["Sounds", "sound", "Event", "Sound file"],
         Section::Regional => vec![
             "Regional", "date", "time", "12 hours", "24 hours", "language",
         ],

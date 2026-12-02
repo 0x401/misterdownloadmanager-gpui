@@ -854,6 +854,7 @@ impl Shell {
         }
         let mut changed = false;
         let mut settled = false;
+        let mut failed = false;
         let mut completed: Vec<(u64, String)> = Vec::new();
         for (task_id, progress) in updates {
             let Some(slot) = self.tasks.iter_mut().find(|t| t.id == task_id) else {
@@ -874,6 +875,9 @@ impl Shell {
             if slot.status != status {
                 settled = true;
                 changed = true;
+                if status == Status::Failed {
+                    failed = true;
+                }
                 slot.status = status;
             }
             if slot.done != progress.downloaded || slot.rate != progress.speed as u64 {
@@ -886,6 +890,9 @@ impl Shell {
                 slot.size = progress.total;
             }
         }
+        if failed {
+            self.play_event_sound(mdm_core::settings::SoundEvent::Failed);
+        }
         for (id, path) in completed {
             let slot = self.tasks.iter_mut().find(|t| t.id == id);
             if let Some(slot) = slot {
@@ -894,9 +901,7 @@ impl Shell {
                     slot.name = name.to_string_lossy().into_owned();
                 }
             }
-            if self.settings.sound_on_done {
-                play_done_sound();
-            }
+            self.play_event_sound(mdm_core::settings::SoundEvent::Done);
         }
         if settled {
             self.persist();
@@ -923,6 +928,7 @@ impl Shell {
         }
         let mut changed = false;
         let mut settled = false;
+        let mut failed = false;
         let mut done = false;
         for (task_id, progress) in updates {
             let Some(slot) = self.tasks.iter_mut().find(|t| t.id == task_id) else {
@@ -943,6 +949,9 @@ impl Shell {
             if slot.status != status {
                 settled = true;
                 changed = true;
+                if status == Status::Failed {
+                    failed = true;
+                }
                 slot.status = status;
             }
             if slot.done != progress.downloaded || slot.rate != progress.speed as u64 {
@@ -955,8 +964,11 @@ impl Shell {
                 slot.size = progress.total;
             }
         }
-        if done && self.settings.sound_on_done {
-            play_done_sound();
+        if failed {
+            self.play_event_sound(mdm_core::settings::SoundEvent::Failed);
+        }
+        if done {
+            self.play_event_sound(mdm_core::settings::SoundEvent::Done);
         }
         if settled {
             self.persist();
@@ -988,6 +1000,7 @@ impl Shell {
         use mdm_core::torrent::State as TorrentState;
         let mut changed = false;
         let mut settled = false;
+        let mut failed = false;
         let mut completed = false;
         for (task_id, progress) in updates {
             let Some(slot) = self.tasks.iter_mut().find(|t| t.id == task_id) else {
@@ -1009,6 +1022,9 @@ impl Shell {
             if slot.status != status {
                 settled = true;
                 changed = true;
+                if status == Status::Failed {
+                    failed = true;
+                }
                 slot.status = status;
             }
             let speed = if status == Status::Running {
@@ -1059,8 +1075,11 @@ impl Shell {
                 changed = true;
             }
         }
-        if completed && self.settings.sound_on_done {
-            play_done_sound();
+        if failed {
+            self.play_event_sound(mdm_core::settings::SoundEvent::Failed);
+        }
+        if completed {
+            self.play_event_sound(mdm_core::settings::SoundEvent::Done);
         }
         if settled {
             self.persist();
@@ -1100,6 +1119,8 @@ impl Shell {
         // A status is worth a write to disk; a byte count is not — that is 8
         // times a second while a download runs.
         let mut settled = false;
+        let mut failed_later = false;
+        let mut done_later = false;
         let mut to_extract: Vec<(u64, std::path::PathBuf)> = Vec::new();
         for update in updates {
             match self.tasks.iter_mut().find(|task| task.id == update.id) {
@@ -1112,10 +1133,11 @@ impl Shell {
                     }
                     if slot.status != update.status {
                         settled = true;
+                        if update.status == Status::Failed {
+                            failed_later = true;
+                        }
                         if update.status == Status::Done {
-                            if self.settings.sound_on_done {
-                                play_done_sound();
-                            }
+                            done_later = true;
                             if self.settings.auto_extract
                                 && mdm_core::extract::kind(&update.path()).is_some()
                             {
@@ -1143,6 +1165,13 @@ impl Shell {
                 }
             }
         }
+        // Sounds play once the rows are no longer borrowed.
+        if failed_later {
+            self.play_event_sound(mdm_core::settings::SoundEvent::Failed);
+        }
+        if done_later {
+            self.play_event_sound(mdm_core::settings::SoundEvent::Done);
+        }
         // A job that is over gives its slot to whatever waits behind it.
         let finished = self.jobs().iter().any(|job| job.is_over());
         if finished {
@@ -1160,12 +1189,13 @@ impl Shell {
 
         if !to_extract.is_empty() {
             let keep = self.settings.keep_archive;
+            let into = mdm_core::extract::Into::from_setting(self.settings.extract_subfolder);
             cx.spawn(async move |this, cx| {
                 for (id, path) in to_extract {
                     let to_unpack = path.clone();
                     let outcome = cx
                         .background_executor()
-                        .spawn(async move { mdm_core::extract::unpack(&to_unpack) })
+                        .spawn(async move { mdm_core::extract::unpack(&to_unpack, into) })
                         .await;
                     let _ = this.update(cx, |shell, cx| {
                         if let Some(task) = shell.tasks.iter_mut().find(|task| task.id == id) {

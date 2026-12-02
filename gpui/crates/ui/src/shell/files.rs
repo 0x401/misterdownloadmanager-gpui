@@ -44,11 +44,49 @@ pub(crate) fn weekday_label(day: usize) -> String {
     name.chars().take(take).collect()
 }
 
-/// The system's own completion chime, played without waiting for it.
-pub(crate) fn play_done_sound() {
-    let _ = std::process::Command::new("afplay")
-        .arg("/System/Library/Sounds/Glass.aiff")
-        .spawn();
+/// Plays the sound file chosen for an event, without waiting for it: afplay
+/// on macOS; paplay, then aplay, on Linux — as the original plays them.
+pub(crate) fn play_sound(file: &str) {
+    #[cfg(target_os = "macos")]
+    {
+        let _ = std::process::Command::new("afplay").arg(file).spawn();
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let path = file.to_owned();
+        std::thread::spawn(move || {
+            let played = std::process::Command::new("paplay")
+                .arg(&path)
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .is_ok_and(|s| s.success());
+            if !played {
+                let _ = std::process::Command::new("aplay").arg("-q").arg(&path).spawn();
+            }
+        });
+    }
+}
+
+/// The sound file picked in the system's own dialog; None when it was
+/// cancelled or the system has no such dialog.
+pub(crate) fn pick_sound_file() -> Option<String> {
+    #[cfg(target_os = "macos")]
+    let (command, args): (&str, [&str; 2]) = (
+        "osascript",
+        [
+            "-e",
+            "POSIX path of (choose file with prompt \"Sound\" of type {\"public.audio\"})",
+        ],
+    );
+    #[cfg(not(target_os = "macos"))]
+    let (command, args): (&str, [&str; 2]) = ("zenity", ["--file-selection", "--title=Sound"]);
+    let output = std::process::Command::new(command).args(args).output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let path = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+    (!path.is_empty()).then_some(path)
 }
 
 /// An error message cut to what a row can show.

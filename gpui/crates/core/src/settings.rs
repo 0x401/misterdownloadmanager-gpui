@@ -114,12 +114,20 @@ pub struct Settings {
     /// the original (#2116).
     #[serde(default)]
     pub show_duration: bool,
-    /// Play a sound when a download finishes.
-    pub sound_on_done: bool,
+    /// The sound for each event, in the order the original's Options → Sounds
+    /// lists them: a download completes, a download fails, the queue starts,
+    /// the queue stops or finishes. On with an empty file plays nothing.
+    #[serde(default = "default_sounds")]
+    pub sounds: [(bool, String); 4],
     /// Unpack an archive when its download finishes.
     pub auto_extract: bool,
     /// Keep the archive file beside the folder it was unpacked into.
     pub keep_archive: bool,
+    /// Where an archive's contents go (Options → Archives): 0 a folder named
+    /// after it when it holds several things, 1 always one, 2 straight into
+    /// the archive's folder.
+    #[serde(default)]
+    pub extract_subfolder: u8,
     /// When the queue runs by itself.
     pub schedule: Schedule,
     /// Folders for categories that do not go to `save_to`.
@@ -228,6 +236,36 @@ pub struct Settings {
     pub lang: Option<String>,
 }
 
+/// The events Options → Sounds lists, in its order.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum SoundEvent {
+    /// A download completes.
+    Done,
+    /// A download fails.
+    Failed,
+    /// The queue starts at its scheduled time.
+    QueueStarted,
+    /// The queue stops, or every download in it finishes.
+    QueueStopped,
+}
+
+impl SoundEvent {
+    /// Its row in [`Settings::sounds`].
+    pub fn index(self) -> usize {
+        match self {
+            SoundEvent::Done => 0,
+            SoundEvent::Failed => 1,
+            SoundEvent::QueueStarted => 2,
+            SoundEvent::QueueStopped => 3,
+        }
+    }
+}
+
+/// No sound until one is chosen for an event, as the original has it.
+fn default_sounds() -> [(bool, String); 4] {
+    Default::default()
+}
+
 pub fn default_remote_port() -> u16 {
     mdm_remote::PORT
 }
@@ -277,8 +315,13 @@ impl Settings {
     pub fn exclude_site(&mut self, host: &str) -> bool {
         let host = host.trim().to_ascii_lowercase();
         if host.is_empty()
-            || !host.chars().all(|c| c.is_alphanumeric() || matches!(c, '.' | '-' | '_' | ':' | '[' | ']'))
-            || self.excluded_sites.split_whitespace().any(|p| p.eq_ignore_ascii_case(&host))
+            || !host
+                .chars()
+                .all(|c| c.is_alphanumeric() || matches!(c, '.' | '-' | '_' | ':' | '[' | ']'))
+            || self
+                .excluded_sites
+                .split_whitespace()
+                .any(|p| p.eq_ignore_ascii_case(&host))
         {
             return false;
         }
@@ -310,9 +353,10 @@ impl Default for Settings {
             max_active: DEFAULT_ACTIVE,
             speed_limit: 0,
             show_duration: false,
-            sound_on_done: true,
+            sounds: default_sounds(),
             auto_extract: false,
             keep_archive: true,
+            extract_subfolder: 0,
             schedule: Schedule::default(),
             rules: Vec::new(),
             custom_categories: Vec::new(),
@@ -356,6 +400,13 @@ impl Settings {
     /// `max_connections`, kept inside the range the engine accepts.
     pub fn connections(&self) -> u32 {
         self.max_connections.clamp(MIN_CONNECTIONS, MAX_CONNECTIONS)
+    }
+
+    /// The file to play for `event`, when that event's sound is on and one
+    /// was chosen. An empty file plays nothing.
+    pub fn sound(&self, event: SoundEvent) -> Option<&str> {
+        let (on, file) = &self.sounds[event.index()];
+        (*on && !file.is_empty()).then_some(file.as_str())
     }
 
     /// `max_active`, kept inside the range the list can schedule.
@@ -492,11 +543,21 @@ mod tests {
         let mut settings = Settings::default();
         assert!(!settings.excluded_sites.contains("example.org"));
         assert!(settings.exclude_site("Example.Org"));
-        assert!(settings.excluded_sites.split_whitespace().any(|p| p == "example.org"));
+        assert!(
+            settings
+                .excluded_sites
+                .split_whitespace()
+                .any(|p| p == "example.org")
+        );
         // Adding the same host twice is a no-op.
         assert!(!settings.exclude_site("example.org"));
         assert!(settings.include_site("example.org"));
-        assert!(!settings.excluded_sites.split_whitespace().any(|p| p == "example.org"));
+        assert!(
+            !settings
+                .excluded_sites
+                .split_whitespace()
+                .any(|p| p == "example.org")
+        );
     }
 
     #[test]
@@ -511,9 +572,10 @@ mod tests {
             max_active: 2,
             speed_limit: 5_000_000,
             show_duration: true,
-            sound_on_done: false,
+            sounds: default_sounds(),
             auto_extract: true,
             keep_archive: false,
+            extract_subfolder: 2,
             schedule: Schedule::default(),
             rules: Vec::new(),
             custom_categories: Vec::new(),
@@ -589,7 +651,10 @@ mod tests {
         assert_eq!(settings.destination_for("a.mkv"), PathBuf::from("/tmp/all"));
 
         settings.set_rule(Category::Video, Some(PathBuf::from("/tmp/movies")));
-        assert_eq!(settings.destination_for("a.mkv"), PathBuf::from("/tmp/movies"));
+        assert_eq!(
+            settings.destination_for("a.mkv"),
+            PathBuf::from("/tmp/movies")
+        );
         // Another category still goes to the general folder.
         assert_eq!(settings.destination_for("b.pdf"), PathBuf::from("/tmp/all"));
 

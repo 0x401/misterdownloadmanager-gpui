@@ -351,6 +351,14 @@ impl Shell {
         for request in requests {
             match request {
                 mdm_core::browser_ipc::Request::Capture(capture) => {
+                    // Options → File types: a whole address listed there stays
+                    // in the browser, as the sites listed beside it do.
+                    if self.settings.excluded_addresses.iter().any(|pattern| {
+                        let pattern = pattern.trim();
+                        !pattern.is_empty() && mdm_core::siterules::matches(&capture.url, pattern)
+                    }) {
+                        continue;
+                    }
                     let dir = capture
                         .dir
                         .map(std::path::PathBuf::from)

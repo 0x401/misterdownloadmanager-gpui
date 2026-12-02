@@ -358,18 +358,26 @@ pub fn serve() -> usize {
             // page. Say what we capture and which extras we really support.
             // Read the settings file so the popup sees the same excluded
             // sites the app uses, including ones set from this very button.
-            let excluded = mdm_core::settings::load()
-                .map(|s| s.excluded_sites)
-                .unwrap_or_else(|_| mdm_core::settings::default_excluded_sites());
+            let settings = mdm_core::settings::load().unwrap_or_default();
+            let excluded = settings.excluded_sites.clone();
+            // The list Options → File types holds, not the built-in one: the
+            // extension starts by itself only what it names.
+            let types = if settings.auto_types.trim().is_empty() {
+                DEFAULT_AUTO_TYPES.to_owned()
+            } else {
+                settings.auto_types.clone()
+            };
             reply(serde_json::json!({
                 "ok": true,
                 "version": env!("CARGO_PKG_VERSION"),
-                "types": DEFAULT_AUTO_TYPES,
+                "types": types,
                 "capture": true,
                 "opened": true,
                 "torrents": false,
                 "videoLookup": true,
                 "excludedSites": excluded,
+                "excludedAddresses": settings.excluded_addresses.clone(),
+                "minKb": settings.capture_min_kb,
             }));
             continue;
         }

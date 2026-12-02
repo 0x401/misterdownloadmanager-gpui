@@ -5,14 +5,17 @@
 //! Methods here are `impl Shell` in another module of the same crate; they
 //! read and write the same Shell fields as the ones left behind.
 
-use super::{Section, Shell, SiteRuleInputs, data, field, home_dir, query_host_status};
+use std::path::PathBuf;
+
+use super::{Section, Shell, SiteRuleInputs, data, field, query_host_status};
 use crate::theme::{Tokens, layout};
 use gpui_kit::StatefulInteractiveElement as _;
+use gpui_kit::base::FocusTrapElement as _;
 use gpui_kit::base::Selectable as _;
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::component::Disableable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
 use gpui_kit::component::setting::SettingItem;
 use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -45,7 +48,428 @@ pub(crate) fn setting_group(
         .child(control)
 }
 
+/// Options → File types / Save to: the two dialogs the original opens from
+/// "Edit list ..." and "New / Edit...". Their fields are read when OK is
+/// pressed, so no subscription is needed while they are up.
+pub(crate) struct SettingsDialog {
+    pub(crate) kind: SettingsDialogKind,
+    pub(crate) focus: FocusHandle,
+}
+
+pub(crate) enum SettingsDialogKind {
+    Addresses { input: Entity<TextareaState> },
+    Category {
+        /// `None` for a new category; otherwise the key being edited.
+        editing: Option<String>,
+        name: Entity<InputState>,
+        types: Entity<InputState>,
+        folder: Entity<InputState>,
+    },
+}
+
+fn category_from_key(key: &str) -> Option<Category> {
+    Category::ALL.into_iter().find(|c| c.key() == key)
+}
+
+fn upper_types(types: &[String]) -> String {
+    types
+        .iter()
+        .map(|t| t.to_ascii_uppercase())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn custom_category(name: &str, types: &str, folder: &str) -> mdm_core::custom_categories::CustomCategory {
+    mdm_core::custom_categories::CustomCategory {
+        name: name.to_owned(),
+        types: types
+            .split(|c: char| c.is_whitespace() || c == ',' || c == ';')
+            .filter_map(|ext| {
+                let ext = ext.trim().trim_start_matches('.').to_ascii_lowercase();
+                (!ext.is_empty()).then_some(ext)
+            })
+            .collect(),
+        folder: (!folder.trim().is_empty()).then(|| PathBuf::from(folder.trim())),
+    }
+}
+
+/// The dropdown's values are stable keys; their labels follow the interface's
+/// language. Custom categories use their own name as the key.
+pub(crate) fn save_categories(settings: &mdm_core::settings::Settings) -> Vec<(String, String)> {
+    let mut out = vec![("general".to_owned(), tr("General").to_owned())];
+    out.extend(
+        Category::ALL
+            .into_iter()
+            .map(|c| (c.key().to_owned(), c.label().to_owned())),
+    );
+    out.extend(
+        settings
+            .custom_categories
+            .iter()
+            .map(|c| (c.name.clone(), c.name.clone())),
+    );
+    out
+}
+
+fn save_category_label(settings: &mdm_core::settings::Settings, key: &str) -> String {
+    if key == "general" {
+        return tr("General").to_owned();
+    }
+    if let Some(category) = category_from_key(key) {
+        return category.label().to_owned();
+    }
+    settings
+        .custom_categories
+        .iter()
+        .find(|c| c.name == key)
+        .map(|c| c.name.clone())
+        .unwrap_or_else(|| key.to_owned())
+}
+
+fn save_category_folder(settings: &mdm_core::settings::Settings, key: &str) -> String {
+    if key == "general" {
+        return settings.save_to.display().to_string();
+    }
+    if let Some(category) = category_from_key(key) {
+        return settings
+            .rules
+            .iter()
+            .find(|rule| rule.category == category)
+            .map(|rule| rule.dir.display().to_string())
+            .unwrap_or_else(|| settings.save_to.display().to_string());
+    }
+    settings
+        .custom_categories
+        .iter()
+        .find(|c| c.name == key)
+        .and_then(|c| c.folder.as_ref())
+        .map(|folder| folder.display().to_string())
+        .unwrap_or_else(|| settings.save_to.display().to_string())
+}
+
+pub(crate) fn set_save_category_folder(
+    settings: &mut mdm_core::settings::Settings,
+    key: &str,
+    value: &str,
+) {
+    let typed = value.trim();
+    if key == "general" {
+        if !typed.is_empty() {
+            settings.save_to = PathBuf::from(typed);
+        }
+        return;
+    }
+    if let Some(category) = category_from_key(key) {
+        let dir = PathBuf::from(typed);
+        settings.set_rule(
+            category,
+            (!typed.is_empty() && dir != settings.save_to).then_some(dir),
+        );
+        return;
+    }
+    if let Some(custom) = settings
+        .custom_categories
+        .iter_mut()
+        .find(|c| c.name == key)
+    {
+        custom.folder = (!typed.is_empty()).then(|| PathBuf::from(typed));
+    }
+}
+
+/// The read-only line under a category: the original writes the built-in
+/// types as shipped, and a sentence for the uncategorised ones.
+fn save_category_types(settings: &mdm_core::settings::Settings, key: &str) -> String {
+    if key == "general" || key == "other" {
+        return tr("The file types that are not listed in any other category").to_owned();
+    }
+    if let Some(custom) = settings.custom_categories.iter().find(|c| c.name == key) {
+        return upper_types(&custom.types);
+    }
+    let shipped: &[&str] = match key {
+        "compressed" => &["zip", "rar", "r0*", "r1*", "arj", "gz", "sit", "sitx", "sea", "ace", "bz2", "7z"],
+        "documents" => &["doc", "pdf", "ppt", "pps", "docx", "pptx"],
+        "music" => &["mp3", "wav", "wma", "mpa", "ram", "ra", "aac", "aif", "m4a", "tsa"],
+        "programs" => &["exe", "msi"],
+        "video" => &[
+            "avi", "mpg", "mpe", "mpeg", "asf", "wmv", "mov", "qt", "rm", "mp4", "flv", "m4v",
+            "webm", "ogv", "ogg", "mkv", "ts", "tsv",
+        ],
+        _ => return String::new(),
+    };
+    upper_types(
+        &shipped
+            .iter()
+            .map(|ext| (*ext).to_owned())
+            .collect::<Vec<_>>(),
+    )
+}
+
 impl Shell {
+    /// File types → "Edit list ...": one whole address per line, as the
+    /// original's list dialog holds it.
+    pub(crate) fn open_addresses_dialog(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let value = self.settings.excluded_addresses.join("\n");
+        let input = cx.new(|cx| {
+            let mut state = TextareaState::new(window, cx);
+            state.set_value(&value, window, cx);
+            state
+        });
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
+        self.surfaces.settings_dialog = Some(SettingsDialog {
+            kind: SettingsDialogKind::Addresses { input },
+            focus,
+        });
+        cx.notify();
+    }
+
+    /// Save to → New / Edit...: a custom category's name and types, or a
+    /// built-in one's folder (the original lets those be moved too).
+    pub(crate) fn open_category_dialog(
+        &mut self,
+        editing: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (name, types, folder) = match &editing {
+            Some(key) => {
+                let types = self
+                    .settings
+                    .custom_categories
+                    .iter()
+                    .find(|c| &c.name == key)
+                    .map(|c| upper_types(&c.types))
+                    .unwrap_or_default();
+                (
+                    save_category_label(&self.settings, key),
+                    types,
+                    save_category_folder(&self.settings, key),
+                )
+            }
+            None => (String::new(), String::new(), String::new()),
+        };
+        let name = cx.new(|cx| InputState::new(window, cx).default_value(name));
+        let types = cx.new(|cx| InputState::new(window, cx).default_value(types));
+        let folder = cx.new(|cx| InputState::new(window, cx).default_value(folder));
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
+        self.surfaces.settings_dialog = Some(SettingsDialog {
+            kind: SettingsDialogKind::Category {
+                editing,
+                name,
+                types,
+                folder,
+            },
+            focus,
+        });
+        cx.notify();
+    }
+
+    pub(crate) fn close_settings_dialog(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.surfaces.settings_dialog = None;
+        window.focus(&self.focus.clone(), cx);
+        cx.notify();
+    }
+
+    fn commit_settings_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(dialog) = self.surfaces.settings_dialog.take() else {
+            return;
+        };
+        match dialog.kind {
+            SettingsDialogKind::Addresses { input } => {
+                let value = input.read(cx).value().to_string();
+                self.settings.excluded_addresses = value
+                    .lines()
+                    .map(str::trim)
+                    .filter(|line| !line.is_empty())
+                    .map(str::to_owned)
+                    .collect();
+            }
+            SettingsDialogKind::Category {
+                editing,
+                name,
+                types,
+                folder,
+            } => {
+                let name = name.read(cx).value().trim().to_owned();
+                let types = types.read(cx).value().to_string();
+                let folder = folder.read(cx).value().to_string();
+                match editing {
+                    Some(key)
+                        if key == "general"
+                            || category_from_key(&key).is_some() =>
+                    {
+                        set_save_category_folder(&mut self.settings, &key, &folder);
+                    }
+                    Some(key) => {
+                        self.settings.custom_categories.retain(|c| c.name != key);
+                        if !name.is_empty() {
+                            self.settings
+                                .custom_categories
+                                .push(custom_category(&name, &types, &folder));
+                        }
+                    }
+                    None => {
+                        if !name.is_empty()
+                            && !self
+                                .settings
+                                .custom_categories
+                                .iter()
+                                .any(|c| c.name.eq_ignore_ascii_case(&name))
+                        {
+                            self.settings
+                                .custom_categories
+                                .push(custom_category(&name, &types, &folder));
+                        }
+                    }
+                }
+            }
+        }
+        self.persist_settings();
+        window.focus(&self.focus.clone(), cx);
+        cx.notify();
+    }
+
+    pub(crate) fn settings_dialog_view(
+        &self,
+        t: &Tokens,
+        dialog: &SettingsDialog,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let title = match &dialog.kind {
+            SettingsDialogKind::Addresses { .. } => tr("Don't start downloading automatically from the following addresses:"),
+            SettingsDialogKind::Category { editing, .. } => match editing {
+                None => tr("Add category"),
+                Some(_) => tr("Category properties"),
+            },
+        };
+        let body: AnyElement = match &dialog.kind {
+            SettingsDialogKind::Addresses { input } => v_flex()
+                .gap_3()
+                .child(Textarea::new(input).h(rems(9.0)).w_full())
+                .into_any_element(),
+            SettingsDialogKind::Category {
+                editing,
+                name,
+                types,
+                folder,
+            } => {
+                let builtin = editing
+                    .as_deref()
+                    .is_some_and(|key| key == "general" || category_from_key(key).is_some());
+                let folder_entity = folder.clone();
+                v_flex()
+                    .gap_2()
+                    .child(
+                        h_flex()
+                            .gap_2()
+                            .items_center()
+                            .child(div().w(rems(5.0)).child(tr("Name:")))
+                            .child(div().flex_1().child(Input::new(name).disabled(builtin).w_full()))
+                    )
+                    .child(
+                        h_flex()
+                            .gap_2()
+                            .items_center()
+                            .child(div().w(rems(5.0)).child(tr("File types:")))
+                            .child(div().flex_1().child(Input::new(types).disabled(builtin).w_full()))
+                    )
+                    .when(!builtin, |this| {
+                        this.child(
+                            div()
+                                .pl(rems(5.4))
+                                .text_xs()
+                                .text_color(t.text_tertiary)
+                                .child(tr("Extensions separated by spaces, for example MP4 MKV R0*")),
+                        )
+                    })
+                    .child(
+                        h_flex()
+                            .gap_2()
+                            .items_center()
+                            .child(div().w(rems(5.0)).child(tr("Folder:")))
+                            .child(div().flex_1().child(Input::new(folder).w_full()))
+                            .child(
+                                Button::new("category-folder-pick")
+                                    .label(tr("Browse..."))
+                                    .small()
+                                    .on_click(cx.listener(move |_, _: &ClickEvent, window, cx| {
+                                        if let Some(path) = crate::shell::pick_folder(tr("Category folder")) {
+                                            let input = folder_entity.clone();
+                                            input.update(cx, |input, cx| {
+                                                input.set_value(path, window, cx);
+                                            });
+                                        }
+                                    })),
+                            )
+                    )
+                    .into_any_element()
+            }
+        };
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .bg(t.scrim)
+                    .id("settings-dialog-scrim")
+                    .occlude()
+                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                        this.close_settings_dialog(window, cx);
+                    })),
+            )
+            .child(
+                v_flex()
+                    .w(rems(28.0))
+                    .p_5()
+                    .gap_3()
+                    .rounded(layout::RADIUS_XL)
+                    .bg(t.surface)
+                    .border_1()
+                    .border_color(t.border_strong)
+                    .occlude()
+                    .track_focus(&dialog.focus)
+                    .focus_trap("settings-dialog", &dialog.focus)
+                    .child(div().text_sm().font_semibold().child(title))
+                    .child(body)
+                    .child(
+                        h_flex()
+                            .justify_end()
+                            .gap_2()
+                            .child(
+                                Button::new("settings-dialog-cancel")
+                                    .label(tr("Cancel"))
+                                    .ghost()
+                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                        this.close_settings_dialog(window, cx);
+                                    })),
+                            )
+                            .child(
+                                Button::new("settings-dialog-ok")
+                                    .label(tr("OK"))
+                                    .primary()
+                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                        this.commit_settings_dialog(window, cx);
+                                    })),
+                            ),
+                    ),
+            )
+            .into_any_element()
+    }
+
     /// The settings window: gpui-kit's Settings component supplies the
     /// section sidebar, search and group framing. Each Section is one page;
     /// its existing view is rendered through the Shell entity so every button
@@ -66,7 +490,13 @@ impl Shell {
                 general_items(entity.clone())
             } else {
                 let mut all = simple_items(which, entity.clone());
-                all.extend(complex_items(which, entity.clone(), proxy_mode));
+                all.extend(complex_items(
+                    which,
+                    entity.clone(),
+                    proxy_mode,
+                    save_categories(&self.settings),
+                    save_category_label(&self.settings, &self.save_category),
+                ));
                 all
             };
             if !items.is_empty() {

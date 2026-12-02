@@ -89,6 +89,40 @@ pub(crate) fn pick_sound_file() -> Option<String> {
     (!path.is_empty()).then_some(path)
 }
 
+/// The folder picked in the system's own dialog; None when it was cancelled
+/// or the system has no such dialog.
+pub(crate) fn pick_folder(prompt: &str) -> Option<String> {
+    #[cfg(target_os = "macos")]
+    let (command, args): (String, [String; 2]) = (
+        "osascript".to_owned(),
+        [
+            "-e".to_owned(),
+            format!("POSIX path of (choose folder with prompt \"{prompt}\")"),
+        ],
+    );
+    #[cfg(not(target_os = "macos"))]
+    let (command, args): (String, [String; 2]) = (
+        "zenity".to_owned(),
+        [
+            "--file-selection".to_owned(),
+            format!("--title={prompt}"),
+        ],
+    );
+    let mut full = vec![args[0].clone()];
+    if cfg!(target_os = "macos") {
+        full.push(args[1].clone());
+    } else {
+        full.push("--directory".to_owned());
+        full.push(args[1].clone());
+    }
+    let output = std::process::Command::new(command).args(full).output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let path = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+    (!path.is_empty()).then_some(path)
+}
+
 /// A typed share ratio ("2", "1.5", "0,75") in hundredths, at least 0.01;
 /// None when it isn't a number.
 pub(crate) fn ratio_hundredths(text: &str) -> Option<u32> {
@@ -115,13 +149,6 @@ pub(crate) fn rank(status: Status) -> u8 {
         Status::Failed => 3,
         Status::Done => 4,
     }
-}
-
-/// The user's home folder, for the save-to shortcuts.
-pub(crate) fn home_dir() -> std::path::PathBuf {
-    std::env::var_os("HOME")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_default()
 }
 
 /// Hands a file to the system: opened, or shown in its folder.

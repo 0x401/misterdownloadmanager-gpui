@@ -119,6 +119,8 @@ pub(crate) struct OverlayState {
     pub(crate) _add_filename_subscription: Option<Subscription>,
     pub(crate) checksum_dialog: Option<ChecksumDialog>,
     pub(crate) confirm_dialog: Option<ConfirmDialog>,
+    /// Options → File types / Save to: the address-list and category dialogs.
+    pub(crate) settings_dialog: Option<super::settings::SettingsDialog>,
 }
 
 /// Upstream's ConfirmDelete: the sentence names the rows, the file box starts

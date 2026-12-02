@@ -4,89 +4,11 @@
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::switch::Switch;
-use mdm_core::Category;
 use mdm_core::i18n::t as tr;
 
 use super::*;
 
 impl Shell {
-    pub(crate) fn rule_row(
-        &self,
-        t: &Tokens,
-        category: Category,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let current = self
-            .settings
-            .rules
-            .iter()
-            .find(|rule| rule.category == category)
-            .map(|rule| rule.dir.clone());
-
-        let mut chips: Vec<AnyElement> = Vec::new();
-        chips.push(self.rule_chip(t, category, None, cx));
-
-        let home = home_dir();
-        for (label, folder) in [
-            (tr("Downloads"), "Downloads"),
-            (tr("Desktop"), "Desktop"),
-            (tr("Documents"), "Documents"),
-            (tr("Movies"), "Movies"),
-        ] {
-            let target = home.join(folder);
-            let active = current.as_ref() == Some(&target);
-            chips.push(self.rule_chip_active(t, category, Some(target), label, active, cx));
-        }
-
-        h_flex()
-            .gap_2()
-            .items_center()
-            .child(
-                div()
-                    .w(rems(4.0))
-                    .flex_shrink_0()
-                    .text_color(t.text_secondary)
-                    .child(category.label()),
-            )
-            .child(h_flex().gap_1().children(chips))
-            .into_any_element()
-    }
-    pub(crate) fn rule_chip(
-        &self,
-        t: &Tokens,
-        category: Category,
-        target: Option<std::path::PathBuf>,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let active = self
-            .settings
-            .rules
-            .iter()
-            .all(|rule| rule.category != category);
-        self.rule_chip_active(t, category, target, tr("Default"), active, cx)
-    }
-    pub(crate) fn rule_chip_active(
-        &self,
-        _t: &Tokens,
-        category: Category,
-        target: Option<std::path::PathBuf>,
-        label: &'static str,
-        active: bool,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        Button::new(ElementId::Name(
-            format!("rule-{}-{label}", category.label()).into(),
-        ))
-        .label(label)
-        .small()
-        .selected(active)
-        .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-            this.settings.set_rule(category, target.clone());
-            this.persist_settings();
-            cx.notify();
-        }))
-        .into_any_element()
-    }
     /// One event on Options → Sounds: its switch, the file it plays, and the
     /// buttons that pick or clear that file.
     pub(crate) fn sound_row(
@@ -213,25 +135,6 @@ impl Shell {
             .into_any_element()
     }
 
-    pub(crate) fn folder_choice(
-        &self,
-        _t: &Tokens,
-        label: &'static str,
-        target: std::path::PathBuf,
-        active: bool,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        Button::new(ElementId::Name(format!("folder-{label}").into()))
-            .label(label)
-            .small()
-            .selected(active)
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                this.settings.save_to = target.clone();
-                this.persist_settings();
-                cx.notify();
-            }))
-            .into_any_element()
-    }
     /// The sound-on-finish boolean, as one switch.
 
     /// A boolean setting shown as one `Switch`, replacing the old On/Off

@@ -163,6 +163,31 @@ pub struct Settings {
     /// Sites whose downloads the browser keeps (space-separated patterns).
     #[serde(default = "default_excluded_sites")]
     pub excluded_sites: String,
+    /// The file types the browser may start by itself (Options → File types).
+    #[serde(default = "default_auto_types")]
+    pub auto_types: String,
+    /// Whole addresses the browser keeps, one per line (Options → File types).
+    #[serde(default)]
+    pub excluded_addresses: Vec<String>,
+    /// Every download goes to the general folder, whatever its category
+    /// (Options → Save to).
+    #[serde(default)]
+    pub one_folder: bool,
+    /// Files smaller than this many KB stay with the browser (File types).
+    #[serde(default)]
+    pub capture_min_kb: u64,
+    /// The folder a new download starts from follows its last choice
+    /// (Options → Save to).
+    #[serde(default = "default_change_folder_on_last")]
+    pub change_folder_on_last: bool,
+    /// Write the file's modification time from the server as its creation time
+    /// too (Options → Save to).
+    #[serde(default)]
+    pub set_creation_date: bool,
+    /// Mark downloads as coming from the internet, where the OS supports it
+    /// (Options → Save to).
+    #[serde(default = "default_mark_downloads")]
+    pub mark_downloads: bool,
     /// How downloads reach the network.
     pub proxy: ProxySettings,
     /// The window's last place and size: `(x, y, width, height)` in logical
@@ -362,9 +387,27 @@ pub fn default_tray_panel() -> bool {
     true
 }
 
-/// Sites the browser keeps by default (system updates and such).
+/// Sites the browser keeps by default (system updates and such), as the
+/// shared capture protocol names them.
 pub fn default_excluded_sites() -> String {
-    "*.update.microsoft.com download.windowsupdate.com *.download.windowsupdate.com siteseal.thawte.com ecom.cimetz.com *.voice2page.com".into()
+    mdm_ipc::capture::DEFAULT_EXCLUDED_SITES.to_owned()
+}
+
+/// The file types the browser may start by itself, before anyone edits the
+/// list: the original's own list.
+pub fn default_auto_types() -> String {
+    mdm_ipc::capture::DEFAULT_AUTO_TYPES.to_owned()
+}
+
+/// The original starts a new download from the folder chosen last time.
+fn default_change_folder_on_last() -> bool {
+    true
+}
+
+/// The original marks downloads so the operating system knows where they
+/// came from (Gatekeeper, SmartScreen, file managers).
+fn default_mark_downloads() -> bool {
+    true
 }
 
 impl Settings {
@@ -427,6 +470,13 @@ impl Default for Settings {
             debrid_on: default_debrid_on(),
             debrid_accounts: Vec::new(),
             excluded_sites: default_excluded_sites(),
+            auto_types: default_auto_types(),
+            excluded_addresses: Vec::new(),
+            one_folder: false,
+            capture_min_kb: 0,
+            change_folder_on_last: default_change_folder_on_last(),
+            set_creation_date: false,
+            mark_downloads: default_mark_downloads(),
             proxy: ProxySettings::default(),
             window: None,
             confirm_delete: true,
@@ -489,6 +539,11 @@ impl Settings {
     /// Where a file with this name should go: its category's own folder when
     /// it has one, else the general one.
     pub fn destination_for(&self, name: &str) -> PathBuf {
+        // One folder for everything: every category's own folder is kept for
+        // when the switch is turned off again.
+        if self.one_folder {
+            return self.save_to.clone();
+        }
         if let Some(custom) = crate::custom_categories::for_name(&self.custom_categories, name)
             && let Some(folder) = &custom.folder
         {
@@ -660,6 +715,13 @@ mod tests {
             debrid_on: default_debrid_on(),
             debrid_accounts: Vec::new(),
             excluded_sites: default_excluded_sites(),
+            auto_types: default_auto_types(),
+            excluded_addresses: vec!["https://example.org/invoice".into()],
+            one_folder: true,
+            capture_min_kb: 50,
+            change_folder_on_last: false,
+            set_creation_date: true,
+            mark_downloads: false,
             proxy: ProxySettings::default(),
             window: Some((100.0, 80.0, 1180.0, 760.0)),
             confirm_delete: false,

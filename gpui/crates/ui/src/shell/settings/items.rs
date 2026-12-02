@@ -260,6 +260,36 @@ where
     .keywords(std::iter::once(title).chain(keywords))
 }
 
+/// The same switch, for a title that includes the category being edited.
+pub(crate) fn named_switch_item<F, G>(
+    entity: Entity<Shell>,
+    title: String,
+    keywords: Vec<&'static str>,
+    get: F,
+    set: G,
+) -> SettingItem
+where
+    F: Fn(&Shell) -> bool + 'static,
+    G: Fn(&mut Shell, bool) + 'static,
+{
+    let getter = entity.clone();
+    let setter = entity.clone();
+    SettingItem::new(
+        title,
+        SettingField::switch(
+            move |app: &App| app.read_entity(&getter, |shell, _| get(shell)),
+            move |on: bool, app: &mut App| {
+                app.update_entity(&setter, |shell, cx| {
+                    set(shell, on);
+                    shell.persist_settings();
+                    cx.notify();
+                });
+            },
+        ),
+    )
+    .keywords(keywords)
+}
+
 /// Options → Sounds' events, in its order (and in `Settings::sounds`).
 const SOUND_EVENTS: [&str; 4] = [
     "Download complete",
@@ -493,61 +523,9 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
                 },
             ),
         ],
-        Section::FileTypes => vec![block_item(
-            entity,
-            tr("A folder per file type"),
-            vec![tr("Category"), tr("Folder"), tr("Folder")],
-            |shell, t, cx| {
-                v_flex()
-                    .gap_2()
-                    .children(
-                        Category::ALL
-                            .into_iter()
-                            .map(|c| shell.rule_row(t, c, cx))
-                            .collect::<Vec<_>>(),
-                    )
-                    .into_any_element()
-            },
-        )],
-        Section::SaveTo => vec![block_item(
-            entity,
-            tr("Save to"),
-            vec![
-                tr("default folder"),
-                tr("Desktop"),
-                tr("Documents"),
-                tr("Movies"),
-            ],
-            |shell, t, cx| {
-                v_flex()
-                    .gap_3()
-                    .child(
-                        div()
-                            .min_w_0()
-                            .truncate()
-                            .text_xs()
-                            .child(shell.settings.save_to.display().to_string()),
-                    )
-                    .child(
-                        h_flex().gap_1().children(
-                            [
-                                (tr("Downloads"), "Downloads"),
-                                (tr("Desktop"), "Desktop"),
-                                (tr("Documents"), "Documents"),
-                                (tr("Movies"), "Movies"),
-                            ]
-                            .into_iter()
-                            .map(|(label, folder)| {
-                                let target = home_dir().join(folder);
-                                let active = shell.settings.save_to == target;
-                                shell.folder_choice(t, label, target, active, cx)
-                            })
-                            .collect::<Vec<_>>(),
-                        ),
-                    )
-                    .into_any_element()
-            },
-        )],
+        // File types and Save to are built in `complex_items`: both pages
+        // need controls of their own, not a list of one block.
+        Section::FileTypes | Section::SaveTo => Vec::new(),
         _ => Vec::new(),
     }
 }
@@ -557,8 +535,295 @@ pub(crate) fn complex_items(
     section: Section,
     entity: Entity<Shell>,
     proxy_mode: ProxyMode,
+    categories: Vec<(String, String)>,
+    save_cat_label: String,
 ) -> Vec<SettingItem> {
     match section {
+        Section::FileTypes => vec![
+            block_item(
+                entity.clone(),
+                tr("Automatically start downloading the following file types:"),
+                vec![tr("File types"), tr("Default")],
+                |shell, _t, cx| {
+                    v_flex()
+                        .gap_2()
+                        .child(Textarea::new(&shell.auto_types).h(rems(4.0)).w_full())
+                        .child(
+                            h_flex().justify_end().child(
+                                Button::new("auto-types-default")
+                                    .label(tr("Default"))
+                                    .small()
+                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                        let value = mdm_core::settings::default_auto_types();
+                                        this.settings.auto_types = value.clone();
+                                        let input = this.auto_types.clone();
+                                        input.update(cx, |input, cx| {
+                                            input.set_value(&value, window, cx);
+                                        });
+                                        this.persist_settings();
+                                        cx.notify();
+                                    })),
+                            ),
+                        )
+                        .into_any_element()
+                },
+            ),
+            block_item(
+                entity.clone(),
+                tr("Don't start downloading automatically from the following sites:"),
+                vec![tr("Default"), tr("(separate names by spaces)")],
+                |shell, t, cx| {
+                    v_flex()
+                        .gap_2()
+                        .child(Textarea::new(&shell.excluded_sites).h(rems(3.0)).w_full())
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(t.text_tertiary)
+                                .child(tr("(separate names by spaces)")),
+                        )
+                        .child(
+                            h_flex().justify_end().child(
+                                Button::new("excluded-sites-default")
+                                    .label(tr("Default"))
+                                    .small()
+                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                        let value = mdm_core::settings::default_excluded_sites();
+                                        this.settings.excluded_sites = value.clone();
+                                        let input = this.excluded_sites.clone();
+                                        input.update(cx, |input, cx| {
+                                            input.set_value(&value, window, cx);
+                                        });
+                                        this.persist_settings();
+                                        cx.notify();
+                                    })),
+                            ),
+                        )
+                        .into_any_element()
+                },
+            ),
+            block_item(
+                entity.clone(),
+                tr("Don't start downloading automatically from the following addresses:"),
+                vec![tr("Edit list ..."), tr("File types")],
+                |_shell, _t, cx| {
+                    h_flex()
+                        .justify_end()
+                        .child(
+                            Button::new("excluded-addresses-edit")
+                                .label(tr("Edit list ..."))
+                                .small()
+                                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                    this.open_addresses_dialog(window, cx);
+                                })),
+                        )
+                        .into_any_element()
+                },
+            ),
+            {
+                let getter = entity.clone();
+                let setter = entity;
+                SettingItem::new(
+                    tr("Don't take files smaller than (KB, 0 = any size):"),
+                    SettingField::input(
+                        move |app: &App| {
+                            app.read_entity(&getter, |shell, _| {
+                                shell.settings.capture_min_kb.to_string()
+                            })
+                            .into()
+                        },
+                        move |value: gpui_kit::SharedString, app: &mut App| {
+                            app.update_entity(&setter, |shell, cx| {
+                                shell.settings.capture_min_kb = value.parse().unwrap_or(0);
+                                shell.persist_settings();
+                                cx.notify();
+                            });
+                        },
+                    ),
+                )
+                .keywords([tr("File types"), "KB"])
+            },
+        ],
+        Section::SaveTo => {
+            let getter = entity.clone();
+            let setter = entity.clone();
+            let options: Vec<(gpui_kit::SharedString, gpui_kit::SharedString)> = categories
+                .into_iter()
+                .map(|(key, label)| (key.into(), label.into()))
+                .collect();
+            let category_item = SettingItem::new(
+                tr("Category"),
+                SettingField::dropdown(
+                    options,
+                    move |app: &App| {
+                        gpui_kit::SharedString::from(
+                            app.read_entity(&getter, |shell, _| shell.save_category.clone()),
+                        )
+                    },
+                    move |value: gpui_kit::SharedString, app: &mut App| {
+                        app.update_entity(&setter, |shell, cx| {
+                            shell.save_category = value.to_string();
+                            shell.persist_settings();
+                            cx.notify();
+                        });
+                    },
+                ),
+            )
+            .keywords([tr("Category"), tr("Save to")]);
+            let category = save_cat_label;
+            vec![
+                category_item,
+                block_item(
+                    entity.clone(),
+                    tr("Category properties"),
+                    vec![tr("New"), tr("Edit...")],
+                    |_shell, _t, cx| {
+                        h_flex()
+                            .justify_end()
+                            .gap_2()
+                            .child(
+                                Button::new("save-category-new")
+                                    .label(tr("New"))
+                                    .small()
+                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                        this.open_category_dialog(None, window, cx);
+                                    })),
+                            )
+                            .child(
+                                Button::new("save-category-edit")
+                                    .label(tr("Edit..."))
+                                    .small()
+                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                        let key = this.save_category.clone();
+                                        this.open_category_dialog(Some(key), window, cx);
+                                    })),
+                            )
+                            .into_any_element()
+                    },
+                ),
+                {
+                    let getter = entity.clone();
+                    SettingItem::render(move |_options, _window, app| {
+                        app.update_entity(&getter, |shell, _cx| {
+                            let t = shell.tokens();
+                            let key = shell.save_category.clone();
+                            let label = fmt(
+                                tr("Automatically put in \"{category}\" category the following file types:"),
+                                &[("category", &save_category_label(&shell.settings, &key))],
+                            );
+                            h_flex()
+                                .w_full()
+                                .justify_between()
+                                .items_center()
+                                .gap_3()
+                                .child(div().flex_1().min_w_0().text_sm().child(label))
+                                .child(
+                                    div()
+                                        .w(rems(18.0))
+                                        .flex_shrink_0()
+                                        .truncate()
+                                        .text_xs()
+                                        .text_color(t.text_secondary)
+                                        .child(save_category_types(&shell.settings, &key)),
+                                )
+                                .into_any_element()
+                        })
+                    })
+                },
+                {
+                    let getter = entity.clone();
+                    SettingItem::render(move |_options, window, app| {
+                        app.update_entity(&getter, |shell, cx| {
+                            let key = shell.save_category.clone();
+                            let label = fmt(
+                                tr("Default download directory for \"{category}\" category"),
+                                &[("category", &save_category_label(&shell.settings, &key))],
+                            );
+                            let folder = save_category_folder(&shell.settings, &key);
+                            let input = shell.save_to_dir.clone();
+                            if input.read(cx).value() != folder {
+                                let value = folder.clone();
+                                input.update(cx, |input, cx| {
+                                    input.set_value(value, window, cx);
+                                });
+                            }
+                            let title = label.clone();
+                            h_flex()
+                                .w_full()
+                                .justify_between()
+                                .items_center()
+                                .gap_3()
+                                .child(div().flex_1().min_w_0().text_sm().child(label))
+                                .child(Input::new(&input).w(rems(18.0)))
+                                .child(
+                                    Button::new("save-folder-browse")
+                                        .label(tr("Browse"))
+                                        .small()
+                                        .on_click(cx.listener(move |_, _: &ClickEvent, _window, cx| {
+                                            let prompt = title.clone();
+                                            cx.spawn(async move |this, cx| {
+                                                let picked = cx
+                                                    .background_executor()
+                                                    .spawn(async move {
+                                                        crate::shell::pick_folder(&prompt)
+                                                    })
+                                                    .await;
+                                                if let Some(path) = picked {
+                                                    let _ = this.update(cx, |this, cx| {
+                                                        let key = this.save_category.clone();
+                                                        super::set_save_category_folder(
+                                                            &mut this.settings,
+                                                            &key,
+                                                            &path,
+                                                        );
+                                                        this.persist_settings();
+                                                        cx.notify();
+                                                    });
+                                                }
+                                            })
+                                            .detach();
+                                        })),
+                                )
+                                .into_any_element()
+                        })
+                    })
+                },
+                named_switch_item(
+                    entity.clone(),
+                    fmt(
+                        tr("Change folder for \"{category}\" category on last selected"),
+                        &[("category", &category)],
+                    ),
+                    vec![tr("Save to"), tr("Folder")],
+                    |shell| shell.settings.change_folder_on_last,
+                    |shell, on| shell.settings.change_folder_on_last = on,
+                ),
+                named_switch_item(
+                    entity.clone(),
+                    fmt(
+                        tr("Save every download in \"{category}\" category's folder"),
+                        &[("category", &category)],
+                    ),
+                    vec![tr("Save to"), tr("General")],
+                    |shell| shell.settings.one_folder,
+                    |shell, on| shell.settings.one_folder = on,
+                ),
+                named_switch_item(
+                    entity.clone(),
+                    tr("Set file creation date as provided by the server").to_owned(),
+                    vec![tr("Save to"), tr("Date")],
+                    |shell| shell.settings.set_creation_date,
+                    |shell, on| shell.settings.set_creation_date = on,
+                ),
+                named_switch_item(
+                    entity,
+                    tr("Mark downloaded files as coming from the internet").to_owned(),
+                    vec![tr("Save to"), "Gatekeeper"],
+                    |shell| shell.settings.mark_downloads,
+                    |shell, on| shell.settings.mark_downloads = on,
+                ),
+            ]
+        }
         Section::Connection => vec![
             number_item(
                 entity.clone(),
@@ -1041,19 +1306,18 @@ pub(crate) fn section_keywords(section: Section) -> Vec<&'static str> {
         ],
         Section::FileTypes => vec![
             "File types",
-            "A folder per file type",
-            "Category",
-            "Folder",
-            "Folder",
+            "Default",
+            "Edit list ...",
+            "KB",
         ],
         Section::SaveTo => vec![
             "Save to",
-            "Save To",
-            "default folder",
-            "Downloads",
-            "Desktop",
-            "Documents",
-            "Movies",
+            "Category",
+            "New",
+            "Edit...",
+            "Folder",
+            "Browse",
+            "General",
         ],
         Section::Downloads => vec!["Speed limit", "Speed", "download time"],
         Section::Connection => vec![

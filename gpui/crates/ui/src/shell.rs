@@ -375,6 +375,10 @@ pub struct Shell {
     // Preferences — the saved settings plus the live inputs and subscriptions
     // that edit them: the two searches, the proxy fields, and the site rules.
     pub(crate) settings: Settings,
+    /// Options → Save to: the category whose folder the page is editing.
+    pub(crate) save_category: String,
+    pub(crate) save_to_dir: Entity<InputState>,
+    pub(crate) _save_to_dir_subscription: Subscription,
     pub(crate) general_note: String,
     pub(crate) search: Entity<InputState>,
     pub(crate) query: String,
@@ -432,6 +436,11 @@ pub struct Shell {
     pub(crate) _seven_zip_subscription: Subscription,
     pub(crate) archive_passwords: Entity<TextareaState>,
     pub(crate) _archive_passwords_subscription: Subscription,
+    // Options → File types: the two lists typed straight into the page.
+    pub(crate) auto_types: Entity<TextareaState>,
+    pub(crate) _auto_types_subscription: Subscription,
+    pub(crate) excluded_sites: Entity<TextareaState>,
+    pub(crate) _excluded_sites_subscription: Subscription,
     // aria2's RPC: questions arrive from the process-wide listener and are
     // answered here, where the one list lives. Removed results and look-ups
     // are in-memory, as in aria2 itself.
@@ -506,6 +515,11 @@ impl Render for Shell {
             .checksum_dialog
             .as_ref()
             .map(|dialog| self.checksum_dialog_view(&t, dialog, cx));
+        let settings_dialog = self
+            .surfaces
+            .settings_dialog
+            .as_ref()
+            .map(|dialog| self.settings_dialog_view(&t, dialog, cx));
         v_flex()
             .relative()
             .size_full()
@@ -531,6 +545,7 @@ impl Render for Shell {
                     .child(self.content(&t, window, cx)),
             )
             .when_some(checksum_dialog, |this, dialog| this.child(dialog))
+            .when_some(settings_dialog, |this, dialog| this.child(dialog))
             .when_some(confirm_dialog, |this, dialog| this.child(dialog))
             .when_some(sheet, |this, sheet| this.child(sheet))
     }
@@ -907,6 +922,55 @@ impl Shell {
                 }
             },
         );
+        let auto_types = cx.new(|cx| {
+            let mut state = TextareaState::new(window, cx);
+            state.set_value(&settings.auto_types, window, cx);
+            state
+        });
+        let auto_types_subscription = cx.subscribe_in(
+            &auto_types,
+            window,
+            |this: &mut Self, state, event: &InputEvent, _window, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.settings.auto_types = state.read(cx).value().to_string();
+                    this.persist_settings();
+                    cx.notify();
+                }
+            },
+        );
+        let excluded_sites = cx.new(|cx| {
+            let mut state = TextareaState::new(window, cx);
+            state.set_value(&settings.excluded_sites, window, cx);
+            state
+        });
+        let excluded_sites_subscription = cx.subscribe_in(
+            &excluded_sites,
+            window,
+            |this: &mut Self, state, event: &InputEvent, _window, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.settings.excluded_sites = state.read(cx).value().to_string();
+                    this.persist_settings();
+                    cx.notify();
+                }
+            },
+        );
+        let save_to_dir = cx.new(|cx| {
+            InputState::new(window, cx)
+                .default_value(settings.save_to.display().to_string())
+        });
+        let save_to_dir_subscription = cx.subscribe_in(
+            &save_to_dir,
+            window,
+            |this: &mut Self, state, event: &InputEvent, _window, cx| {
+                if matches!(event, InputEvent::Change) {
+                    let value = state.read(cx).value().to_string();
+                    let key = this.save_category.clone();
+                    settings::set_save_category_folder(&mut this.settings, &key, &value);
+                    this.persist_settings();
+                    cx.notify();
+                }
+            },
+        );
         let helper_ytdlp_path =
             cx.new(|cx| InputState::new(window, cx).placeholder(tr("Your own yt-dlp (optional)")));
         let helper_ffmpeg_path =
@@ -946,7 +1010,11 @@ impl Shell {
                 _add_filename_subscription: None,
                 checksum_dialog: None,
                 confirm_dialog: None,
+                settings_dialog: None,
             },
+            save_category: "general".to_owned(),
+            save_to_dir,
+            _save_to_dir_subscription: save_to_dir_subscription,
             general_note: String::new(),
             search,
             query: String::new(),
@@ -1003,6 +1071,10 @@ impl Shell {
             _seven_zip_subscription: seven_zip_subscription,
             archive_passwords,
             _archive_passwords_subscription: archive_passwords_subscription,
+            auto_types,
+            _auto_types_subscription: auto_types_subscription,
+            excluded_sites,
+            _excluded_sites_subscription: excluded_sites_subscription,
             aria2_removed: std::collections::VecDeque::new(),
             aria2_failed: std::collections::VecDeque::new(),
             aria2_pending: Vec::new(),

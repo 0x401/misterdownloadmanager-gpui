@@ -212,6 +212,10 @@ pub struct Task {
     /// A connection cap this download was given instead of Options' value.
     #[serde(default)]
     pub own_connections: Option<u32>,
+    /// Time actually spent downloading, in milliseconds: the "Download
+    /// duration" column. Paused and queued time is not counted.
+    #[serde(default)]
+    pub active_ms: u64,
 }
 
 impl Task {
@@ -253,6 +257,7 @@ impl Task {
             user_agent: None,
             headers: Vec::new(),
             own_connections: None,
+            active_ms: 0,
         }
     }
 
@@ -341,6 +346,17 @@ pub fn bytes(size: u64) -> String {
 }
 
 /// A rate as people read it: 3.2 MB/s.
+/// The "Download duration" column's text: `MM:SS` under an hour, `HH:MM:SS`
+/// after that, as upstream writes it.
+pub fn duration(ms: u64) -> String {
+    let s = ms / 1000;
+    if s < 3600 {
+        format!("{:02}:{:02}", s / 60, s % 60)
+    } else {
+        format!("{:02}:{:02}:{:02}", s / 3600, (s % 3600) / 60, s % 60)
+    }
+}
+
 pub fn rate(bytes_per_second: u64) -> String {
     format!("{}/s", bytes(bytes_per_second))
 }

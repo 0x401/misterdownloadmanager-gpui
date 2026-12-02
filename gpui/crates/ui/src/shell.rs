@@ -377,6 +377,7 @@ pub enum SortKey {
     Size,
     Progress,
     Status,
+    Duration,
 }
 
 pub struct Shell {
@@ -399,6 +400,9 @@ pub struct Shell {
     pub(crate) jobs: Arc<std::sync::Mutex<Vec<Job>>>,
     pub(crate) next_id: u64,
     pub(crate) tasks: Vec<Task>,
+    /// When each running row's current active interval began, for the
+    /// Download duration column. Not saved: only the totals are.
+    pub(crate) active_since: std::collections::HashMap<u64, std::time::Instant>,
     pub(crate) selection: Selection,
     pub(crate) sort: SortKey,
     pub(crate) descending: bool,
@@ -925,6 +929,7 @@ impl Shell {
             bounds_dirty: false,
             bounds_saved: std::time::Instant::now(),
             tasks,
+            active_since: std::collections::HashMap::new(),
             selection,
             table: None,
             table_data: std::rc::Rc::new(std::cell::RefCell::new(downloads::Snapshot::default())),
@@ -1032,6 +1037,7 @@ impl Shell {
                         shell.poll_debrid(cx);
                         shell.poll_sends();
                         shell.poll_jobs(cx);
+                        shell.tick_durations();
                         shell.publish_snapshot();
                         shell.tick_schedule(cx);
                         shell.save_bounds_if_dirty();
@@ -1281,9 +1287,16 @@ impl Shell {
                     .partial_cmp(&b.progress().unwrap_or(0.0))
                     .unwrap_or(std::cmp::Ordering::Equal),
                 SortKey::Status => rank(a.status).cmp(&rank(b.status)),
+                SortKey::Duration => match (a.active_ms, b.active_ms) {
+                    (0, 0) => std::cmp::Ordering::Equal,
+                    (0, _) => std::cmp::Ordering::Greater,
+                    (_, 0) => std::cmp::Ordering::Less,
+                    (x, y) if self.descending => y.cmp(&x),
+                    (x, y) => x.cmp(&y),
+                },
             }
         });
-        if self.descending {
+        if self.descending && self.sort != SortKey::Duration {
             rows.reverse();
         }
         rows

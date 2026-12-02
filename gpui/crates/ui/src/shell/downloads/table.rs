@@ -25,7 +25,7 @@ use crate::shell::{self, Density, MenuAction, Shell, SortKey};
 use crate::theme::{Tokens, layout};
 
 /// The columns, in the order they are drawn.
-pub(crate) const COLS: usize = 9;
+pub(crate) const COLS: usize = 10;
 const COL_TYPE: usize = 0;
 const COL_NAME: usize = 1;
 const COL_SIZE: usize = 2;
@@ -33,26 +33,33 @@ const COL_STATUS: usize = 3;
 const COL_PROGRESS: usize = 4;
 const COL_SPEED: usize = 5;
 const COL_LEFT: usize = 6;
-const COL_ADDED: usize = 7;
-const COL_ACTIONS: usize = 8;
+/// The optional "Download duration" column, hidden by default (#2116).
+const COL_DURATION: usize = 7;
+const COL_ADDED: usize = 8;
+const COL_ACTIONS: usize = 9;
 
 /// Every lane except the file name has a fixed width. Their sum plus
 /// [`MIN_NAME_W`] is the narrowest content area that still shows the whole
 /// table; the window's minimum width is derived from it.
 const FIXED_WIDTH: [f32; COLS] = [
-    44., 0., 88., 92., 136., 88., 88., 96., 72.,
+    44., 0., 88., 92., 136., 88., 88., 88., 96., 72.,
 ];
 pub(crate) const MIN_NAME_W: f32 = 180.;
 const DEFAULT_NAME_W: f32 = 280.;
 
-fn fixed_width_total() -> f32 {
-    FIXED_WIDTH.iter().sum()
+fn fixed_width_total(show_duration: bool) -> f32 {
+    FIXED_WIDTH
+        .iter()
+        .enumerate()
+        .filter(|(ix, _)| *ix != COL_DURATION || show_duration)
+        .map(|(_, w)| *w)
+        .sum()
 }
 
 /// The file name takes every pixel the fixed lanes leave behind, never less
 /// than the width that still shows a useful name.
-pub(crate) fn name_width(available: f32) -> f32 {
-    (available - fixed_width_total()).max(MIN_NAME_W)
+pub(crate) fn name_width(available: f32, show_duration: bool) -> f32 {
+    (available - fixed_width_total(show_duration)).max(MIN_NAME_W)
 }
 
 /// One row as the cells draw it: what a [`Task`] says, copied out when the
@@ -70,6 +77,8 @@ pub(crate) struct Row {
     pub(crate) size: Option<u64>,
     pub(crate) rate: u64,
     pub(crate) left: Option<String>,
+    /// Active download time, when at least one tick has measured it.
+    pub(crate) duration: Option<u64>,
     pub(crate) category: Category,
     pub(crate) added: u64,
     pub(crate) selected: bool,
@@ -90,6 +99,7 @@ impl Row {
             size: task.size,
             rate: task.rate,
             left,
+            duration: (task.active_ms > 0).then_some(task.active_ms),
             category: task.category,
             added: task.added,
             selected,
@@ -103,6 +113,8 @@ pub(crate) struct Snapshot {
     pub(crate) rows: Vec<Row>,
     pub(crate) tokens: Tokens,
     pub(crate) density: Density,
+    /// Whether the optional Download duration lane is shown.
+    pub(crate) show_duration: bool,
     /// The file-name lane's current width, recomputed when the window resizes.
     pub(crate) name_width: f32,
     pub(crate) empty_title: String,
@@ -116,6 +128,7 @@ impl Default for Snapshot {
             rows: Vec::new(),
             tokens: crate::theme::of(false),
             density: Density::default(),
+            show_duration: false,
             name_width: DEFAULT_NAME_W,
             empty_title: String::new(),
             empty_hint: String::new(),
@@ -146,9 +159,23 @@ impl DownloadsTable {
         }
     }
 
+    /// The logical columns currently drawn: duration is left out until its
+    /// setting turns it on (#2116).
+    fn visible_order(&self) -> Vec<usize> {
+        let show = self.shared.borrow().show_duration;
+        self.order
+            .iter()
+            .copied()
+            .filter(|col| *col != COL_DURATION || show)
+            .collect()
+    }
+
     /// The column that is drawn at `position`.
     fn logical(&self, position: usize) -> usize {
-        self.order.get(position).copied().unwrap_or(position)
+        self.visible_order()
+            .get(position)
+            .copied()
+            .unwrap_or(position)
     }
 
     fn tokens(&self) -> Tokens {
@@ -170,6 +197,7 @@ fn column_name(col_ix: usize) -> &'static str {
         COL_PROGRESS => tr("Progress"),
         COL_SPEED => tr("Speed"),
         COL_LEFT => tr("Time left"),
+        COL_DURATION => tr("Download duration"),
         COL_ADDED => tr("Date added"),
         _ => tr("Actions"),
     }
@@ -183,6 +211,7 @@ fn column_sort(col_ix: usize) -> Option<SortKey> {
         COL_STATUS => Some(SortKey::Status),
         COL_PROGRESS => Some(SortKey::Progress),
         COL_SIZE => Some(SortKey::Size),
+        COL_DURATION => Some(SortKey::Duration),
         COL_ADDED => Some(SortKey::Added),
         _ => None,
     }
@@ -190,7 +219,7 @@ fn column_sort(col_ix: usize) -> Option<SortKey> {
 
 impl TableDelegate for DownloadsTable {
     fn columns_count(&self, _: &App) -> usize {
-        COLS
+        self.visible_order().len()
     }
 
     fn rows_count(&self, _: &App) -> usize {
@@ -250,11 +279,14 @@ impl TableDelegate for DownloadsTable {
         _window: &mut Window,
         _cx: &mut Context<TableState<Self>>,
     ) {
-        if col_ix >= self.order.len() || to_ix >= self.order.len() || col_ix == to_ix {
+        let visible = self.visible_order();
+        if col_ix >= visible.len() || to_ix >= visible.len() || col_ix == to_ix {
             return;
         }
-        let logical = self.order.remove(col_ix);
-        self.order.insert(to_ix, logical);
+        let from = self.order.iter().position(|c| *c == visible[col_ix]).unwrap_or(col_ix);
+        let to = self.order.iter().position(|c| *c == visible[to_ix]).unwrap_or(to_ix);
+        let logical = self.order.remove(from);
+        self.order.insert(to, logical);
     }
 
     /// A header cell: the table draws the band, the resize handle, the drag
@@ -339,6 +371,12 @@ impl TableDelegate for DownloadsTable {
                 },
             ),
             COL_LEFT => text_cell(&t, row.left.clone().unwrap_or_else(|| "—".to_owned())),
+            COL_DURATION => text_cell(
+                &t,
+                row.duration
+                    .map(mdm_core::duration)
+                    .unwrap_or_else(|| "—".to_owned()),
+            ),
             COL_ADDED => text_cell(&t, ago(row.added)),
             _ => actions_cell(&row, self.shell.clone(), cx),
         };
@@ -519,6 +557,7 @@ fn col_key(col_ix: usize) -> &'static str {
         COL_PROGRESS => "progress",
         COL_SPEED => "speed",
         COL_LEFT => "left",
+        COL_DURATION => "duration",
         COL_ADDED => "added",
         _ => "actions",
     }
@@ -779,8 +818,9 @@ mod tests {
     // Importing `super::*` would also bring gpui's `test` attribute into
     // scope, which recurses when it expands. Name only what the tests use.
     use super::{
-        COL_ACTIONS, COL_ADDED, COL_LEFT, COL_NAME, COL_PROGRESS, COL_SIZE, COL_SPEED, COL_STATUS,
-        COL_TYPE, FIXED_WIDTH, MIN_NAME_W, fixed_width_total, menu_targets, name_width,
+        COL_ACTIONS, COL_ADDED, COL_DURATION, COL_LEFT, COL_NAME, COL_PROGRESS, COL_SIZE,
+        COL_SPEED, COL_STATUS, COL_TYPE, FIXED_WIDTH, MIN_NAME_W, fixed_width_total, menu_targets,
+        name_width,
     };
     use crate::theme::layout;
 
@@ -793,16 +833,17 @@ mod tests {
         assert_eq!(COL_PROGRESS, 4);
         assert_eq!(COL_SPEED, 5);
         assert_eq!(COL_LEFT, 6);
-        assert_eq!(COL_ADDED, 7);
-        assert_eq!(COL_ACTIONS, 8);
+        assert_eq!(COL_DURATION, 7);
+        assert_eq!(COL_ADDED, 8);
+        assert_eq!(COL_ACTIONS, 9);
     }
 
     #[test]
     fn only_the_file_name_lane_takes_extra_window_width() {
-        let min_content = fixed_width_total() + MIN_NAME_W;
-        assert_eq!(name_width(min_content), MIN_NAME_W);
-        assert_eq!(name_width(min_content + 120.), MIN_NAME_W + 120.);
-        assert_eq!(name_width(0.), MIN_NAME_W);
+        let min_content = fixed_width_total(false) + MIN_NAME_W;
+        assert_eq!(name_width(min_content, false), MIN_NAME_W);
+        assert_eq!(name_width(min_content + 120., false), MIN_NAME_W + 120.);
+        assert_eq!(name_width(0., false), MIN_NAME_W);
         assert!(
             FIXED_WIDTH
                 .iter()

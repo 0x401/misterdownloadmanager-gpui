@@ -120,6 +120,10 @@ pub struct Settings {
     pub max_active: u32,
     /// Bytes per second for the whole program; 0 is no limit.
     pub speed_limit: u64,
+    /// Show the optional "Download duration" column, hidden by default as in
+    /// the original (#2116).
+    #[serde(default)]
+    pub show_duration: bool,
     /// Play a sound when a download finishes.
     pub sound_on_done: bool,
     /// Unpack an archive when its download finishes.
@@ -312,6 +316,7 @@ impl Default for Settings {
             max_connections: DEFAULT_CONNECTIONS,
             max_active: DEFAULT_ACTIVE,
             speed_limit: 0,
+            show_duration: false,
             sound_on_done: true,
             auto_extract: false,
             keep_archive: true,
@@ -507,6 +512,7 @@ mod tests {
             max_connections: 12,
             max_active: 2,
             speed_limit: 5_000_000,
+            show_duration: true,
             sound_on_done: false,
             auto_extract: true,
             keep_archive: false,

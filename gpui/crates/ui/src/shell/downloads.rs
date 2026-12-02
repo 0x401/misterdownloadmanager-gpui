@@ -1070,6 +1070,26 @@ impl Shell {
         }
     }
 
+    /// Count only the time a download was really moving bytes, as upstream's
+    /// Download duration column does. Paused and queued time is not counted.
+    pub(crate) fn tick_durations(&mut self) {
+        let now = std::time::Instant::now();
+        let mut finished = false;
+        for task in &mut self.tasks {
+            if task.status.is_active() {
+                if let Some(since) = self.active_since.get(&task.id) {
+                    task.active_ms += u64::try_from(since.elapsed().as_millis()).unwrap_or(0);
+                }
+                self.active_since.insert(task.id, now);
+            } else if self.active_since.remove(&task.id).is_some() {
+                finished = true;
+            }
+        }
+        if finished {
+            self.persist();
+        }
+    }
+
     /// Takes each running download's state and puts it in its row.
     pub(crate) fn poll_jobs(&mut self, cx: &mut Context<Self>) {
         if self.jobs().is_empty() {
@@ -1109,11 +1129,13 @@ impl Shell {
                     let own_checksum = slot.checksum.clone();
                     let own_extract = slot.extract.clone();
                     let own_priority = slot.priority;
+                    let own_active_ms = slot.active_ms;
                     *slot = update;
                     slot.speed_limit = own_limit;
                     slot.checksum = own_checksum;
                     slot.extract = own_extract;
                     slot.priority = own_priority;
+                    slot.active_ms = own_active_ms;
                 }
                 None => {
                     self.tasks.insert(0, update);
@@ -1185,6 +1207,7 @@ impl Shell {
         let mut snap = self.table_data.borrow_mut();
         snap.tokens = *t;
         snap.density = self.density;
+        snap.show_duration = self.settings.show_duration;
         snap.name_width = name_width;
         snap.rows.clear();
         snap.rows.reserve(visible.len());
@@ -1216,7 +1239,7 @@ impl Shell {
     ) -> impl IntoElement {
         let visible = self.visible();
         let available = window.viewport_size().width.as_f32() - layout::SIDEBAR_W.as_f32();
-        let name_width = self::table::name_width(available);
+        let name_width = self::table::name_width(available, self.settings.show_duration);
         let width_changed = (self.table_data.borrow().name_width - name_width).abs() > 0.5;
         self.fill_table(t, view, &visible, name_width);
         // Column widths are cached by the table. Rebuild them only when the

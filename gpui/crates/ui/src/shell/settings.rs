@@ -411,6 +411,22 @@ impl Shell {
                 ))
                 .child(setting_group(
                     t,
+                    tr("Download duration"),
+                    tr("Show the time each download actually spent moving bytes as a column in the list."),
+                    self.on_off_choice(
+                        t,
+                        "show-duration",
+                        tr("Show Download duration column"),
+                        self.settings.show_duration,
+                        cx,
+                        |this, on| {
+                            this.settings.show_duration = on;
+                            this.persist_settings();
+                        },
+                    ),
+                ))
+                .child(setting_group(
+                    t,
                     tr("Video chapters"),
                     tr("Keep a video's chapters in the saved file (needs ffmpeg)."),
                     self.bool_switch(

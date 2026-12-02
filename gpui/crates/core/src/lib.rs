@@ -15,6 +15,7 @@ pub mod browser_reply;
 pub mod checksum;
 pub mod credentials;
 pub mod crash;
+pub mod custom_categories;
 pub mod debrid;
 pub mod extension_seen;
 pub mod extract;

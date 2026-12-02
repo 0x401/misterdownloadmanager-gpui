@@ -134,6 +134,10 @@ pub struct Settings {
     pub schedule: Schedule,
     /// Folders for categories that do not go to `save_to`.
     pub rules: Vec<CategoryRule>,
+    /// Categories created from `--categories` / `MDM_CATEGORIES`, which route
+    /// their extensions to a folder of their own.
+    #[serde(default)]
+    pub custom_categories: Vec<crate::custom_categories::CustomCategory>,
     /// Per-site overrides for connections and User-Agent.
     #[serde(default)]
     pub site_rules: Vec<crate::siterules::SiteRule>,
@@ -322,6 +326,7 @@ impl Default for Settings {
             keep_archive: true,
             schedule: Schedule::default(),
             rules: Vec::new(),
+            custom_categories: Vec::new(),
             site_rules: Vec::new(),
             site_logins: Vec::new(),
             debrid_on: default_debrid_on(),
@@ -373,6 +378,11 @@ impl Settings {
     /// Where a file with this name should go: its category's own folder when
     /// it has one, else the general one.
     pub fn destination_for(&self, name: &str) -> PathBuf {
+        if let Some(custom) = crate::custom_categories::for_name(&self.custom_categories, name)
+            && let Some(folder) = &custom.folder
+        {
+            return folder.clone();
+        }
         let category = Category::of(name);
         self.rules
             .iter()
@@ -518,6 +528,7 @@ mod tests {
             keep_archive: false,
             schedule: Schedule::default(),
             rules: Vec::new(),
+            custom_categories: Vec::new(),
             site_rules: Vec::new(),
             site_logins: Vec::new(),
             debrid_on: default_debrid_on(),

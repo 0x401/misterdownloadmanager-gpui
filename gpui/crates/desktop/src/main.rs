@@ -109,6 +109,23 @@ fn link_from_args() -> Option<String> {
     })
 }
 
+/// `--categories <list>` / `MDM_CATEGORIES`, as upstream's headless mode
+/// takes it. The GPUI build accepts it too, so a server-style launch routes
+/// extensions into the folders it names.
+fn categories_setting() -> Option<String> {
+    let args: Vec<String> = std::env::args().collect();
+    let given = args.iter().enumerate().find_map(|(i, arg)| {
+        if arg == "--categories" {
+            args.get(i + 1).cloned()
+        } else {
+            arg.strip_prefix("--categories=").map(str::to_owned)
+        }
+    });
+    given
+        .or_else(|| std::env::var("MDM_CATEGORIES").ok())
+        .filter(|value| !value.trim().is_empty())
+}
+
 fn main() {
     if let Some(result) = cli_command() {
         if let Err(why) = result {
@@ -189,12 +206,20 @@ fn main() {
             mdm_core::aria2::stop();
         })
         .detach();
+        let mut settings = mdm_core::settings::load().unwrap_or_default();
+        if let Some(spec) = categories_setting() {
+            // The flag wins over the saved list, as in upstream's headless
+            // mode; save it so the window's shell sees the same categories.
+            settings.custom_categories = mdm_core::custom_categories::parse(&spec);
+            if let Err(why) = mdm_core::settings::save(&settings) {
+                eprintln!("the categories could not be saved: {why}");
+            }
+        }
         mdm_ui::open_main_window(cx);
         mdm_ui::start_remote(sink.clone());
         // aria2's RPC is a process listener, like the remote page: it keeps
         // answering while the window is closed. Its questions come back over
         // the same command channel, answered by the shell on its next tick.
-        let settings = mdm_core::settings::load().unwrap_or_default();
         mdm_core::aria2::start(&mdm_ui::runtime_handle(), sink, &settings);
         // The menu-bar icon belongs to the process, not to the window: it
         // stays after the traffic light closes the list.

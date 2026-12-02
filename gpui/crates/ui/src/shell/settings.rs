@@ -334,9 +334,8 @@ impl Shell {
                     ),
                 ))
                 .into_any_element(),
-            Section::FileTypes => v_flex()
-                .gap_4()
-                .child(setting_group(
+            Section::FileTypes => {
+                let mut page = v_flex().gap_4().child(setting_group(
                     t,
                     tr("A folder per file type"),
                     tr("Each category can have a folder of its own; Default follows the save folder."),
@@ -346,8 +345,37 @@ impl Shell {
                             .map(|category| self.rule_row(t, category, cx))
                             .collect::<Vec<_>>(),
                     ),
-                ))
-                .into_any_element(),
+                ));
+                if !self.settings.custom_categories.is_empty() {
+                    page = page.child(setting_group(
+                        t,
+                        tr("Custom categories"),
+                        tr("Defined by --categories or MDM_CATEGORIES at launch; their extensions go to the folder they name."),
+                        v_flex().gap_2().children(
+                            self.settings
+                                .custom_categories
+                                .iter()
+                                .map(|category| {
+                                    div()
+                                        .text_xs()
+                                        .child(format!(
+                                            "{}: {} → {}",
+                                            category.name,
+                                            category.types.join(" "),
+                                            category
+                                                .folder
+                                                .as_ref()
+                                                .map(|dir| dir.display().to_string())
+                                                .unwrap_or_else(|| tr("Save To").to_string()),
+                                        ))
+                                        .into_any_element()
+                                })
+                                .collect::<Vec<_>>(),
+                        ),
+                    ));
+                }
+                page.into_any_element()
+            }
             Section::SaveTo => v_flex()
                 .gap_4()
                 .child(setting_group(

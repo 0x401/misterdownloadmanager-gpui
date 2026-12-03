@@ -1,71 +1,73 @@
 # Mister Download Manager GPUI
 
-本项目 `gpui-kit` 分支用 **GPUI / GPUI Kit** 重写 Mister Download Manager 的 UI，在复用上游下载、种子、视频与图库等引擎能力的基础上，提供更现代的桌面界面。
+[Simplified Chinese](README.zh-CN.md)
 
-## 代码结构
+The `gpui-kit` branch rebuilds the Mister Download Manager interface with **GPUI / GPUI Kit**, reusing the upstream download, torrent, video and gallery engines while providing a more modern desktop experience.
 
-GPUI 版本是仓库内的独立 workspace：
+## Repository layout
+
+The GPUI application is a separate workspace inside the repository:
 
 ```
 gpui/
-  Cargo.toml          # 独立 workspace 与依赖（含 librqbit fork 的 patch）
+  Cargo.toml          # workspace and dependencies (including the librqbit fork patch)
   crates/
-    core/             # 状态、用例、设置、种子、自动化映射、远程生命周期
-    jobs/             # 下载 runtime、任务执行、上游引擎接线
-    ui/               # 视图、窗口、shell、设置页、命令面板
-    desktop/          # 主程序、浏览器 host、CLI、MCP 四个可执行入口
-  i18n/               # GPUI 界面的英文与简体中文词条
+    core/             # state, use cases, settings, torrents, automation mapping, remote lifecycle
+    jobs/             # download runtime, task execution, upstream engine wiring
+    ui/               # views, windows, shell, settings pages, command palette
+    desktop/          # four binaries: main app, browser host, CLI and MCP server
+  i18n/               # English and Simplified Chinese strings for the GPUI interface
 ```
 
-复用的上游 crate：`mdm-engine`（分段下载）、`mdm-tools`（yt-dlp / ffmpeg / gallery-dl）、
-`mdm-torrent`、`mdm-extract`、`mdm-debrid`、`mdm-ipc`、`mdm-remote`、`mdm-aria2`、`mdm-cli`、`mdm-mcp`。
+Upstream crates reused by the GPUI workspace: `mdm-engine` (segmented downloads),
+`mdm-tools` (yt-dlp / ffmpeg / gallery-dl), `mdm-torrent`, `mdm-extract`, `mdm-debrid`,
+`mdm-ipc`, `mdm-remote`, `mdm-aria2`, `mdm-cli` and `mdm-mcp`.
 
-## 构建与运行
+## Build and run
 
-### 开发
+### Development
 
 ```bash
 cargo build --manifest-path gpui/Cargo.toml --workspace
 cargo test  --manifest-path gpui/Cargo.toml --workspace
 ```
 
-产物在 `gpui/target/debug/`：
+The binaries are written to `gpui/target/debug/`:
 
-| 可执行文件 | 用途 |
+| Binary | Purpose |
 |---|---|
-| `misterdownloadmanager-gpui` | 主程序 |
-| `misterdownloadmanager-nmhost` | 浏览器原生消息 host |
-| `misterdownloadmanager-cli` | 命令行 |
+| `misterdownloadmanager-gpui` | Main application |
+| `misterdownloadmanager-nmhost` | Browser native messaging host |
+| `misterdownloadmanager-cli` | Command-line interface |
 | `misterdownloadmanager-mcp` | MCP server |
 
-启动主程序：
+Start the main application:
 
 ```bash
 gpui/target/debug/misterdownloadmanager-gpui
-# 带链接启动；已有实例时会自动唤醒并打开新建下载页
+# Start with a link; an existing instance is woken and opens the Add download sheet
 gpui/target/debug/misterdownloadmanager-gpui 'https://example.com/file.zip'
 ```
 
-### 发布
+### Release
 
 ```bash
-cargo build --release --manifest-path gpui/Cargo.toml --workspace # 产物在 gpui/target/release/
+cargo build --release --manifest-path gpui/Cargo.toml --workspace # output in gpui/target/release/
 ```
 
-### 打包
+### Packaging
 
-先完成发布，再运行打包脚本：
+Build the release binaries first, then run the packaging script:
 
 ```bash
-gpui/tools/package_app.sh           # 同时生成 .app 和 DMG，产物位于 gpui/target/dist/
-gpui/tools/package_app.sh --no-dmg  # 只生成 .app
+gpui/tools/package_app.sh           # build both the .app and the DMG under gpui/target/dist/
+gpui/tools/package_app.sh --no-dmg  # build only the .app
 ```
 
-## 浏览器扩展
+## Browser extension
 
-浏览器扩展使用仓库根目录的 `extension/`，原生消息 host 为 `com.misterdownloadmanager.gpui.host`。要使用自行在浏览器中打开扩展开发者模式，加载未打包的 `extension/` 目录。
+The browser extension lives in `extension/` at the repository root. Its native messaging host is `com.misterdownloadmanager.gpui.host`. To use it, enable developer mode in your browser and load the unpacked `extension/` directory.
 
-## 许可证
+## License
 
-原项目版权归 Ahmed Nefzaoui，遵循 [GPL-3.0-or-later](LICENSE)。本分支在相同许可证下继续开发；
-第三方图标与素材的归属见 [ATTRIBUTION.md](ATTRIBUTION.md)。
+The original project is copyright Ahmed Nefzaoui and licensed under [GPL-3.0-or-later](LICENSE). This branch continues under the same license. Third-party icons and assets are listed in [ATTRIBUTION.md](ATTRIBUTION.md).

@@ -164,7 +164,7 @@ impl Shell {
     ) {
         let input = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder(tr("Paste or type a link"))
+                .placeholder(tr("Paste or type a link: its file shows here"))
                 .default_value(url.clone())
         });
         // The field's changes drive the button's state, so they come back here.
@@ -993,7 +993,7 @@ impl Shell {
                             )
                             .child(
                                 Button::new("reload-clipboard")
-                                    .label(tr("Read the clipboard again"))
+                                    .label(tr("Paste"))
                                     .ghost()
                                     .small()
                                     .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {

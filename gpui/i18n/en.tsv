@@ -27,8 +27,6 @@
 	Follow the global limit	Follow the global limit
 	Follow the system	Follow the system
 	Install	Install
-	Install / Update	Install / Update
-	Installing yt-dlp…	Installing yt-dlp…
 	Installing {name}…	Installing {name}…
 	Installing…	Installing…
 	Keep	Keep
@@ -91,7 +89,6 @@
 	{name} {version} is installed	{name} {version} is installed
 	{name} {version} is installed: choose the quality again	{name} {version} is installed: choose the quality again
 	{name} {version} is the program now	{name} {version} is the program now
-	{name}: not installed	{name}: not installed
 	{shown} shown · {selected} selected	{shown} shown · {selected} selected
 	⌘F to search the settings	⌘F to search the settings
 	✓ Matches: the file is the one the checksum names	✓ Matches: the file is the one the checksum names
@@ -136,7 +133,6 @@
 	Check and add	Check and add
 	Sign in with a code	Sign in with a code
 	Type this code at:	Type this code at:
-	Asking the service for a code…	Asking the service for a code…
 	Account added.	Account added.
 	Fill in the site and user.	Fill in the site and user.
 	This service signs in with its API key.	This service signs in with its API key.
@@ -150,6 +146,5 @@
 	Device forgotten.	Device forgotten.
 	Torrent details	Torrent details
 	Hide torrent details	Hide torrent details
-	No peers connected yet	No peers connected yet
 	Each square covers a run of pieces	Each square covers a run of pieces
 	Waiting for the piece map…	Waiting for the piece map…

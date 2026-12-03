@@ -1726,7 +1726,7 @@ fn torrent_peers(t: &Tokens, swarm: &mdm_core::torrent::Swarm) -> AnyElement {
         return div()
             .text_xs()
             .text_color(t.text_tertiary)
-            .child(tr("No peers connected yet"))
+            .child(tr("No peers yet"))
             .into_any_element();
     }
     let head = h_flex()

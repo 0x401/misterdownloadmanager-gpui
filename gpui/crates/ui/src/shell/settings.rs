@@ -1169,6 +1169,13 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let name = kind.label();
+        // The original Helpers page names the install button for each tool.
+        let install_label = match kind {
+            mdm_core::helpers::HelperKind::YtDlp => tr("Install yt-dlp"),
+            mdm_core::helpers::HelperKind::Ffmpeg => tr("Install ffmpeg"),
+            mdm_core::helpers::HelperKind::JsRuntime => tr("Install Node.js"),
+            mdm_core::helpers::HelperKind::GalleryDl => tr("Install gallery-dl"),
+        };
         let status = mdm_core::helpers::status(kind);
         let state = match &status {
             Some(info) => {
@@ -1187,7 +1194,7 @@ impl Shell {
                     data(info.path.display())
                 )
             }
-            None => fmt(tr("{name}: not installed"), &[("name", tr(name))]),
+            None => tr("Not installed yet").to_owned(),
         };
         let busy = self.helper_busy == Some(kind);
         let field = match kind {
@@ -1226,7 +1233,7 @@ impl Shell {
                                 .child(if busy {
                                     tr("Installing…")
                                 } else {
-                                    tr("Install / Update")
+                                    install_label
                                 }),
                         )
                         .when(status.as_ref().is_some_and(|s| s.chosen), |this| {
@@ -1420,7 +1427,7 @@ impl Shell {
         let state_text = match &state {
             mdm_core::debrid::SignInState::Idle => String::new(),
             mdm_core::debrid::SignInState::Starting => {
-                tr("Asking the service for a code…").to_string()
+                tr("Asking the service...").to_string()
             }
             mdm_core::debrid::SignInState::Waiting { code, page, .. } => {
                 format!("{} · {code} · {page}", tr("Type this code at:"))

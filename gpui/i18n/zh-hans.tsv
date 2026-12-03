@@ -28,8 +28,6 @@
 	Follow the global limit	跟随全局
 	Follow the system	跟随系统
 	Install	安装
-	Install / Update	安装 / 更新
-	Installing yt-dlp…	正在安装 yt-dlp…
 	Installing {name}…	正在安装 {name}…
 	Installing…	安装中…
 	Keep	保留
@@ -92,7 +90,6 @@
 	{name} {version} is installed	{name} {version} 已安装
 	{name} {version} is installed: choose the quality again	{name} {version} 已安装，可重新选择画质
 	{name} {version} is the program now	{name} {version} 已设为指定程序
-	{name}: not installed	{name}：未安装
 	{shown} shown · {selected} selected	{shown} 项 · 已选 {selected}
 	⌘F to search the settings	⌘F 搜索设置
 	✓ Matches: the file is the one the checksum names	✓ 校验通过，文件与哈希一致
@@ -122,7 +119,6 @@
 	Check and add	检查并添加
 	Sign in with a code	用验证码登录
 	Type this code at:	在此网址输入此代码：
-	Asking the service for a code…	正在向服务请求验证码…
 	Account added.	账户已添加。
 	Fill in the site and user.	请填写网站和用户名。
 	This service signs in with its API key.	此服务使用 API 密钥登录。
@@ -136,6 +132,5 @@
 	Device forgotten.	设备已移除。
 	Torrent details	种子详情
 	Hide torrent details	隐藏种子详情
-	No peers connected yet	暂无连接的对等节点
 	Each square covers a run of pieces	每个方格代表一组分块
 	Waiting for the piece map…	正在等待分块状态…

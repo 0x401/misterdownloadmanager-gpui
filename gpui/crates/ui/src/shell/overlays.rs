@@ -586,7 +586,7 @@ impl Shell {
                     .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
                         if let Some(hub) = &this.video {
                             hub.install(&this.settings.proxy);
-                            this.video_state = tr("Installing yt-dlp…").into();
+                            this.video_state = tr("Installing the video tool…").into();
                             this.video_install = false;
                         }
                         cx.notify();

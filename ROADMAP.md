@@ -2511,6 +2511,9 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Website: the home page names its maker above the contributors' photos, and every photo
   there opens the Contributors page
 - ✅ Android, Google Play edition: yt-dlp 2026.11.23 built in (the other editions update their own)
+- ✅ Android: a settings change in the first instant after the app opens no longer ends it (the
+  window library waits for its window instead)
+  ([#2179](https://github.com/anefzaoui/misterdownloadmanager/issues/2179))
 - ✅ Torrents: a file unticked while it downloads gets nothing more of its own pieces, only the
   parts of those it shares with a ticked file next to it
   ([#2247](https://github.com/anefzaoui/misterdownloadmanager/issues/2247))

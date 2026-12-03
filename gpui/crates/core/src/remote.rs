@@ -75,25 +75,22 @@ fn device_name() -> String {
 /// What the server is doing now, in words fit for the settings page.
 pub fn status() -> String {
     let guard = slot().lock().unwrap_or_else(|e| e.into_inner());
+    // The original interface's words, so the shared catalogs translate them.
+    let off = || crate::i18n::t("Off: nothing on the network can reach MDM.").to_owned();
     let Some(remote) = guard.as_ref() else {
-        return crate::i18n::t("Not started").to_owned();
+        return off();
     };
     match remote.status() {
-        mdm_remote::Status::Off => crate::i18n::t("Off").to_owned(),
-        mdm_remote::Status::Listening(addrs) => {
-            let count = addrs.len();
-            let template = crate::i18n::tn(
-                count as u64,
-                "Listening on {n} address",
-                "Listening on {n} addresses",
-            );
-            crate::i18n::fmt(&template, &[("n", &count.to_string())])
+        mdm_remote::Status::Off => off(),
+        mdm_remote::Status::Listening(_) => {
+            crate::i18n::t("On. On the phone, open this address:").to_owned()
         }
         mdm_remote::Status::NoAddress => {
-            crate::i18n::t("Waiting for a local network address").to_owned()
+            crate::i18n::t("No local network now: it starts when the computer joins one.")
+                .to_owned()
         }
         mdm_remote::Status::PortInUse(port) => crate::i18n::fmt(
-            crate::i18n::t("Port {port} is in use"),
+            crate::i18n::t("Port {port} is used by another program: choose another."),
             &[("port", &port.to_string())],
         ),
         mdm_remote::Status::Failed(why) => why,

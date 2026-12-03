@@ -874,7 +874,7 @@ impl Shell {
         let remote = self.on_off_choice(
             t,
             "remote-on",
-            tr("Serve the remote page on the local network"),
+            tr("Let phones and computers on the local network control MDM"),
             self.settings.remote_on,
             cx,
             |this, on| {
@@ -891,7 +891,7 @@ impl Shell {
                 .gap_2()
                 .child(remote)
                 .child(self.text_field(t, tr("Port"), &self.remote_port))
-                .child(self.text_field(t, tr("Listen address"), &self.remote_listen))
+                .child(self.text_field(t, tr("Listen on:"), &self.remote_listen))
                 .child(field(t, tr("Status"), self.remote_status.clone()))
                 .child(field(
                     t,
@@ -903,7 +903,7 @@ impl Shell {
                     },
                 ))
                 .when_some(self.remote_fingerprint.clone(), |this, fp| {
-                    this.child(field(t, tr("Certificate fingerprint"), fp))
+                    this.child(field(t, tr("Certificate (SHA-256)"), fp))
                 }),
         ));
         let pair_enabled = self.settings.remote_on;
@@ -938,7 +938,7 @@ impl Shell {
             pair_group = pair_group
                 .child(field(
                     t,
-                    tr("Paired device"),
+                    tr("Device"),
                     format!("{} · {}", device.name, id),
                 ))
                 .child(
@@ -971,7 +971,7 @@ impl Shell {
             let name = peer.name.clone();
             let url = peer.url.clone();
             send_group = send_group
-                .child(field(t, tr("Paired device"), format!("{name} · {url}")))
+                .child(field(t, tr("Device"), format!("{name} · {url}")))
                 .child(
                     Button::new(ElementId::Name(format!("sendto-forget-{id}").into()))
                         .label(tr("Forget"))

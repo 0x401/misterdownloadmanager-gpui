@@ -147,20 +147,11 @@
 	example.com or *.example.com/path	example.com 或 *.example.com/路径
 	Password or access token	密码或访问令牌
 	Not started	未启动
-	Listening on {n} address	正在监听 {n} 个地址
-	Listening on {n} addresses	正在监听 {n} 个地址
-	Waiting for a local network address	正在等待本地网络地址
-	Port {port} is in use	端口 {port} 已被占用
-	Paired with {name}	已与 {name} 配对
 	Allow local programs to control downloads	允许本机程序控制下载
-	Serve the remote page on the local network	在本地网络提供远程控制页面
 	Automation API	自动化接口
 	All local addresses, or one address	所有本地地址，或指定一个地址
-	Listen address	监听地址
 	Not listening	未监听
-	Certificate fingerprint	证书指纹
 	Enter this code on the phone within {n} minutes.	请在 {n} 分钟内在手机上输入此配对码。
-	Paired device	已配对设备
 	Forget	移除
 	Device forgotten.	设备已移除。
 	Torrent details	种子详情

@@ -173,20 +173,11 @@
 	example.com or *.example.com/path	example.com or *.example.com/path
 	Password or access token	Password or access token
 	Not started	Not started
-	Listening on {n} address	Listening on {n} address
-	Listening on {n} addresses	Listening on {n} addresses
-	Waiting for a local network address	Waiting for a local network address
-	Port {port} is in use	Port {port} is in use
-	Paired with {name}	Paired with {name}
 	Allow local programs to control downloads	Allow local programs to control downloads
-	Serve the remote page on the local network	Serve the remote page on the local network
 	Automation API	Automation API
 	All local addresses, or one address	All local addresses, or one address
-	Listen address	Listen address
 	Not listening	Not listening
-	Certificate fingerprint	Certificate fingerprint
 	Enter this code on the phone within {n} minutes.	Enter this code on the phone within {n} minutes.
-	Paired device	Paired device
 	Forget	Forget
 	Device forgotten.	Device forgotten.
 	Torrent details	Torrent details

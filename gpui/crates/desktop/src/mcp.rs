@@ -16,8 +16,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             _ => println!(
                 "misterdownloadmanager-mcp: Mister Download Manager's MCP server, for AI \
-                 assistants. The assistant starts it with no arguments and talks to it on stdin \
-                 and stdout."
+                 assistants. The assistant starts it (no arguments) and talks to it on stdin and \
+                 stdout. Setup: \
+                 https://misterdownloadmanager.com/help/ai-assistants.html"
             ),
         }
         return Ok(());

@@ -89,21 +89,32 @@ pub fn config(settings: &Settings) -> mdm_aria2::Config {
 /// What the server is doing now, in words fit for the settings page. The
 /// boolean says whether it is healthy (used to colour the line).
 pub fn status() -> (String, bool) {
+    // The original interface's words, so the shared catalogs translate them.
+    let off = || (tr("Off: no program can send downloads this way.").to_owned(), true);
     let guard = slot().lock().unwrap_or_else(|e| e.into_inner());
     let Some(server) = guard.as_ref() else {
-        return (tr("Not started").to_owned(), true);
+        return off();
     };
     match server.status() {
-        mdm_aria2::Status::Off => (tr("Off").to_owned(), true),
+        mdm_aria2::Status::Off => off(),
         mdm_aria2::Status::Listening(addrs) => (
             fmt(
-                tr("Listening on {n} address"),
-                &[("n", &addrs.len().to_string())],
+                tr("On at {address}"),
+                &[(
+                    "address",
+                    &crate::i18n::ltr(&format!(
+                        "http://127.0.0.1:{}/jsonrpc",
+                        addrs.first().map_or(0, |a| a.port())
+                    )),
+                )],
             ),
             true,
         ),
         mdm_aria2::Status::PortInUse(port) => (
-            fmt(tr("Port {port} is in use"), &[("port", &port.to_string())]),
+            fmt(
+                tr("Port {port} is used by another program: choose another."),
+                &[("port", &port.to_string())],
+            ),
             false,
         ),
         mdm_aria2::Status::NoSecret => (tr("Set a secret first").to_owned(), false),

@@ -125,7 +125,10 @@ impl Shell {
         self.remote_devices = devices;
         self.pair_code = pair;
         if let Some(name) = paired {
-            let note = fmt(tr("Paired with {name}"), &[("name", &name)]);
+            let note = fmt(
+                tr("{device} is paired. It can control MDM now."),
+                &[("device", &name)],
+            );
             if note != self.pair_note {
                 self.pair_note = note;
             }

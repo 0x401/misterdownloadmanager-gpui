@@ -759,6 +759,10 @@ Everything below ships together, in version 0.6.0, the next release.
   the menu bar's menus and their submenus close with the window, hidden to the notification area
   or minimized, instead of staying over other programs (from
   [#2016](https://github.com/anefzaoui/misterdownloadmanager/pull/2016))
+- ✅ Linux (X11 and XWayland): a window brought back from the taskbar or the tray no longer
+  hides itself again with Minimize to the notification area on: a Minimize is confirmed a
+  moment later, and a stale "minimized" reading after a restore is ignored
+  ([#1405](https://github.com/anefzaoui/misterdownloadmanager/issues/1405))
 - ✅ X11 and XWayland: a menu left open no longer stays on the screen when another program's
   window is clicked: the window manager's active window is asked, whether or not the X input
   focus still reports MDM's (XWayland can leave it there), and every window of MDM's counts as

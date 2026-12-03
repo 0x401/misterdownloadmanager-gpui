@@ -1232,16 +1232,24 @@ impl Shell {
                                         } else {
                                             mdm_core::checksum::Verdict::Unreadable(tr("The file isn't finished downloading yet").into())
                                         };
+                                        let algorithm = mdm_engine::verify::Hash::parse(&text)
+                                            .map(|h| h.algo.name().to_owned())
+                                            .unwrap_or_default();
                                         let message = match verdict {
-                                            mdm_core::checksum::Verdict::Match => {
-                                                tr("✓ Matches: the file is the one the checksum names").to_string()
-                                            }
-                                            mdm_core::checksum::Verdict::Mismatch(got) => {
+                                            mdm_core::checksum::Verdict::Match => format!(
+                                                "✓ {}",
                                                 fmt(
-                                                    tr("✗ Mismatch: the file's is {got}"),
-                                                    &[("got", &data(got))],
+                                                    tr("The file matches ({algorithm})"),
+                                                    &[("algorithm", &algorithm)],
                                                 )
-                                            }
+                                            ),
+                                            mdm_core::checksum::Verdict::Mismatch(_) => format!(
+                                                "✗ {}",
+                                                fmt(
+                                                    tr("The file does NOT match ({algorithm})"),
+                                                    &[("algorithm", &algorithm)],
+                                                )
+                                            ),
                                             mdm_core::checksum::Verdict::BadHash => {
                                                 tr("Not a checksum this can read").to_string()
                                             }

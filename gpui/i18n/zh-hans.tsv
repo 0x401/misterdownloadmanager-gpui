@@ -92,8 +92,6 @@
 	{name} {version} is the program now	{name} {version} 已设为指定程序
 	{shown} shown · {selected} selected	{shown} 项 · 已选 {selected}
 	⌘F to search the settings	⌘F 搜索设置
-	✓ Matches: the file is the one the checksum names	✓ 校验通过，文件与哈希一致
-	✗ Mismatch: the file's is {got}	✗ 校验失败，文件实际为 {got}
 @plural	{n} day|{n} days	{n} 天
 @plural	{n} day ago|{n} days ago	{n} 天前
 @plural	{n} hour ago|{n} hours ago	{n} 小时前

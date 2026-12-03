@@ -2563,6 +2563,10 @@ Everything below ships together, in version 0.6.0, the next release.
   showing as `CON.txt_`
   ([#2197](https://github.com/anefzaoui/misterdownloadmanager/issues/2197))
 - ✅ Android, Google Play edition: yt-dlp 2026.11.23 built in (the other editions update their own)
+- ✅ One-time download links handed over by the browser (a link the browser's own request
+  already used, answering its site's own error code after): MDM goes on from where the browser's
+  download ended, and Download File Info shows the file's own name
+  ([#2358](https://github.com/anefzaoui/misterdownloadmanager/issues/2358))
 - ✅ Videos served by a site's program (`.php`) with a quality not named by its type get their real
   type from yt-dlp's other fields (extension, HLS, codecs, picture size) instead of failing as
   "unusual" (more of [#695](https://github.com/anefzaoui/misterdownloadmanager/issues/695))

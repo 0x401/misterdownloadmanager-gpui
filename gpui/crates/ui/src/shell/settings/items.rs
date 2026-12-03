@@ -73,7 +73,7 @@ pub(crate) fn language_item(entity: Entity<Shell>) -> SettingItem {
     // Each option is (the value the setting keeps, the name it shows): the
     // catalog's code, and the language's own name.
     let mut options: Vec<(gpui_kit::SharedString, gpui_kit::SharedString)> =
-        vec![("".into(), tr("Follow the system").into())];
+        vec![("".into(), tr("System default").into())];
     options.extend(i18n::languages().into_iter().map(|(_, code, name)| {
         (
             gpui_kit::SharedString::from(code),

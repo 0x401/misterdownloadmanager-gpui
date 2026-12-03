@@ -25,7 +25,6 @@
 	Fill in the program's path first	Fill in the program's path first
 	Follow	Follow
 	Follow the global limit	Follow the global limit
-	Follow the system	Follow the system
 	Install	Install
 	Installing {name}…	Installing {name}…
 	Installing…	Installing…
@@ -55,13 +54,11 @@
 	System	System
 	The archive didn't pass its test: {why}	The archive didn't pass its test: {why}
 	The clipboard can't be read	The clipboard can't be read
-	The file isn't finished downloading yet	The file isn't finished downloading yet
 	The folder to extract into is unclear	The folder to extract into is unclear
 	The folder {folder} is already there	The folder {folder} is already there
 	The queue is empty	The queue is empty
 	The queue starts at this time every day.	The queue starts at this time every day.
 	The video download could not start	The video download could not start
-	This page has no downloadable quality	This page has no downloadable quality
 	This platform has no launch at startup yet.	This platform has no launch at startup yet.
 	Thread: {thread}\nWhere: {where}\n\n{payload}\n\n{backtrace}	Thread: {thread}\nWhere: {where}\n\n{payload}\n\n{backtrace}
 	Time: {time}	Time: {time}

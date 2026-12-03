@@ -26,7 +26,6 @@
 	Fill in the program's path first	请先填写程序路径
 	Follow	跟随
 	Follow the global limit	跟随全局
-	Follow the system	跟随系统
 	Install	安装
 	Installing {name}…	正在安装 {name}…
 	Installing…	安装中…
@@ -56,13 +55,11 @@
 	System	系统设置
 	The archive didn't pass its test: {why}	压缩包未通过校验：{why}
 	The clipboard can't be read	读不到剪贴板
-	The file isn't finished downloading yet	文件尚未下载完成
 	The folder to extract into is unclear	无法确定解压目录
 	The folder {folder} is already there	目标文件夹已存在：{folder}
 	The queue is empty	队列是空的
 	The queue starts at this time every day.	每天这个时间放开队列。
 	The video download could not start	无法开始视频下载
-	This page has no downloadable quality	该页面没有可下载的画质
 	This platform has no launch at startup yet.	这个平台尚未接入开机启动。
 	Thread: {thread}\nWhere: {where}\n\n{payload}\n\n{backtrace}	线程：{thread}\n位置：{where}\n\n{payload}\n\n{backtrace}
 	Time: {time}	时间：{time}

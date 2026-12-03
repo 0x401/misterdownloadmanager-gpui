@@ -154,7 +154,7 @@ impl Shell {
             .when(stop.is_some(), |this| {
                 this.child(
                     Button::new("stop-clear")
-                        .label(tr("Not set"))
+                        .label(tr("Clear"))
                         .ghost()
                         .small()
                         .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {

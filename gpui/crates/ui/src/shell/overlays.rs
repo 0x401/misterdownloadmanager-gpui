@@ -1230,7 +1230,7 @@ impl Shell {
                                         let verdict = if path.is_file() {
                                             mdm_core::checksum::verify_file(&path, &text)
                                         } else {
-                                            mdm_core::checksum::Verdict::Unreadable(tr("The file isn't finished downloading yet").into())
+                                            mdm_core::checksum::Verdict::Unreadable(tr("The download isn't complete yet").into())
                                         };
                                         let algorithm = mdm_engine::verify::Hash::parse(&text)
                                             .map(|h| h.algo.name().to_owned())

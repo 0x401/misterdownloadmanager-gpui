@@ -253,7 +253,7 @@ impl Shell {
                 mdm_core::video::Event::Lookup(Ok(lookup)) => {
                     self.video_runtime_missing = lookup.needs_js_runtime;
                     if lookup.qualities.is_empty() {
-                        self.video_state = tr("This page has no downloadable quality").into();
+                        self.video_state = tr("No video this can download on that page").into();
                     } else {
                         // The best match comes first. Name the file after the
                         // page title with that format's extension, and select

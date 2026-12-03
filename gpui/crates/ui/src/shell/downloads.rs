@@ -2048,23 +2048,30 @@ fn torrent_pieces(t: &Tokens, detail: &TorrentDetails) -> AnyElement {
             ("size", &bytes(u64::from(detail.piece_length))),
         ],
     );
-    let bar = h_flex().gap_0p5().children(
-        piece_columns(pieces, 160)
-            .into_iter()
-            .map(|state| {
-                let color = match state {
-                    2 => t.success,
-                    1 => t.accent_soft,
-                    _ => t.track,
-                };
+    // Upstream's Pieces tab: a grid about 70 squares wide, filling several
+    // rows before folding more pieces into each square.
+    const COLUMNS: usize = 72;
+    const ROWS: usize = 10;
+    let states = piece_columns(pieces, COLUMNS * ROWS);
+    let mut grid = v_flex().gap_0p5();
+    for row in states.chunks(COLUMNS) {
+        let mut line = h_flex().gap_0p5();
+        for state in row {
+            let color = match *state {
+                2 => t.success,
+                1 => t.accent_soft,
+                _ => t.track,
+            };
+            line = line.child(
                 div()
-                    .flex_1()
-                    .h(rems(0.625))
+                    .w(rems(0.375))
+                    .h(rems(0.375))
                     .rounded(layout::RADIUS_SM)
-                    .bg(color)
-            })
-            .collect::<Vec<_>>(),
-    );
+                    .bg(color),
+            );
+        }
+        grid = grid.child(line);
+    }
     let legend_item = |color, label: &'static str| {
         h_flex()
             .gap_1()
@@ -2079,33 +2086,23 @@ fn torrent_pieces(t: &Tokens, detail: &TorrentDetails) -> AnyElement {
     };
     v_flex()
         .gap_2()
-        .child(div().text_xs().text_color(t.text_secondary).child(summary))
-        .child(bar)
         .child(
             h_flex()
+                .justify_between()
+                .items_center()
                 .gap_3()
-                .text_xs()
-                .text_color(t.text_tertiary)
-                .child(legend_item(t.success, "Have"))
-                .child(legend_item(t.accent_soft, "Some"))
-                .child(legend_item(t.track, "Missing")),
+                .child(div().text_xs().text_color(t.text_secondary).child(summary))
+                .child(
+                    h_flex()
+                        .gap_3()
+                        .text_xs()
+                        .text_color(t.text_tertiary)
+                        .child(legend_item(t.success, "Have"))
+                        .child(legend_item(t.accent_soft, "Some"))
+                        .child(legend_item(t.track, "Missing")),
+                ),
         )
-        .when(pieces.is_empty(), |this| {
-            this.child(
-                div()
-                    .text_xs()
-                    .text_color(t.text_tertiary)
-                    .child(tr("Waiting for the piece map…")),
-            )
-        })
-        .when(!pieces.is_empty(), |this| {
-            this.child(
-                div()
-                    .text_xs()
-                    .text_color(t.text_tertiary)
-                    .child(tr("Each square covers a run of pieces")),
-            )
-        })
+        .child(grid)
         .into_any_element()
 }
 

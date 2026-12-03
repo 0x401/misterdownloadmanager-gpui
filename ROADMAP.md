@@ -571,6 +571,11 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Link grabber's window can be resized and maximized: the list takes the room it gains, and it
+  opens at the size it was left at; Ctrl-click, Shift-click (and Shift with the arrows) and Ctrl+A highlight
+  several rows, which Space or the right-click menu's **Check** / **Uncheck** tick or untick
+  together ([#973](https://github.com/anefzaoui/misterdownloadmanager/discussions/973),
+  [#972](https://github.com/anefzaoui/misterdownloadmanager/discussions/972))
 - ✅ Silence automatic 7-Zip reminders across restarts while keeping the explanation for manual extraction
   ([#2152](https://github.com/anefzaoui/misterdownloadmanager/issues/2152))
 - ✅ Android: Chinese, Japanese and Korean each drawn with the face the phone names for them

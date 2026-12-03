@@ -571,6 +571,8 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Chinese (Simplified): Windows punctuation, one word per feature and about 90 sentences
+  reworded ([#2052](https://github.com/anefzaoui/misterdownloadmanager/pull/2052))
 - ✅ **Preview while downloading**: right-click an unfinished video or sound file → **Preview**
   plays it in its player while it downloads, in order from the start; a torrent's opens its
   largest chosen video or sound file. What Preview makes to open it is removed once it is over

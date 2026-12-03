@@ -129,7 +129,7 @@ pub fn url() -> String {
         .unwrap_or_else(|e| e.into_inner())
         .as_ref()
         .and_then(|server| server.url())
-        .unwrap_or_else(|| tr("Not listening").to_owned())
+        .unwrap_or_else(|| tr("Off: no program can send downloads this way.").to_owned())
 }
 
 #[cfg(test)]

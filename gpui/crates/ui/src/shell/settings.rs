@@ -1269,7 +1269,7 @@ impl Shell {
                                             cx.notify();
                                         },
                                     ))
-                                    .child(tr("Restore default")),
+                                    .child(tr("Use MDM's own copy")),
                             )
                         }),
                 )

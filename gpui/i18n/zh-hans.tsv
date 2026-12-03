@@ -41,7 +41,6 @@
 	Paste the checksum the file's page publishes. A finished file is checked now; one still downloading, when it ends.	粘贴官方公布的文件哈希；已完成的文件会立即校验，未完成的在下载结束时校验。
 	Progress	进度
 	Register	注册
-	Restore default	恢复默认
 	Run a queue on a schedule	按时间运行队列
 	Script	脚本
 	Segments	分段
@@ -61,7 +60,6 @@
 	This platform has no launch at startup yet.	这个平台尚未接入开机启动。
 	Thread: {thread}\nWhere: {where}\n\n{payload}\n\n{backtrace}	线程：{thread}\n位置：{where}\n\n{payload}\n\n{backtrace}
 	Time: {time}	时间：{time}
-	Tools	工具
 	Total speed ↓ {rate}	总速度 ↓ {rate}
 	Use this program	使用此程序
 	Username (optional)	用户名（可选）

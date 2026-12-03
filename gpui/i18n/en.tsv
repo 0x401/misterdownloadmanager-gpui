@@ -40,7 +40,6 @@
 	Paste the checksum the file's page publishes. A finished file is checked now; one still downloading, when it ends.	Paste the checksum the file's page publishes. A finished file is checked now; one still downloading, when it ends.
 	Progress	Progress
 	Register	Register
-	Restore default	Restore default
 	Run a queue on a schedule	Run a queue on a schedule
 	Script	Script
 	Segments	Segments
@@ -60,7 +59,6 @@
 	This platform has no launch at startup yet.	This platform has no launch at startup yet.
 	Thread: {thread}\nWhere: {where}\n\n{payload}\n\n{backtrace}	Thread: {thread}\nWhere: {where}\n\n{payload}\n\n{backtrace}
 	Time: {time}	Time: {time}
-	Tools	Tools
 	Total speed ↓ {rate}	Total speed ↓ {rate}
 	Use this program	Use this program
 	Username (optional)	Username (optional)

@@ -189,7 +189,7 @@ impl Section {
             Section::Sounds => tr("Sounds"),
             Section::Regional => tr("Regional"),
             Section::Archives => tr("Archives"),
-            Section::Helpers => tr("Tools"),
+            Section::Helpers => tr("Helpers"),
             Section::Torrents => tr("Torrents"),
             Section::Remote => tr("Remote control"),
         }

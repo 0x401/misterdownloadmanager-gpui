@@ -193,7 +193,7 @@ fn column_name(col_ix: usize) -> &'static str {
         COL_SIZE => tr("Size"),
         COL_STATUS => tr("Status"),
         COL_PROGRESS => tr("Progress"),
-        COL_SPEED => tr("Speed"),
+        COL_SPEED => tr("Transfer rate"),
         COL_LEFT => tr("Time left"),
         COL_DURATION => tr("Download duration"),
         COL_ADDED => tc("column", "Added"),

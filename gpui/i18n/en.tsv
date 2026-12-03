@@ -6,7 +6,6 @@
 	Add-on	Add-on
 	Agent written, but launchctl could not run: {why}	Agent written, but launchctl could not run: {why}
 	Agent written, but launchctl did not load it: {why}	Agent written, but launchctl did not load it: {why}
-	At that time the queue's downloads start, and they all stop again at the stop time.	At that time the queue's downloads start, and they all stop again at the stop time.
 	Audio {count}	Audio {count}
 	Browser capture	Browser capture
 	Browser-like	Browser-like
@@ -16,9 +15,7 @@
 	Could not restore it: {why}	Could not restore it: {why}
 	Could not set it: {why}	Could not set it: {why}
 	Days	Days
-	Downloading videos needs yt-dlp	Downloading videos needs yt-dlp
 	Extension	Extension
-	Extract failed	Extract failed
 	Extracted to {folder}	Extracted to {folder}
 	Fill in the program's path first	Fill in the program's path first
 	Follow	Follow
@@ -32,26 +29,16 @@
 	No limit	No limit
 	No longer starts with the system.	No longer starts with the system.
 	Not set	Not set
-	Only on these days.	Only on these days.
 	Password (optional)	Password (optional)
 	Paste a link, or press “＋ New” at the top right	Paste a link, or press “＋ New” at the top right
 	Progress	Progress
 	Register	Register
-	Run a queue on a schedule	Run a queue on a schedule
 	Script	Script
-	Segments	Segments
-	Speed	Speed
 	Starts with the system from now on.	Starts with the system from now on.
-	Stop the downloads at that time; empty runs on.	Stop the downloads at that time; empty runs on.
 	Switch to dark mode	Switch to dark mode
 	Switch to light mode	Switch to light mode
 	System	System
-	The archive didn't pass its test: {why}	The archive didn't pass its test: {why}
-	The clipboard can't be read	The clipboard can't be read
 	The folder to extract into is unclear	The folder to extract into is unclear
-	The folder {folder} is already there	The folder {folder} is already there
-	The queue is empty	The queue is empty
-	The queue starts at this time every day.	The queue starts at this time every day.
 	The video download could not start	The video download could not start
 	This platform has no launch at startup yet.	This platform has no launch at startup yet.
 	Thread: {thread}\nWhere: {where}\n\n{payload}\n\n{backtrace}	Thread: {thread}\nWhere: {where}\n\n{payload}\n\n{backtrace}
@@ -87,25 +74,16 @@
 	Remove site rule	Remove site rule
 	Your own Node.js or Deno (optional)	Your own Node.js or Deno (optional)
 	Installing Node.js…	Installing Node.js…
-	No subtitles	No subtitles
-	Put subtitles into the video	Put subtitles into the video
 	Keep subtitles beside the video	Keep subtitles beside the video
-	Listing the videos…	Listing the videos…
-	Listing videos… {count} of {total}	Listing videos… {count} of {total}
-	Listing videos… {count}	Listing videos… {count}
 	{count} of {total} videos	{count} of {total} videos
-	Unselect all	Unselect all
 	No videos selected	No videos selected
 	Added {count} videos	Added {count} videos
 	This is a playlist: open it in the app to choose its videos	This is a playlist: open it in the app to choose its videos
 	The site's bot check (Cloudflare) refused yt-dlp. If the page opens in your browser, use its Download video button over the video, or try again later.	The site's bot check (Cloudflare) refused yt-dlp. If the page opens in your browser, use its Download video button over the video, or try again later.
 	This video needs you to be signed in. Use the Download video button over it in your browser, which passes your sign-in on, then try again.	This video needs you to be signed in. Use the Download video button over it in your browser, which passes your sign-in on, then try again.
-	The gallery could not start. Install gallery-dl in Helpers.	The gallery could not start. Install gallery-dl in Helpers.
 	Start the gallery again after a restart	Start the gallery again after a restart
 	Your own gallery-dl (optional)	Your own gallery-dl (optional)
-	The torrent session could not start	The torrent session could not start
 	Start the torrent again after a restart	Start the torrent again after a restart
-	Looking for peers… {peers} peers, {connected} connected	Looking for peers… {peers} peers, {connected} connected
 	{count} of {total} files	{count} of {total} files
 	No files selected	No files selected
 	Disable	Disable
@@ -121,6 +99,4 @@
 	Password or access token	Password or access token
 	Allow local programs to control downloads	Allow local programs to control downloads
 	Automation API	Automation API
-	All local addresses, or one address	All local addresses, or one address
-	Enter this code on the phone within {n} minutes.	Enter this code on the phone within {n} minutes.
 	Device forgotten.	Device forgotten.

@@ -854,7 +854,7 @@ pub(crate) fn complex_items(
             number_item(
                 entity.clone(),
                 tr("Default max. conn. number"),
-                vec![tr("Segments"), tr("concurrent"), tr("Connection")],
+                vec![tr("concurrent"), tr("Connection")],
                 mdm_core::settings::MIN_CONNECTIONS as f64,
                 mdm_core::settings::MAX_CONNECTIONS as f64,
                 |shell| shell.settings.connections() as f64,
@@ -1206,7 +1206,7 @@ pub(crate) fn complex_items(
             row_item(
                 entity.clone(),
                 tr("Limit uploading for all torrents to"),
-                vec![tr("Upload"), tr("Seed"), tr("Speed")],
+                vec![tr("Upload"), tr("Seed"), tr("Transfer rate")],
                 |shell, t, cx| {
                     let on = shell.settings.torrent_upload_on;
                     h_flex()

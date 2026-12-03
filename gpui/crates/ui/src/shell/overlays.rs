@@ -54,18 +54,22 @@ pub(crate) fn is_torrent_link(url: &str) -> bool {
     torrent_source(url).is_some()
 }
 
-fn torrent_status(status: &mdm_core::torrent::LookupStatus) -> String {
-    if status.peers == 0 {
-        tr("Looking for peers...").to_owned()
-    } else {
-        fmt(
-            tr("Looking for peers… {peers} peers, {connected} connected"),
-            &[
-                ("peers", &data(status.peers)),
-                ("connected", &data(status.connected)),
-            ],
-        )
-    }
+fn torrent_status(_status: &mdm_core::torrent::LookupStatus) -> String {
+    // Upstream shows one line while a magnet's file list is looked up; the
+    // peer counts it keeps for the Peers tab are not part of it.
+    tr("Looking for peers...").to_owned()
+}
+
+/// Upstream's sentence when its torrent session can't start, with the
+/// engine's reason (or "unknown" when there is none to quote).
+pub(crate) fn torrent_start_failure(hub: Option<&mdm_core::torrent::TorrentHub>) -> String {
+    let why = hub
+        .and_then(|hub| hub.start_error())
+        .unwrap_or_else(|| tr("unknown").to_owned());
+    fmt(
+        tr("torrents could not start: {error}"),
+        &[("error", &why)],
+    )
 }
 
 /// The Add sheet: the link, editable, and where it will land.
@@ -276,7 +280,7 @@ impl Shell {
             return;
         };
         let Some(hub) = self.torrent.as_ref() else {
-            sheet.torrent_status = tr("The torrent session could not start").into();
+            sheet.torrent_status = torrent_start_failure(None).into();
             return;
         };
         match hub.probe(source) {
@@ -289,7 +293,7 @@ impl Shell {
                 sheet.torrent_probe = Some(probe);
             }
             None => {
-                sheet.torrent_status = tr("The torrent session could not start").into();
+                sheet.torrent_status = torrent_start_failure(Some(hub)).into();
             }
         }
     }
@@ -501,7 +505,7 @@ impl Shell {
             column = column.child(
                 Button::new("toggle-all-torrent-files")
                     .label(if picked == total {
-                        tr("Unselect all")
+                        tr("Select none")
                     } else {
                         tr("Select all")
                     })
@@ -749,7 +753,7 @@ impl Shell {
             // to put them into the file (ffmpeg is needed for that).
             if !lookup.subtitles.is_empty() {
                 let mut row = h_flex().gap_1().flex_wrap();
-                let options: Vec<(usize, String)> = std::iter::once((0usize, tr("No subtitles").to_owned()))
+                let options: Vec<(usize, String)> = std::iter::once((0usize, tr("None").to_owned()))
                     .chain(std::iter::once((1usize, i18n::tc("extension", "All").to_owned())))
                     .chain(
                         lookup
@@ -798,7 +802,7 @@ impl Shell {
                     column = column.child(
                         Button::new("embed-subs")
                             .label(if sheet.embed_subs {
-                                tr("Put subtitles into the video")
+                                tr("Put them into the video")
                             } else {
                                 tr("Keep subtitles beside the video")
                             })
@@ -866,13 +870,13 @@ impl Shell {
         let status = match (list.total, list.done) {
             (Some(total), true) => fmt(
                 tr("{count} of {total} videos"),
-                &[("count", &data(count)), ("total", &data(total as usize))],
+                &[("n", &data(count)), ("total", &data(total as usize))],
             ),
             (Some(total), false) => fmt(
-                tr("Listing videos… {count} of {total}"),
-                &[("count", &data(count)), ("total", &data(total as usize))],
+                tr("Listing the videos: {n} of {total}"),
+                &[("n", &data(count)), ("total", &data(total as usize))],
             ),
-            (None, _) => fmt(tr("Listing videos… {count}"), &[("count", &data(count))]),
+            (None, _) => fmt(tr("Listing the videos: {n}"), &[("n", &data(count))]),
         };
         column = column.child(
             div()
@@ -892,7 +896,7 @@ impl Shell {
         column = column.child(
             Button::new("toggle-all-videos")
                 .label(if picked == count {
-                    tr("Unselect all")
+                    tr("Select none")
                 } else {
                     tr("Select all")
                 })

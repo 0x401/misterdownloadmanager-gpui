@@ -276,8 +276,8 @@ fn unpack_with_system_tools(path: &Path, kind: Kind, into: Into) -> Result<PathB
     if own_folder {
         if dest.exists() {
             return Err(fmt(
-                t("The folder {folder} is already there"),
-                &[("folder", &dest.display().to_string())],
+                t("{file} is already there"),
+                &[("file", &dest.display().to_string())],
             ));
         }
         std::fs::create_dir_all(&dest).map_err(|e| {

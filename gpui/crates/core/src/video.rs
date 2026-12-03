@@ -580,7 +580,7 @@ impl VideoHub {
     pub fn list(&self, url: String, context: VideoContext) -> Result<(), String> {
         let tools = crate::store::data_dir().join("tools");
         let installed = mdm_tools::installed(&tools)
-            .ok_or_else(|| crate::i18n::t("Downloading videos needs yt-dlp").to_owned())?;
+            .ok_or_else(|| crate::i18n::t("yt-dlp is not installed (Tasks → Download video from a page installs it)").to_owned())?;
         let listing = mdm_tools::playlist::Listing::start(
             &installed.exe,
             &url,

@@ -193,29 +193,29 @@ impl Shell {
                         .gap_4()
                         .child(schedule_group(
                             t,
-                            tr("Run a queue on a schedule"),
-                            tr("At that time the queue's downloads start, and they all stop again at the stop time."),
+                            tr("Schedule"),
+                            "",
                             toggle,
                             wide,
                         ))
                         .child(schedule_group(
                             t,
                             tr("Start"),
-                            tr("The queue starts at this time every day."),
+                            "",
                             start_control,
                             wide,
                         ))
                         .child(schedule_group(
                             t,
                             tr("Stop"),
-                            tr("Stop the downloads at that time; empty runs on."),
+                            "",
                             stop_control,
                             wide,
                         ))
                         .child(schedule_group(
                             t,
                             tr("Days"),
-                            tr("Only on these days."),
+                            "",
                             days_control,
                             wide,
                         ))
@@ -229,7 +229,7 @@ impl Shell {
         let on = self.settings.schedule.start_at.is_some();
         self.bool_switch_named(
             "schedule-on",
-            tr("Run a queue on a schedule"),
+            tr("Schedule"),
             on,
             cx,
             |this, on| {
@@ -375,7 +375,7 @@ impl Shell {
                         div()
                             .text_xs()
                             .text_color(t.text_tertiary)
-                            .child(tr("The queue is empty"))
+                            .child(tr("No files in this queue"))
                             .into_any_element()
                     } else {
                         v_flex()

@@ -660,7 +660,7 @@ impl Shell {
             hub.start(url.clone(), folder.clone(), context, &self.settings)
         });
         let Some(gallery_id) = started else {
-            self.video_state = tr("The gallery could not start. Install gallery-dl in Helpers.")
+            self.video_state = tr("gallery-dl is not installed (Add URL with a gallery's address installs it)")
                 .into();
             cx.notify();
             return;
@@ -693,7 +693,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         let Some(hub) = &self.torrent else {
-            self.video_state = tr("The torrent session could not start").into();
+            self.video_state = super::overlays::torrent_start_failure(None).into();
             cx.notify();
             return;
         };
@@ -1235,8 +1235,11 @@ impl Shell {
                                 Ok((dir, fault)) => {
                                     task.extract = Some(match fault {
                                         Some(why) => fmt(
-                                            tr("The archive didn't pass its test: {why}"),
-                                            &[("why", &data(why))],
+                                            tr("Couldn't test {name}: {why}"),
+                                            &[
+                                                ("name", &data(&task.name)),
+                                                ("why", &data(why)),
+                                            ],
                                         ),
                                         None => fmt(
                                             tr("Extracted to {folder}"),
@@ -1681,12 +1684,6 @@ impl Shell {
             .child(
                 v_flex()
                     .gap_1()
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(t.text_tertiary)
-                            .child(tr("Segments")),
-                    )
                     .child(h_flex().gap_0p5().children((0..cells).map(move |i| {
                         div()
                             .flex_1()
@@ -1719,7 +1716,7 @@ impl Shell {
                 )))
                 .child(div().flex_1().min_w_0().child(field(
                     t,
-                    tr("Speed"),
+                    tr("Transfer rate"),
                     if active {
                         rate(task.rate)
                     } else {
@@ -1820,7 +1817,7 @@ impl Shell {
             this.child(field(t, tr("Checksum"), shorten(&task.checksum, 40)))
         });
         numbers = numbers.when_some(task.extract.clone(), |this, note| {
-            let color = if note.starts_with(tr("Extract failed")) {
+            let color = if note.starts_with(tr("Couldn't extract")) {
                 t.danger
             } else {
                 t.success

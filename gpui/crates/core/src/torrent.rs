@@ -215,6 +215,9 @@ pub struct TorrentHub {
     upload_cap: Mutex<Option<u64>>,
     session: Mutex<Option<Arc<mdm_torrent::Torrents>>>,
     startup_error: Option<String>,
+    /// Why the last start of the session failed, when it did: the interface
+    /// says what went wrong instead of a bare "could not start".
+    last_error: Mutex<Option<String>>,
     jobs: Arc<Mutex<HashMap<u64, Job>>>,
     /// Metadata lookups still running (the Add sheet's, before a row exists):
     /// the idle stop must not take the session out from under one.
@@ -276,7 +279,8 @@ impl TorrentHub {
             stop_idle: AtomicBool::new(settings.torrent_stop_idle),
             upload_cap: Mutex::new(upload_limit(settings)),
             session: Mutex::new(session),
-            startup_error,
+            startup_error: startup_error.clone(),
+            last_error: Mutex::new(startup_error),
             jobs: Arc::new(Mutex::new(HashMap::new())),
             probes: Arc::new(AtomicUsize::new(0)),
             next_id: AtomicU64::new(1),
@@ -317,17 +321,27 @@ impl TorrentHub {
         cfg.dht = self.plan.dht;
         cfg.lsd = self.plan.lsd;
         cfg.blocklist = self.plan.blocklist.clone();
-        let started = self
-            .runtime
-            .block_on(mdm_torrent::Torrents::start(cfg))
-            .ok()
-            .map(Arc::new);
+        let (started, error) = match self.runtime.block_on(mdm_torrent::Torrents::start(cfg)) {
+            Ok(session) => (Some(Arc::new(session)), None),
+            Err(why) => (None, Some(why.to_string())),
+        };
         if let Some(session) = &started {
             session.set_upload_limit(self.upload_limit_now());
+        }
+        if let Ok(mut last) = self.last_error.lock() {
+            *last = error;
         }
         let mut slot = self.session.lock().ok()?;
         *slot = started;
         slot.clone()
+    }
+
+    /// Why starting the session failed, in the engine's words.
+    pub fn start_error(&self) -> Option<String> {
+        self.last_error
+            .lock()
+            .ok()
+            .and_then(|error| error.clone())
     }
 
     /// Options → Torrent settings: with nothing running, the engine lets go of

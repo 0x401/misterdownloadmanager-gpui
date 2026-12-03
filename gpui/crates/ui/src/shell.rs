@@ -742,7 +742,7 @@ impl Shell {
         });
         let remote_listen = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder(tr("All local addresses, or one address"))
+                .placeholder(tr("Every local network address"))
                 .default_value(settings.remote_listen.clone())
         });
         let mut remote_subscriptions = Vec::new();

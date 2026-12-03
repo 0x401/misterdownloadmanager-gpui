@@ -921,8 +921,8 @@ impl Shell {
             pair_group = pair_group
                 .child(div().text_2xl().font_semibold().child(data(code)))
                 .child(div().text_xs().text_color(t.text_tertiary).child(fmt(
-                    tr("Enter this code on the phone within {n} minutes."),
-                    &[("n", &minutes.to_string())],
+                    tr("Waiting for the device. The code works for {time}."),
+                    &[("time", &format!("{minutes}:00"))],
                 )));
         }
         if !self.pair_note.is_empty() {

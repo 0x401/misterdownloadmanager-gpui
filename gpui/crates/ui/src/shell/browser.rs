@@ -179,7 +179,7 @@ impl Shell {
                         context: mdm_core::video::VideoContext::default(),
                     });
                     self.video_lookup = None;
-                    self.video_state = tr("Listing the videos…").into();
+                    self.video_state = fmt(tr("Listing the videos: {n}"), &[("n", &data(0))]).into();
                     list_page = Some(
                         self.video_list
                             .as_ref()
@@ -277,7 +277,7 @@ impl Shell {
                     self.video_lookup = None;
                 }
                 mdm_core::video::Event::NeedInstall => {
-                    self.video_state = tr("Downloading videos needs yt-dlp").into();
+                    self.video_state = tr("yt-dlp is not installed (Tasks → Download video from a page installs it)").into();
                     self.video_install = true;
                     // A browser quality-menu look-up cannot finish without the
                     // tool either; fail it instead of leaving the menu pending.

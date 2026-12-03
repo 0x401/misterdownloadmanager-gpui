@@ -7,7 +7,6 @@
 	Add-on	插件
 	Agent written, but launchctl could not run: {why}	配置已写入，但无法调用 launchctl：{why}
 	Agent written, but launchctl did not load it: {why}	配置已写入，但 launchctl 没有立即加载：{why}
-	At that time the queue's downloads start, and they all stop again at the stop time.	到点时把停在队列里的下载全部放行，到停止时间再全部停下。
 	Audio {count}	音频 {count}
 	Browser capture	浏览器捕获
 	Browser-like	仿浏览器
@@ -17,9 +16,7 @@
 	Could not restore it: {why}	恢复失败：{why}
 	Could not set it: {why}	设置失败：{why}
 	Days	星期
-	Downloading videos needs yt-dlp	需要安装 yt-dlp 才能下载视频
 	Extension	扩展
-	Extract failed	解压失败
 	Extracted to {folder}	已解压到 {folder}
 	Fill in the program's path first	请先填写程序路径
 	Follow	跟随
@@ -33,26 +30,16 @@
 	No limit	不限
 	No longer starts with the system.	已取消开机启动。
 	Not set	未设置
-	Only on these days.	只在这些天生效。
 	Password (optional)	密码（可选）
 	Paste a link, or press “＋ New” at the top right	粘贴一个链接，或点右上角「＋ 新建」
 	Progress	进度
 	Register	注册
-	Run a queue on a schedule	按时间运行队列
 	Script	脚本
-	Segments	分段
-	Speed	速度
 	Starts with the system from now on.	已设置开机启动。
-	Stop the downloads at that time; empty runs on.	到点停下手上的下载；留空则一直跑。
 	Switch to dark mode	切换到深色模式
 	Switch to light mode	切换到浅色模式
 	System	系统设置
-	The archive didn't pass its test: {why}	压缩包未通过校验：{why}
-	The clipboard can't be read	读不到剪贴板
 	The folder to extract into is unclear	无法确定解压目录
-	The folder {folder} is already there	目标文件夹已存在：{folder}
-	The queue is empty	队列是空的
-	The queue starts at this time every day.	每天这个时间放开队列。
 	The video download could not start	无法开始视频下载
 	This platform has no launch at startup yet.	这个平台尚未接入开机启动。
 	Thread: {thread}\nWhere: {where}\n\n{payload}\n\n{backtrace}	线程：{thread}\n位置：{where}\n\n{payload}\n\n{backtrace}
@@ -86,12 +73,9 @@
 @plural	{n} second|{n} seconds	{n} 秒
 	Toggle priority	切换优先级
 	Remove site rule	移除站点规则
-	The gallery could not start. Install gallery-dl in Helpers.	图库无法开始下载，请在「辅助工具」中安装 gallery-dl。
 	Start the gallery again after a restart	重启后请重新开始这个图库下载
 	Your own gallery-dl (optional)	自己的 gallery-dl（可选）
-	The torrent session could not start	种子会话无法启动
 	Start the torrent again after a restart	重启后请重新开始这个种子下载
-	Looking for peers… {peers} peers, {connected} connected	正在寻找做种者… {peers} 个做种者，{connected} 个已连接
 	{count} of {total} files	已选择 {count} / {total} 个文件
 	No files selected	未选择文件
 	Disable	停用
@@ -107,6 +91,13 @@
 	Password or access token	密码或访问令牌
 	Allow local programs to control downloads	允许本机程序控制下载
 	Automation API	自动化接口
-	All local addresses, or one address	所有本地地址，或指定一个地址
-	Enter this code on the phone within {n} minutes.	请在 {n} 分钟内在手机上输入此配对码。
 	Device forgotten.	设备已移除。
+	Your own Node.js or Deno (optional)	自己的 Node.js 或 Deno（可选）
+	Installing Node.js…	正在安装 Node.js…
+	Keep subtitles beside the video	字幕与视频放在一起
+	{count} of {total} videos	{count}/{total} 个视频
+	No videos selected	未选择视频
+	Added {count} videos	已添加 {count} 个视频
+	This is a playlist: open it in the app to choose its videos	这是一个播放列表：请在应用中打开以选择视频
+	The site's bot check (Cloudflare) refused yt-dlp. If the page opens in your browser, use its Download video button over the video, or try again later.	网站的机器人检查（Cloudflare）拒绝了 yt-dlp。如果页面能在浏览器中打开，请使用视频上的“下载视频”按钮，或稍后重试。
+	This video needs you to be signed in. Use the Download video button over it in your browser, which passes your sign-in on, then try again.	此视频需要登录。请在浏览器中使用视频上的“下载视频”按钮，它会带上你的登录信息，然后重试。

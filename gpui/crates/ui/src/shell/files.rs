@@ -18,7 +18,7 @@ pub(crate) fn clipboard_link() -> (String, Option<String>) {
         ),
         None => (
             String::new(),
-            Some(tr("The clipboard can't be read").into()),
+            Some(tr("The clipboard is busy: try again.").into()),
         ),
     }
 }

@@ -2561,6 +2561,9 @@ Everything below ships together, in version 0.6.0, the next release.
   showing as `CON.txt_`
   ([#2197](https://github.com/anefzaoui/misterdownloadmanager/issues/2197))
 - ✅ Android, Google Play edition: yt-dlp 2026.11.23 built in (the other editions update their own)
+- ✅ Videos served by a site's program (`.php`) with a quality not named by its type get their real
+  type from yt-dlp's other fields (extension, HLS, codecs, picture size) instead of failing as
+  "unusual" (more of [#695](https://github.com/anefzaoui/misterdownloadmanager/issues/695))
 - ✅ Russian: the app's machine translations reviewed by a native speaker
   ([#2048](https://github.com/anefzaoui/misterdownloadmanager/pull/2048))
 - ✅ A download or video look-up refused with 403 is asked once more with a browser's

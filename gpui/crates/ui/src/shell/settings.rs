@@ -1178,22 +1178,21 @@ impl Shell {
         };
         let status = mdm_core::helpers::status(kind);
         let state = match &status {
-            Some(info) => {
-                let source = if info.chosen {
-                    tr("(chosen)")
-                } else if info.system {
-                    tr("(system)")
-                } else {
-                    ""
-                };
-                format!(
-                    "{} {}{}\n{}",
-                    name,
-                    data(&info.version),
-                    source,
-                    data(info.path.display())
-                )
-            }
+            Some(info) if info.chosen => fmt(
+                tr("Your own program: {path} ({version})"),
+                &[
+                    ("path", &data(info.path.display())),
+                    ("version", &data(&info.version)),
+                ],
+            ),
+            Some(info) if info.system => fmt(
+                tr("Your system's: {path}"),
+                &[("path", &data(info.path.display()))],
+            ),
+            Some(info) => fmt(
+                tr("Mister Download Manager's own copy, version {version}"),
+                &[("version", &data(&info.version))],
+            ),
             None => tr("Not installed yet").to_owned(),
         };
         let busy = self.helper_busy == Some(kind);

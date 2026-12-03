@@ -1,8 +1,6 @@
 # Mister Download Manager: every English text this interface says that the shared
 # catalogs do not have (for translators; build.rs skips this file).
 # context	source	translation
-	(chosen)	(chosen)
-	(system)	(system)
 	A portable copy writes nothing outside its folder, so it can't start with the system.	A portable copy writes nothing outside its folder, so it can't start with the system.
 	Actions	Actions
 	Add-on	Add-on

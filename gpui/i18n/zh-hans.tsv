@@ -23,7 +23,6 @@
 	Days	星期
 	Downloading videos needs yt-dlp	需要安装 yt-dlp 才能下载视频
 	Extension	扩展
-	Extract archives	自动解压
 	Extract failed	解压失败
 	Extracted to {folder}	已解压到 {folder}
 	Fill in the program's path first	请先填写程序路径
@@ -86,12 +85,10 @@
 	autostart	自启动
 	concurrent	并发
 	convert	转换
-	count	数量
 	join	合并
 	private	无痕
 	sha256:… or paste the hex digest	sha256:…（或直接粘贴十六进制）
 	site	域名
-	sound	音效
 	{active} at a time · {waiting} waiting	同时下载 {active} · 排队 {waiting}
 	{active} downloading · {queued} queued	{active} 个下载中 · {queued} 排队
 	{hours} h {minutes} min	{hours} 时 {minutes} 分

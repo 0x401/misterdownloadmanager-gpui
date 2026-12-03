@@ -22,7 +22,6 @@
 	Days	Days
 	Downloading videos needs yt-dlp	Downloading videos needs yt-dlp
 	Extension	Extension
-	Extract archives	Extract archives
 	Extract failed	Extract failed
 	Extracted to {folder}	Extracted to {folder}
 	Fill in the program's path first	Fill in the program's path first
@@ -85,12 +84,10 @@
 	autostart	autostart
 	concurrent	concurrent
 	convert	convert
-	count	count
 	join	join
 	private	private
 	sha256:… or paste the hex digest	sha256:… or paste the hex digest
 	site	site
-	sound	sound
 	{active} at a time · {waiting} waiting	{active} at a time · {waiting} waiting
 	{active} downloading · {queued} queued	{active} downloading · {queued} queued
 	{hours} h {minutes} min	{hours} h {minutes} min

@@ -90,7 +90,6 @@
 @plural	{n} second|{n} seconds	{n} 秒
 	Toggle priority	切换优先级
 	Remove site rule	移除站点规则
-	Download as image gallery	按图片图库下载
 	The gallery could not start. Install gallery-dl in Helpers.	图库无法开始下载，请在「辅助工具」中安装 gallery-dl。
 	Start the gallery again after a restart	重启后请重新开始这个图库下载
 	Your own gallery-dl (optional)	自己的 gallery-dl（可选）

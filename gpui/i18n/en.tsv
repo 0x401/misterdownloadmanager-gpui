@@ -104,7 +104,6 @@
 	This is a playlist: open it in the app to choose its videos	This is a playlist: open it in the app to choose its videos
 	The site's bot check (Cloudflare) refused yt-dlp. If the page opens in your browser, use its Download video button over the video, or try again later.	The site's bot check (Cloudflare) refused yt-dlp. If the page opens in your browser, use its Download video button over the video, or try again later.
 	This video needs you to be signed in. Use the Download video button over it in your browser, which passes your sign-in on, then try again.	This video needs you to be signed in. Use the Download video button over it in your browser, which passes your sign-in on, then try again.
-	Download as image gallery	Download as image gallery
 	The gallery could not start. Install gallery-dl in Helpers.	The gallery could not start. Install gallery-dl in Helpers.
 	Start the gallery again after a restart	Start the gallery again after a restart
 	Your own gallery-dl (optional)	Your own gallery-dl (optional)

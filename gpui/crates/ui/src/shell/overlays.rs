@@ -1018,7 +1018,7 @@ impl Shell {
                     .when(!torrent, |this| {
                         this.child(
                             Button::new("add-gallery")
-                                .label(tr("Download as image gallery"))
+                                .label(tr("Download a gallery"))
                                 .selected(sheet.gallery)
                                 .small()
                                 .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {

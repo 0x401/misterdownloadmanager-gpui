@@ -5,7 +5,7 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::input::InputState;
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::status_bar::StatusBar;
-use gpui_kit::component::switch::Switch;
+use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::{h_flex, v_flex};
@@ -1551,7 +1551,6 @@ impl Shell {
             .px_2()
             .text_xs()
             .text_color(t.text_tertiary)
-            .child(div().w(rems(1.5)))
             .child(div().flex_1().child(tr("File")))
             .child(div().w(rems(7.0)).text_right().child(tr("Size")))
             .child(div().w(rems(7.0)).text_right().child(tr("Done")));
@@ -1583,12 +1582,13 @@ impl Shell {
                     .py_1()
                     .rounded(layout::RADIUS_SM)
                     .child(
-                        div().w(rems(1.5)).child(
-                            Switch::new(ElementId::Name(
+                        div().flex_1().min_w_0().child(
+                            Checkbox::new(ElementId::Name(
                                 format!("torrent-file-{id}-{index}").into(),
                             ))
+                            .label(file.path.clone())
                             .checked(chosen)
-                            .accessibility_label(file.path.clone())
+                            .small()
                             .on_change(cx.listener(move |this, on: &bool, _, cx| {
                                 let mut next = others.clone();
                                 if *on {
@@ -1604,13 +1604,6 @@ impl Shell {
                                 cx.notify();
                             })),
                         ),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .child(file.path.clone()),
                     )
                     .child(
                         div()

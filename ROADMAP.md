@@ -2517,6 +2517,9 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Website: the home page names its maker above the contributors' photos, and every photo
   there opens the Contributors page
 - ✅ Android, Google Play edition: yt-dlp 2026.11.23 built in (the other editions update their own)
+- ✅ Options: a translated page title too long for the room beside its icon takes two lines
+  instead of running over the icon
+  ([#2250](https://github.com/anefzaoui/misterdownloadmanager/issues/2250))
 - ✅ Emoji in names (a video's title) drawn in colour with the system's emoji font, Apple Color
   Emoji on macOS, Segoe UI Emoji on Windows, Noto Color Emoji on Linux, instead of boxes
   ([#2240](https://github.com/anefzaoui/misterdownloadmanager/issues/2240))
@@ -2628,6 +2631,9 @@ These ship in a later version, when they're ready.
 
 ### Bugs being looked into
 
+- 🔍 Options: page icons that came out crumpled at 125 % and 150 % in 0.5.2, and tab names cut
+  with "..." in long languages such as Russian
+  ([#2250](https://github.com/anefzaoui/misterdownloadmanager/issues/2250))
 - 🔍 The system's automatic proxy settings beyond Windows' setup script: Windows'
   "Automatically detect settings" (WPAD), and the automatic configuration scripts of Linux
   desktops and macOS, aren't read yet

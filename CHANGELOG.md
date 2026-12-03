@@ -113,6 +113,7 @@ These changes come in version 0.6.0.
 
 ### Changed
 
+- **Russian:** about 960 of the app's machine-translated texts were read and corrected by a native speaker (thanks to [@solovyov-jenya2004](https://github.com/solovyov-jenya2004), [#2048](https://github.com/anefzaoui/misterdownloadmanager/pull/2048)).
 - Automatic archive extraction offers **Don't show this dialog again** when 7-Zip is missing. Confirming it silences future automatic reminders across restarts. Choosing **Extract** yourself still explains the missing tool ([#2152](https://github.com/anefzaoui/misterdownloadmanager/issues/2152)).
 
 - **Chinese (Simplified) reads better** ([#2052](https://github.com/anefzaoui/misterdownloadmanager/pull/2052); thanks to [@m1r4g3r](https://github.com/m1r4g3r)): full-width punctuation inside Chinese sentences, menu shortcuts written the Windows way (`窗口系统(&W)`), one word for each feature throughout (限速器, 压缩包, 分卷, 帮助程序, 续传) and about 90 sentences reworded; the browser add-on's Chinese follows.

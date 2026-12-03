@@ -2511,6 +2511,9 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Website: the home page names its maker above the contributors' photos, and every photo
   there opens the Contributors page
 - ✅ Android, Google Play edition: yt-dlp 2026.11.23 built in (the other editions update their own)
+- ✅ Download video: the size of a video whose site doesn't say it (Instagram's) asked of its
+  server, so its qualities show a size instead of "size unknown"
+  ([#2199](https://github.com/anefzaoui/misterdownloadmanager/issues/2199))
 - ✅ Android: a settings change in the first instant after the app opens no longer ends it (the
   window library waits for its window instead)
   ([#2179](https://github.com/anefzaoui/misterdownloadmanager/issues/2179))

@@ -11,7 +11,10 @@ pub(crate) fn clipboard_link() -> (String, Option<String>) {
         Some(text) if looks_like_link(&text) => (text.trim().to_string(), None),
         Some(_) => (
             String::new(),
-            Some(tr("No download link in the clipboard").into()),
+            Some(
+                tr("No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.")
+                    .into(),
+            ),
         ),
         None => (
             String::new(),

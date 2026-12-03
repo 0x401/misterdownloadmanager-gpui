@@ -5,7 +5,6 @@
 @id	language.name	简体中文
 	(chosen)	（指定）
 	(system)	（系统）
-	A file of that name is downloading: {file}	同名文件正在下载：{file}
 	A folder per file type	按类型分类保存
 	A portable copy writes nothing outside its folder, so it can't start with the system.	便携模式不写系统目录，无法设置开机启动。
 	Actions	操作
@@ -21,11 +20,8 @@
 	Choose the folder to save in	选择保存文件夹
 	Choose the quality again after a restart	重启后需重新选择画质下载
 	Connection lost	连接中断
-	Could not connect to the server	无法连接到服务器
 	Could not restore it: {why}	恢复失败：{why}
-	Could not run the extractor: {why}	无法运行解压工具：{why}
 	Could not set it: {why}	设置失败：{why}
-	Couldn't extract it: {why}	解压失败：{why}
 	Date added	添加时间
 	Days	星期
 	Desktop	桌面
@@ -48,7 +44,6 @@
 	Link	链接
 	Looking up the qualities…	正在查询视频画质…
 	Movies	影片
-	No download link in the clipboard	剪贴板里没有可下载的链接
 	No home folder was found.	找不到用户主目录。
 	No limit	不限
 	No longer starts with the system.	已取消开机启动。
@@ -77,25 +72,12 @@
 	System	系统设置
 	The archive didn't pass its test: {why}	压缩包未通过校验：{why}
 	The clipboard can't be read	读不到剪贴板
-	The connection closed early; Resume can carry on	连接提前中断，可重试续传
-	The connection timed out	连接超时
-	The disk is full	磁盘空间不足
-	The disk or network place is gone	磁盘或网络位置已断开
-	The file changed on the server; it has to be downloaded again	文件在服务器上已变化，需要重新下载
 	The file isn't finished downloading yet	文件尚未下载完成
 	The folder to extract into is unclear	无法确定解压目录
 	The folder {folder} is already there	目标文件夹已存在：{folder}
 	The queue is empty	队列是空的
 	The queue starts at this time every day.	每天这个时间放开队列。
-	The resume state can't be read: {why}	续传状态无法读取：{why}
-	The save folder can't be used: {folder}	保存位置不可用：{folder}
-	The server answered {status}	服务器返回 {status}
-	The server doesn't support segmented downloads	服务器不支持分段下载
-	The server is busy ({status}); try again later	服务器繁忙（{status}），稍后再试
-	The server sent something else than the file	服务器返回了预期之外的内容
-	The site's bot check refused this request	站点的人机校验拒绝了这次请求
 	The video download could not start	无法开始视频下载
-	This isn't an archive this can extract	不是可解压的压缩包
 	This page has no downloadable quality	该页面没有可下载的画质
 	This platform has no launch at startup yet.	这个平台尚未接入开机启动。
 	Thread: {thread}\nWhere: {where}\n\n{payload}\n\n{backtrace}	线程：{thread}\n位置：{where}\n\n{payload}\n\n{backtrace}
@@ -106,7 +88,6 @@
 	Use this program	使用此程序
 	Username (optional)	用户名（可选）
 	Video {count}	视频 {count}
-	Writing to the disk failed: {why}	写入磁盘失败：{why}
 	Your own ffmpeg (optional)	自己的 ffmpeg 程序路径（可选）
 	Your own yt-dlp (optional)	自己的 yt-dlp 程序路径（可选）
 	autostart	自启动
@@ -124,7 +105,6 @@
 	sound	音效
 	{active} at a time · {waiting} waiting	同时下载 {active} · 排队 {waiting}
 	{active} downloading · {queued} queued	{active} 个下载中 · {queued} 排队
-	{algorithm} doesn't match: the file is kept, so try again or download it anew	{algorithm} 校验不符：文件已保留，可重试或重新下载
 	{hours} h {minutes} min	{hours} 时 {minutes} 分
 	{name} uses its default program again	已恢复 {name} 的默认程序
 	{name} {version} is installed	{name} {version} 已安装

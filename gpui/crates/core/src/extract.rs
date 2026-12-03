@@ -131,8 +131,12 @@ pub fn target(path: &Path) -> Option<PathBuf> {
 /// Unpack `path` into its sibling folder. Returns the folder on success.
 pub fn unpack(path: &Path, options: &Options) -> Result<PathBuf, String> {
     let into = options.into;
-    use crate::i18n::{fmt, t};
-    let kind = kind(path).ok_or_else(|| t("This isn't an archive this can extract").to_string())?;
+    use crate::i18n::{fmt, isolate, t};
+    let kind = kind(path).ok_or_else(|| t("it is not an archive MDM extracts").to_string())?;
+    let name = isolate(&path.file_name().map_or_else(
+        || path.to_string_lossy().into_owned(),
+        |n| n.to_string_lossy().into_owned(),
+    ));
 
     match kind {
         Kind::SevenZip | Kind::Rar | Kind::Gz | Kind::Xz => {
@@ -161,13 +165,16 @@ pub fn unpack(path: &Path, options: &Options) -> Result<PathBuf, String> {
             let report = outcome.map_err(|e| {
                 let why = match &e {
                     mdm_extract::Error::NoTool => {
-                        t("7z and RAR archives need 7-Zip, and none was found").to_string()
+                        t("7z and RAR archives need 7-Zip, which isn't installed").to_string()
                     }
-                    mdm_extract::Error::NeedsPassword => t("needs a password").to_string(),
-                    mdm_extract::Error::WrongPassword => t("wrong password").to_string(),
+                    mdm_extract::Error::NeedsPassword => t("it needs a password").to_string(),
+                    mdm_extract::Error::WrongPassword => t("the password is wrong").to_string(),
                     _ => e.to_string(),
                 };
-                fmt(t("Couldn't extract it: {why}"), &[("why", &why)])
+                fmt(
+                    t("Couldn't extract {name}: {why}"),
+                    &[("name", &name), ("why", &why)],
+                )
             })?;
             Ok(report.folder)
         }
@@ -250,7 +257,11 @@ pub fn verify(path: &Path, tool: Option<&Path>) -> Result<(), String> {
 
 /// Zip and tar still use the tools the system already has, as before.
 fn unpack_with_system_tools(path: &Path, kind: Kind, into: Into) -> Result<PathBuf, String> {
-    use crate::i18n::{fmt, t};
+    use crate::i18n::{fmt, isolate, t};
+    let name = isolate(&path.file_name().map_or_else(
+        || path.to_string_lossy().into_owned(),
+        |n| n.to_string_lossy().into_owned(),
+    ));
     // A folder of its own only when asked for, or when the archive holds
     // several things; otherwise the contents land beside it.
     let own_folder =
@@ -289,8 +300,8 @@ fn unpack_with_system_tools(path: &Path, kind: Kind, into: Into) -> Result<PathB
 
     let result = command.output().map_err(|e| {
         fmt(
-            t("Could not run the extractor: {why}"),
-            &[("why", &e.to_string())],
+            t("Couldn't extract {name}: {why}"),
+            &[("name", &name), ("why", &e.to_string())],
         )
     })?;
     if !result.status.success() {
@@ -299,8 +310,11 @@ fn unpack_with_system_tools(path: &Path, kind: Kind, into: Into) -> Result<PathB
         }
         let why = String::from_utf8_lossy(&result.stderr).trim().to_string();
         return Err(fmt(
-            t("Couldn't extract it: {why}"),
-            &[("why", &why.chars().take(160).collect::<String>())],
+            t("Couldn't extract {name}: {why}"),
+            &[
+                ("name", &name),
+                ("why", &why.chars().take(160).collect::<String>()),
+            ],
         ));
     }
     Ok(dest)

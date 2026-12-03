@@ -1246,8 +1246,11 @@ impl Shell {
                                 }
                                 Err(why) => {
                                     task.extract = Some(fmt(
-                                        tr("Couldn't extract it: {why}"),
-                                        &[("why", &data(why))],
+                                        tr("Couldn't extract {name}: {why}"),
+                                        &[
+                                            ("name", &i18n::isolate(&path.to_string_lossy())),
+                                            ("why", &data(why)),
+                                        ],
                                     ));
                                 }
                             }

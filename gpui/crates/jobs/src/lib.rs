@@ -250,56 +250,67 @@ fn engine_proxy(p: &ProxySettings) -> Proxy {
 /// Why a download failed, in the interface's words. The engine words its
 /// failures in English (it is also a command line); the failure it carries as
 /// data is what lets a window say the same thing in the interface's language.
+/// The source texts are the original interface's (`crates/app/src/errors.rs`),
+/// so the shared catalogs translate every one of them in all 91 languages.
 fn describe(failure: Option<&Error>, english: Option<&String>) -> Option<String> {
     use mdm_core::i18n::{fmt, t};
     let text = match failure? {
         Error::Status(code) => fmt(
-            t("The server answered {status}"),
+            t("the server answered {status}"),
             &[("status", &code.as_u16().to_string())],
         ),
-        Error::BotCheck => t("The site's bot check refused this request").to_owned(),
+        Error::BotCheck => t("this site lets only browsers through; Alt+click the link").to_owned(),
         Error::Throttled(code, _) => fmt(
-            t("The server is busy ({status}); try again later"),
+            t("the server is busy ({status}); try again later"),
             &[("status", &code.as_u16().to_string())],
         ),
-        Error::ShortBody => t("The connection closed early; Resume can carry on").to_owned(),
-        Error::FileChanged => {
-            t("The file changed on the server; it has to be downloaded again").to_owned()
+        Error::ShortBody => t("the connection closed before the part was complete").to_owned(),
+        Error::FileChanged => t("the file changed on the server").to_owned(),
+        Error::NoRanges => {
+            t("the server can't send parts of the file, so it can't be resumed").to_owned()
         }
-        Error::NoRanges => t("The server doesn't support segmented downloads").to_owned(),
-        Error::DiskFull => t("The disk is full").to_owned(),
+        Error::DiskFull => t("the disk is full").to_owned(),
         Error::ChecksumMismatch(algo) => fmt(
-            t("{algorithm} doesn't match: the file is kept, so try again or download it anew"),
+            t("the file's {algorithm} checksum doesn't match (the data is kept; redownload it)"),
             &[("algorithm", algo)],
         ),
-        Error::DriveGone => t("The disk or network place is gone").to_owned(),
+        Error::DriveGone => t("the drive or network share is no longer available").to_owned(),
         Error::DestinationUnavailable(at) => fmt(
-            t("The save folder can't be used: {folder}"),
-            &[("folder", &at.display().to_string())],
+            t("the folder {path} is not available (drive removed or network share offline?)"),
+            &[("path", &at.display().to_string())],
         ),
         Error::InUse(at) => fmt(
-            t("A file of that name is downloading: {file}"),
-            &[("file", &at.display().to_string())],
+            t("already being downloaded: {path}"),
+            &[("path", &at.display().to_string())],
         ),
         Error::BadState(why) => fmt(
-            t("The resume state can't be read: {why}"),
-            &[("why", &why.to_string())],
+            t("cannot resume: {detail}"),
+            &[("detail", &why.to_string())],
         ),
         Error::Io(why) => fmt(
-            t("Writing to the disk failed: {why}"),
-            &[("why", &why.to_string())],
+            t("disk error: {error}"),
+            &[("error", &why.to_string())],
         ),
-        Error::BadRange(_) | Error::GotWebPage => {
-            t("The server sent something else than the file").to_owned()
-        }
+        Error::BadRange(what) => fmt(
+            t("the server sent an unexpected part of the file ({detail})"),
+            &[("detail", what)],
+        ),
+        Error::GotWebPage => t(
+            "the site sent a web page instead of the file (a waiting page, a captcha or a sign-in): open the link in your browser, finish there, and the download comes back to MDM",
+        )
+        .to_owned(),
         Error::Cancelled => return None,
         Error::Http(why) => {
             if why.is_connect() {
-                t("Could not connect to the server").to_owned()
+                t("cannot connect to the server").to_owned()
             } else if why.is_timeout() {
-                t("The connection timed out").to_owned()
+                t("the server did not answer in time").to_owned()
+            } else if why.is_body() || why.is_decode() {
+                t("the connection was lost while receiving data").to_owned()
+            } else if why.is_redirect() {
+                t("too many redirects").to_owned()
             } else {
-                english.cloned().unwrap_or_else(|| why.to_string())
+                t("network error").to_owned()
             }
         }
         // Everything else keeps the engine's own words until it is worded here.

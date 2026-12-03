@@ -4,7 +4,6 @@
 @id	language.name	English
 	(chosen)	(chosen)
 	(system)	(system)
-	A file of that name is downloading: {file}	A file of that name is downloading: {file}
 	A folder per file type	A folder per file type
 	A portable copy writes nothing outside its folder, so it can't start with the system.	A portable copy writes nothing outside its folder, so it can't start with the system.
 	Actions	Actions
@@ -20,11 +19,8 @@
 	Choose the folder to save in	Choose the folder to save in
 	Choose the quality again after a restart	Choose the quality again after a restart
 	Connection lost	Connection lost
-	Could not connect to the server	Could not connect to the server
 	Could not restore it: {why}	Could not restore it: {why}
-	Could not run the extractor: {why}	Could not run the extractor: {why}
 	Could not set it: {why}	Could not set it: {why}
-	Couldn't extract it: {why}	Couldn't extract it: {why}
 	Date added	Date added
 	Days	Days
 	Desktop	Desktop
@@ -47,7 +43,6 @@
 	Link	Link
 	Looking up the qualities…	Looking up the qualities…
 	Movies	Movies
-	No download link in the clipboard	No download link in the clipboard
 	No home folder was found.	No home folder was found.
 	No limit	No limit
 	No longer starts with the system.	No longer starts with the system.
@@ -76,25 +71,12 @@
 	System	System
 	The archive didn't pass its test: {why}	The archive didn't pass its test: {why}
 	The clipboard can't be read	The clipboard can't be read
-	The connection closed early; Resume can carry on	The connection closed early; Resume can carry on
-	The connection timed out	The connection timed out
-	The disk is full	The disk is full
-	The disk or network place is gone	The disk or network place is gone
-	The file changed on the server; it has to be downloaded again	The file changed on the server; it has to be downloaded again
 	The file isn't finished downloading yet	The file isn't finished downloading yet
 	The folder to extract into is unclear	The folder to extract into is unclear
 	The folder {folder} is already there	The folder {folder} is already there
 	The queue is empty	The queue is empty
 	The queue starts at this time every day.	The queue starts at this time every day.
-	The resume state can't be read: {why}	The resume state can't be read: {why}
-	The save folder can't be used: {folder}	The save folder can't be used: {folder}
-	The server answered {status}	The server answered {status}
-	The server doesn't support segmented downloads	The server doesn't support segmented downloads
-	The server is busy ({status}); try again later	The server is busy ({status}); try again later
-	The server sent something else than the file	The server sent something else than the file
-	The site's bot check refused this request	The site's bot check refused this request
 	The video download could not start	The video download could not start
-	This isn't an archive this can extract	This isn't an archive this can extract
 	This page has no downloadable quality	This page has no downloadable quality
 	This platform has no launch at startup yet.	This platform has no launch at startup yet.
 	Thread: {thread}\nWhere: {where}\n\n{payload}\n\n{backtrace}	Thread: {thread}\nWhere: {where}\n\n{payload}\n\n{backtrace}
@@ -105,7 +87,6 @@
 	Use this program	Use this program
 	Username (optional)	Username (optional)
 	Video {count}	Video {count}
-	Writing to the disk failed: {why}	Writing to the disk failed: {why}
 	Your own ffmpeg (optional)	Your own ffmpeg (optional)
 	Your own yt-dlp (optional)	Your own yt-dlp (optional)
 	autostart	autostart
@@ -123,7 +104,6 @@
 	sound	sound
 	{active} at a time · {waiting} waiting	{active} at a time · {waiting} waiting
 	{active} downloading · {queued} queued	{active} downloading · {queued} queued
-	{algorithm} doesn't match: the file is kept, so try again or download it anew	{algorithm} doesn't match: the file is kept, so try again or download it anew
 	{hours} h {minutes} min	{hours} h {minutes} min
 	{name} uses its default program again	{name} uses its default program again
 	{name} {version} is installed	{name} {version} is installed

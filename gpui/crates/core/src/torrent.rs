@@ -13,7 +13,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 pub use mdm_torrent::{
-    FileEntry, Lookup, LookupStatus, Meta, Peer, Phase, Source, Stats, Swarm, TorrentError,
+    FileEntry, Lookup, LookupStatus, Meta, Peer, Phase, Source, Stats, Swarm, SwarmFile,
+    TorrentError,
 };
 
 use crate::settings::{ProxyMode, ProxySettings, Settings};
@@ -645,16 +646,20 @@ impl TorrentHub {
         Some(snapshot(job, name, state))
     }
 
-    /// The selected torrent's peers, trackers and piece map, as last read.
-    /// Upstream's watch thread only gathers these while somebody wants them;
-    /// asking keeps them fresh without waiting on librqbit's state lock.
+    /// The selected torrent's peers, trackers, piece map and files, as last
+    /// read. Upstream's watch thread only gathers these while somebody wants
+    /// them; asking keeps them fresh without waiting on librqbit's state lock.
     pub fn swarm(&self, id: u64) -> Option<Swarm> {
-        let hash = {
+        let (hash, uploaded) = {
             let jobs = self.jobs.lock().ok()?;
-            jobs.get(&id)?.hash.clone()?
+            let job = jobs.get(&id)?;
+            (job.hash.clone()?, job.uploaded_total)
         };
-        self.session()
-            .map(|session| session.seen_swarm(&hash))
+        let mut swarm = self.session().map(|session| session.seen_swarm(&hash))?;
+        // Seen's stats restart at zero on resume; General shows what it sent in
+        // every run, as the original window does.
+        swarm.uploaded = uploaded;
+        Some(swarm)
     }
 
     /// The piece size the session read from the torrent, for the Pieces tab's

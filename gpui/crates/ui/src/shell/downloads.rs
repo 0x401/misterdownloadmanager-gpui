@@ -9,7 +9,7 @@ use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::{h_flex, v_flex};
 use mdm_core::i18n::{self, fmt, t as tr, tn};
-use mdm_core::{Pick, Status, Task, ago, bytes, rate};
+use mdm_core::{Pick, Status, Task, ago, bytes, eta, rate};
 
 use self::table::Row;
 use crate::theme::{Tokens, layout};
@@ -27,9 +27,11 @@ pub(crate) type DeleteFailure = (String, String);
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum TorrentTab {
     #[default]
+    Files,
     Peers,
     Trackers,
     Pieces,
+    General,
 }
 
 /// The inspector's retained state. The snapshot comes from the session's own
@@ -1485,26 +1487,42 @@ impl Shell {
         let tabs = TabBar::new("torrent-detail-tabs")
             .outline()
             .small()
+            .child(Tab::new().small().label(tr("Files")))
             .child(Tab::new().small().label(tr("Peers")))
             .child(Tab::new().small().label(tr("Trackers")))
             .child(Tab::new().small().label(tr("Pieces")))
+            .child(Tab::new().small().label(tr("General")))
             .selected_index(match tab {
-                TorrentTab::Peers => 0,
-                TorrentTab::Trackers => 1,
-                TorrentTab::Pieces => 2,
+                TorrentTab::Files => 0,
+                TorrentTab::Peers => 1,
+                TorrentTab::Trackers => 2,
+                TorrentTab::Pieces => 3,
+                TorrentTab::General => 4,
             })
             .on_click(cx.listener(|this, ix: &usize, _, cx| {
                 this.torrent_details.tab = match *ix {
-                    1 => TorrentTab::Trackers,
-                    2 => TorrentTab::Pieces,
-                    _ => TorrentTab::Peers,
+                    1 => TorrentTab::Peers,
+                    2 => TorrentTab::Trackers,
+                    3 => TorrentTab::Pieces,
+                    4 => TorrentTab::General,
+                    _ => TorrentTab::Files,
                 };
                 cx.notify();
             }));
         let body = match tab {
+            TorrentTab::Files => self::torrent_files(t, &self.torrent_details.swarm),
             TorrentTab::Peers => self::torrent_peers(t, &self.torrent_details.swarm),
             TorrentTab::Trackers => self::torrent_trackers(t, &self.torrent_details.swarm),
             TorrentTab::Pieces => self::torrent_pieces(t, &self.torrent_details),
+            TorrentTab::General => match self.shown() {
+                Some(task) => torrent_general(
+                    t,
+                    task,
+                    &self.torrent_details,
+                    self.settings.torrent_keep_sharing,
+                ),
+                None => div().into_any_element(),
+            },
         };
         v_flex()
             .gap_2()
@@ -1538,6 +1556,11 @@ impl Shell {
             task.host.clone()
         };
         let active = task.status.is_active();
+        let status = super::widgets::status_look(t, task.status).0;
+        let left = task
+            .size
+            .and_then(|size| eta(size.saturating_sub(task.done), task.rate))
+            .unwrap_or_else(|| "—".to_owned());
 
         // The left block: what the file is, and how its pieces stand.
         let identity = v_flex()
@@ -1626,6 +1649,25 @@ impl Shell {
                 .gap_6()
                 .child(div().flex_1().min_w_0().child(field(
                     t,
+                    tr("Status"),
+                    status.to_owned(),
+                )))
+                .child(div().flex_1().min_w_0().child(field(
+                    t,
+                    tr("File size"),
+                    size.clone(),
+                )))
+                .child(div().flex_1().min_w_0().child(field(
+                    t,
+                    tr("Time left"),
+                    left,
+                ))),
+        );
+        numbers = numbers.child(
+            h_flex()
+                .gap_6()
+                .child(div().flex_1().min_w_0().child(field(
+                    t,
                     tr("Category"),
                     task.category.label().to_string(),
                 )))
@@ -1645,6 +1687,15 @@ impl Shell {
                     task.dir.display().to_string(),
                 ))),
         );
+        numbers = numbers.child(field(
+            t,
+            tr("Address"),
+            if task.source.is_empty() {
+                "—".to_owned()
+            } else {
+                shorten(&task.source, 72)
+            },
+        ));
         numbers = numbers.child(
             v_flex()
                 .gap_1()
@@ -1721,6 +1772,123 @@ impl Shell {
             .child(numbers)
             .into_any_element()
     }
+}
+
+/// The torrent's files, as upstream's Files tab lists them: size and how
+/// much of each is there (or that it is skipped).
+fn torrent_files(t: &Tokens, swarm: &mdm_core::torrent::Swarm) -> AnyElement {
+    if swarm.files.is_empty() {
+        return div().into_any_element();
+    }
+    let head = h_flex()
+        .gap_3()
+        .px_2()
+        .text_xs()
+        .text_color(t.text_tertiary)
+        .child(div().flex_1().child(tr("File")))
+        .child(div().w(rems(7.0)).text_right().child(tr("Size")))
+        .child(div().w(rems(7.0)).text_right().child(tr("Done")));
+    let mut rows = v_flex()
+        .gap_0p5()
+        .max_h(rems(9.0))
+        .overflow_y_scrollbar();
+    for file in &swarm.files {
+        let done = if !file.chosen {
+            tr("Skipped").to_owned()
+        } else if file.size == 0 {
+            i18n::percent(1.0, 0)
+        } else {
+            i18n::percent(file.done as f64 / file.size as f64, 0)
+        };
+        rows = rows.child(
+            h_flex()
+                .gap_3()
+                .px_2()
+                .py_1()
+                .rounded(layout::RADIUS_SM)
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .child(file.path.clone()),
+                )
+                .child(
+                    div()
+                        .w(rems(7.0))
+                        .text_right()
+                        .text_color(t.text_secondary)
+                        .child(bytes(file.size)),
+                )
+                .child(div().w(rems(7.0)).text_right().child(done)),
+        );
+    }
+    v_flex()
+        .gap_1()
+        .child(head)
+        .child(rows)
+        .into_any_element()
+}
+
+/// The torrent's General tab: the properties upstream's window lists.
+fn torrent_general(
+    t: &Tokens,
+    task: &Task,
+    detail: &TorrentDetails,
+    keep_sharing: bool,
+) -> AnyElement {
+    let swarm = &detail.swarm;
+    let have = swarm.pieces.iter().filter(|on| **on).count();
+    let ratio = if swarm.done > 0 {
+        format!("{:.2}", swarm.uploaded as f64 / swarm.done as f64)
+    } else {
+        "—".to_owned()
+    };
+    let rows = vec![
+        (
+            tr("Info hash"),
+            task.torrent_hash
+                .clone()
+                .unwrap_or_else(|| "—".to_owned()),
+        ),
+        (
+            tr("Pieces"),
+            fmt(
+                tr("{have} of {total} ({size} each)"),
+                &[
+                    ("have", &data(have)),
+                    ("total", &data(swarm.pieces.len())),
+                    ("size", &bytes(u64::from(detail.piece_length))),
+                ],
+            ),
+        ),
+        (
+            tr("Peers"),
+            fmt(
+                tr("{live} connected, {known} known"),
+                &[
+                    ("live", &data(swarm.peers.len())),
+                    ("known", &data(swarm.peers_seen)),
+                ],
+            ),
+        ),
+        (tr("Sent"), bytes(swarm.uploaded)),
+        (tr("Share ratio"), ratio),
+        (tr("Saved in"), task.dir.display().to_string()),
+        (
+            tr("Sharing"),
+            if keep_sharing {
+                tr("Goes on after the download finishes").to_owned()
+            } else {
+                tr("Stops when the download finishes").to_owned()
+            },
+        ),
+    ];
+    let mut list = v_flex().gap_1();
+    for (label, value) in rows {
+        list = list.child(field(t, label, value));
+    }
+    list.into_any_element()
 }
 
 /// The peers librqbit is connected to, as upstream's Peers tab shows them.

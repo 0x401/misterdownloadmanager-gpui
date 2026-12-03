@@ -550,7 +550,19 @@ pub struct Peer {
     pub kind: Option<String>,
 }
 
-/// A torrent's peers, trackers and pieces (the progress window's tabs), as last read
+/// One of a torrent's files, as its Files tab shows it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SwarmFile {
+    /// Relative to the torrent's folder.
+    pub path: String,
+    pub size: u64,
+    /// Bytes of it there, checked.
+    pub done: u64,
+    /// Ticked in the torrent (a file left unticked is skipped).
+    pub chosen: bool,
+}
+
+/// A torrent's peers, trackers, pieces and files (the progress window's tabs), as last read
 /// ([`Torrents::seen_swarm`]).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Swarm {
@@ -558,6 +570,14 @@ pub struct Swarm {
     pub trackers: Vec<String>,
     /// Which pieces are there (empty while it isn't checked yet).
     pub pieces: Vec<bool>,
+    /// The files, padding files left out.
+    pub files: Vec<SwarmFile>,
+    /// Bytes sent to peers in this run.
+    pub uploaded: u64,
+    /// Peers heard of, connected or not.
+    pub peers_seen: usize,
+    /// Bytes of the chosen files that are there.
+    pub done: u64,
 }
 
 /// How the session runs (#40: each of these is the person's to choose, Torrent settings).
@@ -2084,10 +2104,27 @@ fn read_all(
             let mut seen = read_one(&h, &hash, checks, readding);
             if wanted.contains(&hash) {
                 let i = TorrentIdOrHash::Hash(h.info_hash());
+                let (entries, _) = files_of(&h).unwrap_or_default();
+                let chosen = seen.chosen.clone();
+                let files = entries
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, f)| !f.padding)
+                    .map(|(ix, f)| SwarmFile {
+                        path: f.path.display().to_string(),
+                        size: f.size,
+                        done: seen.stats.file_done.get(ix).copied().unwrap_or(0),
+                        chosen: chosen.as_ref().map_or(true, |c| c.contains(&ix)),
+                    })
+                    .collect();
                 seen.swarm = Some(Swarm {
                     peers: peers_of(api, i),
                     trackers: trackers_of(&h),
                     pieces: pieces_of(api, i),
+                    files,
+                    uploaded: seen.stats.uploaded,
+                    peers_seen: seen.stats.peers_seen,
+                    done: seen.stats.done,
                 });
             }
             (hash, seen)

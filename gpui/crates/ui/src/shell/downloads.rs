@@ -1438,9 +1438,7 @@ impl Shell {
                     .iter()
                     .position(|task| task.id == first.id)
                     .unwrap_or(0);
-                let input = cx.new(|cx| {
-                    InputState::new(window, cx).placeholder(tr("sha256:… or paste the hex digest"))
-                });
+                let input = cx.new(|cx| InputState::new(window, cx));
                 if !first.checksum.is_empty() {
                     let known = first.checksum.clone();
                     input.update(cx, |state, cx| state.set_value(known, window, cx));
@@ -1452,6 +1450,8 @@ impl Shell {
                     focus,
                     input,
                     result: String::new(),
+                    result_ok: None,
+                    result_for: String::new(),
                 });
             }
             MenuAction::Trash => self.ask_delete(ids, true, window, cx),

@@ -35,7 +35,6 @@
 	Only on these days.	Only on these days.
 	Password (optional)	Password (optional)
 	Paste a link, or press “＋ New” at the top right	Paste a link, or press “＋ New” at the top right
-	Paste the checksum the file's page publishes. A finished file is checked now; one still downloading, when it ends.	Paste the checksum the file's page publishes. A finished file is checked now; one still downloading, when it ends.
 	Progress	Progress
 	Register	Register
 	Run a queue on a schedule	Run a queue on a schedule
@@ -68,7 +67,6 @@
 	convert	convert
 	join	join
 	private	private
-	sha256:… or paste the hex digest	sha256:… or paste the hex digest
 	site	site
 	{active} at a time · {waiting} waiting	{active} at a time · {waiting} waiting
 	{active} downloading · {queued} queued	{active} downloading · {queued} queued

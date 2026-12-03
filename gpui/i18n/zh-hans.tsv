@@ -36,7 +36,6 @@
 	Only on these days.	只在这些天生效。
 	Password (optional)	密码（可选）
 	Paste a link, or press “＋ New” at the top right	粘贴一个链接，或点右上角「＋ 新建」
-	Paste the checksum the file's page publishes. A finished file is checked now; one still downloading, when it ends.	粘贴官方公布的文件哈希；已完成的文件会立即校验，未完成的在下载结束时校验。
 	Progress	进度
 	Register	注册
 	Run a queue on a schedule	按时间运行队列
@@ -69,7 +68,6 @@
 	convert	转换
 	join	合并
 	private	无痕
-	sha256:… or paste the hex digest	sha256:…（或直接粘贴十六进制）
 	site	域名
 	{active} at a time · {waiting} waiting	同时下载 {active} · 排队 {waiting}
 	{active} downloading · {queued} queued	{active} 个下载中 · {queued} 排队

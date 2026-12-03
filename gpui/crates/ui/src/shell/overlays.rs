@@ -105,6 +105,10 @@ pub(crate) struct ChecksumDialog {
     /// The input's handle: the trap and the way back to the list both use it.
     pub(crate) focus: FocusHandle,
     pub(crate) result: String,
+    /// Whether the last result was a match (green) or anything else (red).
+    pub(crate) result_ok: Option<bool>,
+    /// The text that result belongs to: editing the field makes it stale.
+    pub(crate) result_for: String,
 }
 
 /// Everything that floats above the list: the Add sheet and the two dialogs,
@@ -1147,14 +1151,47 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let row = dialog.row;
-        let result = dialog.result.clone();
-        let result_color = if result.starts_with("✓") {
-            t.accent
-        } else if result.is_empty() {
-            t.text_tertiary
+        let file_exists = self
+            .tasks
+            .get(row)
+            .is_some_and(|task| task.path().is_file());
+        let text = dialog.input.read(cx).value().to_string();
+        let parsed = mdm_engine::verify::Hash::parse(&text);
+        // Upstream's line under the field: a result once checked, else what
+        // the typed hash means (its algorithm, or that it can't be read).
+        let fresh_result = !dialog.result.is_empty() && dialog.result_for == text;
+        let status = if fresh_result {
+            dialog.result.clone()
+        } else if text.trim().is_empty() {
+            String::new()
         } else {
-            t.danger
+            match &parsed {
+                None => tr("Not a checksum this can read").to_owned(),
+                Some(hash) if file_exists => fmt(
+                    tr("{algorithm} checksum"),
+                    &[("algorithm", &data(hash.algo.name()))],
+                ),
+                Some(hash) => fmt(
+                    tr("{algorithm}: checked when the download finishes"),
+                    &[("algorithm", &data(hash.algo.name()))],
+                ),
+            }
         };
+        let result_color = if fresh_result {
+            if dialog.result_ok == Some(true) {
+                t.success
+            } else {
+                t.danger
+            }
+        } else if parsed.is_none() && !text.trim().is_empty() {
+            t.danger
+        } else {
+            t.text_tertiary
+        };
+        // Upstream: a finished file is checked now (Verify, Close); one still
+        // downloading just keeps the hash for the engine (OK, Cancel).
+        let primary = if file_exists { tr("Verify") } else { tr("OK") };
+        let secondary = if file_exists { tr("Close") } else { tr("Cancel") };
         div()
             .absolute()
             .inset_0()
@@ -1194,15 +1231,15 @@ impl Shell {
                         div()
                             .text_xs()
                             .text_color(t.text_tertiary)
-                            .child(tr("Paste the checksum the file's page publishes. A finished file is checked now; one still downloading, when it ends.")),
+                            .child(tr("Expected checksum (MD5, SHA-1, SHA-256, SHA-512 or CRC32):")),
                     )
                     .child(Input::new(&dialog.input).w_full())
-                    .when(!result.is_empty(), |this| {
+                    .when(!status.is_empty(), |this| {
                         this.child(
                             div()
                                 .text_xs()
                                 .text_color(result_color)
-                                .child(result.clone()),
+                                .child(status.clone()),
                         )
                     })
                     .child(
@@ -1210,8 +1247,8 @@ impl Shell {
                             .justify_end()
                             .gap_2()
                             .child(
-                                Button::new("checksum-cancel")
-                                    .label(tr("Cancel"))
+                                Button::new("checksum-close")
+                                    .label(secondary)
                                     .ghost()
                                     .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
                                         this.surfaces.checksum_dialog = None;
@@ -1220,51 +1257,73 @@ impl Shell {
                             )
                             .child(
                                 Button::new("checksum-verify")
-                                    .label(tr("Verify"))
+                                    .label(primary)
                                     .primary()
+                                    .disabled(parsed.is_none())
                                     .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                                         let Some(dlg) = &this.surfaces.checksum_dialog else { return };
                                         let text = dlg.input.read(cx).value().to_string();
                                         let Some(task) = this.tasks.get(row).cloned() else { return };
                                         let path = task.path();
-                                        let verdict = if path.is_file() {
-                                            mdm_core::checksum::verify_file(&path, &text)
-                                        } else {
-                                            mdm_core::checksum::Verdict::Unreadable(tr("The download isn't complete yet").into())
-                                        };
+                                        if !path.is_file() {
+                                            // OK: keep the hash; the engine checks
+                                            // the file before its final rename.
+                                            if mdm_core::checksum::hash_valid(&text)
+                                                && let Some(slot) = this
+                                                    .tasks
+                                                    .iter_mut()
+                                                    .find(|t| t.id == task.id)
+                                            {
+                                                slot.checksum = text;
+                                                this.persist();
+                                            }
+                                            this.surfaces.checksum_dialog = None;
+                                            cx.notify();
+                                            return;
+                                        }
+                                        let verdict = mdm_core::checksum::verify_file(&path, &text);
                                         let algorithm = mdm_engine::verify::Hash::parse(&text)
                                             .map(|h| h.algo.name().to_owned())
                                             .unwrap_or_default();
-                                        let message = match verdict {
-                                            mdm_core::checksum::Verdict::Match => format!(
-                                                "✓ {}",
+                                        let (message, ok) = match verdict {
+                                            mdm_core::checksum::Verdict::Match => (
                                                 fmt(
                                                     tr("The file matches ({algorithm})"),
                                                     &[("algorithm", &algorithm)],
-                                                )
+                                                ),
+                                                true,
                                             ),
-                                            mdm_core::checksum::Verdict::Mismatch(_) => format!(
-                                                "✗ {}",
+                                            mdm_core::checksum::Verdict::Mismatch(_) => (
                                                 fmt(
                                                     tr("The file does NOT match ({algorithm})"),
                                                     &[("algorithm", &algorithm)],
-                                                )
+                                                ),
+                                                false,
                                             ),
-                                            mdm_core::checksum::Verdict::BadHash => {
-                                                tr("Not a checksum this can read").to_string()
-                                            }
-                                            mdm_core::checksum::Verdict::Unreadable(why) => why,
+                                            mdm_core::checksum::Verdict::BadHash => (
+                                                tr("Not a checksum this can read").to_string(),
+                                                false,
+                                            ),
+                                            mdm_core::checksum::Verdict::Unreadable(why) => (
+                                                fmt(
+                                                    tr("Cannot read the file: {error}"),
+                                                    &[("error", &why)],
+                                                ),
+                                                false,
+                                            ),
                                         };
-                                        // Keep a valid hash on the task so the engine
-                                        // checks it when a running download ends.
+                                        // Keep a valid hash on the task too, so a
+                                        // later re-check or the engine has it.
                                         if mdm_core::checksum::hash_valid(&text) {
                                             if let Some(slot) = this.tasks.iter_mut().find(|t| t.id == task.id) {
-                                                slot.checksum = text;
+                                                slot.checksum = text.clone();
                                             }
                                             this.persist();
                                         }
                                         if let Some(dlg) = &mut this.surfaces.checksum_dialog {
                                             dlg.result = message;
+                                            dlg.result_ok = Some(ok);
+                                            dlg.result_for = text;
                                         }
                                         cx.notify();
                                     })),

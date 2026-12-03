@@ -571,6 +571,8 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Android: Chinese, Japanese and Korean each drawn with the face the phone names for them
+  ([#2308](https://github.com/anefzaoui/misterdownloadmanager/issues/2308))
 - ✅ Chinese (Simplified): Windows punctuation, one word per feature and about 90 sentences
   reworded ([#2052](https://github.com/anefzaoui/misterdownloadmanager/pull/2052))
 - ✅ **Preview while downloading**: right-click an unfinished video or sound file → **Preview**
@@ -2511,6 +2513,9 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Website: the home page names its maker above the contributors' photos, and every photo
   there opens the Contributors page
 - ✅ Android, Google Play edition: yt-dlp 2026.11.23 built in (the other editions update their own)
+- ✅ Emoji in names (a video's title) drawn in colour with the system's emoji font, Apple Color
+  Emoji on macOS, Segoe UI Emoji on Windows, Noto Color Emoji on Linux, instead of boxes
+  ([#2240](https://github.com/anefzaoui/misterdownloadmanager/issues/2240))
 - ✅ macOS and Linux: Download video trusts the certificates the computer trusts (a company's,
   an antivirus's) when yt-dlp is asked again with the system's: MDM gives yt-dlp the system's
   trusted roots in a file of its own, which macOS's Keychain reaches yt-dlp through

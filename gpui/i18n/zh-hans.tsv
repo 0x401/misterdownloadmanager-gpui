@@ -95,9 +95,6 @@
 	Your own Node.js or Deno (optional)	自己的 Node.js 或 Deno（可选）
 	Installing Node.js…	正在安装 Node.js…
 	Keep subtitles beside the video	字幕与视频放在一起
-	{count} of {total} videos	{count}/{total} 个视频
 	No videos selected	未选择视频
 	Added {count} videos	已添加 {count} 个视频
 	This is a playlist: open it in the app to choose its videos	这是一个播放列表：请在应用中打开以选择视频
-	The site's bot check (Cloudflare) refused yt-dlp. If the page opens in your browser, use its Download video button over the video, or try again later.	网站的机器人检查（Cloudflare）拒绝了 yt-dlp。如果页面能在浏览器中打开，请使用视频上的“下载视频”按钮，或稍后重试。
-	This video needs you to be signed in. Use the Download video button over it in your browser, which passes your sign-in on, then try again.	此视频需要登录。请在浏览器中使用视频上的“下载视频”按钮，它会带上你的登录信息，然后重试。

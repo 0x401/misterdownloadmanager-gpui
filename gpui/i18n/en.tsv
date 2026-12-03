@@ -75,12 +75,9 @@
 	Your own Node.js or Deno (optional)	Your own Node.js or Deno (optional)
 	Installing Node.js…	Installing Node.js…
 	Keep subtitles beside the video	Keep subtitles beside the video
-	{count} of {total} videos	{count} of {total} videos
 	No videos selected	No videos selected
 	Added {count} videos	Added {count} videos
 	This is a playlist: open it in the app to choose its videos	This is a playlist: open it in the app to choose its videos
-	The site's bot check (Cloudflare) refused yt-dlp. If the page opens in your browser, use its Download video button over the video, or try again later.	The site's bot check (Cloudflare) refused yt-dlp. If the page opens in your browser, use its Download video button over the video, or try again later.
-	This video needs you to be signed in. Use the Download video button over it in your browser, which passes your sign-in on, then try again.	This video needs you to be signed in. Use the Download video button over it in your browser, which passes your sign-in on, then try again.
 	Start the gallery again after a restart	Start the gallery again after a restart
 	Your own gallery-dl (optional)	Your own gallery-dl (optional)
 	Start the torrent again after a restart	Start the torrent again after a restart

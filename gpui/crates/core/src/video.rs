@@ -134,7 +134,7 @@ pub fn lookup_error(e: &str, cookies: bool, private: bool) -> String {
         if cookies {
             "The site's bot check (Cloudflare) refused yt-dlp, even with your browser's cookies for this page. Try again later, or from another browser."
         } else {
-            "The site's bot check (Cloudflare) refused yt-dlp. If the page opens in your browser, use its Download video button over the video, or try again later."
+            "The site's bot check (Cloudflare) refused yt-dlp, even with your browser's cookies for this page. Try again later, or from another browser."
         }
     } else if mdm_tools::proc::untrusted_certificate(e) {
         "The site's certificate isn't trusted, by yt-dlp nor by this computer: an antivirus's web filter or a proxy that reads HTTPS may be in the way. Turn its HTTPS scanning off, or add its certificate to the computer's, then look the page up again."
@@ -146,7 +146,7 @@ pub fn lookup_error(e: &str, cookies: bool, private: bool) -> String {
         if cookies {
             "The site wants you signed in, even with your browser's cookies for this page. Sign in to it in your browser, then try again."
         } else {
-            "This video needs you to be signed in. Use the Download video button over it in your browser, which passes your sign-in on, then try again."
+            "This video needs you to be signed in. Use the Download video button over it in your browser, which passes your sign-in on, or choose your browser in Options → Sites Logins → Cookies for video sites."
         }
     } else {
         return e.to_owned();

@@ -868,10 +868,21 @@ impl Shell {
         let count = list.entries.len();
         let picked = list.checked.iter().filter(|on| **on).count();
         let status = match (list.total, list.done) {
-            (Some(total), true) => fmt(
-                tr("{count} of {total} videos"),
-                &[("n", &data(count)), ("total", &data(total as usize))],
-            ),
+            (Some(total), true) => {
+                let template = tn(
+                    total,
+                    "{title}: {listed} of {total} video listed",
+                    "{title}: {listed} of {total} videos listed",
+                );
+                fmt(
+                    &template,
+                    &[
+                        ("title", &list.title),
+                        ("listed", &data(count)),
+                        ("total", &data(total as usize)),
+                    ],
+                )
+            }
             (Some(total), false) => fmt(
                 tr("Listing the videos: {n} of {total}"),
                 &[("n", &data(count)), ("total", &data(total as usize))],

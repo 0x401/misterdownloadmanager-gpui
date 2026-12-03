@@ -943,7 +943,7 @@ impl Shell {
                 ))
                 .child(
                     Button::new(ElementId::Name(format!("remote-forget-{id}").into()))
-                        .label(tr("Forget"))
+                        .label(tc("extension", "Forget"))
                         .small()
                         .ghost()
                         .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
@@ -974,7 +974,7 @@ impl Shell {
                 .child(field(t, tr("Device"), format!("{name} · {url}")))
                 .child(
                     Button::new(ElementId::Name(format!("sendto-forget-{id}").into()))
-                        .label(tr("Forget"))
+                        .label(tc("extension", "Forget"))
                         .small()
                         .ghost()
                         .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {

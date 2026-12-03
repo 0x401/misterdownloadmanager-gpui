@@ -2,14 +2,11 @@
 # Only the rows the shared catalogs (i18n/) do not have: everything else is looked up
 # there, so a translation upstream already made is never copied here.
 # context	source	translation
-@id	language.name	简体中文
 	(chosen)	（指定）
 	(system)	（系统）
-	A folder per file type	按类型分类保存
 	A portable copy writes nothing outside its folder, so it can't start with the system.	便携模式不写系统目录，无法设置开机启动。
 	Actions	操作
 	Add-on	插件
-	Added	加入
 	Agent written, but launchctl could not run: {why}	配置已写入，但无法调用 launchctl：{why}
 	Agent written, but launchctl did not load it: {why}	配置已写入，但 launchctl 没有立即加载：{why}
 	At that time the queue's downloads start, and they all stop again at the stop time.	到点时把停在队列里的下载全部放行，到停止时间再全部停下。
@@ -24,7 +21,6 @@
 	Could not set it: {why}	设置失败：{why}
 	Date added	添加时间
 	Days	星期
-	Desktop	桌面
 	Downloading videos needs yt-dlp	需要安装 yt-dlp 才能下载视频
 	Extension	扩展
 	Extract archives	自动解压
@@ -40,10 +36,7 @@
 	Installing {name}…	正在安装 {name}…
 	Installing…	安装中…
 	Keep	保留
-	Keep the archive	保留原压缩包
 	Link	链接
-	Looking up the qualities…	正在查询视频画质…
-	Movies	影片
 	No home folder was found.	找不到用户主目录。
 	No limit	不限
 	No longer starts with the system.	已取消开机启动。
@@ -94,12 +87,8 @@
 	concurrent	并发
 	convert	转换
 	count	数量
-	crash	异常
-	default folder	默认目录
 	join	合并
-	memory	记忆
 	private	无痕
-	queue	排队
 	sha256:… or paste the hex digest	sha256:…（或直接粘贴十六进制）
 	site	域名
 	sound	音效
@@ -152,7 +141,6 @@
 	All local addresses, or one address	所有本地地址，或指定一个地址
 	Not listening	未监听
 	Enter this code on the phone within {n} minutes.	请在 {n} 分钟内在手机上输入此配对码。
-	Forget	移除
 	Device forgotten.	设备已移除。
 	Torrent details	种子详情
 	Hide torrent details	隐藏种子详情

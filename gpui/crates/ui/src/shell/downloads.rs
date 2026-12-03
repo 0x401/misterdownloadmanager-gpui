@@ -1628,7 +1628,7 @@ impl Shell {
                 )))
                 .child(div().flex_1().min_w_0().child(field(
                     t,
-                    tr("Added"),
+                    i18n::tc("column", "Added"),
                     if task.added == 0 {
                         // Written before rows carried a date.
                         "—".to_string()

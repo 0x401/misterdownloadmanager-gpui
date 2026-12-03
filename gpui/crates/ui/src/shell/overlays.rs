@@ -9,7 +9,7 @@ use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{Icon, h_flex, v_flex};
-use mdm_core::i18n::{fmt, t as tr, tn};
+use mdm_core::i18n::{self, fmt, t as tr, tn};
 
 use crate::theme::{Tokens, layout};
 
@@ -250,7 +250,7 @@ impl Shell {
         self.video_runtime_missing = false;
         if looks_like_video(url) {
             hub.lookup(url.to_string());
-            self.video_state = tr("Looking up the qualities…").into();
+            self.video_state = i18n::tc("extension", "Looking up the qualities…").into();
         }
     }
     /// Ask the torrent session for the files before creating a row. The answer
@@ -746,7 +746,7 @@ impl Shell {
             if !lookup.subtitles.is_empty() {
                 let mut row = h_flex().gap_1().flex_wrap();
                 let options: Vec<(usize, String)> = std::iter::once((0usize, tr("No subtitles").to_owned()))
-                    .chain(std::iter::once((1usize, tr("All").to_owned())))
+                    .chain(std::iter::once((1usize, i18n::tc("extension", "All").to_owned())))
                     .chain(
                         lookup
                             .subtitles

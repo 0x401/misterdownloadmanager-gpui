@@ -17,7 +17,7 @@ pub(crate) fn status_look(t: &Tokens, status: Status) -> (&'static str, Rgba, Rg
         Status::Done => (tr("Finished"), t.success_soft, t.success),
         Status::Queued => (tr("Queued"), t.neutral_soft, t.text_secondary),
         Status::Paused => (tr("Paused"), t.neutral_soft, t.text_secondary),
-        Status::Failed => (tr("Connection lost"), t.danger_soft, t.danger),
+        Status::Failed => (tr("Error"), t.danger_soft, t.danger),
     }
 }
 pub(crate) fn nav_group(t: &Tokens, label: &'static str) -> impl IntoElement {

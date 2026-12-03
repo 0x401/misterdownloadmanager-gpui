@@ -202,7 +202,7 @@ pub(crate) fn speed_item(entity: Entity<Shell>) -> SettingItem {
             })
             .collect();
     SettingItem::new(
-        tr("Speed limit"),
+        tr("Speed Limiter"),
         SettingField::dropdown(
             labels,
             move |app: &App| {

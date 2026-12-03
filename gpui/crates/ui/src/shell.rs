@@ -1054,7 +1054,7 @@ impl Shell {
             debrid_note: String::new(),
             debrid_signin: None,
             debrid,
-            remote_status: tr("Not started").to_string(),
+            remote_status: tr("Off: nothing on the network can reach MDM.").to_string(),
             remote_port,
             remote_listen,
             _remote_subscriptions: remote_subscriptions,

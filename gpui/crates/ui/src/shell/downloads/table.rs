@@ -196,7 +196,7 @@ fn column_name(col_ix: usize) -> &'static str {
         COL_SPEED => tr("Speed"),
         COL_LEFT => tr("Time left"),
         COL_DURATION => tr("Download duration"),
-        COL_ADDED => tr("Date added"),
+        COL_ADDED => tc("column", "Added"),
         _ => tr("Actions"),
     }
 }

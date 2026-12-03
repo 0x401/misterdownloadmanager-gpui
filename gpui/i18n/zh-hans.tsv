@@ -16,10 +16,8 @@
 	Checksum	校验和
 	Choose the folder to save in	选择保存文件夹
 	Choose the quality again after a restart	重启后需重新选择画质下载
-	Connection lost	连接中断
 	Could not restore it: {why}	恢复失败：{why}
 	Could not set it: {why}	设置失败：{why}
-	Date added	添加时间
 	Days	星期
 	Downloading videos needs yt-dlp	需要安装 yt-dlp 才能下载视频
 	Extension	扩展
@@ -55,8 +53,6 @@
 	Script	脚本
 	Segments	分段
 	Speed	速度
-	Speed limit	限速
-	Speed limit · {limit}	限速 · {limit}
 	Starts with the system from now on.	已设置开机启动。
 	Stop the downloads at that time; empty runs on.	到点停下手上的下载；留空则一直跑。
 	Switch to dark mode	切换到深色模式
@@ -132,7 +128,6 @@
 	This service signs in with its API key.	此服务使用 API 密钥登录。
 	example.com or *.example.com/path	example.com 或 *.example.com/路径
 	Password or access token	密码或访问令牌
-	Not started	未启动
 	Allow local programs to control downloads	允许本机程序控制下载
 	Automation API	自动化接口
 	All local addresses, or one address	所有本地地址，或指定一个地址

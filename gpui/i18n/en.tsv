@@ -15,10 +15,8 @@
 	Checksum	Checksum
 	Choose the folder to save in	Choose the folder to save in
 	Choose the quality again after a restart	Choose the quality again after a restart
-	Connection lost	Connection lost
 	Could not restore it: {why}	Could not restore it: {why}
 	Could not set it: {why}	Could not set it: {why}
-	Date added	Date added
 	Days	Days
 	Downloading videos needs yt-dlp	Downloading videos needs yt-dlp
 	Extension	Extension
@@ -54,8 +52,6 @@
 	Script	Script
 	Segments	Segments
 	Speed	Speed
-	Speed limit	Speed limit
-	Speed limit · {limit}	Speed limit · {limit}
 	Starts with the system from now on.	Starts with the system from now on.
 	Stop the downloads at that time; empty runs on.	Stop the downloads at that time; empty runs on.
 	Switch to dark mode	Switch to dark mode
@@ -146,7 +142,6 @@
 	This service signs in with its API key.	This service signs in with its API key.
 	example.com or *.example.com/path	example.com or *.example.com/path
 	Password or access token	Password or access token
-	Not started	Not started
 	Allow local programs to control downloads	Allow local programs to control downloads
 	Automation API	Automation API
 	All local addresses, or one address	All local addresses, or one address

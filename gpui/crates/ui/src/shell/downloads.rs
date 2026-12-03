@@ -1646,7 +1646,7 @@ impl Shell {
             v_flex()
                 .gap_1()
                 .child(div().text_xs().text_color(t.text_tertiary).child(fmt(
-                    tr("Speed limit · {limit}"),
+                    tr("Speed Limiter: {limit} per download"),
                     &[(
                         "limit",
                         &if task.speed_limit > 0 {

@@ -451,7 +451,7 @@ impl TableDelegate for DownloadsTable {
 
         let menu = menu_item(
             menu,
-            tr("Open file").to_owned(),
+            tc("menu", "Open").to_owned(),
             done,
             MenuAction::Open,
             targets.clone(),

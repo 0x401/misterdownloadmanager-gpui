@@ -34,10 +34,8 @@
 	No home folder was found.	No home folder was found.
 	No limit	No limit
 	No longer starts with the system.	No longer starts with the system.
-	No matching downloads	No matching downloads
 	Not set	Not set
 	Only on these days.	Only on these days.
-	Open file	Open file
 	Password (optional)	Password (optional)
 	Paste a link, or press “＋ New” at the top right	Paste a link, or press “＋ New” at the top right
 	Paste or type a link	Paste or type a link
@@ -69,7 +67,6 @@
 	Time: {time}	Time: {time}
 	Tools	Tools
 	Total speed ↓ {rate}	Total speed ↓ {rate}
-	Try another word, or press Esc to clear the search	Try another word, or press Esc to clear the search
 	Use this program	Use this program
 	Username (optional)	Username (optional)
 	Video {count}	Video {count}
@@ -125,11 +122,9 @@
 	No files selected	No files selected
 	Disable	Disable
 	Enable	Enable
-	Checking the account…	Checking the account…
 	Account name (optional)	Account name (optional)
 	API key or user:password	API key or user:password
 	Check and add	Check and add
-	Sign in with a code	Sign in with a code
 	Type this code at:	Type this code at:
 	Account added.	Account added.
 	Fill in the site and user.	Fill in the site and user.
@@ -142,7 +137,5 @@
 	Not listening	Not listening
 	Enter this code on the phone within {n} minutes.	Enter this code on the phone within {n} minutes.
 	Device forgotten.	Device forgotten.
-	Torrent details	Torrent details
-	Hide torrent details	Hide torrent details
 	Each square covers a run of pieces	Each square covers a run of pieces
 	Waiting for the piece map…	Waiting for the piece map…

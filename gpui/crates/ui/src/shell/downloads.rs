@@ -1286,12 +1286,15 @@ impl Shell {
         }
         let searching = !self.query.trim().is_empty();
         snap.empty_title = if searching {
-            tr("No matching downloads").to_owned()
+            fmt(
+                tr("No downloads match “{query}”"),
+                &[("query", &self.query)],
+            )
         } else {
             tr("No downloads yet").to_owned()
         };
         snap.empty_hint = if searching {
-            tr("Try another word, or press Esc to clear the search").to_owned()
+            tr("Try another word, or clear the search.").to_owned()
         } else {
             view.empty_hint().to_owned()
         };
@@ -1699,9 +1702,9 @@ impl Shell {
             this.child(
                 Button::new(("torrent-details", task.id))
                     .label(if self.torrent_details.open {
-                        tr("Hide torrent details")
+                        tr("<< Hide details")
                     } else {
-                        tr("Torrent details")
+                        tr("Show details >>")
                     })
                     .small()
                     .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {

@@ -35,10 +35,8 @@
 	No home folder was found.	找不到用户主目录。
 	No limit	不限
 	No longer starts with the system.	已取消开机启动。
-	No matching downloads	没有匹配的下载
 	Not set	未设置
 	Only on these days.	只在这些天生效。
-	Open file	打开文件
 	Password (optional)	密码（可选）
 	Paste a link, or press “＋ New” at the top right	粘贴一个链接，或点右上角「＋ 新建」
 	Paste or type a link	粘贴或输入链接
@@ -70,7 +68,6 @@
 	Time: {time}	时间：{time}
 	Tools	工具
 	Total speed ↓ {rate}	总速度 ↓ {rate}
-	Try another word, or press Esc to clear the search	换个关键词，或按 Esc 清空搜索
 	Use this program	使用此程序
 	Username (optional)	用户名（可选）
 	Video {count}	视频 {count}
@@ -111,11 +108,9 @@
 	No files selected	未选择文件
 	Disable	停用
 	Enable	启用
-	Checking the account…	正在检查账户…
 	Account name (optional)	账户名称（可选）
 	API key or user:password	API 密钥或 用户名:密码
 	Check and add	检查并添加
-	Sign in with a code	用验证码登录
 	Type this code at:	在此网址输入此代码：
 	Account added.	账户已添加。
 	Fill in the site and user.	请填写网站和用户名。
@@ -128,7 +123,5 @@
 	Not listening	未监听
 	Enter this code on the phone within {n} minutes.	请在 {n} 分钟内在手机上输入此配对码。
 	Device forgotten.	设备已移除。
-	Torrent details	种子详情
-	Hide torrent details	隐藏种子详情
 	Each square covers a run of pieces	每个方格代表一组分块
 	Waiting for the piece map…	正在等待分块状态…

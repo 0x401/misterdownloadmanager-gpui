@@ -1432,7 +1432,7 @@ impl Shell {
             mdm_core::debrid::SignInState::Waiting { code, page, .. } => {
                 format!("{} · {code} · {page}", tr("Type this code at:"))
             }
-            mdm_core::debrid::SignInState::Checking => tr("Checking the account…").to_string(),
+            mdm_core::debrid::SignInState::Checking => tr("Asking the service...").to_string(),
             mdm_core::debrid::SignInState::Done { user, state, .. } => format!("{user}: {state}"),
             mdm_core::debrid::SignInState::Failed(why) => why.clone(),
         };
@@ -1482,7 +1482,7 @@ impl Shell {
                             )
                             .child(
                                 Button::new("debrid-code")
-                                    .label(tr("Sign in with a code"))
+                                    .label(tr("Sign in in the browser"))
                                     .small()
                                     .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
                                         this.debrid_by_code(cx);
@@ -1575,7 +1575,7 @@ impl Shell {
         };
         let id = self.settings.next_debrid_id();
         self.debrid.check_pasted(id, service, credential);
-        self.debrid_note = tr("Checking the account…").to_string();
+        self.debrid_note = tr("Asking the service...").to_string();
         cx.notify();
     }
 

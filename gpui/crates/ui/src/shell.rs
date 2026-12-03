@@ -1148,7 +1148,11 @@ impl Shell {
                         .and_then(|id| hub.progress(id))
                         .is_none()
                     {
-                        let job = hub.restore(hash.to_owned(), task.name.clone());
+                        let job = hub.restore(
+                            hash.to_owned(),
+                            task.name.clone(),
+                            task.status == Status::Paused,
+                        );
                         task.torrent_id = Some(job);
                     }
                     task.error = None;

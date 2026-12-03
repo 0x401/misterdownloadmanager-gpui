@@ -365,14 +365,16 @@ impl TorrentHub {
     }
 
     /// Bridge a row restored from the list back to a torrent in the saved
-    /// session. Its progress is read again on the next tick.
-    pub fn restore(&self, hash: String, name: String) -> u64 {
+    /// session. `paused` is the row's state before the restart: a torrent the
+    /// person had paused stays paused, not an engine error. Its progress is read
+    /// again on the next tick.
+    pub fn restore(&self, hash: String, name: String, paused: bool) -> u64 {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let job = Job {
             name,
             hash: Some(hash),
             dropped: false,
-            paused: false,
+            paused,
             ended: false,
             failed: None,
             finished: None,

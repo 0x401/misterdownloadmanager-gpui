@@ -5,11 +5,12 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::input::InputState;
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::status_bar::StatusBar;
+use gpui_kit::component::switch::Switch;
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::{h_flex, v_flex};
 use mdm_core::i18n::{self, fmt, t as tr, tn};
-use mdm_core::{Pick, Status, Task, ago, bytes, eta, rate};
+use mdm_core::{Pick, Status, Task, ago, bytes, duration, eta, rate};
 
 use self::table::Row;
 use crate::theme::{Tokens, layout};
@@ -1510,7 +1511,7 @@ impl Shell {
                 cx.notify();
             }));
         let body = match tab {
-            TorrentTab::Files => self::torrent_files(t, &self.torrent_details.swarm),
+            TorrentTab::Files => self.torrent_files(t, cx),
             TorrentTab::Peers => self::torrent_peers(t, &self.torrent_details.swarm),
             TorrentTab::Trackers => self::torrent_trackers(t, &self.torrent_details.swarm),
             TorrentTab::Pieces => self::torrent_pieces(t, &self.torrent_details),
@@ -1531,6 +1532,100 @@ impl Shell {
             .pt_2()
             .child(tabs)
             .child(body)
+            .into_any_element()
+    }
+
+    /// The torrent's files, as upstream's Files tab lists them: a tick to
+    /// download one, its size, and how much of it is there (or `Skipped`).
+    fn torrent_files(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let Some(task) = self.shown() else {
+            return div().into_any_element();
+        };
+        let id = task.id;
+        let files = &self.torrent_details.swarm.files;
+        if files.is_empty() {
+            return div().into_any_element();
+        }
+        let head = h_flex()
+            .gap_3()
+            .px_2()
+            .text_xs()
+            .text_color(t.text_tertiary)
+            .child(div().w(rems(1.5)))
+            .child(div().flex_1().child(tr("File")))
+            .child(div().w(rems(7.0)).text_right().child(tr("Size")))
+            .child(div().w(rems(7.0)).text_right().child(tr("Done")));
+        let mut rows = v_flex()
+            .gap_0p5()
+            .max_h(rems(9.0))
+            .overflow_y_scrollbar();
+        for (at, file) in files.iter().enumerate() {
+            let others: Vec<usize> = files
+                .iter()
+                .enumerate()
+                .filter(|(ix, _)| *ix != at)
+                .filter(|(_, f)| f.chosen)
+                .map(|(_, f)| f.index)
+                .collect();
+            let index = file.index;
+            let chosen = file.chosen;
+            let done = if !chosen {
+                tr("Skipped").to_owned()
+            } else if file.size == 0 {
+                i18n::percent(1.0, 0)
+            } else {
+                i18n::percent(file.done as f64 / file.size as f64, 0)
+            };
+            rows = rows.child(
+                h_flex()
+                    .gap_3()
+                    .px_2()
+                    .py_1()
+                    .rounded(layout::RADIUS_SM)
+                    .child(
+                        div().w(rems(1.5)).child(
+                            Switch::new(ElementId::Name(
+                                format!("torrent-file-{id}-{index}").into(),
+                            ))
+                            .checked(chosen)
+                            .accessibility_label(file.path.clone())
+                            .on_change(cx.listener(move |this, on: &bool, _, cx| {
+                                let mut next = others.clone();
+                                if *on {
+                                    next.push(index);
+                                } else if next.is_empty() {
+                                    // A torrent of nothing can't be downloaded:
+                                    // keep the last file ticked.
+                                    return;
+                                }
+                                if let Some(hub) = &this.torrent {
+                                    hub.choose_files(id, next);
+                                }
+                                cx.notify();
+                            })),
+                        ),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .child(file.path.clone()),
+                    )
+                    .child(
+                        div()
+                            .w(rems(7.0))
+                            .text_right()
+                            .text_color(t.text_secondary)
+                            .child(bytes(file.size)),
+                    )
+                    .child(div().w(rems(7.0)).text_right().child(done)),
+            );
+        }
+        v_flex()
+            .gap_1()
+            .child(head)
+            .child(rows)
             .into_any_element()
     }
 
@@ -1696,6 +1791,15 @@ impl Shell {
                 shorten(&task.source, 72)
             },
         ));
+        numbers = numbers.child(field(
+            t,
+            tr("Resume capability"),
+            if task.torrent_id.is_some() {
+                tr("Yes").to_owned()
+            } else {
+                "—".to_owned()
+            },
+        ));
         numbers = numbers.child(
             v_flex()
                 .gap_1()
@@ -1774,62 +1878,6 @@ impl Shell {
     }
 }
 
-/// The torrent's files, as upstream's Files tab lists them: size and how
-/// much of each is there (or that it is skipped).
-fn torrent_files(t: &Tokens, swarm: &mdm_core::torrent::Swarm) -> AnyElement {
-    if swarm.files.is_empty() {
-        return div().into_any_element();
-    }
-    let head = h_flex()
-        .gap_3()
-        .px_2()
-        .text_xs()
-        .text_color(t.text_tertiary)
-        .child(div().flex_1().child(tr("File")))
-        .child(div().w(rems(7.0)).text_right().child(tr("Size")))
-        .child(div().w(rems(7.0)).text_right().child(tr("Done")));
-    let mut rows = v_flex()
-        .gap_0p5()
-        .max_h(rems(9.0))
-        .overflow_y_scrollbar();
-    for file in &swarm.files {
-        let done = if !file.chosen {
-            tr("Skipped").to_owned()
-        } else if file.size == 0 {
-            i18n::percent(1.0, 0)
-        } else {
-            i18n::percent(file.done as f64 / file.size as f64, 0)
-        };
-        rows = rows.child(
-            h_flex()
-                .gap_3()
-                .px_2()
-                .py_1()
-                .rounded(layout::RADIUS_SM)
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .child(file.path.clone()),
-                )
-                .child(
-                    div()
-                        .w(rems(7.0))
-                        .text_right()
-                        .text_color(t.text_secondary)
-                        .child(bytes(file.size)),
-                )
-                .child(div().w(rems(7.0)).text_right().child(done)),
-        );
-    }
-    v_flex()
-        .gap_1()
-        .child(head)
-        .child(rows)
-        .into_any_element()
-}
-
 /// The torrent's General tab: the properties upstream's window lists.
 fn torrent_general(
     t: &Tokens,
@@ -1874,6 +1922,10 @@ fn torrent_general(
         ),
         (tr("Sent"), bytes(swarm.uploaded)),
         (tr("Share ratio"), ratio),
+        (
+            tr("Shared for"),
+            duration(swarm.shared_secs.saturating_mul(1_000)),
+        ),
         (tr("Saved in"), task.dir.display().to_string()),
         (
             tr("Sharing"),

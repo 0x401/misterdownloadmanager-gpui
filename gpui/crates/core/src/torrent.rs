@@ -6,9 +6,9 @@
 //! do for their engines. A magnet first asks the swarm for its file list, then
 //! the same session starts it; both steps run off the window's thread.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -199,8 +199,6 @@ struct SessionPlan {
     lsd: bool,
     proxy: Option<String>,
     blocklist: Option<std::path::PathBuf>,
-    /// Stop the engine when no torrent is running (Options → Torrent settings).
-    stop_idle: bool,
 }
 
 /// Owns the torrent session: started at launch, and again when a torrent comes
@@ -210,12 +208,17 @@ pub struct TorrentHub {
     /// The user's own trackers, added to every new public torrent (#1959).
     extra_trackers: Arc<Mutex<Vec<String>>>,
     plan: SessionPlan,
+    /// Stop the engine when no torrent is running (Options → Torrent settings).
+    stop_idle: AtomicBool,
     /// The upload cap the settings ask for, kept so a session started again
     /// after an idle stop has it too.
     upload_cap: Mutex<Option<u64>>,
     session: Mutex<Option<Arc<mdm_torrent::Torrents>>>,
     startup_error: Option<String>,
     jobs: Arc<Mutex<HashMap<u64, Job>>>,
+    /// Metadata lookups still running (the Add sheet's, before a row exists):
+    /// the idle stop must not take the session out from under one.
+    probes: Arc<AtomicUsize>,
     next_id: AtomicU64,
     limits: Arc<Mutex<SharingLimits>>,
 }
@@ -265,16 +268,17 @@ impl TorrentHub {
                 .then(|| torrent_proxy(&settings.proxy))
                 .flatten(),
             blocklist,
-            stop_idle: settings.torrent_stop_idle,
         };
         Some(Self {
             runtime,
             extra_trackers: Arc::new(Mutex::new(settings.torrent_extra_trackers.clone())),
             plan,
+            stop_idle: AtomicBool::new(settings.torrent_stop_idle),
             upload_cap: Mutex::new(upload_limit(settings)),
             session: Mutex::new(session),
             startup_error,
             jobs: Arc::new(Mutex::new(HashMap::new())),
+            probes: Arc::new(AtomicUsize::new(0)),
             next_id: AtomicU64::new(1),
             limits: Arc::new(Mutex::new(limits)),
         })
@@ -284,6 +288,8 @@ impl TorrentHub {
     /// at once. The SOCKS5 choice needs a new session and is read at startup.
     pub fn update_settings(&self, settings: &Settings) {
         *self.extra_trackers.lock().unwrap() = settings.torrent_extra_trackers.clone();
+        self.stop_idle
+            .store(settings.torrent_stop_idle, Ordering::Relaxed);
         *self.limits.lock().unwrap() = SharingLimits::of(settings);
         *self.upload_cap.lock().unwrap() = upload_limit(settings);
         if let Some(session) = self.session() {
@@ -327,19 +333,24 @@ impl TorrentHub {
     /// Options → Torrent settings: with nothing running, the engine lets go of
     /// its DHT, its listening port and the session's memory.
     pub fn stop_if_idle(&self) {
-        if !self.plan.stop_idle {
+        if !self.stop_idle.load(Ordering::Relaxed) {
             return;
         }
         let busy = self
             .jobs
             .lock()
             .map(|jobs| jobs.values().any(|job| !job.ended))
-            .unwrap_or(true);
+            .unwrap_or(true)
+            || self.probes.load(Ordering::Relaxed) > 0;
         if busy {
             return;
         }
-        if let Ok(mut slot) = self.session.lock() {
-            slot.take();
+        let session = self.session.lock().ok().and_then(|mut slot| slot.take());
+        // Stop it before anything can start another: the old session holds the
+        // listening port and the DHT until `stop` finishes, so dropping it and
+        // starting at once made the next torrent's session fail to start.
+        if let Some(session) = session {
+            self.runtime.block_on(session.stop());
         }
     }
 
@@ -411,6 +422,8 @@ impl TorrentHub {
         let progress = Arc::new(Lookup::default());
         let from_magnet = matches!(&source, Source::Magnet(_));
         let (out, watch) = (result.clone(), progress.clone());
+        let probes = self.probes.clone();
+        probes.fetch_add(1, Ordering::Relaxed);
         self.runtime.handle().spawn(async move {
             let answer = session
                 .metadata(&source, Duration::from_secs(180), Some(&watch))
@@ -419,6 +432,7 @@ impl TorrentHub {
             if let Ok(mut slot) = out.lock() {
                 *slot = Some(answer);
             }
+            probes.fetch_sub(1, Ordering::Relaxed);
         });
         Some(Probe {
             result,
@@ -472,6 +486,27 @@ impl TorrentHub {
             paused,
         );
         id
+    }
+
+    /// Change which of the torrent's files are downloaded. `files` indexes
+    /// into the torrent's file list, padding files included, as the Add sheet's
+    /// ticks and the Files tab do.
+    pub fn choose_files(&self, id: u64, files: Vec<usize>) {
+        let Some(session) = self.ensure_session() else {
+            return;
+        };
+        let hash = self
+            .jobs
+            .lock()
+            .ok()
+            .and_then(|jobs| jobs.get(&id).and_then(|job| job.hash.clone()));
+        let Some(hash) = hash else {
+            return;
+        };
+        let chosen: HashSet<usize> = files.into_iter().collect();
+        self.runtime.handle().spawn(async move {
+            let _ = session.choose(&hash, &chosen).await;
+        });
     }
 
     /// Start a magnet, or a `.torrent` whose bytes are already read, without
@@ -650,15 +685,20 @@ impl TorrentHub {
     /// read. Upstream's watch thread only gathers these while somebody wants
     /// them; asking keeps them fresh without waiting on librqbit's state lock.
     pub fn swarm(&self, id: u64) -> Option<Swarm> {
-        let (hash, uploaded) = {
+        let (hash, uploaded, shared_secs) = {
             let jobs = self.jobs.lock().ok()?;
             let job = jobs.get(&id)?;
-            (job.hash.clone()?, job.uploaded_total)
+            (
+                job.hash.clone()?,
+                job.uploaded_total,
+                job.finished.map(|at| at.elapsed().as_secs()).unwrap_or(0),
+            )
         };
         let mut swarm = self.session().map(|session| session.seen_swarm(&hash))?;
         // Seen's stats restart at zero on resume; General shows what it sent in
-        // every run, as the original window does.
+        // every run, and how long it has shared, as the original window does.
         swarm.uploaded = uploaded;
+        swarm.shared_secs = shared_secs;
         Some(swarm)
     }
 

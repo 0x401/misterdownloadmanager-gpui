@@ -553,6 +553,9 @@ pub struct Peer {
 /// One of a torrent's files, as its Files tab shows it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SwarmFile {
+    /// Its place in the torrent's file list (padding included), as
+    /// `Torrents::choose` takes them.
+    pub index: usize,
     /// Relative to the torrent's folder.
     pub path: String,
     pub size: u64,
@@ -578,6 +581,8 @@ pub struct Swarm {
     pub peers_seen: usize,
     /// Bytes of the chosen files that are there.
     pub done: u64,
+    /// How long it has been sharing since it finished (0 while downloading).
+    pub shared_secs: u64,
 }
 
 /// How the session runs (#40: each of these is the person's to choose, Torrent settings).
@@ -2111,6 +2116,7 @@ fn read_all(
                     .enumerate()
                     .filter(|(_, f)| !f.padding)
                     .map(|(ix, f)| SwarmFile {
+                        index: ix,
                         path: f.path.display().to_string(),
                         size: f.size,
                         done: seen.stats.file_done.get(ix).copied().unwrap_or(0),
@@ -2125,6 +2131,7 @@ fn read_all(
                     uploaded: seen.stats.uploaded,
                     peers_seen: seen.stats.peers_seen,
                     done: seen.stats.done,
+                    shared_secs: 0,
                 });
             }
             (hash, seen)

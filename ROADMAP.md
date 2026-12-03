@@ -2517,6 +2517,9 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Website: the home page names its maker above the contributors' photos, and every photo
   there opens the Contributors page
 - ✅ Android, Google Play edition: yt-dlp 2026.11.23 built in (the other editions update their own)
+- ✅ Downloads go on by themselves after a graphics driver reset (Windows' TDR) or a lost graphics
+  card: MDM starts again and carries on the downloads that were running
+  ([#2278](https://github.com/anefzaoui/misterdownloadmanager/issues/2278))
 - ✅ Options: a translated page title too long for the room beside its icon takes two lines
   instead of running over the icon
   ([#2250](https://github.com/anefzaoui/misterdownloadmanager/issues/2250))

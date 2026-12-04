@@ -115,6 +115,19 @@ fn categories_setting() -> Option<String> {
 }
 
 fn main() {
+    // The command line, upstream's shape (#25: one download engine shipped, not
+    // two): the `misterdownloadmanager-cli` launcher starts this program with
+    // `--cli` (or names it in a link), and the commands run here, headless — no
+    // window, no single-instance lock, just the shared data folder and the
+    // command's exit code.
+    if let Some(launch) = mdm_cli::launched(std::env::args_os().collect()) {
+        mdm_ipc::set_data_dir(mdm_core::store::data_dir());
+        // The commands end with 0 or 1 (`ExitCode::to_u8` is not usable here).
+        if mdm_cli::main(launch.args) == std::process::ExitCode::SUCCESS {
+            return;
+        }
+        std::process::exit(1);
+    }
     if let Some(result) = cli_command() {
         if let Err(why) = result {
             eprintln!("{why}");

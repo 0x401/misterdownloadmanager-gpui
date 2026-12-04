@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-本项目 `gpui-kit` 分支用 **GPUI / GPUI Kit** 重写 Mister Download Manager 的 UI，在复用上游下载、种子、视频与图库等引擎能力的基础上，提供更现代的桌面界面。
+Mister Download Manager 是一款跨平台下载管理器，其桌面端界面用 **GPUI / GPUI Kit** 构建，在复用上游下载、种子、视频与图库等引擎能力的基础上，提供更现代的桌面体验。
 
 ## 代码结构
 

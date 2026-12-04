@@ -2,7 +2,7 @@
 
 [Simplified Chinese](README.zh-CN.md)
 
-The `gpui-kit` branch rebuilds the Mister Download Manager interface with **GPUI / GPUI Kit**, reusing the upstream download, torrent, video and gallery engines while providing a more modern desktop experience.
+Mister Download Manager is a cross-platform download manager whose desktop interface is built with **GPUI / GPUI Kit**, reusing the upstream download, torrent, video and gallery engines while providing a modern desktop experience.
 
 ## Repository layout
 

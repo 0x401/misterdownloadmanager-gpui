@@ -22,7 +22,8 @@
 // (Content-Disposition), torrents (a tracker's .torrent stays with the browser
 // while Torrent settings leave torrents alone, #1058), magnet (magnet:? links clicked in a page
 // follow Torrent settings, and right-click always sends them, #2025), redirect, redirectNames (a link that only redirects to its file, named by
-// the file's own answer: filename*, a percent-encoded filename, relative and two redirects, #1427), leadon (a page going to the file by script, #374), form (POST, 303), alt (Alt+click leaves it
+// the file's own answer: filename*, a percent-encoded filename, relative and two redirects, #1427), onetime (a one-time
+// link the browser's own request spent, answering 517 after: MDM goes on where the browser's download ended, #2358), leadon (a page going to the file by script, #374), form (POST, 303), alt (Alt+click leaves it
 // to the browser: a link, a redirect, a page's script, a bot check's page that runs its script first,
 // #1494; Firefox's own default too, #332), sites (a listed
 // site's page linking to a file on another host leaves it to the browser, #1049), manylinks
@@ -57,8 +58,10 @@
 // beforeplay (a video that hasn't played: the stream address its page wrote for the player looked
 // up, only what the page names asked for, "Download best" downloading it, #1826),
 // qualities (the button's menu: a stream's qualities looked up by MDM, with their sizes; the one
-// picked downloads with its progress window only, MDM's main window hidden), page (the menu on a
-// real video page, E2E_VIDEO_PAGE, and the line E2E_VIDEO_PICK downloaded: off by default), video (shown,
+// picked downloads with its progress window only, MDM's main window hidden), qualitiesDialog
+// (the stream's 360p row opens Download video with it selected; Cancel adds nothing, Download Now
+// adds it; #1114), page (the menu on a real video page, E2E_VIDEO_PAGE, and the line E2E_VIDEO_PICK
+// downloaded: off by default), video (shown,
 // clicked, dragged, kept; "never on the site" in the last browser; the button's clicks go through
 // its menu's "Open in…" to the Download video window, as in csp, hls, streams, sniffed and
 // inplace), panelOptions (the button follows Options in an open tab: off, on, its size, the site
@@ -971,7 +974,7 @@ async function firefox(bin, profile, dl, page, ready, name = "Firefox") {
       const urlPatterns = hosts.flatMap((hostname) => ["http", "https"].map((protocol) => ({ type: "pattern", protocol, hostname })));
       await bidi.send("network.addIntercept", { phases: ["beforeRequestSent"], urlPatterns, contexts: [context] });
     };
-    return {
+    const session = {
       // Why the browser can't answer any more (it didn't answer in time, or went away), or null.
       gone: () => bidi.failure,
       // A BiDi command, and the tab's context (the survey case: its frames).
@@ -981,8 +984,20 @@ async function firefox(bin, profile, dl, page, ready, name = "Firefox") {
       serve,
       // Another add-on (the folder `dir`), temporary beside ours: its ID; and removed again.
       // `dir` a folder, or an extensionData (ours again, as an update brings it: firefoxExtension).
-      install: async (dir) =>
-        (await bidi.send("webExtension.install", { extensionData: typeof dir === "string" ? { type: "path", path: dir } : dir })).extension,
+      install: async (dir) => {
+        const id = (await bidi.send("webExtension.install", { extensionData: typeof dir === "string" ? { type: "path", path: dir } : dir })).extension;
+        if (id === FIREFOX_ID) {
+          const base = await inBrowser(`(() => {
+            const p = typeof WebExtensionPolicy !== "undefined" && WebExtensionPolicy.getByID(${JSON.stringify(id)});
+            if (p && p.mozExtensionHostname) return "moz-extension://" + p.mozExtensionHostname + "/";
+            const u = JSON.parse(Services.prefs.getStringPref("extensions.webextensions.uuids", "{}") || "{}")[${JSON.stringify(id)}];
+            return u ? "moz-extension://" + u + "/" : "";
+          })()`);
+          if (!base) throw new Error(`${name}'s add-on (${id}): no moz-extension UUID after install`);
+          session.base = base;
+        }
+        return id;
+      },
       uninstall: (id) => bidi.send("webExtension.uninstall", { extension: id }),
       inBrowser,
       base: `moz-extension://${FIREFOX_UUID}/`,
@@ -1015,6 +1030,7 @@ async function firefox(bin, profile, dl, page, ready, name = "Firefox") {
         stop();
       },
     };
+    return session;
   } catch (e) {
     stop();
     throw e;
@@ -1360,6 +1376,48 @@ foreach ($w in $A::RootElement.FindAll([System.Windows.Automation.TreeScope]::Ch
   return /PRESSED/.test(spawnSync("powershell", ["-NoProfile", "-Command", script], { encoding: "utf8" }).stdout);
 }
 
+function videoSelectedQuality(pid, quality) {
+  if (!WIN) throw new Skip(NO_UIA);
+  const script = `
+Add-Type -AssemblyName UIAutomationClient; Add-Type -AssemblyName UIAutomationTypes
+$A = [System.Windows.Automation.AutomationElement]
+$pid_ = New-Object System.Windows.Automation.PropertyCondition($A::ProcessIdProperty, ${pid})
+$edit = New-Object System.Windows.Automation.AndCondition(
+  (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)),
+  (New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, 'Page address')))
+foreach ($w in $A::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $pid_)) {
+  if (-not $w.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $edit)) { continue }
+  foreach ($e in $w.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) {
+    if ($e.Current.Name -match '(^|\\D)${quality}p(\\D|$)') {
+      try { if ($e.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected) { 'SELECTED ' + $e.Current.Name; break } } catch { }
+    }
+  }
+}`;
+  const out = spawnSync("powershell", ["-NoProfile", "-Command", script], { encoding: "utf8" }).stdout;
+  const m = /^SELECTED (.*)$/m.exec(out);
+  return m ? m[1].trim() : null;
+}
+
+function videoCancel(pid) {
+  if (!WIN) throw new Skip(NO_UIA);
+  const script = `
+Add-Type -AssemblyName UIAutomationClient; Add-Type -AssemblyName UIAutomationTypes
+$A = [System.Windows.Automation.AutomationElement]
+$pid_ = New-Object System.Windows.Automation.PropertyCondition($A::ProcessIdProperty, ${pid})
+$edit = New-Object System.Windows.Automation.AndCondition(
+  (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)),
+  (New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, 'Page address')))
+$cancel = New-Object System.Windows.Automation.AndCondition(
+  (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)),
+  (New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, 'Cancel')))
+foreach ($w in $A::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $pid_)) {
+  if (-not $w.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $edit)) { continue }
+  $b = $w.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cancel)
+  if ($b) { $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); 'CANCELLED'; break }
+}`;
+  return /CANCELLED/.test(spawnSync("powershell", ["-NoProfile", "-Command", script], { encoding: "utf8" }).stdout);
+}
+
 // Whether the Download video window's "Download Now" is enabled: yt-dlp looked the address up
 // and offered something to download (#155). null while the window isn't open.
 function videoReady(pid) {
@@ -1697,23 +1755,27 @@ async function videoButton(session, never) {
       return p && p.state === "off" ? p : null;
     });
   };
-  let off = await neverHere();
-  await until("the site in the app's list", 15000, listed);
-  // "Turn on": the site off the app's list again.
-  const on = off.acts.find((a) => a.act === "on");
-  if (!on) throw new Error(`no "Turn on": ${JSON.stringify(off)}`);
-  await session.mouse(on.x, on.y, "click");
-  await until("the site off the app's list", 15000, () => !listed());
-  b = await hover(session, v);
-  if (!b) throw new Error("no button after Turn on");
-  off = await neverHere();
-  await until("the site in the app's list", 15000, listed);
-  // Its state shown a moment, then gone once the pointer leaves.
-  await session.mouse(5, 5);
-  await until("the button gone", 10000, async () => !(await rect(session, "mdm-video-button")));
-  await session.navigate(page);
-  if (await hover(session, v)) throw new Error("the button still shows on a site it should never show on");
-  return "shown, clicked (its file downloaded, Show), its menu's window, dragged, kept, never on the site, turned on, never again";
+  try {
+    let off = await neverHere();
+    await until("the site in the app's list", 15000, listed);
+    // "Turn on": the site off the app's list again.
+    const on = off.acts.find((a) => a.act === "on");
+    if (!on) throw new Error(`no "Turn on": ${JSON.stringify(off)}`);
+    await session.mouse(on.x, on.y, "click");
+    await until("the site off the app's list", 15000, () => !listed());
+    b = await hover(session, v);
+    if (!b) throw new Error("no button after Turn on");
+    off = await neverHere();
+    await until("the site in the app's list", 15000, listed);
+    // Its state shown a moment, then gone once the pointer leaves.
+    await session.mouse(5, 5);
+    await until("the button gone", 10000, async () => !(await rect(session, "mdm-video-button")));
+    await session.navigate(page);
+    if (await hover(session, v)) throw new Error("the button still shows on a site it should never show on");
+    return "shown, clicked (its file downloaded, Show), its menu's window, dragged, kept, never on the site, turned on, never again";
+  } finally {
+    await labUnlisted();
+  }
 }
 
 // ---- the button kept out of the way (#1735, the feedback of 2026-11-23) -----------------------
@@ -3728,6 +3790,7 @@ const CASES = {
     const cases = [
       ["both", `e2e Report – both ${t.name}.zip`, star, (f) => `/redirect?to=${enc(`/${f}`)}`],
       ["star only", `e2e Report – star ${t.name}.zip`, (n) => `attachment; filename*=UTF-8''${enc(n)}`, (f) => `/redirect?to=${enc(`/${f}`)}`],
+      ["Latin-1", `e2e café ${t.name}.zip`, (n) => `attachment; filename="fallback.bin"; filename*=ISO-8859-1'fr'${n.replace("é", "%E9").replaceAll(" ", "%20")}`, (f) => `/redirect?to=${enc('/' + f)}`],
       ["plain %20", `e2e Report plain ${t.name}.zip`, (n) => `attachment; filename="${n.replaceAll(" ", "%20")}"`, (f) => `/redirect?to=${enc(`/${f}`)}`],
       ["relative", `e2e Report – relative ${t.name}.zip`, star, (f) => `/redirect?to=${enc(f)}`],
       ["two", `e2e Report – two ${t.name}.zip`, star, (f) => `/redirect?to=${enc(`/redirect?to=${enc(`/${f}`)}`)}`],
@@ -3758,6 +3821,48 @@ const CASES = {
       done.push(label);
     }
     return `named by the file's own answer: ${done.join(", ")}`;
+  },
+
+  // #2358: a one-time link that only redirects to its file (an ebook site's /dl/): the browser's own
+  // request spends it before any extension knows it is a download, and asked again it answers
+  // its site's own status (517) and a page. MDM goes on where the browser's download ended: a
+  // .zip (named by the browser), and a PDF and an MP3 sent inline under their own names, which the
+  // browser names after the address ("redirection.pdf", #948's rule) and MDM by the file's own answer.
+  async onetime(t) {
+    const enc = encodeURIComponent;
+    const cases = [
+      ["zip", `e2e-once-${t.name}.zip`, (f) => `/gen/1M/${f}`, "Compressed"],
+      ["pdf inline", `e2e Book once ${t.name}.pdf`, (f) => `/gen/1M/redirection?inline=1&cd=${enc(f)}&type=application%2Fpdf`, "Documents"],
+      // The same way for a type IDM, when it runs, leaves to the browser.
+      ["mp3 inline", `e2e Talk once ${t.name}.mp3`, (f) => `/gen/1M/redirection?inline=1&cd=${enc(f)}&type=audio%2Fmpeg`, "Music"],
+    ];
+    const done = [];
+    for (const [label, file, target, sub] of cases) {
+      // As in `opened`: IDM, when it runs, takes a PDF the browser would show.
+      const idmTakes = idmRunning && label.startsWith("pdf");
+      if (label.includes("inline") && (idmTakes || (t.kind === "chromium" && t.session.major < 128))) {
+        done.push(`${label} (left out: ${idmTakes ? "IDM runs and takes it" : "needs Chromium 128"})`);
+        continue;
+      }
+      const token = `${t.name}-${label}-${Date.now()}`.replace(/\W/g, "");
+      const link = `/dl/${token}?spent=517&to=${enc(target(file))}`;
+      await clickLink(t, link);
+      try {
+        await arrived(file, 1 << 20, sub);
+      } catch (e) {
+        const log = (await requests(`/dl/${token}`)).map(brief).join("; ");
+        e.message = `${label}: ${e.message} [the link's requests: ${log || "none"}; the browser's folder: ${fs.readdirSync(t.dl).join(", ") || "empty"}]`;
+        throw e;
+      }
+      await keptNothing(t.dl);
+      const asked = await requests(`/dl/${token}`);
+      if (asked[0].status !== 302) throw new Error(`${label}: the browser's request for the link got ${brief(asked[0])}`);
+      if (asked.slice(1).some((e) => e.status !== 517)) throw new Error(`${label}: the spent link answered ${asked.map(brief).join("; ")}`);
+      const wrong = fs.readdirSync(path.join(downloads, sub)).filter((f) => /^redirection/.test(f));
+      if (wrong.length) throw new Error(`${label}: saved under the address's name: ${wrong.join(", ")}`);
+      done.push(`${label} (the spent link asked ${asked.length - 1} more time(s), answered 517)`);
+    }
+    return `from where the browser's download ended: ${done.join(", ")}`;
   },
 
   // A page that goes to the file by script (#374): MDM gets the file's address, not the page's.
@@ -3965,6 +4070,28 @@ const CASES = {
     // Link grabber looks its links up: stopped with the app (the next case starts another).
     await stopApp();
     return `${links} links in ${parts} parts to Link grabber in ${(ms / 1000).toFixed(1)} s${windows}; no help page (${clicked})`;
+  },
+
+  // Chromium's installed URL exception for Drive's Print tab (#2322). The opened case below
+  // downloads real inline PDFs through the same header rule.
+  async drivePrint(t) {
+    if (t.kind !== "chromium" || t.session.major < 128) throw new Skip("requires Chromium's opened-file rule");
+    const result = await t.session.inExtension(`(async () => {
+      const dnr = chrome.declarativeNetRequest;
+      const rules = await dnr.getSessionRules();
+      const actions = async (url) => {
+        const { matchedRules } = await dnr.testMatchOutcome({
+          url, type: "main_frame",
+        });
+        return matchedRules.map(m => rules.find(r => r.id === m.ruleId)?.action.type);
+      };
+      const root = "https://doc-0a-1b-apps-viewer.googleusercontent.com";
+      return [await actions(root + "/viewer/secure/pdf/document"), await actions(root + "/download/file.pdf")];
+    })()`);
+    if (!result[0].includes("allow") || result[0].includes("modifyHeaders") || result[1].includes("allow")) {
+      throw new Error(`Drive preview / ordinary PDF matched ${JSON.stringify(result)}`);
+    }
+    return "Drive's print URL matches the exception; the ordinary file URL does not";
   },
 
   // Files the browser would show or play, made downloads, MDM's (Chromium 128+, Firefox): typed
@@ -5531,6 +5658,82 @@ thumb.addEventListener("mouseleave", () => { preview.classList.add("off"); docum
     }
   },
 
+  // #1114: picking 360p in the browser's qualities menu opens the real Download video window
+  // with that choice already selected; Cancel adds nothing, while Download Now adds that job.
+  async qualitiesDialog(t) {
+    if (t.kind !== "chromium" && t.kind !== "firefox") throw new Skip("real Chrome or Firefox only");
+    if (!WIN) throw new Skip(NO_UIA);
+    if (!ytdlp) throw new Skip("no yt-dlp (E2E_YTDLP or PATH)");
+    if (!ffmpeg) throw new Skip("no ffmpeg (E2E_FFMPEG or PATH)");
+    const settingsFile = path.join(data, "downloads.json");
+    await stopApp();
+    const settings = JSON.parse(fs.readFileSync(settingsFile, "utf8"));
+    const originalShowStartDialog = settings.settings.show_start_dialog;
+    settings.settings.show_start_dialog = true;
+    fs.writeFileSync(settingsFile, JSON.stringify(settings));
+    try {
+      // An existing destination keeps Download Now clear of the separate Create folder question.
+      fs.mkdirSync(path.join(downloads, "Video"), { recursive: true });
+      await startApp();
+      const pid = appPid();
+      // This isolated harness shares one app data folder across browser cases. Remove only its
+      // earlier local HLS jobs so Download Now cannot stop at the duplicate-download question.
+      const earlierHls = (await mdmList()).filter((d) => d.url.startsWith(`${LAB}/hls/`)).map((d) => d.id);
+      if (earlierHls.length) await ipc({ action: "delete", ids: earlierHls });
+      if ((await mdmList()).some((d) => d.url.startsWith(`${LAB}/hls/`))) throw new Error("could not clear earlier local HLS jobs");
+      const handoff = async (pageQuery, title) => {
+        await t.session.navigate(`${LAB}/page?hls=1&case=${pageQuery}`);
+        if (await until("the stream player", 15000, () => t.session.evaluate("document.body.dataset.stream || ''")) !== "done") throw new Error("the stream player did not start");
+        const v = await rect(t.session, "#player");
+        const beforeHover = lookupsLogged().length;
+        if (!(await hover(t.session, v))) throw new Error("no button over the stream's player");
+        // Hovering the video itself is not the lookup trigger; clickArrow moves to the pill and
+        // opens its menu before the delayed lookup can make the button fade.
+        await clickArrow(t.session);
+        const menu = await until("the qualities menu", 60000, async () => {
+          const p = await t.session.picks("row");
+          return p && !p.busy && p.rows.length ? p : null;
+        });
+        const lookupAt = lookupsLogged().length;
+        if (lookupAt !== beforeHover + 1) throw new Error(`opening the qualities menu caused ${lookupAt - beforeHover} lookups, expected one`);
+        if (lookupsLogged().length !== lookupAt) throw new Error("opening the menu caused another lookup beyond the hover lookup");
+        const row = menu.rows.find((r) => r.kind === "video" && /\b360p\b/.test(r.name));
+        if (!row) throw new Error(`no 360p video row in the browser menu: ${JSON.stringify(menu.rows.map((r) => r.name))}`);
+        const jobsBefore = new Set((await mdmList()).map((d) => d.id));
+        await t.session.mouse(row.x, row.y, "click");
+        await until(`${title}: native Download video window`, 15000, () => appWindows(pid).includes(VIDEO_WINDOW));
+        const address = await until("the native window's Page address", 15000, () => videoAddress(pid));
+        if (address !== `${LAB}/hls/master.m3u8`) throw new Error(`the dialog address is ${address}, not the clicked stream manifest`);
+        await until("Download Now ready", 45000, () => videoReady(pid));
+        const selected = await until("the browser-picked 360p selected in the native dialog", 5000, () => videoSelectedQuality(pid, 360));
+        if (!/360p/.test(selected)) throw new Error(`the dialog selected ${selected}, not the browser's 360p row`);
+        if (lookupsLogged().length !== lookupAt) throw new Error("opening the native dialog caused another qualities lookup");
+        return { lookupAt, jobsBefore };
+      };
+
+      const first = await handoff("dialog-cancel", "first hand-off");
+      if ((await mdmList()).some((d) => !first.jobsBefore.has(d.id))) throw new Error("a job was added while the ready native dialog was open");
+      if (!videoCancel(pid)) throw new Error("the native dialog's Cancel button was not available");
+      await until("the cancelled Download video window to close", 5000, () => !appWindows(pid).includes(VIDEO_WINDOW));
+      if ((await mdmList()).some((d) => !first.jobsBefore.has(d.id))) throw new Error("Cancel added a download job");
+      if (lookupsLogged().length !== first.lookupAt) throw new Error("Cancel caused another qualities lookup");
+
+      // A new page instance gets its own lookup and hand-off after the first dialog was cancelled.
+      const second = await handoff("dialog-download", "second hand-off");
+      if ((await mdmList()).some((d) => !second.jobsBefore.has(d.id))) throw new Error("a job appeared before Download Now in the second dialog");
+      if (!videoDownloadNow(pid)) throw new Error('the native "Download Now" button was not available');
+      const item = await until("the confirmed browser-picked 360p job", 15000, async () => (await mdmList()).find((d) => !second.jobsBefore.has(d.id)));
+      if (item.url !== `${LAB}/hls/master.m3u8`) throw new Error(`the confirmed job uses ${item.url}`);
+      if (lookupsLogged().length !== second.lookupAt) throw new Error("confirming the cached choice caused another qualities lookup");
+      return `${t.name}: browser menu picked 360p; Cancel added no job; new-page hand-off picked 360p and Download Now added ${item.file}`;
+    } finally {
+      await stopApp();
+      const latest = JSON.parse(fs.readFileSync(settingsFile, "utf8"));
+      latest.settings.show_start_dialog = originalShowStartDialog;
+      fs.writeFileSync(settingsFile, JSON.stringify(latest));
+    }
+  },
+
   // #1662: the button's menu has "Download a part from here..." under "All qualities and
   // subtitles...": it opens the app's Download video window for the video, its part starting at
   // the second the player is at (the app says so in its log).
@@ -6441,6 +6644,7 @@ body{margin:0;font:16px system-ui}
       await s.mouse(await mainPart(s, b), (b.t + b.b) / 2, "click");
     };
     const done = [];
+    await labUnlisted();
     await stopApp();
     try {
       fs.renameSync(nmhost, away);

@@ -808,7 +808,10 @@ const ok = (what) => {
   load(ex.api, false);
   await settle();
   const added = ex.calls.filter((c) => c[0] === "dnr").pop()[1].addRules;
-  assert.equal(added.length, 1, "one rule: no allow rules of their own");
+  assert.equal(added.length, 2, "user exclusions share one header rule; Drive's print path has its own exception");
+  const preview = added.find((rule) => rule.action.type === "allow");
+  assert.ok(preview.priority > added[0].priority);
+  assert.deepEqual(preview.condition.resourceTypes, added[0].condition.resourceTypes);
   assert.deepEqual(added[0].condition.excludedRequestDomains, ["docs.test", "files.test"]);
   assert.deepEqual(added[0].condition.excludedInitiatorDomains, ["docs.test", "files.test"]);
   const off = fakeApi({ firefox: false, rules: { opened: false } });
@@ -1377,6 +1380,10 @@ const ok = (what) => {
       [{ token: "t1", choice: 0, storeId: "firefox-private" }, true, undefined, undefined],
       "the tab's window and container, not the page's say",
     );
+    // Browser picks contain only the lookup token and selected row; settings control confirmation in MDM.
+    await ask(listeners, { type: "video-pick", token: "t1", choice: 0, startNow: false }, sender);
+    const directPick = natives(calls).filter((x) => x.videoPick).at(-1).videoPick;
+    assert.deepEqual(directPick, { token: "t1", choice: 0, storeId: "firefox-container-2" });
     // An answer without `lookup`: the lookup is gone; a pick gets the window.
     answers.videoPoll = { ok: true };
     answers.videoPick = { ok: true };
@@ -1880,6 +1887,74 @@ const MPD = (protect) => `<?xml version="1.0"?>
   ok("a stream goes with the Referer, Origin and cookies its player sent (#900)");
 }
 {
+  // A YouTube tab signed in as another of the browser's Google accounts than the first: its
+  // page's requests to YouTube's API name the account (X-Goog-AuthUser, its place among the
+  // signed-in ones; X-Goog-PageId, a brand channel's), and the last one goes with the button's
+  // click and the quality menu's look-up, so yt-dlp asks as that account (a members-only video).
+  // The first account's own channel, a request naming none, or another site's add nothing. Kept
+  // in the session's storage while the service worker sleeps; forgotten with the tab.
+  const ask = (listeners, m, sender) => new Promise((r) => listeners.message(m, sender, (x) => r(JSON.parse(JSON.stringify(x)))));
+  for (const firefox of [false, true]) {
+    const watch = "https://www.youtube.com/watch?v=2s8ryZpSkwc";
+    const tabs = { 9: { id: 9, url: watch, title: "A members' video - YouTube" } };
+    const session = {};
+    const opts = { firefox, tabs, session, rules: { videoLookup: true }, lookup: () => ({ ok: true, lookup: { state: "pending", token: "t1" } }) };
+    const { api, calls, listeners } = fakeApi(opts);
+    load(api, firefox);
+    await settle();
+    let n = 0;
+    const sent = (l, url, user, page) =>
+      l.sendHeaders({
+        requestId: String(++n),
+        tabId: 9,
+        frameId: 0,
+        url,
+        requestHeaders: [{ name: "Accept", value: "*/*" }, ...(user === undefined ? [] : [{ name: "X-Goog-AuthUser", value: user }]), ...(page ? [{ name: "X-Goog-PageId", value: page }] : [])],
+      });
+    const player = "https://www.youtube.com/youtubei/v1/player?prettyPrint=false";
+    const sender = { id: "ours", url: watch, frameId: 0, tab: { id: 9, url: watch, incognito: false } };
+    const click = async (l, c) => {
+      await ask(l, { type: "video", url: watch }, sender);
+      return natives(c).filter((m) => m.video).at(-1);
+    };
+    // The watch page loads as the first account's, then its player asks as the chosen one's.
+    sent(listeners, player, "0");
+    sent(listeners, player, "3");
+    sent(listeners, "https://www.youtube.com/youtubei/v1/log_event?alt=json");
+    await settle();
+    assert.deepEqual((await click(listeners, calls)).googleAccount, { authUser: 3 });
+    assert.deepEqual(session.googleAccounts, { 9: { authUser: 3 } }, "kept while the worker sleeps");
+    await ask(listeners, { type: "video-lookup", url: watch, src: "blob:https://www.youtube.com/1", title: "" }, sender);
+    assert.deepEqual(natives(calls).find((x) => x.videoLookup).googleAccount, { authUser: 3 }, "the quality menu's look-up too");
+    // A brand channel of the first account: its page id.
+    sent(listeners, player, "0", "113456789012345678901");
+    await settle();
+    assert.deepEqual((await click(listeners, calls)).googleAccount, { authUser: 0, pageId: "113456789012345678901" });
+    // Another site naming an account, or a value that isn't one: nothing changes.
+    sent(listeners, "https://www.youtube.com.evil.test/youtubei/v1/player", "5");
+    sent(listeners, player, "1; x");
+    sent(listeners, player, "2", "1\r\nX-Evil: 1");
+    await settle();
+    assert.deepEqual((await click(listeners, calls)).googleAccount, { authUser: 2 }, "the page id that could break a header left out");
+    // Back to the first account's own channel: nothing goes, yt-dlp picks it anyway.
+    sent(listeners, player, "0");
+    await settle();
+    assert.equal((await click(listeners, calls)).googleAccount, undefined);
+    assert.deepEqual(session.googleAccounts, {});
+    // The worker stopped and started again: the account the tab used is still known.
+    sent(listeners, player, "3");
+    await settle();
+    const again = fakeApi(opts);
+    load(again.api, firefox);
+    await settle();
+    assert.deepEqual((await click(again.listeners, again.calls)).googleAccount, { authUser: 3 }, "after the worker's restart");
+    again.listeners.tabRemoved(9);
+    await settle();
+    assert.deepEqual(session.googleAccounts, {}, "forgotten with the tab");
+  }
+  ok("a YouTube tab's Google account goes with its video, for a members-only video of another account");
+}
+{
   // The browser stopped the script and started it again: what the tab loaded is read back.
   const session = {};
   const first = fakeApi({ firefox: false, session });
@@ -2207,6 +2282,67 @@ const videoPageOn = (() => {
   assert.ok(!adVideo(v(""), page), "no address yet");
   assert.ok(!adVideo({ currentSrc: "", getAttribute: () => "https://s0.2mdn.net/ad.mp4" }, "not an address"), "an address it can't read: not an ad");
   ok("video.js: a pre-roll ad's player gets no button, the page's own video does");
+}
+
+// A page's own sound player (video.js soundBox, #2324): an <audio> the page keeps out of sight
+// while its own waveform and buttons play it (Freesound's: display: none, 0 x 0, in a 785 x 330
+// player on a sound's page, 212 x 115 ones in a list) gets the button over that player; the box
+// must be the size of a sound player and hold no other player. A sound the page fetched or
+// streams itself (blob:, no controls, in a player bar across the page) gets it once played. A
+// shown <audio> keeps its own button; a page's hidden sounds elsewhere, or one with nothing to
+// play, get none.
+{
+  const source = readText("../../extension/video.js");
+  const start = source.indexOf("  // ---- a page's own sound player: from here");
+  const end = source.indexOf("  // ---- a page's own sound player: end.");
+  assert.ok(start > 0 && end > start, "video.js has soundBox and its end mark");
+  const body = { name: "body" };
+  const html = { name: "html" };
+  const soundBox = new Function("document", "MIN_W", "MIN_AUDIO_H", `${source.slice(start, end)}; return soundBox;`)(
+    { body, documentElement: html },
+    200,
+    24,
+  );
+  // A box of `w` x `h` holding `media` players, inside `parent`.
+  const box = (w, h, parent = body, media = 1) => ({
+    parentElement: parent,
+    getBoundingClientRect: () => ({ width: w, height: h }),
+    querySelectorAll: (sel) => (sel === "audio, video" ? { length: media } : { length: 0 }),
+  });
+  const sound = (parent, over = {}) => ({
+    isConnected: true,
+    currentSrc: "https://cdn.test/previews/1-lq.mp3",
+    controls: true,
+    paused: true,
+    played: { length: 0 },
+    parentElement: parent,
+    getBoundingClientRect: () => ({ width: 0, height: 0 }),
+    ...over,
+  });
+  const column = box(785, 1097);
+  const player = box(785, 330, column);
+  assert.equal(soundBox(sound(player)), player, "a sound's page: its big player");
+  const card = box(212, 120, box(849, 120));
+  const small = box(212, 115, card);
+  assert.equal(soundBox(sound(small)), small, "a list of sounds: each one's small player");
+  const wrap = box(0, 0, player);
+  assert.equal(soundBox(sound(box(40, 40, wrap))), player, "the nearest box the size of a player, a few levels up");
+  assert.equal(soundBox(sound(player, { getBoundingClientRect: () => ({ width: 300, height: 54 }) })), null, "shown with its own controls: its own button");
+  assert.equal(soundBox(sound(player, { currentSrc: "" })), null, "nothing to play yet");
+  const bar = box(1349, 70, column);
+  const fetched = { currentSrc: "blob:https://site.test/0b6f", controls: false };
+  assert.equal(soundBox(sound(bar, { ...fetched, played: { length: 1 } })), bar, "a sound the page fetched or streams (blob:), played: its player bar");
+  assert.equal(soundBox(sound(bar, fetched)), null, "the same, never played: nothing says it is a player's");
+  assert.equal(soundBox(sound(player, { currentSrc: "data:audio/wav;base64,UklGRg==" })), null, "a data: address: nothing to send");
+  assert.equal(soundBox(sound(player, { isConnected: false })), null, "no longer on the page");
+  assert.equal(soundBox(sound(player, { controls: false })), null, "no controls, never played: a page's sound, not a player's");
+  assert.equal(soundBox(sound(player, { controls: false, played: { length: 1 } })), player, "played from the page's own buttons");
+  assert.equal(soundBox(sound(player, { controls: false, paused: false })), player, "playing from them");
+  assert.equal(soundBox(sound(box(785, 330, column, 2))), null, "a box holding two players is neither's");
+  assert.equal(soundBox(sound(column)), null, "a column of the page, too tall for a player");
+  assert.equal(soundBox(sound(body)), null, "straight in the page's body");
+  assert.equal(soundBox(sound(box(10, 10, box(10, 10, box(10, 10, box(10, 10, player)))))), null, "a player more than four levels up");
+  ok("#2324: a sound its page plays from a player of its own: the button over that player");
 }
 
 // video.js paintedOver: a transparent <video> whose player paints its picture on a canvas over the
@@ -2951,7 +3087,7 @@ function samplePage(html) {
 
 // #670: video.js's button against a fake DOM — whether it shows over a video while the page is
 // in full screen, with the popup's option off (as installed) or on.
-function videoButton({ stored = {}, location, iframes, videos, subframe = false, fullscreenMedia = false, topFullscreen = false, fullScreenWindow = false, panelScale, systemDark = false, pageStyle = null } = {}) {
+function videoButton({ stored = {}, location, iframes, videos, audios = [], answer = null, subframe = false, fullscreenMedia = false, topFullscreen = false, fullScreenWindow = false, panelScale, systemDark = false, pageStyle = null } = {}) {
   const source = readText("../../extension/video.js");
   const handlers = {};
   // #2168: the shadow tree's parts by selector (the first asked for each: the script's own),
@@ -3055,7 +3191,7 @@ function videoButton({ stored = {}, location, iframes, videos, subframe = false,
   const doc = {
     title: "A video",
     createElement: (tag) => node(tag),
-    getElementsByTagName: (tag) => (tag === "video" ? (videos !== undefined ? videos : [video]) : []),
+    getElementsByTagName: (tag) => (tag === "video" ? (videos !== undefined ? videos : [video]) : tag === "audio" ? audios : []),
     querySelector: () => null,
     querySelectorAll: (sel) => {
       if (iframes && sel.includes("iframe")) {
@@ -3081,15 +3217,17 @@ function videoButton({ stored = {}, location, iframes, videos, subframe = false,
   // The storage and runtime listeners the script keeps, so changes can be fired at them.
   const storageListeners = [];
   const runtimeListeners = [];
+  const asked = [];
   let currentScale = panelScale;
   const api = {
     i18n: { getMessage: () => "" },
     runtime: {
       id: "ours",
+      // #2324: what the script asked besides `panel`, answered by `answer` when given.
       sendMessage: async (m) =>
         m.type === "panel"
           ? { on: true, ...(topFullscreen ? { topFullscreen: true } : {}), ...(currentScale ? { scale: currentScale } : {}) }
-          : { ok: false },
+          : (asked.push(m), answer ? answer(m) : { ok: false }),
       onMessage: {
         addListener: (f) => runtimeListeners.push(f),
         removeListener: (f) => {
@@ -3167,6 +3305,7 @@ function videoButton({ stored = {}, location, iframes, videos, subframe = false,
   };
   return {
     display: () => root.style.getPropertyValue("display"),
+    asked,
     move,
     setFullscreen: (on) => {
       doc.fullscreenElement = on ? fs : null;
@@ -3414,6 +3553,74 @@ function videoButton({ stored = {}, location, iframes, videos, subframe = false,
   assert.equal(folderSubframe.hasFramePointer(), false, "Folder subframe does not register frame pointer");
   ok("#758: pointer bridge only triggers on player subframe, not Docs or Sheets");
 }
+{
+  // #2324: a page whose only player is its own sound player around a hidden <audio>: the pointer
+  // over that player shows the button; a page's hidden sound outside any player shows none.
+  const rect = { left: 0, top: 0, right: 785, bottom: 330, width: 785, height: 330 };
+  const player = {
+    localName: "div",
+    isConnected: true,
+    parentElement: null,
+    getBoundingClientRect: () => rect,
+    querySelectorAll: (sel) => (sel === "audio, video" ? [audio] : []),
+    querySelector: () => null,
+    closest: () => null,
+    matches: () => false,
+    contains: (n) => n === player || n === audio,
+    getAttribute: () => null,
+  };
+  const audio = {
+    localName: "audio",
+    isConnected: true,
+    currentSrc: "https://cdn.test/previews/1-lq.mp3",
+    controls: true,
+    paused: true,
+    played: { length: 0 },
+    muted: false,
+    loop: false,
+    duration: NaN,
+    parentElement: player,
+    getBoundingClientRect: () => ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }),
+    getAttribute: () => null,
+  };
+  const b = videoButton({ videos: [], audios: [audio] });
+  await b.move();
+  assert.equal(b.display(), "block", "the page's own sound player gets the button");
+  const page = { ...player, getBoundingClientRect: () => ({ left: 0, top: 0, right: 1280, bottom: 2400, width: 1280, height: 2400 }) };
+  const ding = { ...audio, parentElement: page };
+  const none = videoButton({ videos: [], audios: [ding] });
+  await none.move();
+  assert.notEqual(none.display(), "block", "a hidden sound in a box that is no player: no button");
+  ok("#2324: the button shows over a page's own sound player, not over a page holding a hidden sound");
+
+  // Its <audio> plays a blob: (the page fetched the sound and plays it from memory, no controls,
+  // in a player bar): its look-up asks what the tab played for a sound first, which needs no
+  // look-up from the app (MDM 0.5.2 has none: its window got the page, which yt-dlp can't read);
+  // the page only when the tab played nothing that fits.
+  const R = "https://calls.test/api/recording/42";
+  const fetched = { ...audio, currentSrc: "blob:https://calls.test/0b6f", controls: false, played: { length: 1 }, duration: 115 };
+  const bar = { ...player, querySelectorAll: (sel) => (sel === "audio, video" ? [fetched] : []), contains: (n) => n === bar || n === fetched };
+  fetched.parentElement = bar;
+  const lookAfterRest = async (b) => {
+    await b.move();
+    await b.frames();
+    await new Promise((r) => setTimeout(r, 700));
+    await settle();
+  };
+  const found = videoButton({
+    videos: [],
+    audios: [fetched],
+    answer: (m) => (m.type === "video-played" ? { played: { url: R, stream: false, ext: "wav", size: 132344, height: 0, duration: 0 } } : { fallback: true }),
+  });
+  await lookAfterRest(found);
+  assert.equal(found.display(), "block", "a player bar playing a blob: gets the button");
+  assert.deepEqual(found.asked.map((m) => m.type), ["video-played"], "what the tab played, asked first; the page not looked up");
+  assert.deepEqual([found.asked[0].audio, found.asked[0].duration, found.asked[0].alone], [true, 115, true], "asked as the page's one sound player, of its length");
+  const nothing = videoButton({ videos: [], audios: [fetched], answer: (m) => (m.type === "video-played" ? {} : { fallback: true }) });
+  await lookAfterRest(nothing);
+  assert.deepEqual(nothing.asked.map((m) => m.type), ["video-played", "video-lookup"], "nothing that fits: the page, as before");
+  ok("#2324: a sound player playing a blob: asks what the tab played first, then the page");
+}
 
 // The qualities' menu (video.js; its plain functions run here): the questions' pace and their
 // minute, a row's text, and what a page can never make it do.
@@ -3433,6 +3640,120 @@ function videoButton({ stored = {}, location, iframes, videos, subframe = false,
     throw new Error(`${name}: no end`);
   };
   const make = (names, value) => new Function(`${names.map(fn).join("\n")}\nreturn ${value};`)();
+  // A selected quality is sent directly; SENT stays neutral, BUSY leaves it retryable, and stale choices fail closed.
+  {
+    const messages = [];
+    const statuses = [];
+    const windows = [];
+    const context = {
+      LOOKUP_MS: 60000, t: (key) => key, endStatus() {},
+      within: (promise) => promise,
+      setStatus: (status) => statuses.push(status),
+      showFlash: (action) => statuses.push(action),
+      useWindow: (...args) => { windows.push(args); },
+      send: async (message) => { messages.push({ ...message }); return { lookup: { state: "sent" } }; },
+    };
+    vm.createContext(context);
+    vm.runInContext(["qualityName", "replyState", "lookupAction", "playedJob", "pick"].map(fn).join("\n"), context);
+    const look = { token: "lookup-one", picked: false, choices: [{ label: "720p MP4" }] };
+    await context.pick({}, look, 0);
+    assert.deepEqual(messages, [{ type: "video-pick", token: "lookup-one", choice: 0 }]);
+    assert.equal(statuses.at(-1).text, "video_sent");
+    const busyLook = { token: "lookup-two", picked: false, choices: [{}] };
+    context.send = async () => ({ lookup: { state: "busy" } });
+    await context.pick({}, busyLook, 0);
+    assert.equal(busyLook.picked, false, "BUSY permits retry");
+    assert.equal(statuses.at(-1).text, "video_busy");
+    const windowLook = { token: "lookup-three", picked: false, played: "https://video.test/played.mp4", file: true, choices: [{}] };
+    const windowJob = { asked: { src: "https://video.test/original" } };
+    context.send = async () => ({ lookup: { state: "use-window" } });
+    await context.pick(windowJob, windowLook, 0);
+    assert.equal(windows.length, 1, "app USE_WINDOW calls the native window once");
+    assert.equal(windows[0][0].asked.src, windowLook.played, "window fallback uses the tab's played file");
+    assert.equal(windows[0][0].asked.played, windowLook.played);
+    const goneLook = { token: "lookup-four", picked: false, played: "https://video.test/gone.mp4", file: true, choices: [{}] };
+    context.send = async () => ({ lookup: { state: "gone" } });
+    await context.pick({ asked: { src: "old" } }, goneLook, 0);
+    assert.equal(windows.length, 2, "a forgotten lookup calls the native window once");
+    assert.equal(windows[1][0].asked.src, goneLook.played);
+    const fallbackLook = { token: "lookup-five", picked: false, played: "https://video.test/fallback.mp4", file: true, choices: [{}] };
+    context.send = async () => ({ fallback: true });
+    await context.pick({ asked: { src: "old" } }, fallbackLook, 0);
+    assert.equal(windows.length, 3, "an unavailable native reply calls the native window once");
+    assert.equal(windows[2][0].asked.src, fallbackLook.played);
+    assert.ok(!fn("pick").includes("startNow"));
+    ok("video pick: direct selection, neutral SENT, BUSY retry, and app fallback window");
+  }
+  // Execute download() itself with only its page and app dependencies stubbed. A menu row is
+  // valid only for the ready look-up it came from; an expired row must never fall back to a
+  // fresh look-up or the Download video window.
+  {
+    const statuses = [];
+    const calls = [];
+    let activeLook;
+    const context = {
+      busy: false,
+      video: { currentSrc: "", getBoundingClientRect: () => ({}) },
+      held: { d: { src: "", url: "https://video.test/watch", at: null, drm: false } },
+      location: { href: "https://video.test/watch" },
+      landedAt: "https://video.test/watch",
+      document: { title: "A video", querySelector: () => null },
+      closeMenu() {}, tipOff() {}, render() {},
+      mediaOf: (v) => v,
+      lookKey: () => "video-key",
+      lookOf: () => activeLook,
+      usable: (l) => Boolean(l),
+      startLook: (...args) => { calls.push(["startLook", ...args]); return activeLook; },
+      lookupAction: () => ({ act: "offer" }),
+      bestOf: (l) => l.choices[0],
+      qualityName: () => "720p",
+      t: (key) => key,
+      setStatus: (status) => statuses.push(status),
+      within: (p) => p,
+      useWindow: (...args) => { calls.push(["useWindow", ...args]); },
+      send: (...args) => { calls.push(["send", ...args]); },
+      LOOKUP_MS: 60000,
+    };
+    vm.createContext(context);
+    vm.runInContext(`${fn("download")}\nglobalThis.runDownload = download; globalThis.isBusy = () => busy;`, context);
+    const ready = (overrides = {}) => ({ token: "live-token", state: "ready", picked: false, choices: [{}, {}, {}], ...overrides });
+    const rejected = [
+      ["stale token", ready(), { token: "expired-token", choice: 1 }],
+      ["missing look-up", null, { token: "live-token", choice: 1 }],
+      ["already picked", ready({ picked: true }), { token: "live-token", choice: 1 }],
+      ["non-ready look-up", ready({ state: "pending" }), { token: "live-token", choice: 1 }],
+      ["mismatched token", ready({ token: "other-token" }), { token: "live-token", choice: 1 }],
+    ];
+    for (const [label, look, row] of rejected) {
+      activeLook = look;
+      calls.length = 0;
+      statuses.length = 0;
+      await context.runDownload(row);
+      assert.deepEqual(calls.map(([name]) => name), [], `${label}: no lookup, window, pick, or send`);
+      assert.equal(statuses.at(-1)?.text, "video_choice_expired", `${label}: expired warning`);
+      assert.equal(context.isBusy(), false, `${label}: busy released`);
+    }
+
+    activeLook = ready();
+    calls.length = 0;
+    statuses.length = 0;
+    let release;
+    context.pick = (...args) => {
+      calls.push(["pick", ...args]);
+      return new Promise((resolve) => { release = resolve; });
+    };
+    const first = context.runDownload({ token: "live-token", choice: 2 });
+    const second = context.runDownload({ token: "live-token", choice: 2 });
+    await second;
+    assert.deepEqual(calls.map(([name]) => name), ["pick"], "a repeated in-flight click submits once, without lookup or window fallback");
+    assert.equal(calls[0][2].token, "live-token");
+    assert.equal(calls[0][3], 2, "the selected non-first choice reaches pick unchanged");
+    assert.equal(context.isBusy(), true, "busy remains held for the pending pick");
+    release();
+    await first;
+    assert.equal(context.isBusy(), false, "busy released after pick completes");
+    ok("video download: stale rows fail closed; exact choice sent once while busy");
+  }
   // 100 ms before the first question, then the old backoff's target (1 s x 1.25^n, 2 s at most)
   // less what the last answer took (50 ms at least): an older app (60 ms) is asked as seldom as
   // before, a newer one (holding the answer ~1.5 s) is asked again almost at once early on.
@@ -3592,7 +3913,7 @@ function videoButton({ stored = {}, location, iframes, videos, subframe = false,
   // A choice: downloading, or handed to the app ("sent", which didn't say in time what became of
   // it: it will download it, so no window), or queued; anything else, the window.
   assert.deepEqual(act({ lookup: { state: "started" } }, true), { act: "flash", kind: "ok", text: "video_added" });
-  assert.deepEqual(act({ lookup: { state: "sent" } }, true), { act: "flash", kind: "ok", text: "video_added" });
+  assert.deepEqual(act({ lookup: { state: "sent" } }, true), { act: "flash", kind: "ok", text: "video_sent" });
   assert.deepEqual(act({ lookup: { state: "queued" } }, true), { act: "flash", kind: "ok", text: "video_queued" });
   for (const s of ["use-window", "gone", "pending", "ready", "busy", "off", "failed", "list", "late"]) {
     assert.deepEqual(act({ lookup: { state: s, token: "t1", choices: ready.choices } }, true), { act: "window" }, `a choice answered ${s}`);
@@ -3707,11 +4028,11 @@ function videoButton({ stored = {}, location, iframes, videos, subframe = false,
   // The page's own controls: a key the open menu used doesn't reach the page, and the button (and
   // so its menu) stays where it is while the menu is open.
   const keys = source.slice(source.indexOf('shadow.addEventListener("keydown"'), source.indexOf("// The main part: a click downloads"));
-  assert.equal(keys.match(/e\.stopPropagation\(\)/g).length, 5, "Escape (the menu, the button), Enter and Space, the arrows, ↓ on the button: not the page's too");
+  assert.equal(keys.match(/e\.stopPropagation\(\)/g).length, 5, "Escape, Enter and Space, arrows: not the page's too");
   assert.ok(fn("spot").includes("if (menuOpen && auto.v === video && auto.at) return auto.at;"), "spot: still while its menu is open");
   assert.equal(source.match(/innerHTML/g).length, 1, "markup only for the fixed parts");
   assert.ok(!/insertAdjacentHTML|outerHTML|setInterval/.test(source));
-  assert.ok(/send\(\{ type: "video-pick", token: l\.token, choice: i \}\)/.test(fn("pick")), "a pick: the token and the row's number");
+  assert.ok(/send\(\{ type: "video-pick", token: l\.token, choice: i \}\)/.test(fn("pick")), "a pick: only token and row");
   assert.equal(source.split('"video-lookup"').length, 2, "one lookup message");
   // #703: asked as the button shows, once it stayed a moment over the same video (previews the
   // pointer only crosses aren't), one per video for the page's life; a plain file never.
@@ -3818,6 +4139,23 @@ function videoButton({ stored = {}, location, iframes, videos, subframe = false,
     const clicked = w.startLook(c2, true);
     assert.notEqual(clicked, early, "the click asks again");
     assert.equal(asked.length, 3);
+    // A delayed hover can fire after the native dialog has taken this lookup's choice.
+    const c3 = { ...c, key: "https://videos.test/watch?v=3 ", d: { ...c.d, url: "https://videos.test/watch?v=3" } };
+    answer = { lookup: { state: "ready", token: "t3", choices: [{}] } };
+    const picked = w.startLook(c3, true);
+    await picked.done;
+    picked.picked = true;
+    const lookupCount = () => asked.filter((m) => m.type === "video-lookup").length;
+    const beforePickedHover = lookupCount();
+    const afterPick = w.restWait(w.REST_MS, () => w.startLook(c3), set, clear);
+    afterPick.rest(v);
+    to(now + w.REST_MS);
+    assert.equal(lookupCount(), beforePickedHover, "a delayed hover after a pick must not request another lookup");
+    assert.equal(w.startLook(c3), picked, "automatic lookups leave the consumed choice alone");
+    const explicit = w.startLook(c3, true);
+    await explicit.done;
+    assert.notEqual(explicit, picked, "a later explicit click can request a fresh token");
+    assert.equal(lookupCount(), beforePickedHover + 1);
     // A private window: neither the button showing nor resting on it asks; the click and the menu do.
     assert.ok(source.includes("const PRIVATE = Boolean(ext.extension?.inIncognitoContext);"), "PRIVATE: the browser's word");
     assert.ok(fn("show").includes("if (!PRIVATE && !usable(looks.get(c.key))) scheduleLook(v);"), "show: not in a private window");
@@ -3834,8 +4172,8 @@ function videoButton({ stored = {}, location, iframes, videos, subframe = false,
   // Its texts: English's, kept as the fallback too.
   const english = JSON.parse(readText("../../extension/_locales/en/messages.json"));
   for (const key of ["video_looking", "video_all_qualities", "video_part", "video_no_choices", "video_playlist", "video_no_ytdlp", "video_too_long", "video_busy", "video_queued", "video_failed_lookup",
-    "video_off", "video_drm", "video_cant_save", "video_open_post", "video_open_post_button", "video_drag_dots", "video_tip_best", "video_sending", "video_added", "video_show",
-    "video_no_answer", "video_get_mdm", "video_retry", "video_turn_on", "video_download_best", "video_best", "video_original", "video_compatible"]) {
+    "video_off", "video_drm", "video_cant_save", "video_open_post", "video_open_post_button", "video_drag_dots", "video_tip_best", "video_sending", "video_added", "video_sent", "video_show",
+    "video_no_answer", "video_get_mdm", "video_retry", "video_turn_on", "video_download_best", "video_best", "video_original", "video_compatible", "video_choice_expired"]) {
     assert.ok(english[key], key);
     assert.ok(source.includes(`${key}: ${JSON.stringify(english[key].message)}`), `video.js FALLBACK: ${key}`);
     assert.ok(source.includes(`t("${key}")`), `video.js uses ${key}`);
@@ -4252,8 +4590,8 @@ function videoButton({ stored = {}, location, iframes, videos, subframe = false,
   ok("nothing of IDM's in the extension");
 }
 
-// The right-click command in the browser's language, and every locale complete: the same keys
-// as English, which both manifests' __MSG_…__ names exist in.
+// The right-click command in the browser's language. Every locale carries every English key;
+// untranslated catalog rows use the English message until a translation is available.
 {
   const { api, calls, listeners } = fakeApi({ firefox: false });
   load(api, false);
@@ -4264,10 +4602,13 @@ function videoButton({ stored = {}, location, iframes, videos, subframe = false,
   const english = JSON.parse(readText(new URL("en/messages.json", dir)));
   for (const locale of readdirSync(dir)) {
     const m = JSON.parse(readText(new URL(`${locale}/messages.json`, dir)));
-    assert.deepEqual(Object.keys(m).sort(), Object.keys(english).sort(), `${locale} has every text`);
+    for (const key of Object.keys(m)) assert.ok(english[key], `${locale}: known message ${key}`);
+    assert.deepEqual(Object.keys(m).sort(), Object.keys(english).sort(), `${locale}: every English key`);
+    for (const key of Object.keys(english)) assert.ok(m[key].message, `${locale}: ${key}`);
   }
   for (const name of ["manifest.json", "manifest.firefox.json"]) {
     const text = readText(`../../extension/${name}`);
+    assert.equal(JSON.parse(text).default_locale, "en", `${name}: missing translations fall back to English`);
     for (const [, key] of text.matchAll(/__MSG_(\w+)__/g)) assert.ok(english[key], `${name}: ${key}`);
   }
   // Every key the scripts use exists in English.
@@ -4286,7 +4627,7 @@ function videoButton({ stored = {}, location, iframes, videos, subframe = false,
   for (const why of ["not_installed", "forbidden", "not_running", "host_failed", "too_large", "update_app"]) {
     assert.ok(english[`status_${why}`], `status_${why}`);
   }
-  ok("translations complete");
+  ok("translations and their default-locale fallback");
 }
 
 // #42: the browser's proxy goes with the download, so the app uses the same one: an opt-in, the
@@ -4824,6 +5165,11 @@ const ask = (listeners) => (m, sender) => new Promise((r) => listeners.message(m
     ["attachment; filename=\"%D8%AA%D9%82%D8%B1%D9%8A%D8%B1.pdf\"", "تقرير.pdf"],
     ["attachment; filename=\"100%25.pdf\"", "100%.pdf"],
     ["attachment; filename=\"50%.pdf\"", "50%.pdf"],
+    ["attachment; filename=\"fallback.pdf\"; filename*=ISO-8859-1'fr'caf%E9.pdf", "café.pdf"],
+    ["attachment; filename*=ISO-8859-1''%E9%2F100%2525.pdf", "é_100%25.pdf"],
+    ["attachment; filename*=X-UNKNOWN''other.pdf; filename=plain.pdf", "plain.pdf"],
+    ["attachment; filename*=UTF-8''%FF.pdf; filename=plain.pdf", "plain.pdf"],
+    ["attachment; filename=\"notes; filename*=UTF-8''inner.pdf\"", "notes; filename*=UTF-8''inner.pdf"],
     // RFC 8187 keeps winning, ASCII as it comes.
     ["attachment; filename=\"fallback.pdf\"; filename*=UTF-8''%D8%AA%D9%82%D8%B1%D9%8A%D8%B1.pdf", "تقرير.pdf"],
   ]) {
@@ -5170,6 +5516,31 @@ for (const [id, url] of [
   assert.equal(natives(calls).length, 0, "nothing offered to MDM");
 }
 ok("#1345 Chromium: Telegram Web's service-worker downloads stay in the browser");
+// #2322: Drive's Print tab needs its PDF response, even when MDM normally takes PDFs.
+{
+  const viewer = "https://doc-0a-1b.apps-viewer.googleusercontent.com/viewer/secure/pdf/page/print.pdf";
+  const shard = viewer.replace(".apps-viewer.", "-apps-viewer.");
+  const ordinary = viewer.replace("/viewer/secure/pdf/", "/download/");
+  const chromium = fakeApi({ firefox: false, types: "PDF" });
+  load(chromium.api, false);
+  await settle();
+  for (const url of [viewer, shard, ordinary]) {
+    chromium.listeners.determining({ id: 92, url, finalUrl: url, filename: "print.pdf", mime: "application/pdf" }, () => {});
+    await settle();
+  }
+  assert.deepEqual(natives(chromium.calls).map((m) => m.url), [ordinary]);
+
+  const firefox = fakeApi({ firefox: true, types: "PDF" });
+  load(firefox.api, true);
+  await settle();
+  const headers = { "Content-Type": "application/pdf", "Content-Disposition": 'inline; filename="print.pdf"' };
+  for (const type of ["main_frame", "sub_frame", "object"]) {
+    assert.deepEqual(await held(firefox.listeners, answer(viewer, headers, { type })), {});
+  }
+  assert.equal(natives(firefox.calls).length, 0);
+  assert.deepEqual(await held(firefox.listeners, answer(ordinary, headers)), { cancel: true });
+  ok("#2322: Drive print previews stay in the tab while ordinary PDFs are captured");
+}
 // #603: only a tokenized Colab runtime-proxy transfer stays with the browser. A normal
 // download linked from a Colab notebook is still offered to MDM.
 {
@@ -6231,6 +6602,42 @@ const MP4 = (() => {
   ok("#1092: a feed's file of the video's length goes as its own (kept while the tab stays on its site), its stream to the look-up; ranged files never listed");
 }
 
+// #2324: a page's own sound player whose <audio> plays a blob: (the page's script fetched the
+// sound, here from an address with no extension, and plays it from memory). The fetch, smaller
+// than a listed file, is kept apart (never in the media list); the button over that player asks
+// what the tab played for a sound, and gets it; never for a video. A page's chime, a sound sent
+// untyped, a failed answer: nothing.
+{
+  const R = "https://calls.test/api/recording/42";
+  const page = "https://calls.test/recordings";
+  const tabs = { 6: { id: 6, url: page, title: "Recordings", incognito: false } };
+  const { api, calls, listeners } = fakeApi({ firefox: false, tabs });
+  load(api, false);
+  listeners.tabUpdated(6, { url: page });
+  await settle();
+  const at = (url, headers, more = {}) => res(url, "xmlhttprequest", headers, { tabId: 6, ...more });
+  for (const d of [
+    at(R, H("audio/wav", { "Content-Length": "132344" })),
+    at("https://calls.test/static/chime.mp3", H("audio/mpeg", { "Content-Length": "6000" })),
+    at("https://calls.test/api/recording/44", H("application/octet-stream", { "Content-Length": "500000" })),
+    at("https://calls.test/api/recording/45", H("audio/mpeg", { "Content-Length": "500000" }), { statusCode: 404 }),
+  ]) {
+    listeners.responseStarted(d);
+  }
+  await settle();
+  assert.deepEqual((await popupAsk(listeners, { type: "media", tab: 6 })).media, [], "never in the media list");
+  const message = (m) => new Promise((r) => listeners.message(m, { id: "ours", url: page, frameId: 0, tab: tabs[6] }, (x) => r(JSON.parse(JSON.stringify(x)))));
+  assert.deepEqual(await message({ type: "video-played", duration: 3, height: 0, audio: true, began: 0, nextBegan: 0, alone: true }), {
+    played: { url: R, stream: false, ext: "wav", size: 132344, height: 0, duration: 0 },
+  });
+  assert.deepEqual(await message({ type: "video-played", duration: 3, height: 720, audio: false, alone: true }), {}, "a video: never a sound alone");
+  // The click: the sound as the player's own file, with the type its server said.
+  assert.equal((await message({ type: "video", url: page, src: R, played: R, direct: true, title: "Recordings" })).ok, true);
+  const sent = natives(calls).filter((x) => x.video).at(-1);
+  assert.deepEqual([sent.src, sent.direct, sent.mime], [R, true, "audio/wav"]);
+  ok("#2324: a sound the page fetched and plays from memory goes as its sound player's own file, never listed");
+}
+
 // #1092: Douyin names its posts (a slide's data-e2e-vid, ?modal_id=), and the button asks what the
 // tab played only after a look-up found nothing.
 {
@@ -6599,6 +7006,37 @@ const until = async (what, ms, check) => {
     assert.ok(wait > 0 && wait < body.lastIndexOf("return { evaluate: ev"), "the tab is handed out once its page loaded");
   }
   ok("the e2e's tabs are handed out once their page loaded (calm's Reset in Chrome)");
+}
+// #2182: Firefox's `install` refreshes `session.base` after the add-on updates (as `fullscreen`
+// does, so later cases opening its pages don't use the uninstalled copy's UUID), and `videoButton`
+// unlists the lab site in `finally` (with `calmButton`, `outsideButton`, `schemeButton` and
+// `reconnect` keeping their own `labUnlisted` guard).
+{
+  const e2e = readText("./e2e.mjs");
+  const firefoxBlock = /\nasync function firefox\([\s\S]*?\n\}\n/.exec(e2e);
+  assert.ok(firefoxBlock, "e2e.mjs has firefox()");
+  const installMatch = /install:\s*async\s*\(dir\)\s*=>\s*\{([\s\S]*?)\n {6}\},/.exec(firefoxBlock[0]);
+  assert.ok(installMatch, "firefox() defines install(dir)");
+  const installBody = installMatch[1];
+  assert.ok(installBody.includes("id === FIREFOX_ID"), "install checks for our Firefox add-on ID");
+  assert.ok(installBody.includes("WebExtensionPolicy") && installBody.includes("extensions.webextensions.uuids"), "install resolves the new moz-extension UUID via inBrowser");
+  assert.ok(/if\s*\(!base\)\s*throw\b/.test(installBody), "install throws if no UUID is found");
+  assert.ok(installBody.includes("session.base = base"), "install updates session.base");
+
+  const videoBlock = /\nasync function videoButton\([\s\S]*?\n\}\n/.exec(e2e);
+  assert.ok(videoBlock, "e2e.mjs has videoButton()");
+  assert.ok(/try\s*\{[\s\S]*?await neverHere\(\);[\s\S]*?\}\s*finally\s*\{\s*await labUnlisted\(\);\s*\}/.test(videoBlock[0]), "videoButton unlists the lab site in finally");
+
+  for (const [label, fnPattern] of [
+    ["calmButton", /\nasync function calmButton\([\s\S]*?\n\}\n/],
+    ["outsideButton", /\nasync function outsideButton\([\s\S]*?\n\}\n/],
+    ["schemeButton", /\nasync function schemeButton\([\s\S]*?\n\}\n/],
+    ["reconnect", /\n  async reconnect\(t\)\s*\{[\s\S]*?\n  \},\n/],
+  ]) {
+    const fn = fnPattern.exec(e2e);
+    assert.ok(fn && fn[0].includes("await labUnlisted();"), `${label} retains await labUnlisted()`);
+  }
+  ok("#2182: Firefox reinstall refreshes session.base and videoButton unlists the lab site in finally");
 }
 // #1781: the popup's Find images. pageImages, in a page (a fake DOM here; e2e.mjs `images` runs it
 // in real browsers): each picture at the largest size its srcset and <picture> list, a lazy

@@ -262,6 +262,40 @@ impl Lookups {
         Some(token)
     }
 
+    /// Reuses a recent browser lookup for the Download video dialog when its request context
+    /// matches. A failure or a playlist is left for the dialog's own lookup.
+    pub fn for_dialog(
+        &self,
+        page: &str,
+        cmd: &mdm_ipc::Command,
+        merge: bool,
+        now: Instant,
+    ) -> Option<(Shared, InfoSlot)> {
+        let address = mdm_tools::pages::video_address(page);
+        let referer = if address == page {
+            cmd.referer.as_ref()
+        } else {
+            None
+        };
+        let recent = self.recent.iter().rev().find(|r| {
+            let age = now.saturating_duration_since(r.started);
+            r.key.address == address
+                && r.key.private == cmd.private
+                && r.key.cookies == cmd.cookies
+                && r.key.jar == cmd.cookie_jar
+                && r.key.referer.as_ref() == referer
+                && r.key.origin == cmd.origin
+                && r.key.user_agent == cmd.user_agent
+                && r.key.merge == merge
+                && match &*lock(&r.found) {
+                    Found::Looking => age < LOOKUP_WAIT,
+                    Found::Video(..) => age < TTL,
+                    Found::List | Found::Failed(_) => false,
+                }
+        })?;
+        Some((recent.found.clone(), recent.info.clone()))
+    }
+
     /// A new look-up of `ask` with the browser's context of `cmd` (`merge`: offering merged
     /// qualities), for the caller to run ([`run`]); none (`busy`) while [`RUNNING`] run already.
     pub fn begin(
@@ -665,6 +699,21 @@ mod tests {
     use super::*;
     use mdm_ipc::{Command, VideoLookup, VideoPick};
 
+    #[test]
+    fn browser_menu_notice_is_reserved_for_a_missing_javascript_runtime() {
+        let mut video = mdm_tools::resolve::parse(
+            br#"{"title":"A film","formats":[
+            {"format_id":"video","ext":"mp4","height":720,"vcodec":"avc1","acodec":"none"},
+            {"format_id":"audio","ext":"m4a","vcodec":"none","acodec":"mp4a"}] }"#,
+        )
+        .unwrap();
+        assert!(notice(&video).is_none());
+        video.needs_js_runtime = true;
+        let notice = notice(&video).unwrap();
+        assert!(notice.text.contains("JavaScript runtime"));
+        assert!(!notice.text.contains("ffmpeg"));
+    }
+
     /// A stream's manifest as yt-dlp sees it (named after its address) with two variants and
     /// German subtitles.
     const STREAM: &str = r#"{"title": "master", "duration": 60, "formats": [
@@ -890,6 +939,36 @@ mod tests {
                 .is_some()
         );
         drop(other);
+    }
+
+    #[test]
+    fn a_video_dialog_reuses_only_a_recent_lookup_with_the_same_context() {
+        let mut l = Lookups::default();
+        let now = Instant::now();
+        let cmd = sent(false, "a=1");
+        let job = l.begin(&look(SRC, None, None), &cmd, false, now).unwrap();
+
+        let (shared, info) = l
+            .for_dialog(SRC, &cmd, false, now)
+            .expect("an in-flight lookup can be reused");
+        assert!(Arc::ptr_eq(&shared, &job.found));
+        assert!(info.pending());
+        assert!(
+            l.for_dialog(SRC, &sent(false, "other=1"), false, now)
+                .is_none(),
+            "a different cookie context must not share"
+        );
+        let mut other_referer = cmd.clone();
+        other_referer.referer = Some("https://videos.test/other".into());
+        assert!(l.for_dialog(SRC, &other_referer, false, now).is_none());
+
+        answered(&job, STREAM);
+        let (shared, _) = l
+            .for_dialog(SRC, &cmd, false, now + Duration::from_secs(30))
+            .expect("a completed lookup can be reused");
+        assert!(Arc::ptr_eq(&shared, &job.found));
+        assert!(l.for_dialog(SRC, &cmd, true, now).is_none());
+        assert!(l.for_dialog(SRC, &cmd, false, now + TTL).is_none());
     }
 
     /// The context a second click must share exactly, one part of it changed.

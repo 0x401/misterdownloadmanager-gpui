@@ -573,6 +573,9 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Builds between releases say `0.6.0-pre.1` (About, the title, crash reports, the
+  Linux packages as `0.6.0~pre.1`, the add-on), from one version source; a pre-release is never
+  released ([#2471](https://github.com/anefzaoui/misterdownloadmanager/issues/2471))
 - ✅ Android browser: its bars follow MDM's Look ([#2478](https://github.com/anefzaoui/misterdownloadmanager/issues/2478))
 - ✅ Android: dates as the phone's region writes them, one notification for downloads completed
   together, a sharp Welcome logo, the Language page without empty boxes ([#2481](https://github.com/anefzaoui/misterdownloadmanager/issues/2481))

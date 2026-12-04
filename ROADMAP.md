@@ -571,6 +571,14 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Moving downloads to another folder (**Move/Rename** on a selection, File Properties'
+  **Move**) and **Browse** no longer read or create the folder on the window's thread: names are
+  picked beside the window in the order asked, finished files move one after the other on a
+  thread of their own (a copy under a temporary name, nothing replaced that came meanwhile), and
+  **Browse** makes a missing folder on the thread that opens it (thanks to
+  [@aoright](https://github.com/aoright); follows
+  [#743](https://github.com/anefzaoui/misterdownloadmanager/issues/743),
+  [#1170](https://github.com/anefzaoui/misterdownloadmanager/issues/1170))
 - ✅ A site whose bot check refused a download rests, not just that file: no other download of
   that site starts, and none is retried, for 2 minutes, then 5, 15 and 30 after each refusal in a
   row; a queue no longer runs through a site's files as fast as they are refused

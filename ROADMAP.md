@@ -573,6 +573,9 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Android: forward pushes from the right (from the left right to left), Back reverses the push (the
+  system gesture too), and the bottom bar's sections switch with a fade instead of a push
+  ([#2455](https://github.com/anefzaoui/misterdownloadmanager/issues/2455), [#2456](https://github.com/anefzaoui/misterdownloadmanager/issues/2456))
 - ✅ **Refresh download address** waits for the new link instead of opening Properties: it opens
   the page the download was started from, tells you to click the download again, takes the link
   the browser's add-on or the clipboard brings (plain, `thunder://`, `flashget://` or

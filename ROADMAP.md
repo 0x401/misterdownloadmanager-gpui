@@ -573,6 +573,8 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Android: Download video's Quality opens its list again after it was shut once (and any page's
+  sheet over its page) ([#2454](https://github.com/anefzaoui/misterdownloadmanager/issues/2454))
 - ✅ Android: the browser's icons drawn smooth everywhere, the reload arrow whole, and a link's
   outline in Add a link before a link is in ([#2458](https://github.com/anefzaoui/misterdownloadmanager/issues/2458), [#2464](https://github.com/anefzaoui/misterdownloadmanager/issues/2464))
 - ✅ Android browser: the lock opens the connection's and the certificate's details (its fingerprint,

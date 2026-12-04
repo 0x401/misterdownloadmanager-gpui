@@ -7,7 +7,7 @@
 
 use std::path::PathBuf;
 
-use super::{HelperNote, Section, Shell, SiteRuleInputs, data, field, query_host_status};
+use super::{Section, Shell, SiteRuleInputs, data, field, query_host_status};
 use crate::theme::{Tokens, layout};
 use gpui_kit::StatefulInteractiveElement as _;
 use gpui_kit::base::FocusTrapElement as _;
@@ -370,6 +370,138 @@ pub(crate) fn remove_save_category(settings: &mut mdm_core::settings::Settings, 
         return;
     }
     settings.custom_categories.retain(|c| c.name != key);
+}
+
+/// Which of the two buttons the original Helpers window shows for MDM's own
+/// copy of a helper (`OwnButton` in `crates/app/src/helpers.rs`), and what it
+/// says.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum OwnButton {
+    /// Greyed: MDM's own copy is the one in use, or MDM has none here.
+    Off,
+    /// Download MDM's own copy where there is none yet ("Install yt-dlp").
+    Install,
+    /// In place of the system's copy ("Use MDM's own copy").
+    Replace,
+    /// Back from the person's own program ("Use MDM's own copy").
+    Forget,
+}
+
+impl OwnButton {
+    /// For a row whose program is the person's (`chosen`), else the one found
+    /// (`found`: whether it is the system's copy, or the runtime MDM's own
+    /// Node.js replaces), where MDM has (`has_own`) or hasn't a copy of its
+    /// own for this system and processor.
+    fn of(chosen: bool, found: Option<bool>, has_own: bool) -> Self {
+        match found {
+            _ if chosen => OwnButton::Forget,
+            _ if !has_own => OwnButton::Off,
+            None => OwnButton::Install,
+            Some(true) => OwnButton::Replace,
+            Some(false) => OwnButton::Off,
+        }
+    }
+
+    /// "Install yt-dlp" where there is nothing yet, else "Use MDM's own copy".
+    fn label(self, kind: mdm_core::helpers::HelperKind) -> &'static str {
+        use mdm_core::helpers::HelperKind;
+        match self {
+            OwnButton::Install => match kind {
+                HelperKind::YtDlp => tr("Install yt-dlp"),
+                HelperKind::Ffmpeg => tr("Install ffmpeg"),
+                HelperKind::JsRuntime => tr("Install Node.js"),
+                HelperKind::GalleryDl => tr("Install gallery-dl"),
+            },
+            _ => tr("Use MDM's own copy"),
+        }
+    }
+}
+
+/// One helper's row's status line, worded as the original Helpers window
+/// words it.
+fn helper_status(
+    kind: mdm_core::helpers::HelperKind,
+    info: Option<&mdm_core::helpers::HelperInfo>,
+    busy: bool,
+    checking: bool,
+) -> String {
+    use mdm_core::helpers::HelperKind;
+    if busy {
+        // The original also says how far; an install here reports no progress.
+        return tr("Downloading MDM's own copy...").to_owned();
+    }
+    if checking {
+        return tr("Checking the program...").to_owned();
+    }
+    let Some(info) = info else {
+        // Nothing in use. The original says MDM has no copy of its own only
+        // where that is true (Windows' 32-bit ffmpeg upstream); it is said
+        // here wherever MDM has none, since that is the only case where the
+        // button beside it can do nothing.
+        return if kind == HelperKind::JsRuntime {
+            if mdm_core::helpers::can_install(kind) {
+                tr("Not installed yet").to_owned()
+            } else {
+                tr("MDM has no copy for this system: install Node.js or Deno, or use another program")
+                    .to_owned()
+            }
+        } else if mdm_core::helpers::can_install(kind) {
+            tr("Not installed yet").to_owned()
+        } else {
+            tr("MDM has no copy for this system: install it, or use another program").to_owned()
+        };
+    };
+    let path = data(info.path.display());
+    // A gallery-dl too old to be used, still the person's (#236).
+    if let Some(oldest) = info.oldest {
+        return fmt(
+            tr("Your own program ({version}) is too old: MDM needs {oldest} or newer"),
+            &[("version", &data(&info.version)), ("oldest", oldest)],
+        );
+    }
+    // A JavaScript runtime names itself (Node.js, Deno…), and its row says
+    // where it came from.
+    if let Some(runtime) = info.runtime {
+        let named = if info.version.is_empty() {
+            runtime.to_owned()
+        } else {
+            format!("{runtime} {}", data(&info.version))
+        };
+        return if info.chosen {
+            fmt(
+                tr("{runtime}, your own program: {path}"),
+                &[("runtime", &named), ("path", &path)],
+            )
+        } else if info.system {
+            fmt(
+                tr("{runtime}, your system's, nothing to download: {path}"),
+                &[("runtime", &named), ("path", &path)],
+            )
+        } else if info.earlier_copy {
+            fmt(
+                tr("{runtime}, MDM's earlier copy: Node.js takes its place at the next update"),
+                &[("runtime", &named)],
+            )
+        } else {
+            fmt(
+                tr("{runtime}, Mister Download Manager's own copy"),
+                &[("runtime", &named)],
+            )
+        };
+    }
+    if info.chosen {
+        return fmt(
+            tr("Your own program: {path} ({version})"),
+            &[("path", &path), ("version", &data(&info.version))],
+        );
+    }
+    if info.system {
+        return fmt(tr("Your system's: {path}"), &[("path", &path)]);
+    }
+    fmt(
+        tr("Mister Download Manager's own copy, version {version}"),
+        &[("version", &data(&info.version))],
+    )
 }
 
 impl Shell {
@@ -1160,10 +1292,11 @@ impl Shell {
             .child(Input::new(input).small().w_full())
     }
 
-    /// What one helper's card on the Helpers page holds: what is in use, an
-    /// install button, and a field to point at a program the person already
-    /// has. The card itself (its title and border) is the setting item's
-    /// around this, so nothing here draws a second one.
+    /// What one helper's card on the Helpers page holds, as the original
+    /// window has it: the row's status line, its error when there is one, and
+    /// its two buttons — "Use another program..." and the copy MDM downloads.
+    /// The card itself (its title and border) is the setting item's around
+    /// this, so nothing here draws a second one.
     pub(crate) fn helper_group(
         &self,
         t: &Tokens,
@@ -1171,66 +1304,36 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let name = kind.label();
-        // The original Helpers page names the install button for each tool.
-        let install_label = match kind {
-            mdm_core::helpers::HelperKind::YtDlp => tr("Install yt-dlp"),
-            mdm_core::helpers::HelperKind::Ffmpeg => tr("Install ffmpeg"),
-            mdm_core::helpers::HelperKind::JsRuntime => tr("Install Node.js"),
-            mdm_core::helpers::HelperKind::GalleryDl => tr("Install gallery-dl"),
-        };
+        let info = mdm_core::helpers::status(kind);
+        let busy = self.helper_busy == Some(kind);
+        let checking = self.helper_checking == Some(kind);
         // Whether MDM downloads a copy of its own here: yt-dlp almost
         // everywhere, Node.js on the systems it builds for, gallery-dl not on
         // macOS nor Linux on ARM, ffmpeg on Windows only. Elsewhere the
-        // person's package manager installs it, and the field below points
-        // MDM at that program instead of an install that could only fail.
-        let own_copy = mdm_core::helpers::can_install(kind);
-        let status = mdm_core::helpers::status(kind);
-        let state = match &status {
-            Some(info) if info.chosen => fmt(
-                tr("Your own program: {path} ({version})"),
-                &[
-                    ("path", &data(info.path.display())),
-                    ("version", &data(&info.version)),
-                ],
-            ),
-            Some(info) if info.system => fmt(
-                tr("Your system's: {path}"),
-                &[("path", &data(info.path.display()))],
-            ),
-            Some(info) => fmt(
-                tr("Mister Download Manager's own copy, version {version}"),
-                &[("version", &data(&info.version))],
-            ),
-            None => tr("Not installed yet").to_owned(),
-        };
-        let busy = self.helper_busy == Some(kind);
-        // The last thing said about this helper: installing, installed, or why
-        // it could not be. Without it a failure only flickers the button.
-        let note = self
-            .helper_status
+        // person's package manager installs it, and "Use another program..."
+        // takes that copy.
+        let has_own = mdm_core::helpers::can_install(kind);
+        // What MDM's own copy is to this row: the button says "Install yt-dlp"
+        // only where there is no program at all.
+        let own = OwnButton::of(
+            info.as_ref().is_some_and(|info| info.chosen),
+            info.as_ref().map(|info| match kind {
+                mdm_core::helpers::HelperKind::JsRuntime => info.earlier_copy,
+                _ => info.system,
+            }),
+            has_own,
+        );
+        let status = helper_status(kind, info.as_ref(), busy, checking);
+        let error = self
+            .helper_error
             .as_ref()
-            .filter(|note| note.kind == kind)
-            .map(|note| (note.text.clone(), note.failed));
+            .filter(|(which, _)| *which == kind)
+            .map(|(_, text)| text.clone());
         v_flex()
             .gap_2()
-            .child(div().text_xs().child(state))
-            .when(!own_copy, |this| {
-                this.child(
-                    div()
-                        .text_xs()
-                        .text_color(t.text_tertiary)
-                        .child(tr(
-                            "MDM has no copy for this system: install it, or use another program",
-                        )),
-                )
-            })
-            .when_some(note, |this, (text, failed)| {
-                this.child(
-                    div()
-                        .text_xs()
-                        .text_color(if failed { t.danger } else { t.text_secondary })
-                        .child(text),
-                )
+            .child(div().text_xs().child(status))
+            .when_some(error, |this, text| {
+                this.child(div().text_xs().text_color(t.danger).child(text))
             })
             .child(
                 h_flex()
@@ -1242,39 +1345,73 @@ impl Shell {
                             .flex()
                             .items_center()
                             .rounded(layout::RADIUS_MD)
-                            .bg(if busy || !own_copy { t.neutral_soft } else { t.accent })
-                            .text_color(if busy || !own_copy {
+                            .border_1()
+                            .border_color(t.border)
+                            .text_xs()
+                            .text_color(if busy || checking {
                                 t.text_tertiary
                             } else {
-                                t.accent_fg
+                                t.text_secondary
                             })
-                            .id(ElementId::Name(format!("helper-install-{name}").into()))
-                            // Greyed where MDM has no copy for this system: the
-                            // line above says so, and "Use another program..."
-                            // beside it takes the person's own.
-                            .when(own_copy && !busy, |this| {
+                            .id(ElementId::Name(format!("helper-pick-{name}").into()))
+                            .when(!busy && !checking, |this| {
                                 this.on_click(cx.listener(
-                                    move |this, _: &ClickEvent, _window, cx| {
-                                        let Some(hub) = &this.video else { return };
-                                        this.helper_busy = Some(kind);
-                                        this.helper_status = Some(HelperNote {
-                                            kind,
-                                            text: fmt(
-                                                tr("Installing {name}…"),
-                                                &[("name", tr(name))],
-                                            ),
-                                            failed: false,
-                                        });
-                                        hub.install_helper(kind, &this.settings.proxy);
-                                        cx.notify();
+                                    move |_this, _: &ClickEvent, window, cx| {
+                                        // The system's own dialog, then the check
+                                        // that the program picked answers as this
+                                        // helper: both start programs, so neither
+                                        // runs on the window's thread (yt-dlp's
+                                        // own build takes a moment to print its
+                                        // version).
+                                        let prompt =
+                                            fmt(tr("Choose {name}"), &[("name", tr(name))]);
+                                        cx.spawn_in(window, async move |this, cx| {
+                                            let picked = cx
+                                                .background_executor()
+                                                .spawn(async move {
+                                                    crate::shell::pick_program_file(&prompt)
+                                                })
+                                                .await;
+                                            let Some(path) = picked else {
+                                                // Cancelled: nothing to say.
+                                                this.update_in(cx, |shell, _window, cx| {
+                                                    shell.helper_checking = None;
+                                                    cx.notify();
+                                                })
+                                                .ok();
+                                                return;
+                                            };
+                                            this.update_in(cx, |shell, _window, cx| {
+                                                shell.helper_checking = Some(kind);
+                                                shell.helper_error = None;
+                                                cx.notify();
+                                            })
+                                            .ok();
+                                            let result = cx
+                                                .background_executor()
+                                                .spawn(async move {
+                                                    mdm_core::helpers::choose_program(
+                                                        kind,
+                                                        std::path::Path::new(&path),
+                                                    )
+                                                })
+                                                .await;
+                                            this.update_in(cx, |shell, _window, cx| {
+                                                shell.helper_checking = None;
+                                                // Its version is what the row
+                                                // then shows: the original says
+                                                // nothing else.
+                                                shell.helper_error =
+                                                    result.err().map(|why| (kind, why));
+                                                cx.notify();
+                                            })
+                                            .ok();
+                                        })
+                                        .detach();
                                     },
                                 ))
                             })
-                            .child(if busy {
-                                tr("Installing…")
-                            } else {
-                                install_label
-                            }),
+                            .child(tr("Use another program...")),
                     )
                     .child(
                         div()
@@ -1283,125 +1420,57 @@ impl Shell {
                             .flex()
                             .items_center()
                             .rounded(layout::RADIUS_MD)
-                            .border_1()
-                            .border_color(t.border)
-                            .text_xs()
-                            .text_color(t.text_secondary)
-                            .id(ElementId::Name(format!("helper-pick-{name}").into()))
-                            .on_click(cx.listener(move |_this, _: &ClickEvent, window, cx| {
-                                // The system's own dialog, then the check that
-                                // the program picked answers as this helper:
-                                // both start programs, so neither runs on the
-                                // window's thread. yt-dlp's own build takes a
-                                // moment to print its version, and a program
-                                // that isn't this helper is waited for.
-                                let prompt = fmt(tr("Choose {name}"), &[("name", tr(name))]);
-                                cx.spawn_in(window, async move |this, cx| {
-                                    let picked = cx
-                                        .background_executor()
-                                        .spawn(async move {
-                                            crate::shell::pick_program_file(&prompt)
-                                        })
-                                        .await;
-                                    let Some(path) = picked else {
-                                        // Cancelled: nothing to say about it.
-                                        this.update_in(cx, |shell, _window, cx| {
-                                            shell.helper_status = None;
-                                            cx.notify();
-                                        })
-                                        .ok();
-                                        return;
-                                    };
-                                    this.update_in(cx, |shell, _window, cx| {
-                                        shell.helper_status = Some(HelperNote {
-                                            kind,
-                                            text: tr("Checking the program...").to_owned(),
-                                            failed: false,
-                                        });
-                                        cx.notify();
-                                    })
-                                    .ok();
-                                    let result = cx
-                                        .background_executor()
-                                        .spawn(async move {
-                                            mdm_core::helpers::choose_program(
-                                                kind,
-                                                std::path::Path::new(&path),
-                                            )
-                                        })
-                                        .await;
-                                    this.update_in(cx, |shell, _window, cx| {
-                                        shell.helper_status = Some(match result {
-                                            Ok(version) => HelperNote {
-                                                kind,
-                                                text: fmt(
-                                                    tr("{name} {version} is the program now"),
-                                                    &[
-                                                        ("name", tr(name)),
-                                                        ("version", &data(version)),
-                                                    ],
-                                                ),
-                                                failed: false,
-                                            },
-                                            Err(why) => HelperNote {
-                                                kind,
-                                                text: fmt(
-                                                    tr("Could not set it: {why}"),
-                                                    &[("why", &data(why))],
-                                                ),
-                                                failed: true,
-                                            },
-                                        });
-                                        cx.notify();
-                                    })
-                                    .ok();
-                                })
-                                .detach();
-                            }))
-                            .child(tr("Use another program...")),
-                    )
-                    .when(status.as_ref().is_some_and(|s| s.chosen), |this| {
-                        this.child(
-                            div()
-                                .px_3()
-                                .h(rems(1.625))
-                                .flex()
-                                .items_center()
-                                .rounded(layout::RADIUS_MD)
-                                .border_1()
-                                .border_color(t.border)
-                                .text_xs()
-                                .text_color(t.text_secondary)
-                                .id(ElementId::Name(format!("helper-forget-{name}").into()))
-                                .on_click(cx.listener(
+                            .bg(if own == OwnButton::Off || busy || checking {
+                                t.neutral_soft
+                            } else {
+                                t.accent
+                            })
+                            .text_color(if own == OwnButton::Off || busy || checking {
+                                t.text_tertiary
+                            } else {
+                                t.accent_fg
+                            })
+                            .id(ElementId::Name(format!("helper-own-{name}").into()))
+                            .when(own != OwnButton::Off && !busy && !checking, |this| {
+                                this.on_click(cx.listener(
                                     move |this, _: &ClickEvent, _window, cx| {
-                                        if let Some(hub) = &this.video {
-                                            this.helper_status =
-                                                Some(match hub.forget_helper(kind) {
-                                                    Ok(()) => HelperNote {
-                                                        kind,
-                                                        text: fmt(
-                                                            tr("{name} uses its default program again"),
-                                                            &[("name", tr(name))],
-                                                        ),
-                                                        failed: false,
-                                                    },
-                                                    Err(e) => HelperNote {
-                                                        kind,
-                                                        text: fmt(
-                                                            tr("Could not restore it: {why}"),
-                                                            &[("why", &data(e))],
-                                                        ),
-                                                        failed: true,
-                                                    },
-                                                });
+                                        let Some(hub) = &this.video else { return };
+                                        this.helper_error = None;
+                                        match own {
+                                            // Back from the person's own program:
+                                            // MDM's own comes where nothing is
+                                            // left, as the button said.
+                                            OwnButton::Forget => {
+                                                match hub.forget_helper(kind) {
+                                                    Ok(()) => {
+                                                        if has_own
+                                                            && mdm_core::helpers::status(kind)
+                                                                .is_none()
+                                                        {
+                                                            this.helper_busy = Some(kind);
+                                                            hub.install_helper(
+                                                                kind,
+                                                                &this.settings.proxy,
+                                                            );
+                                                        }
+                                                    }
+                                                    Err(why) => {
+                                                        this.helper_error = Some((kind, why))
+                                                    }
+                                                }
+                                            }
+                                            OwnButton::Install | OwnButton::Replace => {
+                                                this.helper_busy = Some(kind);
+                                                hub.install_helper(kind, &this.settings.proxy);
+                                            }
+                                            OwnButton::Off => {}
                                         }
                                         cx.notify();
                                     },
                                 ))
-                                .child(tr("Use MDM's own copy")),
-                        )
-                    }),
+                            })
+                            .child(own.label(kind)),
+                    ),
             )
     }
 

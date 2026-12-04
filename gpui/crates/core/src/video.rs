@@ -498,7 +498,7 @@ impl VideoHub {
                     }
                 }
                 .map(|installed| installed.version.to_string())
-                .map_err(|e| e.to_string())
+                .map_err(|e| crate::helpers::describe(&e))
             }
             .await;
             let _ = tx.send(Event::Installed { kind, result });
@@ -513,7 +513,7 @@ impl VideoHub {
     pub fn forget_helper(&self, kind: crate::helpers::HelperKind) -> Result<(), String> {
         let dir = crate::store::data_dir().join("tools");
         if kind == crate::helpers::HelperKind::JsRuntime {
-            return mdm_tools::jsruntime::forget(&dir).map_err(|e| e.to_string());
+            return mdm_tools::jsruntime::forget(&dir).map_err(|e| crate::helpers::describe(&e));
         }
         let which = match kind {
             crate::helpers::HelperKind::YtDlp => mdm_tools::chosen::Helper::YtDlp,
@@ -521,7 +521,7 @@ impl VideoHub {
             crate::helpers::HelperKind::GalleryDl => mdm_tools::chosen::Helper::GalleryDl,
             crate::helpers::HelperKind::JsRuntime => unreachable!(),
         };
-        mdm_tools::chosen::forget(&dir, which).map_err(|e| e.to_string())
+        mdm_tools::chosen::forget(&dir, which).map_err(|e| crate::helpers::describe(&e))
     }
 
     /// Current progress of a job, if it still exists.

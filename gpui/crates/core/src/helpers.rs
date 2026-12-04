@@ -9,6 +9,8 @@
 
 use std::path::PathBuf;
 
+use crate::i18n::{self, fmt, t as tr};
+
 /// The helpers our video path uses. The JavaScript runtime is a third one:
 /// yt-dlp needs it to list every quality on sites like YouTube (#852).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,6 +48,14 @@ pub struct HelperInfo {
     pub chosen: bool,
     /// Found on the system PATH rather than installed by the app.
     pub system: bool,
+    /// The oldest release MDM can drive, when the person's own program is
+    /// older than that (gallery-dl before `mdm_tools::gallery::OLDEST`).
+    pub oldest: Option<&'static str>,
+    /// A JavaScript runtime only: its name ("Node.js", "Deno"…).
+    pub runtime: Option<&'static str>,
+    /// A JavaScript runtime only: the Deno an earlier MDM installed, which
+    /// MDM's own Node.js takes the place of.
+    pub earlier_copy: bool,
 }
 
 fn tools_dir() -> PathBuf {
@@ -77,25 +87,42 @@ pub fn status(kind: HelperKind) -> Option<HelperInfo> {
             path: runtime.exe,
             chosen: matches!(runtime.from, mdm_tools::jsruntime::Origin::Chosen),
             system: matches!(runtime.from, mdm_tools::jsruntime::Origin::System),
+            oldest: None,
+            runtime: Some(runtime.kind.label()),
+            earlier_copy: matches!(runtime.from, mdm_tools::jsruntime::Origin::Own)
+                && runtime.kind != mdm_tools::jsruntime::Kind::Node,
         });
     }
     let chosen = mdm_tools::chosen::chosen(&dir, upstream_kind(kind));
+    // A program the person chose is what the row is about, even a gallery-dl
+    // too old to be used (#236: `installed()` passes over that one).
+    if let Some(mine) = &chosen {
+        return Some(HelperInfo {
+            version: mine.version.clone(),
+            path: mine.exe.clone(),
+            chosen: true,
+            system: false,
+            oldest: (kind == HelperKind::GalleryDl
+                && mdm_tools::gallery::too_old(&mine.version))
+                .then_some(mdm_tools::gallery::OLDEST),
+            runtime: None,
+            earlier_copy: false,
+        });
+    }
     let installed = match kind {
         HelperKind::YtDlp => mdm_tools::installed(&dir),
         HelperKind::Ffmpeg => mdm_tools::ffmpeg::installed(&dir),
         HelperKind::GalleryDl => mdm_tools::gallery::installed(&dir),
         HelperKind::JsRuntime => unreachable!(),
-    };
-    // `installed()` already prefers the chosen copy; find out which one it is
-    // by comparing the two paths.
-    let picked = chosen.as_ref().or(installed.as_ref())?;
+    }?;
     Some(HelperInfo {
-        version: picked.version.clone(),
-        path: picked.exe.clone(),
-        chosen: chosen
-            .as_ref()
-            .is_some_and(|c| c.exe == picked.exe),
-        system: picked.is_system(),
+        version: installed.version.clone(),
+        path: installed.exe.clone(),
+        chosen: false,
+        system: installed.is_system(),
+        oldest: None,
+        runtime: None,
+        earlier_copy: false,
     })
 }
 
@@ -107,11 +134,47 @@ pub fn choose_program(kind: HelperKind, path: &std::path::Path) -> Result<String
     if kind == HelperKind::JsRuntime {
         return mdm_tools::jsruntime::choose(&dir, path)
             .map(|runtime| runtime.version.unwrap_or_default())
-            .map_err(|e| e.to_string());
+            .map_err(|e| describe(&e));
     }
     mdm_tools::chosen::choose(&dir, upstream_kind(kind), path)
         .map(|installed| installed.version)
-        .map_err(|e| e.to_string())
+        .map_err(|e| describe(&e))
+}
+
+/// Why an install or a check failed, in the interface's language: the
+/// original Helpers window's error line (`errors::tools` upstream).
+pub fn describe(error: &mdm_tools::Error) -> String {
+    use mdm_tools::Error as E;
+    match error {
+        E::NotTheProgram(name) => fmt(tr("this program isn't {name}"), &[("name", name)]),
+        E::TooOld {
+            name,
+            version,
+            oldest,
+        } => fmt(
+            tr("{name} {version} is too old: MDM needs {oldest} or newer"),
+            &[("name", name), ("version", version), ("oldest", oldest)],
+        ),
+        E::Missing(what) => fmt(tr("the release has no {what}"), &[("what", &i18n::ltr(what))]),
+        E::BadSignature => {
+            tr("the release's checksum list is not signed by its publisher's key").to_owned()
+        }
+        E::BadChecksum => tr("the downloaded program doesn't match its signed checksum").to_owned(),
+        E::Busy(name) => fmt(
+            tr("{name} is being downloaded already: try again in a moment"),
+            &[("name", name)],
+        ),
+        E::Frozen => {
+            tr("this version's helpers come with the app and are updated with it").to_owned()
+        }
+        E::Io(e) => fmt(
+            tr("its files could not be written: {error}"),
+            &[("error", &e.to_string())],
+        ),
+        // Anything else (a network fault, a release read wrongly) as the tool
+        // library words it.
+        other => other.to_string(),
+    }
 }
 
 /// Whether MDM downloads a copy of its own for this system and processor.

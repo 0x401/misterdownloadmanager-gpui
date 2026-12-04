@@ -13,17 +13,12 @@
 	Checksum	校验和
 	Choose the folder to save in	选择保存文件夹
 	Choose the quality again after a restart	重启后需重新选择画质下载
-	Could not restore it: {why}	恢复失败：{why}
-	Could not set it: {why}	设置失败：{why}
 	Days	星期
 	Extension	扩展
 	Extracted to {folder}	已解压到 {folder}
-	Fill in the program's path first	请先填写程序路径
 	Follow	跟随
 	Follow the global limit	跟随全局
 	Install	安装
-	Installing {name}…	正在安装 {name}…
-	Installing…	安装中…
 	Keep	保留
 	Link	链接
 	No home folder was found.	找不到用户主目录。
@@ -45,11 +40,8 @@
 	Thread: {thread}\nWhere: {where}\n\n{payload}\n\n{backtrace}	线程：{thread}\n位置：{where}\n\n{payload}\n\n{backtrace}
 	Time: {time}	时间：{time}
 	Total speed ↓ {rate}	总速度 ↓ {rate}
-	Use this program	使用此程序
 	Username (optional)	用户名（可选）
 	Video {count}	视频 {count}
-	Your own ffmpeg (optional)	自己的 ffmpeg 程序路径（可选）
-	Your own yt-dlp (optional)	自己的 yt-dlp 程序路径（可选）
 	autostart	自启动
 	concurrent	并发
 	convert	转换
@@ -59,10 +51,6 @@
 	{active} at a time · {waiting} waiting	同时下载 {active} · 排队 {waiting}
 	{active} downloading · {queued} queued	{active} 个下载中 · {queued} 排队
 	{hours} h {minutes} min	{hours} 时 {minutes} 分
-	{name} uses its default program again	已恢复 {name} 的默认程序
-	{name} {version} is installed	{name} {version} 已安装
-	{name} {version} is installed: choose the quality again	{name} {version} 已安装，可重新选择画质
-	{name} {version} is the program now	{name} {version} 已设为指定程序
 	{shown} shown · {selected} selected	{shown} 项 · 已选 {selected}
 	⌘F to search the settings	⌘F 搜索设置
 @plural	{n} day|{n} days	{n} 天
@@ -74,7 +62,6 @@
 	Toggle priority	切换优先级
 	Remove site rule	移除站点规则
 	Start the gallery again after a restart	重启后请重新开始这个图库下载
-	Your own gallery-dl (optional)	自己的 gallery-dl（可选）
 	Start the torrent again after a restart	重启后请重新开始这个种子下载
 	{count} of {total} files	已选择 {count} / {total} 个文件
 	No files selected	未选择文件
@@ -92,7 +79,6 @@
 	Allow local programs to control downloads	允许本机程序控制下载
 	Automation API	自动化接口
 	Device forgotten.	设备已移除。
-	Your own Node.js or Deno (optional)	自己的 Node.js 或 Deno（可选）
 	Installing Node.js…	正在安装 Node.js…
 	Keep subtitles beside the video	字幕与视频放在一起
 	No videos selected	未选择视频

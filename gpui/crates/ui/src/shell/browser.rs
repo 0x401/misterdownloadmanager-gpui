@@ -292,19 +292,12 @@ impl Shell {
                     let name = kind.label();
                     self.helper_busy = None;
                     match result {
-                        Ok(version) => {
-                            self.helper_status = Some(super::HelperNote {
-                                kind,
-                                text: fmt(
-                                    tr("{name} {version} is installed"),
-                                    &[("name", tr(name)), ("version", &data(&version))],
-                                ),
-                                failed: false,
-                            });
-                            self.video_state = fmt(
-                                tr("{name} {version} is installed: choose the quality again"),
-                                &[("name", tr(name)), ("version", &data(&version))],
-                            );
+                        // The original says nothing of a copy that arrived: the
+                        // helper's row says which one is in use now, and the Add
+                        // sheet goes back to what it was looking up.
+                        Ok(_version) => {
+                            self.helper_error = None;
+                            self.video_state.clear();
                             self.video_install = false;
                             if kind == mdm_core::helpers::HelperKind::JsRuntime {
                                 self.video_runtime_missing = false;
@@ -313,16 +306,11 @@ impl Shell {
                         Err(why) => {
                             // Said on the helper's own card too: there the person
                             // asked for it, and the Add sheet may be closed.
-                            let text = fmt(
+                            self.helper_error = Some((kind, why.clone()));
+                            self.video_state = fmt(
                                 tr("{what} could not be installed: {error}"),
                                 &[("what", tr(name)), ("error", &data(why))],
                             );
-                            self.helper_status = Some(super::HelperNote {
-                                kind,
-                                text: text.clone(),
-                                failed: true,
-                            });
-                            self.video_state = text;
                             self.video_install = false;
                         }
                     }

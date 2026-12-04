@@ -478,23 +478,16 @@ pub struct Shell {
     pub(crate) torrent_details: downloads::TorrentDetails,
     pub(crate) browser_lookup: Option<BrowserLookup>,
     pub(crate) link_batches: std::collections::HashMap<String, (usize, usize, Vec<String>)>,
-    /// What the Helpers page says about one helper it just installed, chose
-    /// or forgot, and why it could not.
-    pub(crate) helper_status: Option<HelperNote>,
+    /// The helper whose own copy MDM is downloading (the Helpers page).
     pub(crate) helper_busy: Option<mdm_core::helpers::HelperKind>,
+    /// The helper whose chosen program is being checked (`--version`).
+    pub(crate) helper_checking: Option<mdm_core::helpers::HelperKind>,
+    /// Why the last install or check on one helper failed, said on its row.
+    pub(crate) helper_error: Option<(mdm_core::helpers::HelperKind, String)>,
     pub(crate) browser_ipc: Option<mdm_core::browser_ipc::BrowserIpc>,
     pub(crate) host_registered: bool,
     pub(crate) extension_browsers: Vec<(String, String)>,
     pub(crate) extension_poll: u32,
-}
-
-/// The last thing said about one helper on the Helpers page: installing,
-/// installed, or why it could not be. Kept with the helper it concerns, so
-/// each card shows its own line, in red where it failed.
-pub(crate) struct HelperNote {
-    pub(crate) kind: mdm_core::helpers::HelperKind,
-    pub(crate) text: String,
-    pub(crate) failed: bool,
 }
 
 impl Render for Shell {
@@ -1107,8 +1100,9 @@ impl Shell {
             video_list: None,
             browser_lookup: None,
             link_batches: std::collections::HashMap::new(),
-            helper_status: None,
             helper_busy: None,
+            helper_checking: None,
+            helper_error: None,
             browser_ipc: None, // started below once the registration is known
             host_registered: query_host_status(),
             extension_browsers: mdm_core::extension_seen::browsers(),

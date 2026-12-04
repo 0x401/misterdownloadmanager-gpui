@@ -573,6 +573,8 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Android: Delete with files removes a finished torrent's files (Android 11 and later)
+  ([#2475](https://github.com/anefzaoui/misterdownloadmanager/issues/2475))
 - ✅ Android: Add a link's Rename asks for the file's name, in its folder, and leaves the category's
   folder as it is ([#2474](https://github.com/anefzaoui/misterdownloadmanager/issues/2474))
 - ✅ Android: every change to the phone's screens is looked at with Android's font size at 1.3

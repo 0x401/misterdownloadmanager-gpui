@@ -2569,6 +2569,9 @@ Everything below ships together, in version 0.6.0, the next release.
   showing as `CON.txt_`
   ([#2197](https://github.com/anefzaoui/misterdownloadmanager/issues/2197))
 - ✅ Android, Google Play edition: yt-dlp 2026.11.23 built in (the other editions update their own)
+- ✅ Download File Info shows the free space where the file goes, red when it won't fit, and
+  Start Download says so instead of starting a download that would be refused
+  ([#2190](https://github.com/anefzaoui/misterdownloadmanager/issues/2190))
 - ✅ **Android: MDM's own slim ffmpeg in the app**, built from the same recipe as Windows' for each
   phone processor, in place of a general-purpose one: the app is about 40 % smaller on a
   phone, and its ffmpeg is no longer unpacked a second time after an install; every video

@@ -573,6 +573,8 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Android: the browser's icons drawn smooth everywhere, the reload arrow whole, and a link's
+  outline in Add a link before a link is in ([#2458](https://github.com/anefzaoui/misterdownloadmanager/issues/2458), [#2464](https://github.com/anefzaoui/misterdownloadmanager/issues/2464))
 - ✅ Android browser: the lock opens the connection's and the certificate's details (its fingerprint,
   the protocol, the whole chain); Google is the search engine and start page to begin with; the
   shield keeps its distance from the address ([#2460](https://github.com/anefzaoui/misterdownloadmanager/issues/2460), [#2457](https://github.com/anefzaoui/misterdownloadmanager/issues/2457),

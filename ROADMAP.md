@@ -779,6 +779,11 @@ Everything below ships together, in version 0.6.0, the next release.
   the menu bar's menus and their submenus close with the window, hidden to the notification area
   or minimized, instead of staying over other programs (from
   [#2016](https://github.com/anefzaoui/misterdownloadmanager/pull/2016))
+- ✅ Torrents: a session keeps uTP when the port it picked is taken for UDP at the last moment
+  (it tries another port instead of going on over TCP alone), and on Windows the pick no longer
+  runs into ranges the system keeps or a port another session holds (from
+  [#1607](https://github.com/anefzaoui/misterdownloadmanager/pull/1607), fixes
+  [#1589](https://github.com/anefzaoui/misterdownloadmanager/issues/1589))
 - ✅ Native Wayland (**View → Window system → Wayland**): menus, submenus and drop-down lists
   open where clicked, drawn in the window and kept inside it, instead of wherever the compositor
   put a new window (from [#2328](https://github.com/anefzaoui/misterdownloadmanager/pull/2328),

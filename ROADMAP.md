@@ -573,6 +573,7 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Android browser: Video found offers the stream an HLS or DASH page plays ([#2479](https://github.com/anefzaoui/misterdownloadmanager/issues/2479))
 - ✅ Android: a finished torrent's page shows its size, files, folder, ratio and sharing, with Stop
   sharing / Start sharing ([#2477](https://github.com/anefzaoui/misterdownloadmanager/issues/2477))
 - ✅ Android: a queue's start time asks for Alarms & reminders, and opens MDM shortly before the

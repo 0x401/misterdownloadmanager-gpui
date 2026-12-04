@@ -573,6 +573,7 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Android browser: its bars follow MDM's Look ([#2478](https://github.com/anefzaoui/misterdownloadmanager/issues/2478))
 - ✅ Android: dates as the phone's region writes them, one notification for downloads completed
   together, a sharp Welcome logo, the Language page without empty boxes ([#2481](https://github.com/anefzaoui/misterdownloadmanager/issues/2481))
 - ✅ Android: the empty list during Undo, waiting and failed counts, sizes on a download's page, a

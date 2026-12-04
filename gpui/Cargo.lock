@@ -5718,6 +5718,7 @@ dependencies = [
 name = "mdm-desktop"
 version = "1.0.0-gpui"
 dependencies = [
+ "ctrlc",
  "gpui-kit",
  "image",
  "mdm-aria2",

@@ -571,6 +571,13 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ **Refresh download address** waits for the new link instead of opening Properties: it opens
+  the page the download was started from, tells you to click the download again, takes the link
+  the browser's add-on or the clipboard brings (plain, `thunder://`, `flashget://` or
+  `qqdl://`), checks it is the same file before using it (its size, and `ETag`, `Last-Modified`
+  or a digest when the server gives one, never an HTML page), replaces the old address, and goes
+  on
+  ([#1744](https://github.com/anefzaoui/misterdownloadmanager/issues/1744))
 - ✅ Moving downloads to another folder (**Move/Rename** on a selection, File Properties'
   **Move**) and **Browse** no longer read or create the folder on the window's thread: names are
   picked beside the window in the order asked, finished files move one after the other on a

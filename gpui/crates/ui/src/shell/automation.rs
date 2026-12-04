@@ -154,6 +154,17 @@ impl Shell {
         if let Some(ask) = &cmd.aria2 {
             return self.aria2_answer(ask, cx);
         }
+        // The browser's questions, as the original's native host asks them:
+        // they must be answered before the automation API's switch is looked
+        // at, since the stock host never turns it on.
+        if let Some(answer) = self.browser_answer(&cmd, window, cx) {
+            return answer;
+        }
+        // An empty command is a second launch: the window comes to the front.
+        if is_bare(&cmd) {
+            window.activate_window();
+            return "ok".to_owned();
+        }
         if cmd.exit {
             self.persist();
             cx.quit();
@@ -366,4 +377,10 @@ impl Shell {
         self.pair_code = pair;
         cx.notify();
     }
+}
+
+/// Whether a command asks for nothing in particular: a second launch's, which
+/// only brings the running app to the front.
+fn is_bare(cmd: &mdm_ipc::Command) -> bool {
+    serde_json::to_value(cmd).ok() == serde_json::to_value(mdm_ipc::Command::default()).ok()
 }

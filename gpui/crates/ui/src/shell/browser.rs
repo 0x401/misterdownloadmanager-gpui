@@ -5,65 +5,23 @@ use mdm_core::i18n::t as tr;
 
 use super::*;
 
-/// Whether a browser's manifest points at our helper. Read the files
-/// directly: this runs on the settings page's polling loop, and spawning our
-/// own binary every two seconds would be far too heavy.
+/// Whether a browser on this machine reads the original's host manifest, and
+/// it leads to a helper that is really there. Read the files directly: this
+/// runs on the settings page's polling loop, and spawning a program every two
+/// seconds would be far too heavy.
 pub(crate) fn query_host_status() -> bool {
-    let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
-    let Some(home) = home else {
+    let Some(home) = std::env::var_os("HOME").map(std::path::PathBuf::from) else {
         return false;
     };
-    let built = std::env::current_exe().ok().and_then(|exe| {
-        std::fs::canonicalize(&exe)
-            .ok()
-            .or(Some(exe))
-            .and_then(|exe| exe.parent().map(|dir| dir.to_path_buf()))
-    });
-    let mut ours: Vec<String> = Vec::new();
-    if let Some(dir) = built {
-        ours.push(
-            dir.join(format!(
-                "misterdownloadmanager-nmhost{}",
-                std::env::consts::EXE_SUFFIX
-            ))
-            .to_string_lossy()
-            .to_string(),
-        );
-    }
-    if let Some(home) = std::env::var_os("HOME") {
-        ours.push(
-            std::path::PathBuf::from(home)
-                .join(".local/bin")
-                .join(format!(
-                    "misterdownloadmanager-nmhost{}",
-                    std::env::consts::EXE_SUFFIX
-                ))
-                .to_string_lossy()
-                .to_string(),
-        );
-    }
-    let support = home.join("Library/Application Support");
-    for folder in [
-        "Google/Chrome",
-        "Vivaldi",
-        "Mozilla",
-        "Chromium",
-        "Microsoft Edge",
-    ] {
-        let manifest = support
-            .join(folder)
-            .join("NativeMessagingHosts/com.misterdownloadmanager.gpui.host.json");
-        let Ok(text) = std::fs::read_to_string(manifest) else {
-            continue;
-        };
-        if ours
-            .iter()
-            .any(|candidate| text.contains(&format!("\"path\": \"{candidate}\"")))
-        {
-            return true;
-        }
-    }
-    false
+    let config = std::env::var_os("XDG_CONFIG_HOME")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| home.join(".config"));
+    mdm_ipc::browsers::host_dirs(&home, &config, cfg!(target_os = "macos"), false, None)
+        .into_iter()
+        .any(|(dir, _)| {
+            let manifest = dir.join(mdm_ipc::browsers::HOST_MANIFEST);
+            mdm_ipc::browsers::manifest_program(&manifest).is_some_and(|program| program.is_file())
+        })
 }
 
 /// A playlist being listed for the Add sheet. Entries arrive as yt-dlp reads
@@ -133,20 +91,6 @@ impl BrowserLookup {
 }
 
 impl Shell {
-    /// Own our extension's endpoint only while the host is registered.
-    /// Dropping the listener removes our `browser-port.json` too.
-    pub(crate) fn sync_browser_ipc(&mut self) {
-        if std::env::var_os("MDM_NO_BROWSER_IPC").is_some() {
-            self.browser_ipc = None;
-            return;
-        }
-        if self.host_registered && self.browser_ipc.is_none() {
-            self.browser_ipc = mdm_core::browser_ipc::BrowserIpc::start();
-        } else if !self.host_registered && self.browser_ipc.is_some() {
-            // Drop clears our endpoint (only if it still names this process).
-            self.browser_ipc = None;
-        }
-    }
     /// Receive the video engine's answers on the UI thread.
     pub(crate) fn take_video_events(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(hub) = &self.video else {
@@ -337,91 +281,126 @@ impl Shell {
         }
         cx.notify();
     }
-    /// Requests handed over by the browser extension: plain downloads, the
-    /// popup's list and its buttons, and the quality menu's questions.
-    pub(crate) fn take_requests(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(ipc) = &self.browser_ipc else {
-            return;
-        };
-        let mut requests = Vec::new();
-        while let Some(request) = ipc.take() {
-            requests.push(request);
+    /// The browser's questions as the original's own native host asks them
+    /// over the shared command channel (`mdm-ipc`): the popup's list, its
+    /// buttons, the quality menu, and the extension's controls. None: the
+    /// command is not one of them.
+    ///
+    /// The answers are the same JSON the extension already reads from this
+    /// program's own helper (`browser_reply`): one extension, one protocol, so
+    /// the stock host and extension work with either interface.
+    pub(crate) fn browser_answer(
+        &mut self,
+        cmd: &mdm_ipc::Command,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<String> {
+        // The stock native host parses the line itself: no `ok`/`recent`
+        // wrapper (that was this program's own, now removed, helper).
+
+        if let Some(ask) = &cmd.recent {
+            let answer = mdm_core::browser_reply::RecentAnswer::of(
+                &self.tasks,
+                &ask.filter,
+                &ask.search,
+                ask.limit,
+                self.total_rate(),
+            );
+            return Some(json_line(&answer));
         }
-        for request in requests {
-            match request {
-                mdm_core::browser_ipc::Request::Capture(capture) => {
-                    // Options → File types: a whole address listed there stays
-                    // in the browser, as the sites listed beside it do.
-                    if self.settings.excluded_addresses.iter().any(|pattern| {
-                        let pattern = pattern.trim();
-                        !pattern.is_empty() && mdm_core::siterules::matches(&capture.url, pattern)
-                    }) {
-                        continue;
-                    }
-                    let dir = capture
-                        .dir
-                        .map(std::path::PathBuf::from)
-                        .filter(|dir| dir.is_absolute());
-                    self.queue_download(
-                        capture.url,
-                        capture.checksum.unwrap_or_default(),
-                        dir,
-                        capture.name,
-                        capture.cookies,
-                        capture.referer,
-                        capture.final_url,
-                        capture.post,
-                        capture.private,
-                        capture.proxy,
-                        capture.proxy_pac,
-                        cx,
-                    );
-                }
-                mdm_core::browser_ipc::Request::Recent { ask, reply } => {
-                    use mdm_core::browser_reply::RecentReply;
-                    let speed = self.total_rate();
-                    let answer = mdm_core::browser_reply::RecentAnswer::of(
-                        &self.tasks,
-                        &ask.filter,
-                        &ask.search,
-                        ask.limit,
-                        speed,
-                    );
-                    let _ = reply.send(json_line(&RecentReply::from(answer)));
-                }
-                mdm_core::browser_ipc::Request::RecentAct { act, reply } => {
-                    use mdm_core::browser_reply::RecentActReply;
-                    let answer = self.recent_act(&act, window, cx);
-                    let _ = reply.send(json_line(&RecentActReply::from(answer)));
-                }
-                mdm_core::browser_ipc::Request::VideoLookup { lookup, context, reply } => {
-                    use mdm_core::browser_reply::VideoReply;
-                    let answer = self.browser_lookup(&lookup, context);
-                    let _ = reply.send(json_line(&VideoReply::from(answer)));
-                }
-                mdm_core::browser_ipc::Request::VideoPoll { token, reply } => {
-                    use mdm_core::browser_reply::VideoReply;
-                    let answer = self.browser_poll(&token);
-                    let _ = reply.send(json_line(&VideoReply::from(answer)));
-                }
-                mdm_core::browser_ipc::Request::VideoPick { pick, reply } => {
-                    use mdm_core::browser_reply::VideoReply;
-                    let answer = self.browser_pick(&pick, cx);
-                    let _ = reply.send(json_line(&VideoReply::from(answer)));
-                }
-                mdm_core::browser_ipc::Request::UiControl { kind, value, reply } => {
-                    let hidden = self.ui_control(&kind, value.as_deref(), cx);
-                    let _ = reply.send(json_line(&serde_json::json!({ "ok": !hidden })));
-                }
-                mdm_core::browser_ipc::Request::Links {
-                    urls, part, reply, ..
-                } => {
-                    let answer = self.take_link_batch(urls, part, cx);
-                    let _ = reply.send(json_line(&answer));
-                }
+        if let Some(act) = &cmd.recent_act {
+            let act = mdm_core::browser_ipc::RecentAct {
+                act: act.act.clone(),
+                id: act.id,
+            };
+            let answer = self.recent_act(&act, window, cx);
+            return Some(json_line(&answer));
+        }
+        if let Some(lookup) = &cmd.video_lookup {
+            let request = mdm_core::browser_ipc::VideoLookup {
+                address: lookup.address.clone(),
+                title: lookup.title.clone(),
+                page: cmd.page_url.clone(),
+                src: cmd.final_url.clone(),
+                cookies: cmd.cookies.clone(),
+                cookie_jar: cmd.cookie_jar.clone(),
+                store_id: lookup.store_id.clone(),
+            };
+            let answer = self.browser_lookup(&request, cmd.clone());
+            return Some(json_line(&answer));
+        }
+        if let Some(token) = &cmd.video_poll {
+            let answer = self.browser_poll(token);
+            return Some(json_line(&answer));
+        }
+        if let Some(pick) = &cmd.video_pick {
+            let request = mdm_core::browser_ipc::VideoPick {
+                token: pick.token.clone(),
+                choice: pick.choice,
+                store_id: pick.store_id.clone(),
+            };
+            let answer = self.browser_pick(&request, cx);
+            return Some(json_line(&answer));
+        }
+        if !cmd.links.is_empty() || cmd.links_part.is_some() {
+            let part = cmd.links_part.as_ref().map(|part| mdm_core::browser_ipc::LinksPart {
+                batch: part.batch.clone(),
+                index: part.index as usize,
+                count: part.count as usize,
+            });
+            let answer = self.take_link_batch(cmd.links.clone(), part, cx);
+            return Some(json_line(&answer));
+        }
+        if let Some(host) = &cmd.panel_hide_site {
+            self.ui_control("hide-site", Some(host), cx);
+            return Some(json_line(&serde_json::json!({ "ok": true })));
+        }
+        if let Some(host) = &cmd.panel_show_site {
+            self.ui_control("show-site", Some(host), cx);
+            return Some(json_line(&serde_json::json!({ "ok": true })));
+        }
+        if let Some(host) = &cmd.exclude_site {
+            self.ui_control("exclude-site", Some(host), cx);
+            return Some(json_line(&serde_json::json!({ "ok": true })));
+        }
+        if let Some(host) = &cmd.include_site {
+            self.ui_control("include-site", Some(host), cx);
+            return Some(json_line(&serde_json::json!({ "ok": true })));
+        }
+        if let Some(address) = &cmd.show_download {
+            self.ui_control("show-download", Some(address), cx);
+            window.activate_window();
+            return Some(json_line(&serde_json::json!({ "ok": true })));
+        }
+        // The extension's "options" buttons, and the windows a script asks for.
+        if let Some(name) = &cmd.show {
+            let section = match name.as_str() {
+                "options:types" => Some(Section::FileTypes),
+                "options:saveto" => Some(Section::SaveTo),
+                "options:downloads" => Some(Section::Downloads),
+                "options:connection" => Some(Section::Connection),
+                "options:proxy" => Some(Section::Proxy),
+                "options:logins" => Some(Section::Logins),
+                "options:sounds" => Some(Section::Sounds),
+                "options:regional" => Some(Section::Regional),
+                _ => Some(Section::General),
+            };
+            if let Some(section) = section {
+                self.go(Route::Settings(section), cx);
             }
+            window.activate_window();
+            return Some(json_line(&serde_json::json!({ "ok": true })));
         }
+        // The button over a video: this build has no window of its own for it,
+        // so the Add sheet opens on the page and lists its qualities.
+        if let Some(page) = &cmd.video_page {
+            self.surfaces.pending_add_url = Some(page.clone());
+            window.activate_window();
+            return Some(json_line(&serde_json::json!({ "ok": true })));
+        }
+        None
     }
+
     /// Start a quality-menu look-up for the browser, or report the one in
     /// flight. A new request replaces an expired one; a fresh one is `busy`.
     pub(crate) fn browser_lookup(

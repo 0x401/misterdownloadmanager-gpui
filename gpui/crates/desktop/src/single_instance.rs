@@ -94,15 +94,22 @@ fn send(message: &Message) -> std::io::Result<()> {
     }
 }
 
-/// Ask the running copy to show its window. Used by the browser helper when
-/// the extension's "Open Mister Download Manager" button is clicked.
-pub fn wake() -> bool {
+/// Hand this launch's intent to whichever program is running — the original
+/// or this one: both listen on the same channel, in the same folder. An empty
+/// command brings the running app to the front (a second launch's).
+pub fn hand_over(message: &Message) {
+    let cmd = match message {
+        Message::Wake => mdm_ipc::Command::default(),
+        Message::Download(url) => mdm_ipc::Command {
+            url: Some(url.clone()),
+            ..Default::default()
+        },
+    };
+    let _ = mdm_ipc::Handover::new(cmd).send_waiting(std::time::Duration::from_secs(5));
+}
+
+/// Drop this launch's socket when it turns out another program owns the list.
+pub fn release() {
     #[cfg(unix)]
-    {
-        send(&Message::Wake).is_ok()
-    }
-    #[cfg(not(unix))]
-    {
-        false
-    }
+    let _ = std::fs::remove_file(path());
 }

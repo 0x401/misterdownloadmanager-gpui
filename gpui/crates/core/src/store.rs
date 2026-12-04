@@ -1,17 +1,36 @@
-//! The download list, kept between runs.
+//! The download list on disk — the original's own `downloads.json`.
 //!
-//! One JSON file in the platform's application-support folder. Everything a
-//! row needs to come back is written; what a run only knows while it runs (the
-//! rate, the open connections) is not — a restarted program shows a download
-//! that was moving as paused, which is what it is.
+//! The egui program and this one read and write one list, so the folder is the
+//! original's (`~/Library/Application Support/misterdownloadmanager`) and the
+//! file is its document:
+//!
+//! ```json
+//! { "version": 2, "next_id": 13, "items": [ … ], "columns": { … },
+//!   "settings": { … }, "queues": [ … ] }
+//! ```
+//!
+//! Every field this program knows is mapped to and from its own [`Task`]; every
+//! field it does not know (a torrent's spec, a video's, a package's, a row's log)
+//! is carried through untouched, and on save only what this program actually
+//! changed is written back. So a row the original saved comes back exactly as it
+//! was, and a row this program added is a row the original can open.
+//!
+//! `settings` lives in the same document (the original keeps it there), so
+//! [`shared_settings`] and [`patch_shared_settings`] read and write that object
+//! without touching anything else in the file.
 
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::task::{Status, Task};
+use serde_json::{Map, Value};
 
-/// The file's name inside the data folder.
+use crate::task::{Category, Status, Task};
+
+/// The document's name inside the data folder.
 const FILE: &str = "downloads.json";
+
+/// The list format the original writes now.
+const VERSION: u64 = 2;
 
 /// A `data` folder beside the executable turns this into a portable copy:
 /// the list, the settings and the single-instance socket all live there, so
@@ -32,35 +51,12 @@ pub fn portable_dir() -> Option<PathBuf> {
         .clone()
 }
 
-/// Where the list lives: a portable copy's `data` folder when there is one,
-/// else the platform's application-support folder under this program's name.
+/// Where the list lives: the original's own folder, worked out by the command
+/// channel (`MDM_DATA_DIR` when set, a portable copy's `data` folder, else the
+/// platform's application-support folder). One source of truth, so the CLI,
+/// the MCP server and both programs open the same list.
 pub fn data_dir() -> PathBuf {
-    if let Some(dir) = portable_dir() {
-        return dir;
-    }
-    let home = std::env::var_os("HOME").map(PathBuf::from);
-    #[cfg(target_os = "macos")]
-    {
-        if let Some(home) = home {
-            return home.join("Library/Application Support/misterdownloadmanager-gpui");
-        }
-    }
-    #[cfg(target_os = "windows")]
-    {
-        if let Some(appdata) = std::env::var_os("APPDATA").map(PathBuf::from) {
-            return appdata.join("misterdownloadmanager-gpui");
-        }
-    }
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    {
-        if let Some(data) = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from) {
-            return data.join("misterdownloadmanager-gpui");
-        }
-        if let Some(home) = home {
-            return home.join(".local/share/misterdownloadmanager-gpui");
-        }
-    }
-    PathBuf::from(".")
+    mdm_ipc::data_dir().unwrap_or_else(|| PathBuf::from("."))
 }
 
 /// The list's file.
@@ -77,30 +73,36 @@ pub fn load_from(file: &Path) -> io::Result<Vec<Task>> {
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(e) => return Err(e),
     };
-    let mut rows: Vec<Task> = serde_json::from_str(&text)
+    let doc: Value = serde_json::from_str(&text)
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+    // A list an earlier GPUI build wrote: a bare array of its own rows. Read it
+    // rather than call the file damaged, so switching over keeps the list.
+    if doc.is_array() {
+        let rows: Vec<Task> = serde_json::from_value(doc)
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+        return Ok(settle(rows));
+    }
+    let Some(items) = doc.get("items").and_then(Value::as_array) else {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "downloads.json has no items",
+        ));
+    };
+    let rows: Vec<Task> = items.iter().filter_map(|item| item.as_object()).map(task_of).collect();
+    Ok(settle(rows))
+}
+
+/// What a program that just started knows: nothing is running, and a row that
+/// was moving is paused.
+fn settle(mut rows: Vec<Task>) -> Vec<Task> {
     for row in &mut rows {
-        // Nothing is running in a program that just started.
         if !row.status.is_settled() && row.status != Status::Queued {
             row.status = Status::Paused;
         }
         row.rate = 0;
         row.connections = 0;
     }
-    Ok(rows)
-}
-
-/// Writes the list, creating its folder if it isn't there. Written to a
-/// neighbouring file and renamed, so a crash mid-write never leaves half a list.
-pub fn save_to(file: &Path, rows: &[Task]) -> io::Result<()> {
-    if let Some(dir) = file.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    let text = serde_json::to_string_pretty(rows)
-        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
-    let temp = file.with_extension("json.tmp");
-    std::fs::write(&temp, text)?;
-    std::fs::rename(&temp, file)
+    rows
 }
 
 /// The list in the data folder.
@@ -108,63 +110,513 @@ pub fn load() -> io::Result<Vec<Task>> {
     load_from(&path())
 }
 
-/// Writes the list to the data folder.
+/// Writes the list, creating its folder if it isn't there.
 pub fn save(rows: &[Task]) -> io::Result<()> {
     save_to(&path(), rows)
+}
+
+/// Writes the list to `file`, merging every row into the document already
+/// there so that fields this program doesn't know survive the round trip.
+pub fn save_to(file: &Path, rows: &[Task]) -> io::Result<()> {
+    let mut doc = read_doc(file);
+    let empty = Vec::new();
+    let before = doc.get("items").and_then(Value::as_array).unwrap_or(&empty);
+
+    let mut items: Vec<Value> = Vec::with_capacity(rows.len());
+    for row in rows {
+        let origin = before
+            .iter()
+            .find(|item| item.get("id").and_then(Value::as_u64) == Some(row.id));
+        match origin.and_then(Value::as_object) {
+            Some(origin) => items.push(Value::Object(patch(origin, row))),
+            None => {
+                if let Some(item) = fresh(row) {
+                    items.push(Value::Object(item));
+                }
+            }
+        }
+    }
+
+    // The original hands the next row this number, so it must stay ahead of
+    // every id in the list it is about to read.
+    let highest = rows.iter().map(|row| row.id).max().unwrap_or(0);
+    let next = doc.get("next_id").and_then(Value::as_u64).unwrap_or(1);
+    doc.insert("version".into(), Value::from(VERSION));
+    doc.insert("next_id".into(), Value::from(next.max(highest + 1)));
+    doc.insert("items".into(), Value::Array(items));
+    if let Some(dir) = file.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    write_rotating(file, &Value::Object(doc))
+}
+
+/// The whole document as it is on disk (a fresh one when there is none).
+fn read_doc(file: &Path) -> Map<String, Value> {
+    let doc = std::fs::read_to_string(file)
+        .ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok());
+    match doc {
+        Some(Value::Object(doc)) => doc,
+        _ => Map::new(),
+    }
+}
+
+/// Writes `doc`, keeping the list it replaces as the newest generation the
+/// original's own loader falls back to (`.bak`).
+fn write_rotating(file: &Path, doc: &Value) -> io::Result<()> {
+    let text = serde_json::to_string_pretty(doc)
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+    // The list holds saved logins: the folder and the file are the owner's
+    // alone, as the original writes them (private_dir/private_write).
+    if let Some(dir) = file.parent() {
+        mdm_ipc::private_dir(dir)?;
+    }
+    let temp = file.with_extension("json.tmp");
+    mdm_ipc::private_write(&temp, text.as_bytes())?;
+    if file.is_file() {
+        let backup = file.with_extension("json.bak");
+        let _ = std::fs::rename(&backup, file.with_extension("json.1.bak"));
+        let _ = std::fs::rename(file, &backup);
+    }
+    std::fs::rename(&temp, file)
+}
+
+// ---- one row ------------------------------------------------------------------------------
+
+/// The row this program shows for an item the original saved.
+fn task_of(item: &Map<String, Value>) -> Task {
+    let id = item.get("id").and_then(Value::as_u64).unwrap_or(0);
+    let name = text(item, "file_name");
+    let url = text(item, "url");
+    let dest = PathBuf::from(text(item, "dest"));
+    let folder = is_folder(item);
+    let dir = if folder {
+        dest.clone()
+    } else {
+        dest.parent().map(Path::to_path_buf).unwrap_or_else(|| dest.clone())
+    };
+    let torrent = item.get("torrent").and_then(Value::as_object);
+    let mut row = Task::new(id, name, dir);
+    row.source = url;
+    row.host = host_of(&row.source);
+    row.size = item.get("size").and_then(Value::as_u64);
+    row.done = item.get("downloaded").and_then(Value::as_u64).unwrap_or(0);
+    row.status = status_of(&text(item, "status"));
+    row.error = item.get("error").and_then(Value::as_str).map(str::to_owned);
+    row.checksum = item
+        .get("checksum")
+        .and_then(|hash| hash.get("hex").or_else(|| hash.get("Hex")))
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+        .unwrap_or_default();
+    row.category = category_of(item);
+    row.speed_limit = item.get("own_limit").and_then(Value::as_u64).unwrap_or(0);
+    row.active_ms = item.get("active_ms").and_then(Value::as_u64).unwrap_or(0);
+    row.private = flag(item, "private_window");
+    row.referer = item.get("referer").and_then(Value::as_str).map(str::to_owned);
+    row.added = item
+        .get("added")
+        .and_then(Value::as_str)
+        .and_then(stamp_seconds)
+        .unwrap_or_else(|| 0);
+    if let Some(torrent) = torrent {
+        row.torrent_hash = Some(text(torrent, "hash")).filter(|hash| !hash.is_empty());
+    }
+    row
+}
+
+/// Whether an item's `dest` is the folder its files land in rather than one
+/// file (a torrent, a gallery, the files picked out of a ZIP).
+fn is_folder(item: &Map<String, Value>) -> bool {
+    ["torrent", "gallery", "zip"].iter().any(|key| {
+        item.get(*key).is_some_and(|value| !value.is_null())
+    })
+}
+
+/// The item as it was, with what this program changed written into it — and
+/// nothing else touched.
+fn patch(origin: &Map<String, Value>, row: &Task) -> Map<String, Value> {
+    let mut item = origin.clone();
+    let before = task_of(origin);
+
+    if row.status != before.status {
+        item.insert("status".into(), Value::from(status_text(row.status)));
+    }
+    if row.done != before.done {
+        item.insert("downloaded".into(), Value::from(row.done));
+    }
+    if row.size != before.size {
+        item.insert("size".into(), opt(&row.size));
+    }
+    if row.error != before.error {
+        item.insert("error".into(), opt(&row.error));
+    }
+    if row.speed_limit != before.speed_limit {
+        item.insert(
+            "own_limit".into(),
+            if row.speed_limit > 0 { Value::from(row.speed_limit) } else { Value::Null },
+        );
+    }
+    if row.active_ms != before.active_ms {
+        item.insert("active_ms".into(), Value::from(row.active_ms));
+    }
+    if row.name != before.name || row.dir != before.dir {
+        item.insert("file_name".into(), Value::from(row.name.clone()));
+        item.insert("dest".into(), Value::from(dest_text(row)));
+    }
+    if row.category != before.category {
+        item.insert("category".into(), Value::from(category_text(row.category)));
+    }
+    if row.private && !before.private {
+        item.insert("private_window".into(), Value::Bool(true));
+    }
+    item
+}
+
+/// A row this program added, as the original's own item.
+fn fresh(row: &Task) -> Option<Map<String, Value>> {
+    // The original parses `url` as an address: a row whose address it can't
+    // read would make it call the whole list damaged.
+    url::Url::parse(&row.source).ok()?;
+    let mut item = Map::new();
+    item.insert("id".into(), Value::from(row.id));
+    item.insert("url".into(), Value::from(row.source.clone()));
+    item.insert("file_name".into(), Value::from(row.name.clone()));
+    item.insert("dest".into(), Value::from(dest_text(row)));
+    item.insert("size".into(), opt(&row.size));
+    item.insert("downloaded".into(), Value::from(row.done));
+    item.insert("status".into(), Value::from(status_text(row.status)));
+    item.insert("category".into(), Value::from(category_text(row.category)));
+    item.insert("description".into(), Value::from(String::new()));
+    item.insert("last_try".into(), Value::Null);
+    item.insert("error".into(), opt(&row.error));
+    item.insert("resumable".into(), Value::Null);
+    if row.added > 0 {
+        item.insert("added".into(), Value::from(stamp(row.added)));
+    }
+    if row.speed_limit > 0 {
+        item.insert("own_limit".into(), Value::from(row.speed_limit));
+    }
+    if row.private {
+        item.insert("private_window".into(), Value::Bool(true));
+    }
+    if let Some(referer) = &row.referer {
+        item.insert("referer".into(), Value::from(referer.clone()));
+    }
+    Some(item)
+}
+
+/// Where the row's file goes: one file's path, or the folder its files land in.
+fn dest_text(row: &Task) -> String {
+    if row.torrent_hash.is_some() {
+        return row.dir.to_string_lossy().into_owned();
+    }
+    row.path().to_string_lossy().into_owned()
+}
+
+// ---- the original's words for things -------------------------------------------------------
+
+fn text(map: &Map<String, Value>, key: &str) -> String {
+    map.get(key).and_then(Value::as_str).unwrap_or_default().to_owned()
+}
+
+fn flag(map: &Map<String, Value>, key: &str) -> bool {
+    map.get(key).and_then(Value::as_bool).unwrap_or(false)
+}
+
+fn opt<T: serde::Serialize>(value: &Option<T>) -> Value {
+    match value {
+        Some(value) => serde_json::to_value(value).unwrap_or(Value::Null),
+        None => Value::Null,
+    }
+}
+
+/// This program's word for the original's status, and back.
+fn status_of(text: &str) -> Status {
+    match text {
+        "Queued" => Status::Queued,
+        "Complete" => Status::Done,
+        "Error" => Status::Failed,
+        // `Downloading` too: nothing is running in a program that just started.
+        _ => Status::Paused,
+    }
+}
+
+fn status_text(status: Status) -> &'static str {
+    match status {
+        Status::Queued => "Queued",
+        Status::Connecting | Status::Running => "Downloading",
+        Status::Paused => "Stopped",
+        Status::Done => "Complete",
+        Status::Failed => "Error",
+    }
+}
+
+fn category_of(item: &Map<String, Value>) -> Category {
+    match text(item, "category").as_str() {
+        "Video" => Category::Video,
+        "Music" => Category::Music,
+        "Documents" => Category::Documents,
+        "Programs" => Category::Programs,
+        "Compressed" => Category::Compressed,
+        // `General`, `Torrents` and the user's own categories have no row of
+        // their own here; the original's word is kept as it was on save.
+        _ => Category::Other,
+    }
+}
+
+fn category_text(category: Category) -> &'static str {
+    match category {
+        Category::Video => "Video",
+        Category::Music => "Music",
+        Category::Documents => "Documents",
+        Category::Programs => "Programs",
+        Category::Compressed => "Compressed",
+        Category::Other => "General",
+    }
+}
+
+/// The original's stamp, `Nov 27 12:59:36 2026` (local time), as seconds.
+const STAMP: &str = "%b %d %H:%M:%S %Y";
+
+fn stamp_seconds(text: &str) -> Option<u64> {
+    use chrono::TimeZone as _;
+    let local = chrono::NaiveDateTime::parse_from_str(text.trim(), STAMP).ok()?;
+    let at = chrono::Local.from_local_datetime(&local).single()?;
+    u64::try_from(at.timestamp()).ok()
+}
+
+/// The original's `added`/`last_try` stamp for a time in seconds.
+pub fn stamp(seconds: u64) -> String {
+    use chrono::TimeZone as _;
+    let at = chrono::Local.timestamp_opt(seconds as i64, 0).single();
+    at.map(|at| at.format(STAMP).to_string())
+        .unwrap_or_else(|| chrono::Local::now().format(STAMP).to_string())
+}
+
+/// The address's host, for the detail panel.
+fn host_of(url: &str) -> String {
+    url::Url::parse(url)
+        .ok()
+        .and_then(|url| url.host_str().map(str::to_owned))
+        .unwrap_or_default()
+}
+
+// ---- settings, which the original keeps in the same file -----------------------------------
+
+/// The `settings` object the original saved, for the values both programs
+/// share. None: no list yet.
+pub fn shared_settings() -> Option<Map<String, Value>> {
+    let doc: Value = serde_json::from_str(&std::fs::read_to_string(path()).ok()?).ok()?;
+    doc.get("settings").and_then(Value::as_object).cloned()
+}
+
+/// Writes `patch`'s keys into the document's `settings` object, leaving every
+/// other key (and the whole rest of the file) as it was.
+pub fn patch_shared_settings(patch: &Map<String, Value>) -> io::Result<()> {
+    // A settings save with nothing shared changed must not rewrite (and
+    // rotate the backups of) the whole list.
+    if patch.is_empty() {
+        return Ok(());
+    }
+    let file = path();
+    if !file.is_file() {
+        // No list to write into: the settings live with the list, so nothing
+        // is created behind the original's back.
+        return Ok(());
+    }
+    patch_settings_in(&file, patch)
+}
+
+fn patch_settings_in(file: &Path, patch: &Map<String, Value>) -> io::Result<()> {
+    let mut doc = read_doc(file);
+    let settings = doc
+        .entry("settings")
+        .or_insert_with(|| Value::Object(Map::new()));
+    let Some(settings) = settings.as_object_mut() else {
+        return Ok(());
+    };
+    for (key, value) in patch {
+        settings.insert(key.clone(), value.clone());
+    }
+    write_rotating(file, &Value::Object(doc))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::task::{Category, Task};
+
+    fn temp(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("mdm-store-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir.join("downloads.json")
+    }
+
+    /// What the original writes, as it writes it (a row of its own).
+    const ORIGINAL: &str = r#"{
+      "version": 2,
+      "next_id": 9,
+      "items": [
+        {
+          "id": 3,
+          "url": "https://example.test/a.dmg",
+          "file_name": "a.dmg",
+          "dest": "/Users/x/Downloads/a.dmg",
+          "size": 1000,
+          "downloaded": 400,
+          "status": "Stopped",
+          "category": "General",
+          "description": "",
+          "last_try": "Nov 27 12:59:36 2026",
+          "error": null,
+          "resumable": true,
+          "added": "Nov 27 12:59:36 2026",
+          "own_limit": null,
+          "video": null,
+          "torrent": null,
+          "log": [[1795921242, "added"]],
+          "server": {"ip": "1.2.3.4"},
+          "direct": true
+        },
+        {
+          "id": 4,
+          "url": "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567",
+          "file_name": "a movie",
+          "dest": "/Users/x/Downloads/Torrents",
+          "size": 5000,
+          "downloaded": 5000,
+          "status": "Complete",
+          "category": "Torrents",
+          "description": "",
+          "last_try": null,
+          "error": null,
+          "resumable": null,
+          "added": "Nov 28 10:00:00 2026",
+          "torrent": {"hash": "0123456789abcdef0123456789abcdef01234567", "folder": "/Users/x/Downloads/Torrents", "files": null, "uploaded": 77},
+          "log": []
+        }
+      ],
+      "columns": {"order": [1, 2]},
+      "settings": {"max_connections": 8, "language": null, "unknown_future": {"a": 1}},
+      "queues": [{"name": "main"}]
+    }"#;
 
     #[test]
-    fn a_list_survives_a_round_trip() {
-        let dir = std::env::temp_dir().join(format!("mdm-store-{}", std::process::id()));
-        let file = dir.join("downloads.json");
-        let _ = std::fs::remove_dir_all(&dir);
+    fn the_originals_rows_are_read() {
+        let file = temp("read");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, ORIGINAL).unwrap();
+        let rows = load_from(&file).unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].id, 3);
+        assert_eq!(rows[0].name, "a.dmg");
+        assert_eq!(rows[0].dir, PathBuf::from("/Users/x/Downloads"));
+        assert_eq!(rows[0].done, 400);
+        assert_eq!(rows[0].status, Status::Paused);
+        assert_eq!(rows[1].dir, PathBuf::from("/Users/x/Downloads/Torrents"));
+        assert_eq!(rows[1].status, Status::Done);
+        assert_eq!(rows[1].category, Category::Other);
+        assert_eq!(
+            rows[1].torrent_hash.as_deref(),
+            Some("0123456789abcdef0123456789abcdef01234567")
+        );
+        let _ = std::fs::remove_dir_all(file.parent().unwrap());
+    }
 
-        let mut one = Task::new(7, "a.iso", "/tmp");
-        one.size = Some(1_000);
-        one.done = 400;
-        one.status = Status::Done;
-        one.host = "example.com".into();
+    /// The point of the merge: what this program doesn't know is still there.
+    #[test]
+    fn a_save_keeps_what_this_program_does_not_know() {
+        let file = temp("keep");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, ORIGINAL).unwrap();
 
-        save_to(&file, &[one.clone()]).expect("saved");
-        let back = load_from(&file).expect("loaded");
-        assert_eq!(back.len(), 1);
-        assert_eq!(back[0].id, 7);
-        assert_eq!(back[0].name, "a.iso");
-        assert_eq!(back[0].done, 400);
-        assert_eq!(back[0].status, Status::Done);
-        assert_eq!(back[0].category, Category::Compressed);
+        let mut rows = load_from(&file).unwrap();
+        rows[0].done = 999;
+        rows[0].status = Status::Running;
+        save_to(&file, &rows).unwrap();
 
-        let _ = std::fs::remove_dir_all(&dir);
+        let doc: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        let item = &doc["items"][0];
+        assert_eq!(item["status"], "Downloading");
+        assert_eq!(item["downloaded"], 999);
+        // Untouched fields of the row, including ones only the original knows.
+        assert_eq!(item["last_try"], "Nov 27 12:59:36 2026");
+        assert_eq!(item["resumable"], true);
+        assert_eq!(item["direct"], true);
+        assert_eq!(item["server"]["ip"], "1.2.3.4");
+        assert_eq!(item["log"][0][1], "added");
+        // The torrent row is left exactly as it was (it wasn't changed).
+        assert_eq!(doc["items"][1]["status"], "Complete");
+        assert_eq!(doc["items"][1]["category"], "Torrents");
+        assert_eq!(doc["items"][1]["torrent"]["uploaded"], 77);
+        // The rest of the document too.
+        assert_eq!(doc["columns"]["order"][1], 2);
+        assert_eq!(doc["settings"]["unknown_future"]["a"], 1);
+        assert_eq!(doc["queues"][0]["name"], "main");
+        assert_eq!(doc["version"], 2);
+        // The original's next row is still ahead of every id.
+        assert_eq!(doc["next_id"], 9);
+        let _ = std::fs::remove_dir_all(file.parent().unwrap());
     }
 
     #[test]
-    fn what_was_running_comes_back_paused() {
-        let dir = std::env::temp_dir().join(format!("mdm-store-run-{}", std::process::id()));
-        let file = dir.join("downloads.json");
-        let _ = std::fs::remove_dir_all(&dir);
+    fn a_row_added_here_is_one_the_original_can_open() {
+        let file = temp("fresh");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, ORIGINAL).unwrap();
 
-        let mut running = Task::new(1, "b.mkv", "/tmp");
-        running.status = Status::Running;
-        running.rate = 1234;
-        running.connections = 8;
+        let mut rows = load_from(&file).unwrap();
+        let mut row = Task::new(12, "b.iso", "/Users/x/Downloads");
+        row.source = "https://example.test/b.iso".into();
+        row.size = Some(42);
+        row.done = 42;
+        row.status = Status::Done;
+        rows.push(row);
+        save_to(&file, &rows).unwrap();
 
-        save_to(&file, &[running]).expect("saved");
-        let back = load_from(&file).expect("loaded");
-        assert_eq!(back[0].status, Status::Paused);
-        assert_eq!(back[0].rate, 0);
-        assert_eq!(back[0].connections, 0);
-
-        let _ = std::fs::remove_dir_all(&dir);
+        let doc: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        let item = &doc["items"][2];
+        assert_eq!(item["id"], 12);
+        assert_eq!(item["url"], "https://example.test/b.iso");
+        assert_eq!(item["file_name"], "b.iso");
+        assert_eq!(item["dest"], "/Users/x/Downloads/b.iso");
+        assert_eq!(item["status"], "Complete");
+        assert_eq!(item["category"], "Compressed");
+        // Every field the original requires without a default.
+        for key in ["id", "url", "file_name", "dest", "size", "downloaded", "status",
+                    "category", "description", "last_try", "error", "resumable"] {
+            assert!(item.get(key).is_some(), "{key} missing");
+        }
+        assert_eq!(doc["next_id"], 13);
+        let _ = std::fs::remove_dir_all(file.parent().unwrap());
     }
 
     #[test]
     fn a_missing_file_is_an_empty_list() {
-        let file = std::env::temp_dir().join("mdm-store-none/nothing.json");
-        assert!(load_from(&file).expect("no error").is_empty());
+        let file = temp("none");
+        assert!(load_from(&file).unwrap().is_empty());
+    }
+
+    #[test]
+    fn settings_are_patched_and_the_rest_is_kept() {
+        let file = temp("settings");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, ORIGINAL).unwrap();
+        let mut patch = Map::new();
+        patch.insert("max_connections".into(), Value::from(16));
+        patch_settings_in(&file, &patch).unwrap();
+
+        let doc: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!(doc["settings"]["max_connections"], 16);
+        assert_eq!(doc["settings"]["unknown_future"]["a"], 1);
+        assert_eq!(doc["items"].as_array().unwrap().len(), 2);
+        let _ = std::fs::remove_dir_all(file.parent().unwrap());
+    }
+
+    #[test]
+    fn stamps_round_trip() {
+        let text = "Nov 27 12:59:36 2026";
+        let seconds = stamp_seconds(text).expect("read");
+        assert_eq!(stamp(seconds), text);
     }
 }

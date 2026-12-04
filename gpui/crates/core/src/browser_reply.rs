@@ -1,13 +1,16 @@
 //! Answers to the browser helper's questions: the popup's download list and
 //! the quality menu's look-ups.
 //!
-//! The JSON field names match the original program's `mdm-ipc` protocol, so
-//! an unmodified extension and native host accept them. The data stays ours:
-//! a [`crate::Task`] becomes a [`DownloadInfo`] here, with no UI or windowing.
+//! The JSON field names match the original program's `mdm-ipc` protocol, and
+//! the answers are sent **as they are**: the stock native host parses the line
+//! itself into `mdm_ipc::api::RecentAnswer` / `VideoLookupAnswer` and wraps it
+//! for the extension. Wrapping it here would make the host read an "older app"
+//! that never answers. The data stays ours: a [`crate::Task`] becomes a
+//! [`DownloadInfo`] here, with no UI or windowing.
 
 use serde::Serialize;
 
-use crate::task::{Status, Task};
+use crate::task::{Category, Status, Task};
 
 /// The most downloads the popup is answered with.
 pub const RECENT_MAX: usize = 200;
@@ -23,6 +26,9 @@ pub struct DownloadInfo {
     pub size: Option<u64>,
     pub downloaded: u64,
     pub speed: u64,
+    /// The original's stamp for the time it was added. The stock host requires
+    /// this key on every row (it may be null), so it is never skipped.
+    pub added: Option<String>,
     pub category: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
@@ -46,9 +52,22 @@ impl From<&Task> for DownloadInfo {
             size: task.size,
             downloaded: task.done,
             speed: task.rate,
-            category: format!("{:?}", task.category).to_lowercase(),
+            added: (task.added > 0).then(|| crate::store::stamp(task.added)),
+            category: category_key(task.category).to_owned(),
             error: task.error.clone(),
         }
+    }
+}
+
+/// The original's name for a category (`Category::key`), which the popup uses.
+fn category_key(category: Category) -> &'static str {
+    match category {
+        Category::Video => "Video",
+        Category::Music => "Music",
+        Category::Documents => "Documents",
+        Category::Programs => "Programs",
+        Category::Compressed => "Compressed",
+        Category::Other => "General",
     }
 }
 
@@ -266,45 +285,6 @@ pub struct VideoLookupAnswer {
     pub notice: Option<VideoNotice>,
 }
 
-/// The envelope our extension reads. It expects the answer nested under the
-/// name of the question (`recent`, `act`, `lookup`) plus an `ok` flag, so wrap
-/// each answer here rather than adding a translation layer in the helper.
-#[derive(Clone, Debug, PartialEq, Serialize)]
-pub struct RecentReply {
-    pub ok: bool,
-    pub recent: RecentAnswer,
-}
-
-impl From<RecentAnswer> for RecentReply {
-    fn from(answer: RecentAnswer) -> Self {
-        Self { ok: true, recent: answer }
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize)]
-pub struct RecentActReply {
-    pub ok: bool,
-    pub act: RecentActAnswer,
-}
-
-impl From<RecentActAnswer> for RecentActReply {
-    fn from(answer: RecentActAnswer) -> Self {
-        Self { ok: answer.done, act: answer }
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize)]
-pub struct VideoReply {
-    pub ok: bool,
-    pub lookup: VideoLookupAnswer,
-}
-
-impl From<VideoLookupAnswer> for VideoReply {
-    fn from(answer: VideoLookupAnswer) -> Self {
-        Self { ok: true, lookup: answer }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -346,9 +326,18 @@ mod tests {
         let t = Task::new(7, "clip.mp4", "/tmp");
         let info = DownloadInfo::from(&t);
         let json = serde_json::to_value(&info).unwrap();
-        for key in ["id", "file", "url", "path", "status", "size", "downloaded", "speed", "category"] {
+        for key in ["id", "file", "url", "path", "status", "size", "downloaded", "speed",
+                    "added", "category"] {
             assert!(json.get(key).is_some(), "missing field {key}");
         }
+        assert!(json["added"].is_string(), "the stock host reads the stamp");
+
+        // A row with no known time still emits the key: the stock host's
+        // DownloadInfo requires it (null is fine).
+        let mut unknown = Task::new(8, "no-time.bin", "/tmp");
+        unknown.added = 0;
+        let json = serde_json::to_value(&DownloadInfo::from(&unknown)).unwrap();
+        assert!(json["added"].is_null(), "the key is never skipped");
 
         let answer = RecentAnswer::of(std::slice::from_ref(&t), "all", "", 10, 0);
         let json = serde_json::to_value(&answer).unwrap();
@@ -373,29 +362,6 @@ mod tests {
         assert_eq!(json["token"], "abc");
         assert!(json.get("reason").is_none());
         assert!(json.get("choices").is_none());
-    }
-
-    #[test]
-    fn replies_nest_the_answer_under_the_questions_name() {
-        let t = Task::new(1, "a.zip", "/tmp");
-        let recent = RecentReply::from(RecentAnswer::of(std::slice::from_ref(&t), "all", "", 10, 0));
-        let json = serde_json::to_value(&recent).unwrap();
-        assert_eq!(json["ok"], true);
-        assert!(json["recent"]["downloads"].is_array());
-        assert!(json["recent"]["counts"]["all"].is_number());
-
-        let act = RecentActReply::from(RecentActAnswer::done());
-        let json = serde_json::to_value(&act).unwrap();
-        assert_eq!(json["ok"], true);
-        assert_eq!(json["act"]["done"], true);
-
-        let lookup = VideoReply::from(VideoLookupAnswer {
-            state: lookup::PENDING.into(),
-            ..Default::default()
-        });
-        let json = serde_json::to_value(&lookup).unwrap();
-        assert_eq!(json["ok"], true);
-        assert_eq!(json["lookup"]["state"], "pending");
     }
 
     #[test]

@@ -8,12 +8,15 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
 use crate::queue::Schedule;
 use crate::task::Category;
 
-/// The settings' file, beside the download list.
-const FILE: &str = "settings.json";
+/// This program's own settings, beside the original's `downloads.json`.
+/// Only what the original has no field for lives here: everything both
+/// programs keep is read from and written to the shared list's `settings`.
+const FILE: &str = "gpui.json";
 
 /// Connections a download may open, and what the two ends of the range mean.
 pub const MIN_CONNECTIONS: u32 = 1;
@@ -678,7 +681,270 @@ pub fn downloads_dir() -> PathBuf {
         .join("Downloads")
 }
 
-/// The file the settings live in.
+/// The settings both programs keep live in the original's `downloads.json`
+/// (`settings`); what only this program has — the window's place, the theme,
+/// its own labels' language — lives here, beside it.
+impl Settings {
+    /// The shared values as the original spells them, but only where this
+    /// program's value differs from the one already saved there: an untouched
+    /// setting is never rewritten, so a value of the original's that this
+    /// program has no field for can't be lost.
+    pub fn shared_patch(&self, current: &Map<String, Value>) -> Map<String, Value> {
+        let mut out = Map::new();
+        macro_rules! put {
+            ($($key:literal => $value:expr),* $(,)?) => {
+                $(
+                    let value = serde_json::json!($value);
+                    if current.get($key) != Some(&value) {
+                        out.insert($key.to_owned(), value);
+                    }
+                )*
+            };
+        }
+        put!(
+            "max_connections" => self.max_connections,
+            "confirm_delete" => self.confirm_delete,
+            "launch_on_startup" => self.launch_on_startup,
+            "automation_api" => self.automation_api,
+            "remote_on" => self.remote_on,
+            "remote_port" => self.remote_port,
+            "remote_listen" => &self.remote_listen,
+            "close_to_tray" => self.close_to_tray,
+            "tray_panel" => self.tray_panel,
+            // Upstream saves `keep_private_downloads` under its old key.
+            "keep_private_list" => self.keep_private_downloads,
+            "one_folder" => self.one_folder,
+            "change_folder_on_last" => self.change_folder_on_last,
+            "set_creation_date" => self.set_creation_date,
+            "mark_downloads" => self.mark_downloads,
+            "video_chapters" => self.video_chapters,
+            "video_split_chapters" => self.video_split_chapters,
+            "debrid_on" => self.debrid_on,
+            "auto_types" => &self.auto_types,
+            "excluded_sites" => &self.excluded_sites,
+            "excluded_addresses" => &self.excluded_addresses,
+            "capture_min_kb" => self.capture_min_kb,
+            "sounds" => &self.sounds,
+            "test_archives" => self.test_archives,
+            "test_archives_gb" => self.test_archives_gb,
+            "extract_subfolder" => self.extract_subfolder,
+            "seven_zip_path" => &self.seven_zip_path,
+            // `archive_passwords` is a keychain reference in the original's
+            // file, but plain text here: writing ours would break its lookup,
+            // and reading its as ours would put a reference in the UI.
+            "torrent_keep_sharing" => self.torrent_keep_sharing,
+            "torrent_incoming" => self.torrent_incoming,
+            "torrent_upnp" => self.torrent_upnp,
+            "torrent_port" => self.torrent_port,
+            "torrent_utp" => self.torrent_utp,
+            "torrent_dht" => self.torrent_dht,
+            "torrent_lsd" => self.torrent_lsd,
+            "torrent_stop_idle" => self.torrent_stop_idle,
+            "torrent_blocklist" => &self.torrent_blocklist,
+            // Its `Option<bool>` is saved as `torrent_handler`, which the
+            // browser's capture rules read from this same file.
+            "torrent_handler" => self.torrent_associations,
+            "torrent_proxy" => self.torrent_proxy,
+            "torrent_stop_ratio_on" => self.torrent_stop_ratio_on,
+            "torrent_stop_ratio" => self.torrent_stop_ratio,
+            "torrent_stop_minutes_on" => self.torrent_stop_minutes_on,
+            "torrent_stop_minutes" => self.torrent_stop_minutes,
+            "torrent_upload_on" => self.torrent_upload_on,
+            "torrent_upload_kb" => self.torrent_upload_kb,
+            "torrent_extra_trackers" => &self.torrent_extra_trackers,
+            "language" => &self.lang,
+            // Site rules are not shared: the original keeps a rule's
+            // connections in `conn_exceptions` and its proxy password in the
+            // keychain, while this program's own rules have a different shape.
+            // Each interface keeps its own in its own file; neither overwrites
+            // the other's.
+        );
+        // The speed limiter: two keys there, one here (bytes per second, 0 is
+        // no limit). With it off, the original's number is kept for later.
+        let on = self.speed_limit > 0;
+        let kb = if on {
+            self.speed_limit.div_ceil(1024)
+        } else {
+            current.get("speed_limit_kb").and_then(Value::as_u64).unwrap_or(10)
+        };
+        put!("speed_limit_on" => on, "speed_limit_kb" => kb);
+
+        // The folders: the original keeps them as `category_dirs`, one
+        // `[category, folder]` per category, General's being the main folder.
+        // Only the categories this program manages are written; the original's
+        // own (Torrents, the user's) are left where they are.
+        let mut dirs: Vec<Value> = current
+            .get("category_dirs")
+            .and_then(Value::as_array)
+            .map(|entries| {
+                entries
+                    .iter()
+                    .filter(|entry| {
+                        entry
+                            .get(0)
+                            .and_then(Value::as_str)
+                            .is_none_or(|key| upstream_category(key).is_none())
+                    })
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default();
+        let mut mine: Vec<(&str, &Path)> = vec![("General", self.save_to.as_path())];
+        for rule in &self.rules {
+            mine.push((upstream_key(rule.category), rule.dir.as_path()));
+        }
+        for (key, dir) in mine {
+            dirs.push(serde_json::json!([key, dir.to_string_lossy()]));
+        }
+        let dirs = Value::Array(dirs);
+        if current.get("category_dirs") != Some(&dirs) {
+            out.insert("category_dirs".to_owned(), dirs);
+        }
+        out
+    }
+
+    /// Takes the original's values for the settings both programs keep.
+    pub fn apply_shared(&mut self, shared: &Map<String, Value>) {
+        macro_rules! same {
+            ($($key:literal => $field:ident),* $(,)?) => {
+                $(
+                    if let Some(value) = shared.get($key) {
+                        if let Ok(value) = serde_json::from_value(value.clone()) {
+                            self.$field = value;
+                        }
+                    }
+                )*
+            };
+        }
+        same!(
+            "max_connections" => max_connections,
+            "confirm_delete" => confirm_delete,
+            "launch_on_startup" => launch_on_startup,
+            "automation_api" => automation_api,
+            "remote_on" => remote_on,
+            "remote_port" => remote_port,
+            "remote_listen" => remote_listen,
+            "close_to_tray" => close_to_tray,
+            "tray_panel" => tray_panel,
+            "one_folder" => one_folder,
+            "change_folder_on_last" => change_folder_on_last,
+            "set_creation_date" => set_creation_date,
+            "mark_downloads" => mark_downloads,
+            "video_chapters" => video_chapters,
+            "video_split_chapters" => video_split_chapters,
+            "debrid_on" => debrid_on,
+            "auto_types" => auto_types,
+            "excluded_sites" => excluded_sites,
+            "excluded_addresses" => excluded_addresses,
+            "capture_min_kb" => capture_min_kb,
+            "sounds" => sounds,
+            "test_archives" => test_archives,
+            "test_archives_gb" => test_archives_gb,
+            "extract_subfolder" => extract_subfolder,
+            "seven_zip_path" => seven_zip_path,
+            "torrent_keep_sharing" => torrent_keep_sharing,
+            "torrent_incoming" => torrent_incoming,
+            "torrent_upnp" => torrent_upnp,
+            "torrent_port" => torrent_port,
+            "torrent_utp" => torrent_utp,
+            "torrent_dht" => torrent_dht,
+            "torrent_lsd" => torrent_lsd,
+            "torrent_stop_idle" => torrent_stop_idle,
+            "torrent_blocklist" => torrent_blocklist,
+            // `torrent_associations` is `Option<bool>` there: handled below.
+            "torrent_proxy" => torrent_proxy,
+            "torrent_stop_ratio_on" => torrent_stop_ratio_on,
+            "torrent_stop_ratio" => torrent_stop_ratio,
+            "torrent_stop_minutes_on" => torrent_stop_minutes_on,
+            "torrent_stop_minutes" => torrent_stop_minutes,
+            "torrent_upload_on" => torrent_upload_on,
+            "torrent_upload_kb" => torrent_upload_kb,
+            "torrent_extra_trackers" => torrent_extra_trackers,
+        );
+        if let Some(value) = shared.get("language") {
+            if value.is_null() {
+                self.lang = None;
+            } else if let Some(code) = value.as_str() {
+                self.lang = Some(code.to_owned());
+            }
+        }
+        let torrent = shared
+            .get("torrent_handler")
+            .or_else(|| shared.get("torrent_associations"))
+            .and_then(Value::as_bool);
+        if let Some(value) = torrent {
+            self.torrent_associations = value;
+        }
+        if let Some(value) = shared.get("keep_private_list").and_then(Value::as_bool) {
+            self.keep_private_downloads = value;
+        }
+        // The speed limiter, back into one number.
+        let on = shared
+            .get("speed_limit_on")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        self.speed_limit = if on {
+            shared
+                .get("speed_limit_kb")
+                .and_then(Value::as_u64)
+                .unwrap_or(0)
+                .saturating_mul(1024)
+        } else {
+            0
+        };
+        // The folders: General's is where a new download saves, the others are
+        // the categories' own.
+        if let Some(entries) = shared.get("category_dirs").and_then(Value::as_array) {
+            for entry in entries {
+                let (Some(key), Some(dir)) = (
+                    entry.get(0).and_then(Value::as_str),
+                    entry.get(1).and_then(Value::as_str),
+                ) else {
+                    continue;
+                };
+                let dir = PathBuf::from(dir);
+                match upstream_category(key) {
+                    Some(Category::Other) | None => self.save_to = dir,
+                    Some(category) => {
+                        let rule = CategoryRule { category, dir };
+                        match self.rules.iter_mut().find(|r| r.category == category) {
+                            Some(existing) => *existing = rule,
+                            None => self.rules.push(rule),
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The original's name for a category's folder in `category_dirs`.
+fn upstream_key(category: Category) -> &'static str {
+    match category {
+        Category::Video => "Video",
+        Category::Music => "Music",
+        Category::Documents => "Documents",
+        Category::Programs => "Programs",
+        Category::Compressed => "Compressed",
+        Category::Other => "General",
+    }
+}
+
+/// That name back. None: a category this program has no row of its own for
+/// (Torrents, one of the user's own).
+fn upstream_category(key: &str) -> Option<Category> {
+    match key {
+        "General" => Some(Category::Other),
+        "Video" => Some(Category::Video),
+        "Music" => Some(Category::Music),
+        "Documents" => Some(Category::Documents),
+        "Programs" => Some(Category::Programs),
+        "Compressed" => Some(Category::Compressed),
+        _ => None,
+    }
+}
+
+/// The file this program's own settings live in, beside the original's list.
 pub fn path() -> PathBuf {
     crate::store::data_dir().join(FILE)
 }
@@ -702,18 +968,29 @@ pub fn save_to(file: &Path, settings: &Settings) -> io::Result<()> {
     let text = serde_json::to_string_pretty(settings)
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
     let temp = file.with_extension("json.tmp");
-    std::fs::write(&temp, text)?;
+    mdm_ipc::private_write(&temp, text.as_bytes())?;
     std::fs::rename(&temp, file)
 }
 
 /// The settings in the data folder.
 pub fn load() -> io::Result<Settings> {
-    load_from(&path())
+    let mut settings = load_from(&path())?;
+    // The original's values are the ones both programs share, so they win over
+    // this program's own copy of them.
+    if let Some(shared) = crate::store::shared_settings() {
+        settings.apply_shared(&shared);
+    }
+    Ok(settings)
 }
 
 /// Writes the settings to the data folder.
 pub fn save(settings: &Settings) -> io::Result<()> {
-    save_to(&path(), settings)
+    save_to(&path(), settings)?;
+    // What both programs keep goes into the list's own `settings`, as a patch:
+    // the original's other keys (and everything else in the file) stay as they
+    // were.
+    let current = crate::store::shared_settings().unwrap_or_default();
+    crate::store::patch_shared_settings(&settings.shared_patch(&current))
 }
 
 /// The saved proxy choice, in the form the engine and yt-dlp expect. One
@@ -1009,5 +1286,70 @@ mod tests {
         assert_eq!(loaded.builtin_categories, settings.builtin_categories);
         assert_eq!(loaded.category_of("clip.mkv"), Category::Video);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The shared settings round-trip through the original's own spellings,
+    /// and only what changed is written.
+    #[test]
+    fn shared_settings_round_trip() {
+        let mut settings = Settings::default();
+        settings.max_connections = 12;
+        settings.close_to_tray = false;
+        settings.keep_private_downloads = false;
+        settings.speed_limit = 5 * 1024 * 1024;
+        settings.lang = Some("de".into());
+        settings.save_to = PathBuf::from("/tmp/Downloads");
+        settings.rules.push(CategoryRule {
+            category: Category::Music,
+            dir: PathBuf::from("/tmp/Music"),
+        });
+        settings.torrent_port = 51413;
+        // Values both programs already agree on: not written again.
+        settings.confirm_delete = true;
+        settings.torrent_extra_trackers = vec!["udp://x.test:80".into()];
+
+        // What the original had: its own language key, a folder of its own for
+        // Torrents (which this program has no row for), and its own values.
+        let current: Map<String, Value> = serde_json::from_str(
+            r#"{"max_connections": 8, "language": null, "keep_private_list": true,
+                "speed_limit_on": false, "speed_limit_kb": 10,
+                "category_dirs": [["Torrents", "/tmp/Torrents"]],
+                "torrent_extra_trackers": ["udp://x.test:80"],
+                "confirm_delete": true}"#,
+        )
+        .unwrap();
+        let patch = settings.shared_patch(&current);
+        assert_eq!(patch["max_connections"], 12);
+        assert_eq!(patch["close_to_tray"], false);
+        assert_eq!(patch["keep_private_list"], false);
+        assert_eq!(patch["language"], "de");
+        assert_eq!(patch["speed_limit_on"], true);
+        assert_eq!(patch["speed_limit_kb"], 5120);
+        assert_eq!(patch["torrent_port"], 51413);
+        // Untouched values are not written again.
+        assert!(!patch.contains_key("confirm_delete"));
+        assert!(!patch.contains_key("torrent_extra_trackers"));
+        let dirs = patch["category_dirs"].as_array().unwrap();
+        assert!(dirs.iter().any(|d| d[0] == "Torrents" && d[1] == "/tmp/Torrents"));
+        assert!(dirs.iter().any(|d| d[0] == "General" && d[1] == "/tmp/Downloads"));
+        assert!(dirs.iter().any(|d| d[0] == "Music" && d[1] == "/tmp/Music"));
+
+        // And back into a program that knows only its own field names.
+        let mut back = Settings::default();
+        back.apply_shared(&current);
+        let mut merged = current.clone();
+        for (key, value) in &patch {
+            merged.insert(key.clone(), value.clone());
+        }
+        back.apply_shared(&merged);
+        assert_eq!(back.max_connections, 12);
+        assert_eq!(back.close_to_tray, false);
+        assert_eq!(back.keep_private_downloads, false);
+        assert_eq!(back.speed_limit, 5 * 1024 * 1024);
+        assert_eq!(back.lang.as_deref(), Some("de"));
+        assert_eq!(back.save_to, PathBuf::from("/tmp/Downloads"));
+        assert!(back.rules.iter().any(|r| r.category == Category::Music
+            && r.dir == PathBuf::from("/tmp/Music")));
+        assert_eq!(back.torrent_port, 51413);
     }
 }

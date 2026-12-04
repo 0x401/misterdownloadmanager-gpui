@@ -1,8 +1,9 @@
 //! Which browsers have actually contacted us through the extension.
 //!
-//! The store extension sends `hello` when a browser starts it. Our native
-//! helper notes that here, so the settings page can tell "installed" apart
-//! from "not installed" without poking the browser's own extension store.
+//! The store extension sends `hello` when a browser starts it. The original's
+//! native host notes that in the shared data folder, so the settings page can
+//! tell "installed" apart from "not installed" without poking the browser's
+//! own extension store.
 
 use crate::store::data_dir;
 use std::path::PathBuf;
@@ -74,37 +75,12 @@ fn read_lines() -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// The stock app's note, for people who already had the extension installed
-/// before switching. Its hello went to the old helper, not ours, so without
-/// this we would wrongly say "not detected".
-fn stock_lines() -> Vec<String> {
-    #[cfg(target_os = "macos")]
-    let dir = std::env::var_os("HOME")
-        .map(std::path::PathBuf::from)
-        .map(|h| h.join("Library/Application Support/misterdownloadmanager"));
-    #[cfg(target_os = "windows")]
-    let dir = std::env::var_os("APPDATA")
-        .map(std::path::PathBuf::from)
-        .map(|d| d.join("misterdownloadmanager"));
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    let dir = std::env::var_os("XDG_DATA_HOME")
-        .map(std::path::PathBuf::from)
-        .map(|d| d.join("misterdownloadmanager"));
-    dir.and_then(|dir| std::fs::read_to_string(dir.join(FILE)).ok())
-        .map(|text| {
-            text.lines()
-                .filter(|line| !line.trim().is_empty())
-                .map(|line| line.to_string())
-                .collect()
-        })
-        .unwrap_or_default()
-}
-
-/// Every browser that has contacted us or the stock app, as `(name, version)`.
+/// Every browser whose extension has reached the helper, as `(name, version)`.
+/// Both programs use the same data folder and the same native host, so there
+/// is only one file of notes to read.
 pub fn browsers() -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = Vec::new();
-    // Our notes take precedence: a newer version of the same browser wins.
-    for text in read_lines().into_iter().chain(stock_lines()) {
+    for text in read_lines() {
         let (name, version) = match text.split_once('\t') {
             Some((name, version)) => (name.to_string(), version.to_string()),
             None => (text, String::new()),

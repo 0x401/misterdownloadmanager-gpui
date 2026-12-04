@@ -5,7 +5,6 @@
 //! the window that is already open. The platform shell (tray, Dock progress,
 //! Finder events) moves in from the egui program's `unix.rs` during M1.
 
-mod helper;
 mod register;
 mod single_instance;
 mod tray;
@@ -76,10 +75,6 @@ fn run_tray_command(cmd: TrayCmd, cx: &mut App) {
 /// mode: no window, no single-instance lock, just stdin/stdout.
 fn cli_command() -> Option<Result<(), String>> {
     match std::env::args().nth(1).as_deref() {
-        Some("--nmhost") => {
-            helper::serve();
-            Some(Ok(()))
-        }
         Some("--register") => Some(register::register().map(|paths| {
             println!("已注册浏览器扩展联动：\n{paths}");
         })),
@@ -87,14 +82,7 @@ fn cli_command() -> Option<Result<(), String>> {
             println!("已移除注册表项：\n{paths}");
         })),
         Some("--browser-status") => {
-            println!(
-                "{}",
-                if register::registered() {
-                    "已注册"
-                } else {
-                    "未注册"
-                }
-            );
+            println!("{}", if register::registered() { "已注册" } else { "未注册" });
             Some(Ok(()))
         }
         _ => None,
@@ -148,15 +136,21 @@ fn main() {
         })
         .expect("could not start the command listener");
     let sink = mdm_ipc::Sink::new(tx.clone(), std::sync::Arc::new(|| {}));
-    // A rebuild leaves an older copy of the host in ~/.local/bin, which is
-    // what the browsers actually launch. Refresh it before anything can ask.
-    register::refresh_helper();
     let message = match link_from_args() {
         Some(url) => Message::Download(url),
         None => Message::Wake,
     };
     let Some(instance) = single_instance::Instance::claim(&message) else {
         eprintln!("another copy is already running; handing it the link");
+        return;
+    };
+    // One program owns the list: the original app takes the same OS lock, so a
+    // launch while the other one runs hands its link over instead of two
+    // programs writing one list. The lock is held until this one quits.
+    let Some(_lock) = mdm_ipc::instance_lock() else {
+        eprintln!("the original app is running; handing it the link");
+        single_instance::release();
+        single_instance::hand_over(&message);
         return;
     };
     // Only the winning process publishes an endpoint. A second launch that
@@ -178,8 +172,10 @@ fn main() {
         // point it at this design in one place (theme::apply).
         // Notifications and the Dock need an identity; macOS also wants it for
         // the app's name in the menu bar.
+        // The original's own identity: notifications, the Dock and the menu
+        // bar name one program, whichever interface is running.
         cx.set_app_identity(
-            "com.misterdownloadmanager.gpui",
+            "io.github.anefzaoui.misterdownloadmanager",
             "Mister Download Manager",
         );
         cx.activate(true);
@@ -201,7 +197,6 @@ fn main() {
         // Leave the browser's helper nothing stale to connect to on quit.
         cx.on_app_quit(|_| async {
             mdm_ui::save_tray_snapshot();
-            mdm_core::browser_ipc::clear_endpoint();
             mdm_core::remote::stop();
             mdm_core::aria2::stop();
         })

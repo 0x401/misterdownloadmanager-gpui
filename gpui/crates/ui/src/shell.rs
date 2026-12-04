@@ -484,7 +484,6 @@ pub struct Shell {
     pub(crate) helper_checking: Option<mdm_core::helpers::HelperKind>,
     /// Why the last install or check on one helper failed, said on its row.
     pub(crate) helper_error: Option<(mdm_core::helpers::HelperKind, String)>,
-    pub(crate) browser_ipc: Option<mdm_core::browser_ipc::BrowserIpc>,
     pub(crate) host_registered: bool,
     pub(crate) extension_browsers: Vec<(String, String)>,
     pub(crate) extension_poll: u32,
@@ -1103,7 +1102,6 @@ impl Shell {
             helper_busy: None,
             helper_checking: None,
             helper_error: None,
-            browser_ipc: None, // started below once the registration is known
             host_registered: query_host_status(),
             extension_browsers: mdm_core::extension_seen::browsers(),
             extension_poll: 0,
@@ -1183,14 +1181,7 @@ impl Shell {
                         shell.take_tray_actions(window, cx);
                         shell.open_pending_add(window, cx);
                         shell.poll_remote(cx);
-                        // Only listen for our extension while our host is
-                        // registered; unregistering drops the endpoint too.
-                        shell.sync_browser_ipc();
                         shell.take_video_events(window, cx);
-                        shell.take_requests(window, cx);
-                        if let Some(ipc) = &shell.browser_ipc {
-                            ipc.repair();
-                        }
                         // The helper writes `hello` notes from its own
                         // process; pick them up while the settings page is
                         // open, so detection appears without a restart.

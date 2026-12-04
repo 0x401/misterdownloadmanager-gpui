@@ -11,11 +11,6 @@ publish = false
 name = "misterdownloadmanager-gpui"
 path = "src/main.rs"
 
-# Browsers launch a native host by path alone, without arguments.
-[[bin]]
-name = "misterdownloadmanager-nmhost"
-path = "src/nmhost.rs"
-
 # The same command line and MCP server the egui program ships, pointed at this
 # build's data folder and command channel.
 [[bin]]

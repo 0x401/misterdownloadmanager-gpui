@@ -21,11 +21,11 @@ case "$arch" in
   *) echo "unsupported architecture: $arch" >&2; exit 1 ;;
 esac
 
-# The browser helper lives beside the main program: register.rs looks for it
-# in current_exe()'s folder, so all four binaries belong in Contents/MacOS.
+# The browser helper is the original's own (`misterdownloadmanager-nmhost`),
+# built by the root workspace and shipped here: one helper, one extension, both
+# interfaces. Everything else is this build's.
 programs=(
   misterdownloadmanager-gpui
-  misterdownloadmanager-nmhost
   misterdownloadmanager-cli
   misterdownloadmanager-mcp
 )
@@ -35,6 +35,11 @@ for p in "${programs[@]}"; do
     exit 1
   }
 done
+helper="$repo_root/target/release/misterdownloadmanager-nmhost"
+[ -x "$helper" ] || {
+  echo "missing $helper (run: cargo build --release -p mdm-nmhost)" >&2
+  exit 1
+}
 
 app="$dist/Mister Download Manager.app"
 rm -rf "$app"
@@ -43,6 +48,14 @@ for p in "${programs[@]}"; do
   cp "$bin_dir/$p" "$app/Contents/MacOS/$p"
   strip -S -x "$app/Contents/MacOS/$p"
 done
+cp "$helper" "$app/Contents/MacOS/misterdownloadmanager-nmhost"
+strip -S -x "$app/Contents/MacOS/misterdownloadmanager-nmhost"
+# The helper starts what a browser hands it: it looks for `app-path` beside
+# itself, else falls back to `misterdownloadmanager` in the same folder. Give
+# our program that name too (a hard link, so the bundle isn't twice the size):
+# no file is written into the signed bundle at run time, wherever it is moved.
+ln "$app/Contents/MacOS/misterdownloadmanager-gpui" \
+   "$app/Contents/MacOS/misterdownloadmanager"
 cp "$repo_root/LICENSE" "$repo_root/ATTRIBUTION.md" "$app/Contents/Resources/"
 
 iconset="$(mktemp -d)/AppIcon.iconset"
@@ -56,9 +69,9 @@ for s in 16 32 128 256 512; do
 done
 iconutil -c icns "$iconset" -o "$app/Contents/Resources/AppIcon.icns"
 
-# A separate bundle id: the upstream egui app can stay installed alongside
-# this one. No torrent/magnet document types yet — the GPUI build does not
-# handle macOS open events for them.
+# The original's own bundle id and name: one program to the system, whichever
+# interface is installed. Only one of the two copies can own it at a time, which
+# is what the shared instance lock expects.
 cat > "$app/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -66,7 +79,7 @@ cat > "$app/Contents/Info.plist" <<EOF
 <dict>
   <key>CFBundleName</key><string>Mister Download Manager</string>
   <key>CFBundleDisplayName</key><string>Mister Download Manager</string>
-  <key>CFBundleIdentifier</key><string>io.github.anefzaoui.misterdownloadmanager.gpui</string>
+  <key>CFBundleIdentifier</key><string>io.github.anefzaoui.misterdownloadmanager</string>
   <key>CFBundleVersion</key><string>$short_version</string>
   <key>CFBundleShortVersionString</key><string>$short_version</string>
   <key>CFBundlePackageType</key><string>APPL</string>
@@ -75,7 +88,7 @@ cat > "$app/Contents/Info.plist" <<EOF
   <key>CFBundleURLTypes</key>
   <array>
     <dict>
-      <key>CFBundleURLName</key><string>io.github.anefzaoui.misterdownloadmanager.gpui.magnet</string>
+      <key>CFBundleURLName</key><string>io.github.anefzaoui.misterdownloadmanager.magnet</string>
       <key>CFBundleURLSchemes</key><array><string>magnet</string></array>
     </dict>
   </array>
@@ -98,7 +111,7 @@ plutil -lint "$app/Contents/Info.plist" >/dev/null
 # Sign the helpers first, then the app (not --deep: it would re-sign the
 # helpers without their own identity). Ad-hoc signing needs no Apple account;
 # a locally built app opens without Gatekeeper's download quarantine.
-for p in "${programs[@]}"; do
+for p in "${programs[@]}" misterdownloadmanager-nmhost misterdownloadmanager; do
   codesign --force --sign - "$app/Contents/MacOS/$p"
 done
 codesign --force --sign - "$app"

@@ -573,6 +573,10 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Android: TalkBack and other screen readers read the app's screens, every button, row, tab
+  and switch by its name and state
+  ([#2492](https://github.com/anefzaoui/misterdownloadmanager/issues/2492))
+
 - ✅ Android: Download video's Quality opens its list again after it was shut once (and any page's
   sheet over its page) ([#2454](https://github.com/anefzaoui/misterdownloadmanager/issues/2454))
 - ✅ Android: the browser's icons drawn smooth everywhere, the reload arrow whole, and a link's

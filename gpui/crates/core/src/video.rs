@@ -510,29 +510,6 @@ impl VideoHub {
         self.install_helper(crate::helpers::HelperKind::YtDlp, proxy);
     }
 
-    /// Use a program the person picked, or go back to our own copy.
-    pub fn choose_helper(
-        &self,
-        kind: crate::helpers::HelperKind,
-        path: std::path::PathBuf,
-    ) -> Result<String, String> {
-        let dir = crate::store::data_dir().join("tools");
-        if kind == crate::helpers::HelperKind::JsRuntime {
-            return mdm_tools::jsruntime::choose(&dir, &path)
-                .map(|r| r.version.unwrap_or_default())
-                .map_err(|e| e.to_string());
-        }
-        let which = match kind {
-            crate::helpers::HelperKind::YtDlp => mdm_tools::chosen::Helper::YtDlp,
-            crate::helpers::HelperKind::Ffmpeg => mdm_tools::chosen::Helper::Ffmpeg,
-            crate::helpers::HelperKind::GalleryDl => mdm_tools::chosen::Helper::GalleryDl,
-            crate::helpers::HelperKind::JsRuntime => unreachable!(),
-        };
-        mdm_tools::chosen::choose(&dir, which, &path)
-            .map(|i| i.version)
-            .map_err(|e| e.to_string())
-    }
-
     pub fn forget_helper(&self, kind: crate::helpers::HelperKind) -> Result<(), String> {
         let dir = crate::store::data_dir().join("tools");
         if kind == crate::helpers::HelperKind::JsRuntime {

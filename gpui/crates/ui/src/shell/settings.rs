@@ -1204,12 +1204,6 @@ impl Shell {
             None => tr("Not installed yet").to_owned(),
         };
         let busy = self.helper_busy == Some(kind);
-        let field = match kind {
-            mdm_core::helpers::HelperKind::YtDlp => &self.helper_ytdlp_path,
-            mdm_core::helpers::HelperKind::Ffmpeg => &self.helper_ffmpeg_path,
-            mdm_core::helpers::HelperKind::JsRuntime => &self.helper_runtime_path,
-            mdm_core::helpers::HelperKind::GalleryDl => &self.helper_gallery_path,
-        };
         // The last thing said about this helper: installing, installed, or why
         // it could not be. Without it a failure only flickers the button.
         let note = self
@@ -1256,8 +1250,8 @@ impl Shell {
                             })
                             .id(ElementId::Name(format!("helper-install-{name}").into()))
                             // Greyed where MDM has no copy for this system: the
-                            // line above says so, and the field below takes the
-                            // person's own program instead.
+                            // line above says so, and "Use another program..."
+                            // beside it takes the person's own.
                             .when(own_copy && !busy, |this| {
                                 this.on_click(cx.listener(
                                     move |this, _: &ClickEvent, _window, cx| {
@@ -1281,6 +1275,90 @@ impl Shell {
                             } else {
                                 install_label
                             }),
+                    )
+                    .child(
+                        div()
+                            .px_3()
+                            .h(rems(1.625))
+                            .flex()
+                            .items_center()
+                            .rounded(layout::RADIUS_MD)
+                            .border_1()
+                            .border_color(t.border)
+                            .text_xs()
+                            .text_color(t.text_secondary)
+                            .id(ElementId::Name(format!("helper-pick-{name}").into()))
+                            .on_click(cx.listener(move |_this, _: &ClickEvent, window, cx| {
+                                // The system's own dialog, then the check that
+                                // the program picked answers as this helper:
+                                // both start programs, so neither runs on the
+                                // window's thread. yt-dlp's own build takes a
+                                // moment to print its version, and a program
+                                // that isn't this helper is waited for.
+                                let prompt = fmt(tr("Choose {name}"), &[("name", tr(name))]);
+                                cx.spawn_in(window, async move |this, cx| {
+                                    let picked = cx
+                                        .background_executor()
+                                        .spawn(async move {
+                                            crate::shell::pick_program_file(&prompt)
+                                        })
+                                        .await;
+                                    let Some(path) = picked else {
+                                        // Cancelled: nothing to say about it.
+                                        this.update_in(cx, |shell, _window, cx| {
+                                            shell.helper_status = None;
+                                            cx.notify();
+                                        })
+                                        .ok();
+                                        return;
+                                    };
+                                    this.update_in(cx, |shell, _window, cx| {
+                                        shell.helper_status = Some(HelperNote {
+                                            kind,
+                                            text: tr("Checking the program...").to_owned(),
+                                            failed: false,
+                                        });
+                                        cx.notify();
+                                    })
+                                    .ok();
+                                    let result = cx
+                                        .background_executor()
+                                        .spawn(async move {
+                                            mdm_core::helpers::choose_program(
+                                                kind,
+                                                std::path::Path::new(&path),
+                                            )
+                                        })
+                                        .await;
+                                    this.update_in(cx, |shell, _window, cx| {
+                                        shell.helper_status = Some(match result {
+                                            Ok(version) => HelperNote {
+                                                kind,
+                                                text: fmt(
+                                                    tr("{name} {version} is the program now"),
+                                                    &[
+                                                        ("name", tr(name)),
+                                                        ("version", &data(version)),
+                                                    ],
+                                                ),
+                                                failed: false,
+                                            },
+                                            Err(why) => HelperNote {
+                                                kind,
+                                                text: fmt(
+                                                    tr("Could not set it: {why}"),
+                                                    &[("why", &data(why))],
+                                                ),
+                                                failed: true,
+                                            },
+                                        });
+                                        cx.notify();
+                                    })
+                                    .ok();
+                                })
+                                .detach();
+                            }))
+                            .child(tr("Use another program...")),
                     )
                     .when(status.as_ref().is_some_and(|s| s.chosen), |this| {
                         this.child(
@@ -1324,67 +1402,6 @@ impl Shell {
                                 .child(tr("Use MDM's own copy")),
                         )
                     }),
-            )
-            .child(Input::new(field).w_full())
-            .child(
-                div()
-                    .w(rems(5.625))
-                    .px_3()
-                    .h(rems(1.625))
-                    .flex()
-                    .items_center()
-                    .rounded(layout::RADIUS_MD)
-                    .border_1()
-                    .border_color(t.border)
-                    .text_xs()
-                    .text_color(t.text_secondary)
-                    .id(ElementId::Name(format!("helper-choose-{name}").into()))
-                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
-                        let path = match kind {
-                            mdm_core::helpers::HelperKind::YtDlp => {
-                                this.helper_ytdlp_path.read(cx).value().to_string()
-                            }
-                            mdm_core::helpers::HelperKind::Ffmpeg => {
-                                this.helper_ffmpeg_path.read(cx).value().to_string()
-                            }
-                            mdm_core::helpers::HelperKind::JsRuntime => {
-                                this.helper_runtime_path.read(cx).value().to_string()
-                            }
-                            mdm_core::helpers::HelperKind::GalleryDl => {
-                                this.helper_gallery_path.read(cx).value().to_string()
-                            }
-                        };
-                        if path.is_empty() {
-                            this.helper_status = Some(HelperNote {
-                                kind,
-                                text: tr("Fill in the program's path first").to_owned(),
-                                failed: true,
-                            });
-                        } else if let Some(hub) = &this.video {
-                            this.helper_status =
-                                Some(match hub.choose_helper(kind, path.into()) {
-                                    Ok(v) => HelperNote {
-                                        kind,
-                                        text: fmt(
-                                            tr("{name} {version} is the program now"),
-                                            &[("name", tr(name)), ("version", &data(v))],
-                                        ),
-                                        failed: false,
-                                    },
-                                    Err(e) => HelperNote {
-                                        kind,
-                                        text: fmt(
-                                            tr("Could not set it: {why}"),
-                                            &[("why", &data(e))],
-                                        ),
-                                        failed: true,
-                                    },
-                                });
-                        }
-                        let _ = window;
-                        cx.notify();
-                    }))
-                    .child(tr("Use this program")),
             )
     }
 

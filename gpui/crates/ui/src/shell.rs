@@ -482,10 +482,6 @@ pub struct Shell {
     /// or forgot, and why it could not.
     pub(crate) helper_status: Option<HelperNote>,
     pub(crate) helper_busy: Option<mdm_core::helpers::HelperKind>,
-    pub(crate) helper_ytdlp_path: Entity<InputState>,
-    pub(crate) helper_ffmpeg_path: Entity<InputState>,
-    pub(crate) helper_runtime_path: Entity<InputState>,
-    pub(crate) helper_gallery_path: Entity<InputState>,
     pub(crate) browser_ipc: Option<mdm_core::browser_ipc::BrowserIpc>,
     pub(crate) host_registered: bool,
     pub(crate) extension_browsers: Vec<(String, String)>,
@@ -999,16 +995,6 @@ impl Shell {
                 }
             },
         );
-        let helper_ytdlp_path =
-            cx.new(|cx| InputState::new(window, cx).placeholder(tr("Your own yt-dlp (optional)")));
-        let helper_ffmpeg_path =
-            cx.new(|cx| InputState::new(window, cx).placeholder(tr("Your own ffmpeg (optional)")));
-        let helper_runtime_path = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(tr("Your own Node.js or Deno (optional)"))
-        });
-        let helper_gallery_path = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(tr("Your own gallery-dl (optional)"))
-        });
         let login_site = cx.new(|cx| {
             InputState::new(window, cx).placeholder(tr("example.com or *.example.com/path"))
         });
@@ -1123,10 +1109,6 @@ impl Shell {
             link_batches: std::collections::HashMap::new(),
             helper_status: None,
             helper_busy: None,
-            helper_ytdlp_path,
-            helper_ffmpeg_path,
-            helper_runtime_path,
-            helper_gallery_path,
             browser_ipc: None, // started below once the registration is known
             host_registered: query_host_status(),
             extension_browsers: mdm_core::extension_seen::browsers(),

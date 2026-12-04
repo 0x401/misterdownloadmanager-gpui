@@ -95,30 +95,42 @@ pub(crate) fn pick_sound_file() -> Option<String> {
 /// The folder picked in the system's own dialog; None when it was cancelled
 /// or the system has no such dialog.
 pub(crate) fn pick_folder(prompt: &str) -> Option<String> {
+    pick_path(prompt, true)
+}
+
+/// A program picked in the system's own dialog (Helpers: "Use another
+/// program..."); None when it was cancelled or there is no such dialog.
+pub(crate) fn pick_program_file(prompt: &str) -> Option<String> {
+    pick_path(prompt, false)
+}
+
+/// The system's own dialog for a folder or for a file: AppleScript on macOS,
+/// zenity on Linux. Its prompt is the window's title, so it says what is being
+/// picked.
+fn pick_path(prompt: &str, folder: bool) -> Option<String> {
+    // A prompt holding a quote stays one string for AppleScript.
+    let quoted = prompt.replace('\\', "\\\\").replace('"', "\\\"");
     #[cfg(target_os = "macos")]
-    let (command, args): (String, [String; 2]) = (
-        "osascript".to_owned(),
-        [
-            "-e".to_owned(),
-            format!("POSIX path of (choose folder with prompt \"{prompt}\")"),
-        ],
-    );
+    let mut command = {
+        let what = if folder { "choose folder" } else { "choose file" };
+        let mut command = std::process::Command::new("osascript");
+        command
+            .arg("-e")
+            .arg(format!("POSIX path of ({what} with prompt \"{quoted}\")"));
+        command
+    };
     #[cfg(not(target_os = "macos"))]
-    let (command, args): (String, [String; 2]) = (
-        "zenity".to_owned(),
-        [
-            "--file-selection".to_owned(),
-            format!("--title={prompt}"),
-        ],
-    );
-    let mut full = vec![args[0].clone()];
-    if cfg!(target_os = "macos") {
-        full.push(args[1].clone());
-    } else {
-        full.push("--directory".to_owned());
-        full.push(args[1].clone());
-    }
-    let output = std::process::Command::new(command).args(full).output().ok()?;
+    let mut command = {
+        let mut command = std::process::Command::new("zenity");
+        command
+            .arg("--file-selection")
+            .arg(format!("--title={prompt}"));
+        if folder {
+            command.arg("--directory");
+        }
+        command
+    };
+    let output = command.output().ok()?;
     if !output.status.success() {
         return None;
     }

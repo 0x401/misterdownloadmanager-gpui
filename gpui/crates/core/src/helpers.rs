@@ -99,6 +99,21 @@ pub fn status(kind: HelperKind) -> Option<HelperInfo> {
     })
 }
 
+/// Use `path` as `kind` from now on, once it has answered as that program
+/// (`--version`, which starts it): the version it said, or why it isn't that
+/// program. Runs the program, so call it off the window's thread.
+pub fn choose_program(kind: HelperKind, path: &std::path::Path) -> Result<String, String> {
+    let dir = tools_dir();
+    if kind == HelperKind::JsRuntime {
+        return mdm_tools::jsruntime::choose(&dir, path)
+            .map(|runtime| runtime.version.unwrap_or_default())
+            .map_err(|e| e.to_string());
+    }
+    mdm_tools::chosen::choose(&dir, upstream_kind(kind), path)
+        .map(|installed| installed.version)
+        .map_err(|e| e.to_string())
+}
+
 /// Whether MDM downloads a copy of its own for this system and processor.
 /// Where it doesn't (gallery-dl on macOS and Linux on ARM, ffmpeg off
 /// Windows), the person's package manager installs it and the Helpers page

@@ -21,6 +21,13 @@ path = "src/cli.rs"
 name = "misterdownloadmanager-mcp"
 path = "src/mcp.rs"
 
+# The original's native messaging host, compiled straight from its source
+# (../../crates/nmhost): one helper, one extension protocol, both interfaces,
+# and this workspace's build alone produces every program the packager needs.
+[[bin]]
+name = "misterdownloadmanager-nmhost"
+path = "../../../crates/nmhost/src/main.rs"
+
 [dependencies]
 mdm-core = { path = "../core" }
 mdm-ui = { path = "../ui" }
@@ -35,10 +42,14 @@ tray-icon.workspace = true
 image.workspace = true
 serde.workspace = true
 serde_json = "1"
+# The native messaging host's log dating (see the bins above).
+chrono.workspace = true
 
-# The cli launcher ignores Ctrl+C itself (see src/cli.rs, the Windows run).
+# The cli launcher ignores Ctrl+C itself (see src/cli.rs, the Windows run);
+# the native messaging host brings the app to the front.
 [target.'cfg(windows)'.dependencies]
 ctrlc = "3.5"
+windows-sys.workspace = true
 
 [lints]
 workspace = true

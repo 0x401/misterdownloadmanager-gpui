@@ -5718,6 +5718,7 @@ dependencies = [
 name = "mdm-desktop"
 version = "1.0.0-gpui"
 dependencies = [
+ "chrono",
  "ctrlc",
  "gpui-kit",
  "image",
@@ -5732,6 +5733,7 @@ dependencies = [
  "serde_json",
  "tokio",
  "tray-icon",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

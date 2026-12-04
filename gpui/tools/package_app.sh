@@ -22,12 +22,14 @@ case "$arch" in
 esac
 
 # The browser helper is the original's own (`misterdownloadmanager-nmhost`),
-# built by the root workspace and shipped here: one helper, one extension, both
-# interfaces. Everything else is this build's.
+# compiled straight from its source into this workspace: one helper, one
+# extension, both interfaces. This build's release output is all the packager
+# needs.
 programs=(
   misterdownloadmanager-gpui
   misterdownloadmanager-cli
   misterdownloadmanager-mcp
+  misterdownloadmanager-nmhost
 )
 for p in "${programs[@]}"; do
   [ -x "$bin_dir/$p" ] || {
@@ -35,11 +37,6 @@ for p in "${programs[@]}"; do
     exit 1
   }
 done
-helper="$repo_root/target/release/misterdownloadmanager-nmhost"
-[ -x "$helper" ] || {
-  echo "missing $helper (run: cargo build --release -p mdm-nmhost)" >&2
-  exit 1
-}
 
 app="$dist/Mister Download Manager.app"
 rm -rf "$app"
@@ -48,8 +45,6 @@ for p in "${programs[@]}"; do
   cp "$bin_dir/$p" "$app/Contents/MacOS/$p"
   strip -S -x "$app/Contents/MacOS/$p"
 done
-cp "$helper" "$app/Contents/MacOS/misterdownloadmanager-nmhost"
-strip -S -x "$app/Contents/MacOS/misterdownloadmanager-nmhost"
 # The helper starts what a browser hands it: it looks for `app-path` beside
 # itself, else falls back to `misterdownloadmanager` in the same folder. Give
 # our program that name too (a hard link, so the bundle isn't twice the size):
@@ -111,7 +106,7 @@ plutil -lint "$app/Contents/Info.plist" >/dev/null
 # Sign the helpers first, then the app (not --deep: it would re-sign the
 # helpers without their own identity). Ad-hoc signing needs no Apple account;
 # a locally built app opens without Gatekeeper's download quarantine.
-for p in "${programs[@]}" misterdownloadmanager-nmhost misterdownloadmanager; do
+for p in "${programs[@]}" misterdownloadmanager; do
   codesign --force --sign - "$app/Contents/MacOS/$p"
 done
 codesign --force --sign - "$app"

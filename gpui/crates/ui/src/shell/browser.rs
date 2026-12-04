@@ -293,10 +293,14 @@ impl Shell {
                     self.helper_busy = None;
                     match result {
                         Ok(version) => {
-                            self.helper_status = fmt(
-                                tr("{name} {version} is installed"),
-                                &[("name", tr(name)), ("version", &data(&version))],
-                            );
+                            self.helper_status = Some(super::HelperNote {
+                                kind,
+                                text: fmt(
+                                    tr("{name} {version} is installed"),
+                                    &[("name", tr(name)), ("version", &data(&version))],
+                                ),
+                                failed: false,
+                            });
                             self.video_state = fmt(
                                 tr("{name} {version} is installed: choose the quality again"),
                                 &[("name", tr(name)), ("version", &data(&version))],
@@ -307,11 +311,18 @@ impl Shell {
                             }
                         }
                         Err(why) => {
-                            self.helper_status = fmt(
+                            // Said on the helper's own card too: there the person
+                            // asked for it, and the Add sheet may be closed.
+                            let text = fmt(
                                 tr("{what} could not be installed: {error}"),
                                 &[("what", tr(name)), ("error", &data(why))],
                             );
-                            self.video_state = self.helper_status.clone();
+                            self.helper_status = Some(super::HelperNote {
+                                kind,
+                                text: text.clone(),
+                                failed: true,
+                            });
+                            self.video_state = text;
                             self.video_install = false;
                         }
                     }

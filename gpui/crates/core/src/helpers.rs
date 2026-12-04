@@ -99,6 +99,19 @@ pub fn status(kind: HelperKind) -> Option<HelperInfo> {
     })
 }
 
+/// Whether MDM downloads a copy of its own for this system and processor.
+/// Where it doesn't (gallery-dl on macOS and Linux on ARM, ffmpeg off
+/// Windows), the person's package manager installs it and the Helpers page
+/// takes its path instead of offering an install that could only fail.
+pub fn can_install(kind: HelperKind) -> bool {
+    match kind {
+        HelperKind::YtDlp => mdm_tools::ytdlp_asset().is_some(),
+        HelperKind::Ffmpeg => mdm_tools::ffmpeg::available(),
+        HelperKind::JsRuntime => mdm_tools::jsruntime::available(),
+        HelperKind::GalleryDl => mdm_tools::gallery::asset().is_some(),
+    }
+}
+
 /// Whether a JavaScript runtime yt-dlp can use is available on this computer.
 /// Wrapped so the UI never has to name the upstream runtime module.
 pub fn js_runtime_available() -> bool {
@@ -123,5 +136,34 @@ mod tests {
         assert!(HelperKind::Ffmpeg.has_chosen_program());
         assert!(!HelperKind::JsRuntime.has_chosen_program());
         assert!(HelperKind::GalleryDl.has_chosen_program());
+    }
+
+    /// The Helpers page only offers an install where MDM has a build of its
+    /// own: never gallery-dl's on macOS, where the button used to fail without
+    /// a word.
+    #[test]
+    fn only_a_helper_mdm_builds_here_is_installable() {
+        for kind in [
+            HelperKind::YtDlp,
+            HelperKind::Ffmpeg,
+            HelperKind::JsRuntime,
+            HelperKind::GalleryDl,
+        ] {
+            assert_eq!(
+                can_install(kind),
+                match kind {
+                    HelperKind::YtDlp => mdm_tools::ytdlp_asset().is_some(),
+                    HelperKind::Ffmpeg => mdm_tools::ffmpeg::available(),
+                    HelperKind::JsRuntime => mdm_tools::jsruntime::available(),
+                    HelperKind::GalleryDl => mdm_tools::gallery::asset().is_some(),
+                },
+                "{}",
+                kind.label()
+            );
+        }
+        if cfg!(target_os = "macos") {
+            assert!(!can_install(HelperKind::GalleryDl), "gallery-dl has no macOS build");
+            assert!(can_install(HelperKind::YtDlp), "yt-dlp has one");
+        }
     }
 }

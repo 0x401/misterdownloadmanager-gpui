@@ -478,7 +478,9 @@ pub struct Shell {
     pub(crate) torrent_details: downloads::TorrentDetails,
     pub(crate) browser_lookup: Option<BrowserLookup>,
     pub(crate) link_batches: std::collections::HashMap<String, (usize, usize, Vec<String>)>,
-    pub(crate) helper_status: String,
+    /// What the Helpers page says about one helper it just installed, chose
+    /// or forgot, and why it could not.
+    pub(crate) helper_status: Option<HelperNote>,
     pub(crate) helper_busy: Option<mdm_core::helpers::HelperKind>,
     pub(crate) helper_ytdlp_path: Entity<InputState>,
     pub(crate) helper_ffmpeg_path: Entity<InputState>,
@@ -488,6 +490,15 @@ pub struct Shell {
     pub(crate) host_registered: bool,
     pub(crate) extension_browsers: Vec<(String, String)>,
     pub(crate) extension_poll: u32,
+}
+
+/// The last thing said about one helper on the Helpers page: installing,
+/// installed, or why it could not be. Kept with the helper it concerns, so
+/// each card shows its own line, in red where it failed.
+pub(crate) struct HelperNote {
+    pub(crate) kind: mdm_core::helpers::HelperKind,
+    pub(crate) text: String,
+    pub(crate) failed: bool,
 }
 
 impl Render for Shell {
@@ -1110,7 +1121,7 @@ impl Shell {
             video_list: None,
             browser_lookup: None,
             link_batches: std::collections::HashMap::new(),
-            helper_status: String::new(),
+            helper_status: None,
             helper_busy: None,
             helper_ytdlp_path,
             helper_ffmpeg_path,

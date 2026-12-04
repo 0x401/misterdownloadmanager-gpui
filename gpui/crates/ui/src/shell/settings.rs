@@ -7,7 +7,7 @@
 
 use std::path::PathBuf;
 
-use super::{Section, Shell, SiteRuleInputs, data, field, query_host_status};
+use super::{HelperNote, Section, Shell, SiteRuleInputs, data, field, query_host_status};
 use crate::theme::{Tokens, layout};
 use gpui_kit::StatefulInteractiveElement as _;
 use gpui_kit::base::FocusTrapElement as _;
@@ -1160,8 +1160,10 @@ impl Shell {
             .child(Input::new(input).small().w_full())
     }
 
-    /// One helper's card on the Helpers page: what is in use, an install
-    /// button, and a field to point at a program the person already has.
+    /// What one helper's card on the Helpers page holds: what is in use, an
+    /// install button, and a field to point at a program the person already
+    /// has. The card itself (its title and border) is the setting item's
+    /// around this, so nothing here draws a second one.
     pub(crate) fn helper_group(
         &self,
         t: &Tokens,
@@ -1176,6 +1178,12 @@ impl Shell {
             mdm_core::helpers::HelperKind::JsRuntime => tr("Install Node.js"),
             mdm_core::helpers::HelperKind::GalleryDl => tr("Install gallery-dl"),
         };
+        // Whether MDM downloads a copy of its own here: yt-dlp almost
+        // everywhere, Node.js on the systems it builds for, gallery-dl not on
+        // macOS nor Linux on ARM, ffmpeg on Windows only. Elsewhere the
+        // person's package manager installs it, and the field below points
+        // MDM at that program instead of an install that could only fail.
+        let own_copy = mdm_core::helpers::can_install(kind);
         let status = mdm_core::helpers::status(kind);
         let state = match &status {
             Some(info) if info.chosen => fmt(
@@ -1202,126 +1210,182 @@ impl Shell {
             mdm_core::helpers::HelperKind::JsRuntime => &self.helper_runtime_path,
             mdm_core::helpers::HelperKind::GalleryDl => &self.helper_gallery_path,
         };
-        setting_group(
-            t,
-            name,
-            v_flex()
-                .gap_2()
-                .child(div().text_xs().child(state))
-                .child(
-                    h_flex()
-                        .gap_1()
-                        .child(
+        // The last thing said about this helper: installing, installed, or why
+        // it could not be. Without it a failure only flickers the button.
+        let note = self
+            .helper_status
+            .as_ref()
+            .filter(|note| note.kind == kind)
+            .map(|note| (note.text.clone(), note.failed));
+        v_flex()
+            .gap_2()
+            .child(div().text_xs().child(state))
+            .when(!own_copy, |this| {
+                this.child(
+                    div()
+                        .text_xs()
+                        .text_color(t.text_tertiary)
+                        .child(tr(
+                            "MDM has no copy for this system: install it, or use another program",
+                        )),
+                )
+            })
+            .when_some(note, |this, (text, failed)| {
+                this.child(
+                    div()
+                        .text_xs()
+                        .text_color(if failed { t.danger } else { t.text_secondary })
+                        .child(text),
+                )
+            })
+            .child(
+                h_flex()
+                    .gap_1()
+                    .child(
+                        div()
+                            .px_3()
+                            .h(rems(1.625))
+                            .flex()
+                            .items_center()
+                            .rounded(layout::RADIUS_MD)
+                            .bg(if busy || !own_copy { t.neutral_soft } else { t.accent })
+                            .text_color(if busy || !own_copy {
+                                t.text_tertiary
+                            } else {
+                                t.accent_fg
+                            })
+                            .id(ElementId::Name(format!("helper-install-{name}").into()))
+                            // Greyed where MDM has no copy for this system: the
+                            // line above says so, and the field below takes the
+                            // person's own program instead.
+                            .when(own_copy && !busy, |this| {
+                                this.on_click(cx.listener(
+                                    move |this, _: &ClickEvent, _window, cx| {
+                                        let Some(hub) = &this.video else { return };
+                                        this.helper_busy = Some(kind);
+                                        this.helper_status = Some(HelperNote {
+                                            kind,
+                                            text: fmt(
+                                                tr("Installing {name}…"),
+                                                &[("name", tr(name))],
+                                            ),
+                                            failed: false,
+                                        });
+                                        hub.install_helper(kind, &this.settings.proxy);
+                                        cx.notify();
+                                    },
+                                ))
+                            })
+                            .child(if busy {
+                                tr("Installing…")
+                            } else {
+                                install_label
+                            }),
+                    )
+                    .when(status.as_ref().is_some_and(|s| s.chosen), |this| {
+                        this.child(
                             div()
                                 .px_3()
                                 .h(rems(1.625))
                                 .flex()
                                 .items_center()
                                 .rounded(layout::RADIUS_MD)
-                                .bg(if busy { t.neutral_soft } else { t.accent })
-                                .text_color(if busy { t.text_tertiary } else { t.accent_fg })
-                                .id(ElementId::Name(format!("helper-install-{name}").into()))
-                                .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                                    let Some(hub) = &this.video else { return };
-                                    this.helper_busy = Some(kind);
-                                    this.helper_status =
-                                        fmt(tr("Installing {name}…"), &[("name", tr(name))]);
-                                    hub.install_helper(kind, &this.settings.proxy);
-                                    cx.notify();
-                                }))
-                                .child(if busy {
-                                    tr("Installing…")
-                                } else {
-                                    install_label
-                                }),
-                        )
-                        .when(status.as_ref().is_some_and(|s| s.chosen), |this| {
-                            this.child(
-                                div()
-                                    .px_3()
-                                    .h(rems(1.625))
-                                    .flex()
-                                    .items_center()
-                                    .rounded(layout::RADIUS_MD)
-                                    .border_1()
-                                    .border_color(t.border)
-                                    .text_xs()
-                                    .text_color(t.text_secondary)
-                                    .id(ElementId::Name(format!("helper-forget-{name}").into()))
-                                    .on_click(cx.listener(
-                                        move |this, _: &ClickEvent, _window, cx| {
-                                            if let Some(hub) = &this.video {
-                                                this.helper_status = hub.forget_helper(kind)
-                                                .map(|_| {
-                                                    fmt(
-                                                        tr("{name} uses its default program again"),
-                                                        &[("name", tr(name))],
-                                                    )
-                                                })
-                                                .unwrap_or_else(|e| {
-                                                    fmt(
-                                                        tr("Could not restore it: {why}"),
-                                                        &[("why", &data(e))],
-                                                    )
+                                .border_1()
+                                .border_color(t.border)
+                                .text_xs()
+                                .text_color(t.text_secondary)
+                                .id(ElementId::Name(format!("helper-forget-{name}").into()))
+                                .on_click(cx.listener(
+                                    move |this, _: &ClickEvent, _window, cx| {
+                                        if let Some(hub) = &this.video {
+                                            this.helper_status =
+                                                Some(match hub.forget_helper(kind) {
+                                                    Ok(()) => HelperNote {
+                                                        kind,
+                                                        text: fmt(
+                                                            tr("{name} uses its default program again"),
+                                                            &[("name", tr(name))],
+                                                        ),
+                                                        failed: false,
+                                                    },
+                                                    Err(e) => HelperNote {
+                                                        kind,
+                                                        text: fmt(
+                                                            tr("Could not restore it: {why}"),
+                                                            &[("why", &data(e))],
+                                                        ),
+                                                        failed: true,
+                                                    },
                                                 });
-                                            }
-                                            cx.notify();
-                                        },
-                                    ))
-                                    .child(tr("Use MDM's own copy")),
-                            )
-                        }),
-                )
-                .child(Input::new(field).w_full())
-                .child(
-                    div()
-                        .w(rems(5.625))
-                        .px_3()
-                        .h(rems(1.625))
-                        .flex()
-                        .items_center()
-                        .rounded(layout::RADIUS_MD)
-                        .border_1()
-                        .border_color(t.border)
-                        .text_xs()
-                        .text_color(t.text_secondary)
-                        .id(ElementId::Name(format!("helper-choose-{name}").into()))
-                        .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
-                            let path = match kind {
-                                mdm_core::helpers::HelperKind::YtDlp => {
-                                    this.helper_ytdlp_path.read(cx).value().to_string()
-                                }
-                                mdm_core::helpers::HelperKind::Ffmpeg => {
-                                    this.helper_ffmpeg_path.read(cx).value().to_string()
-                                }
-                                mdm_core::helpers::HelperKind::JsRuntime => {
-                                    this.helper_runtime_path.read(cx).value().to_string()
-                                }
-                                mdm_core::helpers::HelperKind::GalleryDl => {
-                                    this.helper_gallery_path.read(cx).value().to_string()
-                                }
-                            };
-                            if path.is_empty() {
-                                this.helper_status = tr("Fill in the program's path first").into();
-                            } else if let Some(hub) = &this.video {
-                                this.helper_status = hub
-                                    .choose_helper(kind, path.into())
-                                    .map(|v| {
-                                        fmt(
+                                        }
+                                        cx.notify();
+                                    },
+                                ))
+                                .child(tr("Use MDM's own copy")),
+                        )
+                    }),
+            )
+            .child(Input::new(field).w_full())
+            .child(
+                div()
+                    .w(rems(5.625))
+                    .px_3()
+                    .h(rems(1.625))
+                    .flex()
+                    .items_center()
+                    .rounded(layout::RADIUS_MD)
+                    .border_1()
+                    .border_color(t.border)
+                    .text_xs()
+                    .text_color(t.text_secondary)
+                    .id(ElementId::Name(format!("helper-choose-{name}").into()))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                        let path = match kind {
+                            mdm_core::helpers::HelperKind::YtDlp => {
+                                this.helper_ytdlp_path.read(cx).value().to_string()
+                            }
+                            mdm_core::helpers::HelperKind::Ffmpeg => {
+                                this.helper_ffmpeg_path.read(cx).value().to_string()
+                            }
+                            mdm_core::helpers::HelperKind::JsRuntime => {
+                                this.helper_runtime_path.read(cx).value().to_string()
+                            }
+                            mdm_core::helpers::HelperKind::GalleryDl => {
+                                this.helper_gallery_path.read(cx).value().to_string()
+                            }
+                        };
+                        if path.is_empty() {
+                            this.helper_status = Some(HelperNote {
+                                kind,
+                                text: tr("Fill in the program's path first").to_owned(),
+                                failed: true,
+                            });
+                        } else if let Some(hub) = &this.video {
+                            this.helper_status =
+                                Some(match hub.choose_helper(kind, path.into()) {
+                                    Ok(v) => HelperNote {
+                                        kind,
+                                        text: fmt(
                                             tr("{name} {version} is the program now"),
                                             &[("name", tr(name)), ("version", &data(v))],
-                                        )
-                                    })
-                                    .unwrap_or_else(|e| {
-                                        fmt(tr("Could not set it: {why}"), &[("why", &data(e))])
-                                    });
-                            }
-                            let _ = window;
-                            cx.notify();
-                        }))
-                        .child(tr("Use this program")),
-                ),
-        )
+                                        ),
+                                        failed: false,
+                                    },
+                                    Err(e) => HelperNote {
+                                        kind,
+                                        text: fmt(
+                                            tr("Could not set it: {why}"),
+                                            &[("why", &data(e))],
+                                        ),
+                                        failed: true,
+                                    },
+                                });
+                        }
+                        let _ = window;
+                        cx.notify();
+                    }))
+                    .child(tr("Use this program")),
+            )
     }
 
     /// Sites Logins: saved site→user/password entries, and a row to add one.

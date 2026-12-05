@@ -2,6 +2,7 @@ package com.misterdownloadmanager.android
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
 import android.content.MutableContextWrapper
 import android.graphics.Bitmap
 import android.net.Uri
@@ -40,6 +41,7 @@ interface TabScreen {
     fun linkMenu(tab: BrowserTab, link: String?, image: String?)
     fun fullScreen(view: View?, done: WebChromeClient.CustomViewCallback?)
     fun pickFiles(callback: ValueCallback<Array<Uri>>, params: WebChromeClient.FileChooserParams): Boolean
+    /** A link to another app opened there: whether an app took it. */
     fun openOutside(url: String): Boolean
     fun closeTab(tab: BrowserTab)
 }
@@ -219,6 +221,70 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
         error = null
         certError = false
         sslError = null
+        tappedRedirect = false
+        redirectsLogged.clear()
+    }
+
+    /**
+     * The navigation going on started with a tap on an app-redirect service's own link: its
+     * server redirects (one such service to another) may go on. Until the next page starts.
+     */
+    private var tappedRedirect = false
+
+    /** The app redirects stopped and intent fallbacks taken on this page, logged once each. */
+    private val redirectsLogged = HashSet<String>()
+
+    private fun logRedirect(what: String, host: String) {
+        if (redirectsLogged.add("$what $host")) Log.i(Browser.TAG, "app redirect ${Browser.host(page)}: $what $host")
+    }
+
+    /**
+     * Whether the tab stays where it is instead of going to `u`, a main-frame http(s) address
+     * (#2608): a page moving the tab by itself to an "open in app" redirect service
+     * ([AppRedirects]) is stopped, as Chrome does, and so is a server's redirect to one: a
+     * tapped link to a site's video means the video on the web, even when the site's server
+     * sends phones to its app's page. A link to the service that the person tapped goes, with
+     * its own redirects.
+     */
+    private fun stopAppRedirect(u: Uri, gesture: Boolean, redirect: Boolean): Boolean {
+        if (!redirect) tappedRedirect = false
+        val host = u.host?.lowercase() ?: return false
+        if (!AppRedirects.isRedirect(host, u.path)) return false
+        if (gesture && !redirect) {
+            tappedRedirect = true
+            return false
+        }
+        if (redirect && tappedRedirect) return false
+        logRedirect(if (redirect) "stopped a server redirect to" else "stopped (not tapped)", host)
+        if (redirect) redirectStopped = true
+        return true
+    }
+
+    /**
+     * A server's redirect was stopped: WebView then ends that navigation with onPageFinished for
+     * the address it never reached, which mustn't become the tab's address or go in the history.
+     */
+    private var redirectStopped = false
+
+    /**
+     * An intent: link that wasn't opened: its web fallback (`S.browser_fallback_url`), when it is
+     * an http(s) address, loads in the tab, as Chrome does (#2608). Nothing is launched here.
+     */
+    fun intentFallback(view: WebView, url: String) {
+        if (!url.startsWith("intent:")) return
+        val fallback = try {
+            Intent.parseUri(url, Intent.URI_INTENT_SCHEME).getStringExtra("browser_fallback_url")
+        } catch (e: Exception) {
+            null
+        } ?: return
+        val f = Uri.parse(fallback)
+        val host = f.host?.lowercase()
+        if (f.scheme?.lowercase() !in setOf("http", "https") || host.isNullOrEmpty()) return
+        // Never to an app-redirect service (it would only try the app again), nor the page
+        // itself again (a page that sends itself to the app at every load).
+        if (AppRedirects.isRedirect(host, f.path) || fallback == view.url) return
+        logRedirect("went to its web fallback", host)
+        view.post { view.loadUrl(fallback) }
     }
 
     /** The blocker's figures for the page, in the log (the measure of its cost). */
@@ -335,11 +401,17 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val u = request.url
             return when (u.scheme?.lowercase()) {
-                "http", "https", "about", "data", "blob", "javascript" -> false
+                "http", "https" -> request.isForMainFrame && tab.stopAppRedirect(u, request.hasGesture(), request.isRedirect)
+                "about", "data", "blob", "javascript" -> false
                 // Another app (intent:, mailto:, market:…) only for a link the person tapped: a
                 // page sending the phone elsewhere by itself (a site's "open in our app") is
-                // stopped, as browsers do.
-                else -> if (request.hasGesture()) tab.screen?.openOutside(u.toString()) ?: true else true
+                // stopped, as browsers do. An intent: link not opened (no tap, or no app for
+                // it) goes to its own web page instead, when it names one (#2608).
+                else -> {
+                    val opened = request.hasGesture() && tab.screen?.openOutside(u.toString()) == true
+                    if (!opened && request.isForMainFrame) tab.intentFallback(view, u.toString())
+                    true
+                }
             }
         }
 
@@ -352,6 +424,15 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
 
         override fun onPageFinished(view: WebView, url: String) {
             tab.loading = false
+            val shown = view.url
+            if (tab.redirectStopped && shown != null && shown != url) {
+                // The end of a navigation stopped on its way (stopAppRedirect): the page shown stays.
+                tab.redirectStopped = false
+                tab.url = shown
+                tab.screen?.tabChanged(tab)
+                return
+            }
+            tab.redirectStopped = false
             tab.url = url
             view.title?.let { if (it.isNotBlank()) tab.title = it }
             if (!tab.private && tab.error == null) Browser.History.add(url, tab.title)

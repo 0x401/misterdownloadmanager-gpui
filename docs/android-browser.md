@@ -23,6 +23,9 @@ start.
   **Downloads** (back to MDM's list) and **Settings**.
 - Press and hold a link or a picture to open it in a new or a private tab, copy or share its
   address, or download it with MDM.
+- A page can't send you into another app by itself: links to apps (and a site's "open in the app"
+  pages, such as TikTok's) only go when you tap them; otherwise you stay on the page, or go to
+  the link's own web page when it has one.
 - MDM can be your phone's browser: in Android's **Settings → Apps → Default apps → Browser app**,
   choose Mister Download Manager, and links you tap in other apps open in it.
 

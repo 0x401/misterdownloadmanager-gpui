@@ -621,6 +621,10 @@ Everything below ships together, in version 0.6.0, the next release.
 
 - ✅ Tests: the browser popup's icon test waits for the system's answer instead of a 5-second clock
 
+- ✅ Android browser: TikTok's site no longer leaves you on its "open in the app" page; pages can't
+  move the tab to an app's link service by themselves, and app links fall back to their web page
+  ([#2608](https://github.com/anefzaoui/misterdownloadmanager/issues/2608))
+
 - ✅ Android: TikTok videos download from a page open in MDM's own browser; yt-dlp reads pages
   as a computer, not as the phone's browser
   ([#2557](https://github.com/anefzaoui/misterdownloadmanager/issues/2557))

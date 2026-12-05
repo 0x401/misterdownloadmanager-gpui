@@ -578,6 +578,7 @@ Everything below ships together, in version 0.6.0, the next release.
   ([#2544](https://github.com/anefzaoui/misterdownloadmanager/issues/2544))
 - ✅ Windows: MDM's own motion follows Windows' "Animation effects" setting, without a restart
   ([#2188](https://github.com/anefzaoui/misterdownloadmanager/issues/2188))
+- ✅ README: a first look at the Android app, coming soon to Google Play
 - ✅ Tests: the browser popup's icon test waits for the system's answer instead of a 5-second clock
 
 - ✅ Android: TikTok videos download from a page open in MDM's own browser; yt-dlp reads pages

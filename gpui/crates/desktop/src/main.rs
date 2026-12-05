@@ -5,6 +5,7 @@
 //! the window that is already open. The platform shell (tray, Dock progress,
 //! Finder events) moves in from the egui program's `unix.rs` during M1.
 
+mod hotkey;
 mod register;
 mod single_instance;
 mod tray;
@@ -12,6 +13,22 @@ mod tray;
 use gpui_kit::App;
 use single_instance::Message;
 use tray::TrayCmd;
+
+/// Show or hide the main window, as the shortcut of Options → General does:
+/// hidden, it is the whole program that steps out of the way (its downloads go
+/// on), and the next press brings the window back.
+fn toggle_window(hidden: &mut bool, cx: &mut App) {
+    if *hidden || !mdm_ui::has_main_window() {
+        if !mdm_ui::has_main_window() {
+            mdm_ui::open_main_window(cx);
+        }
+        cx.activate(true);
+        *hidden = false;
+        return;
+    }
+    cx.hide();
+    *hidden = true;
+}
 
 /// Restore the window when the process is alive but has none.
 ///
@@ -244,11 +261,31 @@ fn main() {
         if std::env::var_os("MDM_TEST_TRAY_PANEL").is_some() {
             mdm_ui::toggle_tray_panel(cx, None);
         }
+        // The shortcut of Options → General belongs to the process, not to the
+        // window: it is taken here, re-taken when the settings page changes it,
+        // and a press shows or hides the window.
+        let (hotkey_tx, hotkey_rx) = std::sync::mpsc::channel();
+        let mut hotkey_spec = String::new();
+        // Kept for as long as the process runs: dropping one gives its
+        // combination back, so replacing it re-takes the shortcut.
+        let mut hotkey_hold: Option<hotkey::Registration> = None;
+        let mut hidden_by_hotkey = false;
         cx.spawn(async move |cx| loop {
             mdm_ui::poll_hidden_engines();
+            let settings = mdm_core::settings::load().unwrap_or_default();
+            // A combination changed on the settings page is taken at once, the
+            // old one given back first.
+            if settings.show_hide_hotkey != hotkey_spec {
+                hotkey_spec = settings.show_hide_hotkey.clone();
+                // Giving the old combination back before taking the new one.
+                drop(hotkey_hold.take());
+                hotkey_hold = hotkey::register(&hotkey_spec, hotkey_tx.clone());
+            }
+            while hotkey_rx.try_recv().is_ok() {
+                cx.update(|app| toggle_window(&mut hidden_by_hotkey, app));
+            }
             if let Some(icon) = tray.as_mut() {
                 let snapshot = mdm_ui::tray_snapshot();
-                let settings = mdm_core::settings::load().unwrap_or_default();
                 icon.sync(&snapshot, &settings);
                 for cmd in icon.poll() {
                     if let TrayCmd::Click(at) = cmd {
@@ -257,9 +294,15 @@ fn main() {
                         // position is safe for placing the panel. With no
                         // position the panel uses the display's top-right.
                         let anchor = at.map(|(x, y)| (x as f32, y as f32));
-                        let _ = cx.update(|app| click_tray(anchor, app));
+                        cx.update(|app| {
+                            hidden_by_hotkey = false;
+                            click_tray(anchor, app);
+                        });
                     } else {
-                        let _ = cx.update(|app| run_tray_command(cmd, app));
+                        cx.update(|app| {
+                            hidden_by_hotkey = false;
+                            run_tray_command(cmd, app);
+                        });
                     }
                 }
             }

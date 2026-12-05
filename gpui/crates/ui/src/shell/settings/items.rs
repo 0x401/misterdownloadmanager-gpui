@@ -5,6 +5,7 @@
 //! sentence under an item, so neither do these pages (the wording is its
 //! own too, so the shared catalogs already hold the translations).
 
+use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::Textarea;
 use gpui_kit::component::setting::{SettingField, SettingItem};
 use gpui_kit::component::switch::Switch;
@@ -299,16 +300,10 @@ const SOUND_EVENTS: [&str; 4] = [
     "Queue processing stopped/finished",
 ];
 
-/// One Independent SettingItem per block on the General page.
+/// One Independent SettingItem per block on the General page: the original's
+/// page, in its own order, with its greyed rows greyed here too.
 pub(crate) fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
     vec![
-        // The register button alone: a row, like the switches around it.
-        row_item(
-            entity.clone(),
-            tr("Browser capture"),
-            vec![tr("Extension"), tr("Register"), "receiver", tr("Add-on")],
-            |shell, t, cx| shell.host_button(t, cx),
-        ),
         // One row, like every other switch: the portable copy's reason is the
         // system's, and the original greys the switch without a sentence.
         row_item(
@@ -330,13 +325,35 @@ pub(crate) fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
                     .into_any_element()
             },
         ),
-
         switch_item(
             entity.clone(),
-            tr("Keep private-window downloads in the list"),
-            vec![tr("System"), tr("private"), tr("private")],
-            |shell| shell.settings.keep_private_downloads,
-            |shell, on| shell.settings.keep_private_downloads = on,
+            tr("Offer to download links copied to the clipboard"),
+            vec![tr("Clipboard"), tr("Copy"), tr("link")],
+            |shell| shell.settings.clipboard_autostart,
+            |shell, on| shell.settings.clipboard_autostart = on,
+        ),
+        // The original shows it greyed (D-021): an IDM-era Chrome policy that
+        // has no meaning for a Manifest 3 extension. Shown, and greyed, here too.
+        row_item(
+            entity.clone(),
+            tr("Extend the availability of Manifest 2 Chrome extensions"),
+            vec![tr("Extension"), tr("Chrome"), tr("Manifest")],
+            |shell, _t, _cx| {
+                Switch::new("mv2-extensions")
+                    .accessibility_label(tr(
+                        "Extend the availability of Manifest 2 Chrome extensions",
+                    ))
+                    .checked(shell.settings.mv2_extensions)
+                    .disabled(true)
+                    .into_any_element()
+            },
+        ),
+        switch_item(
+            entity.clone(),
+            tr("Use advanced browser integration"),
+            vec![tr("Browser"), tr("Extension"), tr("capture")],
+            |shell| shell.settings.advanced_integration,
+            |shell, on| shell.settings.advanced_integration = on,
         ),
         switch_item(
             entity.clone(),
@@ -345,8 +362,317 @@ pub(crate) fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
             |shell| shell.settings.confirm_delete,
             |shell, on| shell.settings.confirm_delete = on,
         ),
+        switch_item(
+            entity.clone(),
+            tr("Keep private-window downloads in the list"),
+            vec![tr("System"), tr("private"), tr("private")],
+            |shell| shell.settings.keep_private_downloads,
+            |shell, on| shell.settings.keep_private_downloads = on,
+        ),
+        // The tray's three: the window hides there, closing keeps the program
+        // running, and a click on the icon opens the panel (or the window).
+        switch_item(
+            entity.clone(),
+            tr("Minimize to the notification area"),
+            vec![tr("Minimize"), tr("tray"), tr("menu bar")],
+            |shell| shell.settings.minimize_to_tray,
+            |shell, on| shell.settings.minimize_to_tray = on,
+        ),
+        switch_item(
+            entity.clone(),
+            tr("Keep running when closing the window"),
+            vec![tr("Close"), tr("tray"), tr("quit")],
+            |shell| shell.settings.close_to_tray,
+            |shell, on| shell.settings.close_to_tray = on,
+        ),
+        switch_item(
+            entity.clone(),
+            tr("Show downloads when the notification area icon is clicked"),
+            vec![tr("tray"), tr("menu bar"), tr("panel")],
+            |shell| shell.settings.tray_panel,
+            |shell, on| {
+                shell.settings.tray_panel = on;
+                // The icon reads the saved settings on its next poll; the
+                // snapshot carries this frame's anyway.
+                shell.publish_snapshot();
+            },
+        ),
+        hotkey_item(entity.clone()),
+        browsers_item(entity.clone()),
+        // Ours: what points each browser at this copy's helper. The original's
+        // installer does this; here it is a button.
+        row_item(
+            entity.clone(),
+            tr("Browser capture"),
+            vec![tr("Extension"), tr("Register"), "receiver", tr("Add-on")],
+            |shell, t, cx| shell.host_button(t, cx),
+        ),
+        keys_item(entity.clone()),
+        menu_items_item(entity.clone()),
+        panels_item(entity.clone()),
     ]
 }
+
+/// "Shortcut to show or hide window:" with its box, which records the next
+/// combination, and Clear, as the original's row has them.
+fn hotkey_item(entity: Entity<Shell>) -> SettingItem {
+    let getter = entity;
+    SettingItem::render(move |_options, _window, app| {
+        app.update_entity(&getter, |shell, cx| {
+            let t = shell.tokens();
+            let focus = shell.hotkey_focus.clone();
+            let recording = shell.recording_hotkey;
+            let supported = mdm_core::hotkey::supported();
+            let saved = shell.settings.show_hide_hotkey.clone();
+            let shown = if !supported {
+                // As the original's box has it where no shortcut can be taken.
+                tr("Windows and macOS").to_owned()
+            } else if recording {
+                tr("Press keys...").to_owned()
+            } else if saved.is_empty() {
+                tr("None").to_owned()
+            } else {
+                mdm_core::hotkey::Shortcut::parse(&saved).map_or(saved.clone(), |s| s.display())
+            };
+            // Only a saved combination can be somebody else's; while recording
+            // the box already says what it waits for.
+            let taken = supported && !recording && !saved.is_empty() && mdm_core::hotkey::taken();
+            let label = if taken {
+                tr("This shortcut is already in use")
+            } else {
+                tr("Shortcut to show or hide window:")
+            };
+            let faint = !supported || recording || saved.is_empty();
+            h_flex()
+                .w_full()
+                .justify_between()
+                .items_center()
+                .gap_3()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .text_sm()
+                        .when(taken, |this| this.text_color(t.danger))
+                        .child(label),
+                )
+                .child(
+                    h_flex()
+                        .gap_2()
+                        .items_center()
+                        .child(
+                            div()
+                                .id("hotkey-recorder")
+                                .track_focus(&focus)
+                                .h(rems(1.625))
+                                .min_w(rems(7.5))
+                                .px_2()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .rounded(layout::RADIUS_SM)
+                                .border_1()
+                                .border_color(if recording {
+                                    t.accent
+                                } else if taken {
+                                    t.danger
+                                } else {
+                                    t.border_strong
+                                })
+                                .bg(t.surface_sunken)
+                                .text_sm()
+                                .when(faint, |this| this.text_color(t.text_tertiary))
+                                .child(shown)
+                                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                    if !mdm_core::hotkey::supported() {
+                                        return;
+                                    }
+                                    this.recording_hotkey = !this.recording_hotkey;
+                                    if this.recording_hotkey {
+                                        window.focus(&this.hotkey_focus, cx);
+                                    }
+                                    cx.notify();
+                                })),
+                        )
+                        .child(
+                            Button::new("hotkey-clear")
+                                .label(tr("Clear"))
+                                .small()
+                                .disabled(
+                                    !mdm_core::hotkey::supported()
+                                        || (saved.is_empty() && !recording),
+                                )
+                                .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                                    this.settings.show_hide_hotkey.clear();
+                                    this.recording_hotkey = false;
+                                    mdm_core::hotkey::set_taken(false);
+                                    this.persist_settings();
+                                    cx.notify();
+                                })),
+                        ),
+                )
+                .into_any_element()
+        })
+    })
+    .keywords([
+        "Shortcut",
+        "hotkey",
+        "keys",
+        "General",
+        "Cmd",
+        "Ctrl",
+        "Alt",
+    ])
+}
+
+/// "Capture downloads from the following browsers:" — every browser of the
+/// original's list with its own box — and the two buttons under it.
+fn browsers_item(entity: Entity<Shell>) -> SettingItem {
+    block_item(
+        entity,
+        tr("Capture downloads from the following browsers:"),
+        vec![
+            tr("Browser"),
+            "Chrome",
+            "Firefox",
+            "Safari",
+            "Edge",
+            "Opera",
+            tr("Extension"),
+        ],
+        |shell, _t, cx| {
+            let mut list = v_flex().gap_1();
+            for (ix, (name, on)) in shell.settings.browsers.iter().enumerate() {
+                let name = name.clone();
+                let on = *on;
+                list = list.child(
+                    Checkbox::new(ElementId::Name(
+                        format!("capture-browser-{ix}").into(),
+                    ))
+                    .label(name)
+                    .checked(on)
+                    .on_click(cx.listener(move |this, checked: &bool, _window, cx| {
+                        if let Some((_, on)) = this.settings.browsers.get_mut(ix) {
+                            *on = *checked;
+                        }
+                        this.persist_settings();
+                        cx.notify();
+                    })),
+                );
+            }
+            v_flex()
+                .gap_3()
+                .child(list)
+                .child(
+                    // "Add browser..." belongs to the extension's own settings
+                    // in the original, and is greyed there; so here.
+                    h_flex()
+                        .gap_2()
+                        .child(
+                            Button::new("browser-test")
+                                .label(tr("Test browser integration..."))
+                                .small()
+                                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                    this.open_browser_test(window, cx);
+                                })),
+                        )
+                        .child(
+                            Button::new("browser-add")
+                                .label(tr("Add browser..."))
+                                .small()
+                                .disabled(true),
+                        ),
+                )
+                .into_any_element()
+        },
+    )
+}
+
+/// "Customize keys to prevent or force downloading with MDM": the Keys...
+/// button opens the one switch behind it (Options → General → Keys in the
+/// original).
+fn keys_item(entity: Entity<Shell>) -> SettingItem {
+    block_item(
+        entity,
+        tr("Customize keys to prevent or force downloading with MDM"),
+        vec![tr("Keys..."), "Alt", tr("PDF")],
+        |_shell, _t, cx| {
+            h_flex()
+                .justify_end()
+                .child(
+                    Button::new("general-keys")
+                        .label(tr("Keys..."))
+                        .small()
+                        .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                            this.open_keys_dialog(window, cx);
+                        })),
+                )
+                .into_any_element()
+        },
+    )
+}
+
+/// The browser menu items: the extension's own settings in the original, and
+/// greyed there (M8).
+fn menu_items_item(entity: Entity<Shell>) -> SettingItem {
+    block_item(
+        entity,
+        tr("Customize MDM menu items in context menu of browsers"),
+        vec![tr("Menu"), tr("Context"), tr("Extension")],
+        |_shell, _t, _cx| {
+            h_flex()
+                .justify_end()
+                .child(
+                    Button::new("general-menu-items")
+                        .label(tr("Edit..."))
+                        .small()
+                        .disabled(true),
+                )
+                .into_any_element()
+        },
+    )
+}
+
+/// "Customize MDM Download panels in browsers": the download button over
+/// videos, its size, its scale and the sites it stays off.
+fn panels_item(entity: Entity<Shell>) -> SettingItem {
+    block_item(
+        entity,
+        tr("Customize MDM Download panels in browsers"),
+        vec![tr("Download panels"), tr("Video"), tr("Button size")],
+        |shell, t, cx| {
+            let size = shell.settings.video_panel_size();
+            let state = if shell.settings.video_panel {
+                tr(size.caption()).to_owned()
+            } else {
+                tr("Off").to_owned()
+            };
+            h_flex()
+                .w_full()
+                .justify_between()
+                .items_center()
+                .gap_3()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .text_xs()
+                        .text_color(t.text_tertiary)
+                        .child(state),
+                )
+                .child(
+                    Button::new("general-panels")
+                        .label(tr("Edit..."))
+                        .small()
+                        .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                            this.open_panels_dialog(window, cx);
+                        })),
+                )
+                .into_any_element()
+        },
+    )
+}
+
 
 /// Independent items for the remaining simple pages.
 pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<SettingItem> {

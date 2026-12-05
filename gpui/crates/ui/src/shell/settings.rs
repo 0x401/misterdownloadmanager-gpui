@@ -17,6 +17,7 @@ use gpui_kit::component::Disableable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
+use gpui_kit::component::radio::{Radio, RadioGroup};
 use gpui_kit::component::setting::SettingItem;
 use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -78,6 +79,26 @@ pub(crate) enum SettingsDialogKind {
         label: String,
         remove_downloads: bool,
     },
+    /// Options → General → "Keys...": what a download's link may do in the
+    /// browser (also take the files it would open itself).
+    Keys { opened: bool },
+    /// Options → General → Download panels → Edit...: the download button over
+    /// videos, its size, its scale and the sites it stays off.
+    Panels {
+        on: bool,
+        size: mdm_core::settings::VideoPanelSize,
+        scale: u16,
+        sites: Entity<TextareaState>,
+    },
+    /// Options → General → "Test browser integration...": what stands between
+    /// a browser and this copy, in the order a connection needs it.
+    TestBrowser { checks: Vec<BrowserCheck> },
+}
+
+/// One line of Test browser integration: what was checked, and how it went.
+pub(crate) struct BrowserCheck {
+    pub(crate) ok: bool,
+    pub(crate) text: String,
 }
 
 /// Whether `name` belongs to another category. The original compares in any
@@ -618,6 +639,101 @@ impl Shell {
         cx.notify();
     }
 
+    /// Options → General → "Keys...": the original's one switch, and what the
+    /// Alt key does.
+    pub(crate) fn open_keys_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
+        self.surfaces.settings_dialog = Some(SettingsDialog {
+            kind: SettingsDialogKind::Keys {
+                opened: self.settings.capture_opened,
+            },
+            focus,
+        });
+        cx.notify();
+    }
+
+    /// Options → General → Download panels → Edit...
+    pub(crate) fn open_panels_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let value = self.settings.video_panel_sites.clone();
+        let sites = cx.new(|cx| {
+            let mut state = TextareaState::new(window, cx);
+            state.set_value(&value, window, cx);
+            state
+        });
+        let focus = sites.read(cx).focus_handle(cx);
+        self.surfaces.settings_dialog = Some(SettingsDialog {
+            kind: SettingsDialogKind::Panels {
+                on: self.settings.video_panel,
+                size: self.settings.video_panel_size(),
+                scale: self.settings.video_panel_scale,
+                sites,
+            },
+            focus,
+        });
+        cx.notify();
+    }
+
+    /// Options → General → "Test browser integration...": the checks, read now
+    /// (a few manifest files: as fast as the page's own status poll).
+    pub(crate) fn open_browser_test(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let checks = self.browser_checks();
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
+        self.surfaces.settings_dialog = Some(SettingsDialog {
+            kind: SettingsDialogKind::TestBrowser { checks },
+            focus,
+        });
+        cx.notify();
+    }
+
+    /// What stands between a browser and this copy, in the order the original's
+    /// Test browser integration checks it.
+    fn browser_checks(&self) -> Vec<BrowserCheck> {
+        let check = |ok: bool, text: String| BrowserCheck { ok, text };
+        let mut out = vec![
+            check(
+                self.settings.advanced_integration,
+                tr("Advanced browser integration is on").to_owned(),
+            ),
+            check(
+                mdm_core::store::portable_dir().is_none(),
+                tr("This is the installed copy, not a portable one").to_owned(),
+            ),
+            check(
+                self.host_registered,
+                tr("The browsers can find Mister Download Manager").to_owned(),
+            ),
+        ];
+        let seen = mdm_core::extension_seen::browsers();
+        if seen.is_empty() {
+            out.push(check(
+                false,
+                tr("No browser's extension has connected yet").to_owned(),
+            ));
+        }
+        for (browser, version) in seen {
+            let name = if browser.is_empty() {
+                tr("Your browser").to_owned()
+            } else {
+                browser
+            };
+            let text = if version.is_empty() {
+                fmt(
+                    tr("{browser}: the extension connected"),
+                    &[("browser", &data(&name))],
+                )
+            } else {
+                fmt(
+                    tr("{browser}: the extension {version} connected"),
+                    &[("browser", &data(&name)), ("version", &data(&version))],
+                )
+            };
+            out.push(check(true, text));
+        }
+        out
+    }
+
     pub(crate) fn close_settings_dialog(
         &mut self,
         window: &mut Window,
@@ -718,6 +834,23 @@ impl Shell {
                 }
                 self.persist();
             }
+            SettingsDialogKind::Keys { opened } => {
+                self.settings.capture_opened = opened;
+            }
+            SettingsDialogKind::Panels {
+                on,
+                size,
+                scale,
+                sites,
+            } => {
+                let sites = sites.read(cx).value().to_string();
+                self.settings.video_panel = on;
+                self.settings.set_video_panel_size(size);
+                self.settings.video_panel_scale = mdm_ipc::capture::clean_video_panel_scale(scale);
+                self.settings.video_panel_sites = sites.split_whitespace().collect::<Vec<_>>().join(" ");
+            }
+            // Nothing to save: the checks are read at each opening.
+            SettingsDialogKind::TestBrowser { .. } => {}
         }
         self.persist_settings();
         window.focus(&self.focus.clone(), cx);
@@ -737,6 +870,9 @@ impl Shell {
             SettingsDialogKind::CategoryEdit { key: None, .. } => tr("Add category"),
             SettingsDialogKind::CategoryEdit { key: Some(_), .. } => tr("Category properties"),
             SettingsDialogKind::CategoryDelete { .. } => tr("Delete category"),
+            SettingsDialogKind::Keys { .. } => tr("Keys"),
+            SettingsDialogKind::Panels { .. } => tr("Download panels"),
+            SettingsDialogKind::TestBrowser { .. } => tr("Test browser integration"),
         };
         let mut disabled = false;
         let body: AnyElement = match &dialog.kind {
@@ -859,6 +995,166 @@ impl Shell {
                     )
                     .into_any_element()
             }
+            // The original's dialog: one sentence and one box, OK keeping it.
+            SettingsDialogKind::Keys { opened } => v_flex()
+                .gap_3()
+                .child(
+                    div()
+                        .text_sm()
+                        .child(tr(
+                            "Hold Alt while clicking a link to let the browser download it instead of Mister Download Manager.",
+                        )),
+                )
+                .child(
+                    Checkbox::new("keys-opened")
+                        .label(tr(
+                            "Also take files the browser would open (PDF, music, video)",
+                        ))
+                        .checked(*opened)
+                        .on_click(cx.listener(|this, checked: &bool, _window, cx| {
+                            if let Some(dialog) = this.surfaces.settings_dialog.as_mut()
+                                && let SettingsDialogKind::Keys { opened } = &mut dialog.kind
+                            {
+                                *opened = *checked;
+                            }
+                            cx.notify();
+                        })),
+                )
+                .into_any_element(),
+            // The button, its size and scale (as the original's combo beside
+            // the label), the sites it stays off and their hint.
+            SettingsDialogKind::Panels {
+                on,
+                size,
+                scale,
+                sites,
+            } => {
+                let sizes = [
+                    mdm_core::settings::VideoPanelSize::Automatic,
+                    mdm_core::settings::VideoPanelSize::Full,
+                    mdm_core::settings::VideoPanelSize::Compact,
+                ];
+                let size_ix = sizes.iter().position(|s| s == size).unwrap_or(0);
+                let scales = mdm_ipc::capture::VIDEO_PANEL_SCALES;
+                let scale_ix = scales.iter().position(|s| s == scale).unwrap_or(1);
+                let scale_labels: Vec<String> = scales
+                    .iter()
+                    .map(|s| i18n::percent(f64::from(*s) / 100.0, 0))
+                    .collect();
+                v_flex()
+                    .gap_3()
+                    .child(
+                        Checkbox::new("panels-on")
+                            .label(tr("Show a download button over videos in browsers"))
+                            .checked(*on)
+                            .on_click(cx.listener(|this, checked: &bool, _window, cx| {
+                                if let Some(dialog) = this.surfaces.settings_dialog.as_mut()
+                                    && let SettingsDialogKind::Panels { on, .. } = &mut dialog.kind
+                                {
+                                    *on = *checked;
+                                }
+                                cx.notify();
+                            })),
+                    )
+                    // The size and the scale on a row each, their labels
+                    // aligned: in a long language the five choices in one row
+                    // wrapped into a jumble.
+                    .child(
+                        h_flex()
+                            .items_center()
+                            .gap_3()
+                            .child(div().w(rems(6.5)).text_sm().child(tr("Button size:")))
+                            .child(
+                                RadioGroup::horizontal("panels-size")
+                                    .selected_index(Some(size_ix))
+                                    .disabled(!*on)
+                                    .children(sizes.map(|s| Radio::new(s.caption()).label(tr(s.caption()))))
+                                    .on_click(cx.listener(
+                                        |this, ix: &usize, _window, cx| {
+                                            let sizes = [
+                                                mdm_core::settings::VideoPanelSize::Automatic,
+                                                mdm_core::settings::VideoPanelSize::Full,
+                                                mdm_core::settings::VideoPanelSize::Compact,
+                                            ];
+                                            if let Some(dialog) =
+                                                this.surfaces.settings_dialog.as_mut()
+                                                && let SettingsDialogKind::Panels { size, .. } =
+                                                    &mut dialog.kind
+                                                && let Some(chosen) = sizes.get(*ix)
+                                            {
+                                                *size = *chosen;
+                                            }
+                                            cx.notify();
+                                        },
+                                    )),
+                            )
+                    )
+                    .child(
+                        h_flex()
+                            .items_center()
+                            .gap_3()
+                            .child(div().w(rems(6.5)).text_sm().child(tr("Scale:")))
+                            .child(
+                                // The percentages, as the original's combo
+                                // beside the size has them.
+                                RadioGroup::horizontal("panels-scale")
+                                    .selected_index(Some(scale_ix))
+                                    .disabled(!*on)
+                                    .children(scales.iter().zip(scale_labels).map(|(_value, label)| {
+                                        Radio::new(label.clone()).label(label)
+                                    }))
+                                    .on_click(cx.listener(
+                                        |this, ix: &usize, _window, cx| {
+                                            if let Some(dialog) =
+                                                this.surfaces.settings_dialog.as_mut()
+                                                && let SettingsDialogKind::Panels { scale, .. } =
+                                                    &mut dialog.kind
+                                                && let Some(value) =
+                                                    mdm_ipc::capture::VIDEO_PANEL_SCALES.get(*ix)
+                                            {
+                                                *scale = *value;
+                                            }
+                                            cx.notify();
+                                        },
+                                    )),
+                            ),
+                    )
+                    .child(
+                        v_flex()
+                            .gap_1()
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .child(tr("Never show it on these sites:")),
+                            )
+                            .child(Textarea::new(sites).h(rems(3.5)).w_full().disabled(!*on))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(t.text_tertiary)
+                                    .child(tr("(separate by spaces; * matches anything)")),
+                            ),
+                    )
+                    .into_any_element()
+            }
+            // The checks in the order a connection needs them; a failed one
+            // says what to fix.
+            SettingsDialogKind::TestBrowser { checks } => v_flex()
+                .gap_2()
+                .children(checks.iter().map(|check| {
+                    h_flex()
+                        .gap_2()
+                        .items_start()
+                        .child(
+                            div()
+                                .flex_shrink_0()
+                                .text_sm()
+                                .text_color(if check.ok { t.success } else { t.danger })
+                                .child(if check.ok { "✓" } else { "✕" }),
+                        )
+                        .child(div().flex_1().min_w_0().text_sm().child(check.text.clone()))
+                }))
+                .into_any_element(),
         };
         div()
             .absolute()

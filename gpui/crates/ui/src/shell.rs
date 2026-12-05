@@ -487,6 +487,21 @@ pub struct Shell {
     pub(crate) host_registered: bool,
     pub(crate) extension_browsers: Vec<(String, String)>,
     pub(crate) extension_poll: u32,
+    /// Options → General → the shortcut box is waiting for a combination.
+    pub(crate) recording_hotkey: bool,
+    /// The box the keys of a shortcut are recorded into: it takes the focus
+    /// while it waits, so no text field swallows them.
+    pub(crate) hotkey_focus: FocusHandle,
+    /// The last text the clipboard watch saw, so only a newly copied link is
+    /// offered (Options → General, "Offer to download links copied to the
+    /// clipboard").
+    pub(crate) clipboard_seen: Option<String>,
+    /// Ticks between two looks at the clipboard: about one a second, as the
+    /// original looks.
+    pub(crate) clipboard_poll: u32,
+    /// The last answer of the global shortcut's registration: another program
+    /// holding the combination is said on the General page.
+    pub(crate) hotkey_taken_seen: bool,
 }
 
 impl Render for Shell {
@@ -533,6 +548,48 @@ impl Render for Shell {
             .text_color(t.text_primary)
             .text_size(rems(0.8125))
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                // Options → General → the shortcut box: the next combination is
+                // the shortcut. Every key is taken here while it waits, so it
+                // can't also delete a row or tick a switch.
+                if this.recording_hotkey {
+                    let keys = &event.keystroke;
+                    let ctrl = keys.modifiers.control;
+                    let alt = keys.modifiers.alt;
+                    let shift = keys.modifiers.shift;
+                    let cmd = keys.modifiers.platform;
+                    let key = keys.key.as_str();
+                    cx.stop_propagation();
+                    if !(ctrl || alt || shift || cmd) {
+                        match key {
+                            "escape" => this.recording_hotkey = false,
+                            "backspace" | "delete" => {
+                                this.settings.show_hide_hotkey.clear();
+                                this.recording_hotkey = false;
+                                this.persist_settings();
+                            }
+                            _ => {}
+                        }
+                        cx.notify();
+                        return;
+                    }
+                    let Some(code) = mdm_core::hotkey::KeyCode::from_keystroke(key) else {
+                        return;
+                    };
+                    let shortcut = mdm_core::hotkey::Shortcut {
+                        ctrl,
+                        alt,
+                        shift,
+                        cmd,
+                        key: code,
+                    };
+                    if shortcut.is_allowed() {
+                        this.settings.show_hide_hotkey = shortcut.canonical();
+                        this.recording_hotkey = false;
+                        this.persist_settings();
+                        cx.notify();
+                    }
+                    return;
+                }
                 let key = event.keystroke.key.as_str();
                 let with_cmd =
                     event.keystroke.modifiers.platform || event.keystroke.modifiers.control;
@@ -541,6 +598,17 @@ impl Render for Shell {
                     window.focus(&focus, cx);
                 }
             }))
+            // A click anywhere but the shortcut box stops the recording; the
+            // box's own click comes after this (mouse up) and starts it again.
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _: &MouseDownEvent, _window, cx| {
+                    if this.recording_hotkey {
+                        this.recording_hotkey = false;
+                        cx.notify();
+                    }
+                }),
+            )
             .child(self.title_bar(&t, cx))
             .child(
                 h_flex()
@@ -1105,6 +1173,11 @@ impl Shell {
             host_registered: query_host_status(),
             extension_browsers: mdm_core::extension_seen::browsers(),
             extension_poll: 0,
+            recording_hotkey: false,
+            hotkey_focus: cx.focus_handle(),
+            clipboard_seen: None,
+            clipboard_poll: 0,
+            hotkey_taken_seen: false,
             settings,
             sort: SortKey::Added,
             descending: true,
@@ -1220,6 +1293,27 @@ impl Shell {
                         shell.tick_durations();
                         shell.publish_snapshot();
                         shell.tick_schedule(cx);
+                        // Options → General: a link copied to the clipboard is
+                        // offered for download, about once a second. Only a
+                        // changed text is looked at.
+                        shell.clipboard_poll += 1;
+                        if shell.clipboard_poll >= 8 {
+                            shell.clipboard_poll = 0;
+                            if shell.settings.clipboard_autostart {
+                                let text = crate::shell::read_clipboard();
+                                shell.take_copied_link(text, window, cx);
+                            }
+                            // Options → General's shortcut box: the program
+                            // that registers it reports a combination another
+                            // one holds, and the page says so.
+                            if matches!(shell.route, Route::Settings(Section::General)) {
+                                let taken = mdm_core::hotkey::taken();
+                                if taken != shell.hotkey_taken_seen {
+                                    shell.hotkey_taken_seen = taken;
+                                    cx.notify();
+                                }
+                            }
+                        }
                         shell.save_bounds_if_dirty();
                     })
                     .is_err()
@@ -1237,6 +1331,14 @@ impl Shell {
         // Rows that were waiting when the program closed keep waiting only
         // until there is a slot for them.
         shell.pump(cx);
+        // The screenshot harness (PLAN.md §7) opens one of Options → General's
+        // dialogs on start: `MDM_SETTINGS_DIALOG=keys|panels|test`.
+        match std::env::var("MDM_SETTINGS_DIALOG").as_deref() {
+            Ok("keys") => shell.open_keys_dialog(window, cx),
+            Ok("panels") => shell.open_panels_dialog(window, cx),
+            Ok("test") => shell.open_browser_test(window, cx),
+            _ => {}
+        }
         shell
     }
     pub(crate) fn go(&mut self, route: Route, cx: &mut Context<Self>) {

@@ -322,10 +322,80 @@ pub struct Settings {
     /// shows or hides the main window. New lists get the panel, as upstream does.
     #[serde(default = "default_tray_panel")]
     pub tray_panel: bool,
+    /// Minimize hides the window where a notification area can hold it, as the
+    /// original has it. macOS reports no minimize to a program, so there the
+    /// window stays in the Dock and this only travels to the original's own
+    /// copies (its comment in `app.rs` says the same).
+    #[serde(default = "on_by_default")]
+    pub minimize_to_tray: bool,
+    /// Offer a link copied to the clipboard for download when its file type is
+    /// one Options → File types takes (the original's General page, on by
+    /// default there).
+    #[serde(default = "on_by_default")]
+    pub clipboard_autostart: bool,
+    /// The original's "Extend the availability of Manifest 2 Chrome
+    /// extensions", which it shows greyed (D-021): kept so the page matches.
+    /// Nothing reads it; the extension is Manifest 3.
+    #[serde(default = "on_by_default")]
+    pub mv2_extensions: bool,
+    /// Let the browser extension hand downloads over at all (the capture rules
+    /// the native host reads). Off keeps every download in the browser.
+    #[serde(default = "on_by_default")]
+    pub advanced_integration: bool,
+    /// The browsers to capture downloads from: each one's name on the General
+    /// page, and whether it hands its downloads over (`BROWSERS` in order).
+    #[serde(default = "default_browsers")]
+    pub browsers: Vec<(String, bool)>,
+    /// The download button the extension shows over videos.
+    #[serde(default = "on_by_default")]
+    pub video_panel: bool,
+    /// The sites that button stays off (space-separated, `*.example.com`).
+    #[serde(default)]
+    pub video_panel_sites: String,
+    /// Its size: Compact (the round form over every video), Full (its words
+    /// wherever they fit); neither is Automatic.
+    #[serde(default)]
+    pub video_panel_compact: bool,
+    #[serde(default)]
+    pub video_panel_full: bool,
+    /// Its scale in percent, one of `mdm_ipc::capture::VIDEO_PANEL_SCALES`.
+    #[serde(default = "default_video_panel_scale")]
+    pub video_panel_scale: u16,
+    /// Also take the files the browser would open itself (a PDF in its viewer,
+    /// an MP3 in its player), not only what it downloads.
+    #[serde(default = "on_by_default")]
+    pub capture_opened: bool,
+    /// The global shortcut that shows or hides the window (`Cmd+U`,
+    /// `Ctrl+Alt+D`…), empty when none is set.
+    #[serde(default)]
+    pub show_hide_hotkey: String,
     /// The interface's language, a catalog's code (`zh-hans`, `de`…). `None`
     /// follows the system's own display language; English when none matches.
     #[serde(default)]
     pub lang: Option<String>,
+}
+
+/// The download panels' button size, the original's three choices.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum VideoPanelSize {
+    /// The round form in a feed and over a small player, its words over a big
+    /// one: what neither of the other two is.
+    Automatic,
+    /// Its words wherever they fit.
+    Full,
+    /// Only the round form, over every video.
+    Compact,
+}
+
+impl VideoPanelSize {
+    /// Its name in the dialog, as the original's three choices read.
+    pub fn caption(self) -> &'static str {
+        match self {
+            VideoPanelSize::Automatic => "Automatic",
+            VideoPanelSize::Full => "Full",
+            VideoPanelSize::Compact => "Compact",
+        }
+    }
 }
 
 /// The events Options → Sounds lists, in its order.
@@ -356,6 +426,35 @@ impl SoundEvent {
 /// Settings that are on unless turned off, as the original has them.
 fn on_by_default() -> bool {
     true
+}
+
+/// The browsers Options → General lists, in its order: the original's own
+/// shipped list (`BROWSERS` in its settings), kept as it is so a list both
+/// programs share never changes under either of them.
+pub const BROWSERS: [&str; 12] = [
+    "Apple Safari",
+    "Brave Browser",
+    "Floorp",
+    "Google Chrome",
+    "Internet Explorer",
+    "LibreWolf",
+    "Microsoft Edge",
+    "Microsoft Edge Legacy",
+    "Mozilla Firefox",
+    "Opera",
+    "Waterfox",
+    "Zen Browser",
+];
+
+/// Every browser of the list, captured from, as a new list has it.
+fn default_browsers() -> Vec<(String, bool)> {
+    BROWSERS.iter().map(|name| ((*name).to_owned(), true)).collect()
+}
+
+/// The download panels' button at its own size, as the original's dialog has
+/// it until another is chosen.
+fn default_video_panel_scale() -> u16 {
+    mdm_ipc::capture::clean_video_panel_scale(100)
 }
 
 /// The original tests an archive once its download completes.
@@ -529,6 +628,18 @@ impl Default for Settings {
             keep_private_downloads: false,
             close_to_tray: default_close_to_tray(),
             tray_panel: default_tray_panel(),
+            minimize_to_tray: true,
+            clipboard_autostart: true,
+            mv2_extensions: true,
+            advanced_integration: true,
+            browsers: default_browsers(),
+            video_panel: true,
+            video_panel_sites: String::new(),
+            video_panel_compact: false,
+            video_panel_full: false,
+            video_panel_scale: default_video_panel_scale(),
+            capture_opened: true,
+            show_hide_hotkey: String::new(),
             automation_api: false,
             remote_on: false,
             remote_port: default_remote_port(),
@@ -657,6 +768,39 @@ impl Settings {
         (self.speed_limit > 0).then_some(self.speed_limit)
     }
 
+    /// Does a link to `file_name` copied to the clipboard get offered for
+    /// download? Read as the original reads it: the file types File types
+    /// takes, but never the browser-only ones a bare `*` would drag in.
+    pub fn clipboard_offers(&self, file_name: &str) -> bool {
+        mdm_ipc::capture::clipboard_type(&self.auto_types, file_name)
+    }
+
+    /// Does the browser `name` hand its downloads over? A browser the list
+    /// does not name is captured from, as the original's capture rules have it.
+    pub fn browser_captured(&self, name: &str) -> bool {
+        self.browsers
+            .iter()
+            .all(|(listed, on)| listed != name || *on)
+    }
+
+    /// The video panel's size as the dialog's three choices: Compact, Full, or
+    /// Automatic when neither is on.
+    pub fn video_panel_size(&self) -> VideoPanelSize {
+        if self.video_panel_compact {
+            VideoPanelSize::Compact
+        } else if self.video_panel_full {
+            VideoPanelSize::Full
+        } else {
+            VideoPanelSize::Automatic
+        }
+    }
+
+    /// The size a choice sets, the two flags being one choice.
+    pub fn set_video_panel_size(&mut self, size: VideoPanelSize) {
+        self.video_panel_compact = size == VideoPanelSize::Compact;
+        self.video_panel_full = size == VideoPanelSize::Full;
+    }
+
     /// The Sites Logins entry that covers `url`, most specific first.
     pub fn site_login(&self, url: &url::Url) -> Option<&crate::credentials::SiteLogin> {
         crate::credentials::site_login(&self.site_logins, url)
@@ -711,6 +855,20 @@ impl Settings {
             "remote_listen" => &self.remote_listen,
             "close_to_tray" => self.close_to_tray,
             "tray_panel" => self.tray_panel,
+            "minimize_to_tray" => self.minimize_to_tray,
+            "clipboard_autostart" => self.clipboard_autostart,
+            "mv2_extensions" => self.mv2_extensions,
+            // The capture rules the browser extension's native host reads from
+            // this same file, a change applying to the next download.
+            "advanced_integration" => self.advanced_integration,
+            "browsers" => &self.browsers,
+            "video_panel" => self.video_panel,
+            "video_panel_sites" => &self.video_panel_sites,
+            "video_panel_compact" => self.video_panel_compact,
+            "video_panel_full" => self.video_panel_full,
+            "video_panel_scale" => self.video_panel_scale,
+            "capture_opened" => self.capture_opened,
+            "show_hide_hotkey" => &self.show_hide_hotkey,
             // Upstream saves `keep_private_downloads` under its old key.
             "keep_private_list" => self.keep_private_downloads,
             "one_folder" => self.one_folder,
@@ -826,6 +984,18 @@ impl Settings {
             "remote_listen" => remote_listen,
             "close_to_tray" => close_to_tray,
             "tray_panel" => tray_panel,
+            "minimize_to_tray" => minimize_to_tray,
+            "clipboard_autostart" => clipboard_autostart,
+            "mv2_extensions" => mv2_extensions,
+            "advanced_integration" => advanced_integration,
+            "browsers" => browsers,
+            "video_panel" => video_panel,
+            "video_panel_sites" => video_panel_sites,
+            "video_panel_compact" => video_panel_compact,
+            "video_panel_full" => video_panel_full,
+            "video_panel_scale" => video_panel_scale,
+            "capture_opened" => capture_opened,
+            "show_hide_hotkey" => show_hide_hotkey,
             "one_folder" => one_folder,
             "change_folder_on_last" => change_folder_on_last,
             "set_creation_date" => set_creation_date,
@@ -1111,6 +1281,18 @@ mod tests {
             keep_private_downloads: true,
             close_to_tray: true,
             tray_panel: true,
+            minimize_to_tray: false,
+            clipboard_autostart: false,
+            mv2_extensions: false,
+            advanced_integration: false,
+            browsers: vec![("Google Chrome".into(), false)],
+            video_panel: false,
+            video_panel_sites: "*.example.com".into(),
+            video_panel_compact: true,
+            video_panel_full: false,
+            video_panel_scale: 120,
+            capture_opened: false,
+            show_hide_hotkey: "Cmd+Shift+M".into(),
             automation_api: true,
             remote_on: true,
             remote_port: 9123,
@@ -1351,5 +1533,60 @@ mod tests {
         assert!(back.rules.iter().any(|r| r.category == Category::Music
             && r.dir == PathBuf::from("/tmp/Music")));
         assert_eq!(back.torrent_port, 51413);
+    }
+
+    /// The General page's capture settings are the ones the native host reads
+    /// from the same file: each goes there under the original's own name, and
+    /// comes back from it.
+    #[test]
+    fn the_general_pages_capture_settings_are_shared_with_the_host() {
+        let mut settings = Settings::default();
+        settings.advanced_integration = false;
+        settings.browsers = vec![("Google Chrome".into(), false)];
+        settings.video_panel = false;
+        settings.video_panel_sites = "*.example.com".into();
+        settings.video_panel_compact = true;
+        settings.video_panel_scale = 120;
+        settings.capture_opened = false;
+        settings.clipboard_autostart = false;
+        settings.minimize_to_tray = false;
+
+        let current: Map<String, Value> = Map::new();
+        let patch = settings.shared_patch(&current);
+        assert_eq!(patch["advanced_integration"], false);
+        assert_eq!(
+            patch["browsers"],
+            serde_json::json!([["Google Chrome", false]])
+        );
+        assert_eq!(patch["video_panel"], false);
+        assert_eq!(patch["video_panel_sites"], "*.example.com");
+        assert_eq!(patch["video_panel_compact"], true);
+        assert_eq!(patch["video_panel_scale"], 120);
+        assert_eq!(patch["capture_opened"], false);
+        assert_eq!(patch["clipboard_autostart"], false);
+        assert_eq!(patch["minimize_to_tray"], false);
+
+        let mut back = Settings::default();
+        back.apply_shared(&patch);
+        assert!(!back.advanced_integration);
+        assert!(!back.browser_captured("Google Chrome"));
+        assert!(back.browser_captured("Mozilla Firefox"), "not listed: on");
+        assert!(!back.video_panel);
+        assert_eq!(back.video_panel_scale, 120);
+        assert!(!back.capture_opened);
+        assert!(!back.clipboard_autostart);
+
+        // The original's own saved list is read as it saves it.
+        let saved: Map<String, Value> = serde_json::from_str(
+            r#"{"browsers": [["Apple Safari", true], ["Opera", false]],
+                "video_panel_scale": 80, "show_hide_hotkey": "Cmd+U"}"#,
+        )
+        .unwrap();
+        let mut read = Settings::default();
+        read.apply_shared(&saved);
+        assert!(read.browser_captured("Apple Safari"));
+        assert!(!read.browser_captured("Opera"));
+        assert_eq!(read.video_panel_scale, 80);
+        assert_eq!(read.show_hide_hotkey, "Cmd+U");
     }
 }

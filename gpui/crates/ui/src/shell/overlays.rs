@@ -163,6 +163,53 @@ impl Shell {
         };
         self.open_add_url(url, window, cx);
     }
+    /// Options → General → "Offer to download links copied to the clipboard":
+    /// a newly copied link to a file type File types takes opens the Add sheet
+    /// with it, as the original opens its Download File Info. A copied list of
+    /// links is Add batch download's, not this; a text that hasn't changed
+    /// since the last look is never offered twice.
+    pub(crate) fn take_copied_link(
+        &mut self,
+        text: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(text) = text else {
+            return;
+        };
+        if self.clipboard_seen.as_deref() == Some(text.as_str()) {
+            return;
+        }
+        self.clipboard_seen = Some(text.clone());
+        if !self.settings.clipboard_autostart {
+            return;
+        }
+        // Several links (or words) are not one address: the address parser
+        // drops line breaks, and would make one address of a copied list.
+        if text.chars().any(char::is_whitespace) {
+            return;
+        }
+        let Ok(url) = mdm_core::address::parse_address(&text) else {
+            return;
+        };
+        if !mdm_engine::supported(&url) {
+            return;
+        }
+        let name = mdm_engine::naming::file_name(None, &url);
+        if !self.settings.clipboard_offers(&name) {
+            return;
+        }
+        // One surface at a time: what is already open keeps the focus rather
+        // than being replaced under the user's hands.
+        if self.surfaces.add.is_some()
+            || self.surfaces.settings_dialog.is_some()
+            || self.surfaces.checksum_dialog.is_some()
+            || self.surfaces.confirm_dialog.is_some()
+        {
+            return;
+        }
+        self.open_add_url(text, window, cx);
+    }
     fn open_add_with(
         &mut self,
         url: String,

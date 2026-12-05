@@ -2906,6 +2906,7 @@ These ship in a later version, when they're ready.
 
 ### Being built
 
+- ✅ Tests: the check that selectable read-only lines are named by their row compares the lines, not the order the accessibility update lists them in, which differs on 32-bit Windows
 - 🔄 A file name typed too long for its folder (with the files saved beside it while it
   downloads), of any file type, is caught as it is typed, instead of the download failing at 0%
   with "the file name is too long": **Download video from a page**'s File name and **Download

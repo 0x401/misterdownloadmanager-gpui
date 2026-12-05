@@ -11014,16 +11014,19 @@ example.org"; // values typed in, not texts to translate
                 .filter(|(_, n)| n.role() == Role::TextInput)
                 .map(|(_, n)| (n.label().map(str::to_owned), n.value().map(str::to_owned)))
                 .collect();
+            // The update's node order isn't the drawing order (it differs between 32 and 64-bit
+            // builds): compare the lines, not their order.
+            nodes.sort();
         }
         assert_eq!(
             nodes,
             [
-                (Some("Type".into()), Some("ZIP archive".into())),
                 (None, Some("Result: complete".into())),
                 (
                     Some("Address".into()),
                     Some("https://example.com/a.zip".into())
                 ),
+                (Some("Type".into()), Some("ZIP archive".into())),
             ]
         );
     }

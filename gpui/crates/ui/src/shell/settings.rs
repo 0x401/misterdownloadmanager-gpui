@@ -7,7 +7,7 @@
 
 use std::path::PathBuf;
 
-use super::{Section, Shell, SiteRuleInputs, data, field, query_host_status};
+use super::{Section, Shell, SiteRuleInputs, data, field};
 use crate::theme::{Tokens, layout};
 use gpui_kit::StatefulInteractiveElement as _;
 use gpui_kit::base::FocusTrapElement as _;

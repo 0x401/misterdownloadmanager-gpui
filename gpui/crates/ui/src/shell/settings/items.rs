@@ -399,14 +399,6 @@ pub(crate) fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
         ),
         hotkey_item(entity.clone()),
         browsers_item(entity.clone()),
-        // Ours: what points each browser at this copy's helper. The original's
-        // installer does this; here it is a button.
-        row_item(
-            entity.clone(),
-            tr("Browser capture"),
-            vec![tr("Extension"), tr("Register"), "receiver", tr("Add-on")],
-            |shell, t, cx| shell.host_button(t, cx),
-        ),
         keys_item(entity.clone()),
         menu_items_item(entity.clone()),
         panels_item(entity.clone()),

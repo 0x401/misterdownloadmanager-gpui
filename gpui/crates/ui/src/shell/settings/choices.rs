@@ -204,47 +204,4 @@ impl Shell {
             }))
             .into_any_element()
     }
-    pub(crate) fn host_button(&self, _t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
-        let registered = self.host_registered;
-        let label = if registered {
-            tr("Remove")
-        } else {
-            tr("Register")
-        };
-        // Its width is the label's: "Remove" is wider than "Register", and a
-        // fixed width cut one of them short.
-        Button::new("host-toggle")
-            .label(label)
-            .primary()
-            .small()
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                this.toggle_browser_host(!registered, cx);
-            }))
-            .into_any_element()
-    }
-    pub(crate) fn toggle_browser_host(&mut self, register: bool, cx: &mut Context<Self>) {
-        let Ok(exe) = std::env::current_exe() else {
-            return;
-        };
-        let flag = if register {
-            "--register"
-        } else {
-            "--unregister"
-        };
-        let outcome = std::process::Command::new(exe).arg(flag).output();
-        if let Ok(output) = outcome {
-            if !output.status.success() {
-                eprintln!(
-                    "browser helper {} failed: {}",
-                    flag,
-                    String::from_utf8_lossy(&output.stderr)
-                );
-            }
-        }
-        // Ask again rather than trusting the exit code: a manifest can be
-        // written yet still point somewhere else, and the label must match
-        // what the browser will actually do.
-        self.host_registered = query_host_status();
-        cx.notify();
-    }
 }

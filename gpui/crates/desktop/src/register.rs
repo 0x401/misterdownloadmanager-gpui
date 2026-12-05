@@ -61,6 +61,15 @@ pub fn register() -> Result<String, String> {
     run("--register")
 }
 
+/// What the original runs at every start (`extension::repair_at_start`): the
+/// helper's `--repair`, which writes a manifest a browser is missing and
+/// leaves the ones that already lead to this helper alone. A registration that
+/// leads nowhere is written again by it too, so a start is all the setup the
+/// original asks of anyone.
+pub fn repair() -> Result<String, String> {
+    run("--repair")
+}
+
 /// Take the host's manifests away again.
 pub fn unregister() -> Result<String, String> {
     run("--unregister")

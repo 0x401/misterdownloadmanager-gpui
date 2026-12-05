@@ -209,6 +209,22 @@ fn main() {
             "Mister Download Manager",
         );
         cx.activate(true);
+        // Browser integration, as every start of the original does it: the
+        // helper's `--repair` writes a manifest a browser has none of, and
+        // leaves the ones that already lead to it. A portable copy writes
+        // nothing outside its folder, so it registers nothing either. On a
+        // thread of its own, as there: a browser's folders can be slow, and
+        // the window must not wait for them.
+        if mdm_core::store::portable_dir().is_none() {
+            std::thread::Builder::new()
+                .name("register-browsers".into())
+                .spawn(|| {
+                    if let Err(why) = register::repair() {
+                        eprintln!("browser integration: {why}");
+                    }
+                })
+                .ok();
+        }
         // The platform id goes stale when the traffic light closes the window;
         // the Dock and menu bar must then open a fresh one.
         cx.on_window_closed(|cx, id| {

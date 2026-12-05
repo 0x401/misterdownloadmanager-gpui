@@ -320,3 +320,59 @@ async fn without_mirrors_nothing_changes() {
         "no word of mirrors"
     );
 }
+
+/// Regression for #2532: under `request_cap`, once a mirror is dropped its connections switch to a
+/// live source instead of keeping the segment on the dropped mirror for its remaining capped pieces.
+#[tokio::test]
+async fn dropped_mirror_stops_getting_capped_requests_for_remaining_segment() {
+    let own = server("rate=4M").await;
+    let mirror = server("rate=4M&node=2").await;
+    let dir = tempfile::tempdir().unwrap();
+    let path = "/gen/16M/m.bin?seed=10";
+    let mut options = opts(&[&mirror], path);
+    options.max_connections = 4;
+    let options_connections = options.max_connections as usize;
+    options.request_cap = Some(512 << 10);
+    let dl = start(&own, path, options, &dir);
+    let mut failed = false;
+    let (last, file) = run(dl, |s| {
+        let Some(m) = s.mirrors.first() else { return };
+        if !failed && m.bytes >= 512 << 10 {
+            mirror.set_faults(Faults::parse("rate=4M&node=2&refuse=410").unwrap());
+            failed = true;
+        }
+    })
+    .await;
+    assert!(failed, "the mirror was in use before it failed");
+    whole(&file, 10, 16 << 20);
+    let log = mirror.log();
+    let first_410 = log
+        .iter()
+        .find(|e| e.status == 410)
+        .expect("mirror refused at least once");
+    assert!(
+        matches!(
+            &last.mirrors[0].state,
+            MirrorState::Dropped(MirrorProblem::Failed(Error::Status(s))) if s.as_u16() == 410
+        ),
+        "{:?}",
+        last.mirrors[0].state
+    );
+    // After the first refusal, each of the other connections may still send one request it had
+    // already decided on before it saw the mirror dropped; none sends the rest of its segment's
+    // capped pieces there. A count, not a time window: it holds however slow the runner is.
+    let later: Vec<_> = log
+        .iter()
+        .filter(|e| e.t_start_ms > first_410.t_end_ms)
+        .collect();
+    let racing = options_connections - 1;
+    assert!(
+        later.len() <= racing,
+        "dropped mirror still received {} request(s) after its first refusal at {} ms (at most {} \
+         may race it): {:?}",
+        later.len(),
+        first_410.t_end_ms,
+        racing,
+        later
+    );
+}

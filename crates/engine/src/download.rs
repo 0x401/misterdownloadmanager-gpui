@@ -2430,6 +2430,23 @@ impl Ctx {
         })
     }
 
+    /// Address for connection `id`: a mirror still in use (`source_for`), or the download's own.
+    fn target_for(&self, id: WorkerId) -> Target {
+        self.source_for(id)
+            .and_then(|i| self.mirror_target(i))
+            .unwrap_or_else(|| self.target())
+    }
+
+    /// Whether mirror `i` is still in use (`mirrors::Slot::in_use`).
+    fn mirror_in_use(&self, i: usize) -> bool {
+        self.shared
+            .mirrors
+            .lock()
+            .unwrap()
+            .get(i)
+            .is_some_and(crate::mirrors::Slot::in_use)
+    }
+
     /// A part from mirror `i` came whole: its failures start over.
     fn mirror_answered(&self, i: usize) {
         if let Some(m) = self.shared.mirrors.lock().unwrap().get_mut(i) {
@@ -5642,20 +5659,16 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
             }
         };
         // Its own address, or a mirror in use (#1693); the first answer is the own address's.
-        let mirror = if first.is_some() {
-            None
+        let mut target = if first.is_some() {
+            ctx.target()
         } else {
-            ctx.source_for(id)
+            ctx.target_for(id)
         };
         ctx.shared.conn(id, |c| {
             c.status = ConnStatus::Connecting;
             c.speed = 0;
-            c.mirror = mirror;
+            c.mirror = target.mirror;
         });
-        let target = match mirror.and_then(|i| ctx.mirror_target(i)) {
-            Some(t) => t,
-            None => ctx.target(),
-        };
 
         // The server ignores ranges: only the probe's plain GET can bring data. While it
         // still streams it takes this segment over as it gets there; once it has stopped,
@@ -5679,16 +5692,17 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
         let result = match first.take() {
             Some(body) if a.from == 0 => {
                 let to = request_end(&ctx, id, 0).unwrap_or(a.to);
-                receive_all(&ctx, id, &target, Some(body), 0, to, 0, whole).await
+                receive_all(&ctx, id, &mut target, Some(body), 0, to, 0, whole).await
             }
             Some(_) => Err(Error::BadRange(
                 "probe segment no longer starts at 0".into(),
             )),
             None => {
                 let to = request_end(&ctx, id, a.from).unwrap_or(a.to);
-                receive_all(&ctx, id, &target, None, a.from, to, overlap, false).await
+                receive_all(&ctx, id, &mut target, None, a.from, to, overlap, false).await
             }
         };
+        let mirror = target.mirror;
         match result {
             Ok(Some(end)) => {
                 failures = 0;
@@ -5839,7 +5853,7 @@ fn request_end(ctx: &Ctx, id: WorkerId, from: u64) -> Option<u64> {
 async fn receive_all(
     ctx: &Ctx,
     id: WorkerId,
-    target: &Target,
+    target: &mut Target,
     body: Option<Body>,
     from: u64,
     to: u64,
@@ -5852,6 +5866,12 @@ async fn receive_all(
         let b = match body.take() {
             Some(b) => b,
             None => {
+                // Another connection may have dropped this mirror while we read the last piece
+                // (#2532): switch to a live source before sending the segment's next request.
+                if target.mirror.is_some_and(|i| !ctx.mirror_in_use(i)) {
+                    *target = ctx.target_for(id);
+                    ctx.shared.conn(id, |c| c.mirror = target.mirror);
+                }
                 // The bytes re-read to check the resume (`overlap`) count in the cap too.
                 if let Some(cap) = ctx.opts.cap().filter(|c| overlap < *c && ctx.ftp.is_none()) {
                     to = to.min(from - overlap + cap);

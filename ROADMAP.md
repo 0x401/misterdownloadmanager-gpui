@@ -1158,6 +1158,11 @@ Everything below ships together, in version 0.6.0, the next release.
   [#1789](https://github.com/anefzaoui/misterdownloadmanager/issues/1789))
 - ✅ Website: `Link` headers on the home page for the API catalog, the sitemap and its Markdown
   ([#1787](https://github.com/anefzaoui/misterdownloadmanager/issues/1787))
+- ✅ Website: an [Android page](https://misterdownloadmanager.com/android.html) (the app screen by
+  screen, and its two editions: Google Play without YouTube downloads, the APK with them, both
+  coming with 0.6.0), the app on the home page, a band asking for a star on GitHub with the
+  repository's count, and a band on every page about what 0.6 brings, closed with one click
+- 🔄 Website: the star count read live by the stats service (written; live once the service is next deployed)
 - 🔄 Website: a page asked for with `Accept: text/markdown` answered in Markdown (the Worker is
   written, not switched on)
 - ✅ Website: a star rating shows as given the moment it's picked (thanks and numbers included),

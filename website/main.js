@@ -822,13 +822,15 @@
 
   // ---- Your system -------------------------------------------------------------------------
   // Each system's card (.os-card[data-os]) carries its main file and label; the download
-  // buttons take the visitor's, and the cards mark it. Phones and tablets keep Windows and see
-  // that it's a desktop app.
+  // buttons take the visitor's, and the cards mark it. An Android phone gets the Android app's
+  // card (build.py get_android); other phones and tablets keep Windows and see that it's a
+  // desktop app.
   function detect() {
     var uad = navigator.userAgentData;
     var platform = ((uad && uad.platform) || navigator.platform || "").toLowerCase();
     var ua = (navigator.userAgent || "").toLowerCase();
-    if (/android|iphone|ipad|ipod|mobile/.test(ua) || (uad && uad.mobile)) return "mobile";
+    if (ua.indexOf("android") >= 0 || platform === "android") return "android";
+    if (/iphone|ipad|ipod|mobile/.test(ua) || (uad && uad.mobile)) return "mobile";
     // iPadOS reports a Mac; a touch screen gives it away.
     if (platform.indexOf("mac") === 0 && navigator.maxTouchPoints > 1) return "mobile";
     if (platform.indexOf("win") === 0 || ua.indexOf("windows") >= 0) return "windows";

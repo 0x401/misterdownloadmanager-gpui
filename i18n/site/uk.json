@@ -98,6 +98,10 @@
    "source": "Open <g1>View → Theme</g1> and click a theme: the whole window changes at once, nothing to restart. <g2>View → Dark Mode support</g2> and <g3>View → Always dark</g3> then choose its light or dark side, as for the classic look (<g4>Dark mode</g4>).",
    "text": "Відкрийте <g1>Вигляд → Тема</g1> та натисніть на тему: все вікно зміниться одразу, перезапускати нічого не потрібно. <g2>Вигляд → Підтримка темного режиму</g2> та <g3>Вигляд → Завжди темна тема</g3> потім вибирають її світлу або темну сторону, як для класичного вигляду (<g4>Темний режим</g4>)."
   },
+  "019d0566995b794e": {
+   "source": "YouTube downloads too",
+   "text": "Також завантаження з YouTube"
+  },
   "01bcaeaab78b066e": {
    "source": "A page address that points at one video inside a playlist or a mix (for example <x1/>) downloads that one video, never the whole list.",
    "text": "Адреса сторінки, яка вказує на одне відео у списку відтворення або міксі (наприклад, <x1/>), завантажує це одне відео, а не весь список."
@@ -482,6 +486,10 @@
    "source": "At the start, the file is cut into equal parts, one for each connection, so each one asks the server only for its own part. A stopped download whose number of connections was changed resumes with the new number: with more, what is left is cut again into equal parts; with fewer, each connection takes one of the old parts at a time.",
    "text": "На початку файл ділиться на однакові частини, по одній для кожного підключення, тож кожне з них запитує в сервера лише свою частину. Зупинене завантаження, для якого змінили кількість підключень, відновлюється з новим числом: якщо їх більше, залишок знову ділиться на рівні частини; якщо менше, кожне підключення бере по одній зі старих частин за раз."
   },
+  "05d0611e4ee4c2f2": {
+   "source": "LinkedIn",
+   "text": "LinkedIn"
+  },
   "05d0b33779393664": {
    "source": "<g1>Links a page sent aren't looked up</g1>: Link grabber shows them as <g2>Not looked up</g2>, and no request leaves for them, with or without your Sites Logins or debrid accounts, until you add them to the queue. Nothing is downloaded before that.",
    "text": "<g1>Посилання, надіслані сторінкою, не перевіряються</g1>: Захоплення посилань показує їх як <g2>Не перевірено</g2>, і жоден запит на них не надсилається, з вашими входами на сайти або обліковими записами дебрид чи без них, доки ви не додасте їх до черги. До цього нічого не завантажується."
@@ -577,6 +585,10 @@
   "06b5ae2a1fefaa62": {
    "source": "<g1>Crash reports</g1><g2>A crash or freeze opens a report you read first, then send on GitHub yourself if you want.</g2>",
    "text": "<g1>Звіти про збої</g1><g2>Збій або зависання відкриває звіт, який ви спочатку читаєте, а потім надсилаєте на GitHub, якщо бажаєте.</g2>"
+  },
+  "06beb04c9f3ae749": {
+   "source": "Older phones",
+   "text": "Старіші телефони"
   },
   "06eeabbea1b11ae5": {
    "source": "Uninstall MDM from Windows <g1>Settings → Apps</g1>. The uninstaller asks whether to delete your download list and settings too. Your downloaded files are never touched.",
@@ -1209,6 +1221,10 @@
   "0de71e44b58639e2": {
    "source": "{ratio} faster",
    "text": "у {ratio} разів швидше"
+  },
+  "0df367957ad76d12": {
+   "source": "Ahmed Nefzaoui on X",
+   "text": "Ahmed Nefzaoui у X"
   },
   "0e19a9ab4000654c": {
    "source": "Elsewhere",
@@ -2330,6 +2346,10 @@
    "source": "<g1>The keyboard focus got lost</g1> when a button greyed itself or Escape closed a drop-down: Tab started over at the top of the window. It now moves on, or comes back, as in Windows.",
    "text": "<g1>Фокус клавіатури губився</g1>, коли кнопка ставала неактивною або Escape закривав спадне меню: після натискання Tab фокус повертався на початок вікна. Тепер він переходить далі або повертається, як у Windows."
   },
+  "1bee05862400090a": {
+   "source": "The same free download manager, on your phone. Downloads keep going in the background and pick up where they stopped. No ads, no sign-up.",
+   "text": "Той самий безкоштовний менеджер завантажень на вашому телефоні. Завантаження продовжуються у фоновому режимі та відновлюються з місця зупинки. Без реклами та реєстрації."
+  },
   "1c0101659f1e2203": {
    "source": "<g1>Feeds</g1>: the feeds it watches; none ticked, all of them.",
    "text": "<g1>Канали</g1>: канали, які він відстежує; якщо жоден не позначений, то всі."
@@ -2501,6 +2521,10 @@
   "1df089c12711a63d": {
    "source": "A video yt-dlp downloads by itself (<g1>How a video comes down</g1>) takes a limit only as it starts: when you turn the limiter on or off, change its settings or the video's own limit, MDM stops it and starts it again with the new limit, and it goes on from where it was (the log says \"Stopped: the speed limit changed; starting again with it\"). A live stream that is recording is the exception: restarting it would cut the recording, so it keeps recording and takes the limit the next time it starts. Under the limit for all downloads, such videos share it evenly: when another starts, the ones running with more than their share start again with it; when one ends, the others keep theirs. A gallery's pictures that MDM brings in follow a change at once; what gallery-dl still fetches itself starts again with the new limit, skipping the files already saved. Other changes (torrents taking more or less of the limit for all downloads, <g2>Only while I'm using the computer</g2>) apply to the next one that starts.",
    "text": "Відео, яке yt-dlp завантажує самостійно (<g1>Як завантажується відео</g1>), приймає обмеження лише на початку: коли ви вмикаєте або вимикаєте обмежувач, змінюєте його налаштування або власне обмеження відео, MDM зупиняє його і запускає знову з новим обмеженням, і воно продовжується з того місця, де було (у журналі написано «Зупинено: змінено обмеження швидкості; перезапуск із новим обмеженням»). Пряма трансляція, яка записується, є винятком: перезапуск перервав би запис, тому вона продовжує записуватися і приймає обмеження наступного разу, коли почнеться. За обмеженням для всіх завантажень такі відео ділять його порівну: коли починається інше, ті, що працюють з більшою часткою, починаються знову з ним; коли одне закінчується, інші зберігають свою частку. Зображення галереї, які MDM завантажує, одразу слідують за зміною; те, що gallery-dl все ще завантажує самостійно, починається знову з новим обмеженням, пропускаючи вже збережені файли. Інші зміни (торренти, що займають більше або менше обмеження для всіх завантажень, <g2>Лише коли я використовую комп’ютер</g2>) застосовуються до наступного, що починається."
+  },
+  "1e03810e77e0fafa": {
+   "source": "Google Play and the Google Play logo are trademarks of Google LLC; Android is a trademark of Google LLC. The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the <g1>Creative Commons 3.0 Attribution License</g1>.",
+   "text": "Google Play та логотип Google Play є торговельними марками Google LLC; Android є торговельною маркою Google LLC. Робота Android відтворено або змінено на основі роботи, створеної та наданої компанією Google, і його використання регулюється умовами ліцензії <g1>Creative Commons 3.0 Attribution</g1>."
   },
   "1e19df04a325bd30": {
    "source": "<x1/> <g2>Open source · GPL-3.0</g2>",
@@ -2821,6 +2845,10 @@
   "21e0a24c92fe95eb": {
    "source": "Hover over the line for the server's address and how the time was measured.",
    "text": "Наведіть курсор на рядок, щоб побачити адресу сервера та як вимірювався час."
+  },
+  "21e1585fa30e7aa9": {
+   "source": "arm64-v8a.apk",
+   "text": "arm64-v8a.apk"
   },
   "21e40310e3442a92": {
    "source": "Add URL on Linux, with its address box",
@@ -5946,6 +5974,10 @@
    "source": "Browser extension: <g1><x2/>Add to Firefox</g1> <g3><x4/>Add to Chrome</g3>, for Edge, Brave and Opera too. <g5><g6><x7/>Chrome</g6> <g8><x9/>Edge</g8> <g10><x11/>Brave</g10> <g12><x13/>Opera</g12></g5>",
    "text": "Розширення для браузера: <g1><x2/>Додати до Firefox</g1> <g3><x4/>Додати до Chrome</g3>, також для Edge, Brave та Opera. <g5><g6><x7/>Chrome</g6> <g8><x9/>Edge</g8> <g10><x11/>Brave</g10> <g12><x13/>Opera</g12></g5>"
   },
+  "492128ce9efb4686": {
+   "source": "<g1>Android · APK</g1><g2>Full version · works on any phone · with version 0.6</g2>",
+   "text": "<g1>Android · APK</g1><g2>Повна версія · працює на будь-якому телефоні · починаючи з версії 0.6</g2>"
+  },
   "492c16c1bfe5a3c4": {
    "source": "<g1>File size</g1>, <g2>Downloaded</g2> and <g3>Transfer rate</g3>.",
    "text": "<g1>Розмір файлу</g1>, <g2>Завантажено</g2> та <g3>Швидкість передачі</g3>."
@@ -6849,6 +6881,10 @@
   "548e835fe163a7dd": {
    "source": "To add a download instead, send <x1/>.",
    "text": "Натомість, щоб додати завантаження, надішліть <x1/>."
+  },
+  "54beedf1bc342dca": {
+   "source": "<g1>Download the APK</g1><g2>Full version</g2>",
+   "text": "<g1>Завантажити APK</g1><g2>Повна версія</g2>"
   },
   "54c262b0fc40fe2e": {
    "source": "Real-Debrid, AllDebrid, Premiumize and Mega-Debrid accounts — Mister Download Manager",
@@ -8330,6 +8366,10 @@
    "source": "User names and passwords for sites that ask for them. <g1>New</g1> adds a row: the site (with a path if the login is only for part of it), the user name and the password. <g2>Edit</g2> and <g3>Remove</g3> change or delete the selected row. MDM uses the login for every download from that site. A login typed in <g4>Add URL</g4> (<g5>Use authorization</g5>) takes priority for that one download. For <x6/>, the password is your Hugging Face access token, for gated models and datasets: MDM sends it as a token, to Hugging Face only (the user name can be anything; see <g7>Models, datasets and releases</g7>).",
    "text": "Імена користувачів та паролі для сайтів, які їх запитують. <g1>Створити</g1> додає рядок: сайт (зі шляхом, якщо вхід призначений лише для його частини), ім'я користувача та пароль. <g2>Змінити</g2> та <g3>Видалити</g3> змінюють або видаляють вибраний рядок. MDM використовує логін для кожного завантаження з цього сайту. Логін, введений у <g4>Додати URL</g4> (<g5>Використовувати авторизацію</g5>), має пріоритет для цього одного завантаження. Для <x6/> пароль — це ваш токен доступу Hugging Face для закритих моделей та наборів даних: MDM надсилає його як токен, лише до Hugging Face (ім'я користувача може бути будь-яким; дивіться <g7>Моделі, набори даних та випуски</g7>)."
   },
+  "67023357dcafeecd": {
+   "source": "Everything except downloads from YouTube; coming soon",
+   "text": "Усе, крім завантажень із YouTube; незабаром"
+  },
   "670bb10cde757ad1": {
    "source": "MDM never writes the token to its event log, crash reports, the automation API or the command line's output.",
    "text": "MDM ніколи не записує токен у журнал подій, звіти про збої, API автоматизації чи вивід командного рядка."
@@ -9270,6 +9310,10 @@
    "source": "Reporting problems",
    "text": "Повідомлення про проблеми"
   },
+  "729ca0cc27d9c91e": {
+   "source": "<g1>See the Android app, screen by screen</g1>. Google Play and the Google Play logo are trademarks of Google LLC; Android is a trademark of Google LLC. The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the <g2>Creative Commons 3.0 Attribution License</g2>.",
+   "text": "<g1>Перегляньте знімки екрана програми для Android</g1>. Google Play і логотип Google Play є торговельними марками Google LLC; Android є торговельною маркою Google LLC. Робот Android відтворено або змінено на основі роботи, створеної та опублікованої компанією Google, і використовується відповідно до умов ліцензії <g2>Creative Commons 3.0 Attribution License</g2>."
+  },
   "72ab094e93f2f37d": {
    "source": "Text that opens something",
    "text": "Текст, що відкриває щось"
@@ -9682,6 +9726,10 @@
    "source": "From version 0.5.0, only if you choose them:",
    "text": "Починаючи з версії 0.5.0, лише якщо ви їх оберете:"
   },
+  "77cc35bf87fde637": {
+   "source": "Get it on Google Play",
+   "text": "Завантажити в Google Play"
+  },
   "77d342bdb8055d98": {
    "source": "What it costs the computer",
    "text": "Скільки це коштує комп'ютеру"
@@ -9930,6 +9978,10 @@
    "source": "Options on its Proxy / Socks page, with Network adapter near the bottom set to Any (the system chooses)",
    "text": "Параметри на сторінці Проксі / Socks, де Мережевий адаптер унизу встановлено на Будь-який (система вибирає)"
   },
+  "7b3ee8f26db49a30": {
+   "source": "Ahmed Nefzaoui on LinkedIn",
+   "text": "Ahmed Nefzaoui у LinkedIn"
+  },
   "7b41ec6610a88942": {
    "source": "How do I uninstall it?",
    "text": "Як його видалити?"
@@ -10017,6 +10069,10 @@
   "7c952678b9e18c05": {
    "source": "Your rating: {n} out of 5. Pick again any time to change it.",
    "text": "Ваша оцінка: {n} з 5. Виберіть ще раз у будь-який час, щоб змінити її."
+  },
+  "7ca85a2972f33978": {
+   "source": "<g1>Android · Google Play</g1><g2>No YouTube downloads · coming soon</g2>",
+   "text": "<g1>Android · Google Play</g1><g2>Без завантаження з YouTube · незабаром</g2>"
   },
   "7ca97bd5e93217a8": {
    "source": "Its progress window: each file and how much of it is here.",
@@ -10470,6 +10526,10 @@
    "source": "Some servers allow only a few connections. MDM notices this and stops asking that server for more. What it has learned shows in <g1>Options → Connection</g1> under <g2>Exceptions</g2>, marked <g3>(auto)</g3>.",
    "text": "Деякі сервери дозволяють лише кілька з’єднань. MDM помічає це і припиняє запитувати у цього сервера більше. Те, що він дізнався, відображається в <g1>Параметри → З’єднання</g1> під <g2>Винятки</g2>, позначені <g3>(авто)</g3>."
   },
+  "80d53760a463b512": {
+   "source": "Facebook",
+   "text": "Facebook"
+  },
   "80e48fb6427dc6e4": {
    "source": "The running app's downloads, as JSON, with their ids (the automation API must be on). Optional flags filter by id, status, search string, category or queue, or limit the count.",
    "text": "Завантаження запущеної програми у форматі JSON, з їхніми ідентифікаторами (API автоматизації має бути увімкнено). Додаткові прапорці фільтрують за ідентифікатором, статусом, рядком пошуку, категорією або чергою, або обмежують кількість."
@@ -10509,6 +10569,10 @@
   "81647a730b4e341b": {
    "source": "Measured, not claimed",
    "text": "Виміряно, а не заявлено"
+  },
+  "81732a2d34b7d7a1": {
+   "source": "X",
+   "text": "X"
   },
   "81750d1f6af5701b": {
    "source": "Tick <g1>Extract archives when their download completes</g1> in <g2>Options → Archives</g2> (it is off by default), and every archive is extracted as soon as it is in. Or right-click a finished archive and choose <g3>Extract</g3>. A split archive, such as <x4/> and the parts after it, is extracted once, when its last volume arrives.",
@@ -11006,6 +11070,10 @@
    "source": "When resuming isn't possible",
    "text": "Якщо відновити завантаження неможливо"
   },
+  "87a18813103c9eba": {
+   "source": "Google Play",
+   "text": "Google Play"
+  },
   "87a3c7f76e57e731": {
    "source": "<g1>Down</g1>, <g2>Alt+Down</g2> or <g3>F4</g3>",
    "text": "<g1>Down</g1>, <g2>Alt+Down</g2> або <g3>F4</g3>"
@@ -11017,6 +11085,10 @@
   "87d38b69da245498": {
    "source": "Why does MDM show a larger memory figure than IDM? — Mister Download Manager",
    "text": "Чому MDM показує більше пам'яті, ніж IDM? — Mister Download Manager"
+  },
+  "87ec0292c767d057": {
+   "source": "Ahmed Nefzaoui on Facebook",
+   "text": "Ahmed Nefzaoui у Facebook"
   },
   "87ece29f4c3b6033": {
    "source": "The edges of the phone's bars and cards",
@@ -12561,6 +12633,10 @@
   "99c3f60a725ee399": {
    "source": "<g1><g2>Video downloads</g2></g1> — download a video from its page (YouTube, Vimeo and many more) with yt-dlp.",
    "text": "<g1><g2>Завантаження відео</g2></g1> — завантажуйте відео зі сторінки (YouTube, Vimeo та багато інших) за допомогою yt-dlp."
+  },
+  "99cb3cfb3c04a56a": {
+   "source": "Android <g1>8.0 and later · phones and tablets</g1>",
+   "text": "Android <g1>8.0 та новіших версій · телефони й планшети</g1>"
   },
   "99cc385826ce33fa": {
    "source": "The extension remembers paired servers: switch between any paired server and <g1>This computer</g1> with a single click without having to re-pair. Switching back leaves the browser paired; click <g2>×</g2> next to a server to unpair and forget it on both sides.",
@@ -15738,6 +15814,10 @@
    "source": "<g1>Site name/Download link/Parent web page/Referer</g1> — the address, the site's name and the page the download came from. Tick this to find everything from one site.",
    "text": "<g1>Назва сайту/Посилання для завантаження/Батьківська вебсторінка/Реферер</g1> — адреса, назва сайту та сторінка, з якої було завантажено файл. Позначте це, щоб знайти все з одного сайту."
   },
+  "bfe48b1c020abc1a": {
+   "source": "The pictures are the app's Google Play listing: its real screens, framed. Big Buck Bunny and Sintel © Blender Foundation, CC BY 3.0. Google Play and the Google Play logo are trademarks of Google LLC; Android is a trademark of Google LLC. The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the <g1>Creative Commons 3.0 Attribution License</g1>.",
+   "text": "На зображеннях показано сторінку додатка в Google Play: його справжні знімки екрана в рамці. Big Buck Bunny та Sintel © Blender Foundation, CC BY 3.0. Google Play та логотип Google Play є торговельними марками компанії Google LLC; Android є торговельною маркою компанії Google LLC. Робота Android відтворено або змінено на основі роботи, створеної та опублікованої компанією Google, і використано відповідно до умов, описаних у ліцензії <g1>Creative Commons 3.0 Attribution</g1>."
+  },
   "bfe54fc72f48a034": {
    "source": "<g1>Free download managers</g1><g2>Checked November 2026 · each name links to its official site</g2>",
    "text": "<g1>Безкоштовні менеджери завантажень</g1><g2>Перевірено в листопаді 2026 року · кожна назва веде на офіційний сайт</g2>"
@@ -15801,6 +15881,10 @@
   "c0b787b75dc4ddab": {
    "source": "Mister Download Manager for Android: downloads that keep going. Free and open source, no ads, no sign-up.",
    "text": "Mister Download Manager для Android: завантаження, що не перериваються. Безкоштовний і з відкритим кодом, без реклами й реєстрації."
+  },
+  "c0b9244cb0415e3a": {
+   "source": "Chromebooks and emulators",
+   "text": "Chromebook та емулятори"
   },
   "c0e72bb1ef9bbd74": {
    "source": "<g1>Mister Download Manager</g1> <g2>Open source · GPL-3.0</g2>",
@@ -16058,6 +16142,10 @@
    "source": "<g1>Add torrent</g1> opens. Paste a magnet link into <g2>Torrent</g2>, or click <g3>...</g3> to choose a <x4/> file, then click <g5>Look up</g5>.",
    "text": "Відкриється вікно <g1>Додати торрент</g1>. Вставте magnet-посилання в поле <g2>Торрент</g2> або натисніть <g3>...</g3>, щоб вибрати файл <x4/>, а потім натисніть <g5>Знайти</g5>."
   },
+  "c40097979a9f5106": {
+   "source": "Coming soon",
+   "text": "Незабаром"
+  },
   "c4102de250d826ec": {
    "source": "50 MiB, every 2nd connection cut after 2 MiB, 4 MB/s",
    "text": "50 МіБ, кожне друге з’єднання розривається після 2 МіБ, 4 МБ/с"
@@ -16166,6 +16254,10 @@
    "source": "A read-only text box's inside",
    "text": "Внутрішня частина текстового поля лише для читання"
   },
+  "c530822ecb432224": {
+   "source": "No YouTube downloads",
+   "text": "Без завантаження з YouTube"
+  },
   "c53b048844d9d4c4": {
    "source": "<g1>A portable copy</g1> writes nothing outside its folder: it keeps them in its own settings (Windows: encrypted for your Windows account).",
    "text": "<g1>Портативна копія</g1> нічого не записує за межами своєї папки: вона зберігає їх у власних параметрах (Windows: зашифровано для вашого облікового запису Windows)."
@@ -16253,6 +16345,10 @@
   "c646ba36cb04a745": {
    "source": "3.39e-06",
    "text": "3.39e-06"
+  },
+  "c653639cc1e1523d": {
+   "source": "universal.apk",
+   "text": "universal.apk"
   },
   "c65965063505c0b0": {
    "source": "Your network's rules, followed to the letter.",
@@ -16493,6 +16589,10 @@
   "c97015c04b128849": {
    "source": "A video only signed-in viewers may have: sign in once in MDM's browser, then try again.",
    "text": "Відео, доступне лише зареєстрованим користувачам: увійдіть один раз через браузер MDM і спробуйте знову."
+  },
+  "c9713d9c4523cdfb": {
+   "source": "armeabi-v7a.apk",
+   "text": "armeabi-v7a.apk"
   },
   "c97979a8a0542065": {
    "source": "More peers, from a public tracker list",
@@ -16810,6 +16910,10 @@
    "source": "Optionally, type a number in <g1>Files at most</g1> to download only the first ones the site lists. On most sites those are the newest. Leave it empty for all of them.",
    "text": "За бажанням, введіть число в <g1>Файлів щонайбільше</g1>, щоб завантажити лише перші, які перелічує сайт. На більшості сайтів це найновіші. Залиште поле порожнім для всіх."
   },
+  "cced1e5e2207a272": {
+   "source": "<x1/> commits",
+   "text": "<x1/> комітів"
+  },
   "ccf432f5c2c618e6": {
    "source": "Want subtitles? Pick a language in <g1>Subtitles</g1>. They're saved beside the video, or inside it if you tick <g2>Put them into the video</g2> (see <g3>Subtitles</g3>).",
    "text": "Потрібні субтитри? Виберіть мову в <g1>Субтитри</g1>. Вони зберігаються поруч із відео, або всередині нього, якщо ви позначите <g2>Вставити у відео</g2> (див. <g3>Субтитри</g3>)."
@@ -17098,9 +17202,17 @@
    "source": "Screen readers read lists, menus and windows properly.",
    "text": "Програми для читання з екрана правильно читають списки, меню та вікна."
   },
+  "d09e4b6dfea7ddbc": {
+   "source": "The pictures from its Google Play listing: the app's real screens. <g1>See it screen by screen <x2/></g1>",
+   "text": "Зображення зі сторінки в Google Play: справжні знімки екрана застосунку. <g1>Переглянути всі екрани <x2/></g1>"
+  },
   "d0a89ba0fce0871f": {
    "source": "A download's details were too large",
    "text": "Деталі завантаження були занадто великими"
+  },
+  "d0b10830a6067e6a": {
+   "source": "Get the Android app",
+   "text": "Завантажити програму для Android"
   },
   "d0ba446fb5b81e81": {
    "source": "<g1>One sound track per file.</g1> The file has the language chosen, never two.",
@@ -17349,6 +17461,10 @@
   "d3a088ea6cfaf5c3": {
    "source": "No, thanks",
    "text": "Ні, дякую"
+  },
+  "d3a49cecf592290a": {
+   "source": "x86_64.apk",
+   "text": "x86_64.apk"
   },
   "d3bb5117857e1756": {
    "source": "<g1>librqbit</g1><g2>torrent engine</g2>",
@@ -17662,6 +17778,10 @@
    "source": "A row without its <x1/> line is yours from then on: <x2/> never sends it to machine translation again, and CI (<x3/>) fails any pull request that drops it or marks it <x4/> again.",
    "text": "Рядок без позначки <x1/> відтоді ваш: <x2/> більше ніколи не надсилає його на машинний переклад, а CI (<x3/>) відхиляє будь-який запит на витягування, який видаляє його або знову позначає <x4/>."
   },
+  "d6f7e49bf7283d95": {
+   "source": "It's for computers and Android phones: open this page on your computer to download it.",
+   "text": "Програма працює на комп’ютерах і телефонах з Android: відкрийте цю сторінку на комп’ютері, щоб завантажити її."
+  },
   "d71ab7b9b9240e87": {
    "source": "Open Downloads → Options, or click Options on the toolbar. The window has twelve pages on two rows of tabs. OK saves your changes; closing the window or…",
    "text": "Відкрийте Завантаження → Параметри або натисніть Параметри на панелі інструментів. Вікно має дванадцять сторінок на двох рядках вкладок. OK зберігає ваші зміни; закриття вікна або…"
@@ -17910,6 +18030,10 @@
    "source": "Questions about these terms: open an <g1>issue on GitHub</g1>.",
    "text": "Запитання щодо цих умов: <g1>створіть звернення на GitHub</g1>."
   },
+  "dabdc2163abf69e8": {
+   "source": "Any phone or tablet: the one to take if you're not sure",
+   "text": "Будь-який телефон або планшет: вибирайте цей варіант, якщо не впевнені"
+  },
   "dada5b9155d641db": {
    "source": "<g1>Mister Download Manager for Android</g1><g2>Contents</g2>",
    "text": "<g1>Mister Download Manager для Android</g1><g2>Зміст</g2>"
@@ -17997,6 +18121,10 @@
   "dbdf1d82b2972f96": {
    "source": "<g1>Shift+Up</g1> / <g2>Shift+Down</g2>",
    "text": "<g1>Shift+Вгору</g1> / <g2>Shift+Вниз</g2>"
+  },
+  "dbe1b1a99bb1daff": {
+   "source": "Most phones (2017 and newer)",
+   "text": "Більшість телефонів (2017 року та новіші)"
   },
   "dbfaeb9bc058b8a9": {
    "source": "The browser started MDM's helper, but it stopped before answering. Security software is the usual cause.",
@@ -20837,6 +20965,10 @@
   "fedee11d1c9ca354": {
    "source": "Selecting",
    "text": "Вибір"
+  },
+  "ff09282549651a2d": {
+   "source": "As its last step, the setup checks that MDM can run on this PC. If a Microsoft component MDM needs is missing (the Visual C++ Redistributable), it says so and offers to download it from Microsoft and install it, then checks again; you can also go on without it. If MDM can't find a way to draw its windows (a graphics driver missing or too old), the setup explains what to do. See <g1>The setup or MDM won't start</g1>.",
+   "text": "На останньому кроці програма встановлення перевіряє, чи може MDM працювати на цьому комп'ютері. Якщо відсутній необхідний для MDM компонент Microsoft (Visual C++ Redistributable), програма повідомить про це та запропонує завантажити його з сайту Microsoft і встановити, після чого повторить перевірку; ви також можете продовжити без нього. Якщо MDM не може відобразити свої вікна (драйвер відеокарти відсутній або застарілий), програма встановлення пояснить, що робити. Див. <g1>Програма встановлення або MDM не запускається</g1>."
   },
   "ff14f69242c927bf": {
    "source": "Videos protected with DRM, as most paid streaming services use, can't be downloaded, and MDM doesn't try. Downloading may be against some sites' terms: checking that is up to you.",

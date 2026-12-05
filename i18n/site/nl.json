@@ -98,6 +98,10 @@
    "source": "Open <g1>View → Theme</g1> and click a theme: the whole window changes at once, nothing to restart. <g2>View → Dark Mode support</g2> and <g3>View → Always dark</g3> then choose its light or dark side, as for the classic look (<g4>Dark mode</g4>).",
    "text": "Open <g1>Beeld → Thema</g1> en klik op een thema: het hele venster verandert meteen, zonder opnieuw op te starten. <g2>Beeld → Ondersteuning voor donkere modus</g2> en <g3>Beeld → Altijd donker</g3> kiezen vervolgens de lichte of donkere kant, net als bij het klassieke uiterlijk (<g4>Donkere modus</g4>)."
   },
+  "019d0566995b794e": {
+   "source": "YouTube downloads too",
+   "text": "Ook YouTube-downloads"
+  },
   "01bcaeaab78b066e": {
    "source": "A page address that points at one video inside a playlist or a mix (for example <x1/>) downloads that one video, never the whole list.",
    "text": "Een pagina-adres dat verwijst naar één video in een afspeellijst of mix (bijvoorbeeld <x1/>) downloadt alleen die video, nooit de hele lijst."
@@ -482,6 +486,10 @@
    "source": "At the start, the file is cut into equal parts, one for each connection, so each one asks the server only for its own part. A stopped download whose number of connections was changed resumes with the new number: with more, what is left is cut again into equal parts; with fewer, each connection takes one of the old parts at a time.",
    "text": "Aan het begin wordt het bestand opgedeeld in gelijke delen, één voor elke verbinding, zodat elke verbinding alleen zijn eigen deel bij de server opvraagt. Een gestopte download waarvan het aantal verbindingen is gewijzigd, hervat met het nieuwe aantal: bij meer verbindingen wordt het resterende deel opnieuw in gelijke delen gesplitst; bij minder verbindingen verwerkt elke verbinding steeds één van de oude delen."
   },
+  "05d0611e4ee4c2f2": {
+   "source": "LinkedIn",
+   "text": "LinkedIn"
+  },
   "05d0b33779393664": {
    "source": "<g1>Links a page sent aren't looked up</g1>: Link grabber shows them as <g2>Not looked up</g2>, and no request leaves for them, with or without your Sites Logins or debrid accounts, until you add them to the queue. Nothing is downloaded before that.",
    "text": "<g1>Koppelingen die een pagina heeft verzonden, worden niet opgezocht</g1>: de Link grabber toont ze als <g2>Niet opgezocht</g2>, en er wordt geen verzoek voor verzonden, met of zonder uw Siteaanmeldingen of debrid-accounts, totdat u ze aan de wachtrij toevoegt. Er wordt niets gedownload voordat dit gebeurt."
@@ -577,6 +585,10 @@
   "06b5ae2a1fefaa62": {
    "source": "<g1>Crash reports</g1><g2>A crash or freeze opens a report you read first, then send on GitHub yourself if you want.</g2>",
    "text": "<g1>Crashrapporten</g1><g2>Een crash of vastloper opent een rapport dat u eerst leest en vervolgens zelf naar GitHub stuurt als u wilt.</g2>"
+  },
+  "06beb04c9f3ae749": {
+   "source": "Older phones",
+   "text": "Oudere telefoons"
   },
   "06eeabbea1b11ae5": {
    "source": "Uninstall MDM from Windows <g1>Settings → Apps</g1>. The uninstaller asks whether to delete your download list and settings too. Your downloaded files are never touched.",
@@ -1209,6 +1221,10 @@
   "0de71e44b58639e2": {
    "source": "{ratio} faster",
    "text": "{ratio} sneller"
+  },
+  "0df367957ad76d12": {
+   "source": "Ahmed Nefzaoui on X",
+   "text": "Ahmed Nefzaoui op X"
   },
   "0e19a9ab4000654c": {
    "source": "Elsewhere",
@@ -2330,6 +2346,10 @@
    "source": "<g1>The keyboard focus got lost</g1> when a button greyed itself or Escape closed a drop-down: Tab started over at the top of the window. It now moves on, or comes back, as in Windows.",
    "text": "<g1>De toetsenbordfocus ging verloren</g1> wanneer een knop zichzelf grijs maakte of Escape een vervolgkeuzelijst sloot: met Tab begon u weer bovenaan het venster. Nu gaat de focus verder of keert die terug, zoals in Windows."
   },
+  "1bee05862400090a": {
+   "source": "The same free download manager, on your phone. Downloads keep going in the background and pick up where they stopped. No ads, no sign-up.",
+   "text": "Dezelfde gratis downloadmanager, op uw telefoon. Downloads gaan door op de achtergrond en worden hervat waar ze zijn gestopt. Geen advertenties, geen registratie."
+  },
   "1c0101659f1e2203": {
    "source": "<g1>Feeds</g1>: the feeds it watches; none ticked, all of them.",
    "text": "<g1>Feeds</g1>: de feeds die de regel controleert. Als geen enkele feed is aangevinkt, worden alle feeds gecontroleerd."
@@ -2501,6 +2521,10 @@
   "1df089c12711a63d": {
    "source": "A video yt-dlp downloads by itself (<g1>How a video comes down</g1>) takes a limit only as it starts: when you turn the limiter on or off, change its settings or the video's own limit, MDM stops it and starts it again with the new limit, and it goes on from where it was (the log says \"Stopped: the speed limit changed; starting again with it\"). A live stream that is recording is the exception: restarting it would cut the recording, so it keeps recording and takes the limit the next time it starts. Under the limit for all downloads, such videos share it evenly: when another starts, the ones running with more than their share start again with it; when one ends, the others keep theirs. A gallery's pictures that MDM brings in follow a change at once; what gallery-dl still fetches itself starts again with the new limit, skipping the files already saved. Other changes (torrents taking more or less of the limit for all downloads, <g2>Only while I'm using the computer</g2>) apply to the next one that starts.",
    "text": "Een video die yt-dlp zelf downloadt (<g1>Hoe een video wordt gedownload</g1>) neemt alleen een limiet aan als deze start: wanneer u de begrenzer in- of uitschakelt, de instellingen ervan of de eigen limiet van de video wijzigt, stopt MDM deze en start deze opnieuw met de nieuwe limiet, en deze gaat verder vanaf waar deze was (het logboek vermeldt \"Gestopt: de snelheidslimiet is gewijzigd; opnieuw starten met de nieuwe limiet\"). Een livestream die wordt opgenomen is de uitzondering: het opnieuw starten ervan zou de opname afbreken, dus deze blijft opnemen en neemt de limiet de volgende keer dat deze start. Onder de limiet voor alle downloads delen dergelijke video's deze gelijkmatig: wanneer een andere start, starten de video's die met meer dan hun deel draaien opnieuw ermee; wanneer er een eindigt, behouden de andere hun deel. De afbeeldingen van een galerij die MDM binnenhaalt, volgen een wijziging direct; wat gallery-dl nog zelf ophaalt, start opnieuw met de nieuwe limiet, waarbij de reeds opgeslagen bestanden worden overgeslagen. Andere wijzigingen (torrents die meer of minder van de limiet voor alle downloads in beslag nemen, <g2>Alleen terwijl ik de computer gebruik</g2>) zijn van toepassing op de volgende die start."
+  },
+  "1e03810e77e0fafa": {
+   "source": "Google Play and the Google Play logo are trademarks of Google LLC; Android is a trademark of Google LLC. The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the <g1>Creative Commons 3.0 Attribution License</g1>.",
+   "text": "Google Play en het Google Play-logo zijn handelsmerken van Google LLC; Android is een handelsmerk van Google LLC. De Android-robot is gereproduceerd of aangepast op basis van werk dat door Google is gemaakt en gedeeld, en wordt gebruikt volgens de voorwaarden beschreven in de <g1>Creative Commons 3.0 Attribution License</g1>."
   },
   "1e19df04a325bd30": {
    "source": "<x1/> <g2>Open source · GPL-3.0</g2>",
@@ -2821,6 +2845,10 @@
   "21e0a24c92fe95eb": {
    "source": "Hover over the line for the server's address and how the time was measured.",
    "text": "Houd de muisaanwijzer boven de regel voor het adres van de server en informatie over hoe de tijd is gemeten."
+  },
+  "21e1585fa30e7aa9": {
+   "source": "arm64-v8a.apk",
+   "text": "arm64-v8a.apk"
   },
   "21e40310e3442a92": {
    "source": "Add URL on Linux, with its address box",
@@ -5946,6 +5974,10 @@
    "source": "Browser extension: <g1><x2/>Add to Firefox</g1> <g3><x4/>Add to Chrome</g3>, for Edge, Brave and Opera too. <g5><g6><x7/>Chrome</g6> <g8><x9/>Edge</g8> <g10><x11/>Brave</g10> <g12><x13/>Opera</g12></g5>",
    "text": "Browser-extensie: <g1><x2/>Toevoegen aan Firefox</g1> <g3><x4/>Toevoegen aan Chrome</g3>, ook voor Edge, Brave en Opera. <g5><g6><x7/>Chrome</g6> <g8><x9/>Edge</g8> <g10><x11/>Brave</g10> <g12><x13/>Opera</g12></g5>"
   },
+  "492128ce9efb4686": {
+   "source": "<g1>Android · APK</g1><g2>Full version · works on any phone · with version 0.6</g2>",
+   "text": "<g1>Android · APK</g1><g2>Volledige versie · werkt op elke telefoon · bij versie 0.6</g2>"
+  },
   "492c16c1bfe5a3c4": {
    "source": "<g1>File size</g1>, <g2>Downloaded</g2> and <g3>Transfer rate</g3>.",
    "text": "<g1>Bestandsgrootte</g1>, <g2>Gedownload</g2> en <g3>Overdrachtssnelheid</g3>."
@@ -6849,6 +6881,10 @@
   "548e835fe163a7dd": {
    "source": "To add a download instead, send <x1/>.",
    "text": "Om in plaats daarvan een download toe te voegen, stuurt u <x1/>."
+  },
+  "54beedf1bc342dca": {
+   "source": "<g1>Download the APK</g1><g2>Full version</g2>",
+   "text": "<g1>Het APK-bestand downloaden</g1><g2>Volledige versie</g2>"
   },
   "54c262b0fc40fe2e": {
    "source": "Real-Debrid, AllDebrid, Premiumize and Mega-Debrid accounts — Mister Download Manager",
@@ -8330,6 +8366,10 @@
    "source": "User names and passwords for sites that ask for them. <g1>New</g1> adds a row: the site (with a path if the login is only for part of it), the user name and the password. <g2>Edit</g2> and <g3>Remove</g3> change or delete the selected row. MDM uses the login for every download from that site. A login typed in <g4>Add URL</g4> (<g5>Use authorization</g5>) takes priority for that one download. For <x6/>, the password is your Hugging Face access token, for gated models and datasets: MDM sends it as a token, to Hugging Face only (the user name can be anything; see <g7>Models, datasets and releases</g7>).",
    "text": "Gebruikersnamen en wachtwoorden voor sites die daarom vragen. <g1>Nieuw</g1> voegt een rij toe: de site (met een pad als de login alleen voor een deel ervan is), de gebruikersnaam en het wachtwoord. <g2>Bewerken</g2> en <g3>Verwijderen</g3> wijzigen of verwijderen de geselecteerde rij. MDM gebruikt de login voor elke download van die site. Een login die is ingevoerd in <g4>URL toevoegen</g4> (<g5>Autorisatie gebruiken</g5>) krijgt voor die ene download voorrang. Voor <x6/> is het wachtwoord uw Hugging Face-toegangstoken, voor afgeschermde modellen en datasets: MDM stuurt het als een token, alleen naar Hugging Face (de gebruikersnaam kan alles zijn; zie <g7>Modellen, datasets en releases</g7>)."
   },
+  "67023357dcafeecd": {
+   "source": "Everything except downloads from YouTube; coming soon",
+   "text": "Alles behalve downloads van YouTube; binnenkort beschikbaar"
+  },
   "670bb10cde757ad1": {
    "source": "MDM never writes the token to its event log, crash reports, the automation API or the command line's output.",
    "text": "MDM schrijft het token nooit naar het gebeurtenislogboek, crashrapporten, de automatiserings-API of de uitvoer van de opdrachtregel."
@@ -9270,6 +9310,10 @@
    "source": "Reporting problems",
    "text": "Problemen melden"
   },
+  "729ca0cc27d9c91e": {
+   "source": "<g1>See the Android app, screen by screen</g1>. Google Play and the Google Play logo are trademarks of Google LLC; Android is a trademark of Google LLC. The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the <g2>Creative Commons 3.0 Attribution License</g2>.",
+   "text": "<g1>Bekijk de Android-app scherm voor scherm</g1>. Google Play en het logo van Google Play zijn handelsmerken van Google LLC; Android is een handelsmerk van Google LLC. De Android-robot is gereproduceerd of aangepast op basis van werk dat door Google is gemaakt en gedeeld, en wordt gebruikt volgens de voorwaarden beschreven in de <g2>Creative Commons 3.0 Attribution License</g2>."
+  },
   "72ab094e93f2f37d": {
    "source": "Text that opens something",
    "text": "Tekst die iets opent"
@@ -9682,6 +9726,10 @@
    "source": "From version 0.5.0, only if you choose them:",
    "text": "Vanaf versie 0.5.0, alleen als u ze kiest:"
   },
+  "77cc35bf87fde637": {
+   "source": "Get it on Google Play",
+   "text": "Downloaden via Google Play"
+  },
   "77d342bdb8055d98": {
    "source": "What it costs the computer",
    "text": "Wat het de computer kost"
@@ -9930,6 +9978,10 @@
    "source": "Options on its Proxy / Socks page, with Network adapter near the bottom set to Any (the system chooses)",
    "text": "Opties op de pagina Proxy/Socks, met Netwerkadapter onderaan ingesteld op Elke (het systeem kiest)"
   },
+  "7b3ee8f26db49a30": {
+   "source": "Ahmed Nefzaoui on LinkedIn",
+   "text": "Ahmed Nefzaoui op LinkedIn"
+  },
   "7b41ec6610a88942": {
    "source": "How do I uninstall it?",
    "text": "Hoe verwijder ik het?"
@@ -10017,6 +10069,10 @@
   "7c952678b9e18c05": {
    "source": "Your rating: {n} out of 5. Pick again any time to change it.",
    "text": "Uw beoordeling: {n} van 5. U kunt dit op elk moment wijzigen."
+  },
+  "7ca85a2972f33978": {
+   "source": "<g1>Android · Google Play</g1><g2>No YouTube downloads · coming soon</g2>",
+   "text": "<g1>Android · Google Play</g1><g2>Geen YouTube-downloads · binnenkort beschikbaar</g2>"
   },
   "7ca97bd5e93217a8": {
    "source": "Its progress window: each file and how much of it is here.",
@@ -10470,6 +10526,10 @@
    "source": "Some servers allow only a few connections. MDM notices this and stops asking that server for more. What it has learned shows in <g1>Options → Connection</g1> under <g2>Exceptions</g2>, marked <g3>(auto)</g3>.",
    "text": "Sommige servers staan slechts enkele verbindingen toe. MDM merkt dit en vraagt die server niet om meer verbindingen. De informatie die MDM heeft verzameld, wordt onder <g2>Uitzonderingen</g2> weergegeven in <g1>Opties → Verbinding</g1> en gemarkeerd met <g3>(auto)</g3>."
   },
+  "80d53760a463b512": {
+   "source": "Facebook",
+   "text": "Facebook"
+  },
   "80e48fb6427dc6e4": {
    "source": "The running app's downloads, as JSON, with their ids (the automation API must be on). Optional flags filter by id, status, search string, category or queue, or limit the count.",
    "text": "De downloads van de actieve app, als JSON, met hun ID's (de automatiserings-API moet zijn ingeschakeld). Optionele vlaggen filteren op ID, status, zoekreeks, categorie of wachtrij, of beperken het aantal."
@@ -10509,6 +10569,10 @@
   "81647a730b4e341b": {
    "source": "Measured, not claimed",
    "text": "Gemeten, niet geclaimd"
+  },
+  "81732a2d34b7d7a1": {
+   "source": "X",
+   "text": "X"
   },
   "81750d1f6af5701b": {
    "source": "Tick <g1>Extract archives when their download completes</g1> in <g2>Options → Archives</g2> (it is off by default), and every archive is extracted as soon as it is in. Or right-click a finished archive and choose <g3>Extract</g3>. A split archive, such as <x4/> and the parts after it, is extracted once, when its last volume arrives.",
@@ -11006,6 +11070,10 @@
    "source": "When resuming isn't possible",
    "text": "Wanneer hervatten niet mogelijk is"
   },
+  "87a18813103c9eba": {
+   "source": "Google Play",
+   "text": "Google Play"
+  },
   "87a3c7f76e57e731": {
    "source": "<g1>Down</g1>, <g2>Alt+Down</g2> or <g3>F4</g3>",
    "text": "<g1>Pijl-omlaag</g1>, <g2>Alt+Pijl-omlaag</g2> of <g3>F4</g3>"
@@ -11017,6 +11085,10 @@
   "87d38b69da245498": {
    "source": "Why does MDM show a larger memory figure than IDM? — Mister Download Manager",
    "text": "Waarom toont MDM een hoger geheugengebruik dan IDM? — Mister Download Manager"
+  },
+  "87ec0292c767d057": {
+   "source": "Ahmed Nefzaoui on Facebook",
+   "text": "Ahmed Nefzaoui op Facebook"
   },
   "87ece29f4c3b6033": {
    "source": "The edges of the phone's bars and cards",
@@ -12561,6 +12633,10 @@
   "99c3f60a725ee399": {
    "source": "<g1><g2>Video downloads</g2></g1> — download a video from its page (YouTube, Vimeo and many more) with yt-dlp.",
    "text": "<g1><g2>Video downloads</g2></g1> — een video downloaden vanaf de pagina (YouTube, Vimeo en vele andere) met yt-dlp."
+  },
+  "99cb3cfb3c04a56a": {
+   "source": "Android <g1>8.0 and later · phones and tablets</g1>",
+   "text": "Android <g1>8.0 en nieuwer · telefoons en tablets</g1>"
   },
   "99cc385826ce33fa": {
    "source": "The extension remembers paired servers: switch between any paired server and <g1>This computer</g1> with a single click without having to re-pair. Switching back leaves the browser paired; click <g2>×</g2> next to a server to unpair and forget it on both sides.",
@@ -15738,6 +15814,10 @@
    "source": "<g1>Site name/Download link/Parent web page/Referer</g1> — the address, the site's name and the page the download came from. Tick this to find everything from one site.",
    "text": "<g1>Sitennaam/Downloadkoppeling/Bovenliggende webpagina/Referrer</g1> — het adres, de sitenaam en de pagina waar de download vandaan kwam. Vink dit aan om alles van één site te vinden."
   },
+  "bfe48b1c020abc1a": {
+   "source": "The pictures are the app's Google Play listing: its real screens, framed. Big Buck Bunny and Sintel © Blender Foundation, CC BY 3.0. Google Play and the Google Play logo are trademarks of Google LLC; Android is a trademark of Google LLC. The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the <g1>Creative Commons 3.0 Attribution License</g1>.",
+   "text": "De afbeeldingen tonen de vermelding van de app op Google Play: echte schermafbeeldingen in een kader. Big Buck Bunny en Sintel © Blender Foundation, CC BY 3.0. Google Play en het Google Play-logo zijn handelsmerken van Google LLC; Android is een handelsmerk van Google LLC. De Android-robot is gereproduceerd of aangepast op basis van werk dat door Google is gemaakt en gedeeld, en wordt gebruikt volgens de voorwaarden beschreven in de <g1>Creative Commons 3.0 Attribution License</g1>."
+  },
   "bfe54fc72f48a034": {
    "source": "<g1>Free download managers</g1><g2>Checked November 2026 · each name links to its official site</g2>",
    "text": "<g1>Gratis downloadmanagers</g1><g2>Gecontroleerd november 2026 · elke naam linkt naar de officiële site</g2>"
@@ -15801,6 +15881,10 @@
   "c0b787b75dc4ddab": {
    "source": "Mister Download Manager for Android: downloads that keep going. Free and open source, no ads, no sign-up.",
    "text": "Mister Download Manager voor Android: downloads die doorgaan. Gratis en open source, zonder advertenties of registratie."
+  },
+  "c0b9244cb0415e3a": {
+   "source": "Chromebooks and emulators",
+   "text": "Chromebooks en emulators"
   },
   "c0e72bb1ef9bbd74": {
    "source": "<g1>Mister Download Manager</g1> <g2>Open source · GPL-3.0</g2>",
@@ -16058,6 +16142,10 @@
    "source": "<g1>Add torrent</g1> opens. Paste a magnet link into <g2>Torrent</g2>, or click <g3>...</g3> to choose a <x4/> file, then click <g5>Look up</g5>.",
    "text": "<g1>Torrent toevoegen</g1> wordt geopend. Plak een magneetlink in <g2>Torrent</g2> of klik op <g3>...</g3> om een <x4/>-bestand te kiezen. Klik daarna op <g5>Zoeken</g5>."
   },
+  "c40097979a9f5106": {
+   "source": "Coming soon",
+   "text": "Binnenkort beschikbaar"
+  },
   "c4102de250d826ec": {
    "source": "50 MiB, every 2nd connection cut after 2 MiB, 4 MB/s",
    "text": "50 MiB, elke 2e verbinding verbroken na 2 MiB, 4 MB/s"
@@ -16166,6 +16254,10 @@
    "source": "A read-only text box's inside",
    "text": "De binnenkant van een alleen-lezen tekstvak"
   },
+  "c530822ecb432224": {
+   "source": "No YouTube downloads",
+   "text": "Geen YouTube-downloads"
+  },
   "c53b048844d9d4c4": {
    "source": "<g1>A portable copy</g1> writes nothing outside its folder: it keeps them in its own settings (Windows: encrypted for your Windows account).",
    "text": "<g1>Een draagbare kopie</g1> schrijft niets buiten de map: deze bewaart ze in de eigen instellingen (Windows: versleuteld voor uw Windows-account)."
@@ -16253,6 +16345,10 @@
   "c646ba36cb04a745": {
    "source": "3.39e-06",
    "text": "3.39e-06"
+  },
+  "c653639cc1e1523d": {
+   "source": "universal.apk",
+   "text": "universal.apk"
   },
   "c65965063505c0b0": {
    "source": "Your network's rules, followed to the letter.",
@@ -16493,6 +16589,10 @@
   "c97015c04b128849": {
    "source": "A video only signed-in viewers may have: sign in once in MDM's browser, then try again.",
    "text": "Een video die alleen voor ingelogde gebruikers beschikbaar is: log eenmalig in via de browser van MDM en probeer het opnieuw."
+  },
+  "c9713d9c4523cdfb": {
+   "source": "armeabi-v7a.apk",
+   "text": "armeabi-v7a.apk"
   },
   "c97979a8a0542065": {
    "source": "More peers, from a public tracker list",
@@ -16810,6 +16910,10 @@
    "source": "Optionally, type a number in <g1>Files at most</g1> to download only the first ones the site lists. On most sites those are the newest. Leave it empty for all of them.",
    "text": "Typ eventueel een getal in <g1>Bestanden maximaal</g1> om alleen de eerste bestanden in de lijst van de site te downloaden. Op de meeste sites zijn dat de nieuwste bestanden. Laat dit leeg om alles te downloaden."
   },
+  "cced1e5e2207a272": {
+   "source": "<x1/> commits",
+   "text": "<x1/> commits"
+  },
   "ccf432f5c2c618e6": {
    "source": "Want subtitles? Pick a language in <g1>Subtitles</g1>. They're saved beside the video, or inside it if you tick <g2>Put them into the video</g2> (see <g3>Subtitles</g3>).",
    "text": "Wilt u ondertitels? Kies een taal bij <g1>Ondertitels</g1>. Ze worden naast de video opgeslagen, of erin als u <g2>In de video plaatsen</g2> aanvinkt (zie <g3>Ondertitels</g3>)."
@@ -17098,9 +17202,17 @@
    "source": "Screen readers read lists, menus and windows properly.",
    "text": "Schermlezers lezen lijsten, menu's en vensters correct voor."
   },
+  "d09e4b6dfea7ddbc": {
+   "source": "The pictures from its Google Play listing: the app's real screens. <g1>See it screen by screen <x2/></g1>",
+   "text": "De afbeeldingen van de Google Play-pagina: echte schermen uit de app. <g1>Bekijk de schermen stuk voor stuk <x2/></g1>"
+  },
   "d0a89ba0fce0871f": {
    "source": "A download's details were too large",
    "text": "De gegevens van een download waren te groot"
+  },
+  "d0b10830a6067e6a": {
+   "source": "Get the Android app",
+   "text": "Download de Android-app"
   },
   "d0ba446fb5b81e81": {
    "source": "<g1>One sound track per file.</g1> The file has the language chosen, never two.",
@@ -17349,6 +17461,10 @@
   "d3a088ea6cfaf5c3": {
    "source": "No, thanks",
    "text": "Nee, bedankt"
+  },
+  "d3a49cecf592290a": {
+   "source": "x86_64.apk",
+   "text": "x86_64.apk"
   },
   "d3bb5117857e1756": {
    "source": "<g1>librqbit</g1><g2>torrent engine</g2>",
@@ -17662,6 +17778,10 @@
    "source": "A row without its <x1/> line is yours from then on: <x2/> never sends it to machine translation again, and CI (<x3/>) fails any pull request that drops it or marks it <x4/> again.",
    "text": "Vanaf dat moment is een rij zonder de regel met <x1/> door u vertaald: <x2/> stuurt die nooit meer naar de machinevertaling, en CI (<x3/>) laat geen pull-aanvraag toe die de rij verwijdert of opnieuw als <x4/> markeert."
   },
+  "d6f7e49bf7283d95": {
+   "source": "It's for computers and Android phones: open this page on your computer to download it.",
+   "text": "Het is bedoeld voor computers en Android-telefoons: open deze pagina op uw computer om het te downloaden."
+  },
   "d71ab7b9b9240e87": {
    "source": "Open Downloads → Options, or click Options on the toolbar. The window has twelve pages on two rows of tabs. OK saves your changes; closing the window or…",
    "text": "Open Downloads → Opties, of klik op Opties in de werkbalk. Het venster heeft twaalf pagina's op twee rijen tabbladen. OK slaat uw wijzigingen op; het venster sluiten of…"
@@ -17910,6 +18030,10 @@
    "source": "Questions about these terms: open an <g1>issue on GitHub</g1>.",
    "text": "Vragen over deze voorwaarden: open een <g1>issue op GitHub</g1>."
   },
+  "dabdc2163abf69e8": {
+   "source": "Any phone or tablet: the one to take if you're not sure",
+   "text": "Elke telefoon of tablet: kies deze als u het niet zeker weet"
+  },
   "dada5b9155d641db": {
    "source": "<g1>Mister Download Manager for Android</g1><g2>Contents</g2>",
    "text": "<g1>Mister Download Manager voor Android</g1><g2>Inhoud</g2>"
@@ -17997,6 +18121,10 @@
   "dbdf1d82b2972f96": {
    "source": "<g1>Shift+Up</g1> / <g2>Shift+Down</g2>",
    "text": "<g1>Shift+Pijl omhoog</g1> / <g2>Shift+Pijl omlaag</g2>"
+  },
+  "dbe1b1a99bb1daff": {
+   "source": "Most phones (2017 and newer)",
+   "text": "De meeste telefoons (2017 en nieuwer)"
   },
   "dbfaeb9bc058b8a9": {
    "source": "The browser started MDM's helper, but it stopped before answering. Security software is the usual cause.",

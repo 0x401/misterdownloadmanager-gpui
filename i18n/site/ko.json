@@ -98,6 +98,10 @@
    "source": "Open <g1>View → Theme</g1> and click a theme: the whole window changes at once, nothing to restart. <g2>View → Dark Mode support</g2> and <g3>View → Always dark</g3> then choose its light or dark side, as for the classic look (<g4>Dark mode</g4>).",
    "text": "<g1>보기 → 테마</g1>를 열고 테마를 클릭하면 전체 창이 즉시 변경되며 다시 시작할 필요가 없습니다. <g2>보기 → 다크 모드 지원</g2> 및 <g3>보기 → 항상 어둡게</g3>를 사용하여 클래식 모양(<g4>다크 모드</g4>)처럼 밝은 모드 또는 어두운 모드를 선택할 수 있습니다."
   },
+  "019d0566995b794e": {
+   "source": "YouTube downloads too",
+   "text": "YouTube 다운로드도 지원"
+  },
   "01bcaeaab78b066e": {
    "source": "A page address that points at one video inside a playlist or a mix (for example <x1/>) downloads that one video, never the whole list.",
    "text": "재생 목록이나 믹스에 포함된 비디오 하나를 가리키는 페이지 주소(예: <x1/>)를 입력하면 해당 비디오만 다운로드하며, 재생 목록 전체를 다운로드하지 않습니다."
@@ -482,6 +486,10 @@
    "source": "At the start, the file is cut into equal parts, one for each connection, so each one asks the server only for its own part. A stopped download whose number of connections was changed resumes with the new number: with more, what is left is cut again into equal parts; with fewer, each connection takes one of the old parts at a time.",
    "text": "시작할 때 파일은 연결마다 하나씩 같은 크기로 나뉘며, 각 연결은 서버에 해당 부분만 요청합니다. 연결 수를 변경한 중지된 다운로드를 다시 시작하면 새 연결 수로 이어받습니다. 연결 수가 늘어나면 남은 부분을 다시 균등하게 나누고, 줄어들면 각 연결이 이전 부분을 한 번에 하나씩 맡습니다."
   },
+  "05d0611e4ee4c2f2": {
+   "source": "LinkedIn",
+   "text": "LinkedIn"
+  },
   "05d0b33779393664": {
    "source": "<g1>Links a page sent aren't looked up</g1>: Link grabber shows them as <g2>Not looked up</g2>, and no request leaves for them, with or without your Sites Logins or debrid accounts, until you add them to the queue. Nothing is downloaded before that.",
    "text": "<g1>페이지에서 보낸 링크는 조회되지 않습니다</g1>. 링크 그래버는 이를 <g2>조회되지 않음</g2>으로 표시하며, 대기열에 추가하기 전까지는 사이트 로그인 또는 디브리드 계정 유무에 관계없이 어떠한 요청도 보내지 않습니다. 그 전에는 아무것도 다운로드되지 않습니다."
@@ -577,6 +585,10 @@
   "06b5ae2a1fefaa62": {
    "source": "<g1>Crash reports</g1><g2>A crash or freeze opens a report you read first, then send on GitHub yourself if you want.</g2>",
    "text": "<g1>충돌 보고서</g1><g2>충돌 또는 멈춤 발생 시 먼저 읽을 수 있는 보고서가 열리며, 원하면 GitHub에 직접 보낼 수 있습니다.</g2>"
+  },
+  "06beb04c9f3ae749": {
+   "source": "Older phones",
+   "text": "구형 스마트폰"
   },
   "06eeabbea1b11ae5": {
    "source": "Uninstall MDM from Windows <g1>Settings → Apps</g1>. The uninstaller asks whether to delete your download list and settings too. Your downloaded files are never touched.",
@@ -1209,6 +1221,10 @@
   "0de71e44b58639e2": {
    "source": "{ratio} faster",
    "text": "{ratio}배 빠름"
+  },
+  "0df367957ad76d12": {
+   "source": "Ahmed Nefzaoui on X",
+   "text": "X의 Ahmed Nefzaoui"
   },
   "0e19a9ab4000654c": {
    "source": "Elsewhere",
@@ -2330,6 +2346,10 @@
    "source": "<g1>The keyboard focus got lost</g1> when a button greyed itself or Escape closed a drop-down: Tab started over at the top of the window. It now moves on, or comes back, as in Windows.",
    "text": "<g1>키보드 포커스를 잃던 문제</g1>: 버튼이 비활성화되거나 Escape 키를 눌러 드롭다운을 닫으면 Tab 키를 눌렀을 때 창 맨 위부터 다시 시작했습니다. 이제 Windows처럼 다음 항목으로 이동하거나 이전 항목으로 돌아옵니다."
   },
+  "1bee05862400090a": {
+   "source": "The same free download manager, on your phone. Downloads keep going in the background and pick up where they stopped. No ads, no sign-up.",
+   "text": "동일한 무료 다운로드 관리자를 휴대전화에서도 사용해 보세요. 백그라운드에서도 다운로드가 계속되며, 중단된 위치부터 이어서 받을 수 있습니다. 광고나 가입 절차가 없습니다."
+  },
   "1c0101659f1e2203": {
    "source": "<g1>Feeds</g1>: the feeds it watches; none ticked, all of them.",
    "text": "<g1>피드</g1>: 감시하는 피드입니다. 아무것도 선택하지 않으면 모든 피드입니다."
@@ -2501,6 +2521,10 @@
   "1df089c12711a63d": {
    "source": "A video yt-dlp downloads by itself (<g1>How a video comes down</g1>) takes a limit only as it starts: when you turn the limiter on or off, change its settings or the video's own limit, MDM stops it and starts it again with the new limit, and it goes on from where it was (the log says \"Stopped: the speed limit changed; starting again with it\"). A live stream that is recording is the exception: restarting it would cut the recording, so it keeps recording and takes the limit the next time it starts. Under the limit for all downloads, such videos share it evenly: when another starts, the ones running with more than their share start again with it; when one ends, the others keep theirs. A gallery's pictures that MDM brings in follow a change at once; what gallery-dl still fetches itself starts again with the new limit, skipping the files already saved. Other changes (torrents taking more or less of the limit for all downloads, <g2>Only while I'm using the computer</g2>) apply to the next one that starts.",
    "text": "yt-dlp가 자체적으로 다운로드하는 동영상(<g1>동영상 다운로드 방식</g1>)은 시작할 때만 제한을 적용합니다. 제한을 켜거나 끄거나, 설정을 변경하거나, 동영상 자체의 제한을 변경하면 MDM은 해당 동영상을 중지하고 새 제한으로 다시 시작하며, 중지된 지점부터 다시 진행합니다(로그에는 \"중지했습니다: 속도 제한이 변경되어 새 제한으로 다시 시작했습니다\"라고 표시됩니다). 녹화 중인 라이브 스트림은 예외입니다. 다시 시작하면 녹화가 중단되므로, 녹화를 계속하고 다음에 시작할 때 제한을 적용합니다. 모든 다운로드에 대한 제한 내에서 이러한 동영상은 제한을 균등하게 공유합니다. 다른 동영상이 시작되면 할당량보다 많이 실행 중인 동영상은 새 제한으로 다시 시작하고, 하나가 끝나면 다른 동영상은 현재 제한을 유지합니다. MDM이 가져오는 갤러리 사진은 변경 사항을 즉시 따릅니다. gallery-dl이 자체적으로 가져오는 항목은 이미 저장된 파일을 건너뛰고 새 제한으로 다시 시작합니다. 다른 변경 사항(토렌트가 모든 다운로드에 대한 제한을 더 많이 또는 적게 차지하는 경우, <g2>컴퓨터를 사용하는 동안에만</g2>)은 다음에 시작하는 항목에 적용됩니다."
+  },
+  "1e03810e77e0fafa": {
+   "source": "Google Play and the Google Play logo are trademarks of Google LLC; Android is a trademark of Google LLC. The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the <g1>Creative Commons 3.0 Attribution License</g1>.",
+   "text": "Google Play 및 Google Play 로고는 Google LLC의 상표이며, Android는 Google LLC의 상표입니다. Android 로봇은 Google에서 제작하여 공유한 저작물을 복제하거나 수정한 것이며, <g1>Creative Commons 3.0 Attribution License</g1>에 명시된 조건에 따라 사용되었습니다."
   },
   "1e19df04a325bd30": {
    "source": "<x1/> <g2>Open source · GPL-3.0</g2>",
@@ -2821,6 +2845,10 @@
   "21e0a24c92fe95eb": {
    "source": "Hover over the line for the server's address and how the time was measured.",
    "text": "서버 주소와 시간 측정 방식을 보려면 해당 줄 위로 마우스를 가져가세요."
+  },
+  "21e1585fa30e7aa9": {
+   "source": "arm64-v8a.apk",
+   "text": "arm64-v8a.apk"
   },
   "21e40310e3442a92": {
    "source": "Add URL on Linux, with its address box",
@@ -5946,6 +5974,10 @@
    "source": "Browser extension: <g1><x2/>Add to Firefox</g1> <g3><x4/>Add to Chrome</g3>, for Edge, Brave and Opera too. <g5><g6><x7/>Chrome</g6> <g8><x9/>Edge</g8> <g10><x11/>Brave</g10> <g12><x13/>Opera</g12></g5>",
    "text": "브라우저 확장 프로그램: <g1><x2/>Firefox에 추가</g1> <g3><x4/>Chrome에 추가</g3>, Edge, Brave, Opera도 지원합니다. <g5><g6><x7/>Chrome</g6> <g8><x9/>Edge</g8> <g10><x11/>Brave</g10> <g12><x13/>Opera</g12></g5>"
   },
+  "492128ce9efb4686": {
+   "source": "<g1>Android · APK</g1><g2>Full version · works on any phone · with version 0.6</g2>",
+   "text": "<g1>Android · APK</g1><g2>정식 버전 · 모든 스마트폰에서 사용 가능 · 0.6 버전부터 제공</g2>"
+  },
   "492c16c1bfe5a3c4": {
    "source": "<g1>File size</g1>, <g2>Downloaded</g2> and <g3>Transfer rate</g3>.",
    "text": "<g1>파일 크기</g1>, <g2>다운로드됨</g2> 및 <g3>전송률</g3>."
@@ -6849,6 +6881,10 @@
   "548e835fe163a7dd": {
    "source": "To add a download instead, send <x1/>.",
    "text": "대신 다운로드를 추가하려면 <x1/>를 보내세요."
+  },
+  "54beedf1bc342dca": {
+   "source": "<g1>Download the APK</g1><g2>Full version</g2>",
+   "text": "<g1>APK 다운로드</g1><g2>정식 버전</g2>"
   },
   "54c262b0fc40fe2e": {
    "source": "Real-Debrid, AllDebrid, Premiumize and Mega-Debrid accounts — Mister Download Manager",
@@ -8330,6 +8366,10 @@
    "source": "User names and passwords for sites that ask for them. <g1>New</g1> adds a row: the site (with a path if the login is only for part of it), the user name and the password. <g2>Edit</g2> and <g3>Remove</g3> change or delete the selected row. MDM uses the login for every download from that site. A login typed in <g4>Add URL</g4> (<g5>Use authorization</g5>) takes priority for that one download. For <x6/>, the password is your Hugging Face access token, for gated models and datasets: MDM sends it as a token, to Hugging Face only (the user name can be anything; see <g7>Models, datasets and releases</g7>).",
    "text": "로그인이 필요한 사이트의 사용자 이름과 비밀번호를 관리합니다. <g1>새로 만들기</g1>를 클릭하면 행이 추가됩니다. 사이트 주소(로그인이 특정 부분에만 적용되는 경우 경로 포함), 사용자 이름, 비밀번호를 입력합니다. <g2>편집</g2> 및 <g3>제거</g3>는 선택한 행을 변경하거나 삭제합니다. MDM은 해당 사이트에서 다운로드할 때마다 이 로그인 정보를 사용합니다. <g4>URL 추가</g4> 창에서 입력한 로그인 정보(<g5>인증 사용</g5>)는 해당 다운로드에 한해 우선 적용됩니다. <x6/>의 경우, 비밀번호는 게이트 모델 및 데이터셋에 대한 Hugging Face 액세스 토큰입니다. MDM은 이 토큰을 Hugging Face에만 보냅니다(사용자 이름은 무엇이든 가능합니다. <g7>모델, 데이터셋 및 릴리스</g7>를 참조하세요)."
   },
+  "67023357dcafeecd": {
+   "source": "Everything except downloads from YouTube; coming soon",
+   "text": "YouTube 다운로드를 제외한 모든 기능 제공, 출시 예정"
+  },
   "670bb10cde757ad1": {
    "source": "MDM never writes the token to its event log, crash reports, the automation API or the command line's output.",
    "text": "MDM은 토큰을 이벤트 로그, 충돌 보고서, 자동화 API 또는 명령줄 출력에 절대 기록하지 않습니다."
@@ -9270,6 +9310,10 @@
    "source": "Reporting problems",
    "text": "문제 보고"
   },
+  "729ca0cc27d9c91e": {
+   "source": "<g1>See the Android app, screen by screen</g1>. Google Play and the Google Play logo are trademarks of Google LLC; Android is a trademark of Google LLC. The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the <g2>Creative Commons 3.0 Attribution License</g2>.",
+   "text": "<g1>Android 앱 화면 둘러보기</g1>. Google Play 및 Google Play 로고는 Google LLC의 상표입니다. Android는 Google LLC의 상표입니다. Android 로봇은 Google에서 제작하여 공유한 저작물을 복제하거나 수정한 것으로, <g2>Creative Commons 3.0 저작자표시 라이선스</g2>의 약관에 따라 사용되었습니다."
+  },
   "72ab094e93f2f37d": {
    "source": "Text that opens something",
    "text": "무언가를 여는 텍스트"
@@ -9682,6 +9726,10 @@
    "source": "From version 0.5.0, only if you choose them:",
    "text": "버전 0.5.0부터는 사용자가 선택한 경우에만:"
   },
+  "77cc35bf87fde637": {
+   "source": "Get it on Google Play",
+   "text": "Google Play에서 다운로드하기"
+  },
   "77d342bdb8055d98": {
    "source": "What it costs the computer",
    "text": "컴퓨터에 미치는 부담"
@@ -9930,6 +9978,10 @@
    "source": "Options on its Proxy / Socks page, with Network adapter near the bottom set to Any (the system chooses)",
    "text": "프록시/SOCKS 페이지의 옵션에서 네트워크 어댑터(하단 근처)를 모두 (시스템이 선택)으로 설정"
   },
+  "7b3ee8f26db49a30": {
+   "source": "Ahmed Nefzaoui on LinkedIn",
+   "text": "LinkedIn의 Ahmed Nefzaoui"
+  },
   "7b41ec6610a88942": {
    "source": "How do I uninstall it?",
    "text": "어떻게 제거하나요?"
@@ -10017,6 +10069,10 @@
   "7c952678b9e18c05": {
    "source": "Your rating: {n} out of 5. Pick again any time to change it.",
    "text": "별점: 5점 만점에 {n}점. 언제든지 다시 선택하여 변경할 수 있습니다."
+  },
+  "7ca85a2972f33978": {
+   "source": "<g1>Android · Google Play</g1><g2>No YouTube downloads · coming soon</g2>",
+   "text": "<g1>Android · Google Play</g1><g2>YouTube 다운로드 미지원 · 출시 예정</g2>"
   },
   "7ca97bd5e93217a8": {
    "source": "Its progress window: each file and how much of it is here.",
@@ -10470,6 +10526,10 @@
    "source": "Some servers allow only a few connections. MDM notices this and stops asking that server for more. What it has learned shows in <g1>Options → Connection</g1> under <g2>Exceptions</g2>, marked <g3>(auto)</g3>.",
    "text": "일부 서버는 연결을 몇 개만 허용합니다. MDM은 이를 감지하고 해당 서버에 더 많은 연결을 요청하지 않습니다. MDM이 확인한 내용은 <g1>옵션 → 연결</g1>의 <g2>예외</g2> 아래에 <g3>(자동)</g3>으로 표시됩니다."
   },
+  "80d53760a463b512": {
+   "source": "Facebook",
+   "text": "Facebook"
+  },
   "80e48fb6427dc6e4": {
    "source": "The running app's downloads, as JSON, with their ids (the automation API must be on). Optional flags filter by id, status, search string, category or queue, or limit the count.",
    "text": "실행 중인 앱의 다운로드 목록을 ID와 함께 JSON 형식으로 표시합니다(자동화 API가 켜져 있어야 함). 선택적 플래그는 ID, 상태, 검색 문자열, 카테고리 또는 대기열로 필터링하거나 개수를 제한합니다."
@@ -10509,6 +10569,10 @@
   "81647a730b4e341b": {
    "source": "Measured, not claimed",
    "text": "주장이 아닌 측정된 결과"
+  },
+  "81732a2d34b7d7a1": {
+   "source": "X",
+   "text": "X"
   },
   "81750d1f6af5701b": {
    "source": "Tick <g1>Extract archives when their download completes</g1> in <g2>Options → Archives</g2> (it is off by default), and every archive is extracted as soon as it is in. Or right-click a finished archive and choose <g3>Extract</g3>. A split archive, such as <x4/> and the parts after it, is extracted once, when its last volume arrives.",
@@ -11006,6 +11070,10 @@
    "source": "When resuming isn't possible",
    "text": "다시 시작할 수 없는 경우"
   },
+  "87a18813103c9eba": {
+   "source": "Google Play",
+   "text": "Google Play"
+  },
   "87a3c7f76e57e731": {
    "source": "<g1>Down</g1>, <g2>Alt+Down</g2> or <g3>F4</g3>",
    "text": "<g1>아래로</g1>, <g2>Alt+아래로</g2> 또는 <g3>F4</g3>"
@@ -11017,6 +11085,10 @@
   "87d38b69da245498": {
    "source": "Why does MDM show a larger memory figure than IDM? — Mister Download Manager",
    "text": "MDM이 IDM보다 더 큰 메모리 수치를 표시하는 이유 — Mister Download Manager"
+  },
+  "87ec0292c767d057": {
+   "source": "Ahmed Nefzaoui on Facebook",
+   "text": "Facebook의 Ahmed Nefzaoui"
   },
   "87ece29f4c3b6033": {
    "source": "The edges of the phone's bars and cards",
@@ -12561,6 +12633,10 @@
   "99c3f60a725ee399": {
    "source": "<g1><g2>Video downloads</g2></g1> — download a video from its page (YouTube, Vimeo and many more) with yt-dlp.",
    "text": "<g1><g2>비디오 다운로드</g2></g1> — yt-dlp를 사용해 비디오 페이지(YouTube, Vimeo 등)에서 비디오를 다운로드합니다."
+  },
+  "99cb3cfb3c04a56a": {
+   "source": "Android <g1>8.0 and later · phones and tablets</g1>",
+   "text": "Android <g1>8.0 이상 · 스마트폰 및 태블릿</g1>"
   },
   "99cc385826ce33fa": {
    "source": "The extension remembers paired servers: switch between any paired server and <g1>This computer</g1> with a single click without having to re-pair. Switching back leaves the browser paired; click <g2>×</g2> next to a server to unpair and forget it on both sides.",
@@ -15738,6 +15814,10 @@
    "source": "<g1>Site name/Download link/Parent web page/Referer</g1> — the address, the site's name and the page the download came from. Tick this to find everything from one site.",
    "text": "<g1>사이트 이름/다운로드 링크/상위 웹 페이지/참조자</g1> — 주소, 사이트 이름 및 다운로드가 시작된 페이지입니다. 한 사이트의 모든 항목을 찾으려면 이 항목을 선택합니다."
   },
+  "bfe48b1c020abc1a": {
+   "source": "The pictures are the app's Google Play listing: its real screens, framed. Big Buck Bunny and Sintel © Blender Foundation, CC BY 3.0. Google Play and the Google Play logo are trademarks of Google LLC; Android is a trademark of Google LLC. The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the <g1>Creative Commons 3.0 Attribution License</g1>.",
+   "text": "이미지는 앱의 Google Play 등록 정보에 사용된 실제 화면에 프레임을 씌운 것입니다. Big Buck Bunny 및 Sintel © Blender Foundation, CC BY 3.0. Google Play와 Google Play 로고는 Google LLC의 상표입니다. Android는 Google LLC의 상표입니다. Android 로봇은 Google에서 제작하여 공유한 저작물을 복제하거나 수정한 것으로, <g1>크리에이티브 커먼즈 저작자표시 3.0 라이선스</g1>에 명시된 조건에 따라 사용되었습니다."
+  },
   "bfe54fc72f48a034": {
    "source": "<g1>Free download managers</g1><g2>Checked November 2026 · each name links to its official site</g2>",
    "text": "<g1>무료 다운로드 관리자</g1><g2>2026년 11월 확인 · 각 이름은 공식 사이트로 연결됩니다</g2>"
@@ -15801,6 +15881,10 @@
   "c0b787b75dc4ddab": {
    "source": "Mister Download Manager for Android: downloads that keep going. Free and open source, no ads, no sign-up.",
    "text": "Android용 Mister Download Manager: 끊김 없이 이어지는 다운로드. 무료 오픈 소스, 광고 없음, 가입 불필요."
+  },
+  "c0b9244cb0415e3a": {
+   "source": "Chromebooks and emulators",
+   "text": "ChromeOS 기기 및 에뮬레이터"
   },
   "c0e72bb1ef9bbd74": {
    "source": "<g1>Mister Download Manager</g1> <g2>Open source · GPL-3.0</g2>",
@@ -16058,6 +16142,10 @@
    "source": "<g1>Add torrent</g1> opens. Paste a magnet link into <g2>Torrent</g2>, or click <g3>...</g3> to choose a <x4/> file, then click <g5>Look up</g5>.",
    "text": "<g1>토렌트 추가</g1> 창이 열립니다. 마그넷 링크를 <g2>토렌트</g2>에 붙여넣거나 <g3>...</g3>을 클릭해 <x4/> 파일을 선택한 다음 <g5>찾아보기</g5>를 클릭합니다."
   },
+  "c40097979a9f5106": {
+   "source": "Coming soon",
+   "text": "출시 예정"
+  },
   "c4102de250d826ec": {
    "source": "50 MiB, every 2nd connection cut after 2 MiB, 4 MB/s",
    "text": "50 MiB, 두 번째 연결마다 2 MiB 후 연결 끊김, 4 MB/s"
@@ -16166,6 +16254,10 @@
    "source": "A read-only text box's inside",
    "text": "읽기 전용 텍스트 상자 내부"
   },
+  "c530822ecb432224": {
+   "source": "No YouTube downloads",
+   "text": "YouTube 다운로드 미지원"
+  },
   "c53b048844d9d4c4": {
    "source": "<g1>A portable copy</g1> writes nothing outside its folder: it keeps them in its own settings (Windows: encrypted for your Windows account).",
    "text": "<g1>포터블 버전</g1>은 폴더 외부에 아무것도 기록하지 않습니다. 자체 설정에 저장됩니다(Windows: Windows 계정용으로 암호화됨)."
@@ -16253,6 +16345,10 @@
   "c646ba36cb04a745": {
    "source": "3.39e-06",
    "text": "3.39e-06"
+  },
+  "c653639cc1e1523d": {
+   "source": "universal.apk",
+   "text": "universal.apk"
   },
   "c65965063505c0b0": {
    "source": "Your network's rules, followed to the letter.",
@@ -16493,6 +16589,10 @@
   "c97015c04b128849": {
    "source": "A video only signed-in viewers may have: sign in once in MDM's browser, then try again.",
    "text": "로그인한 사용자만 볼 수 있는 비디오: MDM 브라우저에서 한 번 로그인한 후 다시 시도하세요."
+  },
+  "c9713d9c4523cdfb": {
+   "source": "armeabi-v7a.apk",
+   "text": "armeabi-v7a.apk"
   },
   "c97979a8a0542065": {
    "source": "More peers, from a public tracker list",
@@ -16810,6 +16910,10 @@
    "source": "Optionally, type a number in <g1>Files at most</g1> to download only the first ones the site lists. On most sites those are the newest. Leave it empty for all of them.",
    "text": "선택적으로, <g1>최대 파일 수</g1>에 숫자를 입력하여 사이트에 나열된 첫 번째 사진만 다운로드할 수 있습니다. 대부분의 사이트에서는 이것이 최신 사진입니다. 모든 사진을 다운로드하려면 비워두세요."
   },
+  "cced1e5e2207a272": {
+   "source": "<x1/> commits",
+   "text": "<x1/>개의 커밋"
+  },
   "ccf432f5c2c618e6": {
    "source": "Want subtitles? Pick a language in <g1>Subtitles</g1>. They're saved beside the video, or inside it if you tick <g2>Put them into the video</g2> (see <g3>Subtitles</g3>).",
    "text": "자막을 받으려면 <g1>자막</g1>에서 언어를 선택하세요. 자막은 비디오와 같은 위치에 저장됩니다. <g2>비디오에 포함</g2>을 선택하면 비디오 안에 저장됩니다(<g3>자막</g3> 참조)."
@@ -17098,9 +17202,17 @@
    "source": "Screen readers read lists, menus and windows properly.",
    "text": "화면 판독기가 목록, 메뉴 및 창을 올바르게 읽습니다."
   },
+  "d09e4b6dfea7ddbc": {
+   "source": "The pictures from its Google Play listing: the app's real screens. <g1>See it screen by screen <x2/></g1>",
+   "text": "Google Play 등록 정보의 이미지: 앱의 실제 화면입니다. <g1>화면별로 살펴보기 <x2/></g1>"
+  },
   "d0a89ba0fce0871f": {
    "source": "A download's details were too large",
    "text": "다운로드 세부 정보가 너무 컸습니다"
+  },
+  "d0b10830a6067e6a": {
+   "source": "Get the Android app",
+   "text": "Android 앱 다운로드"
   },
   "d0ba446fb5b81e81": {
    "source": "<g1>One sound track per file.</g1> The file has the language chosen, never two.",
@@ -17349,6 +17461,10 @@
   "d3a088ea6cfaf5c3": {
    "source": "No, thanks",
    "text": "아니요, 괜찮습니다"
+  },
+  "d3a49cecf592290a": {
+   "source": "x86_64.apk",
+   "text": "x86_64.apk"
   },
   "d3bb5117857e1756": {
    "source": "<g1>librqbit</g1><g2>torrent engine</g2>",
@@ -17662,6 +17778,10 @@
    "source": "A row without its <x1/> line is yours from then on: <x2/> never sends it to machine translation again, and CI (<x3/>) fails any pull request that drops it or marks it <x4/> again.",
    "text": "<x1/> 줄이 없는 행은 그때부터 귀하의 것입니다. <x2/>는 다시는 기계 번역으로 보내지 않으며, CI(<x3/>)는 해당 행을 삭제하거나 다시 <x4/>로 표시하는 모든 풀 리퀘스트를 실패 처리합니다."
   },
+  "d6f7e49bf7283d95": {
+   "source": "It's for computers and Android phones: open this page on your computer to download it.",
+   "text": "컴퓨터와 Android 스마트폰용 프로그램입니다. 컴퓨터에서 다운로드하려면 컴퓨터로 이 페이지를 여세요."
+  },
   "d71ab7b9b9240e87": {
    "source": "Open Downloads → Options, or click Options on the toolbar. The window has twelve pages on two rows of tabs. OK saves your changes; closing the window or…",
    "text": "다운로드 → 옵션을 열거나 도구 모음에서 옵션을 클릭합니다. 창에는 두 줄의 탭에 12개의 페이지가 있습니다. 확인을 누르면 변경 사항이 저장되고, 창을 닫거나…"
@@ -17910,6 +18030,10 @@
    "source": "Questions about these terms: open an <g1>issue on GitHub</g1>.",
    "text": "본 약관에 대한 질문은 <g1>GitHub에 이슈를 제기</g1>해 주십시오."
   },
+  "dabdc2163abf69e8": {
+   "source": "Any phone or tablet: the one to take if you're not sure",
+   "text": "모든 스마트폰이나 태블릿: 잘 모르겠을 때 선택하세요"
+  },
   "dada5b9155d641db": {
    "source": "<g1>Mister Download Manager for Android</g1><g2>Contents</g2>",
    "text": "<g1>Android용 Mister Download Manager</g1><g2>목차</g2>"
@@ -17997,6 +18121,10 @@
   "dbdf1d82b2972f96": {
    "source": "<g1>Shift+Up</g1> / <g2>Shift+Down</g2>",
    "text": "<g1>Shift+위</g1> / <g2>Shift+아래</g2>"
+  },
+  "dbe1b1a99bb1daff": {
+   "source": "Most phones (2017 and newer)",
+   "text": "대부분의 스마트폰(2017년 이후 출시)"
   },
   "dbfaeb9bc058b8a9": {
    "source": "The browser started MDM's helper, but it stopped before answering. Security software is the usual cause.",

@@ -37,6 +37,7 @@ import markdown
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import barcode  # noqa: E402
+import fonts  # noqa: E402  (tools/website/fonts.py: the fonts for scripts Archivo lacks, per language)
 import contributors  # noqa: E402  (tools/contributors.py: the people the site thanks)
 import vitrine  # noqa: E402  (tools/website/vitrine.py: the lightbox and dialogs, website/vitrine/)
 import sitei18n  # noqa: E402
@@ -185,6 +186,11 @@ FILES = {
     "deb_arm64": f"{RELEASE}-linux-arm64.deb",
     "rpm_arm64": f"{RELEASE}-linux-arm64.rpm",
     "tar_arm64": f"{RELEASE}-linux-arm64.tar.gz",
+    # The Android app's full edition (android/RELEASING.md; from version 0.6.0): build.py APKS.
+    "apk_universal": f"{RELEASE}-android-universal.apk",
+    "apk_arm64": f"{RELEASE}-android-arm64-v8a.apk",
+    "apk_arm32": f"{RELEASE}-android-armeabi-v7a.apk",
+    "apk_x86_64": f"{RELEASE}-android-x86_64.apk",
     "chromium": f"{RELEASE}-extension-chromium.zip",
     "sums": f"{REPO}/releases/download/v{VERSION}/SHA256SUMS.txt",
     "sums_sig": f"{REPO}/releases/download/v{VERSION}/SHA256SUMS.txt.sig",
@@ -441,6 +447,17 @@ ICONS = """<svg width="0" height="0" class="defs" aria-hidden="true">
   <symbol id="os-windows" viewBox="0 0 24 24"><path d="M2 4.6 10 3.5v7.9H2zM11 3.4 22 2v9.4H11zM2 12.4h8v7.9l-8-1.1zM11 12.4h11V22l-11-1.5z"/></symbol>
   <symbol id="os-macos" viewBox="0 0 24 24"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></symbol>
   <symbol id="os-linux" viewBox="0 0 24 24"><path d="M12 1.5c-2.6 0-4.3 2-4.3 4.6 0 1.4.3 2.3-.6 3.6C5.6 11.9 4.6 14 4.6 16.3c0 3.2 3.1 5.7 7.4 5.7s7.4-2.5 7.4-5.7c0-2.3-1-4.4-2.5-6.6-.9-1.3-.6-2.2-.6-3.6 0-2.6-1.7-4.6-4.3-4.6z"/><path d="M12 9.6c-2.4 0-4.1 2.9-4.1 6.2 0 2.6 1.8 4.4 4.1 4.4s4.1-1.8 4.1-4.4c0-3.3-1.7-6.2-4.1-6.2z" fill="var(--paper)"/><circle cx="10.5" cy="5.6" r=".95" fill="var(--paper)"/><circle cx="13.5" cy="5.6" r=".95" fill="var(--paper)"/><path d="M10.3 7.3h3.4L12 9.2z" fill="#f2b630"/><path d="M3.6 21.6c.4-2.2 2.6-3.3 4.6-2.3-.2 2-2.6 3.3-4.6 2.3zm16.8 0c-.4-2.2-2.6-3.3-4.6-2.3.2 2 2.6 3.3 4.6 2.3z" fill="#f2b630"/></symbol>
+  <symbol id="os-android" viewBox="0 -31 152 152"><path d="M151.025 85.224q-.071-.464-.147-.92a75.665 75.665 0 0 0-7.546-22.597 76.5 76.5 0 0
+    0-5.511-8.995 76 76 0 0 0-8.322-9.808 76.034 76.034 0 0 0-13.398-10.626q.042-.074.085-.148 2.286-3.948 4.572-7.897l4.47-7.712a3946 3946 0 0 0
+    3.208-5.54q.38-.658.604-1.355a6.97 6.97 0 0 0-.652-5.702 6.9 6.9 0 0 0-2.406-2.398 7 7 0 0 0-2.954-.95 7 7 0 0 0-2.376.206 6.93 6.93 0 0 0-4.22
+    3.227q-1.606 2.77-3.208 5.54l-4.47 7.712c-1.523 2.634-3.05 5.263-4.573
+    7.897q-.25.43-.5.865c-.232-.092-.46-.184-.692-.272-8.398-3.205-17.511-4.958-27.036-4.958q-.39-.001-.78.004A75.7 75.7 0 0 0 50.977
+    25q-1.317.46-2.608.968-.234-.404-.467-.806-2.286-3.95-4.573-7.897l-4.47-7.713a4385 4385 0 0 1-3.208-5.54A6.93 6.93 0 0 0 29.055.58a6.9 6.9 0 0
+    0-2.954.95 6.92 6.92 0 0 0-3.157 4.185 6.96 6.96 0 0 0 .703 5.27l3.208 5.54 4.47 7.713c1.523 2.634 3.05 5.263 4.573
+    7.897.01.022.025.044.036.066a76.3 76.3 0 0 0-13.527 10.711 76.5 76.5 0 0 0-8.322 9.808 75.4 75.4 0 0 0-5.51 8.995 75.7 75.7 0 0 0-7.546 22.597
+    76.038 76.038 0 0 0-.581 4.247h151a77 77 0 0 0-.434-3.327z"/><path fill="var(--paper)" d="M115.225 67.663c3.022-2.012
+    3.461-6.668.981-10.4-2.48-3.73-6.939-5.123-9.96-3.11-3.021 2.012-3.46 6.668-.98 10.4 2.479 3.73 6.938 5.123 9.959 3.11M46.762 64.564c2.48-3.73
+    2.04-8.387-.98-10.4-3.022-2.012-7.481-.619-9.96 3.112s-2.041 8.387.98 10.4 7.48.62 9.96-3.112"/></symbol>
   <symbol id="i-github" viewBox="0 0 24 24"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.8l2.84 5.76 6.36.92-4.6 4.49 1.08 6.33L12 17.31l-5.68 2.99 1.08-6.33-4.6-4.49 6.36-.92z"/></symbol>
   <symbol id="i-star-line" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M12 2.8l2.84 5.76 6.36.92-4.6 4.49 1.08 6.33L12 17.31l-5.68 2.99 1.08-6.33-4.6-4.49 6.36-.92z"/></symbol>
@@ -499,9 +516,15 @@ def os_menu() -> str:
         ("macos", "macOS Intel", ".dmg · Macs with an Intel processor · experimental", FILES["dmg_intel"]),
         ("linux", "Linux AppImage", "any distribution", FILES["appimage"]),
         ("linux", "Linux .deb / .rpm", "Debian, Ubuntu · Fedora, openSUSE", "/download.html#linux"),
+        # The phone: Play's edition (no YouTube downloads, Play's rules) and the full one, the
+        # universal APK that works on any phone (the smaller ones are on the download page).
+        ("android", "Android · Google Play", "No YouTube downloads" + ("" if PLAY_LISTING else " · coming soon"), PLAY_HREF),
+        ("android", "Android · APK", "Full version · works on any phone"
+         + ("" if apk_out() else f" · with version {ANNOUNCE[1]}"), apk_href() if apk_out() else "/download.html#android"),
     ]
     items = "".join(
-        f'<li><a href="{href}"><svg class="os-ico" aria-hidden="true"><use href="#os-{os_}"/></svg>'
+        f'<li{" class=\"split-droid\"" if os_ == "android" and label.endswith("Play") else ""}><a href="{href}">'
+        f'<svg class="os-ico" aria-hidden="true"><use href="#os-{os_}"/></svg>'
         f'<span><b>{label}</b><small>{sub}</small></span></a></li>' for os_, label, sub, href in rows)
     return (f'<ul class="split-menu" role="list">{items}'
             f'<li class="split-all"><a href="/download.html">All files, extensions and checksums →</a></li></ul>')
@@ -612,7 +635,7 @@ def store_buttons() -> str:
     return f'<div class="store-set"><div class="store-btns">{store_pick("firefox")}{store_pick("chrome")}</div>{stores_asof()}</div>'
 
 
-# ---- The coming release, the stars, the Android editions ---------------------------------------
+# ---- The coming release, the stars, the Android app's two editions -----------------------------
 
 # The banner over every page's header while this version is still to come (upcoming()): what it
 # brings, its three biggest changes for users (CHANGELOG.md's Unreleased section), and a star.
@@ -622,11 +645,14 @@ ANNOUNCE = ("0.6.0", "0.6")
 
 
 def announce_bar() -> str:
+    """A paper label in warm yellow over the header (the owner's choice: it must look like a
+    banner, unlike anything else on the page), the same yellow in dark mode: a NEW stamp inked at
+    its start, the news in dark ink, a perforated lower edge (styles.css .ann)."""
     if upcoming() != ANNOUNCE[0]:
         return ""
     return f"""<aside class="ann" aria-label="Coming next" data-ann="{ANNOUNCE[0]}">
     <div class="wrap ann-inner">
-      <svg class="ann-ico" aria-hidden="true"><use href="#i-clock"/></svg>
+      <span class="ann-stamp">New</span>
       <p class="ann-text"><b>Version {ANNOUNCE[1]} is on its way</b> <span class="ann-feats">with <a href="/android.html">the Android app</a>, videos over every connection, and Windows and Linux on ARM.</span> <a class="ann-star" href="{REPO}">Star it on GitHub and stay tuned</a></p>
       <button class="icon-btn ann-x" type="button" aria-label="Hide this notice" title="Hide" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
@@ -652,25 +678,129 @@ def star_band() -> str:
     </section>"""
 
 
-def editions(fine: bool = True) -> str:
-    """The Android app's two editions side by side, so nobody takes the wrong one: Google Play's,
-    which never downloads from YouTube (Play's policy), and the full one as an APK from GitHub.
-    Neither is out yet: Play's says coming soon (our own button: Google's badge is for an app on
-    Google Play, unchanged, so it can't say "coming soon"), the APK's points at the releases.
-    Faces drawn here (the owner's choice), never emoji; what they mean is said in words."""
-    which = ('<p class="ed-which"><b>Which one?</b> If you download from YouTube, take the APK. '
-             'Everything else is the same in both.</p>' if fine else "")
-    return f"""<div class="editions">
-          <a class="ed" href="/android.html#get-it">
-            <svg class="ed-face" role="img" aria-label="Without YouTube downloads"><use href="#i-face-sad"/></svg>
-            <span class="ed-words"><small>Coming soon to</small><b>Google Play</b><span>Everything except downloads from YouTube</span></span>
-          </a>
-          <a class="ed" href="{REPO}/releases">
-            <svg class="ed-face" role="img" aria-label="With YouTube downloads"><use href="#i-face-happy"/></svg>
-            <span class="ed-words"><small>With version {ANNOUNCE[1]}, on GitHub</small><b>APK download</b><span>Everything, downloads from YouTube included</span></span>
-          </a>
-        </div>
-        {which}"""
+# Google Play: the app's listing, once it is public. Until then "", and every Google Play badge on
+# the site (home, Android page, download page, the download menu) leads to the Android page's
+# "stay tuned" section with "Coming soon" beside it. The day the listing is public, this one line
+# sends them all to it and the "Coming soon" tags go.
+PLAY_LISTING = ""
+PLAY_HREF = PLAY_LISTING or "/android.html#get-it"
+
+# Google's own badge per site language (website/assets/play/, SOURCES.txt), unchanged. Google
+# draws it in two layouts: these four with an empty margin round a smaller badge, the others
+# filling the file's width; styles.css sizes each by the badge, so all are as tall on the page.
+PLAY_PADDED = {"en", "ar", "fa", "bn"}
+
+# The full edition's APKs (android/RELEASING.md; release.yml publishes them with 0.6.0): the
+# universal one, for any phone, then one per processor, smaller. (FILES key, the file's ending,
+# who it's for, in plain words.)
+APKS = [
+    ("apk_universal", "android-universal.apk", "Any phone or tablet: the one to take if you're not sure"),
+    ("apk_arm64", "android-arm64-v8a.apk", "Most phones (2017 and newer)"),
+    ("apk_arm32", "android-armeabi-v7a.apk", "Older phones"),
+    ("apk_x86_64", "android-x86_64.apk", "Chromebooks and emulators"),
+]
+
+
+def apk_out() -> bool:
+    """Whether the latest published release has the APKs (from version 0.6.0)."""
+    return published(APKS[0][1])
+
+
+def apk_href() -> str:
+    """The universal APK once a release has it; until then the releases, where it will be."""
+    return FILES["apk_universal"] if apk_out() else f"{REPO}/releases"
+
+
+def play_badge() -> str:
+    """Google's "Get it on Google Play" badge, Google's file unchanged (English here; sitei18n
+    gives each language its own, see per_language()), at its required size and clear space."""
+    return (f'<a class="play-badge" href="{PLAY_HREF}">'
+            f'<img class="play-img play-pad" src="/assets/play/en.png" width="646" height="250" '
+            f'alt="Get it on Google Play" decoding="async"></a>')
+
+
+def apk_button() -> str:
+    """The APK's button, drawn to match the Play badge (same shape, height and weight, black, a
+    grey rim): Google's Android robot (CC BY 3.0, credited where it is shown) and two lines, the
+    small one in caps as the badge's "GET IT ON" is."""
+    return (f'<a class="apk-btn" href="{apk_href()}">'
+            f'<img class="apk-robot" src="/assets/android/android-head.svg" width="152" height="89" alt="">'
+            f'<span class="apk-words"><small>Download the APK</small><b>Full version</b></span></a>')
+
+
+def coming_soon_tag(text: str) -> str:
+    """A small Coming sticker beside a button (never on it): dashed, in transit, never green."""
+    return f'<span class="soon-tag"><svg aria-hidden="true"><use href="#i-clock"/></svg>{text}</span>'
+
+
+def get_android(where: str = "board") -> str:
+    """The Android app's two editions as two real buttons, the one shared component on the home
+    page, the Android page and the download page (`where`: "board" on the blue, "sheet" on label
+    stock): Google's Play badge with "Coming soon" beside it until the listing is public, and the
+    APK's matching button; under each, what sets it apart, with a face drawn in line (the owner's
+    choice: sad for Play, which can't download from YouTube by Play's rules, happy for the APK);
+    then "Which one?" in one sentence."""
+    play_tag = "" if PLAY_LISTING else coming_soon_tag("Coming soon")
+    apk_tag = "" if apk_out() else coming_soon_tag(f"With version {ANNOUNCE[1]}")
+    return f"""<div class="getapp getapp-{where}">
+          <div class="getapp-opt">
+            <div class="getapp-row">{play_badge()}{play_tag}</div>
+            <p class="getapp-note"><svg class="getapp-face" aria-hidden="true"><use href="#i-face-sad"/></svg>No YouTube downloads</p>
+          </div>
+          <div class="getapp-opt">
+            <div class="getapp-row">{apk_button()}{apk_tag}</div>
+            <p class="getapp-note"><svg class="getapp-face" aria-hidden="true"><use href="#i-face-happy"/></svg>YouTube downloads too</p>
+          </div>
+          <p class="getapp-which"><b>Which one?</b> If you download from YouTube, take the APK. Everything else is the same in both.</p>
+        </div>"""
+
+
+def android_credits() -> str:
+    """The trademark and licence lines that go wherever the badge and the robot are shown."""
+    return ("Google Play and the Google Play logo are trademarks of Google LLC; Android is a "
+            "trademark of Google LLC. The Android robot is reproduced or modified from work created "
+            "and shared by Google and used according to terms described in the "
+            '<a href="https://creativecommons.org/licenses/by/3.0/">Creative Commons 3.0 Attribution License</a>.')
+
+
+def android_files() -> str:
+    """The download page's Android rows: the universal APK first, then the smaller ones per
+    processor in plain words, then Google Play. Links only to files a release has; before that,
+    the names, and the "Coming with version" tag on the block (no dead links)."""
+    out = apk_out()
+    rows = []
+    for key, tail, who in APKS:
+        name = tail.removeprefix("android-")
+        label = f'<a class="file" href="{FILES[key]}">{name}</a>' if out else f'<span class="file">{name}</span>'
+        rows.append(f'<div><dt>{label}</dt><dd>{who}</dd></div>')
+    rows.append(f'<div><dt><a href="{PLAY_HREF}">Google Play</a></dt><dd>Everything except downloads '
+                f'from YouTube{"" if PLAY_LISTING else "; coming soon"}</dd></div>')
+    return "\n              ".join(rows)
+
+
+def per_language(doc: str, code: str) -> str:
+    """What a page in language `code` gets of its own beyond its words: the fonts for its
+    script, only there (fonts.py), and Google's Play badge in its language."""
+    doc = doc.replace('<link rel="stylesheet" href="/styles.css">',
+                      f'<link rel="stylesheet" href="/styles.css">\n  {fonts.head_links(code)}'.rstrip(), 1)
+    if code != "en" and (WEB / "assets" / "play" / f"{code}.png").is_file():
+        layout = "play-pad" if code in PLAY_PADDED else "play-full"
+        doc = doc.replace('<img class="play-img play-pad" src="/assets/play/en.png"',
+                          f'<img class="play-img {layout}" src="/assets/play/{code}.png"')
+    return doc
+
+
+def per_language_pages(available: dict[str, list[str]]) -> None:
+    """per_language() on every page sitei18n.localize wrote, each in its language. Done here, after
+    it, so sitei18n.py (which the app's help.rs reads) doesn't change for the website alone."""
+    for path, codes in available.items():
+        for code in codes:
+            page = sitei18n.file_of(OUT, path if code == "en" else sitei18n.lang_path(path, code))
+            if page.is_file():
+                doc = page.read_text("utf-8")
+                new = per_language(doc, code)
+                if new != doc:
+                    page.write_text(new, "utf-8", newline="\n")
 
 
 def header(section: str = "") -> str:
@@ -1993,7 +2123,11 @@ def fill(text: str) -> str:
         text = text.replace("{{BENCH_REPORT}}", bench_report())
     for k in ("stars", "forks", "issues", "watchers"):
         text = text.replace("{{" + k.upper() + "}}", STATS.get(k, "–"))
-    text = text.replace("<!--@star-->", star_band()).replace("<!--@editions-->", editions())
+    text = text.replace("<!--@star-->", star_band()).replace("<!--@editions-->", get_android())
+    text = text.replace("<!--@android-files-->", android_files()).replace("<!--@android-credits-->", android_credits())
+    text = text.replace("{{PLAY_HREF}}", PLAY_HREF).replace("<!--@tallies-->", tallies_board())
+    text = text.replace("<!--@editions-sheet-->", get_android("sheet"))
+    text = text.replace("{{ANDROID_TAG}}", '<span class="tag stable">Stable</span>' if apk_out() else coming_banner("tag"))
     text = text.replace("{{STATS_API}}", esc(STATS_API))
     text = text.replace("<!--@split-->", split_button()).replace("<!--@gh-->", gh_pill("btn btn-ghost btn-big gh-big"))
     text = text.replace("<!--@stores-->", store_buttons()).replace("<!--@amo-->", store_pick("firefox"))
@@ -2434,7 +2568,8 @@ def bust_caches() -> None:
     hash, so a browser never pairs a new page with an old cached stylesheet."""
     import hashlib
     tags = {}
-    for name in ("styles.css", "main.js", "bench.js", "rate.js") + tuple(f"vitrine/{n}" for n in vitrine.FILES):
+    fonts_css = tuple(f"vendor/fonts/{f.name}" for f in sorted((OUT / "vendor" / "fonts").glob("*.css")))
+    for name in ("styles.css", "main.js", "bench.js", "rate.js") + tuple(f"vitrine/{n}" for n in vitrine.FILES) + fonts_css:
         tags[name] = hashlib.sha256((OUT / name).read_bytes()).hexdigest()[:10]
     for page in OUT.rglob("*.html"):
         text = page.read_text("utf-8")
@@ -2524,8 +2659,12 @@ def main() -> None:
     # The same pages in every language with a catalog (i18n/site/<lang>.json), under /<lang>/.
     # MDM_SITE_ENGLISH_ONLY=1 (translate_site.py's own build): English pages only.
     only = ["none"] if os.environ.get("MDM_SITE_ENGLISH_ONLY") == "1" else None
+    # MDM_SITE_LANGS=de,ar,ja: only these languages besides English (a quicker local check).
+    if not only and os.environ.get("MDM_SITE_LANGS"):
+        only = [c.strip() for c in os.environ["MDM_SITE_LANGS"].split(",") if c.strip()]
     # MDM_SITE_PREVIEW=1: the English pages with their language picker, nothing translated (fast).
     available = sitei18n.localize(OUT, SITE, only, translated=os.environ.get("MDM_SITE_PREVIEW") != "1")
+    per_language_pages(available)
     finish(available)
     langs = len({c for v in available.values() for c in v})
     print(f"{len(PAGES)} pages in {langs} language(s) -> {OUT}")

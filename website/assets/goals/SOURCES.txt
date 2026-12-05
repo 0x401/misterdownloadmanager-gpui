@@ -13,4 +13,8 @@ Each block folder holds:
                                                   when the visitor asks for reduced motion
 b2-video has no clip: still-light/dark(@2x).webp is the Download video window's quality list.
 
-The frame around each clip is drawn by the page's CSS (styles.css, .goal-frame).
+Each window in a desktop clip or still has its Windows 11 look (8 px rounded corners, the 1 px border,
+the soft shadow) on the site's mist or navy backdrop, drawn when the clip is made: the windows are
+recorded at their real size (no zoom), so the title bar and the text are in proportion, and the
+finished frame is scaled to the clip's width. The page's CSS (styles.css, .goal-frame) holds the
+result; the phone's clips keep the page's own frame.

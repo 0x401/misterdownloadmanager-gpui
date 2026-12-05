@@ -656,6 +656,9 @@ Everything below ships together, in version 0.6.0, the next release.
   clip or a picture of MDM doing it (a still picture when the visitor asks for less motion); a
   searchable "What's new in 0.6" page grouped the same way; MDM's own windows on the feature pages,
   in light and dark
+- ✅ Website: the clips' windows have their Windows 11 look (rounded corners, border, shadow), are
+  recorded at their real size so the title bar is in proportion, and the download window's block
+  comes first on the home page
 - ✅ Builds between releases say `0.6.0-pre.1` (About, the title, crash reports, the
   Linux packages as `0.6.0~pre.1`, the add-on), from one version source; a pre-release is never
   released ([#2471](https://github.com/anefzaoui/misterdownloadmanager/issues/2471))

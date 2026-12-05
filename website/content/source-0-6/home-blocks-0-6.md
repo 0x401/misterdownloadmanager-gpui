@@ -11,6 +11,18 @@ agent's files are out/home/<block id>/clip.webm, clip.mp4 and a still). Every it
 those marked [existing]. After the blocks, one link: Everything new in 0.6 -> /whats-new-0-6.html.
 -->
 
+## Fast, and kind to your connection. {#fast}
+
+Many connections for speed. A limit when you need the line for something else.
+Pop-ups that wait while you're watching or presenting.
+
+- Videos downloaded the fast way: picture and sound come down through MDM's own downloader, many connections at once. (/features/video.html)
+- The speed limit shows its effect: a held-back download says by how much. (/features/speed-limiter.html)
+- Pop-ups wait while you play: full-screen games, films and presentations are left alone. (/features/tray.html)
+- One summary, and a tray panel: one Downloads complete window, and every running download one click away. (/features/tray.html)
+
+Clip (5 s): a download's segment bar fills with several connections, then the speed limit slows it on the fly.
+
 ## A download that stops is not lost. {#never-die}
 
 Links expire. Wi-Fi drops. The computer sleeps. MDM goes on from where it stopped.
@@ -57,18 +69,6 @@ to your phone, or control MDM from your phone's browser.
 - Control MDM from your phone's browser [existing]: paste a link on your phone and the computer downloads it. (/features/remote.html)
 
 Clip (8 s, phone from the emulator, no YouTube): right-click a download, Send to the paired phone, the phone's list shows it start.
-
-## Fast, and kind to your connection. {#fast}
-
-Many connections for speed. A limit when you need the line for something else.
-Pop-ups that wait while you're watching or presenting.
-
-- Videos downloaded the fast way: picture and sound come down through MDM's own downloader, many connections at once. (/features/video.html)
-- The speed limit shows its effect: a held-back download says by how much. (/features/speed-limiter.html)
-- Pop-ups wait while you play: full-screen games, films and presentations are left alone. (/features/tray.html)
-- One summary, and a tray panel: one Downloads complete window, and every running download one click away. (/features/tray.html)
-
-Clip (5 s): a download's segment bar fills with several connections, then the speed limit slows it on the fly.
 
 ## Works the way you do. {#works}
 

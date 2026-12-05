@@ -1912,6 +1912,10 @@ html[lang|="it"] .said-tr[data-same="it"], html[lang|="tr"] .said-tr[data-same="
 .goal-tall .goal-frame img, .goal-tall .goal-clip { border-radius: 18px; }
 .goal-clip { position: absolute; top: var(--pad); left: var(--pad); width: calc(100% - 2 * var(--pad)); height: auto; border-radius: 6px; opacity: 0; transition: opacity .45s ease; }
 .goal-media.is-playing .goal-clip { opacity: 1; }
+/* A window's clip or still carries its own backdrop, the Windows 11 corners, border and shadow (tools: make_clip.py): the page's frame holds it without a padding of its own. The phone's keeps the page's frame. */
+.goal:not(.goal-tall) .goal-media { --pad: 0px; }
+.goal:not(.goal-tall) .goal-frame { overflow: hidden; }
+.goal:not(.goal-tall) .goal-frame img, .goal:not(.goal-tall) .goal-clip { border-radius: 0; }
 .goal-toggle { position: absolute; inset-inline-end: calc(var(--pad) + 10px); bottom: calc(var(--pad) + 10px); display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: rgba(8, 18, 38, .74); color: #fff; cursor: pointer; opacity: .82; transition: opacity .2s ease, transform .2s ease; }
 .goal-toggle:hover { opacity: 1; transform: scale(1.06); }
 .goal-toggle:focus-visible { opacity: 1; outline: 3px solid var(--on-board); outline-offset: 3px; }

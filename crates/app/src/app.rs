@@ -13749,7 +13749,8 @@ impl App {
             ];
             let bar = caption::title_bar(ui, rect, crate::MAIN_TITLE, &buttons);
             if let Some(h) = self.main_hwnd {
-                // The sizing frame above the bar (Windows 11, #208) in the bar's colour.
+                // The frame's caption colour the bar's (Windows 11): the bar itself reaches the
+                // window's top edge (win32::sizable_client).
                 crate::win32::caption_colour(h, [bar.top.r(), bar.top.g(), bar.top.b()]);
                 let ppp = ui.ctx().pixels_per_point();
                 let px = |r: egui::Rect| {

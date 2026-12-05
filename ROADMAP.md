@@ -580,6 +580,10 @@ Everything below ships together, in version 0.6.0, the next release.
   ([#2188](https://github.com/anefzaoui/misterdownloadmanager/issues/2188))
 - ✅ Tests: the browser popup's icon test waits for the system's answer instead of a 5-second clock
 
+- ✅ Android: TikTok videos download from a page open in MDM's own browser; yt-dlp reads pages
+  as a computer, not as the phone's browser
+  ([#2557](https://github.com/anefzaoui/misterdownloadmanager/issues/2557))
+
 - ✅ A server that allows one connection keeps it when the file takes a moment to get ready; the
   Android emulator test waits for a video's finished file, bounds every step and lets the app's
   screen stop before clearing the app ([#2547](https://github.com/anefzaoui/misterdownloadmanager/issues/2547))

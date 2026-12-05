@@ -244,6 +244,10 @@ Everything below ships together, in version 0.5.0.
   gives a few seeds per variant and derives every other colour, so a role added later arrives
   in this look rather than the classic one
   ([#45](https://github.com/anefzaoui/misterdownloadmanager/issues/45))
+- ✅ Themes: the toolbar's Preview button drawn by every icon set (Luna, Aero, Aqua, Metro,
+  Adwaita, Breeze), mirrored in right-to-left languages, and each set's icon for the coming
+  "Delete the entries whose file is gone" button
+  ([#2574](https://github.com/anefzaoui/misterdownloadmanager/issues/2574))
 - ✅ Dark mode: grey notes and error texts readable (4.5:1), Options' failed checks no longer dark
   red on the dark dialog ([#45](https://github.com/anefzaoui/misterdownloadmanager/issues/45))
 - ✅ Drop-down lists open lined up with their box (left edges together, right edges in a

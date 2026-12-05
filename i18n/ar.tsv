@@ -725,6 +725,10 @@
 #. window title in the Options window
 #. window title: the addresses whose downloads stay with the browser
 	Addresses left to the browser	العناوين المتروكة للمستعرض
+#. text in categories.rs
+#. hint under the category window's Sites box; keep a.com *.a.com as they are
+#, machine
+	Addresses separated by spaces, for example a.com *.a.com; empty takes files from every site	العناوين مفصولة بمسافات، على سبيل المثال a.com *.a.com; فارغ يعني أخذ الملفات من كل موقع
 #. text in phonebrowser.rs
 #. the phone's browser: the shield's sheet: the counts; {ads} = ads and trackers blocked on this page
 #, machine
@@ -1496,6 +1500,12 @@
 	Connected	متصل
 #. text in extension.rs
 	Connected: downloads from your browser now come here.	متصل: صارت تنزيلات مستعرضك تأتي إلى هنا.
+#. text in a download's progress window
+#. a connection's state: connecting to one of the download's mirrors (another server with the same file); {host} is its name
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Connecting to mirror {host}...	قيد الاتصال بالخادم البديل {host}...
 #. text in phonekit.rs; text in a download's progress window
 #. the trailing ... means it is still going on: keep it
 	Connecting...	قيد الاتصال...
@@ -3681,6 +3691,14 @@
 #. RSS feeds window: the unit after the minutes box
 #. Torrent settings: the unit after the minutes box
 	minutes	دقيقة
+#. text in a download's Properties window
+#. a download's Connection settings on a phone: the row of its mirrors, other addresses of the same file that parts of it come from
+#, machine
+	Mirrors	الخوادم البديلة
+#. text in requestedit.rs
+#. a download's Connection settings: label above the box of its mirrors, other addresses of the same file that parts of it may come from, one a line
+#, machine
+	Mirrors, other addresses of the same file, one a line:	الخوادم البديلة، عناوين أخرى للملف نفسه، واحد في كل سطر:
 #. text in a download's progress window
 #. legend: pieces not downloaded yet
 	Missing	مفقود
@@ -4220,6 +4238,10 @@
 #. text in the Add torrent window
 #. Add trackers: a line that isn't a tracker's address (http, https or udp)
 	Not a tracker address: {line}	ليس عنوان متتبع: {line}
+#. text in requestedit.rs
+#. a download's Connection settings: a line of the Mirrors box isn't a web address; {address} is what was typed; keep https:// as it is
+#, machine
+	Not a web address: {address} (type each mirror whole, from https://)	ليس عنوان ويب: {address} (اكتب كل خادم بديل كاملا، بدءا من https://)
 #. text in android.rs
 #. why a web page couldn't be opened on the phone: the address isn't a web page
 #, machine
@@ -4600,6 +4622,10 @@
 #. text in the Options window; text in phoneoptions.rs
 #, machine
 	Other	أخرى
+#. text in a download's Properties window
+#. a download's Connection settings on a phone: the label of the box of its mirrors, other addresses of the same file
+#, machine
+	Other addresses of the same file, separated by spaces	عناوين أخرى للملف نفسه، تفصل بينها مسافات
 #. text in the Add torrent window
 #. Own trackers window title
 #, machine
@@ -4962,6 +4988,12 @@
 #. a download's event log: its file was handed over by a paired phone or computer; {device} = its name
 #, machine
 	Received from {device}	مستلم من {device}
+#. text in a download's progress window
+#. a connection's state: receiving data from one of the download's mirrors (another server with the same file); {host} is its name
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Receiving data from mirror {host}...	قيد استلام البيانات من الخادم البديل {host}...
 #. text in a download's progress window
 #. the trailing ... means it is still going on: keep it
 	Receiving data...	قيد استلام البيانات...
@@ -5688,6 +5720,10 @@
 #. Allowed certificates window: explanation
 #, machine
 	Sites whose security certificate you chose to trust. Each entry is pinned to that certificate's SHA-256 fingerprint.	المواقع التي اخترت الوثوق بشهادتها الأمنية. كل إدخال مثبت ببصمة SHA-256 لتلك الشهادة.
+#. text in categories.rs
+#. label in the category window: the web sites a category takes files from
+#, machine
+	Sites:	المواقع:
 #. text in the Link grabber window; text in a download's progress window; text in the Scheduler window; text in the Add torrent window
 #. column title: the file's size
 #. column title: file size
@@ -8857,6 +8893,10 @@ extension	No video or sound found on this page yet. Play it, then open this agai
 #, machine
 extension	No video to download here	لا يوجد فيديو للتنزيل هنا
 #. text in the browser extension
+#. video overlay menu chip to download video without subtitles
+#, machine
+extension	None	لا شيء
+#. text in the browser extension
 #. under the extension's name in the toolbar button's popup: the browser can't reach the app (why is said below it); short
 #, machine
 extension	Not connected	غير متصل
@@ -9081,6 +9121,10 @@ extension	Start Mister Download Manager	تشغيل Mister Download Manager
 #. the trailing ... means it is still going on: keep it
 #, machine
 extension	Starting...	قيد البدء...
+#. text in the browser extension
+#. video overlay menu filter label for subtitle track selection
+#, machine
+extension	Subtitles	الترجمات
 #. text in the browser extension
 #. link at the foot of the toolbar button's popup to the creator's GitHub Sponsors page (MDM is free; this is an optional donation)
 extension	Support MDM	ادعم MDM
@@ -9975,3 +10019,18 @@ unit	{n} MB/sec	{n} ميغابايت/ثانية
 #. General checkbox on macOS: closing the main window also hides its Dock icon; downloads continue in the menu bar
 #, machine
 	Hide the Dock icon when closing the main window	إخفاء أيقونة Dock عند إغلاق النافذة الرئيسية
+#. text in the download list (sizes, speeds, status)
+#. the phone's short time: hours and minutes, as "1 h 6 min" (a time left); {h} = hours, {m} = minutes
+#. {h} = hours; {m} = minutes (keep the braces as they are)
+#, machine
+	{h} h {m} min	{h} س {m} د
+#. text in the download list (sizes, speeds, status)
+#. the phone's short time: minutes, as "52 min" (a time left); {m} = minutes
+#. {m} = minutes (keep the braces as they are)
+#, machine
+	{m} min	{m} د
+#. text in the download list (sizes, speeds, status)
+#. the phone's short time: seconds, as "45 s" (a time left); {s} = seconds
+#. {s} = seconds (keep the braces as they are)
+#, machine
+	{s} s	{s} ث

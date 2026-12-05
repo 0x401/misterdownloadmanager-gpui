@@ -157,7 +157,8 @@ pub trait Host: Send + Sync + 'static {
         secret: Option<&str>,
     ) -> Result<Option<String>, String>;
     /// Start the app at `at` (seconds since 1970, UTC) for the Scheduler, or cancel (None):
-    /// an exact alarm.
+    /// an exact alarm, or an inexact one while Alarms & reminders doesn't allow MDM's
+    /// ([`exact_alarms`]).
     fn wake_at(&self, at: Option<i64>) -> Result<(), String>;
     /// Hold the CPU and Wi-Fi awake while downloads run (`Some(why)`), or let go (None).
     fn keep_awake(&self, reason: Option<&str>) -> bool;
@@ -263,6 +264,32 @@ pub fn ask_notifications() {
     }
 }
 
+/// Whether Settings → Alarms & reminders allows MDM's exact alarms (Android 12 and later ask the
+/// person; Android 14 and later don't allow them by themselves): a queue's start time then
+/// opens the app on time; without them Android opens it within the 10 minutes before (#2476).
+/// True where Android doesn't ask, or can't tell. Read again at most every 2 s (the person may
+/// come back from Android's settings).
+pub fn exact_alarms() -> bool {
+    static LAST: Mutex<Option<(std::time::Instant, bool)>> = Mutex::new(None);
+    let mut last = LAST
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some((at, v)) = *last
+        && at.elapsed() < Duration::from_secs(2)
+    {
+        return v;
+    }
+    let v = query("exactAlarms", None).as_deref() != Some("0");
+    *last = Some((std::time::Instant::now(), v));
+    v
+}
+
+/// Android's Settings → Alarms & reminders page for MDM, where the person allows its exact
+/// alarms. False when the phone has no such page.
+pub fn ask_exact_alarms() -> bool {
+    host().is_some_and(|h| h.query("exactAlarmsAsk", None).is_ok())
+}
+
 /// Whether the phone has a network that reaches the internet (Android's view of it), read
 /// again at most every 2 s. True when it can't be told.
 pub fn online() -> bool {
@@ -278,6 +305,68 @@ pub fn online() -> bool {
     let v = query("online", None).as_deref() != Some("0");
     *last = Some((std::time::Instant::now(), v));
     v
+}
+
+/// How the phone's region writes dates and times (Settings → System → Languages & region), for
+/// Regional's "as the system's region writes them" (#2481): Android sets no locale variables
+/// for an app, so the language's convention read from them was always day first and 24-hour.
+/// Read again at most every 2 s (the person may change it while MDM runs). None without the
+/// activity's answer.
+pub fn region_formats() -> Option<crate::regional::Regional> {
+    static LAST: Mutex<Option<(std::time::Instant, Option<crate::regional::Regional>)>> =
+        Mutex::new(None);
+    let mut last = LAST
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some((at, v)) = *last
+        && at.elapsed() < Duration::from_secs(2)
+    {
+        return v;
+    }
+    let v = query("regionFormats", None).and_then(|a| parse_region(&a));
+    *last = Some((std::time::Instant::now(), v));
+    v
+}
+
+/// The activity's answer to `regionFormats`: `mdy,0,0` (the date's order as Android's
+/// `DateFormat.getDateFormatOrder` gives it, a 24-hour clock, the week's first day).
+fn parse_region(answer: &str) -> Option<crate::regional::Regional> {
+    use crate::regional::{DateOrder, Regional};
+    let mut parts = answer.split(',');
+    let order = parts.next()?.trim();
+    let clock24 = parts.next()?.trim() == "1";
+    let week_start = parts
+        .next()?
+        .trim()
+        .parse::<u8>()
+        .ok()
+        .filter(|d| *d <= 6)?;
+    let order = match order.chars().next()? {
+        'y' => DateOrder::Ymd,
+        'm' => DateOrder::Mdy,
+        'd' => DateOrder::Dmy,
+        _ => return None,
+    };
+    Some(Regional {
+        custom: false,
+        order,
+        clock24,
+        week_start,
+    })
+}
+
+/// The title of the notification over several downloads that completed at once (#2481), here
+/// for the catalogs (tools/i18n reads this folder's files, not `android/`'s).
+pub(crate) fn completed_together(n: u64) -> String {
+    crate::i18n::fmt(
+        &crate::i18n::tn(
+            n,
+            // i18n: a notification's title over several downloads that completed at once; {n} = how many
+            "{n} download complete",
+            "{n} downloads complete",
+        ),
+        &[("n", &crate::i18n::integer(n))],
+    )
 }
 
 /// Android's time picker (its clock face, the phone's 12 or 24 hours), waiting for the person:
@@ -508,7 +597,9 @@ pub fn run(
             .map(std::path::PathBuf::from)
     }));
     // The bottom bar's Browser opens the phone's browser (phonebrowser.rs, BrowserActivity).
-    crate::app::phone::set_browser(Box::new(|url| crate::phonebrowser::open(url.as_deref())));
+    crate::app::phone::set_browser(Box::new(|url, entry| {
+        crate::phonebrowser::open(url.as_deref(), entry)
+    }));
     // Settings → Browser's rows read and change the browser's own settings.
     crate::app::phone::set_browser_settings(Box::new(crate::phonebrowser::SettingsRows));
     // Links other apps hand over (Share, a link opened with MDM) reach the app from here on,
@@ -698,6 +789,10 @@ pub fn display_changed(density: f32, font_scale: f32, animator_scale: f32) {
     // "Remove animations" (the animator's scale 0): the phone's loaders and transitions keep
     // still (phonekit).
     crate::phonekit::set_reduced_motion(animator_scale <= 0.0);
+    // Slower or quicker, as the developer options set it: the app's motions follow too.
+    if animator_scale > 0.0 {
+        crate::phonekit::set_motion_scale(animator_scale);
+    }
     CONFIG_GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     #[cfg(target_os = "android")]
     if let Some(ctx) = CONTEXT.get() {
@@ -1177,6 +1272,8 @@ impl eframe::App for OnAndroid {
         eframe::App::ui(&mut *app, ui, frame);
         let closes = crate::crash::other_windows() || app.phone_overlay(ui.ctx());
         BACK_CLOSES.store(closes, std::sync::atomic::Ordering::Relaxed);
+        // The browser's bars follow the Look chosen here (#2478).
+        crate::phonebrowser::note_look(app.phone_look());
         drop(app);
         self.sync_field(ui.ctx());
         // The bars' icons follow the page's light or dark; the launch screen stays until the
@@ -1582,6 +1679,82 @@ pub fn parse_fonts_xml(xml: &str, dir: &std::path::Path) -> Vec<FontFamily> {
         .collect()
 }
 
+/// The system's medium font: the sans-serif family's weight-500 upright face (Material's Medium,
+/// for titles, labels and buttons), with the axis values fonts.xml gives it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MediumFont {
+    pub file: std::path::PathBuf,
+    pub index: u32,
+    /// Variation axes and values (`wght` 500 on a variable Roboto); none for a static file.
+    pub axes: Vec<(String, f32)>,
+}
+
+/// [`parse_medium_font`] of the system's fonts.xml, read once.
+pub fn medium_font() -> Option<&'static MediumFont> {
+    static MEDIUM: OnceLock<Option<MediumFont>> = OnceLock::new();
+    MEDIUM
+        .get_or_init(|| {
+            let xml = std::fs::read_to_string("/system/etc/fonts.xml").unwrap_or_default();
+            parse_medium_font(&xml, std::path::Path::new("/system/fonts"))
+        })
+        .as_ref()
+}
+
+/// fonts.xml's sans-serif family's weight-500 upright font (Roboto-Medium.ttf on older systems,
+/// the variable Roboto at `wght` 500 on newer ones); else, when its regular font is variable
+/// (has a `wght` axis), that font at `wght` 500. None when the family has neither.
+pub fn parse_medium_font(xml: &str, dir: &std::path::Path) -> Option<MediumFont> {
+    let doc = roxmltree::Document::parse(xml).ok()?;
+    let family = doc
+        .root_element()
+        .children()
+        .find(|n| n.has_tag_name("family") && n.attribute("name") == Some("sans-serif"))?;
+    let upright: Vec<_> = family
+        .children()
+        .filter(|n| n.has_tag_name("font") && n.attribute("style") != Some("italic"))
+        .collect();
+    let font_of = |font: &roxmltree::Node| -> Option<MediumFont> {
+        let file = font
+            .children()
+            .filter(|n| n.is_text())
+            .filter_map(|n| n.text())
+            .map(str::trim)
+            .find(|t| !t.is_empty())?;
+        let axes = font
+            .children()
+            .filter(|n| n.has_tag_name("axis"))
+            .filter_map(|a| {
+                let tag = a.attribute("tag")?;
+                let value = a.attribute("stylevalue")?.parse::<f32>().ok()?;
+                // A tag is four printable ASCII letters (egui refuses others).
+                (tag.len() == 4 && tag.bytes().all(|b| (0x20..=0x7e).contains(&b)))
+                    .then(|| (tag.to_owned(), value))
+            })
+            .collect();
+        Some(MediumFont {
+            file: dir.join(file),
+            index: font
+                .attribute("index")
+                .and_then(|index| index.parse().ok())
+                .unwrap_or_default(),
+            axes,
+        })
+    };
+    if let Some(medium) = upright
+        .iter()
+        .find(|f| f.attribute("weight") == Some("500"))
+    {
+        return font_of(medium);
+    }
+    let regular = upright
+        .iter()
+        .find(|f| f.attribute("weight").is_none_or(|w| w == "400"))?;
+    let mut font = font_of(regular)?;
+    let wght = font.axes.iter_mut().find(|(tag, _)| tag == "wght")?;
+    wght.1 = 500.0;
+    Some(font)
+}
+
 static DOWNLOADS: OnceLock<std::path::PathBuf> = OnceLock::new();
 
 /// Where downloads go unless Options says otherwise: the phone's Download folder, MDM's own
@@ -1716,6 +1889,29 @@ mod tests {
     use crate::secrets::Fault;
     use std::collections::BTreeMap;
     use std::sync::Mutex;
+
+    /// #2481: the phone's region as the activity reads it: a US phone writes month first and
+    /// 12-hour, a German one day first and 24-hour, Japan year first; an answer it can't read
+    /// leaves the language's convention.
+    #[test]
+    fn the_phones_region_writes_dates_its_way() {
+        use crate::regional::DateOrder;
+        let us = parse_region("mdy,0,0").unwrap();
+        assert_eq!(
+            (us.order, us.clock24, us.week_start),
+            (DateOrder::Mdy, false, 0)
+        );
+        let de = parse_region("dmy,1,1").unwrap();
+        assert_eq!(
+            (de.order, de.clock24, de.week_start),
+            (DateOrder::Dmy, true, 1)
+        );
+        assert_eq!(parse_region("ymd,1,0").unwrap().order, DateOrder::Ymd);
+        assert!(!parse_region("mdy,0,0").unwrap().custom);
+        assert_eq!(parse_region(""), None);
+        assert_eq!(parse_region("mdy,0,9"), None);
+        assert_eq!(parse_region("xyz,1,1"), None);
+    }
 
     /// The Android app's side, as a test stands in for it: a keystore in memory, the alarm and
     /// the wake lock remembered.
@@ -1949,6 +2145,57 @@ mod tests {
         );
         assert_eq!(got[3].langs, ["und-Zsye", "und-Zsym"]);
         assert!(parse_fonts_xml("not xml", dir).is_empty());
+    }
+
+    /// Material's Medium: the sans-serif family's weight-500 font as fonts.xml names it (a
+    /// variable Roboto with its axes, or a static Roboto-Medium.ttf), else its variable regular
+    /// font at weight 500; none when neither is there.
+    #[test]
+    fn the_medium_font_is_found() {
+        let dir = std::path::Path::new("/system/fonts");
+        let variable = r#"<familyset>
+    <family name="sans-serif">
+        <font weight="400" style="normal">Roboto-Regular.ttf
+            <axis tag="ital" stylevalue="0" />
+            <axis tag="wdth" stylevalue="100" />
+            <axis tag="wght" stylevalue="400" />
+        </font>
+        <font weight="500" style="italic">Roboto-Italic.ttf
+            <axis tag="wght" stylevalue="500" />
+        </font>
+        <font weight="500" style="normal">Roboto-Regular.ttf
+            <axis tag="ital" stylevalue="0" />
+            <axis tag="wdth" stylevalue="100" />
+            <axis tag="wght" stylevalue="500" />
+        </font>
+    </family>
+</familyset>"#;
+        let m = parse_medium_font(variable, dir).unwrap();
+        assert_eq!(m.file, dir.join("Roboto-Regular.ttf"));
+        assert_eq!(
+            m.axes,
+            [
+                ("ital".to_owned(), 0.0),
+                ("wdth".to_owned(), 100.0),
+                ("wght".to_owned(), 500.0)
+            ]
+        );
+        let static_files = r#"<familyset><family name="sans-serif">
+            <font weight="400" style="normal">Roboto-Regular.ttf</font>
+            <font weight="500" style="normal">Roboto-Medium.ttf</font>
+        </family></familyset>"#;
+        let m = parse_medium_font(static_files, dir).unwrap();
+        assert_eq!((m.file, m.axes.len()), (dir.join("Roboto-Medium.ttf"), 0));
+        let only_regular = r#"<familyset><family name="sans-serif">
+            <font weight="400" style="normal">Roboto-Regular.ttf<axis tag="wght" stylevalue="400"/></font>
+        </family></familyset>"#;
+        let m = parse_medium_font(only_regular, dir).unwrap();
+        assert_eq!(m.axes, [("wght".to_owned(), 500.0)]);
+        let no_axis = r#"<familyset><family name="sans-serif">
+            <font weight="400" style="normal">DroidSans.ttf</font>
+        </family></familyset>"#;
+        assert_eq!(parse_medium_font(no_axis, dir), None);
+        assert_eq!(parse_medium_font("not xml", dir), None);
     }
 
     /// The keyboard is told a box's cursor in UTF-16 units: an emoji counts two, an accent one.

@@ -1211,6 +1211,9 @@ impl App {
         // Every language by its own name: every script's font loaded while the page shows (the
         // desktop's language window does the same; back to the interface's own when it goes).
         crate::theme::all_scripts(&ctx);
+        // The names wait for their scripts' fonts (read beside the window's thread): drawn
+        // before, they were empty boxes for a moment (#2481).
+        let fonts_in = crate::theme::all_scripts_ready();
         ui.painter().rect_filled(full, 0.0, t.surface);
         let bar = egui::Rect::from_min_size(full.min, egui::vec2(full.width(), kit::dp::APP_BAR));
         // The search field under the bar: as tall as a row, filled.
@@ -1287,6 +1290,9 @@ impl App {
                 .auto_shrink([false, false]),
             |ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
+                if !fonts_in {
+                    return;
+                }
                 if needle.is_empty() {
                     let system = crate::i18n::info(crate::i18n::system_code())
                         .map(|i| crate::i18n::isolate(i.native))
@@ -1335,17 +1341,15 @@ impl App {
             nav: Nav::Back,
             actions: &[],
             scrolled: false,
-            busy: false,
+            busy: !fonts_in,
         };
         let back = kit::app_bar(ui, bar, egui::Id::unique("phone-language-bar"), &spec).nav;
+        // Closing, it goes back over the page under it, its names still drawn: the phone's
+        // stack lets every script's font go once it has gone (phone.rs).
         if let Some(code) = chosen {
             kit::haptic();
             self.run(Cmd::Language(code), None, &ctx);
-            crate::theme::interface_fonts(&ctx);
             return true;
-        }
-        if back {
-            crate::theme::interface_fonts(&ctx);
         }
         back
     }
@@ -1411,6 +1415,21 @@ fn open_notification_settings() {
     }
 }
 
+#[cfg(target_os = "android")]
+impl App {
+    /// What Settings → Look chose, for the browser's bars (#2478).
+    pub(crate) fn phone_look(&self) -> crate::phonebrowser::Look {
+        use crate::phonebrowser::Look;
+        if self.settings.always_dark {
+            Look::Dark
+        } else if self.settings.dark_mode_support {
+            Look::Phone
+        } else {
+            Look::Light
+        }
+    }
+}
+
 /// Settings → Look's theme cards: Follow the phone, Light, Dark, each a small picture of a page
 /// in its colours; the one chosen outlined in the accent. The card a tap asks for.
 fn theme_cards(ui: &mut Ui, s: &Settings) -> Option<u8> {
@@ -1436,15 +1455,16 @@ fn theme_cards(ui: &mut Ui, s: &Settings) -> Option<u8> {
         // i18n: the phone's Settings → Look: the dark theme
         crate::i18n::t("Dark"),
     ];
+    // Each picture in its own mode's palette, whatever mode the app is in now.
     let light = (
-        egui::Color32::WHITE,
-        egui::Color32::from_gray(0xe8),
-        egui::Color32::from_rgb(0x00, 0x78, 0xd4),
+        kit::LIGHT.surface,
+        kit::LIGHT.container_highest,
+        kit::LIGHT.primary,
     );
     let dark = (
-        egui::Color32::from_rgb(0x0c, 0x1a, 0x33),
-        egui::Color32::from_rgb(0x2b, 0x38, 0x50),
-        egui::Color32::from_rgb(0x60, 0xcd, 0xff),
+        kit::DARK.surface,
+        kit::DARK.container_highest,
+        kit::DARK.primary,
     );
     let mut picked = None;
     for k in 0..3u8 {

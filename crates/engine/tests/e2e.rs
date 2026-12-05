@@ -2,7 +2,7 @@
 //! byte for byte against the generator.
 
 use mdm_engine::cookies::CookieJar;
-use mdm_engine::{Destination, Download, Options, Request};
+use mdm_engine::{Destination, Download, FileHook, Options, Request};
 use mdm_labserver::{Config, Faults, LabServer, LogEntry, content};
 use std::sync::Arc;
 
@@ -775,6 +775,38 @@ async fn a_slow_connection_on_a_shared_link_is_still_replaced() {
         slow.iter().all(|(ms, ..)| *ms < 20_000),
         "a slow request held its piece (ms, sent, asked): {slow:?}"
     );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_file_slow_to_get_ready_keeps_the_one_connection_allowed() {
+    // #2547: a server that sends each connection 1 MiB/s and allows one, and a part file that
+    // takes 4 s to get ready after the first answer (a phone's shared storage took 2 s; here the
+    // hook takes them, on its own thread while the server goes on). The server sent meanwhile
+    // what the first connection then read in a burst: counted from that first read, one
+    // connection "could do" nine times the server's pace, the connection fell under a quarter of
+    // it and was reconnected every 2 s, each time giving the server's one connection up. Once
+    // another download from that server held it, the reconnection was refused (503) and the
+    // download failed, "server busy". Counted from the answer, as the bytes came, it is the
+    // server's pace: nothing is slow, and one answer brings the whole file. One connection asked
+    // for, as the server allows: it has the whole file ahead of it, as the phone's 6 MiB part of
+    // 48 MiB was (a connection with under 2 s of its part left is never shed).
+    let s = server("rate=1M&max_conns=1").await;
+    let opts = Options {
+        max_connections: 1,
+        on_file_created: Some(FileHook::new(|_| {
+            std::thread::sleep(std::time::Duration::from_secs(4))
+        })),
+        ..fast_opts()
+    };
+    let (log, size, shed) = fetch_counting_sheds(&s, "/gen/16M/ready.bin?seed=35", 35, opts).await;
+    assert_eq!(size, 16 << 20);
+    assert_eq!(shed, 0, "the one connection was shed as slow");
+    let served: Vec<_> = log
+        .iter()
+        .filter(|e| e.bytes_sent > 0)
+        .map(|e| (e.range.clone(), e.bytes_sent, e.outcome.clone()))
+        .collect();
+    assert_eq!(served.len(), 1, "the connection was given up: {served:?}");
 }
 
 #[tokio::test]
@@ -2831,6 +2863,11 @@ async fn a_file_that_changes_in_the_first_burst_fails_by_its_digest() {
     };
     let err = Download::start(req, fast_opts()).wait().await.unwrap_err();
     assert!(matches!(err, mdm_engine::Error::FileChanged), "{err}");
+    // The server logs an answer once its body is dropped, which may come after the download
+    // has failed (on GitHub's Linux arm64 runner the log had none of the ranged requests yet).
+    tokio::time::timeout(SETTLE, s.settled())
+        .await
+        .expect("every request ends");
     // The ranged requests were all answered whole, with the next version: none was a part.
     let ranged: Vec<_> = s.log().into_iter().filter(|e| e.range.is_some()).collect();
     assert!(!ranged.is_empty(), "no ranged request was sent");
@@ -4896,4 +4933,77 @@ async fn a_resume_after_an_edit_refuses_a_changed_file() {
             .all(|e| e.user_agent.as_deref() == Some("Edited/1.0")),
         "asked with the new settings"
     );
+}
+
+/// #1744: `check_fresh_address` verifies size, validators, and non-HTML before replacing an
+/// expired download's address, using only a 1-byte `Range: bytes=0-0` probe when a resume state
+/// already exists on disk.
+#[tokio::test]
+async fn check_fresh_address_verifies_size_validators_and_web_pages() {
+    use mdm_engine::{FreshCheck, FreshExpect, FreshMismatch, check_fresh_address};
+    use reqwest::{Url, header::HeaderMap};
+
+    let s = server("rate=1M").await;
+    let (dir, state) = paused(&s, "/gen/8M/file.bin?seed=1744").await;
+    let saved = mdm_engine::state::ResumeState::load(&state).unwrap();
+    let expect = FreshExpect {
+        state_file: Some(state.clone()),
+        size: Some(saved.size),
+        file_name: "file.bin".to_owned(),
+        expected_type: None,
+    };
+
+    // Matching file passes and requests only bytes=0-0.
+    s.clear_log();
+    let good: Url = s.url("/gen/8M/fresh.bin?seed=1744").parse().unwrap();
+    let got = check_fresh_address(good, HeaderMap::new(), &fast_opts(), expect.clone())
+        .await
+        .unwrap();
+    assert!(matches!(
+        got,
+        FreshCheck::Match {
+            size: Some(s),
+            kept: None,
+            ..
+        } if s == saved.size
+    ));
+    tokio::time::timeout(SETTLE, s.settled()).await.unwrap();
+    let log = s.log();
+    assert_eq!(log.len(), 1);
+    assert_eq!(log[0].range.as_deref(), Some("bytes=0-0"));
+
+    // Wrong size is rejected.
+    let wrong_size: Url = s.url("/gen/4M/other.bin?seed=1744").parse().unwrap();
+    let got = check_fresh_address(wrong_size, HeaderMap::new(), &fast_opts(), expect.clone())
+        .await
+        .unwrap();
+    assert!(matches!(
+        got,
+        FreshCheck::Mismatch(FreshMismatch::Size {
+            expected: 8_388_608,
+            got: 4_194_304
+        })
+    ));
+
+    // Same size but different validators (changed server) is rejected.
+    let changed_server = server("rate=1M&etag_change_every=1").await;
+    let changed_url: Url = changed_server
+        .url("/gen/8M/file.bin?seed=1744")
+        .parse()
+        .unwrap();
+    let got = check_fresh_address(changed_url, HeaderMap::new(), &fast_opts(), expect.clone())
+        .await
+        .unwrap();
+    assert!(matches!(
+        got,
+        FreshCheck::Mismatch(FreshMismatch::Validators)
+    ));
+
+    // An HTML web page is rejected.
+    let page: Url = s.url("/page").parse().unwrap();
+    let got = check_fresh_address(page, HeaderMap::new(), &fast_opts(), expect)
+        .await
+        .unwrap();
+    assert!(matches!(got, FreshCheck::Mismatch(FreshMismatch::WebPage)));
+    drop(dir);
 }

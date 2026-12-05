@@ -71,8 +71,21 @@ pub(crate) fn region_formats() -> Option<crate::regional::Regional> {
 pub fn torrent_file_identity(file: &std::fs::File) -> std::io::Result<[u64; 5]> {
     use std::os::unix::fs::MetadataExt;
     let metadata = file.metadata()?;
-    let born = metadata
-        .created()?
+    let born = match metadata.created() {
+        Ok(born) => born,
+        // Android: Rust reads no birth time there at all, and the phone's shared storage (a
+        // FUSE file system) keeps none, so no torrent file had an identity and none was ever
+        // deleted (#2475). From Android 11 the system shows an app only the files it made
+        // itself in shared storage, so the inode tells MDM's own files apart: one MDM didn't
+        // make can't be seen here, and so can't be named by an inode a file of MDM's had.
+        // Android 10 and older let MDM see every file: no identity, the files are kept.
+        #[cfg(target_os = "android")]
+        Err(_) if android_api_level() >= 30 => {
+            return Ok([ANDROID_OWN_FILES, metadata.ino(), 0, 0, 0]);
+        }
+        Err(e) => return Err(e),
+    };
+    let born = born
         .duration_since(std::time::UNIX_EPOCH)
         .map_err(std::io::Error::other)?;
     if born.is_zero() {
@@ -85,6 +98,34 @@ pub fn torrent_file_identity(file: &std::fs::File) -> std::io::Result<[u64; 5]> 
         born.as_secs(),
         u64::from(born.subsec_nanos()),
     ])
+}
+
+/// The first number of an Android identity made without a birth time (an inode the system
+/// shows MDM only for its own files): never a device number, which identities leave at 0.
+#[cfg(target_os = "android")]
+const ANDROID_OWN_FILES: u64 = u64::from_be_bytes(*b"mdm-andr");
+
+/// The phone's Android API level (`ro.build.version.sdk`), read once; 0 when it can't be read.
+#[cfg(target_os = "android")]
+#[allow(unsafe_code)]
+pub fn android_api_level() -> u32 {
+    static LEVEL: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+    *LEVEL.get_or_init(|| {
+        let mut value = [0u8; 92]; // PROP_VALUE_MAX
+        // SAFETY: the name is NUL-ended and the buffer is PROP_VALUE_MAX bytes, as bionic's
+        // __system_property_get requires; it writes a NUL-ended value of at most that length.
+        let n = unsafe {
+            libc::__system_property_get(
+                c"ro.build.version.sdk".as_ptr(),
+                value.as_mut_ptr().cast::<libc::c_char>(),
+            )
+        };
+        let n = usize::try_from(n).unwrap_or(0).min(value.len());
+        std::str::from_utf8(&value[..n])
+            .ok()
+            .and_then(|s| s.trim().parse().ok())
+            .unwrap_or(0)
+    })
 }
 
 /// The identity of the plain file or folder at `path` (the folders MDM made for a torrent are
@@ -2244,6 +2285,28 @@ pub fn window_system() -> &'static WindowSystem {
         tracing::info!("windows: {system} ({})", ws.why);
         ws
     })
+}
+
+/// `--self-check` (selfcheck.rs, #2544): the libraries the window system MDM would choose here
+/// lacks (each by its usual name), as [`window_system`] decides, but connecting to no display and
+/// without View → Window system's saved choice (the settings aren't read): `MDM_WAYLAND`, else X11
+/// where both are there, Wayland's when X11's libraries are missing. None without a display
+/// session (a server: `--headless` needs no window).
+#[cfg(target_os = "linux")]
+pub fn window_libraries_missing() -> Option<Vec<&'static str>> {
+    let set = |name: &str| std::env::var_os(name).is_some_and(|v| !v.is_empty());
+    let (wayland, x11) = (set("WAYLAND_DISPLAY"), set("DISPLAY"));
+    if !wayland && !x11 {
+        return None;
+    }
+    let ws = choose_window_system(
+        wayland,
+        x11,
+        Pick::of(std::env::var_os("MDM_WAYLAND").as_deref(), None),
+        || X11Fit::Unscaled,
+        |lib| lib.names.iter().any(|n| loads(n)),
+    );
+    Some(ws.missing.iter().map(|l| l.names[0]).collect())
 }
 
 /// How X11's windows would look here (#624): looked after by the desktop (a settings daemon owns

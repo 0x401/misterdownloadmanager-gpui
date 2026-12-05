@@ -47,6 +47,7 @@ mod linkparts;
 mod list;
 mod lookwatch;
 mod model;
+mod mover;
 mod native;
 mod netwatch;
 mod options;
@@ -60,6 +61,7 @@ mod properties;
 mod queue;
 mod quota;
 mod recent;
+mod refreshdlg;
 mod regional;
 mod relocate;
 mod remote;
@@ -74,6 +76,7 @@ mod schemes;
 mod scrollbar;
 mod secrets;
 mod selection;
+mod selfcheck;
 mod settings;
 // The offer of Mesa's software renderer (#476): Windows only, where WARP draws without a card;
 // Linux and macOS have their own software OpenGL.
@@ -354,6 +357,27 @@ pub fn quiet(builder: egui::ViewportBuilder) -> egui::ViewportBuilder {
     }
 }
 
+/// The most worker threads the runtime downloads run on starts (#2447). Tokio's default is one
+/// per logical core: 16 on a 16-core PC, 53 threads in all, idle. Downloads wait on the network
+/// and the disk (the disk's writes run on the runtime's blocking threads, apart from these).
+/// Measured there (10 HTTPS downloads of 100 MB at once from 127.0.0.1, then a 1 GB torrent from
+/// four seeders on 127.0.0.1, 5 interleaved runs each): 4 workers kept both at full speed, as
+/// fast as 16 (0.91 s and 2.56 s against 1.01 s and 2.58 s), with 12 fewer threads; 2 workers
+/// fell behind (4.47 s and 3.83 s).
+const RUNTIME_WORKERS: usize = 4;
+
+/// The runtime downloads, torrents, the remote control and the window's other background work
+/// run on: [`RUNTIME_WORKERS`] workers, or one per core when there are fewer. `TOKIO_WORKER_THREADS`
+/// still sets the number, as for any Tokio program.
+pub(crate) fn runtime() -> std::io::Result<tokio::runtime::Runtime> {
+    let mut builder = tokio::runtime::Builder::new_multi_thread();
+    if std::env::var_os("TOKIO_WORKER_THREADS").is_none() {
+        let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+        builder.worker_threads(RUNTIME_WORKERS.min(cores));
+    }
+    builder.enable_all().build()
+}
+
 /// How this start shows the main window (#226).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Start {
@@ -398,6 +422,11 @@ pub fn can_start_in_tray() -> bool {
 
 /// The desktop program (`main.rs`).
 pub fn main() -> std::process::ExitCode {
+    // Setup's check that MDM can run here (#2544): before anything of the app starts, so it
+    // opens no window and never touches the data folder.
+    if selfcheck::asked() {
+        return selfcheck::main();
+    }
     renderer::mark_start();
     // PAC's myIpAddress from the routing table, not a UDP socket (a firewall prompt, #35).
     #[cfg(windows)]
@@ -574,7 +603,7 @@ fn app() -> eframe::Result {
     let _ = mdm_ipc::serve(tx, move || wake());
 
     // Downloads run on a Tokio runtime; the UI thread only reads snapshots.
-    let rt = tokio::runtime::Runtime::new().expect("tokio runtime");
+    let rt = runtime().expect("tokio runtime");
     let handle = rt.handle().clone();
     // The list and settings, read before the window opens: it comes back where it was left.
     let loaded = store::load();

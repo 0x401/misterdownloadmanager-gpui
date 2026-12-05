@@ -44,13 +44,24 @@ const SPARE_MAX: usize = WRITE_MAX / BATCH;
 /// Received bytes are written at least this often, so a slow connection shows progress and a
 /// pause keeps what arrived.
 const FLUSH_EVERY: Duration = Duration::from_secs(1);
-/// While the disk takes a connection's write, what it receives meanwhile waits in memory, at
-/// most this much for the whole download (`Writer`), and only then does it stand still for the
-/// disk: a flush on NTFS holds every write to the file (measured: 3-10 s on a slow disk, #361),
-/// and a disk slower than the network holds writes to its pace once the system's cache is full
-/// (#782). About 2 s of a 1 Gbit/s link: room for the first flush, which can only be guessed
-/// (`Synced::fits` keeps the others shorter).
+/// While the disk takes a connection's write, what it receives meanwhile waits in memory, up to
+/// the connection's share of the download's budget (`hold_budget`), and only then does it stand
+/// still for the disk (`Writer`). While the resume state's flush runs the budget is at most
+/// this: a flush on NTFS holds every write to the file (measured: 3-10 s on a slow disk, #361),
+/// and the connections keep receiving through it. About 2 s of a 1 Gbit/s link: room for the
+/// first flush, which can only be guessed (`Synced::fits` starts the others only when the
+/// memory covers them). Never more than `FREE_SHARE` of the memory the computer has free.
 const HOLD_MAX: u64 = 256 << 20;
+/// The budget while no flush runs (#2449): each connection's write under way and the next one
+/// filling, so the network and the disk both keep going. A disk behind for any other reason
+/// (slower than the network, or busy) holds the writes to its own pace whatever waits in
+/// memory: with `HOLD_MAX` all the time, the memory filled up and stayed full for nothing. A
+/// 1 GiB download from a fast local server (the disk the slower side) held 300 MB more than
+/// 0.5.2 did, and took as long (1.9 s).
+const HOLD_STEADY: u64 = 32 << 20;
+/// A download holds at most this share of the memory the system says is free (`crate::ram`):
+/// 1/8, so `HOLD_MAX` once 2 GiB are free.
+const FREE_SHARE: u64 = 8;
 /// The most one write of a connection carries (`Writer::send`): what waited in memory goes to
 /// a disk that sets the pace in steps this small, so the waits stay short and even.
 const WRITE_MAX: usize = 4 << 20;
@@ -77,7 +88,8 @@ const SHED_LEFT: Duration = Duration::from_secs(2);
 /// A download starts with one connection per this many bytes (at most `max_connections`).
 const INITIAL_PIECE: u64 = 64 * 1024;
 /// A connection silent this long while the others receive is stalled (`Planner::stalled`;
-/// longer when its own pauses are): it reconnects, and a free connection takes over its last
+/// longer when its own pauses are; a wait for the disk isn't silence, `Planner::disk_wait`): it
+/// reconnects, and a free connection takes over its last
 /// piece. A stalled connection held the end of the download until it woke up or its read timed
 /// out (30 s): data had to arrive for it to be found slow.
 const STALL_AFTER: Duration = Duration::from_secs(2);
@@ -99,6 +111,10 @@ pub const MAX_CONNECTIONS_UNLOCKED: u32 = 128;
 
 #[derive(Clone, Debug)]
 pub struct Options {
+    /// Other addresses of the same file (#1693): parts come from them beside the download's own
+    /// address once each proved to be the same file (`crate::mirrors`). Empty: none, and the
+    /// download goes as it always did.
+    pub mirrors: Vec<Url>,
     /// Max simultaneous connections. IDM's default is 8 (notes/ENGINE.md §4). Read through
     /// [`Options::connections`], which keeps it in `1..=MAX_CONNECTIONS_UNLOCKED`.
     pub max_connections: u32,
@@ -141,7 +157,8 @@ pub struct Options {
     /// with its page, #701), the download and its look (`probe_kept`) ask there once instead
     /// (#630), the address's cookies and logins going only if it is the same site
     /// (`scoped_headers`).
-    /// Never for a form's POST (its body goes where it was given) or through a service account.
+    /// A form's fallback is a GET; its POST body goes only to the original address.
+    /// Never through a service account.
     pub browser_final: Option<Url>,
     /// How often resume state is saved (IDM: "several times per minute").
     pub save_interval: Duration,
@@ -308,6 +325,7 @@ pub fn supported(url: &Url) -> bool {
 impl Default for Options {
     fn default() -> Self {
         Options {
+            mirrors: Vec::new(),
             max_connections: 8,
             min_split: 12 * 1024,
             connect_timeout: Duration::from_secs(30),
@@ -952,6 +970,9 @@ pub struct ConnView {
     pub status: ConnStatus,
     /// Bytes/s over the current response (0 while not receiving).
     pub speed: u64,
+    /// The mirror it fetches from now (an index into [`Snapshot::mirrors`]); None: the
+    /// download's own address.
+    pub mirror: Option<usize>,
 }
 
 impl ConnView {
@@ -1010,6 +1031,8 @@ pub struct Snapshot {
     /// hash's kind. The file is kept: a server's hash may be of the object as it stores it, not
     /// of what it sent. A hash the user gave, or a published one, fails the download instead.
     pub checksum_warning: Option<crate::verify::Algo>,
+    /// Its other addresses (`Options::mirrors`, #1693) and how each is doing; empty without.
+    pub mirrors: Vec<crate::mirrors::MirrorView>,
 }
 
 impl Snapshot {
@@ -1057,6 +1080,9 @@ pub async fn probe(url: Url, headers: HeaderMap, opts: &Options) -> Result<Probe
     probe_kept(url, headers, opts).await.map(|(info, _)| info)
 }
 
+/// The most of a site's API answer `api_info` reads (MediaFire's is a few hundred bytes a file).
+const API_INFO_MAX: usize = 64 * 1024;
+
 /// A site's API asked for a file's name and size (`sites::info_api`); None when it doesn't
 /// answer, or answers something `sites::read_info` doesn't understand.
 async fn api_info(client: &Client, api: Url) -> Option<Result<(String, Option<u64>), ()>> {
@@ -1070,8 +1096,11 @@ async fn api_info(client: &Client, api: Url) -> Option<Result<(String, Option<u6
     if !(resp.status().is_success() || resp.status() == StatusCode::NOT_FOUND) {
         return None;
     }
-    let body = resp.bytes().await.ok()?;
-    (body.len() <= 64 * 1024)
+    // At most API_INFO_MAX bytes are read: a longer answer isn't one MDM understands.
+    let body = read_up_to(resp, API_INFO_MAX + 1, &CancellationToken::new())
+        .await
+        .ok()?;
+    (body.len() <= API_INFO_MAX)
         .then(|| sites::read_info(&body))
         .flatten()
 }
@@ -1141,19 +1170,28 @@ pub async fn probe_kept(
         .browser_final
         .clone()
         .filter(|o| *o != url && supported(o) && !crate::ftp::is_ftp(o));
-    let Some(other) = other.filter(|_| opts.post.is_none() && opts.unlocker.is_none()) else {
+    let Some(other) = other.filter(|_| opts.unlocker.is_none()) else {
         return Err(e);
     };
     // As the download asks it: the link's cookies and logins only if it is the same site; the
     // browser's cookies for its host from the jar (#1540).
-    let headers = scoped_headers(&headers, &url, &other);
+    let mut headers = scoped_headers(&headers, &url, &other);
+    post_for(opts, true, &mut headers);
     let once = Options {
         browser_final: None,
+        post: None,
         ..opts.clone()
     };
     match look_at(other, headers, &once).await {
         // The download of the link reads it (`run_fresh` takes an answer kept for its address).
-        Ok((info, kept)) => Ok((info, kept.map(|k| KeptAnswer { url, ..k }))),
+        Ok((info, kept)) => {
+            if let Some(k) = &kept
+                && opts.post.is_some()
+            {
+                k.as_get.0.lock().unwrap().insert(info.final_url.clone());
+            }
+            Ok((info, kept.map(|k| KeptAnswer { url, ..k })))
+        }
         Err(other @ (Error::Cancelled | Error::Adapter(_))) => Err(other),
         Err(_) => Err(e),
     }
@@ -1165,9 +1203,173 @@ async fn look_at(
     headers: HeaderMap,
     opts: &Options,
 ) -> Result<(ProbeInfo, Option<KeptAnswer>), Error> {
+    let cancel = CancellationToken::new();
+    let (info, kept, _) = probe_kept_with(url, headers, opts, false, &cancel).await?;
+    Ok((info, kept))
+}
+
+/// What a waiting download expects when checking a candidate fresh address
+/// ([`check_fresh_address`]).
+#[derive(Clone, Debug, Default)]
+pub struct FreshExpect {
+    pub state_file: Option<PathBuf>,
+    pub size: Option<u64>,
+    pub file_name: String,
+    pub expected_type: Option<String>,
+}
+
+/// Why a candidate fresh address did not match the waiting download.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FreshMismatch {
+    WebPage,
+    Size { expected: u64, got: u64 },
+    Validators,
+}
+
+/// Outcome of [`check_fresh_address`].
+pub enum FreshCheck {
+    Match {
+        final_url: Url,
+        size: Option<u64>,
+        kept: Option<Box<KeptAnswer>>,
+    },
+    Mismatch(FreshMismatch),
+}
+
+/// Verify a candidate fresh address (`url`) against an existing download's saved resume state (or
+/// known row size/type) before replacing its address: checks it is not a web page, and that its
+/// size and server validators (when the site gives them) match the existing file.
+pub async fn check_fresh_address(
+    url: Url,
+    headers: HeaderMap,
+    opts: &Options,
+    expect: FreshExpect,
+) -> Result<FreshCheck, Error> {
+    let cancel = CancellationToken::new();
+    let saved = match expect.state_file {
+        Some(path) => tokio::task::spawn_blocking(move || ResumeState::load(&path).ok())
+            .await
+            .ok()
+            .flatten(),
+        None => None,
+    };
+    let (want_size, mut want_validators, web_page_ok) = match &saved {
+        Some(s) => (
+            Some(s.size),
+            Some(s.validators.clone()),
+            expects_web_page(&s.dest, s.content_type.as_deref()),
+        ),
+        None => (
+            expect.size,
+            None,
+            expects_web_page(
+                Path::new(&expect.file_name),
+                expect.expected_type.as_deref(),
+            ),
+        ),
+    };
+    if let Some(v) = &mut want_validators
+        && opts.ignore_mtime
+    {
+        v.last_modified = None;
+    }
+    let mut probe_opts = opts.clone();
+    probe_opts.expected_size = None;
+    probe_opts.expected_type = None;
+
+    let range_zero = saved.is_some();
+    let probed = match probe_kept_with(
+        url.clone(),
+        headers.clone(),
+        &probe_opts,
+        range_zero,
+        &cancel,
+    )
+    .await
+    {
+        Err(Error::Status(StatusCode::RANGE_NOT_SATISFIABLE)) if range_zero => {
+            probe_kept_with(url, headers, &probe_opts, false, &cancel).await
+        }
+        other => other,
+    };
+    let (info, kept, theirs) = match probed {
+        Ok(got) => got,
+        Err(Error::GotWebPage) if !web_page_ok => {
+            return Ok(FreshCheck::Mismatch(FreshMismatch::WebPage));
+        }
+        Err(e) => return Err(e),
+    };
+    if info.web_page && !web_page_ok {
+        return Ok(FreshCheck::Mismatch(FreshMismatch::WebPage));
+    }
+    if let (Some(expected), Some(got)) = (want_size, info.size)
+        && got != expected
+    {
+        return Ok(FreshCheck::Mismatch(FreshMismatch::Size { expected, got }));
+    }
+    if let Some(ours) = &want_validators {
+        let same_len = want_size.is_some() && info.size == want_size;
+        if !validators_match(ours, &theirs, &info.final_url, same_len) {
+            return Ok(FreshCheck::Mismatch(FreshMismatch::Validators));
+        }
+    }
+    Ok(FreshCheck::Match {
+        final_url: info.final_url,
+        size: info.size,
+        kept: kept.map(Box::new),
+    })
+}
+
+/// Whether `theirs` (validators offered by a candidate fresh link at `at`) is compatible with
+/// `ours` (the validators recorded for the bytes already on disk). When the server offers no
+/// validators on the response, `run_resume` still verifies the file via `If-Range` and byte
+/// overlap.
+pub(crate) fn validators_match(
+    ours: &Validators,
+    theirs: &Validators,
+    at: &Url,
+    same_len: bool,
+) -> bool {
+    match ours.same_digest(&theirs.digests) {
+        Some(false) => return false,
+        Some(true) => return true,
+        None => {}
+    }
+    if is_other_server_copy(ours, theirs, at, same_len) {
+        return true;
+    }
+    if let (Some(a), Some(b)) = (&ours.etag, &theirs.etag) {
+        if a == b {
+            return true;
+        }
+        // Another CDN node behind the same download may issue its own ETag for the same file
+        // when length and Last-Modified agree (`per_node_etag`).
+        return same_len
+            && ours.last_modified.is_some()
+            && theirs.last_modified == ours.last_modified;
+    }
+    if let (Some(a), Some(b)) = (&ours.last_modified, &theirs.last_modified)
+        && a != b
+    {
+        return false;
+    }
+    true
+}
+
+async fn probe_kept_with(
+    url: Url,
+    headers: HeaderMap,
+    opts: &Options,
+    range_zero: bool,
+    cancel: &CancellationToken,
+) -> Result<(ProbeInfo, Option<KeptAnswer>, Validators), Error> {
     if crate::ftp::is_ftp(&url) {
         let site = crate::ftp::Site::new(&url, &headers, opts)?;
-        let facts = site.check().await?;
+        let facts = cancellable(cancel, site.check()).await?;
+        let validators = Validators {
+            last_modified: facts.modified.map(httpdate::fmt_http_date),
+            ..Default::default()
+        };
         return Ok((
             ProbeInfo {
                 file_name: naming::file_name(None, &url),
@@ -1177,6 +1379,7 @@ async fn look_at(
                 web_page: false,
             },
             None,
+            validators,
         ));
     }
     // A cookie jar of its own (#1540), which the download takes on with the kept answer.
@@ -1184,11 +1387,14 @@ async fn look_at(
     let as_get = AsGet::default();
     // Through a service account (#44): its direct link is looked at instead, without the host's
     // cookies or logins.
-    let unlocked = unlock_origin(opts, &url, None, &CancellationToken::new()).await?;
-    let (target, headers) = match &unlocked {
+    let unlocked = unlock_origin(opts, &url, None, cancel).await?;
+    let (target, mut headers) = match &unlocked {
         Some(u) => (u.url.clone(), HeaderMap::new()),
         None => (url.clone(), headers),
     };
+    if range_zero {
+        headers.insert(header::RANGE, HeaderValue::from_static("bytes=0-0"));
+    }
     let seen = Arc::new(crate::server::ServerSeen::default());
     // #1422: MDM's own name, when the site's bot check let only it through earlier this
     // session: asked so at once; otherwise the last try, after the browser-like connection.
@@ -1222,6 +1428,8 @@ async fn look_at(
                     web_page: false,
                 },
                 None,
+                // The site's API gives no validators: the resume's own checks stand.
+                Validators::default(),
             )),
             // No such file, as the site says it: the look's 404, not a page named `file`.
             Err(()) => Err(Error::Status(StatusCode::NOT_FOUND)),
@@ -1229,15 +1437,12 @@ async fn look_at(
     }
     // #1778: a site rule asks the way a browser connects from the first request.
     let early = match unlocked.is_none() {
-        true => {
-            let cancel = CancellationToken::new();
-            browser_at_once(opts, &target, &headers, expects, |_| {}, &cancel).await?
-        }
+        true => browser_at_once(opts, &target, &headers, expects, |_| {}, cancel).await?,
         false => None,
     };
     let mut family = None;
     let (mut client, mut own_agent) = (client, remembered);
-    let (head, body, browser, headers, took) = if let Some((b, answer, switch)) = early {
+    let (head, body, browser, mut headers, took) = if let Some((b, answer, switch)) = early {
         family = switch;
         let (head, body, headers, took) = answer;
         (head, body, Some(b), headers, took)
@@ -1250,7 +1455,7 @@ async fn look_at(
             first_opts.site_agent(),
             expects,
             opts.cookie_jar.as_deref(),
-            &CancellationToken::new(),
+            cancel,
         ))
         .await;
         // #1660: a 403 that may be this IP family's is asked once over the other one, as the
@@ -1280,7 +1485,7 @@ async fn look_at(
                     plain.site_agent(),
                     expects,
                     plain.cookie_jar.as_deref(),
-                    &CancellationToken::new(),
+                    cancel,
                 ))
                 .await;
                 let _ = e;
@@ -1300,8 +1505,7 @@ async fn look_at(
                     // Remembered, but no longer let through: learnt again next time.
                     crate::agent::forget_own(&asked_at);
                 }
-                let cancel = CancellationToken::new();
-                match browser_ask(opts, &asked_at, &asked_with, expects, &cancel).await {
+                match browser_ask(opts, &asked_at, &asked_with, expects, cancel).await {
                     Ok((b, (head, body, headers, took), switch)) => {
                         family = switch;
                         (head, body, Some(b), headers, took)
@@ -1320,7 +1524,7 @@ async fn look_at(
                                 o.site_agent(),
                                 expects,
                                 o.cookie_jar.as_deref(),
-                                &cancel,
+                                cancel,
                             )
                             .await
                             .map_err(|other| match other {
@@ -1354,24 +1558,34 @@ async fn look_at(
     if let Some(sent) = size {
         not_the_file(opts.expected_size, sent)?;
     }
+    let full_body = from_zero && (!range_zero || head.status == StatusCode::OK);
     // A page where a file that never is one was expected, whatever type it came as (#701).
-    let body = if from_zero
+    let body = if full_body
         && never_a_page(
             opts.expected_type.as_deref(),
             &name_for(&head, None, unlocked.as_ref(), opts),
         ) {
-        not_a_page(body, &CancellationToken::new()).await?
+        not_a_page(body, cancel).await?
     } else {
         body
     };
     // A name its address and the server leave untyped: the bytes' type, when they are the
     // file's first (#800).
-    let (body, sniffed) = if from_zero && names_by_bytes(&head, unlocked.as_ref()) {
-        sniff_body(body, &CancellationToken::new()).await?
+    let (body, sniffed) = if full_body && names_by_bytes(&head, unlocked.as_ref()) {
+        sniff_body(body, cancel).await?
     } else {
         (body, None)
     };
     let file_name = name_for(&head, sniffed, unlocked.as_ref(), opts);
+    let validators = Validators {
+        digests: digests_of(&head.headers),
+        ..Validators::from_response(
+            header_str(&head.headers, header::ETAG),
+            header_str(&head.headers, header::LAST_MODIFIED),
+            header_str(&head.headers, header::DATE),
+            head.url.host_str(),
+        )
+    };
     let info = ProbeInfo {
         final_url,
         size: size.or(unlocked.as_ref().and_then(|u| u.size)),
@@ -1379,7 +1593,8 @@ async fn look_at(
         server: seen.get(),
         web_page: is_web_page(&head.headers) && !named(&head.headers),
     };
-    let kept = from_zero.then(|| KeptAnswer {
+    headers.remove(header::RANGE);
+    let kept = full_body.then(|| KeptAnswer {
         url,
         client,
         jar: opts.cookie_jar.clone(),
@@ -1395,7 +1610,7 @@ async fn look_at(
         at: std::time::Instant::now(),
         unlocked,
     });
-    Ok((info, kept))
+    Ok((info, kept, validators))
 }
 
 /// A client for requests to `url`'s server that aren't downloads (a debrid service's API, #44):
@@ -1718,6 +1933,7 @@ impl Download {
                 finishing: None,
                 kept: None,
                 checksum_warning: None,
+                mirrors: Vec::new(),
             }),
             seen: Default::default(),
             planner: Mutex::new(None),
@@ -1726,12 +1942,15 @@ impl Download {
             received: Default::default(),
             link: Default::default(),
             disk_held: Default::default(),
+            flushing: Default::default(),
+            ceiling: std::sync::atomic::AtomicU64::new(HOLD_MAX),
             held: Default::default(),
             checked: Default::default(),
             settle: Default::default(),
             sequential: Default::default(),
             keep: CancellationToken::new(),
             kept: Default::default(),
+            mirrors: Default::default(),
         });
         let task = tokio::spawn(f(shared.clone(), cancel.clone()));
         Download {
@@ -1872,6 +2091,12 @@ struct Shared {
     link: Mutex<LinkMeter>,
     /// When a connection last stood still for the disk for `DISK_HELD` or longer (`Pace`).
     disk_held: Mutex<Option<std::time::Instant>>,
+    /// The resume state's flush is running (`save_state`): it holds the part file's writes, and
+    /// the connections may fill up to `ceiling` meanwhile (`hold_budget`).
+    flushing: std::sync::atomic::AtomicBool,
+    /// The most this download holds in memory for the disk (`hold_ceiling`), as of the last
+    /// save tick.
+    ceiling: std::sync::atomic::AtomicU64,
     /// Bytes received and claimed but not yet written, in the connections' buffers: shown as
     /// downloaded (they are), but never saved as such.
     held: std::sync::atomic::AtomicU64,
@@ -1886,6 +2111,8 @@ struct Shared {
     keep: CancellationToken,
     /// It did: what arrived is the file, short of whatever a checksum was for.
     kept: std::sync::atomic::AtomicBool,
+    /// Its mirrors (#1693): empty until the connections start, and for a download without.
+    mirrors: Mutex<Vec<crate::mirrors::Slot>>,
 }
 
 impl Shared {
@@ -1924,7 +2151,29 @@ impl Shared {
             let checked = self.checked.load(Ordering::Relaxed);
             s.finishing = Some((checked as f64 / size as f64).min(1.0));
         }
+        s.mirrors = self
+            .mirrors
+            .lock()
+            .unwrap()
+            .iter()
+            .map(crate::mirrors::Slot::view)
+            .collect();
         s
+    }
+
+    /// `n` more bytes of connection `id` are in the file: its count, and its mirror's when it
+    /// fetches from one.
+    fn received(&self, id: WorkerId, n: u64) {
+        let mut mirror = None;
+        self.conn(id, |c| {
+            c.downloaded += n;
+            mirror = c.mirror;
+        });
+        if let Some(i) = mirror
+            && let Some(m) = self.mirrors.lock().unwrap().get_mut(i)
+        {
+            m.bytes += n;
+        }
     }
 
     fn set_state(&self, state: State) {
@@ -1963,6 +2212,7 @@ impl Shared {
                     downloaded: 0,
                     status: ConnStatus::Connecting,
                     speed: 0,
+                    mirror: None,
                 });
                 v.connections.len() - 1
             }
@@ -1988,6 +2238,8 @@ struct Target {
     /// A POST download's body for this address (None: GET; see `post_for`).
     post: Option<Bytes>,
     generation: u64,
+    /// A mirror's address (#1693): its index in `Shared::mirrors`. None: the download's own.
+    mirror: Option<usize>,
 }
 
 /// After asking the original address didn't help, how long until it may be asked again.
@@ -2057,6 +2309,11 @@ struct Ctx {
     /// A resumed download has no probe to tell how long the server takes to answer: its first
     /// answer does (`Ctx::answered_in`).
     answer_time_unknown: AtomicBool,
+    /// When the probe's answer came (None for a resume, which has none). The first connection
+    /// reads on in its body once the part file is ready, which can take seconds (a phone's
+    /// shared storage), and what the server sent meanwhile is read in a burst: its pace counts
+    /// from here (`receive`), over the time those bytes took to come (#2547).
+    probe_answered: Option<std::time::Instant>,
 }
 
 /// An answer's body coming in: an HTTP response, or an FTP transfer.
@@ -2171,6 +2428,67 @@ impl Ctx {
 
     fn target(&self) -> Target {
         self.target.lock().unwrap().clone()
+    }
+
+    /// Where connection `id` fetches its next part (#1693): None for the download's own
+    /// address, else a mirror in use (`mirrors::source_for`).
+    fn source_for(&self, id: WorkerId) -> Option<usize> {
+        let m = self.shared.mirrors.lock().unwrap();
+        if m.is_empty() {
+            return None;
+        }
+        let in_use: Vec<usize> = (0..m.len()).filter(|i| m[*i].in_use()).collect();
+        crate::mirrors::source_for(id, &in_use)
+    }
+
+    /// Mirror `i`'s address, with its own headers only (`mirrors::mirror_headers`).
+    fn mirror_target(&self, i: usize) -> Option<Target> {
+        let m = self.shared.mirrors.lock().unwrap();
+        let slot = m.get(i)?;
+        Some(Target {
+            url: slot.url.clone(),
+            headers: slot.headers.clone(),
+            post: None,
+            generation: 0,
+            mirror: Some(i),
+        })
+    }
+
+    /// A part from mirror `i` came whole: its failures start over.
+    fn mirror_answered(&self, i: usize) {
+        if let Some(m) = self.shared.mirrors.lock().unwrap().get_mut(i) {
+            m.failures = 0;
+        }
+    }
+
+    /// Mirror `i` failed with `e`: dropped at once when it sent another file, refused or its
+    /// link is dead (`mirrors::drops_at_once`), else after `mirrors::TRIES` failures in a row.
+    /// The download goes on from its other sources; the part it had goes to them.
+    fn mirror_failed(&self, i: usize, e: &Error) {
+        // Said while the mirrors are held, so the log reads in the order it was decided (two
+        // connections failing at once). The view's lock is never held while taking this one.
+        let mut m = self.shared.mirrors.lock().unwrap();
+        let Some(slot) = m.get_mut(i).filter(|s| s.in_use()) else {
+            return;
+        };
+        slot.failures += 1;
+        let why = crate::mirrors::drops_at_once(e).or_else(|| {
+            (slot.failures >= crate::mirrors::TRIES)
+                .then(|| crate::mirrors::MirrorProblem::Failed(e.clone()))
+        });
+        let host = crate::mirrors::place(&slot.url);
+        match why {
+            Some(why) => {
+                slot.state = crate::mirrors::MirrorState::Dropped(why);
+                self.shared.event(format!(
+                    "Mirror {host}: {e}; no more parts from it ({} came from it)",
+                    disk::human(slot.bytes)
+                ));
+            }
+            None => self
+                .shared
+                .event(format!("Mirror {host}: {e}; trying it again")),
+        }
     }
 
     /// After `generation`'s address answered as a dead link: ask the original address for
@@ -2707,18 +3025,29 @@ async fn run_fresh(
             if let Err(e) = &first
                 && link_refused(e)
                 && unlocked.is_none()
-                && opts.post.is_none()
-                && let Some(other) = opts.browser_final.clone().filter(|o| *o != target)
+                && let Some(other) = opts
+                    .browser_final
+                    .clone()
+                    .filter(|o| *o != target && supported(o) && !crate::ftp::is_ftp(o))
             {
                 shared.event(format!(
                     "{}: {e}; asking where the browser's download ended ({})",
                     target.host_str().unwrap_or("?"),
                     other.host_str().unwrap_or("?"),
                 ));
+                // A form's (#2461): the browser reached its file there with a GET (a
+                // Post/Redirect/Get), so it is asked so, without the form's body or its headers;
+                // the rest of the download asks that address with GET too (`as_get`).
                 let mut again = as_given.clone();
-                let headers = scoped_headers(&asked, &target, &other);
+                let mut headers = scoped_headers(&asked, &target, &other);
+                post_for(&again, true, &mut headers);
+                again.post = None;
                 match ask.at(&mut again, &other, &headers).await {
                     Ok((client1, Ok(answer), as_mdm)) => {
+                        if as_given.post.is_some() {
+                            as_get.0.lock().unwrap().insert(answer.0.0.url().clone());
+                            again.post = as_given.post.clone();
+                        }
                         (opts, client0, first, asked_as_mdm) = (again, client1, Ok(answer), as_mdm);
                     }
                     Ok((_, Err(Error::Cancelled), _)) | Err(Error::Cancelled) => {
@@ -2814,6 +3143,8 @@ async fn run_fresh(
             }
         }
     };
+    // The probe's answer is here: its body's pace counts from now (`Ctx::probe_answered`).
+    let probe_answered = std::time::Instant::now();
     // Whichever connection it came through, the browser-like one too (#954); the look's answer,
     // kept, was told as it came.
     shared.seen.get_or_init(Default::default).answered(&head);
@@ -2969,6 +3300,7 @@ async fn run_fresh(
                 headers: headers.clone(),
                 post: post.clone(),
                 generation: 0,
+                mirror: None,
             }),
             origin: origin_of(
                 &req.url,
@@ -2998,6 +3330,7 @@ async fn run_fresh(
             ftp: None,
             browser: browser.clone(),
             answer_time_unknown: AtomicBool::new(false),
+            probe_answered: Some(probe_answered),
         });
         match segmented(ctx, saved, Some(body)).await {
             Ok(()) => size,
@@ -3166,6 +3499,8 @@ async fn run_fresh_ftp(
     // Connection 0 asks about the file and receives it from byte 0 (the probe).
     shared.conn(0, |_| {});
     let ((facts, first), ttfb) = first_try(&opts, shared, cancel, || site.start()).await?;
+    // Its transfer is under way: the probe's pace counts from now (`Ctx::probe_answered`).
+    let probe_answered = std::time::Instant::now();
     let preempt_after = (ttfb * PREEMPT_TTFB).max(PREEMPT_MIN);
     let size = facts.size;
     shared.event(format!(
@@ -3217,6 +3552,7 @@ async fn run_fresh_ftp(
                 headers: HeaderMap::new(),
                 post: None,
                 generation: 0,
+                mirror: None,
             }),
             origin: None,
             refreshed: Default::default(),
@@ -3239,6 +3575,7 @@ async fn run_fresh_ftp(
             ftp: Some(site.clone()),
             browser: None,
             answer_time_unknown: AtomicBool::new(false),
+            probe_answered: Some(probe_answered),
         });
         match segmented(ctx, saved, Some(first)).await {
             Ok(()) => size,
@@ -3461,6 +3798,7 @@ async fn run_resume(
             headers,
             post,
             generation: 0,
+            mirror: None,
         }),
         origin,
         refreshed: Default::default(),
@@ -3482,6 +3820,7 @@ async fn run_resume(
         ftp,
         browser,
         answer_time_unknown: AtomicBool::new(true),
+        probe_answered: None,
     });
     let stamp = ctx
         .opts
@@ -3768,6 +4107,9 @@ async fn segmented(
         covered: 0,
     };
     let interval = ctx.opts.save_interval;
+    ctx.shared
+        .ceiling
+        .store(hold_ceiling(crate::ram::available()), Ordering::Relaxed);
     // Asked to stop while the connections ran (`Shared::stopping`).
     let mut told = false;
     let result = {
@@ -3841,16 +4183,16 @@ async fn segmented(
 /// the connections stop. IDM saves "several times per minute" [IDM-doc].
 ///
 /// A flush holds every write to the file for as long as it runs (NTFS, measured, #361); the
-/// connections keep receiving into memory meanwhile (`HOLD_MAX`), so a flush the memory covers
-/// costs the download nothing. What a flush has to write is what still waits in the system's
-/// cache: Windows writes it out lazily, so that is about all that came since the last flush,
-/// and on a disk slower than the network, all that piled up. Spacing the flushes out by how
-/// long the last one took (0.5.1 to 0.5.2) therefore made each one longer than the last: past
-/// the first gigabytes a flush took over 10 s and the download froze (#782). So a flush is only
-/// started when it should end well before the memory runs out (`Synced::fits`): flushes come
-/// as often as the file grows while they stay short, and on a disk that can't keep up they
-/// stop, and the system holds the writes to the disk's pace instead, evenly. They start again
-/// if the download slows down enough for them to fit.
+/// connections keep receiving into memory meanwhile (up to `hold_ceiling`), so a flush the memory
+/// covers costs the download nothing. What a flush has to write is what still waits in the system's
+/// cache: Windows writes it out lazily, so that is about all that came since the last flush, and on
+/// a disk slower than the network, all that piled up. Spacing the flushes out by how long the last
+/// one took (0.5.1 to 0.5.2) therefore made each one longer than the last: past the first gigabytes
+/// a flush took over 10 s and the download froze (#782). So a flush is only started when it should
+/// end well before the memory runs out (`Synced::fits`): flushes come as often as the file grows
+/// while they stay short, and on a disk that can't keep up they stop, and the system holds the
+/// writes to the disk's pace instead, evenly. They start again if the download slows down enough
+/// for them to fit.
 ///
 /// What it gives up: after a power cut or a crash the bytes since the last flush are downloaded
 /// again: about 2 s of them on a disk that keeps up, everything since it fell behind on one
@@ -3890,8 +4232,8 @@ impl Synced {
 
     /// Whether a flush now, `new` bytes and `elapsed` after the last one, should take at most
     /// three quarters of the time `room` lasts at the pace those bytes came: the connections
-    /// then keep receiving through it. With the memory full (a disk that sets the pace), none
-    /// does: it would stop them for as long as it takes.
+    /// then keep receiving through it. With no room (a disk that sets the pace, `flush_room`),
+    /// none does: it would stop them for as long as it takes.
     fn fits(&self, new: u64, elapsed: Duration, room: u64) -> bool {
         let lasts = room as f64 * elapsed.as_secs_f64() / new.max(1) as f64;
         room > 0 && self.expected(new).as_secs_f64() <= lasts * 0.75
@@ -3932,7 +4274,9 @@ async fn save_state(
         || final_get != saved.final_get;
     let bytes: u64 = segments.iter().map(|s| s.cursor - s.start).sum();
     // Room left in memory for what arrives while the flush holds the writes.
-    let room = HOLD_MAX.saturating_sub(ctx.shared.held.load(Ordering::Relaxed));
+    let ceiling = hold_ceiling(crate::ram::available());
+    ctx.shared.ceiling.store(ceiling, Ordering::Relaxed);
+    let room = flush_room(ctx, ceiling);
     let due = force || synced.due(bytes, ctx.size, synced.at.elapsed(), room);
     let file = ctx.file.clone();
     let path = path.to_owned();
@@ -3986,6 +4330,8 @@ async fn save_state(
     }
     // Tests' slow disk (its extra flush time not for the forced saves at the start and the end).
     let began = std::time::Instant::now();
+    // The connections may fill up to the ceiling while the flush holds their writes.
+    let _flushing = Flushing::start(&ctx.shared.flushing);
     let done = tokio::task::spawn_blocking(move || match slow {
         Some(disk) => disk.flush(!force, || s.save(&path, segments, &file).map(|()| s)),
         None => s.save(&path, segments, &file).map(|()| s),
@@ -4000,6 +4346,41 @@ async fn save_state(
         covered: bytes.saturating_sub(synced.bytes),
     };
     Ok(())
+}
+
+/// The room in memory a flush now would have for what arrives while it holds the writes:
+/// what the ceiling leaves of what the connections hold, or none while the disk sets the pace
+/// (a connection stood still for it since the last tick, or within `LINK_WINDOW`). The writes
+/// then wait for the disk with little in memory, and a flush would stop the transfer for as long
+/// as it takes: with `HOLD_MAX` held all the time (before #2449), a full memory said so.
+fn flush_room(ctx: &Ctx, ceiling: u64) -> u64 {
+    let lately = ctx.opts.save_interval.max(LINK_WINDOW);
+    let paced = ctx
+        .shared
+        .disk_held
+        .lock()
+        .unwrap()
+        .is_some_and(|t| t.elapsed() < lately);
+    if paced {
+        return 0;
+    }
+    ceiling.saturating_sub(ctx.shared.held.load(Ordering::Relaxed))
+}
+
+/// `Shared::flushing` for as long as this lives.
+struct Flushing<'a>(&'a std::sync::atomic::AtomicBool);
+
+impl<'a> Flushing<'a> {
+    fn start(flag: &'a std::sync::atomic::AtomicBool) -> Self {
+        flag.store(true, Ordering::Relaxed);
+        Flushing(flag)
+    }
+}
+
+impl Drop for Flushing<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Relaxed);
+    }
 }
 
 /// The flush time the next flush is judged by. A forced save says nothing of the next one: the
@@ -4665,9 +5046,9 @@ async fn get(
         // Where the HTTP redirects ended: the headers' credentials follow as reqwest's did.
         headers = scoped_headers(&headers, &url, &from);
         // A site's page, without a file name, where its file was expected: the site talking
-        // (a page it changed, a wall), never the file.
-        let site_page = post.is_none()
-            && resp.status() == StatusCode::OK
+        // (a page it changed, a wall), never the file. A form's answer too (#2461): a form
+        // posted again after its token was spent answers with its page.
+        let site_page = resp.status() == StatusCode::OK
             && is_web_page(resp.headers())
             && !named(resp.headers())
             && (sites::expects_file(&from) || expects);
@@ -5105,6 +5486,11 @@ async fn supervise(ctx: Arc<Ctx>, first: Option<Body>) -> Result<(), Error> {
     // connection's (#668): while the first answer streams the whole file, a second connection
     // asks for a part of it, and the others follow its 206 (a site that refuses it leaves the
     // download on the first: `request`).
+    // Its mirrors (#1693): compared with its own address before the other connections open, so
+    // they can take their parts from them.
+    if !ctx.opts.mirrors.is_empty() {
+        vet_mirrors(&ctx).await;
+    }
     let mut held = ctx.wait_for_ranges;
     let scouts = if probing && ctx.browser.is_some() {
         2
@@ -5175,7 +5561,34 @@ async fn supervise(ctx: Arc<Ctx>, first: Option<Body>) -> Result<(), Error> {
             next_id += 1;
         }
     }
+    mirror_summary(&ctx);
     Ok(())
+}
+
+/// Every byte is in: where they came from, in the event log (#1693). The own address's are the
+/// rest (with what an earlier run had already).
+fn mirror_summary(ctx: &Ctx) {
+    let m = ctx.shared.mirrors.lock().unwrap();
+    if m.is_empty() {
+        return;
+    }
+    let from_mirrors: u64 = m.iter().map(|s| s.bytes).sum();
+    let each: Vec<String> = m
+        .iter()
+        .map(|s| {
+            format!(
+                "mirror {} {}",
+                crate::mirrors::place(&s.url),
+                disk::human(s.bytes)
+            )
+        })
+        .collect();
+    drop(m);
+    ctx.shared.event(format!(
+        "Bytes by source: its own address {}, {}",
+        disk::human(ctx.size.saturating_sub(from_mirrors)),
+        each.join(", ")
+    ));
 }
 
 /// Stop the connections still running, and wait until each has. They are told to stop, not
@@ -5232,11 +5645,21 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
                 continue;
             }
         };
+        // Its own address, or a mirror in use (#1693); the first answer is the own address's.
+        let mirror = if first.is_some() {
+            None
+        } else {
+            ctx.source_for(id)
+        };
         ctx.shared.conn(id, |c| {
             c.status = ConnStatus::Connecting;
             c.speed = 0;
+            c.mirror = mirror;
         });
-        let target = ctx.target();
+        let target = match mirror.and_then(|i| ctx.mirror_target(i)) {
+            Some(t) => t,
+            None => ctx.target(),
+        };
 
         // The server ignores ranges: only the probe's plain GET can bring data. While it
         // still streams it takes this segment over as it gets there; once it has stopped,
@@ -5273,7 +5696,18 @@ async fn worker(ctx: Arc<Ctx>, id: WorkerId, mut first: Option<Body>) -> Result<
         match result {
             Ok(Some(end)) => {
                 failures = 0;
+                if let Some(i) = mirror {
+                    ctx.mirror_answered(i);
+                }
                 after = Some(end);
+            }
+            // A mirror's failure (#1693) is the mirror's: its part goes back to the others, and
+            // this connection takes its next one from wherever it goes now.
+            Err(e) if mirror.is_some() && crate::mirrors::mirror_fault(&e) => {
+                ctx.shared.with_planner(|p| p.release(id));
+                if !matches!(e, Error::SlowConnection) {
+                    ctx.mirror_failed(mirror.unwrap_or(0), &e);
+                }
             }
             Ok(None) => {
                 // Preempted (another connection took the segment over): ask again.
@@ -5478,6 +5912,9 @@ async fn request(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<Body,
             Err(e) => Err(e),
         };
     }
+    if target.mirror.is_some() {
+        return request_mirror(ctx, target, from, to).await;
+    }
     let if_range = ctx
         .validators
         .lock()
@@ -5607,6 +6044,168 @@ async fn request(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<Body,
     ctx.answered
         .fetch_max(target.generation + 1, Ordering::SeqCst);
     Ok(body)
+}
+
+/// `GET` bytes `[from, to)` of a mirror (#1693, `Target::mirror`): only its part of the same file
+/// is taken. What it answers never changes what the download knows of its own server (its
+/// ranges, its validators, where it is).
+async fn request_mirror(ctx: &Ctx, target: &Target, from: u64, to: u64) -> Result<Body, Error> {
+    let req = build(
+        &ctx.client,
+        target.url.clone(),
+        None,
+        &target.headers,
+        ctx.opts.site_agent(),
+        ctx.opts.cookie_jar.as_deref(),
+    )
+    .header(header::RANGE, format!("bytes={from}-{}", to - 1));
+    let resp = cancellable(&ctx.cancel, async { Ok(req.send().await?) }).await?;
+    mirror_part(ctx, &Head::of(&resp), from)?;
+    Ok(Body::Http(resp))
+}
+
+/// Whether a mirror's answer is the part of the download's file from `from`: a 206 starting
+/// there, of a file of the download's size, not a web page, and carrying no whole-file digest
+/// other than the download's.
+fn mirror_part(ctx: &Ctx, head: &Head, from: u64) -> Result<(), Error> {
+    match head.status {
+        StatusCode::PARTIAL_CONTENT => {}
+        s if s == StatusCode::TOO_MANY_REQUESTS || s == StatusCode::SERVICE_UNAVAILABLE => {
+            return Err(Error::Throttled(s, retry_after(&head.headers)));
+        }
+        s if s.is_success() => return Err(Error::NoRanges),
+        s => return Err(Error::Status(s)),
+    }
+    if !ctx.web_page_ok && is_web_page(&head.headers) {
+        return Err(Error::GotWebPage);
+    }
+    let digests = digests_of(&head.headers);
+    if ctx.validators.lock().unwrap().same_digest(&digests) == Some(false) {
+        return Err(Error::FileChanged);
+    }
+    let (start, _, total) = parse_content_range(&head.headers)?;
+    if total != Some(ctx.size) {
+        return Err(Error::FileChanged);
+    }
+    if start != from {
+        return Err(Error::BadRange(format!("asked {from}.., got {start}..")));
+    }
+    Ok(())
+}
+
+/// How long the mirrors' comparison (`vet_mirrors`) may hold the download's other connections.
+const VET_WAIT: Duration = Duration::from_secs(20);
+
+/// Compare the download's mirrors with its own address before any part comes from them (#1693):
+/// the same `mirrors::sample_ranges` from each must be the very bytes its own address sends.
+/// One that differs, takes no ranges or fails isn't used. A download that can't take parts from
+/// elsewhere (FTP, a form's POST, the browser-like connection, a server without ranges) uses
+/// none. Runs once, as its connections start.
+async fn vet_mirrors(ctx: &Ctx) {
+    use crate::mirrors::{MirrorProblem, MirrorState};
+    let own = ctx.target();
+    let slots = crate::mirrors::slots(&ctx.opts.mirrors, &own.url, &own.headers);
+    if slots.is_empty() {
+        return;
+    }
+    let n = slots.len();
+    *ctx.shared.mirrors.lock().unwrap() = slots;
+    let set = |i: usize, state: MirrorState| {
+        if let Some(m) = ctx.shared.mirrors.lock().unwrap().get_mut(i) {
+            m.state = state;
+        }
+    };
+    if ctx.ftp.is_some()
+        || ctx.browser.is_some()
+        || own.post.is_some()
+        || ctx.size == 0
+        || ctx.ranges.load(Ordering::SeqCst) == RANGES_NO
+    {
+        (0..n).for_each(|i| set(i, MirrorState::Dropped(MirrorProblem::Unsupported)));
+        ctx.shared.event(
+            "This download can't take parts from other addresses (FTP, a form, the browser-like connection or a server without ranges): its mirrors aren't used",
+        );
+        return;
+    }
+    (0..n).for_each(|i| set(i, MirrorState::Checking));
+    ctx.shared.event(format!(
+        "Comparing {n} mirror(s) with the download's own address"
+    ));
+    let ranges = crate::mirrors::sample_ranges(ctx.size);
+    let compared = tokio::time::timeout(VET_WAIT, async {
+        let own_bytes = match sample(ctx, &own, &ranges).await {
+            Ok(b) => b,
+            Err(e) => {
+                ctx.shared.event(format!(
+                    "The download's own address didn't send its parts to compare ({e}): its mirrors aren't used"
+                ));
+                return false;
+            }
+        };
+        let checks = (0..n).filter_map(|i| ctx.mirror_target(i)).map(|t| {
+            let (own_bytes, ranges) = (&own_bytes, &ranges);
+            async move {
+                let same = sample(ctx, &t, ranges).await.map(|b| b == *own_bytes);
+                (t.mirror.unwrap_or(0), t.url, same)
+            }
+        });
+        for (i, url, same) in futures::future::join_all(checks).await {
+            let host = crate::mirrors::place(&url);
+            let state = match same {
+                Ok(true) => {
+                    ctx.shared.event(format!(
+                        "Mirror {host}: the same file (its size and its bytes at {} places match); parts come from it too",
+                        ranges.len()
+                    ));
+                    MirrorState::InUse
+                }
+                Ok(false) => {
+                    ctx.shared
+                        .event(format!("Mirror {host}: its bytes differ; not used"));
+                    MirrorState::Dropped(MirrorProblem::NotTheFile)
+                }
+                Err(e) => {
+                    ctx.shared.event(format!("Mirror {host}: {e}; not used"));
+                    MirrorState::Dropped(
+                        crate::mirrors::drops_at_once(&e).unwrap_or(MirrorProblem::Failed(e)),
+                    )
+                }
+            };
+            set(i, state);
+        }
+        true
+    })
+    .await;
+    // Not compared in time, or not at all: no part comes from them.
+    let gave_up = !matches!(compared, Ok(true));
+    let mut m = ctx.shared.mirrors.lock().unwrap();
+    for slot in m.iter_mut() {
+        if gave_up && matches!(slot.state, MirrorState::Checking | MirrorState::Waiting) {
+            slot.state = MirrorState::Dropped(MirrorProblem::Unsupported);
+        }
+    }
+}
+
+/// The bytes of `ranges` from `target`, one request each, in order.
+async fn sample(ctx: &Ctx, target: &Target, ranges: &[(u64, u64)]) -> Result<Vec<u8>, Error> {
+    let mut out = Vec::new();
+    for &(from, to) in ranges {
+        let mut body = request(ctx, target, from, to).await?;
+        let want = (to - from) as usize;
+        let mut got = Vec::with_capacity(want);
+        while got.len() < want {
+            match cancellable(&ctx.cancel, body.chunk()).await? {
+                Some(chunk) => got.extend_from_slice(&chunk),
+                None => break,
+            }
+        }
+        if got.len() < want {
+            return Err(Error::ShortBody);
+        }
+        got.truncate(want);
+        out.extend_from_slice(&got);
+    }
+    Ok(out)
 }
 
 /// The site takes no ranges on the browser-like connection (#668, `request`): learned once, and
@@ -6543,8 +7142,8 @@ mod web_page_tests {
 /// written), so a split can never fall inside data this connection has already received.
 ///
 /// Writing runs beside receiving (`Writer`): while the disk takes one write, what arrives waits
-/// in memory, up to the connection's share of `HOLD_MAX`, and only then does the connection
-/// stand still for the disk (#361, #782).
+/// in memory, up to the connection's share of the download's budget (`hold_budget`), and only
+/// then does the connection stand still for the disk (#361, #782, #2449).
 async fn receive(
     ctx: &Ctx,
     id: WorkerId,
@@ -6556,7 +7155,15 @@ async fn receive(
 ) -> Result<Received, Error> {
     ctx.shared.conn(id, |c| c.status = ConnStatus::Receiving);
     let mut out = Writer::new(ctx, id, from);
-    let mut pace = Pace::new();
+    // The probe's body (`whole`) is read once its part file is ready, which a phone's shared
+    // storage took 2 s for: what the server sent meanwhile came in a burst, and counted from
+    // the first read it made one connection "able to do" five times the server's pace. Every
+    // connection at that pace was then slow and reconnected every 2 s, giving up the one
+    // connection a server allowed (#2547). Counted from the answer, as the bytes came.
+    let mut pace = match ctx.probe_answered.filter(|_| whole) {
+        Some(answered) => Pace::since(answered),
+        None => Pace::new(),
+    };
     let mut checked = std::time::Instant::now();
     let mut look_up = tokio::time::interval(LOOK_UP_EVERY);
     look_up.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -6577,8 +7184,12 @@ async fn receive(
                         {
                             return Ok(Received::Complete(end));
                         }
-                        // ... and silent while the others receive, it reconnects.
-                        if minds_slowness(ctx) && ctx.shared.with_planner(|p| p.stalled(id)) {
+                        // ... and silent while the others receive, it reconnects; not while the
+                        // disk sets the pace, as for a slow one (`too_slow`).
+                        if minds_slowness(ctx)
+                            && !disk_sets_the_pace(ctx)
+                            && ctx.shared.with_planner(|p| p.stalled(id))
+                        {
                             return match out.finish(&mut pace).await? {
                                 Some(end) => Ok(Received::Complete(end)),
                                 None => Err(Error::SlowConnection),
@@ -6840,7 +7451,9 @@ impl<'a> Writer<'a> {
         }
         if self.writing.is_some() && self.in_memory() >= hold_cap(self.ctx) {
             let began = std::time::Instant::now();
+            self.on_disk(true);
             let done = self.wait().await;
+            self.on_disk(false);
             pace.waited(self.ctx, began.elapsed());
             if let Some(end) = done? {
                 return Ok(Some(end));
@@ -6857,6 +7470,7 @@ impl<'a> Writer<'a> {
     async fn finish(&mut self, pace: &mut Pace) -> Result<Option<u64>, Error> {
         let began = std::time::Instant::now();
         self.close();
+        self.on_disk(true);
         let mut end = None;
         let done = loop {
             match self.wait().await {
@@ -6868,8 +7482,17 @@ impl<'a> Writer<'a> {
             }
             self.send();
         };
+        self.on_disk(false);
         pace.waited(self.ctx, began.elapsed());
         done
+    }
+
+    /// The connection stands still for the disk, or is back from it: meanwhile it reads
+    /// nothing, and isn't found silent for it (`Planner::disk_wait`).
+    fn on_disk(&self, waiting: bool) {
+        self.ctx
+            .shared
+            .with_planner(|p| p.disk_wait(self.id, waiting));
     }
 
     /// `buf` joins the queue.
@@ -6883,15 +7506,17 @@ impl<'a> Writer<'a> {
         }
     }
 
-    /// Start writing the queue's first batches, up to `WRITE_MAX` (nothing else is being
-    /// written). Small writes keep the waits for a disk that sets the pace short and even. The
+    /// Start writing the queue's first batches, up to `WRITE_MAX` and half the connection's
+    /// share of the memory (nothing else is being written): the other half takes what arrives
+    /// meanwhile. Small writes keep the waits for a disk that sets the pace short and even. The
     /// batches go to the disk as they are, one after the other (no copy joins them).
     fn send(&mut self) {
         debug_assert!(self.writing.is_none());
+        let most = WRITE_MAX.min((hold_cap(self.ctx) / 2) as usize);
         let mut batches = Vec::new();
         let mut n = 0;
         while let Some(next) = self.queue.front()
-            && (batches.is_empty() || n + next.len() <= WRITE_MAX)
+            && (batches.is_empty() || n + next.len() <= most)
         {
             n += next.len();
             batches.extend(self.queue.pop_front());
@@ -6926,15 +7551,18 @@ impl<'a> Writer<'a> {
         };
         let written = task.await.expect("writer panicked");
         self.ctx.shared.held.fetch_sub(n, Ordering::Relaxed);
-        // The written batches, emptied, take the next bytes (a few; the rest are freed).
+        // The written batches, emptied, take the next bytes (a few, within the connection's
+        // share with what it holds; the rest are freed).
+        let cap = hold_cap(self.ctx);
         for mut batch in written? {
-            if self.spare.len() < SPARE_MAX {
+            let kept = self.in_memory() + ((self.spare.len() + 1) * BATCH) as u64;
+            if self.spare.len() < SPARE_MAX && kept <= cap {
                 batch.clear();
                 self.spare.push(batch);
             }
         }
         self.pos += n;
-        self.ctx.shared.conn(self.id, |c| c.downloaded += n);
+        self.ctx.shared.received(self.id, n);
         Ok(self
             .ctx
             .shared
@@ -6950,10 +7578,37 @@ impl Drop for Writer<'_> {
     }
 }
 
-/// How much memory a connection may fill while the disk takes its writes (`HOLD_MAX`, shared
-/// by the connections this download may open), counted as `Writer::in_memory` counts it.
+/// How much memory a connection may fill while the disk takes its writes (`hold_budget`, shared
+/// by the connections this download may open), counted as `Writer::in_memory` counts it: two
+/// batches at least, one written and one filling.
 fn hold_cap(ctx: &Ctx) -> u64 {
-    HOLD_MAX / u64::from(ctx.opts.connections().max(1))
+    (hold_budget(&ctx.shared) / u64::from(ctx.opts.connections().max(1))).max(2 * BATCH as u64)
+}
+
+/// What the connections of a download may hold in memory now (#2449): the ceiling while a flush
+/// holds every write (what arrives meanwhile is what the disk is behind by, and the flush only
+/// starts when the ceiling covers it, `Synced::fits`), `HOLD_STEADY` otherwise.
+fn hold_budget(shared: &Shared) -> u64 {
+    budget(
+        shared.ceiling.load(Ordering::Relaxed),
+        shared.flushing.load(Ordering::Relaxed),
+    )
+}
+
+/// `hold_budget` with the ceiling `ceiling`, a flush running or not.
+fn budget(ceiling: u64, flushing: bool) -> u64 {
+    if flushing {
+        ceiling
+    } else {
+        ceiling.min(HOLD_STEADY)
+    }
+}
+
+/// The most a download holds in memory (during a flush), `free` being the memory the computer
+/// has free (`crate::ram`, `None` when the system can't say): `HOLD_MAX`, or `FREE_SHARE` of
+/// what is free when that is less, never under `HOLD_STEADY`.
+fn hold_ceiling(free: Option<u64>) -> u64 {
+    free.map_or(HOLD_MAX, |f| (f / FREE_SHARE).clamp(HOLD_STEADY, HOLD_MAX))
 }
 
 /// The memory a connection's bytes not yet written take: `writing` batches on their way to the
@@ -6974,8 +7629,14 @@ struct Pace {
 
 impl Pace {
     fn new() -> Self {
+        Pace::since(std::time::Instant::now())
+    }
+
+    /// A response whose bytes have been coming since `started`: its answer, when its body is
+    /// read only later (the probe's, `Ctx::probe_answered`).
+    fn since(started: std::time::Instant) -> Self {
         Pace {
-            started: std::time::Instant::now(),
+            started,
             received: 0,
             on_disk: Duration::ZERO,
         }
@@ -7100,6 +7761,19 @@ fn shed_bar(one: u64, link: u64, receiving: usize) -> u64 {
 /// that every connection fell under it and was shed, all at once (#782).
 fn yardstick(received: u64, elapsed: Duration) -> Option<u64> {
     (received >= 256 * 1024 && elapsed >= BEST_AFTER).then(|| rate(received, elapsed))
+}
+
+/// Whether a connection stood still for the disk within `SHED_GRACE` (`disk_held`): the disk sets
+/// the pace, and a connection silent meanwhile isn't stalled on the network. Once a backlog is
+/// held to `HOLD_STEADY` again after a flush (#2449), connections write it out while they claim
+/// little, the others receive, and #2400's stall check reconnected them (1 or 2 in
+/// `a_slow_disk_does_not_stop_the_transfer`, and the disk model's downloads stood still).
+fn disk_sets_the_pace(ctx: &Ctx) -> bool {
+    ctx.shared
+        .disk_held
+        .lock()
+        .unwrap()
+        .is_some_and(|t| t.elapsed() < SHED_GRACE)
 }
 
 /// Whether connection `id` should reconnect (`too_slow`), its next byte `at`; never unless
@@ -7634,6 +8308,25 @@ mod tests {
         assert!(too_slow(crawl, three, end, 62 << 10, None), "a last piece");
     }
 
+    /// #2449: a download holds the most memory for its disk only while a flush holds the writes,
+    /// and never more than its share of the memory the computer has free.
+    #[test]
+    fn memory_for_the_disk_follows_the_flush_and_the_free_memory() {
+        let mib = 1u64 << 20;
+        // Plenty free (or the system can't say): the full ceiling.
+        assert_eq!(hold_ceiling(None), HOLD_MAX);
+        assert_eq!(hold_ceiling(Some(16 << 30)), HOLD_MAX);
+        // 1 GiB free: an eighth of it.
+        assert_eq!(hold_ceiling(Some(1 << 30)), 128 * mib);
+        // Almost nothing free: what a download needs between flushes, no less.
+        assert_eq!(hold_ceiling(Some(64 * mib)), HOLD_STEADY);
+        // Between flushes, `HOLD_STEADY` whatever the ceiling; during one, the ceiling.
+        assert_eq!(budget(HOLD_MAX, false), HOLD_STEADY);
+        assert_eq!(budget(HOLD_MAX, true), HOLD_MAX);
+        assert_eq!(budget(128 * mib, true), 128 * mib);
+        assert_eq!(budget(HOLD_STEADY, true), HOLD_STEADY);
+    }
+
     #[test]
     fn flush_step_scales_with_the_file() {
         assert_eq!(sync_bytes(24 << 20), 3 << 19);
@@ -7988,5 +8681,44 @@ mod tests {
                 "{old} -> {target}"
             );
         }
+    }
+
+    #[test]
+    fn fresh_validators_match_and_reject() {
+        let host = "dl.example.com";
+        let at = Url::parse("https://dl.example.com/file.zip").unwrap();
+        let lm = "Wed, 21 Oct 2015 07:28:00 GMT";
+        let lm2 = "Wed, 21 Oct 2015 08:00:00 GMT";
+        let ours = copy_validators("\"v1\"", host, lm);
+
+        // Matching ETag passes.
+        let same = copy_validators("\"v1\"", host, lm);
+        assert!(validators_match(&ours, &same, &at, true));
+
+        // Different ETag with matching Last-Modified and length passes (per-node ETag).
+        let per_node = copy_validators("\"v2\"", host, lm);
+        assert!(validators_match(&ours, &per_node, &at, true));
+        assert!(!validators_match(&ours, &per_node, &at, false));
+
+        // Different ETag and different Last-Modified fails.
+        let changed = copy_validators("\"v2\"", host, lm2);
+        assert!(!validators_match(&ours, &changed, &at, true));
+
+        // Server omits validators on probe: allowed (overlap check verifies bytes).
+        assert!(validators_match(&ours, &Validators::default(), &at, true));
+
+        // Whole-file digest mismatch rejects even if ETag is absent; match accepts.
+        let mut with_digest = ours;
+        with_digest.digests = vec!["sha-256=aaaa".to_owned()];
+        let wrong_digest = Validators {
+            digests: vec!["sha-256=bbbb".to_owned()],
+            ..Default::default()
+        };
+        assert!(!validators_match(&with_digest, &wrong_digest, &at, true));
+        let right_digest = Validators {
+            digests: vec!["sha-256=aaaa".to_owned()],
+            ..Default::default()
+        };
+        assert!(validators_match(&with_digest, &right_digest, &at, true));
     }
 }

@@ -968,7 +968,7 @@ impl DamagedDialog {
             &[],
             &[
                 (crate::i18n::t("Close"), kit::Style::Outlined, true),
-                (crate::i18n::t("Redownload"), kit::Style::Filled, true),
+                (crate::i18n::t("Redownload"), kit::Style::Go, true),
             ],
         ) {
             AskOut::Button(1) => Outcome::Done(true),
@@ -1309,6 +1309,7 @@ mod tests {
             finishing: None,
             kept: None,
             checksum_warning: None,
+            mirrors: Vec::new(),
         };
         snap.kept = Some(Arc::new(state));
         item.snap = Some(snap);

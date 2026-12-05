@@ -65,12 +65,10 @@ pub fn install_fonts(defs: &mut egui::FontDefinitions, font_dir: Option<&std::pa
         ("tahoma-bold", "tahomabd.ttf"),
         ("arial-bold", "arialbd.ttf"),
     ] {
-        let fonts = match font_dir.and_then(|d| crate::theme::read_font(&d.join(file))) {
-            Some(bytes) => {
-                defs.font_data.insert(
-                    family.into(),
-                    std::sync::Arc::new(crate::theme::font_data(bytes)),
-                );
+        let fonts = match font_dir.and_then(|d| crate::theme::fonts_folder_font(&d.join(file))) {
+            Some(data) => {
+                defs.font_data
+                    .insert(family.into(), std::sync::Arc::new(data));
                 vec![family.to_owned()]
             }
             _ => ui.clone(),
@@ -4514,6 +4512,10 @@ pub fn multiline_light(
             mouse_wheel: false,
             ..Default::default()
         })
+        // Scroll to the caret in the same pass: `.vertical_scroll_offset(off)` below cancels
+        // egui's animated `offset_target` on the next pass, so an animated scroll never moves
+        // `out.state.clamped_offset()`.
+        .animated(false)
         .vertical_scroll_offset(off)
         .show(&mut child, |ui| {
             // Its own id, known before it draws (keep_selection_on_right_click).
@@ -5946,7 +5948,7 @@ pub fn status_mark(ui: &Ui, p: &Painter, mark: crate::icons::Mark, min: Pos2, on
 
 /// An SVG icon in `rc` (on screen) through `p` (so it keeps to a list's clip), rasterized at the
 /// screen's pixel size on whole pixels, so it stays sharp at every scale.
-fn paint_icon(ui: &Ui, p: &Painter, src: egui::ImageSource<'static>, rc: Rect) {
+pub(crate) fn paint_icon(ui: &Ui, p: &Painter, src: egui::ImageSource<'static>, rc: Rect) {
     use egui::emath::GuiRounding as _;
     let rc = rc.round_to_pixels(ui.ctx().pixels_per_point());
     let img = egui::Image::new(src)
@@ -9406,6 +9408,8 @@ mod tests {
         rtl: bool,
         /// Where the last pass drew the box's text on screen (its left and right ends).
         text_span: Option<(f32, f32)>,
+        /// Top y of the galley drawn by the last pass.
+        text_y: Option<f32>,
     }
 
     impl TextBoxRun {
@@ -9431,6 +9435,7 @@ mod tests {
                 access: None,
                 rtl: false,
                 text_span: None,
+                text_y: None,
             };
             run.pass(Vec::new());
             run
@@ -9461,15 +9466,18 @@ mod tests {
                 }
             });
             out.textures_delta.clear();
-            self.text_span = out.shapes.iter().find_map(|c| match &c.shape {
+            let text_box = out.shapes.iter().find_map(|c| match &c.shape {
                 egui::Shape::Text(t) if t.galley.text() == self.value && !self.value.is_empty() => {
                     Some((
                         t.pos.x + t.galley.rect.left(),
                         t.pos.x + t.galley.rect.right(),
+                        t.pos.y,
                     ))
                 }
                 _ => None,
             });
+            self.text_span = text_box.map(|(l, r, _)| (l, r));
+            self.text_y = text_box.map(|(_, _, y)| y);
             out.platform_output
                 .commands
                 .into_iter()
@@ -9669,6 +9677,84 @@ example.org"; // values typed in, not texts to translate
         b.click(at, Secondary);
         assert_eq!(b.selection(), (0, text.chars().count()));
         assert_eq!(b.choose(egui::Key::C), [text]);
+    }
+
+    /// #2423: navigating down and back up with the Up/Down Arrow keys scrolls the multi-line
+    /// box to keep the caret in view instead of leaving the scroll offset pinned.
+    #[test]
+    fn a_multi_line_box_follows_arrow_keys_up_and_down() {
+        use egui::PointerButton::Primary;
+        let text = (0..12)
+            .map(|i| format!("EXT{i:02}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let mut b = TextBoxRun::with(&text, true);
+        b.rc = Rect::from_min_size(pos2(20.0, 20.0), egui::vec2(380.0, 59.0));
+        b.pass(Vec::new());
+        let top_y = b.text_y.expect("drawn text top");
+        let at = b.rc.left_top() + egui::vec2(10.0, 8.0);
+        b.click(at, Primary);
+        for _ in 0..11 {
+            b.typed(egui::Key::ArrowDown, "", Default::default());
+        }
+        let scrolled_y = b.text_y.expect("drawn text after ArrowDown");
+        assert!(
+            scrolled_y < top_y - 20.0,
+            "ArrowDown did not scroll down: top_y={top_y}, scrolled_y={scrolled_y}"
+        );
+        for _ in 0..11 {
+            b.typed(egui::Key::ArrowUp, "", Default::default());
+        }
+        let back_y = b.text_y.expect("drawn text after ArrowUp");
+        assert!(
+            (back_y - top_y).abs() < 1.0,
+            "ArrowUp did not scroll back up: top_y={top_y}, scrolled_y={scrolled_y}, back_y={back_y}"
+        );
+        // Also the exact report sequence: scroll to the bottom, click the last line, press Up
+        // Arrow repeatedly back to the first line.
+        b.pass(vec![
+            egui::Event::PointerMoved(b.rc.center()),
+            egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Line,
+                delta: egui::vec2(0.0, -20.0),
+                modifiers: Default::default(),
+                phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Unknown,
+            },
+        ]);
+        b.pass(Vec::new());
+        let wheel_bottom_y = b.text_y.expect("drawn text after wheel");
+        assert!(
+            wheel_bottom_y < top_y - 20.0,
+            "wheel did not scroll down: top_y={top_y}, wheel_bottom_y={wheel_bottom_y}"
+        );
+        b.click(pos2(b.rc.left() + 60.0, b.rc.bottom() - 8.0), Primary);
+        assert!(
+            b.selection().0 > 50,
+            "click at bottom did not place caret near end: {:?}",
+            b.selection()
+        );
+        for _ in 0..11 {
+            b.typed(egui::Key::ArrowUp, "", Default::default());
+        }
+        assert_eq!(
+            b.selection(),
+            (5, 5),
+            "11 ArrowUps from bottom line end should reach end of first line"
+        );
+        b.typed(egui::Key::ArrowUp, "", Default::default());
+        assert_eq!(
+            b.selection(),
+            (0, 0),
+            "caret did not reach start after ArrowUp"
+        );
+        let wheel_back_y = b
+            .text_y
+            .expect("drawn text after ArrowUp from bottom click");
+        assert!(
+            (wheel_back_y - top_y).abs() < 1.0,
+            "ArrowUp from bottom did not scroll back up: top_y={top_y}, wheel_bottom_y={wheel_bottom_y}, wheel_back_y={wheel_back_y}"
+        );
     }
 
     /// An open menu takes the keys whole: its item's letter, pressed as the system sends it (the

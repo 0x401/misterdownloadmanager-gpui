@@ -73,6 +73,10 @@
 #. {n} = a number (keep the braces as they are)
 @plural	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.
 #. count in a dialog box
+#. the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
+#. {n} = a number (keep the braces as they are)
+@plural	Waiting for {n} download to finish.|Waiting for {n} downloads to finish.	Waiting for {n} download to finish.|Waiting for {n} downloads to finish.
+#. count in a dialog box
 #. under the first failed downloads in the summary of a group of downloads: {n} more failed (Show in list shows them all)
 #. {n} = a number (keep the braces as they are)
 @plural	and {n} more|and {n} more	and {n} more|and {n} more
@@ -677,6 +681,24 @@
 #. text in the Options window; text in phoneoptions.rs
 #. Options → Add an account: a note under the user name and password fields (Mega-Debrid bans the address for some minutes after a few wrong passwords)
 	After a few wrong passwords the service blocks this connection for some minutes.	After a few wrong passwords the service blocks this connection for some minutes.
+#. text in a dialog box
+#. the Exit when done window, under "Waiting for 2 downloads to finish.": after they finish, MDM closes
+	After that, Mister Download Manager will exit.	After that, Mister Download Manager will exit.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then sleep
+#. {n} = a number (keep the braces as they are)
+	After that, the computer will go to sleep in {n} seconds.	After that, the computer will go to sleep in {n} seconds.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then hibernate
+#. {n} = a number (keep the braces as they are)
+	After that, the computer will hibernate in {n} seconds.	After that, the computer will hibernate in {n} seconds.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then shut down
+#. {n} = a number (keep the braces as they are)
+	After that, the computer will shut down in {n} seconds.	After that, the computer will shut down in {n} seconds.
+#. text in a dialog box
+#. the Hang up modem when done window, under "Waiting for 2 downloads to finish.": after they finish, the dial-up connection is ended
+	After that, the dial-up connection will be ended.	After that, the dial-up connection will be ended.
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Aland Islands	Aland Islands
@@ -3910,6 +3932,9 @@
 #. text in the Scheduler window
 #. tooltip on the Scheduler's weekdays when none is ticked
 	No day is ticked: the queue will not start	No day is ticked: the queue will not start
+#. text in a dialog box
+#. the Turn off computer window, once every download running has finished (or failed, or was stopped): the countdown follows
+	No download is running any more.	No download is running any more.
 #. message or event log entry in the main window
 	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.
 #. text in preview.rs
@@ -6134,8 +6159,6 @@
 	The download list could not be saved: {error}. Changes are kept while MDM runs.	The download list could not be saved: {error}. Changes are kept while MDM runs.
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phoneoptions.rs
 	The download manager you already know, rebuilt to be faster. Free and open source under the GNU GPL, version 3 or later. Videos are found by yt-dlp; torrents run on librqbit.	The download manager you already know, rebuilt to be faster. Free and open source under the GNU GPL, version 3 or later. Videos are found by yt-dlp; torrents run on librqbit.
-#. text in a dialog box
-	The download queue is done.	The download queue is done.
 #. text in errors.rs
 #. error installing ffmpeg: the file downloaded isn't the build named in the list of builds MDM accepts (its checksum differs), so it was thrown away
 	the downloaded ffmpeg isn't the build MDM's list of checked builds names, so it wasn't installed	the downloaded ffmpeg isn't the build MDM's list of checked builds names, so it wasn't installed

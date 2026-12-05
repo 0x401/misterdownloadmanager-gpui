@@ -90,6 +90,11 @@
 #, machine
 @plural	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.	Цей імпорт змінить {n} параметр. Перевірте його та натисніть «Застосувати».|Цей імпорт змінить {n} параметри. Перевірте їх і натисніть «Застосувати».|Цей імпорт змінить {n} параметрів. Перевірте їх і натисніть «Застосувати».
 #. count in a dialog box
+#. the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Waiting for {n} download to finish.|Waiting for {n} downloads to finish.	Очікування завершення {n} завантаження.|Очікування завершення {n} завантажень.|Очікування завершення {n} завантажень.
+#. count in a dialog box
 #. under the first failed downloads in the summary of a group of downloads: {n} more failed (Show in list shows them all)
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -859,6 +864,29 @@
 #. Options → Add an account: a note under the user name and password fields (Mega-Debrid bans the address for some minutes after a few wrong passwords)
 #, machine
 	After a few wrong passwords the service blocks this connection for some minutes.	Після кількох неправильних паролів служба блокує це з’єднання на кілька хвилин.
+#. text in a dialog box
+#. the Exit when done window, under "Waiting for 2 downloads to finish.": after they finish, MDM closes
+#, machine
+	After that, Mister Download Manager will exit.	Після цього Mister Download Manager завершить роботу.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then sleep
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will go to sleep in {n} seconds.	Після цього комп'ютер перейде в режим сну через {n} с.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then hibernate
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will hibernate in {n} seconds.	Після цього комп'ютер перейде в режим глибокого сну через {n} с.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then shut down
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will shut down in {n} seconds.	Після цього комп'ютер вимкнеться через {n} с.
+#. text in a dialog box
+#. the Hang up modem when done window, under "Waiting for 2 downloads to finish.": after they finish, the dial-up connection is ended
+#, machine
+	After that, the dial-up connection will be ended.	Після цього комутоване з'єднання буде розірвано.
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -5069,6 +5097,10 @@
 #. tooltip on the Scheduler's weekdays when none is ticked
 #, machine
 	No day is ticked: the queue will not start	Жоден день не позначено: черга не запуститься
+#. text in a dialog box
+#. the Turn off computer window, once every download running has finished (or failed, or was stopped): the countdown follows
+#, machine
+	No download is running any more.	Немає активних завантажень.
 #. message or event log entry in the main window
 #, machine
 	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.	У буфері обміну не знайдено посилань для завантаження. Скопіюйте текст із посиланнями http, https, ftp або magnet і спробуйте ще раз.

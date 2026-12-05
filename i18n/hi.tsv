@@ -90,6 +90,11 @@
 #, machine
 @plural	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.	यह आयात {n} सेटिंग बदलता है। इसकी जाँच करें, फिर 'लागू करें' चुनें।|यह आयात {n} सेटिंग्स बदलता है। इनकी जाँच करें, फिर 'लागू करें' चुनें।
 #. count in a dialog box
+#. the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Waiting for {n} download to finish.|Waiting for {n} downloads to finish.	{n} डाउनलोड पूरा होने की प्रतीक्षा की जा रही है।|{n} डाउनलोड पूरे होने की प्रतीक्षा की जा रही है।
+#. count in a dialog box
 #. under the first failed downloads in the summary of a group of downloads: {n} more failed (Show in list shows them all)
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -859,6 +864,29 @@
 #. Options → Add an account: a note under the user name and password fields (Mega-Debrid bans the address for some minutes after a few wrong passwords)
 #, machine
 	After a few wrong passwords the service blocks this connection for some minutes.	कुछ गलत पासवर्ड के बाद सेवा इस कनेक्शन को कुछ मिनटों के लिए ब्लॉक कर देती है।
+#. text in a dialog box
+#. the Exit when done window, under "Waiting for 2 downloads to finish.": after they finish, MDM closes
+#, machine
+	After that, Mister Download Manager will exit.	इसके बाद, Mister Download Manager बंद हो जाएगा।
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then sleep
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will go to sleep in {n} seconds.	इसके बाद, कंप्यूटर {n} सेकंड में स्लीप मोड में चला जाएगा।
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then hibernate
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will hibernate in {n} seconds.	इसके बाद, कंप्यूटर {n} सेकंड में हाइबरनेट हो जाएगा।
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then shut down
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will shut down in {n} seconds.	इसके बाद, कंप्यूटर {n} सेकंड में शट डाउन हो जाएगा।
+#. text in a dialog box
+#. the Hang up modem when done window, under "Waiting for 2 downloads to finish.": after they finish, the dial-up connection is ended
+#, machine
+	After that, the dial-up connection will be ended.	इसके बाद, डायल-अप कनेक्शन समाप्त कर दिया जाएगा।
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -5074,6 +5102,10 @@
 #. tooltip on the Scheduler's weekdays when none is ticked
 #, machine
 	No day is ticked: the queue will not start	कोई दिन चुना नहीं गया है: कतार शुरू नहीं होगी
+#. text in a dialog box
+#. the Turn off computer window, once every download running has finished (or failed, or was stopped): the countdown follows
+#, machine
+	No download is running any more.	अब कोई डाउनलोड नहीं चल रहा है।
 #. message or event log entry in the main window
 #, machine
 	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.	क्लिपबोर्ड में कोई डाउनलोड लिंक नहीं मिला। इसमें http, https, ftp या मैग्नेट लिंक वाला टेक्स्ट कॉपी करें, और फिर से प्रयास करें।

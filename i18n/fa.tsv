@@ -89,6 +89,11 @@
 #, machine
 @plural	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.	این وارد کردن، {n} تنظیم را تغییر می‌دهد. آن را بررسی کنید، سپس «اعمال» را انتخاب کنید.|این وارد کردن، {n} تنظیم را تغییر می‌دهد. آن‌ها را بررسی کنید، سپس «اعمال» را انتخاب کنید.
 #. count in a dialog box
+#. the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Waiting for {n} download to finish.|Waiting for {n} downloads to finish.	در انتظار پایان یافتن {n} بارگیری.|در انتظار پایان یافتن {n} بارگیری.
+#. count in a dialog box
 #. under the first failed downloads in the summary of a group of downloads: {n} more failed (Show in list shows them all)
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -849,6 +854,29 @@
 #. Options → Add an account: a note under the user name and password fields (Mega-Debrid bans the address for some minutes after a few wrong passwords)
 #, machine
 	After a few wrong passwords the service blocks this connection for some minutes.	پس از چند رمز عبور اشتباه، سرویس این اتصال را برای چند دقیقه مسدود می‌کند.
+#. text in a dialog box
+#. the Exit when done window, under "Waiting for 2 downloads to finish.": after they finish, MDM closes
+#, machine
+	After that, Mister Download Manager will exit.	پس از آن، Mister Download Manager بسته خواهد شد.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then sleep
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will go to sleep in {n} seconds.	پس از آن، رایانه ظرف {n} ثانیه به حالت خواب خواهد رفت.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then hibernate
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will hibernate in {n} seconds.	پس از آن، رایانه ظرف {n} ثانیه به حالت خواب زمستانی خواهد رفت.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then shut down
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will shut down in {n} seconds.	پس از آن، رایانه ظرف {n} ثانیه خاموش خواهد شد.
+#. text in a dialog box
+#. the Hang up modem when done window, under "Waiting for 2 downloads to finish.": after they finish, the dial-up connection is ended
+#, machine
+	After that, the dial-up connection will be ended.	پس از آن، اتصال شماره‌گیری قطع خواهد شد.
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -5046,6 +5074,10 @@
 #. tooltip on the Scheduler's weekdays when none is ticked
 #, machine
 	No day is ticked: the queue will not start	هیچ روزی علامت نخورده است: صف شروع نخواهد شد
+#. text in a dialog box
+#. the Turn off computer window, once every download running has finished (or failed, or was stopped): the countdown follows
+#, machine
+	No download is running any more.	دیگر هیچ بارگیری‌ای در حال اجرا نیست.
 #. message or event log entry in the main window
 #, machine
 	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.	هیچ پیوند بارگیری در کلیپ‌بورد یافت نشد. متنی حاوی پیوندهای http، https، ftp یا magnet را کپی کرده و دوباره امتحان کنید.

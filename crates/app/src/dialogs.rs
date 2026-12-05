@@ -5384,172 +5384,353 @@ impl LimitNotice {
     }
 }
 
-// ---- Turn off computer countdown (light) ---------------------------------------------------
+// ---- When done: the wait for the downloads, then the countdown (light) ---------------------
 
-/// After a queue with "Turn off computer when done": a 30 s countdown that can be cancelled
-/// (or skipped) before the computer shuts down, sleeps or hibernates. IDM's own prompt is
-/// [unknown] (lab); turning a computer off unannounced is not acceptable.
-pub struct TurnOffCountdown {
-    mode: crate::queue::TurnOff,
-    force: bool,
-    deadline: std::time::Instant,
+/// A queue's or a download's "when done" (hang up, exit, turn the computer off), from the moment
+/// it is asked for until it acts. It waits while any download still runs or finishes (#2535: a
+/// download's own "Turn off computer when done" turned the computer off 30 s after that one
+/// finished, and the others still running were cut off), saying how many; then, for Turn off, a
+/// 30 s countdown that can be cancelled (or skipped) before the computer shuts down, sleeps or
+/// hibernates. Hang up and Exit act once the wait is over, without a countdown, as before. IDM's
+/// own prompt is [unknown] (lab); turning a computer off unannounced is not acceptable.
+pub struct WhenDoneCountdown {
+    w: crate::queue::WhenDone,
+    /// When the countdown ends: none while downloads run or finish (it hasn't started).
+    deadline: Option<std::time::Instant>,
 }
 
-impl TurnOffCountdown {
+/// Where a "when done" is ([`WhenDoneCountdown::step`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WhenDoneStep {
+    /// Waiting for this many downloads, still running or finishing.
+    Waiting(usize),
+    /// Counting down to Turn off: this long left.
+    Counting(std::time::Duration),
+    /// To be done now.
+    Act,
+}
+
+impl WhenDoneCountdown {
     pub const SECONDS: u64 = 30;
 
-    pub fn new(mode: crate::queue::TurnOff, force: bool) -> Self {
-        TurnOffCountdown {
-            mode,
-            force,
-            deadline: std::time::Instant::now() + std::time::Duration::from_secs(Self::SECONDS),
+    pub fn new(w: crate::queue::WhenDone) -> Self {
+        WhenDoneCountdown { w, deadline: None }
+    }
+
+    /// What it does once its wait (and countdown) is over.
+    pub fn when_done(&self) -> crate::queue::WhenDone {
+        self.w
+    }
+
+    /// Another "when done" while this one waits or counts down (a queue's and a download's):
+    /// one wait for both, each action once. A Turn off already chosen keeps its mode.
+    pub fn join(&mut self, w: crate::queue::WhenDone) {
+        self.w.hang_up |= w.hang_up;
+        self.w.exit |= w.exit;
+        if self.w.turn_off.is_none() {
+            self.w.turn_off = w.turn_off;
+            self.w.force = w.force;
         }
     }
 
-    /// `Done` when the time is up or "Turn off now" was pressed; `Closed` on Cancel.
-    pub fn show(&mut self, ctx: &egui::Context) -> Outcome<()> {
-        use crate::queue::TurnOff;
-        let left = self
+    /// Where it is now, with `busy` downloads still running or finishing
+    /// (`App::busy_downloads`). The countdown starts once none is; one starting meanwhile (a
+    /// queue's next file) holds it again, and it starts over after that one.
+    pub fn step(&mut self, busy: usize, now: std::time::Instant) -> WhenDoneStep {
+        if busy > 0 {
+            self.deadline = None;
+            return WhenDoneStep::Waiting(busy);
+        }
+        if self.w.turn_off.is_none() {
+            return WhenDoneStep::Act;
+        }
+        let end = *self
             .deadline
-            .saturating_duration_since(std::time::Instant::now());
-        ctx.request_repaint_after(std::time::Duration::from_millis(250));
-        // Whole sentences: the verb's form and place differ between languages.
-        let sentence = match self.mode {
-            TurnOff::ShutDown => crate::i18n::t("The computer will shut down in {n} seconds."),
-            TurnOff::Sleep => crate::i18n::t("The computer will go to sleep in {n} seconds."),
-            TurnOff::Hibernate => crate::i18n::t("The computer will hibernate in {n} seconds."),
+            .get_or_insert(now + std::time::Duration::from_secs(Self::SECONDS));
+        let left = end.saturating_duration_since(now);
+        if left.is_zero() {
+            WhenDoneStep::Act
+        } else {
+            WhenDoneStep::Counting(left)
+        }
+    }
+
+    /// The window's two lines at `step`: whole sentences, as the verb's form and place differ
+    /// between languages.
+    pub fn lines(&self, step: WhenDoneStep) -> [String; 2] {
+        use crate::queue::TurnOff;
+        let seconds = |left: std::time::Duration| {
+            crate::i18n::integer(left.as_secs() + u64::from(left.subsec_millis() > 0))
         };
+        let shuts = |template: &str, n: &str| crate::i18n::fmt(template, &[("n", n)]);
+        match step {
+            WhenDoneStep::Waiting(n) => {
+                let first = crate::i18n::tn(
+                    n as u64,
+                    // i18n: the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
+                    "Waiting for {n} download to finish.",
+                    "Waiting for {n} downloads to finish.",
+                );
+                let all = crate::i18n::integer(Self::SECONDS);
+                let then = match (self.w.turn_off, self.w.exit) {
+                    (Some(TurnOff::ShutDown), _) => shuts(
+                        // i18n: the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then shut down
+                        crate::i18n::t("After that, the computer will shut down in {n} seconds."),
+                        &all,
+                    ),
+                    (Some(TurnOff::Sleep), _) => shuts(
+                        // i18n: the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then sleep
+                        crate::i18n::t("After that, the computer will go to sleep in {n} seconds."),
+                        &all,
+                    ),
+                    (Some(TurnOff::Hibernate), _) => shuts(
+                        // i18n: the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then hibernate
+                        crate::i18n::t("After that, the computer will hibernate in {n} seconds."),
+                        &all,
+                    ),
+                    (None, true) => {
+                        // i18n: the Exit when done window, under "Waiting for 2 downloads to finish.": after they finish, MDM closes
+                        crate::i18n::t("After that, Mister Download Manager will exit.").to_owned()
+                    }
+                    (None, false) => {
+                        // i18n: the Hang up modem when done window, under "Waiting for 2 downloads to finish.": after they finish, the dial-up connection is ended
+                        crate::i18n::t("After that, the dial-up connection will be ended.")
+                            .to_owned()
+                    }
+                };
+                [first, then]
+            }
+            WhenDoneStep::Counting(_) | WhenDoneStep::Act => {
+                let n = seconds(left_of(step));
+                let sentence = match self.w.turn_off {
+                    Some(TurnOff::Sleep) => {
+                        crate::i18n::t("The computer will go to sleep in {n} seconds.")
+                    }
+                    Some(TurnOff::Hibernate) => {
+                        crate::i18n::t("The computer will hibernate in {n} seconds.")
+                    }
+                    _ => crate::i18n::t("The computer will shut down in {n} seconds."),
+                };
+                [
+                    // i18n: the Turn off computer window, once every download running has finished (or failed, or was stopped): the countdown follows
+                    crate::i18n::t("No download is running any more.").to_owned(),
+                    shuts(sentence, &n),
+                ]
+            }
+        }
+    }
+
+    /// `Done` once its wait and countdown are over, or "Turn off now" was pressed; `Closed` on
+    /// Cancel (while it waits too). `busy`: the downloads still running or finishing.
+    pub fn show(&mut self, ctx: &egui::Context, busy: usize) -> Outcome<()> {
+        let step = self.step(busy, std::time::Instant::now());
+        if step == WhenDoneStep::Act {
+            return Outcome::Done(());
+        }
+        ctx.request_repaint_after(std::time::Duration::from_millis(250));
+        // A phone keeps its queue's "Close the app" (its only one) waiting without a window:
+        // a desktop window isn't drawn there.
+        if crate::app::phone::active(ctx) && matches!(step, WhenDoneStep::Waiting(_)) {
+            return Outcome::Open;
+        }
+        let waiting = matches!(step, WhenDoneStep::Waiting(_));
+        let [first, second] = self.lines(step);
+        // Tahoma −11 averages about 5.5 px a character: as wide as the longer line needs, a
+        // longer one still wraps (and the window grows).
+        let longest = first.chars().count().max(second.chars().count());
+        let width = (longest as f32 * 5.6 + 30.0).clamp(374.0, 520.0);
+        let extra = grow_extra(ctx, "turn-off");
+        // The buttons' English places (in 374), centred in a wider window.
+        let shift = (width - 374.0) / 2.0;
         question(
             ctx,
             "turn-off",
             "Mister Download Manager",
-            [374.0, 100.0],
+            [width, 100.0 + extra],
             false,
             winui::LIGHT_BG(),
             |ui, o| {
                 let p = ui.painter().clone();
                 let black = winui::LIGHT_TEXT();
-                winui::text(
+                let right = o.x + width - 11.0;
+                let a = winui::paragraph(&p, o.x + 11.0, o.y + 21.0, &first, black, right, 13.0);
+                let b = winui::paragraph(
                     &p,
                     o.x + 11.0,
-                    o.y + 21.0,
-                    crate::i18n::t("The download queue is done."),
+                    o.y + 21.0 + 13.0 * a as f32,
+                    &second,
                     black,
+                    right,
+                    13.0,
                 );
-                let line = crate::i18n::fmt(
-                    sentence,
-                    &[(
-                        "n",
-                        &crate::i18n::integer(left.as_secs() + u64::from(left.subsec_millis() > 0)),
-                    )],
-                );
-                winui::text(&p, o.x + 11.0, o.y + 34.0, &line, black);
-                // As wide as their labels in this language (#192): a longer one pushes Cancel
-                // right.
-                let [now_at, cancel_at] = winui::button_row_from_left(
-                    &p,
-                    &[("Turn off now", 94.0, 90.0), ("Cancel", 194.0, 73.0)],
-                    10.0,
-                    363.0,
-                    200.0,
-                )[..] else {
-                    unreachable!("two buttons")
+                grow_to(ui.ctx(), "turn-off", a + b, 2);
+                let y = 63.0 + grow_extra(ui.ctx(), "turn-off");
+                // While it waits, Cancel alone: nothing turns the computer off before the
+                // downloads are done. As wide as their labels in this language (#192): a longer
+                // one pushes Cancel right.
+                let row = if waiting {
+                    winui::button_row_from_left(
+                        &p,
+                        &[("Cancel", (width - 73.0) / 2.0, 73.0)],
+                        10.0,
+                        width - 11.0,
+                        200.0,
+                    )
+                } else {
+                    winui::button_row_from_left(
+                        &p,
+                        &[
+                            ("Turn off now", 94.0 + shift, 90.0),
+                            ("Cancel", 194.0 + shift, 73.0),
+                        ],
+                        10.0,
+                        width - 11.0,
+                        200.0,
+                    )
                 };
-                let now = winui::button_light(
-                    ui,
-                    r(o, now_at.0, 63.0, now_at.1, 21.0),
-                    "Turn off now",
-                    ButtonKind::Normal,
-                    false,
-                )
-                .clicked();
+                let now = !waiting
+                    && winui::button_light(
+                        ui,
+                        r(o, row[0].0, y, row[0].1, 21.0),
+                        "Turn off now",
+                        ButtonKind::Normal,
+                        false,
+                    )
+                    .clicked();
+                let cancel_at = row[row.len() - 1];
                 let cancel = winui::button_light(
                     ui,
-                    r(o, cancel_at.0, 63.0, cancel_at.1, 21.0),
+                    r(o, cancel_at.0, y, cancel_at.1, 21.0),
                     "Cancel",
                     ButtonKind::Default,
                     false,
                 )
                 .clicked();
                 // Enter: Cancel, the default button.
-                if cancel || winui::escape_pressed(ui) || winui::enter_pressed(ui) {
-                    Outcome::Closed
-                } else if now || left.is_zero() {
-                    Outcome::Done(())
-                } else {
-                    Outcome::Open
-                }
+                let cancel = cancel || winui::escape_pressed(ui) || winui::enter_pressed(ui);
+                Self::answer(cancel, now)
             },
         )
     }
 
-    /// Shut down, sleep or hibernate now.
-    pub fn execute(&self) {
-        #[cfg(not(target_os = "android"))]
-        use crate::queue::TurnOff;
-        #[cfg(windows)]
+    /// The window's answer to its buttons: Cancel closes it (nothing is done), "Turn off now"
+    /// acts at once; the time running out comes from [`Self::step`].
+    pub fn answer(cancel: bool, now: bool) -> Outcome<()> {
+        if cancel {
+            Outcome::Closed
+        } else if now {
+            Outcome::Done(())
+        } else {
+            Outcome::Open
+        }
+    }
+}
+
+/// [`WhenDoneStep::Counting`]'s time left (none once it acts).
+fn left_of(step: WhenDoneStep) -> std::time::Duration {
+    match step {
+        WhenDoneStep::Counting(left) => left,
+        _ => std::time::Duration::ZERO,
+    }
+}
+
+/// Tests only: MDM_TEST_TURN_OFF=<file>. Nothing is turned off, put to sleep, hibernated or
+/// hung up: what would have been done goes to the log and is added to that file, a line each.
+/// An off-screen copy (MDM_OFFSCREEN) and this crate's tests never do it either (they only log).
+/// Never set for users.
+const TEST_TURN_OFF: &str = "MDM_TEST_TURN_OFF";
+
+/// Whether a "when done" power action (`what`) stays undone, logged only: a test's copy of MDM
+/// ([`TEST_TURN_OFF`], [`crate::hands_off`]).
+pub fn power_held_for_test(what: &str) -> bool {
+    let file = std::env::var_os(TEST_TURN_OFF).filter(|v| !v.is_empty());
+    if file.is_none() && !crate::hands_off() {
+        return false;
+    }
+    tracing::warn!("when done (a test's copy: nothing done): {what}");
+    if let Some(file) = file {
+        use std::io::Write;
+        let at = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(file)
         {
-            use std::os::windows::process::CommandExt;
-            let mut cmd = std::process::Command::new("shutdown");
-            match self.mode {
-                TurnOff::ShutDown => cmd.args(["/s", "/t", "0"]),
-                TurnOff::Hibernate => cmd.arg("/h"),
-                TurnOff::Sleep => {
-                    if !crate::win32::sleep(self.force) {
-                        // i18n: why the computer could not be put to sleep (fills {error})
-                        tell_turn_off_failed(crate::i18n::t("Windows refused").to_owned());
-                    }
-                    return;
+            let _ = writeln!(f, "{at} {what}");
+        }
+    }
+    true
+}
+
+/// Shut down, sleep or hibernate now (`force`: don't let other programs hold it up).
+pub fn turn_off(mode: crate::queue::TurnOff, force: bool) {
+    #[cfg(not(target_os = "android"))]
+    use crate::queue::TurnOff;
+    if power_held_for_test(&format!("turn off: {mode:?}, force {force}")) {
+        return;
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let mut cmd = std::process::Command::new("shutdown");
+        match mode {
+            TurnOff::ShutDown => cmd.args(["/s", "/t", "0"]),
+            TurnOff::Hibernate => cmd.arg("/h"),
+            TurnOff::Sleep => {
+                if !crate::win32::sleep(force) {
+                    // i18n: why the computer could not be put to sleep (fills {error})
+                    tell_turn_off_failed(crate::i18n::t("Windows refused").to_owned());
                 }
-            };
-            // "Force processes to terminate": don't wait for programs that hold it up.
-            if self.force {
-                cmd.arg("/f");
+                return;
             }
-            // No console window flashing up (CREATE_NO_WINDOW).
-            cmd.creation_flags(0x0800_0000);
-            run_or_tell(cmd);
+        };
+        // "Force processes to terminate": don't wait for programs that hold it up.
+        if force {
+            cmd.arg("/f");
         }
-        // Linux: systemd, as the desktop's own menu does; forcing ignores the programs that ask
-        // to delay it (inhibitors).
-        #[cfg(target_os = "linux")]
-        {
-            let verb = match self.mode {
-                TurnOff::ShutDown => "poweroff",
-                TurnOff::Hibernate => "hibernate",
-                TurnOff::Sleep => "suspend",
-            };
-            let mut cmd = std::process::Command::new("systemctl");
-            cmd.arg(verb);
-            if self.force {
-                cmd.arg("--ignore-inhibitors");
-            }
-            run_or_tell(cmd);
+        // No console window flashing up (CREATE_NO_WINDOW).
+        cmd.creation_flags(0x0800_0000);
+        run_or_tell(cmd);
+    }
+    // Linux: systemd, as the desktop's own menu does; forcing ignores the programs that ask
+    // to delay it (inhibitors).
+    #[cfg(target_os = "linux")]
+    {
+        let verb = match mode {
+            TurnOff::ShutDown => "poweroff",
+            TurnOff::Hibernate => "hibernate",
+            TurnOff::Sleep => "suspend",
+        };
+        let mut cmd = std::process::Command::new("systemctl");
+        cmd.arg(verb);
+        if force {
+            cmd.arg("--ignore-inhibitors");
         }
-        // macOS: through System Events, as the Apple menu does (macOS has no separate
-        // hibernate: its sleep writes memory to disk as set up); apps can still object.
-        #[cfg(target_os = "macos")]
-        {
-            let script = match self.mode {
-                TurnOff::ShutDown => "tell application \"System Events\" to shut down",
-                TurnOff::Hibernate | TurnOff::Sleep => {
-                    "tell application \"System Events\" to sleep"
-                }
-            };
-            let mut cmd = std::process::Command::new("osascript");
-            cmd.args(["-e", script]);
-            run_or_tell(cmd);
-            let _ = self.force;
-        }
-        // Android: no app may shut the phone down or put it to sleep.
-        #[cfg(target_os = "android")]
-        {
-            let _ = (self.mode, self.force);
-            tell_turn_off_failed(
-                // i18n: why the phone could not be turned off after the queue (fills {error}, Android)
-                crate::i18n::t("Android doesn't let apps turn the phone off").to_owned(),
-            );
-        }
+        run_or_tell(cmd);
+    }
+    // macOS: through System Events, as the Apple menu does (macOS has no separate
+    // hibernate: its sleep writes memory to disk as set up); apps can still object.
+    #[cfg(target_os = "macos")]
+    {
+        let script = match mode {
+            TurnOff::ShutDown => "tell application \"System Events\" to shut down",
+            TurnOff::Hibernate | TurnOff::Sleep => "tell application \"System Events\" to sleep",
+        };
+        let mut cmd = std::process::Command::new("osascript");
+        cmd.args(["-e", script]);
+        run_or_tell(cmd);
+        let _ = force;
+    }
+    // Android: no app may shut the phone down or put it to sleep.
+    #[cfg(target_os = "android")]
+    {
+        let _ = (mode, force);
+        tell_turn_off_failed(
+            // i18n: why the phone could not be turned off after the queue (fills {error}, Android)
+            crate::i18n::t("Android doesn't let apps turn the phone off").to_owned(),
+        );
     }
 }
 

@@ -90,6 +90,11 @@
 #, machine
 @plural	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.	یہ امپورٹ {n} ترتیب کو تبدیل کرتا ہے۔ اسے چیک کریں، پھر لاگو کریں منتخب کریں۔|یہ امپورٹ {n} ترتیبات کو تبدیل کرتا ہے۔ انہیں چیک کریں، پھر لاگو کریں منتخب کریں۔
 #. count in a dialog box
+#. the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Waiting for {n} download to finish.|Waiting for {n} downloads to finish.	{n} ڈاؤن لوڈ کے مکمل ہونے کا انتظار کیا جا رہا ہے۔|{n} ڈاؤن لوڈز کے مکمل ہونے کا انتظار کیا جا رہا ہے۔
+#. count in a dialog box
 #. under the first failed downloads in the summary of a group of downloads: {n} more failed (Show in list shows them all)
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -859,6 +864,29 @@
 #. Options → Add an account: a note under the user name and password fields (Mega-Debrid bans the address for some minutes after a few wrong passwords)
 #, machine
 	After a few wrong passwords the service blocks this connection for some minutes.	چند غلط پاس ورڈز کے بعد سروس اس کنکشن کو چند منٹ کے لیے بلاک کر دیتی ہے۔
+#. text in a dialog box
+#. the Exit when done window, under "Waiting for 2 downloads to finish.": after they finish, MDM closes
+#, machine
+	After that, Mister Download Manager will exit.	اس کے بعد، Mister Download Manager بند ہو جائے گا۔
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then sleep
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will go to sleep in {n} seconds.	اس کے بعد، کمپیوٹر {n} سیکنڈ میں سلیپ پر چلا جائے گا۔
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then hibernate
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will hibernate in {n} seconds.	اس کے بعد، کمپیوٹر {n} سیکنڈ میں ہائبرنیٹ ہو جائے گا۔
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then shut down
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will shut down in {n} seconds.	اس کے بعد، کمپیوٹر {n} سیکنڈ میں شٹ ڈاؤن ہو جائے گا۔
+#. text in a dialog box
+#. the Hang up modem when done window, under "Waiting for 2 downloads to finish.": after they finish, the dial-up connection is ended
+#, machine
+	After that, the dial-up connection will be ended.	اس کے بعد، ڈائل اپ کنکشن ختم کر دیا جائے گا۔
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -5074,6 +5102,10 @@
 #. tooltip on the Scheduler's weekdays when none is ticked
 #, machine
 	No day is ticked: the queue will not start	کوئی دن منتخب نہیں کیا گیا: قطار شروع نہیں ہوگی
+#. text in a dialog box
+#. the Turn off computer window, once every download running has finished (or failed, or was stopped): the countdown follows
+#, machine
+	No download is running any more.	کوئی ڈاؤن لوڈ اب فعال نہیں ہے۔
 #. message or event log entry in the main window
 #, machine
 	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.	کلپ بورڈ میں کوئی ڈاؤن لوڈ لنک نہیں ملا۔ http، https، ftp یا میگنیٹ لنکس والا متن کاپی کریں اور دوبارہ کوشش کریں۔

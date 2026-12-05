@@ -90,6 +90,11 @@
 #, machine
 @plural	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.	Atharraichidh an t-ion-phortadh seo {n} roghainn. Thoir sùil air, agus an uairsin tagh "Cuir an gnìomh".|Atharraichidh an t-ion-phortadh seo {n} roghainn. Thoir sùil orra, agus an uairsin tagh "Cuir an gnìomh".|Atharraichidh an t-ion-phortadh seo {n} roghainnean. Thoir sùil orra, agus an uairsin tagh "Cuir an gnìomh".|Atharraichidh an t-ion-phortadh seo {n} roghainn. Thoir sùil orra, agus an uairsin tagh "Cuir an gnìomh".
 #. count in a dialog box
+#. the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Waiting for {n} download to finish.|Waiting for {n} downloads to finish.	A' feitheamh ri crìoch a chur air {n} luchdadh a-nuas.|A' feitheamh ri crìoch a chur air {n} luchdadh a-nuas.|A' feitheamh ri crìoch a chur air {n} luchdadh a-nuas.|A' feitheamh ri crìoch a chur air {n} luchdadh a-nuas.
+#. count in a dialog box
 #. under the first failed downloads in the summary of a group of downloads: {n} more failed (Show in list shows them all)
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -859,6 +864,29 @@
 #. Options → Add an account: a note under the user name and password fields (Mega-Debrid bans the address for some minutes after a few wrong passwords)
 #, machine
 	After a few wrong passwords the service blocks this connection for some minutes.	Às dèidh beagan fhaclan-faire ceàrr, cuiridh an t-seirbheis bacadh air a’ cheangal seo airson beagan mhionaidean.
+#. text in a dialog box
+#. the Exit when done window, under "Waiting for 2 downloads to finish.": after they finish, MDM closes
+#, machine
+	After that, Mister Download Manager will exit.	Às dèidh sin, fàgaidh Mister Download Manager an aplacaid.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then sleep
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will go to sleep in {n} seconds.	Às dèidh sin, thèid an coimpiutair a chadal ann an {n} diog.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then hibernate
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will hibernate in {n} seconds.	Às dèidh sin, thèid an coimpiutair a chur ann an cadal a' gheamhraidh ann an {n} diog.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then shut down
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will shut down in {n} seconds.	Às dèidh sin, cuiridh an coimpiutair dheth ann an {n} diog.
+#. text in a dialog box
+#. the Hang up modem when done window, under "Waiting for 2 downloads to finish.": after they finish, the dial-up connection is ended
+#, machine
+	After that, the dial-up connection will be ended.	Às dèidh sin, thèid an ceangal dial-up a chur gu crìch.
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -5083,6 +5111,10 @@
 #. tooltip on the Scheduler's weekdays when none is ticked
 #, machine
 	No day is ticked: the queue will not start	Chan eil latha air a thaghadh: cha tòisich an ciudha
+#. text in a dialog box
+#. the Turn off computer window, once every download running has finished (or failed, or was stopped): the countdown follows
+#, machine
+	No download is running any more.	Chan eil luchdadh a-nuas sam bith a' ruith tuilleadh.
 #. message or event log entry in the main window
 #, machine
 	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.	Cha deach ceanglaichean luchdadh a-nuas a lorg sa chlàr-bhòrd. Dèan lethbhreac de theacsa le ceanglaichean http, https, ftp no magnet ann, agus feuch a-rithist.

@@ -90,6 +90,11 @@
 #, machine
 @plural	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.	Ta uvoz spremeni {n} nastavitev. Preverite jo in izberite Uveljavi.|Ta uvoz spremeni {n} nastavitvi. Preverite ju in izberite Uveljavi.|Ta uvoz spremeni {n} nastavitve. Preverite jih in izberite Uveljavi.|Ta uvoz spremeni {n} nastavitev. Preverite jih in izberite Uveljavi.
 #. count in a dialog box
+#. the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Waiting for {n} download to finish.|Waiting for {n} downloads to finish.	Čakanje na dokončanje {n} prenosa.|Čakanje na dokončanje {n} prenosov.|Čakanje na dokončanje {n} prenosov.|Čakanje na dokončanje {n} prenosov.
+#. count in a dialog box
 #. under the first failed downloads in the summary of a group of downloads: {n} more failed (Show in list shows them all)
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -859,6 +864,29 @@
 #. Options → Add an account: a note under the user name and password fields (Mega-Debrid bans the address for some minutes after a few wrong passwords)
 #, machine
 	After a few wrong passwords the service blocks this connection for some minutes.	Po nekaj napačnih geslih storitev za nekaj minut blokira to povezavo.
+#. text in a dialog box
+#. the Exit when done window, under "Waiting for 2 downloads to finish.": after they finish, MDM closes
+#, machine
+	After that, Mister Download Manager will exit.	Nato se bo program Mister Download Manager zaprl.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then sleep
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will go to sleep in {n} seconds.	Nato bo računalnik čez {n} s preklopil v spanje.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then hibernate
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will hibernate in {n} seconds.	Nato bo računalnik čez {n} s preklopil v mirovanje.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then shut down
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will shut down in {n} seconds.	Nato se bo računalnik čez {n} s zaustavil.
+#. text in a dialog box
+#. the Hang up modem when done window, under "Waiting for 2 downloads to finish.": after they finish, the dial-up connection is ended
+#, machine
+	After that, the dial-up connection will be ended.	Nato bo klicna povezava prekinjena.
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -5083,6 +5111,10 @@
 #. tooltip on the Scheduler's weekdays when none is ticked
 #, machine
 	No day is ticked: the queue will not start	Noben dan ni označen: čakalna vrsta se ne bo zagnala
+#. text in a dialog box
+#. the Turn off computer window, once every download running has finished (or failed, or was stopped): the countdown follows
+#, machine
+	No download is running any more.	Noben prenos se več ne izvaja.
 #. message or event log entry in the main window
 #, machine
 	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.	V odložišču niso bile najdene nobene povezave za prenos. Kopirajte besedilo s povezavami http, https, ftp ali magnetnimi povezavami in poskusite znova.

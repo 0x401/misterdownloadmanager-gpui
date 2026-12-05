@@ -90,6 +90,11 @@
 #, machine
 @plural	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.	මෙම ආයාත කිරීමෙන් {n} සැකසුමක් වෙනස් වේ. එය පරීක්ෂා කර, පසුව 'යොදන්න' තෝරන්න.|මෙම ආයාත කිරීමෙන් සැකසුම් {n}ක් වෙනස් වේ. ඒවා පරීක්ෂා කර, පසුව 'යොදන්න' තෝරන්න.
 #. count in a dialog box
+#. the Turn off computer / Exit when done window: it waits until no download is still running or finishing (writing its file, being extracted…); {n} = how many are left
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Waiting for {n} download to finish.|Waiting for {n} downloads to finish.	{n} බාගැනීමක් අවසන් වන තෙක් රැඳී සිටියි.|{n} බාගැනීම් අවසන් වන තෙක් රැඳී සිටියි.
+#. count in a dialog box
 #. under the first failed downloads in the summary of a group of downloads: {n} more failed (Show in list shows them all)
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -865,6 +870,29 @@
 #. Options → Add an account: a note under the user name and password fields (Mega-Debrid bans the address for some minutes after a few wrong passwords)
 #, machine
 	After a few wrong passwords the service blocks this connection for some minutes.	වැරදි මුරපද කිහිපයක් ඇතුළත් කළ පසු, සේවාව මෙම සම්බන්ධතාව මිනිත්තු කිහිපයක් සඳහා අවහිර කරයි.
+#. text in a dialog box
+#. the Exit when done window, under "Waiting for 2 downloads to finish.": after they finish, MDM closes
+#, machine
+	After that, Mister Download Manager will exit.	ඉන්පසු, Mister Download Manager වෙතින් ඉවත් වනු ඇත.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then sleep
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will go to sleep in {n} seconds.	ඉන්පසු, තත්පර {n}කින් පරිගණකය නිද්‍රා ප්‍රකාරයට යනු ඇත.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then hibernate
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will hibernate in {n} seconds.	ඉන්පසු, තත්පර {n}කින් පරිගණකය හයිබර්නේට් වනු ඇත.
+#. text in a dialog box
+#. the Turn off computer window, under "Waiting for 2 downloads to finish.": after they finish, a countdown of {n} seconds, then shut down
+#. {n} = a number (keep the braces as they are)
+#, machine
+	After that, the computer will shut down in {n} seconds.	ඉන්පසු, තත්පර {n}කින් පරිගණකය වසා දමනු ඇත.
+#. text in a dialog box
+#. the Hang up modem when done window, under "Waiting for 2 downloads to finish.": after they finish, the dial-up connection is ended
+#, machine
+	After that, the dial-up connection will be ended.	ඉන්පසු, ඩයල්-අප් සබැඳුම අවසන් කෙරෙනු ඇත.
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -5097,6 +5125,10 @@
 #. tooltip on the Scheduler's weekdays when none is ticked
 #, machine
 	No day is ticked: the queue will not start	කිසිදු දිනයක් තෝරා නොමැත: පෝලිම ආරම්භ නොවනු ඇත
+#. text in a dialog box
+#. the Turn off computer window, once every download running has finished (or failed, or was stopped): the countdown follows
+#, machine
+	No download is running any more.	තවදුරටත් කිසිදු බාගැනීමක් ක්‍රියාත්මක නොවේ.
 #. message or event log entry in the main window
 #, machine
 	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.	ක්ලිප්බෝඩයේ බාගැනීම් සබැඳි හමු නොවීය. http, https, ftp හෝ magnet සබැඳි අඩංගු පෙළක් පිටපත් කර නැවත උත්සාහ කරන්න.

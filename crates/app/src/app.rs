@@ -1980,8 +1980,10 @@ pub struct App {
     /// Renames on completion being checked beside the window first ([`RenameCheck`]): the
     /// name asked for, and the answer to come.
     rename_checks: Vec<(u64, String, std::sync::mpsc::Receiver<RenameCheck>)>,
-    /// A finished queue asked to turn the computer off: the countdown, cancellable.
-    turn_off: Option<dialogs::TurnOffCountdown>,
+    /// A queue's or a download's "when done" (hang up, exit, turn the computer off), asked for
+    /// and not done yet: it waits for the downloads still running or finishing, then (Turn off)
+    /// counts down; cancellable throughout (#2535).
+    turn_off: Option<dialogs::WhenDoneCountdown>,
     /// The global speed cap shared by every download (Speed Limiter settings).
     global: std::sync::Arc<mdm_engine::limiter::Limiter>,
     /// Connection caps learned per host, shared by every download.
@@ -11684,12 +11686,33 @@ impl App {
     }
 
     /// A queue's, or a download's (its progress window's Options on completion), "when done":
-    /// hang up, turn the computer off (a countdown first), or exit.
+    /// hang up, turn the computer off (a countdown first), or exit. Each waits until no
+    /// download is still running or finishing (#2535, [`Self::busy_downloads`]): a download's
+    /// own one fired as that one finished and cut off the others, and a queue's now waits for
+    /// the downloads outside it too. The wait and the countdown are one window
+    /// ([`dialogs::WhenDoneCountdown`]); a second "when done" meanwhile joins it.
     fn when_done(&mut self, w: crate::queue::WhenDone) {
+        if !(w.hang_up || w.exit || w.turn_off.is_some()) {
+            return;
+        }
+        tracing::info!(
+            "when done: {w:?}, once the {} downloads running or finishing are done",
+            self.busy_downloads()
+        );
+        match &mut self.turn_off {
+            Some(t) => t.join(w),
+            None => self.turn_off = Some(dialogs::WhenDoneCountdown::new(w)),
+        }
+        self.ui_ctx.request_repaint();
+    }
+
+    /// A "when done" whose wait (and countdown) is over: hang up, then turn the computer off,
+    /// or exit. A shutdown ends MDM as Windows' own does, saved as Exit saves it (#1156).
+    fn when_done_now(&mut self, w: crate::queue::WhenDone, ctx: &egui::Context) {
         // Ends dial-up (RAS) connections; nothing happens without one. Windows only: macOS and
         // Linux have no dial-up command to call.
         #[cfg(windows)]
-        if w.hang_up {
+        if w.hang_up && !dialogs::power_held_for_test("hang up") {
             crate::launch::spawn("rasdial", move || {
                 let _ = std::process::Command::new("rasdial")
                     .arg("/disconnect")
@@ -11697,12 +11720,42 @@ impl App {
             });
         }
         if let Some(mode) = w.turn_off {
-            self.turn_off = Some(dialogs::TurnOffCountdown::new(mode, w.force));
+            tracing::info!("when done: turn off ({mode:?})");
+            dialogs::turn_off(mode, w.force);
         } else if w.exit {
             tracing::info!("when done: exit");
-            let ctx = self.ui_ctx.clone();
-            self.quit(&ctx);
+            self.quit(ctx);
         }
+    }
+
+    /// How many downloads are still running or finishing (#2535): their engine runs (its last
+    /// bytes written, flushed and the file named included) or is about to, or a step MDM takes
+    /// after it isn't over: its archive's test (#1661) or the re-fetch of its damaged parts, a newer helper
+    /// looked for to try it again (#1544), its rename on completion, its archive's extraction,
+    /// its file or part file being moved, or a send to a paired device. Failed, stopped and
+    /// queued downloads aren't. Every "when done" waits until there are none.
+    fn busy_downloads(&self) -> usize {
+        let mut ids: std::collections::HashSet<u64> = self
+            .items
+            .iter()
+            .filter(|i| {
+                // Started, its place being looked at first (videoplace.rs), or its part file
+                // moving before it goes on (#1739): running, as for its queue.
+                i.live.is_some() || self.video_places.waiting(i.id) || i.move_from.is_some()
+            })
+            .map(|i| i.id)
+            .collect();
+        ids.extend(self.tests.holding());
+        ids.extend(self.refetching.iter().map(|(id, _)| *id));
+        ids.extend(self.healing.keys().copied());
+        ids.extend(self.renaming.iter().map(|(id, _)| *id));
+        ids.extend(self.rename_checks.iter().map(|(id, _, _)| *id));
+        // Not `deferred_torrent_queue`: a rename waiting for the torrent engine is saved in the
+        // list and runs after a restart, so it never holds the computer on all night.
+        ids.extend(self.extracts.busy_ids());
+        ids.extend(self.mover.moving_ids());
+        ids.extend(self.moving_parts.iter().map(|(id, _)| *id));
+        ids.len() + self.send_jobs.len()
     }
 
     /// Files dragged out of Download complete (#869) or the list (#1210) that the drop target
@@ -17444,13 +17497,20 @@ impl App {
         {
             self.limit_notice = None;
         }
-        if let Some(t) = &mut self.turn_off {
-            match t.show(ctx) {
-                Outcome::Open => {}
-                Outcome::Closed => self.turn_off = None,
-                Outcome::Done(()) => {
-                    t.execute();
-                    self.turn_off = None;
+        if self.turn_off.is_some() {
+            let busy = self.busy_downloads();
+            if let Some(t) = &mut self.turn_off {
+                match t.show(ctx, busy) {
+                    Outcome::Open => {}
+                    Outcome::Closed => {
+                        tracing::info!("when done: cancelled");
+                        self.turn_off = None;
+                    }
+                    Outcome::Done(()) => {
+                        let w = t.when_done();
+                        self.turn_off = None;
+                        self.when_done_now(w, ctx);
+                    }
                 }
             }
         }
@@ -25746,5 +25806,474 @@ mod torrent_save_file_tests {
         assert!(app.torrent_dlg.is_some());
         assert!(app.file_infos.is_empty());
         app.torrent_dlg = None;
+    }
+}
+
+/// #2535: every "when done" (a download's own, a queue's) waits until no download is still
+/// running or finishing, then counts down. Nothing here turns anything off: the tests stop at
+/// the step that would act, and a test's copy only logs it anyway (`dialogs::turn_off`).
+#[cfg(test)]
+mod when_done_wait_tests {
+    use super::*;
+    use crate::dialogs::{WhenDoneCountdown, WhenDoneStep};
+    use crate::queue::{TurnOff, WhenDone};
+    use mdm_labserver::{Config, Faults, LabServer};
+
+    /// Slow CI runners: a download or an extraction gets this long, the test going on as soon
+    /// as it is done.
+    const PATIENCE: Duration = Duration::from_secs(60);
+
+    const SHUT_DOWN: WhenDone = WhenDone {
+        hang_up: false,
+        exit: false,
+        turn_off: Some(TurnOff::ShutDown),
+        force: false,
+    };
+
+    fn runtime() -> &'static tokio::runtime::Runtime {
+        Box::leak(Box::new(
+            tokio::runtime::Builder::new_multi_thread()
+                .worker_threads(2)
+                .enable_all()
+                .build()
+                .unwrap(),
+        ))
+    }
+
+    fn app_with(rt: &tokio::runtime::Runtime, items: Vec<Item>) -> std::mem::ManuallyDrop<App> {
+        let loaded = store::Loaded {
+            next_id: 100,
+            items,
+            columns: None,
+            settings: Settings {
+                // No windows: the test looks at the rows.
+                show_progress: false,
+                show_complete: false,
+                ..Settings::default()
+            },
+            queues: Vec::new(),
+        };
+        let (_, commands) = std::sync::mpsc::channel();
+        // Never dropped: an App saves its list as it goes.
+        std::mem::ManuallyDrop::new(App::assemble(
+            &egui::Context::default(),
+            rt.handle().clone(),
+            commands,
+            loaded,
+            crate::Start::Shown,
+        ))
+    }
+
+    fn server(rt: &tokio::runtime::Runtime, faults: Faults) -> LabServer {
+        rt.block_on(LabServer::start(Config {
+            faults,
+            ..Config::default()
+        }))
+        .unwrap()
+    }
+
+    /// Download `id` of the server's `size` bytes into `dir`, not started.
+    fn row(id: u64, s: &LabServer, dir: &std::path::Path, size: u64) -> Item {
+        let port = s.addr().port();
+        let url = format!("http://127.0.0.1:{port}/gen/{size}/file-{id}.bin?seed={id}");
+        let mut item = Item::new(
+            id,
+            url.parse().unwrap(),
+            dir.join(format!("file-{id}.bin")),
+            Category::General,
+        );
+        item.status = Status::Queued;
+        item
+    }
+
+    fn get(app: &App, id: u64) -> &Item {
+        app.items.iter().find(|i| i.id == id).unwrap()
+    }
+
+    /// The window's frames (its polls) until `done`, at most [`PATIENCE`].
+    fn until(app: &mut App, what: &str, done: impl Fn(&App) -> bool) {
+        let ctx = egui::Context::default();
+        let end = Instant::now() + PATIENCE;
+        while !done(app) {
+            assert!(Instant::now() < end, "never came: {what}");
+            app.poll(&ctx);
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    /// Where the "when done" is now, as the window's frame finds it.
+    fn step(app: &mut App, now: Instant) -> WhenDoneStep {
+        let busy = app.busy_downloads();
+        app.turn_off.as_mut().expect("a when done").step(busy, now)
+    }
+
+    /// The issue: one download with "Turn off computer when done" finishes while another still
+    /// runs. The countdown doesn't start until that one is done too, and then counts the 30 s.
+    #[test]
+    fn a_downloads_turn_off_waits_for_the_one_still_running() {
+        let rt = runtime();
+        let fast = server(rt, Faults::default());
+        // The other one stops at 256 KB of its 1 MB until the test lets it go on.
+        let slow = server(
+            rt,
+            Faults {
+                stall_at: Some(256 << 10),
+                ..Faults::default()
+            },
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = app_with(
+            rt,
+            vec![
+                row(1, &fast, dir.path(), 64 << 10),
+                row(2, &slow, dir.path(), 1 << 20),
+            ],
+        );
+        app.start(1, false);
+        app.start(2, false);
+        until(&mut app, "the fast one complete", |a| {
+            get(a, 1).status == Status::Complete
+        });
+        assert!(get(&app, 2).live.is_some(), "the other one still runs");
+        // Its progress window's Options on completion (`close_finished`) asks for it.
+        app.when_done(SHUT_DOWN);
+        let t0 = Instant::now();
+        assert_eq!(step(&mut app, t0), WhenDoneStep::Waiting(1));
+        assert_eq!(
+            app.turn_off
+                .as_ref()
+                .unwrap()
+                .lines(WhenDoneStep::Waiting(1))[0],
+            "Waiting for 1 download to finish."
+        );
+        // However long it takes: no countdown while it runs.
+        assert_eq!(
+            step(&mut app, t0 + Duration::from_secs(600)),
+            WhenDoneStep::Waiting(1)
+        );
+        slow.set_faults(Faults::default());
+        until(&mut app, "the slow one complete", |a| {
+            get(a, 2).status == Status::Complete
+        });
+        let t1 = Instant::now();
+        assert_eq!(
+            step(&mut app, t1),
+            WhenDoneStep::Counting(Duration::from_secs(WhenDoneCountdown::SECONDS))
+        );
+        assert_eq!(
+            step(&mut app, t1 + Duration::from_secs(29)),
+            WhenDoneStep::Counting(Duration::from_secs(1))
+        );
+        assert_eq!(
+            step(&mut app, t1 + Duration::from_secs(30)),
+            WhenDoneStep::Act
+        );
+        assert!(dir.path().join("file-2.bin").exists(), "whole and named");
+    }
+
+    /// A download that fails, or one the user stops, is done for the wait: it doesn't hold the
+    /// computer on for ever.
+    #[test]
+    fn a_failed_or_stopped_download_counts_as_done() {
+        let rt = runtime();
+        // Every request refused (404): it fails at once, for good.
+        let refusing = server(
+            rt,
+            Faults {
+                refuse: Some(404),
+                ..Faults::default()
+            },
+        );
+        let stalling = server(
+            rt,
+            Faults {
+                stall_at: Some(64 << 10),
+                ..Faults::default()
+            },
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = app_with(
+            rt,
+            vec![
+                row(1, &refusing, dir.path(), 64 << 10),
+                row(2, &stalling, dir.path(), 1 << 20),
+            ],
+        );
+        app.start(1, false);
+        app.start(2, false);
+        app.when_done(SHUT_DOWN);
+        assert_eq!(step(&mut app, Instant::now()), WhenDoneStep::Waiting(2));
+        until(&mut app, "the refused one failed", |a| {
+            get(a, 1).status == Status::Error
+        });
+        assert_eq!(step(&mut app, Instant::now()), WhenDoneStep::Waiting(1));
+        until(&mut app, "the other one under way", |a| {
+            get(a, 2).downloaded > 0
+        });
+        app.stop(2);
+        until(&mut app, "the stopped one ended", |a| {
+            get(a, 2).live.is_none()
+        });
+        assert_eq!(get(&app, 2).status, Status::Stopped);
+        assert!(matches!(
+            step(&mut app, Instant::now()),
+            WhenDoneStep::Counting(_)
+        ));
+    }
+
+    /// Downloads waiting in a queue that isn't running, or added for later, never started:
+    /// they don't hold it. A queue's "when done" also waits for a download outside the queue
+    /// that is running then (it didn't before #2535).
+    #[test]
+    fn queued_downloads_dont_hold_it_and_a_queues_waits_for_the_others() {
+        let rt = runtime();
+        let s = server(
+            rt,
+            Faults {
+                stall_at: Some(64 << 10),
+                ..Faults::default()
+            },
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = app_with(
+            rt,
+            vec![
+                row(1, &s, dir.path(), 1 << 20),
+                row(2, &s, dir.path(), 1 << 20),
+                row(3, &s, dir.path(), 1 << 20),
+            ],
+        );
+        app.queues[0].items = vec![1, 2];
+        assert_eq!(app.busy_downloads(), 0);
+        app.when_done(SHUT_DOWN);
+        assert!(matches!(
+            step(&mut app, Instant::now()),
+            WhenDoneStep::Counting(_)
+        ));
+        app.turn_off = None;
+        // Download 3, outside the queue, runs; the queue's own run is over.
+        app.start(3, false);
+        app.queues[0].items.clear();
+        app.queues[0].schedule.turn_off = Some(TurnOff::Hibernate);
+        app.queue_done(0);
+        assert_eq!(step(&mut app, Instant::now()), WhenDoneStep::Waiting(1));
+        app.stop(3);
+        until(&mut app, "the outside one stopped", |a| {
+            get(a, 3).live.is_none()
+        });
+        assert!(matches!(
+            step(&mut app, Instant::now()),
+            WhenDoneStep::Counting(_)
+        ));
+        assert_eq!(
+            app.turn_off.as_ref().unwrap().when_done().turn_off,
+            Some(TurnOff::Hibernate)
+        );
+    }
+
+    /// A ZIP holding one empty file, `setup.exe`, stored.
+    fn tiny_zip() -> Vec<u8> {
+        let name = b"setup.exe";
+        let le16 = |v: usize| (v as u16).to_le_bytes();
+        let le32 = |v: usize| (v as u32).to_le_bytes();
+        let common = [&le16(20)[..], &[0; 4], &[0, 0, 0x21, 0], &[0; 12]].concat();
+        let local = [
+            &b"PK\x03\x04"[..],
+            &common,
+            &le16(name.len()),
+            &le16(0),
+            name,
+        ]
+        .concat();
+        let central = [
+            &b"PK\x01\x02"[..],
+            &le16(20),
+            &common,
+            &le16(name.len()),
+            &[0; 12],
+            &le32(0),
+            name,
+        ]
+        .concat();
+        let end = [
+            &b"PK\x05\x06"[..],
+            &[0; 4],
+            &le16(1),
+            &le16(1),
+            &le32(central.len()),
+            &le32(local.len()),
+            &le16(0),
+        ]
+        .concat();
+        [local, central, end].concat()
+    }
+
+    /// A download's finishing steps hold it: its archive's extraction (Options → Archives'
+    /// "Extract when done") is part of it being done.
+    #[test]
+    fn an_extraction_after_the_download_holds_it() {
+        let rt = runtime();
+        let dir = tempfile::tempdir().unwrap();
+        let archive = dir.path().join("tools.zip");
+        std::fs::write(&archive, tiny_zip()).unwrap();
+        let mut zip = Item::new(
+            1,
+            "http://127.0.0.1:9/tools.zip".parse().unwrap(),
+            archive,
+            Category::Compressed,
+        );
+        zip.status = Status::Complete;
+        let mut app = app_with(rt, vec![zip]);
+        app.settings.extract_auto = true;
+        // As the download finishes (`poll`): its archive queued for extraction.
+        let a = &mut *app;
+        a.extracts.finished(1, &a.items, &a.settings);
+        app.when_done(SHUT_DOWN);
+        assert_eq!(step(&mut app, Instant::now()), WhenDoneStep::Waiting(1));
+        until(&mut app, "the extraction over", |a| {
+            a.extracts.busy_ids().next().is_none()
+        });
+        assert!(matches!(
+            step(&mut app, Instant::now()),
+            WhenDoneStep::Counting(_)
+        ));
+        // Beside the archive, or in a folder of its own (Options → Archives says which).
+        let out = [
+            dir.path().join("setup.exe"),
+            dir.path().join("tools").join("setup.exe"),
+        ];
+        assert!(
+            out.iter().any(|f| f.exists()),
+            "extracted: {:?}",
+            get(&app, 1).log
+        );
+    }
+
+    /// The window says how many downloads it waits for, as that changes, then counts down; a
+    /// download starting during the countdown holds it again, and it starts over after it.
+    #[test]
+    fn the_window_says_how_many_it_waits_for_then_counts_down() {
+        let mut t = WhenDoneCountdown::new(SHUT_DOWN);
+        let t0 = Instant::now();
+        let mut lines = |busy, at| {
+            let s = t.step(busy, at);
+            (s, t.lines(s))
+        };
+        let (s, [a, b]) = lines(2, t0);
+        assert_eq!(s, WhenDoneStep::Waiting(2));
+        assert_eq!(a, "Waiting for 2 downloads to finish.");
+        assert_eq!(b, "After that, the computer will shut down in 30 seconds.");
+        let (_, [a, _]) = lines(1, t0 + Duration::from_secs(5));
+        assert_eq!(a, "Waiting for 1 download to finish.");
+        let (s, [a, b]) = lines(0, t0 + Duration::from_secs(9));
+        assert_eq!(s, WhenDoneStep::Counting(Duration::from_secs(30)));
+        assert_eq!(a, "No download is running any more.");
+        assert_eq!(b, "The computer will shut down in 30 seconds.");
+        let (_, [_, b]) = lines(0, t0 + Duration::from_millis(19_500));
+        assert_eq!(
+            b, "The computer will shut down in 20 seconds.",
+            "rounded up"
+        );
+        // A queue's next download starts: waiting again; the 30 s start over after it.
+        let (s, _) = lines(1, t0 + Duration::from_secs(20));
+        assert_eq!(s, WhenDoneStep::Waiting(1));
+        let (s, _) = lines(0, t0 + Duration::from_secs(50));
+        assert_eq!(s, WhenDoneStep::Counting(Duration::from_secs(30)));
+        assert_eq!(t.step(0, t0 + Duration::from_secs(80)), WhenDoneStep::Act);
+
+        // Sleep and hibernate say so; Exit and Hang up have no countdown: they act once the wait
+        // is over.
+        let sleep = WhenDone {
+            turn_off: Some(TurnOff::Sleep),
+            ..SHUT_DOWN
+        };
+        let t = WhenDoneCountdown::new(sleep);
+        assert_eq!(
+            t.lines(WhenDoneStep::Waiting(3))[1],
+            "After that, the computer will go to sleep in 30 seconds."
+        );
+        let exit = WhenDone {
+            exit: true,
+            ..WhenDone::default()
+        };
+        let mut t = WhenDoneCountdown::new(exit);
+        let waiting = t.step(1, t0);
+        assert_eq!(
+            t.lines(waiting)[1],
+            "After that, Mister Download Manager will exit."
+        );
+        assert_eq!(t.step(0, t0), WhenDoneStep::Act);
+        let mut t = WhenDoneCountdown::new(WhenDone {
+            hang_up: true,
+            ..WhenDone::default()
+        });
+        assert_eq!(t.step(0, t0), WhenDoneStep::Act);
+        // A second one meanwhile joins the first: both actions, the first Turn off's mode.
+        let mut t = WhenDoneCountdown::new(exit);
+        t.join(sleep);
+        t.join(SHUT_DOWN);
+        let w = t.when_done();
+        assert!(w.exit && w.turn_off == Some(TurnOff::Sleep));
+        assert!(matches!(t.step(0, t0), WhenDoneStep::Counting(_)));
+    }
+
+    /// Cancel (Escape, Enter: Cancel is the default button) while it waits: nothing happens,
+    /// the window goes. Drawn as the app draws it, embedded in a test's context.
+    #[test]
+    fn cancel_while_it_waits() {
+        let ctx = egui::Context::default();
+        let pass = |t: &mut WhenDoneCountdown, key: Option<egui::Key>| {
+            let events = key
+                .map(|key| egui::Event::Key {
+                    key,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers: egui::Modifiers::default(),
+                })
+                .into_iter()
+                .collect();
+            let input = egui::RawInput {
+                events,
+                screen_rect: Some(egui::Rect::from_min_size(
+                    Pos2::ZERO,
+                    egui::vec2(800.0, 600.0),
+                )),
+                ..Default::default()
+            };
+            let mut answer = None;
+            let mut out = ctx.run_ui(input, |ui| answer = Some(t.show(ui.ctx(), 2)));
+            out.textures_delta.clear();
+            answer.unwrap()
+        };
+        for key in [egui::Key::Escape, egui::Key::Enter] {
+            let mut t = WhenDoneCountdown::new(SHUT_DOWN);
+            assert!(matches!(pass(&mut t, None), Outcome::Open), "it waits");
+            assert!(matches!(pass(&mut t, None), Outcome::Open));
+            assert!(
+                matches!(pass(&mut t, Some(key)), Outcome::Closed),
+                "{key:?} cancels"
+            );
+        }
+        // The buttons' answers: Cancel closes it, Turn off now acts, nothing keeps it open.
+        assert!(matches!(
+            WhenDoneCountdown::answer(true, false),
+            Outcome::Closed
+        ));
+        assert!(matches!(
+            WhenDoneCountdown::answer(false, true),
+            Outcome::Done(())
+        ));
+        assert!(matches!(
+            WhenDoneCountdown::answer(false, false),
+            Outcome::Open
+        ));
+    }
+
+    /// A test never turns the computer off: the power actions only log in this crate's tests
+    /// (and in an off-screen copy, or with MDM_TEST_TURN_OFF).
+    #[test]
+    fn a_test_never_turns_the_computer_off() {
+        assert!(crate::dialogs::power_held_for_test("turn off: a test"));
     }
 }

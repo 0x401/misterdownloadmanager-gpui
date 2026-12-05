@@ -16,7 +16,8 @@ pub const REPO: &str = "https://github.com/anefzaoui/misterdownloadmanager";
 /// The creator's GitHub Sponsors page: Help → Support MDM, About's last line. The website, the
 /// extension's popup and the repository's Sponsor button (.github/FUNDING.yml) point there too.
 pub const SPONSORS: &str = "https://github.com/sponsors/anefzaoui";
-const LATEST: &str = "https://api.github.com/repos/anefzaoui/misterdownloadmanager/releases/latest";
+pub(crate) const LATEST: &str =
+    "https://api.github.com/repos/anefzaoui/misterdownloadmanager/releases/latest";
 /// The repository on GitHub (`owner/name`): its release pages when GitHub's API refuses for its
 /// rate limit (#1337).
 const REPO_PATH: &str = "anefzaoui/misterdownloadmanager";
@@ -311,7 +312,12 @@ async fn fetch(
         Err(mdm_tools::Error::Http(e)) if e.status() == Some(reqwest::StatusCode::NOT_FOUND) => {
             return Ok(Found::Latest);
         }
-        Err(mdm_tools::Error::Http(e)) => return Err(e.to_string()),
+        Err(mdm_tools::Error::Http(e)) => {
+            // A connection MDM makes anyway, to a server that is up: when it fails, the network
+            // check works out why (#2545).
+            crate::netcheck::note(&sources.feed, &e);
+            return Err(e.to_string());
+        }
         Err(e) => return Err(e.to_string()),
     };
     parse_release(&String::from_utf8_lossy(&body), current)

@@ -20,6 +20,19 @@ Every download keeps a log of its recent events: retries, redirects, the server'
 6. If it says **this site lets only browsers through**, the site's bot check (Cloudflare's, for one) turned MDM away. MDM has already asked once more connecting the way your browser does, with your browser's cookies for that site, and once under its own name (some checks let a program that says what it is through), and the site still wants its check answered in a browser. Hold **Alt** (**Option** on a Mac) as you click the link: the browser opens it in the tab, runs the site's check there ("Just a moment...", sometimes a box to tick), and keeps the download that comes after it. MDM leaves that download alone for a minute after your click. See [Browser integration](browser-integration.md#keys-to-force-or-prevent-capture).
 7. If it says **the site sent a web page instead of the file**, the link led to the site's own page: a file host's countdown, a captcha, a **Download** button to press, or a sign-in. MDM never saves that page as your file. Click **Open in browser** in the download's progress window (or open the link yourself), finish there, and when the browser starts the real download, MDM's extension hands it to MDM. Without the extension, let the browser download it.
 
+## MDM can't connect, but the browser can {#cant-connect}
+
+When downloads fail with **cannot connect to the server** (or the server doesn't answer) while web pages open fine, something on your computer is usually stopping MDM, a program new to it. MDM works out what on its own and tells you once, in a window called **Why MDM can't connect**, with the steps for that program; the failed download's reason says it in a few words too. It looks only at your own computer and sends nothing anywhere:
+
+- **A security program or firewall blocks MDM.** When the system itself refused MDM's connection, MDM says so for sure; when servers simply don't answer, it names the security program that filters outgoing connections as the likely cause. It knows the steps for Windows Security, Avast, AVG, Kaspersky, ESET, Norton, Bitdefender and McAfee on Windows, Little Snitch and LuLu on macOS, and OpenSnitch and ufw on Linux; for any other it tells you where to look. macOS's own firewall only filters incoming connections, so it never blocks MDM's.
+- **A Windows Firewall rule blocks MDM.** Click **Unblock**: after Windows asks for your permission, MDM turns off just the rules that block its own program, nothing else (they stay listed, turned off, in Windows Defender Firewall → Advanced settings → Outbound Rules). **Firewall settings** opens Windows' **Allow an app through firewall** page.
+- **The proxy doesn't answer**: the one set in **Options → Proxy / Socks**, or the system's.
+- **The DNS chosen in Options → Connection → DNS doesn't answer** while the system's does.
+- **A VPN is connected** and servers stop answering: turn it off once to see if it is the cause.
+- **Secure connections fail** because an antivirus reads HTTPS connections: add MDM to the exceptions of its web or HTTPS scanning.
+
+So that one dead server never blames your antivirus, MDM waits for a second server to fail too (or its own update check) before it names a likely cause; a refusal by the system itself is named at once. Once it's fixed, select the downloads that failed and click **Resume**.
+
 ## A download says Damaged
 
 Its archive's test found files in it that don't read back whole ([Testing archives](link-grabber.md#testing-archives)): hover over **Status** to see which.

@@ -1952,6 +1952,11 @@ pub struct App {
     last_find: Option<crate::find::Query>,
     /// A message with OK: its window title and message: "Cannot find …", an export that failed…
     notice: Option<(&'static str, String)>,
+    /// Why connections fail (#2545, netcheck.rs): the failures waiting for a cause, the check
+    /// running, the causes already told this run.
+    netcheck: crate::netcheck::Watch,
+    /// Its notice: the cause found and the steps for it, while open.
+    netcheck_notice: Option<crate::netcheck::Notice>,
     /// The first private-window download came (#1581): the notice saying they are kept, and
     /// where to turn that off, waits for the message window to be free (`App::private_added`).
     private_notice: bool,
@@ -2904,6 +2909,8 @@ impl App {
             find: None,
             last_find: None,
             notice: None,
+            netcheck: Default::default(),
+            netcheck_notice: None,
             private_notice: false,
             file_confirmation: None,
             importing: Default::default(),
@@ -3810,6 +3817,42 @@ impl App {
             self.settings.private_notice_shown = true;
             // A server (#157) has no screen to say it on.
             self.private_notice = kept && !self.headless;
+        }
+    }
+
+    /// The network check's news (#2545, netcheck.rs): the failures of MDM's own requests (the
+    /// update check) handed to it, and the causes it found: each download it explains gets the
+    /// cause on its error line, and a cause's first time this run opens its notice (the phone:
+    /// the message sheet).
+    fn network_check(&mut self, ctx: &egui::Context) {
+        for (url, symptom) in crate::netcheck::take_noted() {
+            self.netcheck.failed(None, &url, symptom);
+        }
+        for found in self.netcheck.poll(ctx) {
+            for id in &found.ids {
+                if let Some(item) = self.items.iter_mut().find(|i| i.id == *id)
+                    && item.status == Status::Error
+                    && let Some(error) = &item.error
+                {
+                    item.error = Some(crate::netcheck::with_cause(error, &found.cause));
+                    self.dirty = true;
+                }
+            }
+            if !found.show || self.headless {
+                continue;
+            }
+            let notice = crate::netcheck::Notice::new(found.cause);
+            if phone::active(ctx) {
+                if self.notice.is_none() {
+                    self.notice = Some((
+                        // i18n: the window's title (#2545): why MDM can't connect to servers, and what to do
+                        crate::i18n::mark("Why MDM can't connect"),
+                        notice.text(),
+                    ));
+                }
+            } else if self.netcheck_notice.is_none() {
+                self.netcheck_notice = Some(notice);
+            }
         }
     }
 
@@ -4723,6 +4766,9 @@ impl App {
             // Off-screen test copies: Downloads complete's summary of the list's finished and
             // failed downloads, as a batch's group shows it (#2008's shots of its failed lines).
             // A download's windows on the phone (agent B's screenshots and checks).
+            // Why MDM can't connect (#2545): the notice for MDM_TEST_NETCHECK's made-up cause
+            // (netcheck.rs `forced`), else Avast blocking MDM.
+            "netcheck" => self.netcheck_notice = Some(crate::netcheck::shown_for_test()),
             "limit-notice" => {
                 self.limit_notice =
                     Some(dialogs::LimitNotice::new(100, 3, Duration::from_secs(3600)))
@@ -12642,6 +12688,19 @@ impl App {
                 ));
             }
         }
+        // A connection that failed: the network check weighs why (#2545).
+        for id in &failed {
+            if let Some(snap) = self
+                .items
+                .iter()
+                .find(|i| i.id == *id)
+                .and_then(|i| i.snap.as_ref())
+                && let Some(symptom) = snap.failure.as_ref().and_then(crate::netcheck::of_engine)
+            {
+                self.netcheck.failed(Some(*id), &snap.url, symptom);
+            }
+        }
+        self.network_check(ctx);
         let now = Instant::now();
         self.check_limits(now);
         if !finished.is_empty() {
@@ -17075,6 +17134,11 @@ impl App {
         }
         #[cfg(windows)]
         self.software_renderer_offer(ctx);
+        if let Some(d) = &mut self.netcheck_notice
+            && !matches!(d.show(ctx), Outcome::Open)
+        {
+            self.netcheck_notice = None;
+        }
         if let Some(d) = &mut self.about
             && !matches!(d.show(ctx), Outcome::Open)
         {

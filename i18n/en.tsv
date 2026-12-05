@@ -377,6 +377,9 @@
 #. text in a dialog box
 #. the question about a name typed in Save As, above the file's path; the choices are the duplicate question's (numbered name, overwrite)
 	A file with this name is already there:	A file with this name is already there:
+#. text in netcheck.rs
+#. added to a download's error (#2545): the system itself refused MDM's connection
+	a firewall or security program blocks MDM	a firewall or security program blocks MDM
 #. message or event log entry in the main window
 #. Link grabber added a magnet link whose torrent could not be found; {error} says why
 #. {error} = an error message (keep the braces as they are)
@@ -406,6 +409,9 @@
 #. text in whereis.rs
 #. the tooltip of where a download's server is, when a proxy carries the download
 	A proxy carries this download: the place and the time are the proxy's, not the server's.	A proxy carries this download: the place and the time are the proxy's, not the server's.
+#. text in netcheck.rs
+#. added to a download's error (#2545): a proxy that reads secure (HTTPS) connections
+	a proxy may be reading HTTPS	a proxy may be reading HTTPS
 #. text in phonesystem.rs
 #. the phone's Queues tab, under the queues: what a queue is and how a download gets into one
 	A queue downloads its files a few at a time, now or on a schedule. Add a download to one with Download later.	A queue downloads its files a few at a time, now or on a schedule. Add a download to one with Download later.
@@ -455,6 +461,12 @@
 #. text in the Download video window; text in videophone.rs
 #. why the thumbnail-as-cover checkbox is greyed in Download video: the choice is the site's sound in a WebM file, which can't hold a picture
 	A WebM file can't hold a cover: choose M4A, MP3, Opus or FLAC	A WebM file can't hold a cover: choose M4A, MP3, Opus or FLAC
+#. text in netcheck.rs
+#. added to a download's error (#2545): a Windows Firewall rule stops MDM's connections
+	a Windows Firewall rule blocks MDM	a Windows Firewall rule blocks MDM
+#. text in netcheck.rs
+#. the network notice's headline (#2545): Windows Firewall rules ({rules}: their names) block MDM's outgoing connections
+	A Windows Firewall rule blocks MDM's connections ({rules}).	A Windows Firewall rule blocks MDM's connections ({rules}).
 #. text in phonesettings.rs
 #. the phone's Settings: the page of the app's version, its policy and its links
 	About	About
@@ -738,6 +750,12 @@
 #. text in phonesystem.rs
 #. the phone's queue page: a row under the start time when Android's "Alarms & reminders" doesn't allow MDM's alarms; a tap opens that setting
 	Allow alarms for an exact start	Allow alarms for an exact start
+#. text in netcheck.rs
+#. the network notice's steps (#2545) when no security program is known: {windows} = the steps for Windows' own firewall; {program} = MDM's program file
+	Allow MDM ({program}) in your security program's firewall (its application rules or exceptions). {windows}	Allow MDM ({program}) in your security program's firewall (its application rules or exceptions). {windows}
+#. text in netcheck.rs
+#. the network notice's steps (#2545) on Linux and macOS when the firewall isn't known; {program} = MDM's program file
+	Allow MDM's outgoing connections ({program}) in this computer's firewall, or ask whoever set it up.	Allow MDM's outgoing connections ({program}) in this computer's firewall, or ask whoever set it up.
 #. text in settingsnames.rs
 #. Import settings: Options → Connection: the number of connections may go above 32
 	Allow more than 32 connections	Allow more than 32 connections
@@ -1252,6 +1270,9 @@
 #. text in phonesystem.rs
 #. the trailing ... means it is still going on: keep it
 	Check for updates...	Check for updates...
+#. text in netcheck.rs
+#. the network notice's steps (#2545) when no server's name is found
+	Check the internet connection. A VPN, a proxy or a security program's web filter can also stop names from being found: turn it off once and try again.	Check the internet connection. A VPN, a proxy or a security program's web filter can also stop names from being found: turn it off once and try again.
 #. text in errors.rs
 #. what to do when the proxy set in Options didn't let a helper's download connect; {proxy} = the Options tab Proxy / Socks; {name} = yt-dlp, ffmpeg or gallery-dl; {helpers} and {other} = the buttons Helpers and Use another program
 #. {name} = a file name (keep the braces as they are)
@@ -1344,6 +1365,9 @@
 #. text in the Options window
 #. Options → Sites Logins → Cookies for video sites: the title of the window, and the tooltip of the button, that pick a browser profile's folder
 	Choose the profile's folder	Choose the profile's folder
+#. text in netcheck.rs
+#. the network notice's steps (#2545) for the DNS chosen in MDM's Options that doesn't answer; Connection and DNS are names in MDM's Options
+	Choose the system's DNS, or another one, in Options → Connection → DNS.	Choose the system's DNS, or another one, in Options → Connection → DNS.
 #. text in helpers.rs; text in the Options window
 #. file picker title; {name} = yt-dlp or ffmpeg
 #. file picker title; {name} = the program to choose (yt-dlp, ffmpeg, 7-Zip)
@@ -1370,6 +1394,9 @@
 #. text in phonebrowser.rs
 #. the phone's browser's settings: a snackbar once cleared
 	Cleared	Cleared
+#. text in netcheck.rs
+#. the network notice's steps (#2545) for LuLu (macOS); Rules, Show..., Edit Rule, Allow are LuLu's own names
+	Click LuLu's icon in the menu bar → Rules → Show..., find Mister Download Manager, and edit its rule (Edit Rule) to Allow.	Click LuLu's icon in the menu bar → Rules → Show..., find Mister Download Manager, and edit its rule (Edit Rule) to Allow.
 #. message or event log entry in the main window; window title in cnl.rs
 #. title of the notice when Click'n'Load couldn't start
 #. window title: a web page used Click'n'Load (a link site's button that sends its links to this program)
@@ -1765,6 +1792,9 @@
 #. text in batchphone.rs
 #. the phone's Batch download: how many digits each number has, zeros in front (001 has 3)
 	Digits (001 has 3)	Digits (001 has 3)
+#. text in netcheck.rs
+#. the network notice's steps (#2545) when a VPN may be in the way; split tunneling = a VPN's setting for which programs go through it
+	Disconnect the VPN once and try again. If MDM connects then, let MDM through in the VPN's settings (its split tunneling or allowed apps).	Disconnect the VPN once and try again. If MDM connects then, let MDM through in the VPN's settings (its split tunneling or allowed apps).
 #. text in errors.rs
 #. {error} = an error message (keep the braces as they are)
 	disk error: {error}	disk error: {error}
@@ -2420,6 +2450,9 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Finland	Finland
+#. text in netcheck.rs
+#. the network notice's button (#2545): opens Windows' "Allow an app through Windows Firewall" page
+	Firewall settings	Firewall settings
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 	First day of the week:	First day of the week:
 #. text in the Batch download window; text in batchphone.rs
@@ -2843,6 +2876,12 @@
 	In Android's settings: Open by default	In Android's settings: Open by default
 #. text in phoneoptions.rs
 	In every	In every
+#. text in netcheck.rs
+#. the network notice's steps (#2545) for Little Snitch (macOS); Network Monitor and Allow are its own names
+	In Little Snitch, allow Mister Download Manager: choose Allow for its connections in Network Monitor, or add a rule (+) for it with Allow.	In Little Snitch, allow Mister Download Manager: choose Allow for its connections in Network Monitor, or add a rule (+) for it with Allow.
+#. text in netcheck.rs
+#. the network notice's steps (#2545) for OpenSnitch (Linux); {program} = MDM's program file
+	In OpenSnitch, allow {program}: answer Allow when it asks, or change its rule for this program to allow.	In OpenSnitch, allow {program}: answer Allow when it asks, or change its rule for this program to allow.
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	In the categories: the selected category's menu	In the categories: the selected category's menu
 #. text in the Options window
@@ -2858,6 +2897,12 @@
 #. the phone's queue page: the section of the queue's downloads, "In this queue (3)"
 #. {n} = a number (keep the braces as they are)
 	In this queue ({n})	In this queue ({n})
+#. text in netcheck.rs
+#. the network notice's steps (#2545) for Windows' own firewall; Windows Security, Firewall & network protection, Allow an app through firewall, Change settings, Allow another app, Browse, Add, Private, Public are Windows' own names (use Windows' own translations); {program} = MDM's program file
+	In Windows Security, open Firewall & network protection → Allow an app through firewall → Change settings → Allow another app... → Browse, choose {program}, then Add, tick Private and Public, and OK.	In Windows Security, open Firewall & network protection → Allow an app through firewall → Change settings → Allow another app... → Browse, choose {program}, then Add, tick Private and Public, and OK.
+#. text in netcheck.rs
+#. the network notice's steps (#2545) when an antivirus's HTTPS scanning may break MDM's secure connections; {program} = the antivirus
+	In {program}, add MDM ({program_file}) to the exceptions of its web or HTTPS scanning.	In {program}, add MDM ({program_file}) to the exceptions of its web or HTTPS scanning.
 #. text in settingsnames.rs
 #. Import settings: Torrent settings: accept connections from other peers
 	Incoming torrent connections	Incoming torrent connections
@@ -3442,6 +3487,9 @@
 #. text in the Options window
 #. Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
 	MDM can't be reached on the network now: Options → Remote says why.	MDM can't be reached on the network now: Options → Remote says why.
+#. text in netcheck.rs
+#. the network notice's headline (#2545): servers' names (such as github.com) can't be turned into addresses
+	MDM can't find servers' addresses.	MDM can't find servers' addresses.
 #. text in startcheck.rs
 #. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
 	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.
@@ -3480,6 +3528,12 @@
 #. text in startcheck.rs
 #. the helpers' folder window, at a start where the system names no folder for MDM's data (the user's application data)
 	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.
+#. text in netcheck.rs
+#. the network notice's headline (#2545): {vpn} = a VPN's network adapter that is connected
+	MDM gets no answer from servers while the VPN {vpn} is connected.	MDM gets no answer from servers while the VPN {vpn} is connected.
+#. text in netcheck.rs
+#. the network notice's headline (#2545): servers don't answer MDM, and {program} (a security program installed here) is the likely reason
+	MDM gets no answer from servers, and {program} may be blocking it.	MDM gets no answer from servers, and {program} may be blocking it.
 #. text in helpers.rs
 #. Video helpers: MDM can't download this helper on this Windows (ffmpeg on 32-bit Windows); "Use another program" is the button below
 	MDM has no copy for this system: install it, or use another program	MDM has no copy for this system: install it, or use another program
@@ -3495,6 +3549,12 @@
 #. the phone's Download video page: "Signed in, try again" found no sign-in for the site in MDM's browser; {site} the site
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 	MDM's browser isn't signed in to {site} yet. Sign in there, then tap Signed in, try again.	MDM's browser isn't signed in to {site} yet. Sign in there, then tap Signed in, try again.
+#. text in netcheck.rs
+#. the network notice's headline (#2545): {proxy} = the proxy set in MDM's Options (host:port)
+	MDM's connections go through the proxy {proxy} set in Options, which doesn't answer.	MDM's connections go through the proxy {proxy} set in Options, which doesn't answer.
+#. text in netcheck.rs
+#. the network notice's headline (#2545): {proxy} = the system's proxy (host:port) that every connection goes through
+	MDM's connections go through the system's proxy {proxy}, which doesn't answer.	MDM's connections go through the system's proxy {proxy}, which doesn't answer.
 #. text in settingsnames.rs
 #. Import settings: the public trackers' list MDM uses when none is typed
 	MDM's default list	MDM's default list
@@ -4029,6 +4089,9 @@
 	No proxy for video sites either	No proxy for video sites either
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 	No proxy/socks	No proxy/socks
+#. text in netcheck.rs
+#. added to a download's error (#2545): no server name is found (no connection, or the DNS)
+	no server's name is found	no server's name is found
 #. text in phonesettings.rs
 	No setting has these words	No setting has these words
 #. text in the Options window
@@ -4358,6 +4421,18 @@
 #. text in phonedl.rs
 #. the phone's ⋮ menu
 	Open a torrent file	Open a torrent file
+#. text in netcheck.rs
+#. the network notice's steps (#2545) for Avast; Protection, Firewall, Settings, View Firewall rules, Application rules, Apps, Blocked, Unblock are Avast's own names
+	Open Avast → Protection → Firewall → Settings → View Firewall rules → Application rules, and let Mister Download Manager connect. If it is listed under Firewall → Apps → Blocked, choose Unblock.	Open Avast → Protection → Firewall → Settings → View Firewall rules → Application rules, and let Mister Download Manager connect. If it is listed under Firewall → Apps → Blocked, choose Unblock.
+#. text in netcheck.rs
+#. the network notice's steps (#2545) for AVG; Menu, Settings, Basic Protection, Enhanced Firewall, View Firewall Rules, Application Rules, More, Allow new app are AVG's own names; {program} = MDM's program file
+	Open AVG → Menu → Settings → Basic Protection → Enhanced Firewall → View Firewall Rules → Application Rules → More → Allow new app, and choose {program}.	Open AVG → Menu → Settings → Basic Protection → Enhanced Firewall → View Firewall Rules → Application Rules → More → Allow new app, and choose {program}.
+#. text in netcheck.rs
+#. the network notice's steps (#2545) for Bitdefender; Protection, Firewall, Settings, Rules, Add rule, Browse, Allow, Outbound, Save are Bitdefender's own names; {program} = MDM's program file
+	Open Bitdefender → Protection → Firewall → Settings → Rules → Add rule: Browse to {program}, Permission Allow, direction Outbound, then Save.	Open Bitdefender → Protection → Firewall → Settings → Rules → Add rule: Browse to {program}, Permission Allow, direction Outbound, then Save.
+#. text in netcheck.rs
+#. the network notice's steps (#2545) for ESET; Advanced setup, Protections, Network access protection, Firewall, Rules, Edit, Add, Allow, Out, Application are ESET's own names; {program} = MDM's program file
+	Open ESET and press F5 (Advanced setup) → Protections → Network access protection → Firewall → Rules → Edit → Add: Action Allow, Direction Out, Application {program}, then OK.	Open ESET and press F5 (Advanced setup) → Protections → Network access protection → Firewall → Rules → Edit → Add: Action Allow, Direction Out, Application {program}, then OK.
 #. button in crashui.rs; button in a dialog box; text in a dialog box; text in moved.rs; text in phonedl.rs; text in a download's progress window; text in startcheck.rs; button in torrentfiles.rs; text in torrentfiles.rs
 #. crash report window button: show the report's file in its folder
 #. title of the message when the folder of a downloaded file can't be shown
@@ -4380,14 +4455,23 @@
 #. text in phonesystem.rs
 #. the phone's Help page: the answer to "How do I download a video?"
 	Open its page in the Browser tab. When a video is found, tap Video found and choose its quality.	Open its page in the Browser tab. When a video is found, tap Video found and choose its quality.
+#. text in netcheck.rs
+#. the network notice's steps (#2545) for Kaspersky; Settings, Security settings, Firewall, Application rules, Details and rules, Allow are Kaspersky's own names
+	Open Kaspersky → Settings → Security settings → Firewall → Application rules, find Mister Download Manager, open Details and rules, and set its network rules to Allow.	Open Kaspersky → Settings → Security settings → Firewall → Application rules, find Mister Download Manager, open Details and rules, and set its network rules to Allow.
 #. text in phonesystem.rs
 #. the phone's first start: a row that opens Android's "Open by default" settings of MDM
 	Open links with Mister Download Manager	Open links with Mister Download Manager
 #. checkbox in the Add torrent window
 	Open magnet links and .torrent files with Mister Download Manager	Open magnet links and .torrent files with Mister Download Manager
+#. text in netcheck.rs
+#. the network notice's steps (#2545) for McAfee; Firewall, Settings, Internet Connections for Programs, Add are McAfee's own names; {program} = MDM's program file
+	Open McAfee → Firewall → Settings → Internet Connections for Programs, and give Mister Download Manager full access (or Add {program}).	Open McAfee → Firewall → Settings → Internet Connections for Programs, and give Mister Download Manager full access (or Add {program}).
 #. text in the tray icon's menu; text in traypanel.rs
 #. the notification-area icon's panel (#1365): its button that opens the main window (also the tray menu's first item)
 	Open Mister Download Manager	Open Mister Download Manager
+#. text in netcheck.rs
+#. the network notice's steps (#2545) for Norton; Security, Advanced Security, Network, Smart Firewall, Program Control, Allow are Norton's own names
+	Open Norton → Security → Advanced Security → Network → Smart Firewall → Program Control, choose Mister Download Manager and set its access to Allow.	Open Norton → Security → Advanced Security → Network → Smart Firewall → Program Control, choose Mister Download Manager and set its access to Allow.
 #. button in the Refresh download address window
 #. verb: open the download's web page in the browser
 	Open page	Open page
@@ -4438,6 +4522,10 @@
 #. button in a dialog box
 #. the trailing ... means it opens a window: keep it
 	Open with...	Open with...
+#. text in netcheck.rs
+#. the network notice's steps (#2545) for a security program MDM has no steps for; {name} = its name; {program} = MDM's program file
+#. {name} = a file name (keep the braces as they are)
+	Open {name} and allow MDM ({program}) in its firewall's application rules (or exceptions).	Open {name} and allow MDM ({program}) in its firewall's application rules (or exceptions).
 #. text in a dialog box
 #. the phone's duplicate-link sheet: under "Use the one in the list"
 	Opens it if it's finished, resumes it if not	Opens it if it's finished, resumes it if not
@@ -5171,6 +5259,12 @@
 #. text in the Options window
 #. Options → Remote → aria2 RPC: label before the secret box (aria2's "RPC secret token")
 	Secret:	Secret:
+#. text in netcheck.rs
+#. the network notice's headline (#2545): secure (HTTPS) connections fail through the proxy in use
+	Secure connections fail: the proxy in use may be reading them.	Secure connections fail: the proxy in use may be reading them.
+#. text in netcheck.rs
+#. the network notice's headline (#2545): secure (HTTPS) connections fail; {program} = an antivirus installed here, whose web or HTTPS scanning may cause it
+	Secure connections fail: {program}'s HTTPS scanning may be reading them.	Secure connections fail: {program}'s HTTPS scanning may be reading them.
 #. text in a dialog box
 #. window title when a server's HTTPS certificate is refused
 	Security Alert	Security Alert
@@ -5713,6 +5807,12 @@
 #. text in phonetorrent.rs
 #. the phone's torrent page: a button: share a finished torrent with other people again
 	Start sharing	Start sharing
+#. text in netcheck.rs
+#. the network notice's steps (#2545) for the proxy set in MDM's Options that doesn't answer
+	Start the proxy's program again, or change the proxy in Options → Proxy / Socks.	Start the proxy's program again, or change the proxy in Options → Proxy / Socks.
+#. text in netcheck.rs
+#. the network notice's steps (#2545) for the system's proxy that doesn't answer; Proxy / Socks is the tab of MDM's Options, "No proxy/socks" its choice
+	Start the proxy's program again, or turn the proxy off in the system's settings. Or choose "No proxy/socks" in Options → Proxy / Socks.	Start the proxy's program again, or turn the proxy off in the system's settings. Or choose "No proxy/socks" in Options → Proxy / Socks.
 #. checkbox in a dialog box; text in a dialog box
 	Start the queue now	Start the queue now
 #. text in phonesystem.rs
@@ -6139,6 +6239,12 @@
 	The DHT reached no one. A firewall, a VPN or the network may be blocking UDP, which the DHT and most trackers use.	The DHT reached no one. A firewall, a VPN or the network may be blocking UDP, which the DHT and most trackers use.
 #. text in errors.rs
 	the disk is full	the disk is full
+#. text in netcheck.rs
+#. added to a download's error (#2545): {dns} = the DNS chosen in Options (Cloudflare (DNS over HTTPS)...)
+	the DNS chosen in Options ({dns}) doesn't answer	the DNS chosen in Options ({dns}) doesn't answer
+#. text in netcheck.rs
+#. the network notice's headline (#2545): {dns} = the DNS chosen in MDM's Options; the system's own DNS finds the server
+	The DNS chosen in Options ({dns}) doesn't answer, while the system's does.	The DNS chosen in Options ({dns}) doesn't answer, while the system's does.
 #. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: the connection to its server ({host}) closed before all of it came
 #. {host} = a server name such as "example.com" (keep the braces as they are)
@@ -6290,6 +6396,9 @@
 #. text in errors.rs
 #. why a download failed (#1102): the folder and file name together are longer than Windows allows ({limit} characters, 259), counting the temporary files saved beside the file while it downloads (their names are longer). {path} = the path
 	the path is too long for Windows: at most {limit} characters with the files saved while it downloads. Choose a shorter file name or folder ({path})	the path is too long for Windows: at most {limit} characters with the files saved while it downloads. Choose a shorter file name or folder ({path})
+#. text in netcheck.rs
+#. added to a download's error (#2545): {proxy} = the proxy's address (host:port)
+	the proxy {proxy} doesn't answer	the proxy {proxy} doesn't answer
 #. text in requestedit.rs
 #. Site rule: the proxy's user name or password holds a control character (a line break, a tab)
 	The proxy's user name and password can't hold line breaks or tabs	The proxy's user name and password can't hold line breaks or tabs
@@ -6310,6 +6419,15 @@
 	The report is on your clipboard.	The report is on your clipboard.
 #. text in crashui.rs
 	The report is on your clipboard: paste it in a comment on the issue.	The report is on your clipboard: paste it in a comment on the issue.
+#. text in netcheck.rs
+#. the network notice (#2545) once the Windows Firewall rule that blocked MDM is off
+	The rule is off: MDM can connect again.	The rule is off: MDM can connect again.
+#. text in netcheck.rs
+#. the network notice (#2545): the firewall rule couldn't be turned off; {reason} = why (the system's words, or the rules still on)
+	The rule wasn't changed ({reason}).	The rule wasn't changed ({reason}).
+#. text in netcheck.rs
+#. the network notice (#2545): the user answered No to Windows' permission prompt
+	The rule wasn't changed: Windows' permission was not given.	The rule wasn't changed: Windows' permission was not given.
 #. text in torrent downloads
 #. error when deleting a torrent: the .torrent file MDM kept is another torrent's
 	The saved .torrent file does not match this download	The saved .torrent file does not match this download
@@ -6482,6 +6600,9 @@
 #. text in requestedit.rs
 #. Site rule / a download's Connection settings: the User-Agent typed holds a control character
 	The User-Agent has a character a header can't hold	The User-Agent has a character a header can't hold
+#. text in netcheck.rs
+#. added to a download's error (#2545): {vpn} = a VPN's network adapter (ProtonVPN, wg0...)
+	the VPN {vpn} may be in the way	the VPN {vpn} may be in the way
 #. text in a download's Properties window
 	The web page from which this file was obtained:	The web page from which this file was obtained:
 #. text in phonesystem.rs
@@ -6501,6 +6622,9 @@
 #. text in the Options window
 #. Options → Archives check box (Linux and macOS)
 	Then move the archives to the Trash	Then move the archives to the Trash
+#. text in netcheck.rs
+#. the network notice's last line (#2545): the downloads that failed can be resumed once the cause is fixed
+	Then resume the downloads that failed.	Then resume the downloads that failed.
 #. text in categories.rs
 	There is already a category with this name	There is already a category with this name
 #. text in the Scheduler window
@@ -6560,6 +6684,9 @@
 #. text in the Options window; text in settingsnames.rs
 #. Options → Remote → Listen on: only programs on this computer can connect (127.0.0.1)
 	This computer only (127.0.0.1)	This computer only (127.0.0.1)
+#. text in netcheck.rs
+#. the network notice's headline (#2545) on Linux and macOS: the system itself refused MDM's connection, as a firewall's block does
+	This computer refused MDM's connection: a firewall is blocking MDM.	This computer refused MDM's connection: a firewall is blocking MDM.
 #. text in extension.rs
 #. a check of Test browser integration: MDM was started from inside a zip (or from the temporary folder), which is deleted after it quits, so it can't be connected to the browsers
 	This copy runs from a temporary folder that will be deleted	This copy runs from a temporary folder that will be deleted
@@ -6920,6 +7047,9 @@
 #. tooltip (why a control is greyed) in the Options window
 #. why Options → Remote → Pair a device... is greyed
 	Turn on the remote control first.	Turn on the remote control first.
+#. text in netcheck.rs
+#. the network notice's steps (#2545) when the proxy may break MDM's secure connections
+	Turn the proxy off once and try again, or ask whoever runs it to let MDM through.	Turn the proxy off once and try again, or ask whoever runs it to let MDM through.
 #. text in the Add torrent window
 #. Torrent settings, under the public tracker list's address: turning the switch off doesn't take away the trackers it added to torrents
 	Turned off, the trackers already added stay.	Turned off, the trackers already added stay.
@@ -6987,12 +7117,21 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Türkiye	Türkiye
+#. text in netcheck.rs
+#. the network notice's steps (#2545) for ufw (Linux), whose default blocks outgoing connections; the commands stay as they are
+	ufw blocks outgoing connections here. In a terminal: sudo ufw allow out proto tcp to any port 80,443 (or sudo ufw default allow outgoing).	ufw blocks outgoing connections here. In a terminal: sudo ufw allow out proto tcp to any port 80,443 (or sudo ufw default allow outgoing).
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Uganda	Uganda
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Ukraine	Ukraine
+#. text in netcheck.rs
+#. the network notice's button (#2545): turns off the Windows Firewall rule that blocks MDM (Windows asks for permission)
+	Unblock	Unblock
+#. text in netcheck.rs
+#. the network notice's steps (#2545) for a Windows Firewall rule that blocks MDM; Unblock is the notice's button; Windows Defender Firewall → Advanced settings → Outbound Rules are Windows' own names
+	Unblock turns off just that rule (Windows asks for permission). Or turn it off yourself: Windows Defender Firewall → Advanced settings → Outbound Rules.	Unblock turns off just that rule (Windows asks for permission). Or turn it off yourself: Windows Defender Firewall → Advanced settings → Outbound Rules.
 #. text in the Link grabber window
 #. Link grabber button (IDM's): untick every link
 	Uncheck all	Uncheck all
@@ -7342,6 +7481,10 @@
 #. a download's stage on the phone while it waits for its queue
 #. the trailing ... means it is still going on: keep it
 	Waiting for the queue...	Waiting for the queue...
+#. text in netcheck.rs
+#. the network notice (#2545) while Windows asks for permission to turn off the firewall rule that blocks MDM
+#. the trailing ... means it is still going on: keep it
+	Waiting for Windows' permission...	Waiting for Windows' permission...
 #. text in torrent downloads
 #. a finished torrent's sharing in its progress window: it waits for the answer to "Keep sharing?"
 	Waiting for your answer	Waiting for your answer
@@ -7432,6 +7575,9 @@
 #. text in phonesystem.rs
 #. the phone's Help page: a question
 	Why did a download stop?	Why did a download stop?
+#. message or event log entry in the main window; text in netcheck.rs
+#. the window's title (#2545): why MDM can't connect to servers, and what to do
+	Why MDM can't connect	Why MDM can't connect
 #. text in the Batch download window
 	Wildcard size	Wildcard size
 #. text in the Scheduler window
@@ -7449,6 +7595,9 @@
 #. text in a dialog box
 #. why the computer could not be put to sleep (fills {error})
 	Windows refused	Windows refused
+#. text in netcheck.rs
+#. the network notice's headline (#2545): Windows itself refused MDM's connection (error 10013), as a security program's or a firewall's block does
+	Windows refused MDM's connection: a security program or a firewall is blocking MDM.	Windows refused MDM's connection: a security program or a firewall is blocking MDM.
 #. message or event log entry in the main window
 #. after ticking "Open magnet links and .torrent files with Mister Download Manager", when Windows' Default apps keeps another app; {apps}: their names. "MAGNET" as Windows' Default apps lists it
 	Windows still opens magnet links or .torrent files with {apps}, chosen in Windows' Default apps, where only you can change it. Settings opens there now: pick Mister Download Manager for MAGNET and .torrent.	Windows still opens magnet links or .torrent files with {apps}, chosen in Windows' Default apps, where only you can change it. Settings opens there now: pick Mister Download Manager for MAGNET and .torrent.
@@ -7923,6 +8072,21 @@
 #. text in errors.rs
 #. why a helper couldn't be downloaded ({problem}), then what to do about it ({advice}, whole sentences)
 	{problem}. {advice}	{problem}. {advice}
+#. text in netcheck.rs
+#. a download's error ({problem}, such as "cannot connect to the server") and its likely cause on this computer ({cause}, such as "Avast may be blocking MDM"), #2545
+	{problem}: {cause}	{problem}: {cause}
+#. text in netcheck.rs
+#. added to a download's error (#2545): {program} = a security program (Avast, Kaspersky...) that stops MDM's connections
+	{program} blocks MDM	{program} blocks MDM
+#. text in netcheck.rs
+#. the network notice's headline (#2545): {program} = the security program (Avast Premium Security...) that stops MDM's connections; the browser still connects
+	{program} is blocking MDM's connections to the internet.	{program} is blocking MDM's connections to the internet.
+#. text in netcheck.rs
+#. added to a download's error (#2545): {program} = a security program installed here (Avast, Kaspersky...) that is the likely reason
+	{program} may be blocking MDM	{program} may be blocking MDM
+#. text in netcheck.rs
+#. added to a download's error (#2545): {program} = an antivirus that may read secure (HTTPS) connections
+	{program}'s HTTPS scanning may be in the way	{program}'s HTTPS scanning may be in the way
 #. text in phonedl.rs
 #. the phone's Add to queue list: a queue a finished download can't join; {queue} = its name
 #. {queue} = a queue name such as "Main queue" (keep the braces as they are)

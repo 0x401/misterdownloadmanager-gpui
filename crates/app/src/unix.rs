@@ -7510,6 +7510,65 @@ mod fileclip_tests {
     }
 }
 
+/// Why MDM can't connect (#2545, netcheck.rs): the outgoing firewalls this computer runs, each
+/// one's name and whether it is known to stop programs' outgoing connections here, read without
+/// root and without changing anything. Linux: OpenSnitch (asks about every program's outgoing
+/// connections), ufw (on, and its default for outgoing connections in /etc/default/ufw),
+/// firewalld (its zones filter incoming connections; outgoing only with rules of its own, which
+/// need root to read) and nftables (its configuration, when readable, with an output chain that
+/// drops). The ruleset in force (`nft list ruleset`, `iptables -S`) needs root: not read.
+#[cfg(target_os = "linux")]
+pub(crate) fn security_products() -> Vec<(String, bool)> {
+    let read = |p: &str| std::fs::read_to_string(p).ok();
+    let mut out = Vec::new();
+    if process_running("opensnitchd") {
+        out.push(("OpenSnitch".to_owned(), true));
+    }
+    if let (Some(conf), Some(defaults)) = (read("/etc/ufw/ufw.conf"), read("/etc/default/ufw"))
+        && let Some(blocks) = crate::netcheck::ufw_blocks_out(&conf, &defaults)
+    {
+        out.push(("ufw".to_owned(), blocks));
+    }
+    if process_running("firewalld") {
+        out.push(("firewalld".to_owned(), false));
+    }
+    if read("/etc/nftables.conf").is_some_and(|c| crate::netcheck::nft_drops_output(&c)) {
+        out.push(("nftables".to_owned(), true));
+    }
+    out
+}
+
+/// Whether a process named `name` runs (its /proc/<pid>/comm, readable by every user).
+#[cfg(target_os = "linux")]
+fn process_running(name: &str) -> bool {
+    let Ok(dir) = std::fs::read_dir("/proc") else {
+        return false;
+    };
+    dir.flatten()
+        .filter(|e| {
+            e.file_name()
+                .to_string_lossy()
+                .bytes()
+                .all(|b| b.is_ascii_digit())
+        })
+        .any(|e| std::fs::read_to_string(e.path().join("comm")).is_ok_and(|c| c.trim_end() == name))
+}
+
+/// macOS: the outgoing firewalls installed (Little Snitch, LuLu), from their apps in
+/// /Applications. macOS's own firewall (System Settings → Network → Firewall) filters incoming
+/// connections only: it never stops MDM's own.
+#[cfg(target_os = "macos")]
+pub(crate) fn security_products() -> Vec<(String, bool)> {
+    [
+        ("/Applications/Little Snitch.app", "Little Snitch"),
+        ("/Applications/LuLu.app", "LuLu"),
+    ]
+    .into_iter()
+    .filter(|(app, _)| Path::new(app).exists())
+    .map(|(_, name)| (name.to_owned(), true))
+    .collect()
+}
+
 /// The connection as NetworkManager describes it (#2577, `crate::metered`): metered when its
 /// `Metered` says yes or guesses yes (a phone's hotspot, a mobile modem, a connection marked so),
 /// and the primary connection's name. None without NetworkManager (on the system bus within 5 s):

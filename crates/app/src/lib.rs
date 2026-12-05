@@ -50,6 +50,7 @@ mod metered;
 mod model;
 mod mover;
 mod native;
+mod netcheck;
 mod netwatch;
 mod options;
 mod pacfetch;
@@ -488,6 +489,12 @@ pub fn main() -> std::process::ExitCode {
     // the system's keychain with it (#44).
     if std::env::args().nth(1).as_deref() == Some("--forget-sign-ins") {
         return secrets::forget_all();
+    }
+    // The network notice's Unblock (#2545, netcheck.rs), started elevated: turns off the Windows
+    // Firewall rules that block this program's own outgoing connections, and nothing else.
+    #[cfg(windows)]
+    if std::env::args().nth(1).as_deref() == Some(netcheck::UNBLOCK) {
+        return netcheck::unblock_main();
     }
     // The local time's offset, asked on a thread of its own from now on (#536).
     clock::start();

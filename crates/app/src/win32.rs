@@ -11786,6 +11786,287 @@ mod watch {
     }
 }
 
+/// Why MDM can't connect (#2545, netcheck.rs): what Windows says about this computer's security
+/// programs and its firewall's rules. Every query only reads, except
+/// [`netcheck::disable_block_rules`], which the elevated `--firewall-unblock` helper alone calls.
+pub mod netcheck {
+    use std::path::Path;
+
+    use windows::Win32::Foundation::VARIANT_FALSE;
+    use windows::Win32::NetworkManagement::WindowsFirewall::{
+        INetFwPolicy2, INetFwRule, NET_FW_ACTION_BLOCK, NET_FW_RULE_DIR_OUT, NetFwPolicy2,
+    };
+    use windows::Win32::System::Com::{
+        CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx,
+        CoSetProxyBlanket, CoUninitialize, EOAC_NONE, RPC_C_AUTHN_LEVEL_CALL,
+        RPC_C_IMP_LEVEL_IMPERSONATE,
+    };
+    use windows::Win32::System::Ole::IEnumVARIANT;
+    use windows::Win32::System::Variant::VARIANT;
+    use windows::Win32::System::Wmi::{
+        IWbemLocator, WBEM_FLAG_FORWARD_ONLY, WBEM_FLAG_RETURN_IMMEDIATELY, WBEM_INFINITE,
+        WbemLocator,
+    };
+    use windows::core::{BSTR, Interface};
+
+    /// COM on this thread for as long as it lives (a worker's own thread: multithreaded).
+    struct Com(bool);
+
+    impl Com {
+        fn on() -> Com {
+            // SAFETY: plain COM start on this thread; undone in Drop when it succeeded.
+            Com(unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok())
+        }
+    }
+
+    impl Drop for Com {
+        fn drop(&mut self) {
+            if self.0 {
+                // SAFETY: pairs with the successful CoInitializeEx of `on`.
+                unsafe { CoUninitialize() };
+            }
+        }
+    }
+
+    /// The antivirus and firewall programs Windows Security Center knows (WMI's
+    /// root\SecurityCenter2: AntiVirusProduct, FirewallProduct): each one's name as it registered
+    /// it, and whether it registered as a firewall. Empty where Security Center isn't (Windows
+    /// Server) or can't be asked. Read-only. On a worker thread: it takes a few hundred ms.
+    pub fn security_products() -> Vec<(String, bool)> {
+        let _com = Com::on();
+        let mut out: Vec<(String, bool)> = Vec::new();
+        for (class, firewall) in [("FirewallProduct", true), ("AntiVirusProduct", false)] {
+            match query_names(class) {
+                Ok(names) => {
+                    for name in names {
+                        match out.iter_mut().find(|(n, _)| *n == name) {
+                            Some(seen) => seen.1 |= firewall,
+                            None => out.push((name, firewall)),
+                        }
+                    }
+                }
+                Err(e) => tracing::info!("network check: Security Center's {class}: {e}"),
+            }
+        }
+        out
+    }
+
+    fn query_names(class: &str) -> windows::core::Result<Vec<String>> {
+        // SAFETY: COM calls on interfaces this function holds; every out value is initialized by
+        // the call before it is read, and the VARIANT is dropped (cleared) by its own Drop.
+        unsafe {
+            let locator: IWbemLocator = CoCreateInstance(&WbemLocator, None, CLSCTX_INPROC_SERVER)?;
+            let server = locator.ConnectServer(
+                &BSTR::from("ROOT\\SecurityCenter2"),
+                &BSTR::new(),
+                &BSTR::new(),
+                &BSTR::new(),
+                0,
+                &BSTR::new(),
+                None,
+            )?;
+            // RPC_C_AUTHN_WINNT (10), RPC_C_AUTHZ_NONE (0): as Microsoft's WMI client samples.
+            CoSetProxyBlanket(
+                &server,
+                10,
+                0,
+                None,
+                RPC_C_AUTHN_LEVEL_CALL,
+                RPC_C_IMP_LEVEL_IMPERSONATE,
+                None,
+                EOAC_NONE,
+            )?;
+            let rows = server.ExecQuery(
+                &BSTR::from("WQL"),
+                &BSTR::from(format!("SELECT displayName FROM {class}")),
+                WBEM_FLAG_FORWARD_ONLY | WBEM_FLAG_RETURN_IMMEDIATELY,
+                None,
+            )?;
+            let mut names = Vec::new();
+            loop {
+                let mut row = [None];
+                let mut got = 0u32;
+                let hr = rows.Next(WBEM_INFINITE, &mut row, &mut got);
+                if hr.is_err() || got == 0 {
+                    break;
+                }
+                let Some(row) = row[0].take() else { break };
+                let mut value = VARIANT::default();
+                if row
+                    .Get(windows::core::w!("displayName"), 0, &mut value, None, None)
+                    .is_ok()
+                    && value.vt() == windows::Win32::System::Variant::VT_BSTR
+                {
+                    // A string VARIANT: its BSTR, read in place (the VARIANT keeps owning it).
+                    let name = value.Anonymous.Anonymous.Anonymous.bstrVal.to_string();
+                    let name = name.trim().to_owned();
+                    if !name.is_empty() && !names.contains(&name) {
+                        names.push(name);
+                    }
+                }
+            }
+            Ok(names)
+        }
+    }
+
+    /// One Windows Firewall rule as [`block_rules`] weighs it.
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub struct Rule {
+        pub name: String,
+        pub enabled: bool,
+        pub outbound: bool,
+        pub block: bool,
+        /// Its program ("" for a rule about every program).
+        pub program: String,
+    }
+
+    /// Every rule of Windows Firewall (its local policy, the rules Windows Defender Firewall with
+    /// Advanced Security lists), read-only, with the rule interfaces kept for
+    /// [`disable_block_rules`].
+    fn rules() -> windows::core::Result<Vec<(Rule, INetFwRule)>> {
+        // SAFETY: COM calls on interfaces held here; each VARIANT from the enumerator is
+        // initialized by Next before it is read and cleared by its own Drop.
+        unsafe {
+            let policy: INetFwPolicy2 =
+                CoCreateInstance(&NetFwPolicy2, None, CLSCTX_INPROC_SERVER)?;
+            let all = policy.Rules()?;
+            let each: IEnumVARIANT = all._NewEnum()?.cast()?;
+            let mut out = Vec::new();
+            loop {
+                let mut item = [VARIANT::default()];
+                let mut got = 0u32;
+                let hr = each.Next(&mut item, &mut got);
+                if hr.is_err() || got == 0 {
+                    break;
+                }
+                let Ok(dispatch) = windows::Win32::System::Com::IDispatch::try_from(&item[0])
+                else {
+                    continue;
+                };
+                let Ok(rule) = dispatch.cast::<INetFwRule>() else {
+                    continue;
+                };
+                let seen = Rule {
+                    name: rule.Name().map(|b| b.to_string()).unwrap_or_default(),
+                    enabled: rule.Enabled().is_ok_and(|e| e.as_bool()),
+                    outbound: rule.Direction().is_ok_and(|d| d == NET_FW_RULE_DIR_OUT),
+                    block: rule.Action().is_ok_and(|a| a == NET_FW_ACTION_BLOCK),
+                    program: rule
+                        .ApplicationName()
+                        .map(|b| b.to_string())
+                        .unwrap_or_default(),
+                };
+                out.push((seen, rule));
+            }
+            Ok(out)
+        }
+    }
+
+    /// The names of the enabled Windows Firewall rules that block `exe`'s outgoing connections
+    /// (crate::netcheck::blocks_program). Read-only. On a worker thread.
+    pub fn block_rules(exe: &Path) -> Vec<String> {
+        let _com = Com::on();
+        match rules() {
+            Ok(all) => all
+                .into_iter()
+                .filter(|(r, _)| crate::netcheck::blocks_program(r, exe))
+                .map(|(r, _)| r.name)
+                .collect(),
+            Err(e) => {
+                tracing::info!("network check: Windows Firewall's rules: {e}");
+                Vec::new()
+            }
+        }
+    }
+
+    /// The elevated `--firewall-unblock` helper's one change: every enabled rule that blocks
+    /// `exe`'s (this program's own) outgoing connections is turned off, nothing else; a rule that
+    /// isn't such a rule is never touched, whatever asked. Turned off, not deleted: it can be
+    /// turned on again in Windows Defender Firewall's Outbound Rules. The rules' names.
+    pub fn disable_block_rules(exe: &Path) -> Result<Vec<String>, String> {
+        let _com = Com::on();
+        let all = rules().map_err(|e| e.to_string())?;
+        let mut done = Vec::new();
+        for (r, rule) in all {
+            if !crate::netcheck::blocks_program(&r, exe) {
+                continue;
+            }
+            // SAFETY: a COM call on the rule interface held here.
+            unsafe { rule.SetEnabled(VARIANT_FALSE) }.map_err(|e| e.to_string())?;
+            done.push(r.name);
+        }
+        Ok(done)
+    }
+
+    /// Starts `exe` with `arg` elevated (Windows' admin prompt) and waits for it: its exit code,
+    /// or why it didn't run (the prompt answered No: "cancelled").
+    pub fn run_elevated(exe: &Path, arg: &str) -> Result<u32, String> {
+        use std::mem::{size_of, zeroed};
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::Foundation::{CloseHandle, ERROR_CANCELLED, GetLastError};
+        use windows_sys::Win32::System::Threading::{
+            GetExitCodeProcess, INFINITE, WaitForSingleObject,
+        };
+        use windows_sys::Win32::UI::Shell::{
+            SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW,
+        };
+        use windows_sys::Win32::UI::WindowsAndMessaging::SW_HIDE;
+        let wide = |s: &std::ffi::OsStr| -> Vec<u16> { s.encode_wide().chain(Some(0)).collect() };
+        let file = wide(exe.as_os_str());
+        let verb = wide("runas".as_ref());
+        let params = wide(arg.as_ref());
+        // SAFETY: every field admits zero; the strings are NUL-terminated and outlive the call;
+        // the process handle, when one comes back, is waited on and closed below.
+        let mut info: SHELLEXECUTEINFOW = unsafe { zeroed() };
+        info.cbSize = size_of::<SHELLEXECUTEINFOW>() as u32;
+        info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
+        info.lpVerb = verb.as_ptr();
+        info.lpFile = file.as_ptr();
+        info.lpParameters = params.as_ptr();
+        info.nShow = SW_HIDE;
+        // SAFETY: as above.
+        if unsafe { ShellExecuteExW(&mut info) } == 0 {
+            // SAFETY: reads this thread's last error.
+            let code = unsafe { GetLastError() };
+            return Err(if code == ERROR_CANCELLED {
+                "cancelled".to_owned()
+            } else {
+                std::io::Error::from_raw_os_error(code as i32).to_string()
+            });
+        }
+        if info.hProcess.is_null() {
+            return Err("no process".to_owned());
+        }
+        let mut code = 1u32;
+        // SAFETY: the handle ShellExecuteExW gave, waited on, read and closed once.
+        unsafe {
+            WaitForSingleObject(info.hProcess, INFINITE);
+            GetExitCodeProcess(info.hProcess, &mut code);
+            CloseHandle(info.hProcess);
+        }
+        Ok(code)
+    }
+
+    /// Opens Windows' "Allow an app through Windows Firewall" page (Control Panel's Windows
+    /// Defender Firewall, its Allowed apps page).
+    pub fn open_allowed_apps() {
+        let system = std::env::var_os("SystemRoot")
+            .map(|r| Path::new(&r).join("System32").join("control.exe"))
+            .unwrap_or_else(|| "control.exe".into());
+        if let Err(e) = std::process::Command::new(system)
+            .args([
+                "/name",
+                "Microsoft.WindowsFirewall",
+                "/page",
+                "pageConfigureApps",
+            ])
+            .spawn()
+        {
+            tracing::warn!("network check: Windows Firewall's allowed apps didn't open: {e}");
+        }
+    }
+}
+
 /// The internet connection as Windows describes it (#2577, `crate::metered`): metered unless
 /// its cost is unrestricted (a fixed or a variable data plan, an unknown cost, roaming, over its
 /// data limit), and its profile's name (a Wi-Fi's, "Ethernet 2"). None without a connection to

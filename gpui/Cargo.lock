@@ -5642,7 +5642,7 @@ dependencies = [
 
 [[package]]
 name = "mdm-aria2"
-version = "0.5.2"
+version = "0.6.0-pre.1"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -5658,7 +5658,7 @@ dependencies = [
 
 [[package]]
 name = "mdm-cli"
-version = "0.5.2"
+version = "0.6.0-pre.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -5700,7 +5700,7 @@ dependencies = [
 
 [[package]]
 name = "mdm-debrid"
-version = "0.5.2"
+version = "0.6.0-pre.1"
 dependencies = [
  "bytes",
  "chrono",
@@ -5738,7 +5738,7 @@ dependencies = [
 
 [[package]]
 name = "mdm-engine"
-version = "0.5.2"
+version = "0.6.0-pre.1"
 dependencies = [
  "base64 0.23.1",
  "bytes",
@@ -5787,7 +5787,7 @@ dependencies = [
 
 [[package]]
 name = "mdm-extract"
-version = "0.5.2"
+version = "0.6.0-pre.1"
 dependencies = [
  "crc32fast",
  "flate2",
@@ -5800,7 +5800,7 @@ dependencies = [
 
 [[package]]
 name = "mdm-ipc"
-version = "0.5.2"
+version = "0.6.0-pre.1"
 dependencies = [
  "craft-atomic",
  "dirs 7.0.0",
@@ -5822,7 +5822,7 @@ dependencies = [
 
 [[package]]
 name = "mdm-mcp"
-version = "0.5.2"
+version = "0.6.0-pre.1"
 dependencies = [
  "mdm-ipc",
  "rmcp",
@@ -5835,7 +5835,7 @@ dependencies = [
 
 [[package]]
 name = "mdm-remote"
-version = "0.5.2"
+version = "0.6.0-pre.1"
 dependencies = [
  "aws-lc-rs",
  "axum",
@@ -5858,7 +5858,7 @@ dependencies = [
 
 [[package]]
 name = "mdm-tools"
-version = "0.5.2"
+version = "0.6.0-pre.1"
 dependencies = [
  "aws-lc-rs",
  "base64 0.23.1",
@@ -5890,7 +5890,7 @@ dependencies = [
 
 [[package]]
 name = "mdm-torrent"
-version = "0.5.2"
+version = "0.6.0-pre.1"
 dependencies = [
  "anyhow",
  "flate2",

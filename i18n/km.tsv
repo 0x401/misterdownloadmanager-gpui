@@ -64,6 +64,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	Matches {n} article now (it adds new ones only):|Matches {n} articles now (it adds new ones only):	ត្រូវគ្នានឹងអត្ថបទ {n} ឥឡូវនេះ (វាបន្ថែមតែអត្ថបទថ្មីៗប៉ុណ្ណោះ)៖
+#. count in a dialog box
+#. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.|Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.	តើអ្នកពិតជាចង់លុបការទាញយកដែលបាត់ចំនួន {n} ចេញពីបញ្ជីឬទេ? មានតែធាតុក្នុងបញ្ជីប៉ុណ្ណោះដែលនឹងត្រូវលុបចេញ ឯកសារនៅលើថាសនឹងមិនត្រូវបានលុបឡើយ។
 #. count in archtest.rs
 #. in a download's log: the archive test found files in it that don't read back whole; {n} how many, {files} their names
 #. {n} = a number (keep the braces as they are)
@@ -1808,6 +1813,9 @@
 #. window title in a dialog box
 #, machine
 	Confirm deletion of downloads	បញ្ជាក់ការលុបការទាញយក
+#. text in a dialog box; window title in a dialog box
+#, machine
+	Confirm deletion of missing downloads	បញ្ជាក់ការលុបការទាញយកដែលបាត់
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -2123,6 +2131,14 @@
 #. text in a dialog box; window title in a dialog box
 #, machine
 	Delete category	លុបប្រភេទ
+#. message or event log entry in the main window
+#. title of the notice when Delete Missing finds no finished download whose file is gone
+#, machine
+	Delete Missing	លុបធាតុដែលបាត់
+#. text in phonedl.rs
+#. the phone's ⋮ menu: remove completed downloads whose files are missing from disk
+#, machine
+	Delete missing	លុបធាតុដែលបាត់
 #. message or event log entry in the main window; text in phonesystem.rs; text in the Scheduler window
 #. the phone's queue page: delete this queue (its downloads stay)
 #, machine
@@ -2937,6 +2953,10 @@
 #. window title: the question asked when the name typed in Download File Info's Save As is a file already there
 #, machine
 	File already exists	ឯកសារមានរួចហើយ
+#. text in the download list
+#. spoken by a screen reader and shown in tooltips for a completed download whose file is missing on disk
+#, machine
+	File is missing	ឯកសារបាត់
 #. text in the Options window
 #. tooltip of "Mark downloaded files as coming from the internet" on Linux
 #, machine
@@ -5141,6 +5161,10 @@
 #. the phone's browser: find in page: no match; {n} is not used
 #, machine
 	No matches	គ្មានការផ្គូផ្គងទេ
+#. message or event log entry in the main window
+#. message when Delete Missing finds no finished download whose file is gone
+#, machine
+	No missing downloads found.	រកមិនឃើញការទាញយកដែលបាត់នោះទេ។
 #. message or event log entry in the main window
 #. a video's or gallery's log: MDM looked for a newer yt-dlp (or gallery-dl) and the one it has is the newest; {name} = its name
 #. {name} = a file name (keep the braces as they are)
@@ -11679,8 +11703,17 @@ menu	Dark Mode support	គាំទ្ររបៀបងងឹត
 #, machine
 menu	Delete	លុប
 #. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	Delete &Missing	លុបធាតុដែល&បាត់
+#. menu command in the main window
 #, machine
 menu	Delete from queue	លុបចេញពីជួរ
+#. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+menu	Delete Missing	លុបធាតុដែលបាត់
 #. menu command in the main window
 #. View → Draw with: a graphics system's name (Microsoft's), usually kept as is
 #, machine
@@ -12100,6 +12133,10 @@ toolbar	Delete	លុប
 #. toolbar button in the main window
 #, machine
 toolbar	Delete Completed	លុបដែលបានបញ្ចប់
+#. toolbar button in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+toolbar	Delete Missing	លុបធាតុដែលបាត់
 #. toolbar button in the main window
 #. plural noun: opens the Options window (settings)
 #, machine

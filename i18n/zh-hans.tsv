@@ -56,6 +56,10 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	Matches {n} article now (it adds new ones only):|Matches {n} articles now (it adds new ones only):	当前匹配 {n} 篇文章（仅添加新文章）：
+#. count in a dialog box
+#. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
+#. {n} = a number (keep the braces as they are)
+@plural	Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.|Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.	确定要从列表中移除 {n} 个缺失的下载任务吗？仅移除列表记录，不会删除磁盘上的任何文件。
 #. count in archtest.rs
 #. in a download's log: the archive test found files in it that don't read back whole; {n} how many, {files} their names
 #. {n} = a number (keep the braces as they are)
@@ -1621,6 +1625,8 @@
 #. window title in a dialog box
 #, machine
 	Confirm deletion of downloads	确认删除下载任务
+#. text in a dialog box; window title in a dialog box
+	Confirm deletion of missing downloads	确认删除缺失的下载任务
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Congo	刚果（布）
@@ -1920,6 +1926,12 @@
 #. text in a dialog box; window title in a dialog box
 #, machine
 	Delete category	删除类别
+#. message or event log entry in the main window
+#. title of the notice when Delete Missing finds no finished download whose file is gone
+	Delete Missing	删除缺失任务
+#. text in phonedl.rs
+#. the phone's ⋮ menu: remove completed downloads whose files are missing from disk
+	Delete missing	删除缺失任务
 #. message or event log entry in the main window; text in phonesystem.rs; text in the Scheduler window
 #. the phone's queue page: delete this queue (its downloads stay)
 #, machine
@@ -2717,6 +2729,9 @@
 #. window title: the question asked when the name typed in Download File Info's Save As is a file already there
 #, machine
 	File already exists	文件已存在
+#. text in the download list
+#. spoken by a screen reader and shown in tooltips for a completed download whose file is missing on disk
+	File is missing	文件已缺失
 #. text in the Options window
 #. tooltip of "Mark downloaded files as coming from the internet" on Linux
 #, machine
@@ -4828,6 +4843,9 @@
 #. the phone's browser: find in page: no match; {n} is not used
 #, machine
 	No matches	无匹配项
+#. message or event log entry in the main window
+#. message when Delete Missing finds no finished download whose file is gone
+	No missing downloads found.	未找到缺失的下载任务。
 #. message or event log entry in the main window
 #. a video's or gallery's log: MDM looked for a newer yt-dlp (or gallery-dl) and the one it has is the newest; {name} = its name
 #. {name} = a file name (keep the braces as they are)
@@ -11263,8 +11281,15 @@ menu	Dark Mode support	深色模式支持
 #, machine
 menu	Delete	删除
 #. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+menu	Delete &Missing	删除缺失任务(&M)
+#. menu command in the main window
 #, machine
 menu	Delete from queue	从队列中删除
+#. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+menu	Delete Missing	删除缺失任务
 #. menu command in the main window
 #. View → Draw with: a graphics system's name (Microsoft's), usually kept as is
 #, machine
@@ -11664,6 +11689,9 @@ toolbar	Add URL	添加 URL
 toolbar	Delete	删除
 #. toolbar button in the main window
 toolbar	Delete Completed	删除已完成任务
+#. toolbar button in the main window
+#. verb: removes completed downloads whose files are missing from the list
+toolbar	Delete Missing	删除缺失任务
 #. toolbar button in the main window
 #. plural noun: opens the Options window (settings)
 toolbar	Options	选项

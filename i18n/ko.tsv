@@ -64,6 +64,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	Matches {n} article now (it adds new ones only):|Matches {n} articles now (it adds new ones only):	현재 {n}개 항목과 일치합니다(새 항목만 추가됨):
+#. count in a dialog box
+#. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.|Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.	목록에서 누락된 다운로드 {n}개를 제거하시겠습니까? 목록 항목만 제거되며 디스크의 파일은 삭제되지 않습니다.
 #. count in archtest.rs
 #. in a download's log: the archive test found files in it that don't read back whole; {n} how many, {files} their names
 #. {n} = a number (keep the braces as they are)
@@ -1813,6 +1818,9 @@
 #. window title in a dialog box
 #, machine
 	Confirm deletion of downloads	다운로드 삭제 확인
+#. text in a dialog box; window title in a dialog box
+#, machine
+	Confirm deletion of missing downloads	누락된 다운로드 삭제 확인
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -2128,6 +2136,14 @@
 #. text in a dialog box; window title in a dialog box
 #, machine
 	Delete category	범주 삭제
+#. message or event log entry in the main window
+#. title of the notice when Delete Missing finds no finished download whose file is gone
+#, machine
+	Delete Missing	누락된 항목 삭제
+#. text in phonedl.rs
+#. the phone's ⋮ menu: remove completed downloads whose files are missing from disk
+#, machine
+	Delete missing	누락된 항목 삭제
 #. message or event log entry in the main window; text in phonesystem.rs; text in the Scheduler window
 #. the phone's queue page: delete this queue (its downloads stay)
 #, machine
@@ -2942,6 +2958,10 @@
 #. window title: the question asked when the name typed in Download File Info's Save As is a file already there
 #, machine
 	File already exists	파일이 이미 있습니다.
+#. text in the download list
+#. spoken by a screen reader and shown in tooltips for a completed download whose file is missing on disk
+#, machine
+	File is missing	파일이 누락됨
 #. text in the Options window
 #. tooltip of "Mark downloaded files as coming from the internet" on Linux
 #, machine
@@ -5146,6 +5166,10 @@
 #. the phone's browser: find in page: no match; {n} is not used
 #, machine
 	No matches	일치하는 항목 없음
+#. message or event log entry in the main window
+#. message when Delete Missing finds no finished download whose file is gone
+#, machine
+	No missing downloads found.	누락된 다운로드를 찾을 수 없습니다.
 #. message or event log entry in the main window
 #. a video's or gallery's log: MDM looked for a newer yt-dlp (or gallery-dl) and the one it has is the newest; {name} = its name
 #. {name} = a file name (keep the braces as they are)
@@ -11700,8 +11724,17 @@ menu	Dark Mode support	다크 모드 지원
 #, machine
 menu	Delete	삭제
 #. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	Delete &Missing	누락된 항목 삭제(&M)
+#. menu command in the main window
 #, machine
 menu	Delete from queue	큐에서 삭제
+#. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+menu	Delete Missing	누락된 항목 삭제
 #. menu command in the main window
 #. View → Draw with: a graphics system's name (Microsoft's), usually kept as is
 #, machine
@@ -12125,6 +12158,10 @@ toolbar	Delete	삭제
 #. toolbar button in the main window
 #, machine
 toolbar	Delete Completed	완료된 항목 삭제
+#. toolbar button in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+toolbar	Delete Missing	누락된 항목 삭제
 #. toolbar button in the main window
 #. plural noun: opens the Options window (settings)
 #, machine

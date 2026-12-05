@@ -583,6 +583,9 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Finished downloads whose file is gone dimmed in the list (never one on an unplugged drive or
+  an offline share), and **Delete Missing** to take them off it, always asked first
+  ([#2574](https://github.com/anefzaoui/misterdownloadmanager/issues/2574))
 - ✅ Read-only addresses, paths and values can be selected and copied like normal text: a caret,
   drag and Shift+arrows, double-click for all of it, right-click Copy and Select all, Ctrl+C; a
   value cut with "..." copies whole

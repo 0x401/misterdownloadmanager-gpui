@@ -54,6 +54,11 @@
 #. RSS feeds window, Download rules: how many articles the feeds hold now that the rule matches (it adds only new ones)
 #. {n} = a number (keep the braces as they are)
 @plural	Matches {n} article now (it adds new ones only):|Matches {n} articles now (it adds new ones only):	Сейчас найдена {n} статья (добавляются только новые):|Сейчас найдены {n} статьи (добавляются только новые):|Сейчас найдено {n} статей (добавляются только новые):
+#. count in a dialog box
+#. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.|Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.	Удалить {n} отсутствующую загрузку из списка? Будет удалена только запись из списка, файлы на диске затронуты не будут.|Удалить {n} отсутствующие загрузки из списка? Будут удалены только записи из списка, файлы на диске затронуты не будут.|Удалить {n} отсутствующих загрузок из списка? Будут удалены только записи из списка, файлы на диске затронуты не будут.
 #. count in archtest.rs
 #. in a download's log: the archive test found files in it that don't read back whole; {n} how many, {files} their names
 #. {n} = a number (keep the braces as they are)
@@ -1504,6 +1509,9 @@
 	Confirm before deleting downloads	Подтверждать удаление загрузок
 #. window title in a dialog box
 	Confirm deletion of downloads	Подтверждение удаления загрузок
+#. text in a dialog box; window title in a dialog box
+#, machine
+	Confirm deletion of missing downloads	Подтверждение удаления загрузок с отсутствующими файлами
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Congo	Конго
@@ -1766,6 +1774,14 @@
 	Delete archives after extracting	Удалять архивы после извлечения
 #. text in a dialog box; window title in a dialog box
 	Delete category	Удалить категорию
+#. message or event log entry in the main window
+#. title of the notice when Delete Missing finds no finished download whose file is gone
+#, machine
+	Delete Missing	Удаление загрузок с отсутствующими файлами
+#. text in phonedl.rs
+#. the phone's ⋮ menu: remove completed downloads whose files are missing from disk
+#, machine
+	Delete missing	Удалить загрузки с отсутствующими файлами
 #. message or event log entry in the main window; text in phonesystem.rs; text in the Scheduler window
 #. the phone's queue page: delete this queue (its downloads stay)
 	Delete queue	Удалить очередь
@@ -2427,6 +2443,10 @@
 #. text in a dialog box
 #. window title: the question asked when the name typed in Download File Info's Save As is a file already there
 	File already exists	Файл уже существует
+#. text in the download list
+#. spoken by a screen reader and shown in tooltips for a completed download whose file is missing on disk
+#, machine
+	File is missing	Файл отсутствует
 #. text in the Options window
 #. tooltip of "Mark downloaded files as coming from the internet" on Linux
 	File managers show where the files marked this way came from. Unticked, no download is marked.	Файловые менеджеры показывают, откуда скачан файл с такой меткой. Если чекбокс снят, метка не ставится.
@@ -4233,6 +4253,10 @@
 #. the phone's browser: find in page: no match; {n} is not used
 #, machine
 	No matches	Совпадений нет
+#. message or event log entry in the main window
+#. message when Delete Missing finds no finished download whose file is gone
+#, machine
+	No missing downloads found.	Загрузки с отсутствующими файлами не найдены.
 #. message or event log entry in the main window
 #. a video's or gallery's log: MDM looked for a newer yt-dlp (or gallery-dl) and the one it has is the newest; {name} = its name
 #. {name} = a file name (keep the braces as they are)
@@ -10749,8 +10773,17 @@ menu	Dark Mode support	Следовать теме системы
 #, machine
 menu	Delete	Удалить
 #. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	Delete &Missing	Удалить загрузки с &отсутствующими файлами
+#. menu command in the main window
 #, machine
 menu	Delete from queue	Удалить из очереди
+#. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+menu	Delete Missing	Удалить загрузки с отсутствующими файлами
 #. menu command in the main window
 #. View → Draw with: a graphics system's name (Microsoft's), usually kept as is
 #, machine
@@ -11167,6 +11200,10 @@ toolbar	Add URL	Добавить URL
 toolbar	Delete	Удалить
 #. toolbar button in the main window
 toolbar	Delete Completed	Удалить завершённые
+#. toolbar button in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+toolbar	Delete Missing	Удалить загрузки с отсутствующими файлами
 #. toolbar button in the main window
 #. plural noun: opens the Options window (settings)
 #, machine

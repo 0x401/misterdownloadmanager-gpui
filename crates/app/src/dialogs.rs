@@ -5731,6 +5731,105 @@ it from Mister Download Manager list of downloads?",
     }
 }
 
+// ---- Confirm deletion of missing downloads (light) ---------------------------------------------
+
+/// "Confirm deletion of missing downloads": Delete Missing (#2574). Always asks before removing
+/// missing completed entries from the list (never bypassed by `confirm_delete`), with no disk
+/// deletion option and no "Don't show again". **No** is the default (Enter, Esc): nothing goes
+/// on one key. `Done(())` on Yes.
+pub struct ConfirmDeleteMissing {
+    pub ids: Vec<u64>,
+}
+
+impl ConfirmDeleteMissing {
+    pub fn new(ids: Vec<u64>) -> Self {
+        Self { ids }
+    }
+
+    pub fn prompt(&self) -> String {
+        let n = self.ids.len() as u64;
+        crate::i18n::fmt(
+            // i18n: confirmation dialog for Delete Missing; {n} = number of missing completed list entries
+            &crate::i18n::tn(
+                n,
+                "Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.",
+                "Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.",
+            ),
+            &[("n", &crate::i18n::integer(n))],
+        )
+    }
+
+    pub fn show(&mut self, ctx: &egui::Context) -> Outcome<()> {
+        if crate::app::phone::active(ctx) {
+            let mut d = crate::phonekit::Dialog::confirm(
+                crate::i18n::t("Confirm deletion of missing downloads"),
+                &self.prompt(),
+                crate::i18n::t("Remove"),
+                true,
+            );
+            return match crate::phonekit::dialog(
+                ctx,
+                egui::Id::unique("confirm-delete-missing-phone"),
+                &mut d,
+            ) {
+                crate::phonekit::DialogOut::Confirmed => Outcome::Done(()),
+                crate::phonekit::DialogOut::Cancelled => Outcome::Closed,
+                _ => Outcome::Open,
+            };
+        }
+        let text = self.prompt();
+        let extra = grow_extra(ctx, "confirm-delete-missing");
+        let wide = 390.0;
+        let tall = 112.0;
+        question(
+            ctx,
+            "confirm-delete-missing",
+            "Confirm deletion of missing downloads",
+            [wide, tall + extra],
+            false,
+            winui::LIGHT_BG(),
+            |ui, o| {
+                let p = ui.painter().clone();
+                let lines = winui::paragraph(
+                    &p,
+                    o.x + 11.0,
+                    o.y + 21.0,
+                    &text,
+                    winui::LIGHT_TEXT(),
+                    o.x + wide - 12.0,
+                    13.0,
+                );
+                grow_to(ui.ctx(), "confirm-delete-missing", lines, 3);
+                let o = o + vec2(0.0, extra);
+                let yes = winui::button_light(
+                    ui,
+                    r(o, 102.0, 74.0, 73.0, 21.0),
+                    "Yes",
+                    ButtonKind::Normal,
+                    false,
+                )
+                .clicked();
+                // No is the default: Enter keeps every entry; only Yes removes.
+                let no = winui::button_light(
+                    ui,
+                    r(o, 215.0, 74.0, 73.0, 21.0),
+                    "No",
+                    ButtonKind::Default,
+                    false,
+                )
+                .clicked();
+                if yes {
+                    Outcome::Done(())
+                } else if no || winui::escape_pressed(ui) || winui::enter_pressed(ui) {
+                    Outcome::Closed
+                } else {
+                    Outcome::Open
+                }
+            },
+        )
+    }
+}
+
 // ---- Columns ------------------------------------------------------------------------------------
 
 /// The Columns dialog's rows: as tall as any list's, every column in view (no scroll bar).

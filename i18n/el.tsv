@@ -64,6 +64,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	Matches {n} article now (it adds new ones only):|Matches {n} articles now (it adds new ones only):	Αντιστοιχεί τώρα {n} άρθρο (προστίθενται μόνο νέα):|Αντιστοιχούν τώρα {n} άρθρα (προστίθενται μόνο νέα):
+#. count in a dialog box
+#. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.|Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.	Θέλετε να αφαιρέσετε από τη λίστα {n} λήψη με αρχείο που λείπει; Θα αφαιρεθεί μόνο η καταχώριση από τη λίστα. Δεν θα διαγραφούν αρχεία από τον δίσκο.|Θέλετε να αφαιρέσετε από τη λίστα {n} λήψεις με αρχεία που λείπουν; Θα αφαιρεθούν μόνο οι καταχωρίσεις από τη λίστα. Δεν θα διαγραφούν αρχεία από τον δίσκο.
 #. count in archtest.rs
 #. in a download's log: the archive test found files in it that don't read back whole; {n} how many, {files} their names
 #. {n} = a number (keep the braces as they are)
@@ -1808,6 +1813,9 @@
 #. window title in a dialog box
 #, machine
 	Confirm deletion of downloads	Επιβεβαίωση διαγραφής λήψεων
+#. text in a dialog box; window title in a dialog box
+#, machine
+	Confirm deletion of missing downloads	Επιβεβαίωση αφαίρεσης λήψεων με αρχεία που λείπουν
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -2123,6 +2131,14 @@
 #. text in a dialog box; window title in a dialog box
 #, machine
 	Delete category	Διαγραφή κατηγορίας
+#. message or event log entry in the main window
+#. title of the notice when Delete Missing finds no finished download whose file is gone
+#, machine
+	Delete Missing	Αφαίρεση λήψεων με αρχεία που λείπουν
+#. text in phonedl.rs
+#. the phone's ⋮ menu: remove completed downloads whose files are missing from disk
+#, machine
+	Delete missing	Αφαίρεση λήψεων με αρχεία που λείπουν
 #. message or event log entry in the main window; text in phonesystem.rs; text in the Scheduler window
 #. the phone's queue page: delete this queue (its downloads stay)
 #, machine
@@ -2937,6 +2953,10 @@
 #. window title: the question asked when the name typed in Download File Info's Save As is a file already there
 #, machine
 	File already exists	Το αρχείο υπάρχει ήδη
+#. text in the download list
+#. spoken by a screen reader and shown in tooltips for a completed download whose file is missing on disk
+#, machine
+	File is missing	Το αρχείο λείπει
 #. text in the Options window
 #. tooltip of "Mark downloaded files as coming from the internet" on Linux
 #, machine
@@ -5141,6 +5161,10 @@
 #. the phone's browser: find in page: no match; {n} is not used
 #, machine
 	No matches	Δεν βρέθηκαν αντιστοιχίες
+#. message or event log entry in the main window
+#. message when Delete Missing finds no finished download whose file is gone
+#, machine
+	No missing downloads found.	Δεν βρέθηκαν λήψεις των οποίων τα αρχεία λείπουν.
 #. message or event log entry in the main window
 #. a video's or gallery's log: MDM looked for a newer yt-dlp (or gallery-dl) and the one it has is the newest; {name} = its name
 #. {name} = a file name (keep the braces as they are)
@@ -11691,8 +11715,17 @@ menu	Dark Mode support	Υποστήριξη Σκοτεινής λειτουργ�
 #, machine
 menu	Delete	Διαγραφή
 #. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	Delete &Missing	&Αφαίρεση λήψεων με αρχεία που λείπουν
+#. menu command in the main window
 #, machine
 menu	Delete from queue	Διαγραφή από την ουρά
+#. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+menu	Delete Missing	Αφαίρεση λήψεων με αρχεία που λείπουν
 #. menu command in the main window
 #. View → Draw with: a graphics system's name (Microsoft's), usually kept as is
 #, machine
@@ -12116,6 +12149,10 @@ toolbar	Delete	Διαγραφή
 #. toolbar button in the main window
 #, machine
 toolbar	Delete Completed	Διαγραφή ολοκληρωμένων
+#. toolbar button in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+toolbar	Delete Missing	Αφαίρεση λήψεων με αρχεία που λείπουν
 #. toolbar button in the main window
 #. plural noun: opens the Options window (settings)
 #, machine

@@ -57,6 +57,11 @@
 #. RSS feeds window, Download rules: how many articles the feeds hold now that the rule matches (it adds only new ones)
 #. {n} = a number (keep the braces as they are)
 @plural	Matches {n} article now (it adds new ones only):|Matches {n} articles now (it adds new ones only):	Ora corrisponde a {n} articolo (aggiunge solo quelli nuovi):|Ora corrisponde a {n} articoli (aggiunge solo quelli nuovi):
+#. count in a dialog box
+#. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.|Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.	Rimuovere {n} download mancante dall'elenco? Verrà rimossa solo la voce dall'elenco; nessun file sul disco verrà eliminato.|Rimuovere {n} download mancanti dall'elenco? Verranno rimosse solo le voci dall'elenco; nessun file sul disco verrà eliminato.
 #. count in archtest.rs
 #. in a download's log: the archive test found files in it that don't read back whole; {n} how many, {files} their names
 #. {n} = a number (keep the braces as they are)
@@ -1589,6 +1594,9 @@
 	Confirm before deleting downloads	Chiedi conferma prima di eliminare i download
 #. window title in a dialog box
 	Confirm deletion of downloads	Conferma eliminazione dei download
+#. text in a dialog box; window title in a dialog box
+#, machine
+	Confirm deletion of missing downloads	Conferma eliminazione dei download mancanti
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Congo	Congo
@@ -1863,6 +1871,14 @@
 	Delete archives after extracting	Elimina gli archivi dopo l'estrazione
 #. text in a dialog box; window title in a dialog box
 	Delete category	Elimina categoria
+#. message or event log entry in the main window
+#. title of the notice when Delete Missing finds no finished download whose file is gone
+#, machine
+	Delete Missing	Eliminazione dei download mancanti
+#. text in phonedl.rs
+#. the phone's ⋮ menu: remove completed downloads whose files are missing from disk
+#, machine
+	Delete missing	Elimina i download mancanti
 #. message or event log entry in the main window; text in phonesystem.rs; text in the Scheduler window
 #. the phone's queue page: delete this queue (its downloads stay)
 	Delete queue	Elimina coda
@@ -2551,6 +2567,10 @@
 #. window title: the question asked when the name typed in Download File Info's Save As is a file already there
 #, machine
 	File already exists	Il file esiste già
+#. text in the download list
+#. spoken by a screen reader and shown in tooltips for a completed download whose file is missing on disk
+#, machine
+	File is missing	File mancante
 #. text in the Options window
 #. tooltip of "Mark downloaded files as coming from the internet" on Linux
 #, machine
@@ -4412,6 +4432,10 @@
 #. the phone's browser: find in page: no match; {n} is not used
 #, machine
 	No matches	Nessuna corrispondenza
+#. message or event log entry in the main window
+#. message when Delete Missing finds no finished download whose file is gone
+#, machine
+	No missing downloads found.	Nessun download mancante trovato.
 #. message or event log entry in the main window
 #. a video's or gallery's log: MDM looked for a newer yt-dlp (or gallery-dl) and the one it has is the newest; {name} = its name
 #. {name} = a file name (keep the braces as they are)
@@ -10139,7 +10163,16 @@ menu	Dark Mode support	Supporto modalità scura
 #. verb: deletes the queue
 menu	Delete	Elimina
 #. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	Delete &Missing	Elimina i download &mancanti
+#. menu command in the main window
 menu	Delete from queue	Rimuovi dalla coda
+#. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+menu	Delete Missing	Elimina i download mancanti
 #. menu command in the main window
 #. View → Draw with: a graphics system's name (Microsoft's), usually kept as is
 menu	Direct3D	Direct3D
@@ -10483,6 +10516,10 @@ toolbar	Add URL	Aggiungi URL
 toolbar	Delete	Elimina
 #. toolbar button in the main window
 toolbar	Delete Completed	Elimina completati
+#. toolbar button in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+toolbar	Delete Missing	Elimina i download mancanti
 #. toolbar button in the main window
 #. plural noun: opens the Options window (settings)
 toolbar	Options	Opzioni

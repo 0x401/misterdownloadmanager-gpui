@@ -129,7 +129,7 @@ list is outlined while something you can drop is over it. On macOS and Linux, fi
 dropped (links from a browser only on Windows).
 
 Right-click the list's blank space for **Add new download**, **Select all**, **Arrange files**,
-**Clear all filters** and **Delete All Completed**.
+**Clear all filters**, **Delete All Completed** and **Delete Missing**.
 
 ## Opening a download
 
@@ -226,6 +226,21 @@ A download that is running isn't deleted. Stop it first.
 
 ![Confirm deletion of downloads, with Also delete the file from disk](images/help/delete-confirm.webp)
 *Tick Also delete the file from disk only if you want the file gone too.*
+
+### Downloads whose file is gone
+
+A finished download whose file was moved or deleted outside MDM shows greyed out in the list,
+and its tip (and a screen reader) says **File is missing**. A file only counts as missing when
+its folder is still there: a download on an unplugged drive or a network share that is offline
+isn't greyed out, since its file may come back. MDM looks only at the rows you see, without
+holding up the window, and again each time you come back to the window.
+
+**Delete Missing** takes these downloads off the list: on the toolbar next to **Delete
+Completed**, in the **Downloads** menu, in the list's right-click menu, and in the phone's ⋮
+menu. It always asks first, saying how many entries will be removed; **No** is the default, so
+pressing Enter keeps everything. On **Yes**, MDM looks at the files once more and removes only
+the entries whose file is still gone. Only the list entries go: Delete Missing never deletes a
+file.
 
 ## Next steps
 

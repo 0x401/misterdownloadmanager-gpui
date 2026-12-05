@@ -64,6 +64,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	Matches {n} article now (it adds new ones only):|Matches {n} articles now (it adds new ones only):	ഇപ്പോൾ {n} ലേഖനവുമായി പൊരുത്തപ്പെടുന്നു (പുതിയവ മാത്രം ചേർക്കുന്നു):|ഇപ്പോൾ {n} ലേഖനങ്ങളുമായി പൊരുത്തപ്പെടുന്നു (പുതിയവ മാത്രം ചേർക്കുന്നു):
+#. count in a dialog box
+#. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.|Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.	കാണാതായ {n} ഡൗൺലോഡ് ലിസ്റ്റിൽ നിന്ന് നീക്കം ചെയ്യണോ? ലിസ്റ്റിലെ വിവരങ്ങൾ മാത്രമേ നീക്കം ചെയ്യപ്പെടുകയുള്ളൂ; ഡിസ്കിലെ ഫയലുകളൊന്നും ഇല്ലാതാക്കില്ല.|കാണാതായ {n} ഡൗൺലോഡുകൾ ലിസ്റ്റിൽ നിന്ന് നീക്കം ചെയ്യണോ? ലിസ്റ്റിലെ വിവരങ്ങൾ മാത്രമേ നീക്കം ചെയ്യപ്പെടുകയുള്ളൂ; ഡിസ്കിലെ ഫയലുകളൊന്നും ഇല്ലാതാക്കില്ല.
 #. count in archtest.rs
 #. in a download's log: the archive test found files in it that don't read back whole; {n} how many, {files} their names
 #. {n} = a number (keep the braces as they are)
@@ -1808,6 +1813,9 @@
 #. window title in a dialog box
 #, machine
 	Confirm deletion of downloads	ഡൗൺലോഡുകൾ ഇല്ലാതാക്കുന്നത് സ്ഥിരീകരിക്കുക
+#. text in a dialog box; window title in a dialog box
+#, machine
+	Confirm deletion of missing downloads	കാണാതായ ഡൗൺലോഡുകൾ നീക്കം ചെയ്യുന്നത് സ്ഥിരീകരിക്കുക
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -2123,6 +2131,14 @@
 #. text in a dialog box; window title in a dialog box
 #, machine
 	Delete category	വിഭാഗം ഇല്ലാതാക്കുക
+#. message or event log entry in the main window
+#. title of the notice when Delete Missing finds no finished download whose file is gone
+#, machine
+	Delete Missing	ഡിസ്കിൽ ഇല്ലാത്തവ നീക്കം ചെയ്യുക
+#. text in phonedl.rs
+#. the phone's ⋮ menu: remove completed downloads whose files are missing from disk
+#, machine
+	Delete missing	ഡിസ്കിൽ ഇല്ലാത്തവ നീക്കം ചെയ്യുക
 #. message or event log entry in the main window; text in phonesystem.rs; text in the Scheduler window
 #. the phone's queue page: delete this queue (its downloads stay)
 #, machine
@@ -2937,6 +2953,10 @@
 #. window title: the question asked when the name typed in Download File Info's Save As is a file already there
 #, machine
 	File already exists	ഫയൽ ഇതിനകം നിലവിലുണ്ട്
+#. text in the download list
+#. spoken by a screen reader and shown in tooltips for a completed download whose file is missing on disk
+#, machine
+	File is missing	ഫയൽ കാണാനില്ല
 #. text in the Options window
 #. tooltip of "Mark downloaded files as coming from the internet" on Linux
 #, machine
@@ -5141,6 +5161,10 @@
 #. the phone's browser: find in page: no match; {n} is not used
 #, machine
 	No matches	പൊരുത്തങ്ങളൊന്നുമില്ല
+#. message or event log entry in the main window
+#. message when Delete Missing finds no finished download whose file is gone
+#, machine
+	No missing downloads found.	കാണാതായ ഡൗൺലോഡുകളൊന്നും കണ്ടെത്തിയില്ല.
 #. message or event log entry in the main window
 #. a video's or gallery's log: MDM looked for a newer yt-dlp (or gallery-dl) and the one it has is the newest; {name} = its name
 #. {name} = a file name (keep the braces as they are)
@@ -11701,8 +11725,17 @@ menu	Dark Mode support	ഡാർക്ക് മോഡ് പിന്തുണ
 #, machine
 menu	Delete	ഇല്ലാതാക്കുക
 #. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	Delete &Missing	ഡിസ്കിൽ ഇല്ലാത്തവ &നീക്കം ചെയ്യുക
+#. menu command in the main window
 #, machine
 menu	Delete from queue	ക്യൂവിൽ നിന്ന് ഇല്ലാതാക്കുക
+#. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+menu	Delete Missing	ഡിസ്കിൽ ഇല്ലാത്തവ നീക്കം ചെയ്യുക
 #. menu command in the main window
 #. View → Draw with: a graphics system's name (Microsoft's), usually kept as is
 #, machine
@@ -12126,6 +12159,10 @@ toolbar	Delete	ഇല്ലാതാക്കുക
 #. toolbar button in the main window
 #, machine
 toolbar	Delete Completed	പൂർത്തിയായവ ഇല്ലാതാക്കുക
+#. toolbar button in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+toolbar	Delete Missing	ഡിസ്കിൽ ഇല്ലാത്തവ നീക്കം ചെയ്യുക
 #. toolbar button in the main window
 #. plural noun: opens the Options window (settings)
 #, machine

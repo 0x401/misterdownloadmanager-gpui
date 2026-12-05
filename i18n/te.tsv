@@ -64,6 +64,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	Matches {n} article now (it adds new ones only):|Matches {n} articles now (it adds new ones only):	ఇప్పుడు {n} కథనంతో సరిపోలుతుంది (ఇది కొత్త వాటిని మాత్రమే జోడిస్తుంది):|ఇప్పుడు {n} కథనాలతో సరిపోలుతుంది (ఇది కొత్త వాటిని మాత్రమే జోడిస్తుంది):
+#. count in a dialog box
+#. confirmation dialog for Delete Missing; {n} = number of missing completed list entries
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.|Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.	జాబితా నుండి {n} ఫైల్ లేని డౌన్‌లోడ్‌ను తీసివేయాలా? జాబితా అంశం మాత్రమే తీసివేయబడుతుంది; డిస్క్‌లోని ఫైల్‌లు ఏవీ తొలగించబడవు.|జాబితా నుండి {n} ఫైల్‌లు లేని డౌన్‌లోడ్‌లను తీసివేయాలా? జాబితా అంశాలు మాత్రమే తీసివేయబడతాయి; డిస్క్‌లోని ఫైల్‌లు ఏవీ తొలగించబడవు.
 #. count in archtest.rs
 #. in a download's log: the archive test found files in it that don't read back whole; {n} how many, {files} their names
 #. {n} = a number (keep the braces as they are)
@@ -1813,6 +1818,9 @@
 #. window title in a dialog box
 #, machine
 	Confirm deletion of downloads	డౌన్‌లోడ్‌ల తొలగింపును నిర్ధారించండి
+#. text in a dialog box; window title in a dialog box
+#, machine
+	Confirm deletion of missing downloads	ఫైల్‌లు లేని డౌన్‌లోడ్‌ల తొలగింపును నిర్ధారించండి
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -2128,6 +2136,14 @@
 #. text in a dialog box; window title in a dialog box
 #, machine
 	Delete category	వర్గాన్ని తొలగించు
+#. message or event log entry in the main window
+#. title of the notice when Delete Missing finds no finished download whose file is gone
+#, machine
+	Delete Missing	ఫైల్‌లు లేని వాటిని తొలగించు
+#. text in phonedl.rs
+#. the phone's ⋮ menu: remove completed downloads whose files are missing from disk
+#, machine
+	Delete missing	ఫైల్‌లు లేని వాటిని తొలగించండి
 #. message or event log entry in the main window; text in phonesystem.rs; text in the Scheduler window
 #. the phone's queue page: delete this queue (its downloads stay)
 #, machine
@@ -2942,6 +2958,10 @@
 #. window title: the question asked when the name typed in Download File Info's Save As is a file already there
 #, machine
 	File already exists	ఫైల్ ఇప్పటికే ఉంది
+#. text in the download list
+#. spoken by a screen reader and shown in tooltips for a completed download whose file is missing on disk
+#, machine
+	File is missing	ఫైల్ కనిపించడం లేదు
 #. text in the Options window
 #. tooltip of "Mark downloaded files as coming from the internet" on Linux
 #, machine
@@ -5146,6 +5166,10 @@
 #. the phone's browser: find in page: no match; {n} is not used
 #, machine
 	No matches	సరిపోలికలు లేవు
+#. message or event log entry in the main window
+#. message when Delete Missing finds no finished download whose file is gone
+#, machine
+	No missing downloads found.	ఫైల్‌లు లేని డౌన్‌లోడ్‌లు ఏవీ కనుగొనబడలేదు.
 #. message or event log entry in the main window
 #. a video's or gallery's log: MDM looked for a newer yt-dlp (or gallery-dl) and the one it has is the newest; {name} = its name
 #. {name} = a file name (keep the braces as they are)
@@ -11705,8 +11729,17 @@ menu	Dark Mode support	డార్క్ మోడ్ మద్దతు
 #, machine
 menu	Delete	తొలగించండి
 #. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	Delete &Missing	ఫైల్‌లు లేని వాటిని &తొలగించండి
+#. menu command in the main window
 #, machine
 menu	Delete from queue	క్యూ నుండి తొలగించండి
+#. menu command in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+menu	Delete Missing	ఫైల్‌లు లేని వాటిని తొలగించండి
 #. menu command in the main window
 #. View → Draw with: a graphics system's name (Microsoft's), usually kept as is
 #, machine
@@ -12130,6 +12163,10 @@ toolbar	Delete	తొలగించండి
 #. toolbar button in the main window
 #, machine
 toolbar	Delete Completed	పూర్తయిన వాటిని తొలగించండి
+#. toolbar button in the main window
+#. verb: removes completed downloads whose files are missing from the list
+#, machine
+toolbar	Delete Missing	ఫైల్‌లు లేని వాటిని తొలగించండి
 #. toolbar button in the main window
 #. plural noun: opens the Options window (settings)
 #, machine

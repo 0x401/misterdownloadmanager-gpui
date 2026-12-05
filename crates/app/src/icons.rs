@@ -14,9 +14,9 @@ pub enum Icon {
     StopAll,
     Delete,
     DeleteCompleted,
-    /// Delete the entries whose file is gone (#2574): Lucide "file-x", its page in dashes. Ready
-    /// for that toolbar button, with its picture in every icon set (`tb-delete-missing`).
-    #[allow(dead_code)]
+    /// Delete the entries whose file is gone (#2574): Lucide "file-x", its page in dashes, the
+    /// toolbar button next to Delete Completed, with its picture in every icon set
+    /// (`tb-delete-missing`).
     DeleteMissing,
     Options,
     Scheduler,

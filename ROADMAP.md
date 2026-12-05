@@ -2841,6 +2841,10 @@ Everything below ships together, in version 0.6.0, the next release.
   phone, and its ffmpeg is no longer unpacked a second time after an install; every video
   feature tested against it in an Android emulator
   ([#2349](https://github.com/anefzaoui/misterdownloadmanager/issues/2349))
+- ✅ Tests: three checks that failed now and then on busy CI runners hold there: the mirror that
+  fails midway is always asked again, however slow the site's first answer; the Refresh download
+  address check accepts a download that already finished when it looks; and the slow-flush check
+  judges the disk it models, not the runner's own busy disk
 
 ## Being worked on
 

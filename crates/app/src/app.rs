@@ -22758,7 +22758,18 @@ mod fresh_address_tests {
         assert!(app.refresh_addrs.is_empty(), "dialog closes on match");
         assert_eq!(get(&app, 1).url, good);
         assert!(!get(&app, 1).waits_for_address);
-        assert!(get(&app, 1).live.is_some());
+        // It went on: running, or done already. Most of the 2 MiB may be on disk (`expired_row`
+        // stops it at 256 KiB or later), and the rest comes on several connections at 2 MB/s
+        // each: on a busy runner it was all in by this look, a sleep and a poll after the start
+        // (macOS CI: `live` was None there, the download complete). The log below shows it went
+        // on from what was on disk.
+        let row = get(&app, 1);
+        assert!(
+            row.live.is_some() || row.status == Status::Complete,
+            "it goes on from the new address: {:?} {:?}",
+            row.status,
+            row.error
+        );
 
         let end = Instant::now() + Duration::from_secs(30);
         while get(&app, 1).status != Status::Complete {

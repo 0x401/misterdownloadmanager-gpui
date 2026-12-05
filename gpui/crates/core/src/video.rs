@@ -169,6 +169,41 @@ pub fn from_browser(c: &mdm_ipc::Command) -> mdm_tools::proc::FromBrowser {
     }
 }
 
+/// Append the browser's own subtitle tracks (`ext:0`, `ext:1`, …) to a video's
+/// list, as the stock app's `videolookup::merge_external_subs` does: `yt-dlp`
+/// fetches an `ext:` track by index from the same request the page got (#2395).
+pub fn merge_external_subs(video: &mut mdm_tools::resolve::Video, subs: &[mdm_ipc::ExternalSub]) {
+    for (i, sub) in subs.iter().enumerate() {
+        let code = format!("ext:{i}");
+        if video.subtitles.iter().any(|t| t.code == code) {
+            continue;
+        }
+        let lang = sub.lang.as_deref().map(str::trim).filter(|s| !s.is_empty());
+        let name_field = sub.name.as_deref().map(str::trim).filter(|s| !s.is_empty());
+        let ext = sub
+            .ext
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("vtt")
+            .to_ascii_uppercase();
+        let label = match (name_field, lang) {
+            (Some(n), Some(l)) if !n.to_ascii_lowercase().contains(&l.to_ascii_lowercase()) => {
+                format!("{n} ({l}, {ext})")
+            }
+            (Some(n), _) => format!("{n} ({ext})"),
+            (None, Some(l)) => format!("{} ({ext})", l.to_ascii_uppercase()),
+            (None, None) => crate::i18n::fmt(
+                crate::i18n::t("Subtitle {n} ({ext})"),
+                &[("n", &(i + 1).to_string()), ("ext", &ext)],
+            ),
+        };
+        video
+            .subtitles
+            .push(mdm_tools::resolve::Track { code, name: label });
+    }
+}
+
 /// What the hub tells the UI through its channel.
 #[derive(Clone, Debug)]
 pub enum Event {
@@ -311,7 +346,11 @@ impl VideoHub {
                     }
                 };
                 match looked {
-                    mdm_tools::resolve::Looked::Video(video) => {
+                    mdm_tools::resolve::Looked::Video(mut video) => {
+                        // The browser's own subtitle tracks (`<track>` elements
+                        // and subtitle responses) join the ones the site lists,
+                        // as they do in the stock app.
+                        merge_external_subs(&mut video, &context.external_subs);
                         // A video with separate picture/sound streams is only
                         // a usable quality when ffmpeg can join them. `available()`
                         // only means "we download our own build" (Windows), so
@@ -446,6 +485,7 @@ impl VideoHub {
             None,
             &from,
             &subs,
+            context.external_subs.clone(),
             preloaded,
             Some(engine),
             None,

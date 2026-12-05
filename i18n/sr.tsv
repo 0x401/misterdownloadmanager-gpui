@@ -104,6 +104,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	and {n} other file|and {n} other files	и још {n} датотека|и још {n} датотеке|и још {n} датотека
+#. count in phonefiletree.rs
+#. the phone's torrent files: under a folder's name; {chosen} of its {n} files are chosen and {size} is the folder's size (as in: 312 of 2000 files · 4.1 GB)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{chosen} of {n} file · {size}|{chosen} of {n} files · {size}	{chosen} од {n} датотека · {size}|{chosen} од {n} датотеке · {size}|{chosen} од {n} датотека · {size}
 #. count in a download's progress window
 #. a connection closed because the server allows only that many
 #. {host} = a server name such as "example.com"; {n} = a number (keep the braces as they are)
@@ -186,6 +191,16 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} file had the name of a file there already and was numbered|{n} files had the name of a file there already and were numbered	{n} датотека је већ имала исто име и преименована је додавањем броја|{n} датотеке су већ имале исто име и преименоване су додавањем броја|{n} датотека је већ имала исто име и преименована је додавањем броја
+#. count in phonefiletree.rs
+#. the phone's torrent files: how many files the search and the kind filter show
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} file matches|{n} files match	{n} датотека се подудара|{n} датотеке се подударају|{n} датотека се подудара
+#. count in phonefiletree.rs
+#. the phone's torrent files: the bar at the bottom; {n} files and {size} of {total} bytes are chosen to download (as in: 312 files · 4.2 GB of 38 GB chosen)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{n} file · {size} of {total} chosen|{n} files · {size} of {total} chosen	{n} датотека · изабрано {size} од {total}|{n} датотеке · изабрано {size} од {total}|{n} датотека · изабрано {size} од {total}
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -1196,6 +1211,10 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Asking...	Питање у току...
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only sound files (songs)
+#, machine
+	Audio	Звук
 #. text in the Download video window
 #. the phone's Download video page: the choices that are the sound alone
 #, machine
@@ -1693,6 +1712,10 @@
 #. the Columns dialog: what it is for, above its list of the download list's columns
 #, machine
 	Choose columns to show	Изаберите колоне за приказ
+#. text in torrentphone.rs
+#. the phone's Add torrent: the row that opens the torrent's files, to choose which to download
+#, machine
+	Choose files	Изабери датотеке
 #. text in langpick.rs
 #, machine
 	Choose the language Mister Download Manager shows its windows in:	Изаберите језик на ком ће Mister Download Manager приказивати своје прозоре:
@@ -3775,6 +3798,10 @@
 #. text in a dialog box
 #, machine
 	Invalid address	Неважећа адреса
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses the files not chosen and leaves out the chosen ones
+#, machine
+	Invert	Преокрени избор
 #. text in the Options window
 #. Options → DNS over HTTPS: label before the server's IP addresses, which may be left empty
 #, machine
@@ -4104,6 +4131,10 @@
 #. text in the Options window
 #, machine
 	Launch Mister Download Manager on startup	Покрени Mister Download Manager при покретању система
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that leaves out every file the search and the kind filter show
+#, machine
+	Leave these out	Изостави ове
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -5148,6 +5179,10 @@
 #. Scheduler → Files in the queue: the title in the empty list
 #, machine
 	No files in this queue	Нема датотека у овом реду
+#. text in phonefiletree.rs
+#. the phone's torrent files: the search and the kind filter show no file
+#, machine
+	No files match	Нема датотека које се подударају
 #. text in a dialog box
 #, machine
 	No folders yet	Још нема фасцикли
@@ -5581,6 +5616,10 @@
 #. text in the Options window
 #, machine
 	One address per line; * stands for any text: example.com/private/*	Једна адреса по реду; * означава било који текст: example.com/private/*
+#. text in phonefiletree.rs
+#. the phone's torrent files: said when an action would leave no file chosen; a torrent already added downloads one file at least; {file} is the file kept
+#, machine
+	One file stays chosen: {file}	Једна датотека остаје изабрана: {file}
 #. text in settingsnames.rs
 #, machine
 	One folder for every download	Посебна фасцикла за свако преузимање
@@ -5975,6 +6014,10 @@
 #. text in settingsnames.rs
 #, machine
 	Phone: delete the finished files too	Телефон: избриши и завршене датотеке
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only picture files (photos, covers)
+#, machine
+	Pictures	Слике
 #. text in a download's progress window
 #. tab title: the parts the torrent is made of
 #, machine
@@ -6656,6 +6699,10 @@
 #. the phone's browser's settings: the search engine
 #, machine
 	Search engine	Претраживач
+#. text in phonefiletree.rs
+#. the phone's torrent files: the hint in the search box over the list of files
+#, machine
+	Search files	Претражи датотеке
 #. text in phonebrowser.rs
 #. the phone's browser: the address bar's hint
 #, machine
@@ -6710,6 +6757,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Select the previous / next download	Изабери претходно / следеће преузимање
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses every file the search and the kind filter show
+#, machine
+	Select these	Изабери ове
 #. text in the Add torrent window; text in torrentphone.rs
 #. the files chosen: {files} = "3 files", {size} = their total size
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)

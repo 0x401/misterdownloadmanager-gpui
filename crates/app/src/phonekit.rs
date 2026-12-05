@@ -841,6 +841,39 @@ pub fn radio(ui: &Ui, id: Id, c: Pos2, on: bool, enabled: bool) {
     }
 }
 
+/// A check box centred on `c` (18 dp, Material's): an outline while off; MDM's blue with a tick
+/// while on; with a dash while `mixed` (some of what it stands for is chosen: a folder with
+/// some of its files). Its touch target is the caller's.
+pub fn check_box(ui: &Ui, c: Pos2, on: bool, mixed: bool, enabled: bool) {
+    let t = tones();
+    let r = Rect::from_center_size(c, vec2(18.0, 18.0));
+    let p = ui.painter();
+    let ink = |col: Color32| if enabled { col } else { disabled(col) };
+    if on || mixed {
+        p.rect_filled(r, 2.0, ink(t.primary));
+        let mark = egui::Stroke::new(2.0, t.on_primary);
+        if mixed {
+            p.line_segment([pos2(c.x - 5.0, c.y), pos2(c.x + 5.0, c.y)], mark);
+        } else {
+            p.line(
+                vec![
+                    pos2(c.x - 5.0, c.y + 0.5),
+                    pos2(c.x - 1.5, c.y + 4.0),
+                    pos2(c.x + 5.0, c.y - 3.5),
+                ],
+                mark,
+            );
+        }
+    } else {
+        p.rect_stroke(
+            r.shrink(1.0),
+            2.0,
+            egui::Stroke::new(2.0, ink(t.on_surface_variant)),
+            egui::StrokeKind::Middle,
+        );
+    }
+}
+
 /// A section's header in a list (Settings' groups): Title Small in the accent, 16 dp in.
 pub fn section_header(ui: &mut Ui, text: &str) {
     let t = tones();
@@ -4861,6 +4894,23 @@ pub fn page_plain<R>(
     modal: bool,
     body: impl FnOnce(&mut Ui) -> R,
 ) -> (R, bool) {
+    let (r, (), back) = page_plain_footer(ctx, id, title, modal, body, 0.0, |_, _| ());
+    (r, back)
+}
+
+/// A [`page_plain`] with a footer `footer_h` dp tall that stays at its bottom, above the
+/// system's bars, parted from the body by a hairline (a list's summary of what is chosen, as
+/// [`page`]'s main actions). `footer` draws in its rect (screen). Returns the body's answer, the
+/// footer's and whether it went back.
+pub fn page_plain_footer<R, F>(
+    ctx: &egui::Context,
+    id: Id,
+    title: &str,
+    modal: bool,
+    body: impl FnOnce(&mut Ui) -> R,
+    footer_h: f32,
+    footer: impl FnOnce(&mut Ui, Rect) -> F,
+) -> (R, F, bool) {
     float(ctx);
     let t = tones();
     let room = room(ctx);
@@ -4896,7 +4946,7 @@ pub fn page_plain<R>(
         egui::LayerId::new(egui::Order::Foreground, id),
         egui::emath::TSTransform::from_translation(vec2(dx, 0.0)),
     );
-    let (answer, asked) = egui::Area::new(id)
+    let (answer, foot_out, asked) = egui::Area::new(id)
         .order(egui::Order::Foreground)
         .fixed_pos(screen.min)
         .movable(false)
@@ -4914,7 +4964,9 @@ pub fn page_plain<R>(
             ui.painter().rect_filled(screen, 0.0, t.surface);
             let _surface = crate::winui::Surface::enter(room.min.x, room.max.x);
             let bar = Rect::from_min_size(room.min, vec2(room.width(), dp::APP_BAR));
-            let below = Rect::from_min_max(pos2(room.min.x, bar.max.y), room.max);
+            let foot = Rect::from_min_max(pos2(room.min.x, room.max.y - footer_h), room.max);
+            let below =
+                Rect::from_min_max(pos2(room.min.x, bar.max.y), pos2(room.max.x, foot.min.y));
             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(below));
             child.set_clip_rect(below.intersect(ui.clip_rect()));
             let scroll = crate::phonekit::scroll(
@@ -4931,6 +4983,21 @@ pub fn page_plain<R>(
                 },
             );
             let scrolled = scroll.state.clamped_offset().y > 1.0;
+            if footer_h > 0.0 {
+                ui.painter().rect_filled(
+                    Rect::from_min_max(foot.min, pos2(foot.max.x, screen.max.y)),
+                    0.0,
+                    t.surface,
+                );
+                ui.painter().hline(
+                    foot.x_range(),
+                    foot.min.y,
+                    egui::Stroke::new(1.0, t.outline_variant),
+                );
+            }
+            let mut foot_ui = ui.new_child(egui::UiBuilder::new().max_rect(foot));
+            foot_ui.set_clip_rect(foot.intersect(ui.clip_rect()));
+            let foot_out = footer(&mut foot_ui, foot);
             let spec = Bar {
                 title,
                 nav: Nav::Back,
@@ -4939,10 +5006,10 @@ pub fn page_plain<R>(
                 busy: false,
             };
             let nav = app_bar(ui, bar, id.with("bar"), &spec).nav;
-            (scroll.inner, nav || back_key)
+            (scroll.inner, foot_out, nav || back_key)
         })
         .inner;
-    (answer, went_back(ctx, id, going, asked))
+    (answer, foot_out, went_back(ctx, id, going, asked))
 }
 
 /// A row that only shows a value: its label (Body Medium, the secondary colour) over the value

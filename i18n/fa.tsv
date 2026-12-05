@@ -103,6 +103,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	and {n} other file|and {n} other files	و {n} فایل دیگر|و {n} فایل دیگر
+#. count in phonefiletree.rs
+#. the phone's torrent files: under a folder's name; {chosen} of its {n} files are chosen and {size} is the folder's size (as in: 312 of 2000 files · 4.1 GB)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{chosen} of {n} file · {size}|{chosen} of {n} files · {size}	{chosen} از {n} پرونده · {size}|{chosen} از {n} پرونده · {size}
 #. count in a download's progress window
 #. a connection closed because the server allows only that many
 #. {host} = a server name such as "example.com"; {n} = a number (keep the braces as they are)
@@ -185,6 +190,16 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} file had the name of a file there already and was numbered|{n} files had the name of a file there already and were numbered	نام {n} فایل از قبل در آنجا وجود داشت و به آن‌ها شماره داده شد|نام {n} فایل از قبل در آنجا وجود داشت و به آن‌ها شماره داده شد
+#. count in phonefiletree.rs
+#. the phone's torrent files: how many files the search and the kind filter show
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} file matches|{n} files match	{n} پرونده منطبق است|{n} پرونده منطبق است
+#. count in phonefiletree.rs
+#. the phone's torrent files: the bar at the bottom; {n} files and {size} of {total} bytes are chosen to download (as in: 312 files · 4.2 GB of 38 GB chosen)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{n} file · {size} of {total} chosen|{n} files · {size} of {total} chosen	{n} پرونده · {size} از {total} انتخاب شده|{n} پرونده · {size} از {total} انتخاب شده
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -1180,6 +1195,10 @@
 #. Options → DNS settings: the test is running
 #. the trailing ... means it is still going on: keep it
 	Asking...	در حال درخواست...
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only sound files (songs)
+#, machine
+	Audio	صوتی
 #. text in the Download video window
 #. the phone's Download video page: the choices that are the sound alone
 #, machine
@@ -1670,6 +1689,10 @@
 #. the Columns dialog: what it is for, above its list of the download list's columns
 #, machine
 	Choose columns to show	ستون‌های قابل نمایش را انتخاب کنید
+#. text in torrentphone.rs
+#. the phone's Add torrent: the row that opens the torrent's files, to choose which to download
+#, machine
+	Choose files	انتخاب پرونده‌ها
 #. text in langpick.rs
 #, machine
 	Choose the language Mister Download Manager shows its windows in:	زبانی را انتخاب کنید که Mister Download Manager پنجره‌های خود را در آن نمایش دهد:
@@ -3756,6 +3779,10 @@
 #. text in a dialog box
 #, machine
 	Invalid address	آدرس نامعتبر است
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses the files not chosen and leaves out the chosen ones
+#, machine
+	Invert	معکوس کردن
 #. text in the Options window
 #. Options → DNS over HTTPS: label before the server's IP addresses, which may be left empty
 #, machine
@@ -4085,6 +4112,10 @@
 #. text in the Options window
 #, machine
 	Launch Mister Download Manager on startup	اجرای Mister Download Manager هنگام راه‌اندازی
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that leaves out every file the search and the kind filter show
+#, machine
+	Leave these out	از انتخاب این موارد صرف‌نظر کنید
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -5129,6 +5160,10 @@
 #. Scheduler → Files in the queue: the title in the empty list
 #, machine
 	No files in this queue	فایلی در این صف وجود ندارد
+#. text in phonefiletree.rs
+#. the phone's torrent files: the search and the kind filter show no file
+#, machine
+	No files match	هیچ پرونده‌ای مطابقت ندارد
 #. text in a dialog box
 #, machine
 	No folders yet	هنوز پوشه‌ای وجود ندارد
@@ -5562,6 +5597,10 @@
 #. text in the Options window
 #, machine
 	One address per line; * stands for any text: example.com/private/*	یک آدرس در هر خط؛ * به معنای هر متنی است: example.com/private/*
+#. text in phonefiletree.rs
+#. the phone's torrent files: said when an action would leave no file chosen; a torrent already added downloads one file at least; {file} is the file kept
+#, machine
+	One file stays chosen: {file}	یک پرونده انتخاب‌شده باقی می‌ماند: {file}
 #. text in settingsnames.rs
 #, machine
 	One folder for every download	یک پوشه برای هر بارگیری
@@ -5956,6 +5995,10 @@
 #. text in settingsnames.rs
 #, machine
 	Phone: delete the finished files too	تلفن: فایل‌های کامل‌شده نیز حذف شوند
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only picture files (photos, covers)
+#, machine
+	Pictures	تصاویر
 #. text in a download's progress window
 #. tab title: the parts the torrent is made of
 #, machine
@@ -6637,6 +6680,10 @@
 #. the phone's browser's settings: the search engine
 #, machine
 	Search engine	موتور جستجو
+#. text in phonefiletree.rs
+#. the phone's torrent files: the hint in the search box over the list of files
+#, machine
+	Search files	جستجوی پرونده‌ها
 #. text in phonebrowser.rs
 #. the phone's browser: the address bar's hint
 #, machine
@@ -6691,6 +6738,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Select the previous / next download	انتخاب دانلود قبلی / بعدی
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses every file the search and the kind filter show
+#, machine
+	Select these	انتخاب این موارد
 #. text in the Add torrent window; text in torrentphone.rs
 #. the files chosen: {files} = "3 files", {size} = their total size
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)

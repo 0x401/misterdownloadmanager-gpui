@@ -43,6 +43,19 @@ Some programs (BitComet, for one) write a torrent's names in another encoding an
 
 MDM refuses a torrent with file names your system can't write safely, says which name, and writes nothing. What others can see, the network switches in **Torrent settings**, blocklists and proxies: [Torrents and your security](torrent-security.md).
 
+### Choosing files on a phone
+
+On a phone, **Add torrent** shows what the torrent holds; for a torrent of several files, **Choose files** says how many are chosen and opens them on a page of their own. A torrent's **Torrent files** page (in its **Properties**, or in the menu of a download you picked with a long press) shows the same list, with **Open folder** above it.
+
+- The files are shown as folders, closed at first. When all of a torrent's files are in one folder, that folder starts open.
+- Each folder's check box is ticked when all its files are chosen, empty when none are, and half ticked when only some are. Under its name it says how many of its files are chosen and its size, for example "312 of 2,000 files · 4.1 GB". Tap the box to take or leave the whole folder; tap the rest of the row to open or close it.
+- A file's row is its check box: tap it to take or leave the file. Under its name: its size and, on **Torrent files**, how much of it is here, or **Skipped**.
+- **Search files** finds files by their name or their folder's name. The chips under it (**Audio**, **Video**, **Pictures**, **Archives**, **Other**, those the torrent has) show only files of that kind. While a search or a chip filters the list, **Select these** chooses every file it shows and **Leave these out** leaves them all out.
+- **Select all**, **Select none** and **Invert** act on every file.
+- The bar at the bottom says what is chosen, for example "312 files · 4.2 GB of 38 GB chosen".
+
+Only the rows on the screen are drawn, so a torrent of thousands of files scrolls as smoothly as a small one. On **Torrent files** a change applies at once, as one change however many files it takes, even while the torrent runs. At least one file stays chosen there: when an action would leave none (**Select none**, or leaving out the last chosen folder), the first file it would have left out stays chosen and the page says which. In **Add torrent** you may leave every file out for a moment; **Download now** and **Later** wait until at least one is chosen.
+
 ## While it downloads
 
 Double-click the torrent in the list to open its progress window. Besides the usual status, a torrent's window has five tabs:

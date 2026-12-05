@@ -423,6 +423,8 @@ impl TorrentDialog {
                 }
                 Ok(meta) => {
                     self.chosen = meta.files.iter().map(|f| !f.padding).collect();
+                    // The phone's tree is made again from this torrent when next shown.
+                    self.phone.tree = None;
                     self.rename.on_meta_loaded(&meta);
                     self.tree = build_tree(&meta, self.create_subfolder);
                     // Open the first two levels; deeper folders start closed.

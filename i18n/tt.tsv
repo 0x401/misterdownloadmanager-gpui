@@ -104,6 +104,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	and {n} other file|and {n} other files	һәм {n} башка файл
+#. count in phonefiletree.rs
+#. the phone's torrent files: under a folder's name; {chosen} of its {n} files are chosen and {size} is the folder's size (as in: 312 of 2000 files · 4.1 GB)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{chosen} of {n} file · {size}|{chosen} of {n} files · {size}	{n} файлдан {chosen} сайланды · {size}
 #. count in a download's progress window
 #. a connection closed because the server allows only that many
 #. {host} = a server name such as "example.com"; {n} = a number (keep the braces as they are)
@@ -186,6 +191,16 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} file had the name of a file there already and was numbered|{n} files had the name of a file there already and were numbered	{n} файлның исеме инде булган файл исеме белән туры килде һәм номерланды
+#. count in phonefiletree.rs
+#. the phone's torrent files: how many files the search and the kind filter show
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} file matches|{n} files match	{n} файл туры килә
+#. count in phonefiletree.rs
+#. the phone's torrent files: the bar at the bottom; {n} files and {size} of {total} bytes are chosen to download (as in: 312 files · 4.2 GB of 38 GB chosen)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{n} file · {size} of {total} chosen|{n} files · {size} of {total} chosen	{n} файл сайланды · {total} эченнән {size}
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -1196,6 +1211,10 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Asking...	Сорау...
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only sound files (songs)
+#, machine
+	Audio	Аудио
 #. text in the Download video window
 #. the phone's Download video page: the choices that are the sound alone
 #, machine
@@ -1693,6 +1712,10 @@
 #. the Columns dialog: what it is for, above its list of the download list's columns
 #, machine
 	Choose columns to show	Күрсәтеләчәк баганаларны сайлау
+#. text in torrentphone.rs
+#. the phone's Add torrent: the row that opens the torrent's files, to choose which to download
+#, machine
+	Choose files	Файлларны сайлау
 #. text in langpick.rs
 #, machine
 	Choose the language Mister Download Manager shows its windows in:	Mister Download Manager тәрәзәләре күрсәтеләчәк телне сайлагыз:
@@ -3779,6 +3802,10 @@
 #. text in a dialog box
 #, machine
 	Invalid address	Яраксыз адрес
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses the files not chosen and leaves out the chosen ones
+#, machine
+	Invert	Сайлауны кире үзгәртү
 #. text in the Options window
 #. Options → DNS over HTTPS: label before the server's IP addresses, which may be left empty
 #, machine
@@ -4108,6 +4135,10 @@
 #. text in the Options window
 #, machine
 	Launch Mister Download Manager on startup	Mister Download Manager кушымтасын система башланганда эшләтеп җибәрү
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that leaves out every file the search and the kind filter show
+#, machine
+	Leave these out	Боларны төшереп калдыру
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -5152,6 +5183,10 @@
 #. Scheduler → Files in the queue: the title in the empty list
 #, machine
 	No files in this queue	Бу чиратта файллар юк
+#. text in phonefiletree.rs
+#. the phone's torrent files: the search and the kind filter show no file
+#, machine
+	No files match	Бернинди файл да туры килми
 #. text in a dialog box
 #, machine
 	No folders yet	Әлегә папка юк
@@ -5585,6 +5620,10 @@
 #. text in the Options window
 #, machine
 	One address per line; * stands for any text: example.com/private/*	Һәр юлга бер адрес; * теләсә нинди текстны аңлата: example.com/private/*
+#. text in phonefiletree.rs
+#. the phone's torrent files: said when an action would leave no file chosen; a torrent already added downloads one file at least; {file} is the file kept
+#, machine
+	One file stays chosen: {file}	Бер файл сайланган килеш кала: {file}
 #. text in settingsnames.rs
 #, machine
 	One folder for every download	Һәр йөкләү өчен аерым бер папка
@@ -5979,6 +6018,10 @@
 #. text in settingsnames.rs
 #, machine
 	Phone: delete the finished files too	Телефон: тәмамланган файлларны да бетерү
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only picture files (photos, covers)
+#, machine
+	Pictures	Рәсемнәр
 #. text in a download's progress window
 #. tab title: the parts the torrent is made of
 #, machine
@@ -6660,6 +6703,10 @@
 #. the phone's browser's settings: the search engine
 #, machine
 	Search engine	Эзләү системасы
+#. text in phonefiletree.rs
+#. the phone's torrent files: the hint in the search box over the list of files
+#, machine
+	Search files	Файлларны эзләү
 #. text in phonebrowser.rs
 #. the phone's browser: the address bar's hint
 #, machine
@@ -6714,6 +6761,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Select the previous / next download	Алдагы / киләсе йөкләнешне сайлау
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses every file the search and the kind filter show
+#, machine
+	Select these	Боларны сайлау
 #. text in the Add torrent window; text in torrentphone.rs
 #. the files chosen: {files} = "3 files", {size} = their total size
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)

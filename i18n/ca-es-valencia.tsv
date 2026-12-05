@@ -104,6 +104,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	and {n} other file|and {n} other files	i {n} altre fitxer|i {n} altres fitxers
+#. count in phonefiletree.rs
+#. the phone's torrent files: under a folder's name; {chosen} of its {n} files are chosen and {size} is the folder's size (as in: 312 of 2000 files · 4.1 GB)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{chosen} of {n} file · {size}|{chosen} of {n} files · {size}	{chosen} de {n} fitxer · {size}|{chosen} de {n} fitxers · {size}
 #. count in a download's progress window
 #. a connection closed because the server allows only that many
 #. {host} = a server name such as "example.com"; {n} = a number (keep the braces as they are)
@@ -186,6 +191,16 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} file had the name of a file there already and was numbered|{n} files had the name of a file there already and were numbered	{n} fitxer ja tenia un nom de fitxer i s'ha numerat|{n} fitxers ja tenien un nom de fitxer i s'han numerat
+#. count in phonefiletree.rs
+#. the phone's torrent files: how many files the search and the kind filter show
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} file matches|{n} files match	{n} fitxer coincideix|{n} fitxers coincideixen
+#. count in phonefiletree.rs
+#. the phone's torrent files: the bar at the bottom; {n} files and {size} of {total} bytes are chosen to download (as in: 312 files · 4.2 GB of 38 GB chosen)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{n} file · {size} of {total} chosen|{n} files · {size} of {total} chosen	{n} fitxer · {size} de {total} seleccionats|{n} fitxers · {size} de {total} seleccionats
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -1205,6 +1220,10 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Asking...	Preguntant...
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only sound files (songs)
+#, machine
+	Audio	Àudio
 #. text in the Download video window
 #. the phone's Download video page: the choices that are the sound alone
 #, machine
@@ -1702,6 +1721,10 @@
 #. the Columns dialog: what it is for, above its list of the download list's columns
 #, machine
 	Choose columns to show	Tria les columnes que vols mostrar
+#. text in torrentphone.rs
+#. the phone's Add torrent: the row that opens the torrent's files, to choose which to download
+#, machine
+	Choose files	Tria els fitxers
 #. text in langpick.rs
 #, machine
 	Choose the language Mister Download Manager shows its windows in:	Tria l'idioma en què Mister Download Manager mostra les seues finestres:
@@ -3793,6 +3816,10 @@
 #. text in a dialog box
 #, machine
 	Invalid address	Adreça no vàlida
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses the files not chosen and leaves out the chosen ones
+#, machine
+	Invert	Invertix
 #. text in the Options window
 #. Options → DNS over HTTPS: label before the server's IP addresses, which may be left empty
 #, machine
@@ -4122,6 +4149,10 @@
 #. text in the Options window
 #, machine
 	Launch Mister Download Manager on startup	Inicia Mister Download Manager a l'inici
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that leaves out every file the search and the kind filter show
+#, machine
+	Leave these out	Exclou estos
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -5166,6 +5197,10 @@
 #. Scheduler → Files in the queue: the title in the empty list
 #, machine
 	No files in this queue	No hi ha fitxers en esta cua
+#. text in phonefiletree.rs
+#. the phone's torrent files: the search and the kind filter show no file
+#, machine
+	No files match	Cap fitxer no coincideix
 #. text in a dialog box
 #, machine
 	No folders yet	Encara no hi ha carpetes
@@ -5599,6 +5634,10 @@
 #. text in the Options window
 #, machine
 	One address per line; * stands for any text: example.com/private/*	Una adreça per línia; * representa qualsevol text: example.com/private/*
+#. text in phonefiletree.rs
+#. the phone's torrent files: said when an action would leave no file chosen; a torrent already added downloads one file at least; {file} is the file kept
+#, machine
+	One file stays chosen: {file}	Es manté un fitxer seleccionat: {file}
 #. text in settingsnames.rs
 #, machine
 	One folder for every download	Una carpeta per a cada baixada
@@ -5993,6 +6032,10 @@
 #. text in settingsnames.rs
 #, machine
 	Phone: delete the finished files too	Telèfon: suprimix també els fitxers completats
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only picture files (photos, covers)
+#, machine
+	Pictures	Imatges
 #. text in a download's progress window
 #. tab title: the parts the torrent is made of
 #, machine
@@ -6678,6 +6721,10 @@
 #. the phone's browser's settings: the search engine
 #, machine
 	Search engine	Motor de cerca
+#. text in phonefiletree.rs
+#. the phone's torrent files: the hint in the search box over the list of files
+#, machine
+	Search files	Busca fitxers
 #. text in phonebrowser.rs
 #. the phone's browser: the address bar's hint
 #, machine
@@ -6732,6 +6779,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Select the previous / next download	Selecciona la descàrrega anterior/següent
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses every file the search and the kind filter show
+#, machine
+	Select these	Selecciona estos
 #. text in the Add torrent window; text in torrentphone.rs
 #. the files chosen: {files} = "3 files", {size} = their total size
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)

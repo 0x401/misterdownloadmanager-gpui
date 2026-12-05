@@ -96,6 +96,11 @@
 #. "files already there" question, under the first path: {n} = how many more
 #. {n} = a number (keep the braces as they are)
 @plural	and {n} other file|and {n} other files	و{n} ملف آخر|و{n} ملف آخر|و{n} ملفان آخران|و{n} ملفات أخرى|و{n} ملفا آخر|و{n} ملف آخر
+#. count in phonefiletree.rs
+#. the phone's torrent files: under a folder's name; {chosen} of its {n} files are chosen and {size} is the folder's size (as in: 312 of 2000 files · 4.1 GB)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{chosen} of {n} file · {size}|{chosen} of {n} files · {size}	{chosen} من {n} ملف · {size}|{chosen} من ملف واحد ({n}) · {size}|{chosen} من ملفين ({n}) · {size}|{chosen} من {n} ملفات · {size}|{chosen} من {n} ملفا · {size}|{chosen} من {n} ملف · {size}
 #. count in a download's progress window
 #. a connection closed because the server allows only that many
 #. {host} = a server name such as "example.com"; {n} = a number (keep the braces as they are)
@@ -170,6 +175,16 @@
 #. in a download's log, after extracting
 #. {n} = a number (keep the braces as they are)
 @plural	{n} file had the name of a file there already and was numbered|{n} files had the name of a file there already and were numbered	كان لـ{n} ملف اسم ملف موجود بالفعل وتم ترقيمه|كان لـ{n} ملف اسم ملف موجود بالفعل وتم ترقيمه|كان لـ{n} ملفين اسم ملف موجود بالفعل وتم ترقيمهما|كان لـ{n} ملفات اسم ملف موجود بالفعل وتم ترقيمها|كان لـ{n} ملفا اسم ملف موجود بالفعل وتم ترقيمه|كان لـ{n} ملف اسم ملف موجود بالفعل وتم ترقيمه
+#. count in phonefiletree.rs
+#. the phone's torrent files: how many files the search and the kind filter show
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} file matches|{n} files match	{n} ملف مطابق|ملف واحد مطابق ({n})|ملفان مطابقان ({n})|{n} ملفات متطابقة|{n} ملفا مطابقا|{n} ملف مطابق
+#. count in phonefiletree.rs
+#. the phone's torrent files: the bar at the bottom; {n} files and {size} of {total} bytes are chosen to download (as in: 312 files · 4.2 GB of 38 GB chosen)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{n} file · {size} of {total} chosen|{n} files · {size} of {total} chosen	{n} ملف · تم اختيار {size} من أصل {total}|ملف واحد ({n}) · تم اختيار {size} من أصل {total}|ملفان ({n}) · تم اختيار {size} من أصل {total}|{n} ملفات · تم اختيار {size} من أصل {total}|{n} ملفا · تم اختيار {size} من أصل {total}|{n} ملف · تم اختيار {size} من أصل {total}
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -1095,6 +1110,10 @@
 #. Options → DNS settings: the test is running
 #. the trailing ... means it is still going on: keep it
 	Asking...	قيد السؤال...
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only sound files (songs)
+#, machine
+	Audio	صوت
 #. text in the Download video window
 #. the phone's Download video page: the choices that are the sound alone
 #, machine
@@ -1514,6 +1533,10 @@
 #. text in a dialog box
 #. the Columns dialog: what it is for, above its list of the download list's columns
 	Choose columns to show	اختر الأعمدة المعروضة
+#. text in torrentphone.rs
+#. the phone's Add torrent: the row that opens the torrent's files, to choose which to download
+#, machine
+	Choose files	اختيار الملفات
 #. text in langpick.rs
 	Choose the language Mister Download Manager shows its windows in:	اختر اللغة التي يعرض بها برنامج Mister Download Manager نوافذه:
 #. text in the Options window
@@ -3325,6 +3348,10 @@
 	Into a folder named after it, when it holds several things	في مجلد يحمل اسمه، عندما يحتوي على عدة عناصر
 #. text in a dialog box
 	Invalid address	عنوان غير صالح
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses the files not chosen and leaves out the chosen ones
+#, machine
+	Invert	عكس التحديد
 #. text in the Options window
 #. Options → DNS over HTTPS: label before the server's IP addresses, which may be left empty
 	IP addresses (optional):	عناوين IP (اختيارية):
@@ -3608,6 +3635,10 @@
 	Latvia	لاتفيا
 #. text in the Options window
 	Launch Mister Download Manager on startup	تشغيل Mister Download Manager عند بدء التشغيل
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that leaves out every file the search and the kind filter show
+#, machine
+	Leave these out	استبعاد هذه
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Lebanon	لبنان
@@ -4544,6 +4575,10 @@
 #. Scheduler → Files in the queue: the title in the empty list
 #, machine
 	No files in this queue	لا توجد ملفات في قائمة الانتظار هذه
+#. text in phonefiletree.rs
+#. the phone's torrent files: the search and the kind filter show no file
+#, machine
+	No files match	لا توجد ملفات مطابقة
 #. text in a dialog box
 	No folders yet	لا توجد مجلدات بعد
 #. text in a dialog box
@@ -4928,6 +4963,10 @@
 	Once it is added, this window says so. Chrome may also ask by itself at its next start.	بمجرد إضافته، ستخبرك هذه النافذة بذلك. قد يطلب Chrome أيضا من تلقاء نفسه عند بدء تشغيله التالي.
 #. text in the Options window
 	One address per line; * stands for any text: example.com/private/*	عنوان واحد لكل سطر؛ * تعني أي نص: example.com/private/*
+#. text in phonefiletree.rs
+#. the phone's torrent files: said when an action would leave no file chosen; a torrent already added downloads one file at least; {file} is the file kept
+#, machine
+	One file stays chosen: {file}	يبقى ملف واحد محددا: {file}
 #. text in settingsnames.rs
 #, machine
 	One folder for every download	مجلد واحد لكل تنزيل
@@ -5315,6 +5354,10 @@
 #. text in settingsnames.rs
 #, machine
 	Phone: delete the finished files too	الهاتف: حذف الملفات المكتملة أيضا
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only picture files (photos, covers)
+#, machine
+	Pictures	صور
 #. text in a download's progress window
 #. tab title: the parts the torrent is made of
 	Pieces	القطع
@@ -5920,6 +5963,10 @@
 #. the phone's browser's settings: the search engine
 #, machine
 	Search engine	محرك البحث
+#. text in phonefiletree.rs
+#. the phone's torrent files: the hint in the search box over the list of files
+#, machine
+	Search files	البحث في الملفات
 #. text in phonebrowser.rs
 #. the phone's browser: the address bar's hint
 #, machine
@@ -5970,6 +6017,10 @@
 	Select the first / last download	تحديد التنزيل الأول / الأخير
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Select the previous / next download	تحديد التنزيل السابق / التالي
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses every file the search and the kind filter show
+#, machine
+	Select these	تحديد هذه
 #. text in the Add torrent window; text in torrentphone.rs
 #. the files chosen: {files} = "3 files", {size} = their total size
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)

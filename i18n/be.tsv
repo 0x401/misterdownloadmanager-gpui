@@ -104,6 +104,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	and {n} other file|and {n} other files	і {n} іншы файл|і {n} іншыя файлы|і {n} іншых файлаў
+#. count in phonefiletree.rs
+#. the phone's torrent files: under a folder's name; {chosen} of its {n} files are chosen and {size} is the folder's size (as in: 312 of 2000 files · 4.1 GB)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{chosen} of {n} file · {size}|{chosen} of {n} files · {size}	{chosen} з {n} файла · {size}|{chosen} з {n} файлаў · {size}|{chosen} з {n} файлаў · {size}
 #. count in a download's progress window
 #. a connection closed because the server allows only that many
 #. {host} = a server name such as "example.com"; {n} = a number (keep the braces as they are)
@@ -186,6 +191,16 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} file had the name of a file there already and was numbered|{n} files had the name of a file there already and were numbered	Імя {n} файла супадала з імем існуючага файла і было пранумаравана|Імёны {n} файлаў супадалі з імёнамі існуючых файлаў і былі пранумараваны|Імёны {n} файлаў супадалі з імёнамі існуючых файлаў і былі пранумараваны
+#. count in phonefiletree.rs
+#. the phone's torrent files: how many files the search and the kind filter show
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} file matches|{n} files match	Супаў {n} файл|Супалі {n} файлы|Супала {n} файлаў
+#. count in phonefiletree.rs
+#. the phone's torrent files: the bar at the bottom; {n} files and {size} of {total} bytes are chosen to download (as in: 312 files · 4.2 GB of 38 GB chosen)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{n} file · {size} of {total} chosen|{n} files · {size} of {total} chosen	Выбраны {n} файл · {size} з {total}|Выбраны {n} файлы · {size} з {total}|Выбрана {n} файлаў · {size} з {total}
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -1196,6 +1211,10 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Asking...	Запыт...
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only sound files (songs)
+#, machine
+	Audio	Аўдыя
 #. text in the Download video window
 #. the phone's Download video page: the choices that are the sound alone
 #, machine
@@ -1693,6 +1712,10 @@
 #. the Columns dialog: what it is for, above its list of the download list's columns
 #, machine
 	Choose columns to show	Выберыце слупкі для адлюстравання
+#. text in torrentphone.rs
+#. the phone's Add torrent: the row that opens the torrent's files, to choose which to download
+#, machine
+	Choose files	Выбраць файлы
 #. text in langpick.rs
 #, machine
 	Choose the language Mister Download Manager shows its windows in:	Выберыце мову, на якой Mister Download Manager будзе паказваць свае вокны:
@@ -3779,6 +3802,10 @@
 #. text in a dialog box
 #, machine
 	Invalid address	Няправільны адрас
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses the files not chosen and leaves out the chosen ones
+#, machine
+	Invert	Інвертаваць
 #. text in the Options window
 #. Options → DNS over HTTPS: label before the server's IP addresses, which may be left empty
 #, machine
@@ -4108,6 +4135,10 @@
 #. text in the Options window
 #, machine
 	Launch Mister Download Manager on startup	Запускаць Mister Download Manager пры запуску
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that leaves out every file the search and the kind filter show
+#, machine
+	Leave these out	Выключыць гэтыя
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -5152,6 +5183,10 @@
 #. Scheduler → Files in the queue: the title in the empty list
 #, machine
 	No files in this queue	У гэтай чарзе няма файлаў
+#. text in phonefiletree.rs
+#. the phone's torrent files: the search and the kind filter show no file
+#, machine
+	No files match	Няма супадзенняў
 #. text in a dialog box
 #, machine
 	No folders yet	Пакуль няма тэчак
@@ -5585,6 +5620,10 @@
 #. text in the Options window
 #, machine
 	One address per line; * stands for any text: example.com/private/*	Адзін адрас на радок; * азначае любы тэкст: example.com/private/*
+#. text in phonefiletree.rs
+#. the phone's torrent files: said when an action would leave no file chosen; a torrent already added downloads one file at least; {file} is the file kept
+#, machine
+	One file stays chosen: {file}	Застаецца выбраным адзін файл: {file}
 #. text in settingsnames.rs
 #, machine
 	One folder for every download	Асобная папка для кожнай спампоўкі
@@ -5979,6 +6018,10 @@
 #. text in settingsnames.rs
 #, machine
 	Phone: delete the finished files too	Тэлефон: таксама выдаляць завершаныя файлы
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only picture files (photos, covers)
+#, machine
+	Pictures	Выявы
 #. text in a download's progress window
 #. tab title: the parts the torrent is made of
 #, machine
@@ -6660,6 +6703,10 @@
 #. the phone's browser's settings: the search engine
 #, machine
 	Search engine	Пошукавая сістэма
+#. text in phonefiletree.rs
+#. the phone's torrent files: the hint in the search box over the list of files
+#, machine
+	Search files	Пошук файлаў
 #. text in phonebrowser.rs
 #. the phone's browser: the address bar's hint
 #, machine
@@ -6714,6 +6761,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Select the previous / next download	Выбраць папярэднюю / наступную спампоўку
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses every file the search and the kind filter show
+#, machine
+	Select these	Выбраць гэтыя
 #. text in the Add torrent window; text in torrentphone.rs
 #. the files chosen: {files} = "3 files", {size} = their total size
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)

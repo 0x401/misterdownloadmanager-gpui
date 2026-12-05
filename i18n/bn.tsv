@@ -98,6 +98,11 @@
 #. "files already there" question, under the first path: {n} = how many more
 #. {n} = a number (keep the braces as they are)
 @plural	and {n} other file|and {n} other files	এবং আরও {n}টি ফাইল|এবং আরও {n}টি ফাইল
+#. count in phonefiletree.rs
+#. the phone's torrent files: under a folder's name; {chosen} of its {n} files are chosen and {size} is the folder's size (as in: 312 of 2000 files · 4.1 GB)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{chosen} of {n} file · {size}|{chosen} of {n} files · {size}	{n}-টির মধ্যে {chosen}-টি ফাইল · {size}|{n}-টির মধ্যে {chosen}-টি ফাইল · {size}
 #. count in a download's progress window
 #. a connection closed because the server allows only that many
 #. {host} = a server name such as "example.com"; {n} = a number (keep the braces as they are)
@@ -178,6 +183,16 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} file had the name of a file there already and was numbered|{n} files had the name of a file there already and were numbered	{n}টি ফাইলের একই নামের একটি ফাইল আগে থেকেই ছিল এবং সেগুলোকে সংখ্যায়িত করা হয়েছে|{n}টি ফাইলের একই নামের ফাইল আগে থেকেই ছিল এবং সেগুলোকে সংখ্যায়িত করা হয়েছে
+#. count in phonefiletree.rs
+#. the phone's torrent files: how many files the search and the kind filter show
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} file matches|{n} files match	{n}-টি ফাইলের মিল পাওয়া গেছে|{n}-টি ফাইলের মিল পাওয়া গেছে
+#. count in phonefiletree.rs
+#. the phone's torrent files: the bar at the bottom; {n} files and {size} of {total} bytes are chosen to download (as in: 312 files · 4.2 GB of 38 GB chosen)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{n} file · {size} of {total} chosen|{n} files · {size} of {total} chosen	{n}-টি ফাইল · {total}-এর মধ্যে {size} নির্বাচিত|{n}-টি ফাইল · {total}-এর মধ্যে {size} নির্বাচিত
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -1154,6 +1169,10 @@
 #. Options → DNS settings: the test is running
 #. the trailing ... means it is still going on: keep it
 	Asking...	জিজ্ঞাসা করা হচ্ছে...
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only sound files (songs)
+#, machine
+	Audio	অডিও
 #. text in the Download video window
 #. the phone's Download video page: the choices that are the sound alone
 #, machine
@@ -1634,6 +1653,10 @@
 #. the Columns dialog: what it is for, above its list of the download list's columns
 #, machine
 	Choose columns to show	দেখানোর জন্য কলাম বেছে নিন
+#. text in torrentphone.rs
+#. the phone's Add torrent: the row that opens the torrent's files, to choose which to download
+#, machine
+	Choose files	ফাইল বেছে নিন
 #. text in langpick.rs
 	Choose the language Mister Download Manager shows its windows in:	Mister Download Manager-এর উইন্ডোগুলো কোন ভাষায় দেখাবে, তা বেছে নিন:
 #. text in the Options window
@@ -3617,6 +3640,10 @@
 	Into a folder named after it, when it holds several things	এর নামে একটি ফোল্ডারে, যখন এটি একাধিক জিনিস ধারণ করে
 #. text in a dialog box
 	Invalid address	ভুল ঠিকানা
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses the files not chosen and leaves out the chosen ones
+#, machine
+	Invert	বিপরীত করুন
 #. text in the Options window
 #. Options → DNS over HTTPS: label before the server's IP addresses, which may be left empty
 #, machine
@@ -3939,6 +3966,10 @@
 #. text in the Options window
 #, machine
 	Launch Mister Download Manager on startup	স্টার্টআপে Mister Download Manager চালু করুন
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that leaves out every file the search and the kind filter show
+#, machine
+	Leave these out	এগুলি বাদ দিন
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -4951,6 +4982,10 @@
 #. Scheduler → Files in the queue: the title in the empty list
 #, machine
 	No files in this queue	এই সারিতে কোনো ফাইল নেই
+#. text in phonefiletree.rs
+#. the phone's torrent files: the search and the kind filter show no file
+#, machine
+	No files match	কোনো ফাইলের মিল পাওয়া যায়নি
 #. text in a dialog box
 	No folders yet	এখনো কোনো ফোল্ডার নেই
 #. text in a dialog box
@@ -5368,6 +5403,10 @@
 #. text in the Options window
 #, machine
 	One address per line; * stands for any text: example.com/private/*	প্রতি লাইনে একটি ঠিকানা; * যেকোনো লেখার জন্য: example.com/private/*
+#. text in phonefiletree.rs
+#. the phone's torrent files: said when an action would leave no file chosen; a torrent already added downloads one file at least; {file} is the file kept
+#, machine
+	One file stays chosen: {file}	একটি ফাইল নির্বাচিত থাকবে: {file}
 #. text in settingsnames.rs
 #, machine
 	One folder for every download	প্রতিটি ডাউনলোডের জন্য একটি ফোল্ডার
@@ -5745,6 +5784,10 @@
 #. text in settingsnames.rs
 #, machine
 	Phone: delete the finished files too	ফোন: সম্পূর্ণ ফাইলগুলোও মুছে ফেলুন
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only picture files (photos, covers)
+#, machine
+	Pictures	ছবি
 #. text in a download's progress window
 #. tab title: the parts the torrent is made of
 	Pieces	খণ্ড
@@ -6401,6 +6444,10 @@
 #. the phone's browser's settings: the search engine
 #, machine
 	Search engine	সার্চ ইঞ্জিন
+#. text in phonefiletree.rs
+#. the phone's torrent files: the hint in the search box over the list of files
+#, machine
+	Search files	ফাইল খুঁজুন
 #. text in phonebrowser.rs
 #. the phone's browser: the address bar's hint
 #, machine
@@ -6453,6 +6500,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Select the previous / next download	আগের / পরের ডাউনলোড নির্বাচন করুন
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses every file the search and the kind filter show
+#, machine
+	Select these	এগুলি নির্বাচন করুন
 #. text in the Add torrent window; text in torrentphone.rs
 #. the files chosen: {files} = "3 files", {size} = their total size
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)

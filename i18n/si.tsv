@@ -104,6 +104,11 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	and {n} other file|and {n} other files	සහ තවත් {n} ගොනුවක්|සහ තවත් ගොනු {n}ක්
+#. count in phonefiletree.rs
+#. the phone's torrent files: under a folder's name; {chosen} of its {n} files are chosen and {size} is the folder's size (as in: 312 of 2000 files · 4.1 GB)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{chosen} of {n} file · {size}|{chosen} of {n} files · {size}	ගොනු {n} න් {chosen} ක් · {size}|ගොනු {n} න් {chosen} ක් · {size}
 #. count in a download's progress window
 #. a connection closed because the server allows only that many
 #. {host} = a server name such as "example.com"; {n} = a number (keep the braces as they are)
@@ -186,6 +191,16 @@
 #. {n} = a number (keep the braces as they are)
 #, machine
 @plural	{n} file had the name of a file there already and was numbered|{n} files had the name of a file there already and were numbered	{n} ගොනුවකට දැනටමත් පවතින ගොනුවක නමක් තිබූ අතර අංකනය කරන ලදී|ගොනු {n}කට දැනටමත් පවතින ගොනුවක නමක් තිබූ අතර අංකනය කරන ලදී
+#. count in phonefiletree.rs
+#. the phone's torrent files: how many files the search and the kind filter show
+#. {n} = a number (keep the braces as they are)
+#, machine
+@plural	{n} file matches|{n} files match	ගොනු {n} ක් ගැලපේ|ගොනු {n} ක් ගැලපේ
+#. count in phonefiletree.rs
+#. the phone's torrent files: the bar at the bottom; {n} files and {size} of {total} bytes are chosen to download (as in: 312 files · 4.2 GB of 38 GB chosen)
+#. {n} = a number; {size} = a file size such as "4.2 MB" (keep the braces as they are)
+#, machine
+@plural	{n} file · {size} of {total} chosen|{n} files · {size} of {total} chosen	ගොනු {n} ක් · {total} න් {size} ක් තෝරාගෙන ඇත|ගොනු {n} ක් · {total} න් {size} ක් තෝරාගෙන ඇත
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
 #, machine
@@ -1211,6 +1226,10 @@
 #. the trailing ... means it is still going on: keep it
 #, machine
 	Asking...	විමසමින් පවතී...
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only sound files (songs)
+#, machine
+	Audio	ශ්‍රව්‍ය
 #. text in the Download video window
 #. the phone's Download video page: the choices that are the sound alone
 #, machine
@@ -1708,6 +1727,10 @@
 #. the Columns dialog: what it is for, above its list of the download list's columns
 #, machine
 	Choose columns to show	පෙන්විය යුතු තීරු තෝරන්න
+#. text in torrentphone.rs
+#. the phone's Add torrent: the row that opens the torrent's files, to choose which to download
+#, machine
+	Choose files	ගොනු තෝරන්න
 #. text in langpick.rs
 #, machine
 	Choose the language Mister Download Manager shows its windows in:	Mister Download Manager හි කවුළු පෙන්විය යුතු භාෂාව තෝරන්න:
@@ -3803,6 +3826,10 @@
 #. text in a dialog box
 #, machine
 	Invalid address	වලංගු නොවන ලිපිනයකි
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses the files not chosen and leaves out the chosen ones
+#, machine
+	Invert	ප්‍රතිලෝම කරන්න
 #. text in the Options window
 #. Options → DNS over HTTPS: label before the server's IP addresses, which may be left empty
 #, machine
@@ -4132,6 +4159,10 @@
 #. text in the Options window
 #, machine
 	Launch Mister Download Manager on startup	ආරම්භයේදී Mister Download Manager අරඹන්න
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that leaves out every file the search and the kind filter show
+#, machine
+	Leave these out	මේවා බැහැර කරන්න
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -5180,6 +5211,10 @@
 #. Scheduler → Files in the queue: the title in the empty list
 #, machine
 	No files in this queue	මෙම පෝලිමේ ගොනු නැත
+#. text in phonefiletree.rs
+#. the phone's torrent files: the search and the kind filter show no file
+#, machine
+	No files match	කිසිදු ගොනුවක් නොගැලපේ
 #. text in a dialog box
 #, machine
 	No folders yet	තවමත් ෆෝල්ඩර නොමැත
@@ -5613,6 +5648,10 @@
 #. text in the Options window
 #, machine
 	One address per line; * stands for any text: example.com/private/*	පේළියකට එක් ලිපිනයක්; ඕනෑම පෙළක් සඳහා * යෙදේ: example.com/private/*
+#. text in phonefiletree.rs
+#. the phone's torrent files: said when an action would leave no file chosen; a torrent already added downloads one file at least; {file} is the file kept
+#, machine
+	One file stays chosen: {file}	එක් ගොනුවක් තෝරාගෙන පවතී: {file}
 #. text in settingsnames.rs
 #, machine
 	One folder for every download	සෑම බාගැනීමක් සඳහාම එක් ෆෝල්ඩරයක්
@@ -6007,6 +6046,10 @@
 #. text in settingsnames.rs
 #, machine
 	Phone: delete the finished files too	දුරකථනය: අවසන් වූ ගොනු ද මකා දමන්න
+#. text in phonefiletree.rs
+#. the phone's torrent files: a filter chip that shows only picture files (photos, covers)
+#, machine
+	Pictures	පින්තූර
 #. text in a download's progress window
 #. tab title: the parts the torrent is made of
 #, machine
@@ -6693,6 +6736,10 @@
 #. the phone's browser's settings: the search engine
 #, machine
 	Search engine	සෙවුම් යන්ත්‍රය
+#. text in phonefiletree.rs
+#. the phone's torrent files: the hint in the search box over the list of files
+#, machine
+	Search files	ගොනු සොයන්න
 #. text in phonebrowser.rs
 #. the phone's browser: the address bar's hint
 #, machine
@@ -6747,6 +6794,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	Select the previous / next download	පෙර / ඊළඟ බාගැනීම තෝරන්න
+#. text in phonefiletree.rs
+#. the phone's torrent files: a button that chooses every file the search and the kind filter show
+#, machine
+	Select these	මේවා තෝරන්න
 #. text in the Add torrent window; text in torrentphone.rs
 #. the files chosen: {files} = "3 files", {size} = their total size
 #. {size} = a file size such as "4.2 MB" (keep the braces as they are)

@@ -1520,6 +1520,11 @@
 #. text in settingsnames.rs
 #, machine
 	Change folder for this category on last selected	Бу категория өчен папканы соңгы сайланганга үзгәртү
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: pick another folder for it; the ... means it opens a window: keep it
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Change...	Үзгәртү...
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of changes
 #, machine
@@ -1528,6 +1533,10 @@
 #. Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
 #, machine
 	Changes to check first	Башта тикшерәсе үзгәрешләр
+#. text in startcheck.rs
+#. button in the window that says what MDM found missing at its start: look again (after fixing it)
+#, machine
+	Check again	Кабат тикшерү
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 #, machine
@@ -3450,6 +3459,10 @@
 #. the phone's Download video page: the row that opens where MDM takes yt-dlp and ffmpeg from
 #, machine
 	Helpers	Ярдәмчеләр
+#. text in startcheck.rs
+#. title of the window that says MDM can't use its helpers' folder (where it keeps yt-dlp, ffmpeg and its other helper programs)
+#, machine
+	Helpers' folder	Ярдәмче программалар папкасы
 #. text in errors.rs; button in gallerydlg.rs; text in the Download video window
 #. button in Download video: where MDM takes yt-dlp and ffmpeg from
 #. the trailing ... means it opens a window: keep it
@@ -4396,10 +4409,27 @@
 #. Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
 #, machine
 	MDM can't be reached on the network now: Options → Remote says why.	MDM челтәрдә хәзерге вакытта ирешеп булмый: Көйләүләр → Ерактан идарә итү ни өчен икәнен әйтә.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
+#, machine
+	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	MDM үзенең ярдәмче программалар папкасына ({folder}) файлларны саклый алмый, шуңа күрә анда yt-dlp, ffmpeg һәм башка ярдәмчеләрне йөкли яки яңарта алмый, һәм видеолар йөкләнмәскә мөмкин. Кулланучыгызның анда язу хокукы барлыгын һәм дискта буш урын булуын тикшерегез, аннары «Кабат тикшерү»не сайлагыз.
+#. text in moved.rs
+#. a notice when a download's folder can't be written (no permission, a read-only drive): the download goes on in another folder; {name} = the file's name, {folder} and {place} = folders' paths
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	MDM can't save into {folder}, so {name} is downloading to {place} instead.	MDM {folder} папкасына саклый алмый, шуңа күрә {name} урынына {place} папкасына йөкләнә.
+#. text in moved.rs
+#. a start's notice: MDM's helpers' folder can't be written, so its helper programs are kept in another folder; nothing is wrong otherwise; {folder} and {place} = folders' paths
+#, machine
+	MDM can't write to its helpers' folder ({folder}), so it keeps yt-dlp, ffmpeg and its other helpers in {place} instead. Everything works as before, and MDM goes back to its own folder once it can write there again.	MDM ярдәмчеләр папкасына яза алмый ({folder}), шуңа күрә yt-dlp, ffmpeg һәм башка ярдәмчеләрен {place} папкасында саклый. Барысы да элеккечә эшли, һәм MDM анда кабат яза алу белән үз папкасына кайтачак.
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
 	MDM cannot download this address.	MDM бу адресны йөкли алмый.
+#. text in startcheck.rs
+#. added under the text of the window that says what MDM found missing at its start, when Check again found it still missing
+#, machine
+	MDM checked again: it is still so.	MDM кабат тикшерде: хата төзәтелмәгән.
 #. text in remote.rs
 #. remote control page (on a phone): adding a download failed
 #, machine
@@ -4425,6 +4455,10 @@
 #. the phone's Helpers: what the page is about
 #, machine
 	MDM downloads its own copies of these programs, checked against their publishers' signatures, and keeps them up to date.	MDM бу программаларның үз күчермәләрен йөкли, аларны нәшер итүчеләрнең имзалары белән тикшерә һәм яңартып тора.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where the system names no folder for MDM's data (the user's application data)
+#, machine
+	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.	MDM үз мәгълүматлары өчен папка тапмады (кулланучы папкагыздагы кушымта мәгълүматлары), шуңа күрә аның yt-dlp, ffmpeg һәм башка ярдәмчеләрне саклар җире юк, һәм видеолар йөкләнмәячәк. Кулланучы папкагызның барлыгын һәм аңа язу мөмкинлеген тикшерегез, аннары «Кабат тикшерү»не сайлагыз.
 #. text in helpers.rs
 #. Video helpers: MDM can't download this helper on this Windows (ffmpeg on 32-bit Windows); "Use another program" is the button below
 #, machine
@@ -4449,6 +4483,10 @@
 #. Import settings: the public trackers' list MDM uses when none is typed
 #, machine
 	MDM's default list	MDM стандарт исемлеге
+#. text in startcheck.rs
+#. the helpers' folder window (Linux, macOS), at a start where the folder is on a drive mounted "noexec" (keep the word): no program can run from it; {folder} = the folder's path; MDM_DATA_DIR = keep the name
+#, machine
+	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	MDM ярдәмче программалары папкасы ({folder}) программаларны эшләтеп җибәрү тыелган дискта урнашкан (noexec белән тоташтырылган), шуңа күрә yt-dlp, ffmpeg һәм башка MDM ярдәмчеләре эшли алмый, һәм видеолар йөкләнмәячәк. Дискны noexec параметрысыз тоташтырыгыз яки MDM программасын аның мәгълүмат папкасын башка дискка күрсәтеп җибәрегез (MDM_DATA_DIR), аннары «Кабат тикшерү»не сайлагыз.
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine
@@ -5860,10 +5898,6 @@
 #. a finished torrent's sharing in its progress window: paused because the connection is metered (mobile data, a hotspot)
 #, machine
 	Paused while the connection is metered	Чикләнгән тоташу сәбәпле туктатылып тора
-#. message or event log entry in the main window
-#. the phone's empty Unfinished filter: under its title
-#, machine
-	Paused and waiting downloads show here.	Паузага куелган һәм көтүче йөкләүләр монда күрсәтелә.
 #. text in phonetorrent.rs; text in a download's progress window
 #. tab title: the other computers sharing the torrent
 #, machine
@@ -5933,6 +5967,10 @@
 #. Torrent settings: the port to listen on (empty: any)
 #, machine
 	Port:	Порт:
+#. text in moved.rs
+#. title of the window that says a portable copy can't write to its own data folder
+#, machine
+	Portable copy	Күчереп йөртелә торган күчермә
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -6530,6 +6568,10 @@
 #. label before the folder the torrent is saved in
 #, machine
 	Saved in	Сакланган урын
+#. text in moved.rs
+#. title of the window that says a download went to another folder than its own
+#, machine
+	Saved to another folder	Башка папкага сакланды
 #. text in settingsio.rs
 #. Options → Export / Import settings: Export to a file saved them; {file} is the file's name
 #, machine
@@ -8380,6 +8422,10 @@
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
 #, machine
 	This file is too large to be a torrent.	Бу файл torrent булу өчен бик зур.
+#. message or event log entry in the main window
+#. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
+#, machine
+	This folder can't be written: saving to {folder} instead	Бу папкага язу мөмкин түгел: аның урынына {folder} папкасына саклана
 #. text in a dialog box
 #, machine
 	This folder does not exist:	Бу папка юк:
@@ -8454,6 +8500,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	This page couldn't be loaded: {error}	Бу битне йөкләп булмады: {error}
+#. text in moved.rs
+#. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
+#, machine
+	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.	Бу портатив нөсхә үзенең мәгълүмат папкасына ({folder}) яза алмый: диск язудан сакланган булырга яки папка администраторлар гына үзгәртә ала торган (мәсәлән, Program Files) булырга мөмкин. MDM үз исемлеген һәм көйләүләрен әлегә {place} урынында саклый. Аларны MDM янында саклау өчен, аны үзегез яза ала торган папкага күчерегез яки дискның язу саклавын сүндерегез.
 #. text in the Options window
 #. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
 #, machine
@@ -9118,6 +9168,10 @@
 #. text in a dialog box
 #, machine
 	Use them for this torrent? What matches it is kept, the rest replaced.	Аларны бу торрент өчен кулланыргамы? Туры килгәннәре саклана, калганнары алыштырыла.
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: that folder becomes its category's folder
+#, machine
+	Use this folder from now on	Моннан соң бу папканы куллану
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 #, machine
@@ -12111,3 +12165,7 @@ unit	{n} MB	{n} МБ
 #. {n} = a number (keep the braces as they are)
 #, machine
 unit	{n} MB/sec	{n} МБ/сек
+#. message or event log entry in the main window
+#. the phone's empty Unfinished filter: under its title
+#, machine
+	Paused and waiting downloads show here.	Паузага куелган һәм көтүче йөкләүләр монда күрсәтелә.

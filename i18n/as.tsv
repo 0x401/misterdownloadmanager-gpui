@@ -1520,6 +1520,11 @@
 #. text in settingsnames.rs
 #, machine
 	Change folder for this category on last selected	শেষৰবাৰ নিৰ্বাচন কৰা অনুসৰি এই শ্ৰেণীৰ ফ’ল্ডাৰ সলনি কৰক
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: pick another folder for it; the ... means it opens a window: keep it
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Change...	সলনি কৰক...
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of changes
 #, machine
@@ -1528,6 +1533,10 @@
 #. Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
 #, machine
 	Changes to check first	প্ৰথমে পৰীক্ষা কৰিবলগীয়া সলনিসমূহ
+#. text in startcheck.rs
+#. button in the window that says what MDM found missing at its start: look again (after fixing it)
+#, machine
+	Check again	পুনৰ পৰীক্ষা কৰক
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 #, machine
@@ -3450,6 +3459,10 @@
 #. the phone's Download video page: the row that opens where MDM takes yt-dlp and ffmpeg from
 #, machine
 	Helpers	সহায়কসমূহ
+#. text in startcheck.rs
+#. title of the window that says MDM can't use its helpers' folder (where it keeps yt-dlp, ffmpeg and its other helper programs)
+#, machine
+	Helpers' folder	সহায়িকা ফোল্ডাৰ
 #. text in errors.rs; button in gallerydlg.rs; text in the Download video window
 #. button in Download video: where MDM takes yt-dlp and ffmpeg from
 #. the trailing ... means it opens a window: keep it
@@ -4396,10 +4409,27 @@
 #. Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
 #, machine
 	MDM can't be reached on the network now: Options → Remote says why.	MDM-ত এতিয়া নেটৱৰ্কত উপনীত হ’ব নোৱাৰি: বিকল্প → ৰিম’ট-এ কিয় বুলি কয়।
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
+#, machine
+	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	MDM-এ ইয়াৰ সহায়িকা ফোল্ডাৰত ({folder}) ফাইল সংৰক্ষণ কৰিব নোৱাৰে, সেয়েহে ই তাত yt-dlp, ffmpeg আৰু আন সহায়িকাসমূহ ডাউনলোড বা আপডেট কৰিব নোৱাৰে, আৰু ভিডিঅ’ ডাউনলোড নহ’বও পাৰে। আপোনাৰ ব্যৱহাৰকাৰীৰ তাত লিখাৰ অনুমতি আছে নে নাই আৰু ইয়াৰ ড্ৰাইভত খালী ঠাই আছে নে নাই পৰীক্ষা কৰক, তাৰ পিছত পুনৰ পৰীক্ষা কৰক বাছক।
+#. text in moved.rs
+#. a notice when a download's folder can't be written (no permission, a read-only drive): the download goes on in another folder; {name} = the file's name, {folder} and {place} = folders' paths
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	MDM can't save into {folder}, so {name} is downloading to {place} instead.	MDM-এ {folder}-ত সংৰক্ষণ কৰিব নোৱাৰে, সেয়েহে {name} তাৰ পৰিৱৰ্তে {place}-ত ডাউনলোড হৈ আছে।
+#. text in moved.rs
+#. a start's notice: MDM's helpers' folder can't be written, so its helper programs are kept in another folder; nothing is wrong otherwise; {folder} and {place} = folders' paths
+#, machine
+	MDM can't write to its helpers' folder ({folder}), so it keeps yt-dlp, ffmpeg and its other helpers in {place} instead. Everything works as before, and MDM goes back to its own folder once it can write there again.	MDM-এ ইয়াৰ সহায়ক ফোল্ডাৰত ({folder}) লিখিব নোৱাৰে, সেয়েহে ই yt-dlp, ffmpeg আৰু ইয়াৰ অন্যান্য সহায়ক প্ৰগ্ৰামসমূহ তাৰ পৰিৱৰ্তে {place}-ত ৰাখে। সকলো আগৰ দৰেই কাম কৰে, আৰু তাত পুনৰ লিখিব পৰা হ’লে MDM নিজৰ ফোল্ডাৰলৈ ঘূৰি যায়।
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
 	MDM cannot download this address.	MDM-এ এই ঠিকনাটো ডাউনল’ড কৰিব নোৱাৰে।
+#. text in startcheck.rs
+#. added under the text of the window that says what MDM found missing at its start, when Check again found it still missing
+#, machine
+	MDM checked again: it is still so.	MDM-এ পুনৰ পৰীক্ষা কৰিলে: ই এতিয়াও একে হৈয়ে আছে।
 #. text in remote.rs
 #. remote control page (on a phone): adding a download failed
 #, machine
@@ -4425,6 +4455,10 @@
 #. the phone's Helpers: what the page is about
 #, machine
 	MDM downloads its own copies of these programs, checked against their publishers' signatures, and keeps them up to date.	MDM-এ এই প্ৰগ্ৰামসমূহৰ নিজা কপি ডাউনলোড কৰে, প্ৰকাশকসকলৰ স্বাক্ষৰৰ সৈতে সেয়া পৰীক্ষা কৰে আৰু সেইবোৰ আপ-টু-ডেট কৰি ৰাখে।
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where the system names no folder for MDM's data (the user's application data)
+#, machine
+	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.	MDM-এ ইয়াৰ তথ্যৰ বাবে কোনো ফোল্ডাৰ বিচাৰি নাপালে (আপোনাৰ ব্যৱহাৰকাৰী ফোল্ডাৰৰ এপ্লিকেশ্বন তথ্য), গতিকে yt-dlp, ffmpeg আৰু আন সহায়িকাসমূহ ৰাখিবলৈ কোনো ঠাই নাই, আৰু ভিডিঅ’ ডাউনলোড নহ’ব। আপোনাৰ ব্যৱহাৰকাৰী ফোল্ডাৰটো তাত আছে নে নাই আৰু তাত লিখিব পাৰি নে নাই পৰীক্ষা কৰক, তাৰ পিছত পুনৰ পৰীক্ষা কৰক বাছক।
 #. text in helpers.rs
 #. Video helpers: MDM can't download this helper on this Windows (ffmpeg on 32-bit Windows); "Use another program" is the button below
 #, machine
@@ -4449,6 +4483,10 @@
 #. Import settings: the public trackers' list MDM uses when none is typed
 #, machine
 	MDM's default list	MDM-ৰ ডিফল্ট তালিকা
+#. text in startcheck.rs
+#. the helpers' folder window (Linux, macOS), at a start where the folder is on a drive mounted "noexec" (keep the word): no program can run from it; {folder} = the folder's path; MDM_DATA_DIR = keep the name
+#, machine
+	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	MDM-ৰ সহায়িকা ফোল্ডাৰটো ({folder}) এটা এনে ড্ৰাইভত আছে যিয়ে প্ৰগ্ৰামসমূহ চলিবলৈ নিদিয়ে (noexec মাউণ্ট কৰা হৈছে), যাৰ বাবে yt-dlp, ffmpeg আৰু MDM-ৰ অন্যান্য সহায়িকাসমূহ আৰম্ভ হ’ব নোৱাৰে, আৰু ভিডিঅ’ ডাউনলোড নহ’ব। ড্ৰাইভটো noexec অবিহনে মাউণ্ট কৰক, বা অন্য কোনো ড্ৰাইভত থকা তথ্য ফোল্ডাৰৰ সৈতে MDM আৰম্ভ কৰক (MDM_DATA_DIR), তাৰ পিছত পুনৰ পৰীক্ষা কৰক বাছক।
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine
@@ -5860,10 +5898,6 @@
 #. a finished torrent's sharing in its progress window: paused because the connection is metered (mobile data, a hotspot)
 #, machine
 	Paused while the connection is metered	সংযোগ সীমিত হৈ থকা সময়ত স্থগিত কৰা হৈছে
-#. message or event log entry in the main window
-#. the phone's empty Unfinished filter: under its title
-#, machine
-	Paused and waiting downloads show here.	স্থগিত আৰু অপেক্ষাৰত ডাউনলোড ইয়াত দেখুৱাই।
 #. text in phonetorrent.rs; text in a download's progress window
 #. tab title: the other computers sharing the torrent
 #, machine
@@ -5933,6 +5967,10 @@
 #. Torrent settings: the port to listen on (empty: any)
 #, machine
 	Port:	প'ৰ্ট:
+#. text in moved.rs
+#. title of the window that says a portable copy can't write to its own data folder
+#, machine
+	Portable copy	পৰ্টেবল কপি
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -6530,6 +6568,10 @@
 #. label before the folder the torrent is saved in
 #, machine
 	Saved in	ইয়াত সংৰক্ষণ কৰা হৈছে
+#. text in moved.rs
+#. title of the window that says a download went to another folder than its own
+#, machine
+	Saved to another folder	অন্য এটা ফোল্ডাৰত সংৰক্ষণ কৰা হ’ল
 #. text in settingsio.rs
 #. Options → Export / Import settings: Export to a file saved them; {file} is the file's name
 #, machine
@@ -8380,6 +8422,10 @@
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
 #, machine
 	This file is too large to be a torrent.	এই ফাইলটো টৰেন্ট হ'বলৈ বৰ ডাঙৰ।
+#. message or event log entry in the main window
+#. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
+#, machine
+	This folder can't be written: saving to {folder} instead	এই ফোল্ডাৰটোত লিখিব নোৱাৰি: ইয়াৰ পৰিৱৰ্তে {folder}-ত সংৰক্ষণ কৰা হৈছে
 #. text in a dialog box
 #, machine
 	This folder does not exist:	এই ফোল্ডাৰটো বিদ্যমান নহয়:
@@ -8454,6 +8500,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	This page couldn't be loaded: {error}	এই পৃষ্ঠা লোড কৰিব পৰা নগ’ল: {error}
+#. text in moved.rs
+#. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
+#, machine
+	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.	এই পৰ্টেবল প্ৰতিলিপিটোৱে ইয়াৰ ডেটা ফোল্ডাৰত ({folder}) লিখিব নোৱাৰে: ড্ৰাইভটো ৰাইট-প্ৰটেক্টেড হ’ব পাৰে, বা ফোল্ডাৰটো কেৱল প্ৰশাসকসকলে সলনি কৰিব পৰা হ’ব পাৰে, যেনে Program Files। MDM-এ ইয়াৰ তালিকা আৰু ছেটিংছসমূহ বৰ্তমানৰ বাবে {place}-ত ৰাখিছে। সেইবোৰ MDM-ৰ কাষতে ৰাখিবলৈ, ইয়াক আপুনি লিখিব পৰা ফোল্ডাৰ এটালৈ স্থানান্তৰ কৰক, বা ড্ৰাইভৰ ৰাইট-প্ৰটেকশ্বন নিষ্ক্ৰিয় কৰক।
 #. text in the Options window
 #. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
 #, machine
@@ -9118,6 +9168,10 @@
 #. text in a dialog box
 #, machine
 	Use them for this torrent? What matches it is kept, the rest replaced.	এই টৰেন্টৰ বাবে এইবোৰ ব্যৱহাৰ কৰিবনে? যি মিল খায় সেয়া ৰখা হ'ব, বাকীখিনি সলনি কৰা হ'ব।
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: that folder becomes its category's folder
+#, machine
+	Use this folder from now on	এতিয়াৰ পৰা এই ফোল্ডাৰটো ব্যৱহাৰ কৰক
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 #, machine
@@ -12117,3 +12171,7 @@ unit	{n} MB	{n} MB
 #. {n} = a number (keep the braces as they are)
 #, machine
 unit	{n} MB/sec	{n} MB/ছেকেণ্ড
+#. message or event log entry in the main window
+#. the phone's empty Unfinished filter: under its title
+#, machine
+	Paused and waiting downloads show here.	স্থগিত আৰু অপেক্ষাৰত ডাউনলোড ইয়াত দেখুৱাই।

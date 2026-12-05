@@ -1575,6 +1575,17 @@ struct Healing {
     error: Option<String>,
 }
 
+/// A download whose folder refused it, asked off the window's thread where it can go instead
+/// (#2544, [`App::move_if_unwritable`]): the place and the new path, or none (it fails as it did).
+type RelocateSlot = Arc<Mutex<Option<Option<(PathBuf, PathBuf)>>>>;
+
+/// A download being given another folder (#2544): the answer, its own folder, its error.
+struct Relocating {
+    slot: RelocateSlot,
+    dir: PathBuf,
+    error: Option<String>,
+}
+
 pub struct App {
     rt: tokio::runtime::Handle,
     items: Vec<Item>,
@@ -1660,6 +1671,17 @@ pub struct App {
     /// The browser extension's offer (extension.rs), and whether this run has weighed it.
     extension: Option<crate::extension::Extension>,
     extension_weighed: bool,
+    /// What MDM needs, asked at every start (startcheck.rs, #2544): started at the first tick,
+    /// headless too (it logs); its windows wait for the first start's questions.
+    start_check: Option<crate::startcheck::StartCheck>,
+    /// Downloads that went to another folder because theirs can't be written (#2544): their
+    /// notices, one at a time.
+    moved_notices: std::collections::VecDeque<crate::moved::Notice>,
+    /// Downloads moved so once already this run (never twice: a second refusal is an error).
+    moved_downloads: std::collections::HashSet<u64>,
+    /// Downloads whose folder refused them, while another is looked for off the window's thread
+    /// ([`Relocating`]); they count as running meanwhile, as `healing`'s do.
+    relocating: HashMap<u64, Relocating>,
     /// Mesa's software renderer's offer (softgl.rs, #476: Windows, where WARP draws), the list
     /// read for the start's offer, and whether this run has weighed it.
     #[cfg(windows)]
@@ -2713,6 +2735,10 @@ impl App {
             shown_existing: None,
             extension: None,
             extension_weighed: false,
+            start_check: None,
+            moved_notices: Default::default(),
+            moved_downloads: Default::default(),
+            relocating: HashMap::new(),
             #[cfg(windows)]
             soft_gl: None,
             #[cfg(windows)]
@@ -4834,6 +4860,39 @@ impl App {
                 ]));
             }
             "extension" => self.extension = Some(crate::extension::Extension::new()),
+            // The start's check asked again, its windows shown as at a start (a data folder
+            // whose `tools` is a file shows the helpers' folder's); `startcheck:<cause>`, the
+            // helpers' folder's window for that cause (not-writable, noexec, no-data-folder).
+            "startcheck" if tab.is_empty() => {
+                self.start_check = Some(crate::startcheck::StartCheck::start(
+                    ctx,
+                    self.settings.moved_places.clone(),
+                ))
+            }
+            "startcheck" => self.start_check = Some(crate::startcheck::StartCheck::sample(tab)),
+            // What went elsewhere (moved.rs): `moved:helpers`, `moved:portable`, or
+            // `moved:download` (the list's first download, sample folders).
+            "moved" if tab == "download" => {
+                if let Some(i) = self.items.first() {
+                    let dir = i
+                        .dest
+                        .parent()
+                        .map(std::path::Path::to_path_buf)
+                        .unwrap_or_default();
+                    let place = mdm_ipc::writable::download_places()
+                        .into_iter()
+                        .next()
+                        .unwrap_or_default();
+                    self.moved_notices.push_back(crate::moved::Notice::download(
+                        i.id,
+                        &i.file_name,
+                        i.category,
+                        &dir,
+                        &place,
+                    ));
+                }
+            }
+            "moved" => self.start_check = Some(crate::startcheck::StartCheck::sample_notice(tab)),
             // The Safari row's "How to Add" steps, open (screenshots).
             "safari-steps" => {
                 let mut offer = crate::extension::Extension::new();
@@ -11277,6 +11336,7 @@ impl App {
         // So does one whose files are being moved (#1739): it starts once they are there.
         if self.video_places.waiting(id)
             || self.healing.contains_key(&id)
+            || self.relocating.contains_key(&id)
             || i.move_from.is_some()
             || self.mover.is_moving(id)
         {
@@ -12310,7 +12370,10 @@ impl App {
         self.poll_tests(&mut finished, ctx);
         // A video or gallery whose helper seems out of date: a newer one first (#1544).
         failed.retain(|id| !self.heal_if_outdated(*id, ctx));
+        // A folder that can't be written: another that can, and on it goes (#2544).
+        failed.retain(|id| !self.move_if_unwritable(*id, ctx));
         failed.extend(self.healed(ctx));
+        failed.extend(self.relocated(ctx));
         for id in &finished {
             self.heal_retry.remove(id);
             self.interactive_starts.remove(id);
@@ -12622,6 +12685,138 @@ impl App {
         true
     }
 
+    /// A download that failed because its folder can't be written (no permission, a read-only
+    /// drive; moved.rs `unwritable`), before it got any data: started again in the first of the
+    /// usual places that a test write proves (mdm_ipc::writable: Downloads\Mister Download
+    /// Manager, then Documents), once, and said calmly (moved.rs) with what to do next time.
+    /// Every place failed, or data already there: it fails as it did. The folders are asked on a
+    /// thread of their own (a share may take its time; no frame waits for a disk), the download
+    /// waiting as running meanwhile ([`App::relocated`] goes on). Returns whether it waits.
+    fn move_if_unwritable(&mut self, id: u64, ctx: &egui::Context) -> bool {
+        if self.moved_downloads.contains(&id) || self.relocating.contains_key(&id) {
+            return false;
+        }
+        let Some(item) = self.items.iter().find(|i| i.id == id) else {
+            return false;
+        };
+        let Some(dir) = item.dest.parent().map(std::path::Path::to_path_buf) else {
+            return false;
+        };
+        let Some(e) = item.snap.as_ref().and_then(|s| s.failure.as_ref()) else {
+            return false;
+        };
+        if item.downloaded > 0 || item.video.is_some() || item.gallery.is_some() {
+            return false;
+        }
+        if !crate::moved::may_be_unwritable(e) {
+            return false;
+        }
+        let slot: RelocateSlot = Arc::default();
+        let (out, wake) = (slot.clone(), ctx.clone());
+        let (asked, name) = (dir.clone(), item.file_name.clone());
+        self.rt.spawn_blocking(move || {
+            let found = crate::moved::elsewhere(id, &asked, &name);
+            *out.lock().unwrap_or_else(|e| e.into_inner()) = Some(found);
+            wake.request_repaint();
+        });
+        let Some(item) = self.item(id) else {
+            return false;
+        };
+        let error = item.error.take();
+        item.status = Status::Downloading;
+        self.relocating.insert(id, Relocating { slot, dir, error });
+        self.dirty = true;
+        true
+    }
+
+    /// The downloads whose folder refused them (#2544): started again in the place found, said
+    /// calmly (moved.rs), else failed as they did (returned, for the failures' bookkeeping). A
+    /// download stopped or removed meanwhile is left as it is.
+    fn relocated(&mut self, ctx: &egui::Context) -> Vec<u64> {
+        let done: Vec<(u64, Option<(PathBuf, PathBuf)>)> = self
+            .relocating
+            .iter()
+            .filter_map(|(id, r)| {
+                let mut s = r.slot.lock().unwrap_or_else(|e| e.into_inner());
+                s.take().map(|found| (*id, found))
+            })
+            .collect();
+        if !self.relocating.is_empty() {
+            ctx.request_repaint_after(Duration::from_millis(250));
+        }
+        let mut failed = Vec::new();
+        for (id, found) in done {
+            let Some(r) = self.relocating.remove(&id) else {
+                continue;
+            };
+            if found.is_some() {
+                self.moved_downloads.insert(id);
+            }
+            let Some(item) = self.item(id) else {
+                continue;
+            };
+            if item.live.is_some() || item.status != Status::Downloading {
+                continue;
+            }
+            let Some((place, dest)) = found else {
+                item.status = Status::Error;
+                item.error = r.error;
+                failed.push(id);
+                self.dirty = true;
+                continue;
+            };
+            tracing::info!("download {id}: saving to {} instead", dest.display());
+            item.note(crate::i18n::fmt(
+                // i18n: a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
+                crate::i18n::t("This folder can't be written: saving to {folder} instead"),
+                &[(
+                    "folder",
+                    &crate::i18n::ltr(&crate::dialogs::display_path(&place)),
+                )],
+            ));
+            item.dest = dest;
+            let (name, category) = (item.file_name.clone(), item.category);
+            self.moved_notices.push_back(crate::moved::Notice::download(
+                id, &name, category, &r.dir, &place,
+            ));
+            self.dirty = true;
+            self.start(id, false);
+        }
+        failed
+    }
+
+    /// The notices of downloads that went elsewhere, one at a time (#2544).
+    fn moved_notices(&mut self, ctx: &egui::Context) {
+        let Some(n) = self.moved_notices.front_mut() else {
+            return;
+        };
+        match n.show(ctx) {
+            Outcome::Open => {}
+            Outcome::Closed | Outcome::Done(None) => {
+                self.moved_notices.pop_front();
+            }
+            Outcome::Done(Some(answer)) => {
+                self.moved_notices.pop_front();
+                match answer {
+                    crate::moved::Answer::UseFromNow { category, dir } => {
+                        if self
+                            .settings
+                            .keep_category_dir(category, &dir, &self.downloads)
+                        {
+                            tracing::info!(
+                                "{} saves into {} from now on",
+                                category.key(),
+                                dir.display()
+                            );
+                            self.dirty = true;
+                        }
+                    }
+                    crate::moved::Answer::Change { id } => self.move_many(vec![id]),
+                }
+            }
+        }
+    }
+
     /// The downloads whose newer helper was looked for (#1544): started again with it when one
     /// was found, else failed as they did (returned, for the failures' bookkeeping). A download
     /// stopped or removed meanwhile is left as it is.
@@ -12680,9 +12875,11 @@ impl App {
         failed
     }
 
-    /// Stopped while a newer helper was being looked for (#1544): it stays stopped.
+    /// Stopped while a newer helper was being looked for (#1544), or another folder (#2544): it
+    /// stays stopped.
     fn stop_healing(&mut self, id: u64) {
-        if self.healing.remove(&id).is_some()
+        let waited = self.healing.remove(&id).is_some() | self.relocating.remove(&id).is_some();
+        if waited
             && let Some(item) = self.item(id)
             && item.live.is_none()
         {
@@ -12754,6 +12951,7 @@ impl App {
             || i.status == Status::Downloading
             || self.quota.held.contains(&i.id)
             || self.healing.contains_key(&i.id)
+            || self.relocating.contains_key(&i.id)
         {
             return Standing::Pending;
         }
@@ -16566,6 +16764,31 @@ impl App {
                 Outcome::Closed => self.extension = None,
             }
         }
+        // What the start's check found missing (startcheck.rs), one window at a time: after the
+        // first start's questions, never on a server, and it waits during a full-screen app.
+        if !self.headless
+            && self.lang_picker.is_none()
+            && self.setup.is_none()
+            && self.settings.language_asked
+            && self.settings.helpers_asked
+            && let Some(check) = &mut self.start_check
+            && check.waiting(
+                &mut self.settings.start_checks_off,
+                &mut self.settings.moved_places,
+                &mut self.dirty,
+            )
+            && self
+                .hold
+                .lets(crate::hold::PopUp::StartCheck, Instant::now())
+            && let Some(off) = check.show(ctx)
+        {
+            tracing::info!("start check: {off}'s window turned off (Don't show this again)");
+            self.settings.start_checks_off.push(off.to_owned());
+            self.dirty = true;
+        }
+        if !self.headless {
+            self.moved_notices(ctx);
+        }
         #[cfg(windows)]
         self.software_renderer_offer(ctx);
         if let Some(d) = &mut self.about
@@ -18009,6 +18232,12 @@ impl App {
         let away = crate::crash::out_of_sight(self.hidden, minimized, windows);
         crate::crash::hidden(away);
         crate::crash::armed();
+        if self.start_check.is_none() {
+            self.start_check = Some(crate::startcheck::StartCheck::start(
+                ctx,
+                self.settings.moved_places.clone(),
+            ));
+        }
         crate::crash::step(crate::crash::Step::Commands);
         let mut handled = false;
         // A command that may open a window (not a question answered at once).

@@ -1529,6 +1529,11 @@
 #. text in settingsnames.rs
 #, machine
 	Change folder for this category on last selected	Breyta möppu fyrir þennan flokk í síðast valda
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: pick another folder for it; the ... means it opens a window: keep it
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Change...	Breyta...
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of changes
 #, machine
@@ -1537,6 +1542,10 @@
 #. Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
 #, machine
 	Changes to check first	Breytingar sem á að athuga fyrst
+#. text in startcheck.rs
+#. button in the window that says what MDM found missing at its start: look again (after fixing it)
+#, machine
+	Check again	Athuga aftur
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 #, machine
@@ -3464,6 +3473,10 @@
 #. the phone's Download video page: the row that opens where MDM takes yt-dlp and ffmpeg from
 #, machine
 	Helpers	Hjálparforrit
+#. text in startcheck.rs
+#. title of the window that says MDM can't use its helpers' folder (where it keeps yt-dlp, ffmpeg and its other helper programs)
+#, machine
+	Helpers' folder	Mappa hjálparforrita
 #. text in errors.rs; button in gallerydlg.rs; text in the Download video window
 #. button in Download video: where MDM takes yt-dlp and ffmpeg from
 #. the trailing ... means it opens a window: keep it
@@ -4410,10 +4423,27 @@
 #. Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
 #, machine
 	MDM can't be reached on the network now: Options → Remote says why.	Ekki er hægt að ná í MDM á netinu núna: Valkostir → Fjarstýring segir hvers vegna.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
+#, machine
+	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	MDM getur ekki vistað skrár í möppu hjálparforrita ({folder}), svo ekki er hægt að sækja eða uppfæra yt-dlp, ffmpeg og önnur hjálparforrit þar, og hugsanlega er ekki hægt að sækja myndbönd. Gakktu úr skugga um að notandinn þinn megi skrifa þangað og að laust pláss sé á drifinu, og veldu svo Athuga aftur.
+#. text in moved.rs
+#. a notice when a download's folder can't be written (no permission, a read-only drive): the download goes on in another folder; {name} = the file's name, {folder} and {place} = folders' paths
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	MDM can't save into {folder}, so {name} is downloading to {place} instead.	MDM getur ekki vistað í {folder}, svo {name} hleðst niður í {place} í staðinn.
+#. text in moved.rs
+#. a start's notice: MDM's helpers' folder can't be written, so its helper programs are kept in another folder; nothing is wrong otherwise; {folder} and {place} = folders' paths
+#, machine
+	MDM can't write to its helpers' folder ({folder}), so it keeps yt-dlp, ffmpeg and its other helpers in {place} instead. Everything works as before, and MDM goes back to its own folder once it can write there again.	MDM getur ekki skrifað í aðstoðarforritamöppuna sína ({folder}) og geymir því yt-dlp, ffmpeg og önnur aðstoðarforrit í {place} í staðinn. Allt virkar eins og áður og MDM fer aftur í sína eigin möppu um leið og hægt er að skrifa þangað aftur.
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
 	MDM cannot download this address.	MDM getur ekki sótt þetta heimilisfang.
+#. text in startcheck.rs
+#. added under the text of the window that says what MDM found missing at its start, when Check again found it still missing
+#, machine
+	MDM checked again: it is still so.	MDM athugaði aftur: staðan er enn sú sama.
 #. text in remote.rs
 #. remote control page (on a phone): adding a download failed
 #, machine
@@ -4439,6 +4469,10 @@
 #. the phone's Helpers: what the page is about
 #, machine
 	MDM downloads its own copies of these programs, checked against their publishers' signatures, and keeps them up to date.	MDM sækir eigin afrit af þessum forritum, sannreynd með undirskriftum útgefenda þeirra, og heldur þeim uppfærðum.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where the system names no folder for MDM's data (the user's application data)
+#, machine
+	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.	MDM fann enga möppu fyrir gögnin sín (forritagögn í notandamöppunni þinni), svo enginn staður er fyrir yt-dlp, ffmpeg og önnur hjálparforrit, og myndbönd nást ekki. Gakktu úr skugga um að notandamappan sé til staðar og að hægt sé að skrifa í hana, og veldu svo Athuga aftur.
 #. text in helpers.rs
 #. Video helpers: MDM can't download this helper on this Windows (ffmpeg on 32-bit Windows); "Use another program" is the button below
 #, machine
@@ -4463,6 +4497,10 @@
 #. Import settings: the public trackers' list MDM uses when none is typed
 #, machine
 	MDM's default list	Sjálfgefinn listi MDM
+#. text in startcheck.rs
+#. the helpers' folder window (Linux, macOS), at a start where the folder is on a drive mounted "noexec" (keep the word): no program can run from it; {folder} = the folder's path; MDM_DATA_DIR = keep the name
+#, machine
+	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	Mappa hjálparforrita MDM ({folder}) er á drifi sem leyfir ekki keyrslu forrita (tengt með noexec), svo ekki er hægt að ræsa yt-dlp, ffmpeg og önnur hjálparforrit MDM, og myndbönd nást ekki. Tengdu drifið án noexec, eða ræstu MDM með gagnamöppuna á öðru drifi (MDM_DATA_DIR), og veldu svo Athuga aftur.
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine
@@ -5874,10 +5912,6 @@
 #. a finished torrent's sharing in its progress window: paused because the connection is metered (mobile data, a hotspot)
 #, machine
 	Paused while the connection is metered	Í bið á meðan tengingin er gagnamæld
-#. message or event log entry in the main window
-#. the phone's empty Unfinished filter: under its title
-#, machine
-	Paused and waiting downloads show here.	Niðurhal í bið og biðstaða birtast hér.
 #. text in phonetorrent.rs; text in a download's progress window
 #. tab title: the other computers sharing the torrent
 #, machine
@@ -5947,6 +5981,10 @@
 #. Torrent settings: the port to listen on (empty: any)
 #, machine
 	Port:	Gátt:
+#. text in moved.rs
+#. title of the window that says a portable copy can't write to its own data folder
+#, machine
+	Portable copy	Færanleg útgáfa
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -6548,6 +6586,10 @@
 #. label before the folder the torrent is saved in
 #, machine
 	Saved in	Vistað í
+#. text in moved.rs
+#. title of the window that says a download went to another folder than its own
+#, machine
+	Saved to another folder	Vistað í annarri möppu
 #. text in settingsio.rs
 #. Options → Export / Import settings: Export to a file saved them; {file} is the file's name
 #, machine
@@ -8398,6 +8440,10 @@
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
 #, machine
 	This file is too large to be a torrent.	Þessi skrá er of stór til að vera torrent.
+#. message or event log entry in the main window
+#. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
+#, machine
+	This folder can't be written: saving to {folder} instead	Ekki er hægt að skrifa í þessa möppu: vistað í {folder} í staðinn
 #. text in a dialog box
 #, machine
 	This folder does not exist:	Þessi mappa er ekki til:
@@ -8472,6 +8518,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	This page couldn't be loaded: {error}	Ekki tókst að hlaða þessa síðu: {error}
+#. text in moved.rs
+#. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
+#, machine
+	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.	Þessi færanlega útgáfa getur ekki skrifað í gagnamöppuna sína ({folder}): drifið gæti verið skrifvarið eða mappan aðeins aðgengileg stjórnendum, svo sem Program Files. MDM geymir listann og stillingarnar í {place} í bili. Til að geyma þau við hliðina á MDM skaltu færa það í möppu sem þú getur skrifað í, eða slökkva á skrifvörn drifsins.
 #. text in the Options window
 #. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
 #, machine
@@ -9136,6 +9186,10 @@
 #. text in a dialog box
 #, machine
 	Use them for this torrent? What matches it is kept, the rest replaced.	Nota þær fyrir þennan straum? Það sem passar er haldið, restinni skipt út.
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: that folder becomes its category's folder
+#, machine
+	Use this folder from now on	Nota þessa möppu héðan í frá
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 #, machine
@@ -12139,3 +12193,7 @@ unit	{n} MB	{n} MB
 #. {n} = a number (keep the braces as they are)
 #, machine
 unit	{n} MB/sec	{n} MB/sek
+#. message or event log entry in the main window
+#. the phone's empty Unfinished filter: under its title
+#, machine
+	Paused and waiting downloads show here.	Niðurhal í bið og biðstaða birtast hér.

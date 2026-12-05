@@ -1529,6 +1529,11 @@
 #. text in settingsnames.rs
 #, machine
 	Change folder for this category on last selected	Athraigh fillteán don chatagóir seo de réir an roghnaithe dheireanaigh
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: pick another folder for it; the ... means it opens a window: keep it
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Change...	Athraigh...
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of changes
 #, machine
@@ -1537,6 +1542,10 @@
 #. Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
 #, machine
 	Changes to check first	Athruithe le seiceáil ar dtús
+#. text in startcheck.rs
+#. button in the window that says what MDM found missing at its start: look again (after fixing it)
+#, machine
+	Check again	Seiceáil arís
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 #, machine
@@ -3464,6 +3473,10 @@
 #. the phone's Download video page: the row that opens where MDM takes yt-dlp and ffmpeg from
 #, machine
 	Helpers	Cúntóirí
+#. text in startcheck.rs
+#. title of the window that says MDM can't use its helpers' folder (where it keeps yt-dlp, ffmpeg and its other helper programs)
+#, machine
+	Helpers' folder	Fillteán na gclár cúnta
 #. text in errors.rs; button in gallerydlg.rs; text in the Download video window
 #. button in Download video: where MDM takes yt-dlp and ffmpeg from
 #. the trailing ... means it opens a window: keep it
@@ -4410,10 +4423,27 @@
 #. Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
 #, machine
 	MDM can't be reached on the network now: Options → Remote says why.	Ní féidir MDM a bhaint amach ar an líonra anois: deir Roghanna → Cianda cén fáth.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
+#, machine
+	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	Ní féidir le MDM comhaid a shábháil i bhfillteán a chúntóirí ({folder}), mar sin ní féidir leis yt-dlp, ffmpeg agus a chúntóirí eile a íoslódáil ná a nuashonrú ansin, agus seans nach n-íoslódálfar físeáin. Deimhnigh go bhfuil cead scríofa ag d'úsáideoir ansin agus go bhfuil spás saor ar an tiomántán, ansin roghnaigh Seiceáil arís.
+#. text in moved.rs
+#. a notice when a download's folder can't be written (no permission, a read-only drive): the download goes on in another folder; {name} = the file's name, {folder} and {place} = folders' paths
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	MDM can't save into {folder}, so {name} is downloading to {place} instead.	Ní féidir le MDM sábháil in {folder}, mar sin tá {name} á íoslódáil go {place} ina ionad sin.
+#. text in moved.rs
+#. a start's notice: MDM's helpers' folder can't be written, so its helper programs are kept in another folder; nothing is wrong otherwise; {folder} and {place} = folders' paths
+#, machine
+	MDM can't write to its helpers' folder ({folder}), so it keeps yt-dlp, ffmpeg and its other helpers in {place} instead. Everything works as before, and MDM goes back to its own folder once it can write there again.	Ní féidir le MDM scríobh chuig fillteán a chuid cúntóirí ({folder}), mar sin coimeádann sé yt-dlp, ffmpeg agus a chuid cúntóirí eile in {place} ina ionad sin. Oibríonn gach rud mar a bhí, agus fillfidh MDM ar a fhillteán féin nuair a bheidh sé in ann scríobh ansin arís.
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
 	MDM cannot download this address.	Ní féidir le MDM an seoladh seo a íoslódáil.
+#. text in startcheck.rs
+#. added under the text of the window that says what MDM found missing at its start, when Check again found it still missing
+#, machine
+	MDM checked again: it is still so.	Dhearbhaigh MDM arís é: tá an scéal amhlaidh i gcónaí.
 #. text in remote.rs
 #. remote control page (on a phone): adding a download failed
 #, machine
@@ -4439,6 +4469,10 @@
 #. the phone's Helpers: what the page is about
 #, machine
 	MDM downloads its own copies of these programs, checked against their publishers' signatures, and keeps them up to date.	Íoslódálann MDM a chóipeanna féin de na cláir seo, tar éis sínithe a bhfoilsitheoirí a sheiceáil, agus coinníonn sé cothrom le dáta iad.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where the system names no folder for MDM's data (the user's application data)
+#, machine
+	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.	Ní bhfuair MDM aon fhillteán dá shonraí (sonraí feidhmchláir i d'fhillteán úsáideora), mar sin níl aon áit aige chun yt-dlp, ffmpeg agus a chúntóirí eile a choinneáil, agus ní íoslódálfar físeáin. Deimhnigh go bhfuil d'fhillteán úsáideora ann agus gur féidir scríobh chuige, ansin roghnaigh Seiceáil arís.
 #. text in helpers.rs
 #. Video helpers: MDM can't download this helper on this Windows (ffmpeg on 32-bit Windows); "Use another program" is the button below
 #, machine
@@ -4463,6 +4497,10 @@
 #. Import settings: the public trackers' list MDM uses when none is typed
 #, machine
 	MDM's default list	Liosta réamhshocraithe MDM
+#. text in startcheck.rs
+#. the helpers' folder window (Linux, macOS), at a start where the folder is on a drive mounted "noexec" (keep the word): no program can run from it; {folder} = the folder's path; MDM_DATA_DIR = keep the name
+#, machine
+	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	Tá fillteán cúntóirí MDM ({folder}) ar thiomántán nach ligeann do chláir rith (feistithe le noexec), mar sin ní féidir le yt-dlp, ffmpeg agus cúntóirí eile MDM tosú, agus ní íoslódálfar físeáin. Feistigh an tiomántán gan noexec, nó tosaigh MDM lena fhillteán sonraí ar thiomántán eile (MDM_DATA_DIR), ansin roghnaigh Seiceáil arís.
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine
@@ -5874,10 +5912,6 @@
 #. a finished torrent's sharing in its progress window: paused because the connection is metered (mobile data, a hotspot)
 #, machine
 	Paused while the connection is metered	Curtha ar shos fad atá an nasc tomhaiste
-#. message or event log entry in the main window
-#. the phone's empty Unfinished filter: under its title
-#, machine
-	Paused and waiting downloads show here.	Taispeántar íoslódálacha curtha ar sos agus ag fanacht anseo.
 #. text in phonetorrent.rs; text in a download's progress window
 #. tab title: the other computers sharing the torrent
 #, machine
@@ -5947,6 +5981,10 @@
 #. Torrent settings: the port to listen on (empty: any)
 #, machine
 	Port:	Calafort:
+#. text in moved.rs
+#. title of the window that says a portable copy can't write to its own data folder
+#, machine
+	Portable copy	Cóip iniompartha
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -6548,6 +6586,10 @@
 #. label before the folder the torrent is saved in
 #, machine
 	Saved in	Sábháilte i
+#. text in moved.rs
+#. title of the window that says a download went to another folder than its own
+#, machine
+	Saved to another folder	Sábháladh i bhfillteán eile é
 #. text in settingsio.rs
 #. Options → Export / Import settings: Export to a file saved them; {file} is the file's name
 #, machine
@@ -8398,6 +8440,10 @@
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
 #, machine
 	This file is too large to be a torrent.	Tá an comhad seo ró-mhór le bheith ina torrent.
+#. message or event log entry in the main window
+#. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
+#, machine
+	This folder can't be written: saving to {folder} instead	Ní féidir scríobh chuig an bhfillteán seo: á shábháil in {folder} ina ionad
 #. text in a dialog box
 #, machine
 	This folder does not exist:	Níl an fillteán seo ann:
@@ -8472,6 +8518,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	This page couldn't be loaded: {error}	Níorbh fhéidir an leathanach seo a luchtú: {error}
+#. text in moved.rs
+#. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
+#, machine
+	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.	Ní féidir leis an gcóip iniompartha seo scríobh chuig a fillteán sonraí ({folder}): seans go bhfuil an tiomántán cosanta ar scríobh, nó is fillteán é nach féidir ach le riarthóirí é a athrú, mar shampla Program Files. Coinníonn MDM a liosta agus a shocruithe in {place} faoi láthair. Chun iad a choinneáil in aice le MDM, aistrigh go fillteán ar féidir leat scríobh chuige é, nó díthiceáil cosaint scríofa an tiomántáin.
 #. text in the Options window
 #. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
 #, machine
@@ -9136,6 +9186,10 @@
 #. text in a dialog box
 #, machine
 	Use them for this torrent? What matches it is kept, the rest replaced.	Ar cheart iad a úsáid don toirrint seo? Coimeádtar an méid a mheaitseálann, cuirtear an chuid eile ina ionad.
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: that folder becomes its category's folder
+#, machine
+	Use this folder from now on	Úsáid an fillteán seo as seo amach
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 #, machine
@@ -12139,3 +12193,7 @@ unit	{n} MB	{n} MB
 #. {n} = a number (keep the braces as they are)
 #, machine
 unit	{n} MB/sec	{n} MB/soic
+#. message or event log entry in the main window
+#. the phone's empty Unfinished filter: under its title
+#, machine
+	Paused and waiting downloads show here.	Taispeántar íoslódálacha curtha ar sos agus ag fanacht anseo.

@@ -50,7 +50,7 @@ writing MDM's data folder; the setup runs it as its last step. It prints one lin
 then a line per check in words, and ends with a code:
 
 ```
-mdm-self-check/1 code=0 missing= runtime=ok libraries=skipped renderer=ok
+mdm-self-check/1 code=0 missing= runtime=ok libraries=skipped renderer=ok helpers=skipped
 ```
 
 | Code | Meaning |
@@ -59,6 +59,7 @@ mdm-self-check/1 code=0 missing= runtime=ok libraries=skipped renderer=ok
 | `10` | `runtime`: Microsoft's Visual C++ runtime is missing (Windows). |
 | `11` | `libraries`: a library MDM's window needs is missing (Linux; the line on the error output names it). |
 | `12` | `renderer`: MDM found no way to draw its windows (Windows: Direct3D 12, on a graphics card or on Microsoft's software renderer). |
+| `13` | `helpers`: MDM's helpers' folder can't be used. Checked only when MDM starts (it says so in its own window), so `--self-check` always says `skipped`. |
 | `20` | A check couldn't finish in time; nothing is known to be missing. |
 
 When several are missing, the code is the first one's in this order, and the line lists them all

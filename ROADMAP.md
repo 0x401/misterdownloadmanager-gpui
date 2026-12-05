@@ -599,6 +599,9 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ The Windows setup checks that MDM can run (`--self-check`) and offers to install a missing
   Microsoft runtime, or explains an old graphics driver
   ([#2544](https://github.com/anefzaoui/misterdownloadmanager/issues/2544))
+- ✅ MDM checks what it needs at every start and offers the fix in its own window; a folder it
+  can't write to (helpers, a download's, a read-only portable copy) falls back to one that works,
+  remembered and said ([#2544](https://github.com/anefzaoui/misterdownloadmanager/issues/2544))
 - ✅ Windows: MDM's own motion follows Windows' "Animation effects" setting, without a restart
   ([#2188](https://github.com/anefzaoui/misterdownloadmanager/issues/2188))
 - ✅ Tests never open the browser or another program on the computer they run on: the expired-link

@@ -1317,6 +1317,11 @@
 #. text in settingsnames.rs
 #, machine
 	Change folder for this category on last selected	Ubah folder untuk kategori ini pada pilihan terakhir
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: pick another folder for it; the ... means it opens a window: keep it
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Change...	Ubah...
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of changes
 #, machine
@@ -1325,6 +1330,10 @@
 #. Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
 #, machine
 	Changes to check first	Perubahan yang perlu diperiksa terlebih dahulu
+#. text in startcheck.rs
+#. button in the window that says what MDM found missing at its start: look again (after fixing it)
+#, machine
+	Check again	Periksa lagi
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 	Check all	Centang semua
@@ -2941,6 +2950,10 @@
 #. window title: where MDM takes its helper programs (yt-dlp, ffmpeg, gallery-dl) from
 #. the phone's Download video page: the row that opens where MDM takes yt-dlp and ffmpeg from
 	Helpers	Pembantu
+#. text in startcheck.rs
+#. title of the window that says MDM can't use its helpers' folder (where it keeps yt-dlp, ffmpeg and its other helper programs)
+#, machine
+	Helpers' folder	Folder alat bantu
 #. text in errors.rs; button in gallerydlg.rs; text in the Download video window
 #. button in Download video: where MDM takes yt-dlp and ffmpeg from
 #. the trailing ... means it opens a window: keep it
@@ -3730,9 +3743,26 @@
 #. text in the Options window
 #. Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
 	MDM can't be reached on the network now: Options → Remote says why.	MDM tidak dapat dijangkau di jaringan sekarang: Opsi → Jarak Jauh mengatakan alasannya.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
+#, machine
+	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	MDM tidak dapat menyimpan file di folder alat bantunya ({folder}), sehingga tidak dapat mengunduh atau memperbarui yt-dlp, ffmpeg, dan alat bantu lainnya di sana, dan video mungkin tidak dapat diunduh. Pastikan pengguna Anda memiliki izin menulis di sana dan drive memiliki ruang kosong, lalu pilih Periksa lagi.
+#. text in moved.rs
+#. a notice when a download's folder can't be written (no permission, a read-only drive): the download goes on in another folder; {name} = the file's name, {folder} and {place} = folders' paths
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	MDM can't save into {folder}, so {name} is downloading to {place} instead.	MDM tidak dapat menyimpan ke {folder}, jadi {name} dialihkan untuk diunduh ke {place}.
+#. text in moved.rs
+#. a start's notice: MDM's helpers' folder can't be written, so its helper programs are kept in another folder; nothing is wrong otherwise; {folder} and {place} = folders' paths
+#, machine
+	MDM can't write to its helpers' folder ({folder}), so it keeps yt-dlp, ffmpeg and its other helpers in {place} instead. Everything works as before, and MDM goes back to its own folder once it can write there again.	MDM tidak dapat menulis ke folder pembantunya ({folder}), jadi yt-dlp, ffmpeg, dan pembantu lainnya disimpan di {place}. Semuanya tetap berfungsi seperti biasa, dan MDM akan kembali menggunakan foldernya sendiri setelah dapat menulis ke sana lagi.
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 	MDM cannot download this address.	MDM tidak dapat mengunduh alamat ini.
+#. text in startcheck.rs
+#. added under the text of the window that says what MDM found missing at its start, when Check again found it still missing
+#, machine
+	MDM checked again: it is still so.	MDM memeriksa lagi: kondisinya masih sama.
 #. text in remote.rs
 #. remote control page (on a phone): adding a download failed
 	MDM could not add it.	MDM tidak dapat menambahkannya.
@@ -3754,6 +3784,10 @@
 #. the phone's Helpers: what the page is about
 #, machine
 	MDM downloads its own copies of these programs, checked against their publishers' signatures, and keeps them up to date.	MDM mengunduh salinan program ini sendiri, diperiksa terhadap tanda tangan penerbitnya, dan selalu memperbaruinya.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where the system names no folder for MDM's data (the user's application data)
+#, machine
+	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.	MDM tidak menemukan folder untuk datanya (data aplikasi di folder pengguna Anda), sehingga tidak memiliki tempat untuk menyimpan yt-dlp, ffmpeg, dan alat bantu lainnya, dan video tidak akan diunduh. Pastikan folder pengguna Anda ada dan dapat ditulisi, lalu pilih Periksa lagi.
 #. text in helpers.rs
 #. Video helpers: MDM can't download this helper on this Windows (ffmpeg on 32-bit Windows); "Use another program" is the button below
 #, machine
@@ -3777,6 +3811,10 @@
 #. Import settings: the public trackers' list MDM uses when none is typed
 #, machine
 	MDM's default list	Daftar default MDM
+#. text in startcheck.rs
+#. the helpers' folder window (Linux, macOS), at a start where the folder is on a drive mounted "noexec" (keep the word): no program can run from it; {folder} = the folder's path; MDM_DATA_DIR = keep the name
+#, machine
+	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	Folder alat bantu MDM ({folder}) berada di drive yang tidak mengizinkan program dijalankan (dipasang dengan noexec), sehingga yt-dlp, ffmpeg, dan alat bantu MDM lainnya tidak dapat dijalankan, dan video tidak akan diunduh. Pasang drive tanpa noexec, atau mulai MDM dengan folder datanya di drive lain (MDM_DATA_DIR), lalu pilih Periksa lagi.
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine
@@ -4989,10 +5027,6 @@
 #. a finished torrent's sharing in its progress window: paused because the connection is metered (mobile data, a hotspot)
 #, machine
 	Paused while the connection is metered	Dijeda saat koneksi terukur
-#. message or event log entry in the main window
-#. the phone's empty Unfinished filter: under its title
-#, machine
-	Paused and waiting downloads show here.	Unduhan yang dijeda dan menunggu ditampilkan di sini.
 #. text in phonetorrent.rs; text in a download's progress window
 #. tab title: the other computers sharing the torrent
 	Peers	Peer
@@ -5048,6 +5082,10 @@
 #. Options → Remote: label before the port number box
 #. Torrent settings: the port to listen on (empty: any)
 	Port:	Port:
+#. text in moved.rs
+#. title of the window that says a portable copy can't write to its own data folder
+#, machine
+	Portable copy	Salinan portabel
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Portugal	Portugal
@@ -5565,6 +5603,10 @@
 #. label over the folder the downloads were saved in
 #. label before the folder the torrent is saved in
 	Saved in	Disimpan di
+#. text in moved.rs
+#. title of the window that says a download went to another folder than its own
+#, machine
+	Saved to another folder	Disimpan ke folder lain
 #. text in settingsio.rs
 #. Options → Export / Import settings: Export to a file saved them; {file} is the file's name
 #, machine
@@ -7149,6 +7191,10 @@
 #. text in remote.rs
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
 	This file is too large to be a torrent.	File ini terlalu besar untuk menjadi torrent.
+#. message or event log entry in the main window
+#. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
+#, machine
+	This folder can't be written: saving to {folder} instead	Folder ini tidak dapat ditulisi: menyimpan ke {folder}
 #. text in a dialog box
 	This folder does not exist:	Folder ini tidak ada:
 #. message or event log entry in the main window
@@ -7211,6 +7257,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	This page couldn't be loaded: {error}	Halaman ini tidak dapat dimuat: {error}
+#. text in moved.rs
+#. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
+#, machine
+	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.	Salinan portabel ini tidak dapat menulis ke folder datanya ({folder}): drive mungkin dilindungi dari penulisan, atau folder hanya dapat diubah oleh administrator, seperti Program Files. MDM menyimpan daftar dan pengaturannya di {place} untuk sementara. Agar tetap berada di samping MDM, pindahkan ke folder yang dapat Anda tulisi, atau matikan proteksi penulisan pada drive.
 #. text in the Options window
 #. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
 	This portable copy keeps sign-ins and passwords in its own settings, encrypted for your Windows account.	Salinan portabel ini menyimpan info masuk dan kata sandi di pengaturannya sendiri, dienkripsi untuk akun Windows Anda.
@@ -7776,6 +7826,10 @@
 	Use the token	Gunakan token
 #. text in a dialog box
 	Use them for this torrent? What matches it is kept, the rest replaced.	Gunakan untuk torrent ini? Yang cocok akan disimpan, sisanya diganti.
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: that folder becomes its category's folder
+#, machine
+	Use this folder from now on	Gunakan folder ini mulai sekarang
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 	Use this rule	Gunakan aturan ini
@@ -10324,3 +10378,7 @@ unit	{n} MB	{n} MB
 #. unit after a number in the download list (sizes, speeds, status)
 #. {n} = a number (keep the braces as they are)
 unit	{n} MB/sec	{n} MB/dtk
+#. message or event log entry in the main window
+#. the phone's empty Unfinished filter: under its title
+#, machine
+	Paused and waiting downloads show here.	Unduhan yang dijeda dan menunggu ditampilkan di sini.

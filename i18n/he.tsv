@@ -1362,6 +1362,11 @@
 #. text in settingsnames.rs
 #, machine
 	Change folder for this category on last selected	שינוי התיקייה של קטגוריה זו לתיקייה שנבחרה לאחרונה
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: pick another folder for it; the ... means it opens a window: keep it
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Change...	שנה...
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of changes
 #, machine
@@ -1370,6 +1375,10 @@
 #. Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
 #, machine
 	Changes to check first	שינויים לבדיקה תחילה
+#. text in startcheck.rs
+#. button in the window that says what MDM found missing at its start: look again (after fixing it)
+#, machine
+	Check again	בדוק שוב
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 #, machine
@@ -3292,6 +3301,10 @@
 #. the phone's Download video page: the row that opens where MDM takes yt-dlp and ffmpeg from
 #, machine
 	Helpers	עוזרים
+#. text in startcheck.rs
+#. title of the window that says MDM can't use its helpers' folder (where it keeps yt-dlp, ffmpeg and its other helper programs)
+#, machine
+	Helpers' folder	תיקיית תוכניות העזר
 #. text in errors.rs; button in gallerydlg.rs; text in the Download video window
 #. button in Download video: where MDM takes yt-dlp and ffmpeg from
 #. the trailing ... means it opens a window: keep it
@@ -4238,10 +4251,27 @@
 #. Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
 #, machine
 	MDM can't be reached on the network now: Options → Remote says why.	לא ניתן להגיע ל-MDM ברשת כעת: אפשרויות ← מרוחק אומר מדוע.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
+#, machine
+	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	ל-MDM אין אפשרות לשמור קבצים בתיקיית העזר שלו ({folder}), ולכן הוא אינו יכול להוריד או לעדכן שם את yt-dlp, ffmpeg ותוכניות עזר נוספות, וייתכן שסרטונים לא יורדו. ודא שלמשתמש שלך יש הרשאות כתיבה לשם ושיש מקום פנוי בכונן, ולאחר מכן בחר ב״בדוק שוב״.
+#. text in moved.rs
+#. a notice when a download's folder can't be written (no permission, a read-only drive): the download goes on in another folder; {name} = the file's name, {folder} and {place} = folders' paths
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	MDM can't save into {folder}, so {name} is downloading to {place} instead.	ל-MDM אין אפשרות לשמור ב-{folder}, לכן {name} יורד אל {place} במקום זאת.
+#. text in moved.rs
+#. a start's notice: MDM's helpers' folder can't be written, so its helper programs are kept in another folder; nothing is wrong otherwise; {folder} and {place} = folders' paths
+#, machine
+	MDM can't write to its helpers' folder ({folder}), so it keeps yt-dlp, ffmpeg and its other helpers in {place} instead. Everything works as before, and MDM goes back to its own folder once it can write there again.	ל-MDM אין אפשרות לכתוב בתיקיית העזר שלו ({folder}), ולכן הוא שומר את yt-dlp, ffmpeg ותוכניות עזר נוספות ב-{place} במקום זאת. הכל פועל כרגיל, ו-MDM יחזור לתיקייה המקורית ברגע שיוכל לכתוב בה שוב.
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
 	MDM cannot download this address.	MDM אינו יכול להוריד כתובת זו.
+#. text in startcheck.rs
+#. added under the text of the window that says what MDM found missing at its start, when Check again found it still missing
+#, machine
+	MDM checked again: it is still so.	MDM בדק שוב: המצב ללא שינוי.
 #. text in remote.rs
 #. remote control page (on a phone): adding a download failed
 #, machine
@@ -4267,6 +4297,10 @@
 #. the phone's Helpers: what the page is about
 #, machine
 	MDM downloads its own copies of these programs, checked against their publishers' signatures, and keeps them up to date.	MDM מוריד עותקים משלו של תוכניות אלו, בודק אותן מול חתימות המפרסמים שלהן, ושומר אותן מעודכנות.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where the system names no folder for MDM's data (the user's application data)
+#, machine
+	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.	MDM לא מצא תיקייה עבור הנתונים שלו (נתוני היישום בתיקיית המשתמש שלך), ולכן אין לו היכן לשמור את yt-dlp, ffmpeg ותוכניות עזר נוספות, וסרטונים לא יורדו. ודא שתיקיית המשתמש קיימת ושניתן לכתוב בה, ולאחר מכן בחר ב״בדוק שוב״.
 #. text in helpers.rs
 #. Video helpers: MDM can't download this helper on this Windows (ffmpeg on 32-bit Windows); "Use another program" is the button below
 #, machine
@@ -4291,6 +4325,10 @@
 #. Import settings: the public trackers' list MDM uses when none is typed
 #, machine
 	MDM's default list	רשימת ברירת המחדל של MDM
+#. text in startcheck.rs
+#. the helpers' folder window (Linux, macOS), at a start where the folder is on a drive mounted "noexec" (keep the word): no program can run from it; {folder} = the folder's path; MDM_DATA_DIR = keep the name
+#, machine
+	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	תיקיית העזר של MDM ({folder}) נמצאת בכונן שאינו מאפשר הפעלת תוכניות (עוגן עם noexec), ולכן לא ניתן להפעיל את yt-dlp, ffmpeg ותוכניות עזר אחרות של MDM, וסרטונים לא יורדו. עגן את הכונן ללא noexec, או הפעל את MDM כשתיקיית הנתונים שלו נמצאת בכונן אחר (MDM_DATA_DIR), ולאחר מכן בחר ב״בדוק שוב״.
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine
@@ -5702,10 +5740,6 @@
 #. a finished torrent's sharing in its progress window: paused because the connection is metered (mobile data, a hotspot)
 #, machine
 	Paused while the connection is metered	מושהה בחיבור לפי שימוש
-#. message or event log entry in the main window
-#. the phone's empty Unfinished filter: under its title
-#, machine
-	Paused and waiting downloads show here.	הורדות מושהות וממתינות מוצגות כאן.
 #. text in phonetorrent.rs; text in a download's progress window
 #. tab title: the other computers sharing the torrent
 #, machine
@@ -5775,6 +5809,10 @@
 #. Torrent settings: the port to listen on (empty: any)
 #, machine
 	Port:	יציאה:
+#. text in moved.rs
+#. title of the window that says a portable copy can't write to its own data folder
+#, machine
+	Portable copy	עותק נייד
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -6372,6 +6410,10 @@
 #. label before the folder the torrent is saved in
 #, machine
 	Saved in	נשמר ב-
+#. text in moved.rs
+#. title of the window that says a download went to another folder than its own
+#, machine
+	Saved to another folder	נשמר בתיקייה אחרת
 #. text in settingsio.rs
 #. Options → Export / Import settings: Export to a file saved them; {file} is the file's name
 #, machine
@@ -8222,6 +8264,10 @@
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
 #, machine
 	This file is too large to be a torrent.	קובץ זה גדול מדי מכדי להיות טורנט.
+#. message or event log entry in the main window
+#. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
+#, machine
+	This folder can't be written: saving to {folder} instead	לא ניתן לכתוב לתיקייה זו: שומר במקום זאת אל {folder}
 #. text in a dialog box
 #, machine
 	This folder does not exist:	תיקייה זו אינה קיימת:
@@ -8960,6 +9006,10 @@
 #. text in a dialog box
 #, machine
 	Use them for this torrent? What matches it is kept, the rest replaced.	האם להשתמש בהם עבור טורנט זה? מה שמתאים לו נשמר, השאר מוחלף.
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: that folder becomes its category's folder
+#, machine
+	Use this folder from now on	השתמש בתיקייה זו מעתה והלאה
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 #, machine
@@ -11953,3 +12003,7 @@ unit	{n} MB	{n} מ"ב
 #. {n} = a number (keep the braces as they are)
 #, machine
 unit	{n} MB/sec	{n} מ"ב/שנייה
+#. message or event log entry in the main window
+#. the phone's empty Unfinished filter: under its title
+#, machine
+	Paused and waiting downloads show here.	הורדות מושהות וממתינות מוצגות כאן.

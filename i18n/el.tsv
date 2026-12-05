@@ -1520,6 +1520,11 @@
 #. text in settingsnames.rs
 #, machine
 	Change folder for this category on last selected	Αλλαγή φακέλου για αυτήν την κατηγορία στον τελευταίο επιλεγμένο φάκελο
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: pick another folder for it; the ... means it opens a window: keep it
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Change...	Αλλαγή...
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of changes
 #, machine
@@ -1528,6 +1533,10 @@
 #. Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
 #, machine
 	Changes to check first	Αλλαγές για έλεγχο πρώτα
+#. text in startcheck.rs
+#. button in the window that says what MDM found missing at its start: look again (after fixing it)
+#, machine
+	Check again	Έλεγχος ξανά
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 #, machine
@@ -3450,6 +3459,10 @@
 #. the phone's Download video page: the row that opens where MDM takes yt-dlp and ffmpeg from
 #, machine
 	Helpers	Βοηθητικά προγράμματα
+#. text in startcheck.rs
+#. title of the window that says MDM can't use its helpers' folder (where it keeps yt-dlp, ffmpeg and its other helper programs)
+#, machine
+	Helpers' folder	Φάκελος βοηθητικών προγραμμάτων
 #. text in errors.rs; button in gallerydlg.rs; text in the Download video window
 #. button in Download video: where MDM takes yt-dlp and ffmpeg from
 #. the trailing ... means it opens a window: keep it
@@ -4396,10 +4409,27 @@
 #. Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
 #, machine
 	MDM can't be reached on the network now: Options → Remote says why.	Το MDM δεν είναι προσβάσιμο στο δίκτυο τώρα: οι Επιλογές → Απομακρυσμένη πρόσβαση αναφέρουν τον λόγο.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
+#, machine
+	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	Το MDM δεν μπορεί να αποθηκεύσει αρχεία στον φάκελο βοηθητικών προγραμμάτων του ({folder}), επομένως δεν μπορεί να λάβει ή να ενημερώσει τα yt-dlp, ffmpeg και άλλα βοηθητικά προγράμματα εκεί, και τα βίντεο ενδέχεται να μην λαμβάνονται. Βεβαιωθείτε ότι ο χρήστης σας έχει δικαιώματα εγγραφής εκεί και ότι η μονάδα δίσκου έχει ελεύθερο χώρο, και μετά επιλέξτε «Έλεγχος ξανά».
+#. text in moved.rs
+#. a notice when a download's folder can't be written (no permission, a read-only drive): the download goes on in another folder; {name} = the file's name, {folder} and {place} = folders' paths
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	MDM can't save into {folder}, so {name} is downloading to {place} instead.	Το MDM δεν μπορεί να αποθηκεύσει στον φάκελο {folder}, επομένως γίνεται λήψη του αρχείου {name} στον φάκελο {place}.
+#. text in moved.rs
+#. a start's notice: MDM's helpers' folder can't be written, so its helper programs are kept in another folder; nothing is wrong otherwise; {folder} and {place} = folders' paths
+#, machine
+	MDM can't write to its helpers' folder ({folder}), so it keeps yt-dlp, ffmpeg and its other helpers in {place} instead. Everything works as before, and MDM goes back to its own folder once it can write there again.	Το MDM δεν μπορεί να γράψει στον φάκελο των βοηθητικών προγραμμάτων του ({folder}), επομένως διατηρεί τα yt-dlp, ffmpeg και τα άλλα βοηθητικά προγράμματα στον φάκελο {place}. Όλα λειτουργούν όπως πριν και το MDM θα επιστρέψει στον δικό του φάκελο μόλις είναι δυνατή η εγγραφή εκεί.
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
 	MDM cannot download this address.	Το MDM δεν μπορεί να κατεβάσει αυτήν τη διεύθυνση.
+#. text in startcheck.rs
+#. added under the text of the window that says what MDM found missing at its start, when Check again found it still missing
+#, machine
+	MDM checked again: it is still so.	Το MDM πραγματοποίησε ξανά έλεγχο: το πρόβλημα παραμένει.
 #. text in remote.rs
 #. remote control page (on a phone): adding a download failed
 #, machine
@@ -4425,6 +4455,10 @@
 #. the phone's Helpers: what the page is about
 #, machine
 	MDM downloads its own copies of these programs, checked against their publishers' signatures, and keeps them up to date.	Το MDM κατεβάζει τα δικά του αντίγραφα αυτών των προγραμμάτων, ελεγμένα με τις υπογραφές των εκδοτών τους, και τα διατηρεί ενημερωμένα.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where the system names no folder for MDM's data (the user's application data)
+#, machine
+	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.	Το MDM δεν βρήκε φάκελο για τα δεδομένα του (δεδομένα εφαρμογών του φακέλου χρήστη σας), επομένως δεν έχει πού να διατηρήσει τα yt-dlp, ffmpeg και άλλα βοηθητικά προγράμματα, και τα βίντεο δεν θα λαμβάνονται. Βεβαιωθείτε ότι ο φάκελος χρήστη υπάρχει και επιτρέπει την εγγραφή, και μετά επιλέξτε «Έλεγχος ξανά».
 #. text in helpers.rs
 #. Video helpers: MDM can't download this helper on this Windows (ffmpeg on 32-bit Windows); "Use another program" is the button below
 #, machine
@@ -4449,6 +4483,10 @@
 #. Import settings: the public trackers' list MDM uses when none is typed
 #, machine
 	MDM's default list	Προεπιλεγμένη λίστα του MDM
+#. text in startcheck.rs
+#. the helpers' folder window (Linux, macOS), at a start where the folder is on a drive mounted "noexec" (keep the word): no program can run from it; {folder} = the folder's path; MDM_DATA_DIR = keep the name
+#, machine
+	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	Ο φάκελος βοηθητικών προγραμμάτων του MDM ({folder}) βρίσκεται σε μονάδα δίσκου που δεν επιτρέπει την εκτέλεση προγραμμάτων (προσαρτημένη με noexec), επομένως τα yt-dlp, ffmpeg και άλλα βοηθητικά προγράμματα του MDM δεν μπορούν να εκκινηθούν, και τα βίντεο δεν θα λαμβάνονται. Προσαρτήστε τη μονάδα δίσκου χωρίς το noexec ή εκκινήστε το MDM με τον φάκελο δεδομένων του σε άλλη μονάδα δίσκου (MDM_DATA_DIR), και μετά επιλέξτε «Έλεγχος ξανά».
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine
@@ -5860,10 +5898,6 @@
 #. a finished torrent's sharing in its progress window: paused because the connection is metered (mobile data, a hotspot)
 #, machine
 	Paused while the connection is metered	Σε παύση λόγω σύνδεσης ογκοχρέωσης
-#. message or event log entry in the main window
-#. the phone's empty Unfinished filter: under its title
-#, machine
-	Paused and waiting downloads show here.	Οι λήψεις σε παύση και σε αναμονή εμφανίζονται εδώ.
 #. text in phonetorrent.rs; text in a download's progress window
 #. tab title: the other computers sharing the torrent
 #, machine
@@ -5933,6 +5967,10 @@
 #. Torrent settings: the port to listen on (empty: any)
 #, machine
 	Port:	Θύρα:
+#. text in moved.rs
+#. title of the window that says a portable copy can't write to its own data folder
+#, machine
+	Portable copy	Φορητή έκδοση
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -6534,6 +6572,10 @@
 #. label before the folder the torrent is saved in
 #, machine
 	Saved in	Αποθηκεύτηκε σε
+#. text in moved.rs
+#. title of the window that says a download went to another folder than its own
+#, machine
+	Saved to another folder	Αποθηκεύτηκε σε άλλον φάκελο
 #. text in settingsio.rs
 #. Options → Export / Import settings: Export to a file saved them; {file} is the file's name
 #, machine
@@ -8384,6 +8426,10 @@
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
 #, machine
 	This file is too large to be a torrent.	Αυτό το αρχείο είναι πολύ μεγάλο για να είναι torrent.
+#. message or event log entry in the main window
+#. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
+#, machine
+	This folder can't be written: saving to {folder} instead	Δεν είναι δυνατή η εγγραφή σε αυτόν τον φάκελο: αποθήκευση στο {folder}
 #. text in a dialog box
 #, machine
 	This folder does not exist:	Αυτός ο φάκελος δεν υπάρχει:
@@ -8458,6 +8504,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	This page couldn't be loaded: {error}	Δεν ήταν δυνατή η φόρτωση αυτής της σελίδας: {error}
+#. text in moved.rs
+#. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
+#, machine
+	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.	Αυτό το φορητό αντίγραφο δεν μπορεί να γράψει στον φάκελο δεδομένων του ({folder}): η μονάδα δίσκου μπορεί να έχει προστασία εγγραφής ή ο φάκελος μπορεί να τροποποιηθεί μόνο από διαχειριστές, όπως ο Program Files. Το MDM διατηρεί τη λίστα και τις ρυθμίσεις του στο {place} προς το παρόν. Για να τα διατηρήσετε δίπλα στο MDM, μετακινήστε το σε έναν φάκελο με δυνατότητα εγγραφής ή απενεργοποιήστε την προστασία εγγραφής της μονάδας δίσκου.
 #. text in the Options window
 #. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
 #, machine
@@ -9122,6 +9172,10 @@
 #. text in a dialog box
 #, machine
 	Use them for this torrent? What matches it is kept, the rest replaced.	Να τα χρησιμοποιήσετε για αυτό το torrent; Ό,τι ταιριάζει διατηρείται, τα υπόλοιπα αντικαθίστανται.
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: that folder becomes its category's folder
+#, machine
+	Use this folder from now on	Χρήση αυτού του φακέλου από εδώ και στο εξής
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 #, machine
@@ -12111,3 +12165,7 @@ unit	{n} MB	{n} MB
 #. {n} = a number (keep the braces as they are)
 #, machine
 unit	{n} MB/sec	{n} MB/δευτ.
+#. message or event log entry in the main window
+#. the phone's empty Unfinished filter: under its title
+#, machine
+	Paused and waiting downloads show here.	Οι λήψεις σε παύση και σε αναμονή εμφανίζονται εδώ.

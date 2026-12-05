@@ -1529,6 +1529,11 @@
 #. text in settingsnames.rs
 #, machine
 	Change folder for this category on last selected	Đổi thư mục của danh mục này theo thư mục được chọn gần nhất
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: pick another folder for it; the ... means it opens a window: keep it
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Change...	Thay đổi...
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of changes
 #, machine
@@ -1537,6 +1542,10 @@
 #. Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
 #, machine
 	Changes to check first	Các thay đổi cần kiểm tra trước
+#. text in startcheck.rs
+#. button in the window that says what MDM found missing at its start: look again (after fixing it)
+#, machine
+	Check again	Kiểm tra lại
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 #, machine
@@ -3464,6 +3473,10 @@
 #. the phone's Download video page: the row that opens where MDM takes yt-dlp and ffmpeg from
 #, machine
 	Helpers	Trợ giúp
+#. text in startcheck.rs
+#. title of the window that says MDM can't use its helpers' folder (where it keeps yt-dlp, ffmpeg and its other helper programs)
+#, machine
+	Helpers' folder	Thư mục chứa công cụ hỗ trợ
 #. text in errors.rs; button in gallerydlg.rs; text in the Download video window
 #. button in Download video: where MDM takes yt-dlp and ffmpeg from
 #. the trailing ... means it opens a window: keep it
@@ -4410,10 +4423,27 @@
 #. Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
 #, machine
 	MDM can't be reached on the network now: Options → Remote says why.	Không thể truy cập MDM trên mạng ngay bây giờ: Tùy chọn → Điều khiển từ xa cho biết lý do.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
+#, machine
+	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	MDM không thể lưu tệp vào thư mục chứa công cụ hỗ trợ ({folder}), vì vậy không thể tải xuống hoặc cập nhật yt-dlp, ffmpeg và các công cụ hỗ trợ khác tại đây, đồng thời video có thể không tải xuống được. Hãy kiểm tra xem tài khoản của bạn có quyền ghi vào thư mục này và ổ đĩa còn dung lượng trống không, sau đó chọn Kiểm tra lại.
+#. text in moved.rs
+#. a notice when a download's folder can't be written (no permission, a read-only drive): the download goes on in another folder; {name} = the file's name, {folder} and {place} = folders' paths
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	MDM can't save into {folder}, so {name} is downloading to {place} instead.	MDM không thể lưu vào {folder}, nên {name} đang được tải xuống {place} thay vào đó.
+#. text in moved.rs
+#. a start's notice: MDM's helpers' folder can't be written, so its helper programs are kept in another folder; nothing is wrong otherwise; {folder} and {place} = folders' paths
+#, machine
+	MDM can't write to its helpers' folder ({folder}), so it keeps yt-dlp, ffmpeg and its other helpers in {place} instead. Everything works as before, and MDM goes back to its own folder once it can write there again.	MDM không thể ghi vào thư mục công cụ hỗ trợ ({folder}), nên chương trình sẽ lưu yt-dlp, ffmpeg và các công cụ hỗ trợ khác trong {place}. Mọi thứ vẫn hoạt động như trước và MDM sẽ quay lại thư mục của mình khi có thể ghi vào đó lần nữa.
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
 	MDM cannot download this address.	MDM không thể tải xuống địa chỉ này.
+#. text in startcheck.rs
+#. added under the text of the window that says what MDM found missing at its start, when Check again found it still missing
+#, machine
+	MDM checked again: it is still so.	MDM đã kiểm tra lại: vẫn chưa khắc phục được.
 #. text in remote.rs
 #. remote control page (on a phone): adding a download failed
 #, machine
@@ -4439,6 +4469,10 @@
 #. the phone's Helpers: what the page is about
 #, machine
 	MDM downloads its own copies of these programs, checked against their publishers' signatures, and keeps them up to date.	MDM tự tải xuống các bản sao của những chương trình này, xác minh chúng bằng chữ ký của nhà phát hành và luôn cập nhật chúng.
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where the system names no folder for MDM's data (the user's application data)
+#, machine
+	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.	MDM không tìm thấy thư mục lưu dữ liệu của ứng dụng (trong thư mục người dùng của bạn), vì vậy không có nơi lưu yt-dlp, ffmpeg cùng các công cụ hỗ trợ khác và video sẽ không tải xuống được. Hãy kiểm tra xem thư mục người dùng của bạn có tồn tại và có quyền ghi không, sau đó chọn Kiểm tra lại.
 #. text in helpers.rs
 #. Video helpers: MDM can't download this helper on this Windows (ffmpeg on 32-bit Windows); "Use another program" is the button below
 #, machine
@@ -4463,6 +4497,10 @@
 #. Import settings: the public trackers' list MDM uses when none is typed
 #, machine
 	MDM's default list	Danh sách mặc định của MDM
+#. text in startcheck.rs
+#. the helpers' folder window (Linux, macOS), at a start where the folder is on a drive mounted "noexec" (keep the word): no program can run from it; {folder} = the folder's path; MDM_DATA_DIR = keep the name
+#, machine
+	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	Thư mục chứa công cụ hỗ trợ của MDM ({folder}) nằm trên ổ đĩa không cho phép chạy chương trình (được gắn với tùy chọn noexec), vì vậy yt-dlp, ffmpeg và các công cụ hỗ trợ khác của MDM không thể khởi động, đồng thời video sẽ không tải xuống được. Hãy gắn ổ đĩa mà không dùng noexec, hoặc khởi động MDM với thư mục dữ liệu trên một ổ đĩa khác (MDM_DATA_DIR), sau đó chọn Kiểm tra lại.
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine
@@ -5874,10 +5912,6 @@
 #. a finished torrent's sharing in its progress window: paused because the connection is metered (mobile data, a hotspot)
 #, machine
 	Paused while the connection is metered	Đã tạm dừng khi kết nối có tính phí theo lưu lượng
-#. message or event log entry in the main window
-#. the phone's empty Unfinished filter: under its title
-#, machine
-	Paused and waiting downloads show here.	Các mục đã tạm dừng và đang chờ sẽ hiển thị ở đây.
 #. text in phonetorrent.rs; text in a download's progress window
 #. tab title: the other computers sharing the torrent
 #, machine
@@ -5947,6 +5981,10 @@
 #. Torrent settings: the port to listen on (empty: any)
 #, machine
 	Port:	Cổng:
+#. text in moved.rs
+#. title of the window that says a portable copy can't write to its own data folder
+#, machine
+	Portable copy	Bản sao di động
 #. text in countries.rs
 #. a country's name (where a download's server is)
 #, machine
@@ -6548,6 +6586,10 @@
 #. label before the folder the torrent is saved in
 #, machine
 	Saved in	Đã lưu trong
+#. text in moved.rs
+#. title of the window that says a download went to another folder than its own
+#, machine
+	Saved to another folder	Đã lưu vào thư mục khác
 #. text in settingsio.rs
 #. Options → Export / Import settings: Export to a file saved them; {file} is the file's name
 #, machine
@@ -8398,6 +8440,10 @@
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
 #, machine
 	This file is too large to be a torrent.	Tệp này quá lớn để trở thành một torrent.
+#. message or event log entry in the main window
+#. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
+#, machine
+	This folder can't be written: saving to {folder} instead	Không thể ghi vào thư mục này: đang lưu vào {folder}
 #. text in a dialog box
 #, machine
 	This folder does not exist:	Thư mục này không tồn tại:
@@ -8472,6 +8518,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	This page couldn't be loaded: {error}	Không thể tải trang này: {error}
+#. text in moved.rs
+#. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
+#, machine
+	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.	Bản sao di động này không thể ghi vào thư mục dữ liệu ({folder}): ổ đĩa có thể bị chống ghi hoặc thư mục chỉ quản trị viên mới sửa đổi được, chẳng hạn như Program Files. MDM tạm thời lưu danh sách và cài đặt trong {place}. Để lưu cạnh MDM, hãy di chuyển chương trình sang thư mục bạn có thể ghi vào hoặc tắt tính năng chống ghi của ổ đĩa.
 #. text in the Options window
 #. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
 #, machine
@@ -9136,6 +9186,10 @@
 #. text in a dialog box
 #, machine
 	Use them for this torrent? What matches it is kept, the rest replaced.	Sử dụng chúng cho torrent này? Những gì khớp sẽ được giữ lại, phần còn lại được thay thế.
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: that folder becomes its category's folder
+#, machine
+	Use this folder from now on	Dùng thư mục này từ bây giờ
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 #, machine
@@ -12147,3 +12201,7 @@ unit	{n} MB	{n} MB
 #. {n} = a number (keep the braces as they are)
 #, machine
 unit	{n} MB/sec	{n} MB/giây
+#. message or event log entry in the main window
+#. the phone's empty Unfinished filter: under its title
+#, machine
+	Paused and waiting downloads show here.	Các mục đã tạm dừng và đang chờ sẽ hiển thị ở đây.

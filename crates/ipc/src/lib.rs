@@ -10,6 +10,7 @@ pub mod browsers;
 pub mod capture;
 pub mod extension;
 pub mod siterules;
+pub mod writable;
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
@@ -648,14 +649,30 @@ pub fn portable_dir() -> Option<PathBuf> {
 }
 
 fn portable_dir_now() -> Option<PathBuf> {
+    let dir = portable_folder()?;
+    match writable::probe(&dir) {
+        Ok(()) => Some(dir),
+        Err(why) => {
+            tracing::warn!("portable copy: {why}: its data goes to the profile's folder");
+            None
+        }
+    }
+}
+
+/// The `data` folder next to the program, when it is there (written or not).
+fn portable_folder() -> Option<PathBuf> {
     let dir = std::env::current_exe().ok()?.parent()?.join("data");
-    if !dir.is_dir() {
+    dir.is_dir().then_some(dir)
+}
+
+/// A portable copy whose `data` folder can't be written (a write-protected USB stick, a folder
+/// such as Program Files): that folder, while the profile's is used instead ([`data_dir`]), so the
+/// app can say so. `None` for an installed copy, a working portable one, or `MDM_DATA_DIR`.
+pub fn portable_read_only() -> Option<PathBuf> {
+    if std::env::var_os("MDM_DATA_DIR").is_some() || portable_dir().is_some() {
         return None;
     }
-    let probe = dir.join(".write-test");
-    let writable = std::fs::write(&probe, b"").is_ok();
-    let _ = std::fs::remove_file(&probe);
-    writable.then_some(dir)
+    portable_folder()
 }
 
 /// Become the one running instance: an OS lock on `instance.lock` in the data folder, held for

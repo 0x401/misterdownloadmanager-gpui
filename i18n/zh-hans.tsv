@@ -1347,6 +1347,11 @@
 #. text in settingsnames.rs
 #, machine
 	Change folder for this category on last selected	将此分类的文件夹更改为上次选择的文件夹
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: pick another folder for it; the ... means it opens a window: keep it
+#. the trailing ... means it is still going on: keep it
+#, machine
+	Change...	更改...
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of changes
 #, machine
@@ -1355,6 +1360,10 @@
 #. Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
 #, machine
 	Changes to check first	需首先检查的更改
+#. text in startcheck.rs
+#. button in the window that says what MDM found missing at its start: look again (after fixing it)
+#, machine
+	Check again	重新检查
 #. text in the Link grabber window
 #. Link grabber button (IDM's): tick every link
 	Check all	全选
@@ -3206,6 +3215,10 @@
 #. the phone's Download video page: the row that opens where MDM takes yt-dlp and ffmpeg from
 #, machine
 	Helpers	帮助程序
+#. text in startcheck.rs
+#. title of the window that says MDM can't use its helpers' folder (where it keeps yt-dlp, ffmpeg and its other helper programs)
+#, machine
+	Helpers' folder	辅助程序文件夹
 #. text in errors.rs; button in gallerydlg.rs; text in the Download video window
 #. button in Download video: where MDM takes yt-dlp and ffmpeg from
 #. the trailing ... means it opens a window: keep it
@@ -4104,10 +4117,27 @@
 #. Options → Remote → Pair a device: the remote control isn't listening (no network, port taken): the Remote page says why
 #, machine
 	MDM can't be reached on the network now: Options → Remote says why.	现在无法通过网络访问 MDM：原因见“选项”→“远程”。
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where MDM can't make or write its helpers' folder; {folder} = the folder's path
+#, machine
+	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	MDM 无法将文件保存到辅助程序文件夹 ({folder})，因此无法在该处下载或更新 yt-dlp、ffmpeg 及其它辅助程序，视频可能无法下载。请检查您的用户账户是否有写入权限以及磁盘是否有可用空间，然后点击“重新检查”。
+#. text in moved.rs
+#. a notice when a download's folder can't be written (no permission, a read-only drive): the download goes on in another folder; {name} = the file's name, {folder} and {place} = folders' paths
+#. {name} = a file name (keep the braces as they are)
+#, machine
+	MDM can't save into {folder}, so {name} is downloading to {place} instead.	MDM 无法保存到 {folder}，因此改将 {name} 下载到 {place}。
+#. text in moved.rs
+#. a start's notice: MDM's helpers' folder can't be written, so its helper programs are kept in another folder; nothing is wrong otherwise; {folder} and {place} = folders' paths
+#, machine
+	MDM can't write to its helpers' folder ({folder}), so it keeps yt-dlp, ffmpeg and its other helpers in {place} instead. Everything works as before, and MDM goes back to its own folder once it can write there again.	MDM 无法写入其组件文件夹 ({folder})，因此暂时将 yt-dlp、ffmpeg 和其他组件保存在 {place}。所有功能均正常运作，恢复写入权限后 MDM 将重新使用原文件夹。
 #. text in remote.rs
 #. remote control page (on a phone): the address typed isn't one MDM downloads (not http, https, ftp or magnet)
 #, machine
 	MDM cannot download this address.	MDM 无法下载此地址。
+#. text in startcheck.rs
+#. added under the text of the window that says what MDM found missing at its start, when Check again found it still missing
+#, machine
+	MDM checked again: it is still so.	MDM 已重新检查：问题仍然存在。
 #. text in remote.rs
 #. remote control page (on a phone): adding a download failed
 #, machine
@@ -4133,6 +4163,10 @@
 #. the phone's Helpers: what the page is about
 #, machine
 	MDM downloads its own copies of these programs, checked against their publishers' signatures, and keeps them up to date.	MDM 会下载这些程序的副本，并对照其发布者的签名进行检查，然后保持它们为最新版本。
+#. text in startcheck.rs
+#. the helpers' folder window, at a start where the system names no folder for MDM's data (the user's application data)
+#, machine
+	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.	MDM 未找到存放其数据的文件夹（用户文件夹中的应用程序数据），因此没有位置存放 yt-dlp、ffmpeg 及其他辅助程序，视频将无法下载。请检查您的用户文件夹是否存在且可写入，然后点击“重新检查”。
 #. text in helpers.rs
 #. Video helpers: MDM can't download this helper on this Windows (ffmpeg on 32-bit Windows); "Use another program" is the button below
 #, machine
@@ -4157,6 +4191,10 @@
 #. Import settings: the public trackers' list MDM uses when none is typed
 #, machine
 	MDM's default list	MDM 默认列表
+#. text in startcheck.rs
+#. the helpers' folder window (Linux, macOS), at a start where the folder is on a drive mounted "noexec" (keep the word): no program can run from it; {folder} = the folder's path; MDM_DATA_DIR = keep the name
+#, machine
+	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	MDM 辅助程序文件夹 ({folder}) 所在的磁盘驱动器禁止运行程序（挂载了 noexec），导致 yt-dlp、ffmpeg 和 MDM 的其它辅助程序无法启动，视频将无法下载。请重新挂载该驱动器且不带 noexec 选项，或将 MDM 数据文件夹指定在其它驱动器上启动 (MDM_DATA_DIR)，然后点击“重新检查”。
 #. text in errors.rs
 #. error installing ffmpeg: the list of builds MDM accepts couldn't be read; {detail} = the technical detail, in English
 #, machine
@@ -5533,10 +5571,6 @@
 #. a finished torrent's sharing in its progress window: paused because the connection is metered (mobile data, a hotspot)
 #, machine
 	Paused while the connection is metered	已在按流量计费的连接上暂停
-#. message or event log entry in the main window
-#. the phone's empty Unfinished filter: under its title
-#, machine
-	Paused and waiting downloads show here.	已暂停和等待中的下载会显示在此处。
 #. text in phonetorrent.rs; text in a download's progress window
 #. tab title: the other computers sharing the torrent
 #, machine
@@ -5602,6 +5636,10 @@
 #. Torrent settings: the port to listen on (empty: any)
 #, machine
 	Port:	端口：
+#. text in moved.rs
+#. title of the window that says a portable copy can't write to its own data folder
+#, machine
+	Portable copy	便携版副本
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Portugal	葡萄牙
@@ -6179,6 +6217,10 @@
 #. label before the folder the torrent is saved in
 #, machine
 	Saved in	保存位置
+#. text in moved.rs
+#. title of the window that says a download went to another folder than its own
+#, machine
+	Saved to another folder	已保存到另一个文件夹
 #. text in settingsio.rs
 #. Options → Export / Import settings: Export to a file saved them; {file} is the file's name
 #, machine
@@ -7994,6 +8036,10 @@
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
 #, machine
 	This file is too large to be a torrent.	此文件过大，不能用作种子文件。
+#. message or event log entry in the main window
+#. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
+#, machine
+	This folder can't be written: saving to {folder} instead	无法写入此文件夹：改为保存到 {folder}
 #. text in a dialog box
 #, machine
 	This folder does not exist:	此文件夹不存在：
@@ -8068,6 +8114,10 @@
 #. {error} = an error message (keep the braces as they are)
 #, machine
 	This page couldn't be loaded: {error}	无法加载此页面：{error}
+#. text in moved.rs
+#. a start's notice in a portable copy (one that keeps its list and settings in a "data" folder next to it): that folder can't be written (a write-protected USB stick, or a folder such as Program Files); {folder} and {place} = folders' paths
+#, machine
+	This portable copy can't write to its data folder ({folder}): the drive may be write-protected, or the folder is one only administrators can change, such as Program Files. MDM keeps its list and settings in {place} for now. To keep them next to MDM, move it to a folder you can write to, or turn off the drive's write protection.	此便携版无法写入其数据文件夹 ({folder})：驱动器可能设有写保护，或该文件夹仅管理员可更改 (如 Program Files)。MDM 暂时将列表和设置保存在 {place}。若要将它们保存在 MDM 旁边，请将其移至具有写入权限的文件夹，或关闭驱动器的写保护。
 #. text in the Options window
 #. Options → Accounts: a portable copy (it writes nothing outside its folder) keeps the sign-ins in its own settings, encrypted so that only this Windows account can read them
 #, machine
@@ -8712,6 +8762,10 @@
 #. text in a dialog box
 #, machine
 	Use them for this torrent? What matches it is kept, the rest replaced.	要将它们用于此种子吗？匹配项保留，其余替换。
+#. text in moved.rs
+#. button in the window that says a download went to another folder because its own can't be written: that folder becomes its category's folder
+#, machine
+	Use this folder from now on	以后一直使用此文件夹
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: the rule is on
 #, machine
@@ -11653,3 +11707,7 @@ unit	{n} MB	{n} MB
 #. {n} = a number (keep the braces as they are)
 #, machine
 unit	{n} MB/sec	{n} MB/秒
+#. message or event log entry in the main window
+#. the phone's empty Unfinished filter: under its title
+#, machine
+	Paused and waiting downloads show here.	已暂停和等待中的下载会显示在此处。

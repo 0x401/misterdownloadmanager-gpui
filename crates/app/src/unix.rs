@@ -2287,6 +2287,35 @@ pub fn window_system() -> &'static WindowSystem {
     })
 }
 
+/// Whether no program can run from `dir` because its drive is mounted `noexec` (selfcheck.rs, the
+/// helpers' folder, #2544): then yt-dlp and ffmpeg downloaded there don't start. None when the
+/// system can't tell.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[allow(unsafe_code)]
+pub fn mounted_noexec(dir: &std::path::Path) -> Option<bool> {
+    use std::os::unix::ffi::OsStrExt;
+    let path = std::ffi::CString::new(dir.as_os_str().as_bytes()).ok()?;
+    #[cfg(target_os = "linux")]
+    {
+        // SAFETY: a plain C struct, all zeros a valid value; statvfs fills it for the
+        // NUL-terminated path and reads nothing else.
+        let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
+        if unsafe { libc::statvfs(path.as_ptr(), &mut st) } != 0 {
+            return None;
+        }
+        Some(st.f_flag & libc::ST_NOEXEC != 0)
+    }
+    #[cfg(target_os = "macos")]
+    {
+        // SAFETY: as above, with statfs (macOS's statvfs has no noexec flag).
+        let mut st: libc::statfs = unsafe { std::mem::zeroed() };
+        if unsafe { libc::statfs(path.as_ptr(), &mut st) } != 0 {
+            return None;
+        }
+        Some(st.f_flags & libc::MNT_NOEXEC as u32 != 0)
+    }
+}
+
 /// `--self-check` (selfcheck.rs, #2544): the libraries the window system MDM would choose here
 /// lacks (each by its usual name), as [`window_system`] decides, but connecting to no display and
 /// without View → Window system's saved choice (the settings aren't read): `MDM_WAYLAND`, else X11

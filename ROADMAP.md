@@ -1183,6 +1183,8 @@ Everything below ships together, in version 0.6.0, the next release.
   the download menu and on the download page (the APK for any phone, then one per kind of phone),
   fonts of their own for Arabic, Persian, Russian, Ukrainian, Hindi, Bengali, Thai, Chinese,
   Japanese and Korean (loaded only on their pages), and a new top band
+- ✅ Website: under the Android buttons, a crying face for "No YouTube downloads" and a heart-eyes
+  face for "YouTube downloads too" (Microsoft's Fluent Emoji)
 - 🔄 Website: the star count read live by the stats service (written; live once the service is next deployed)
 - 🔄 Website: a page asked for with `Accept: text/markdown` answered in Markdown (the Worker is
   written, not switched on)

@@ -166,6 +166,9 @@ pub fn from_browser(c: &mdm_ipc::Command) -> mdm_tools::proc::FromBrowser {
         cookies: c.cookies.clone(),
         jar: c.cookie_jar.clone(),
         google: c.google_account.clone(),
+        // The look-up's own retry list (#2559) picks a User-Agent after the
+        // first try fails; the first try is the browser's own, as before.
+        agent: mdm_tools::proc::AgentPick::Auto,
     }
 }
 

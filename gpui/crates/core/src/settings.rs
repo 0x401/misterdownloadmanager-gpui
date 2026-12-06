@@ -297,8 +297,10 @@ pub struct Settings {
     #[serde(default)]
     pub torrent_proxy: bool,
     /// Stop sharing a finished torrent at this ratio (in percent) and/or after
-    /// this many minutes. Both off: keep sharing.
-    #[serde(default)]
+    /// this many minutes. Since upstream #2577 the ratio limit is on by
+    /// default at 1.00, as the guard rail that keeps a finished torrent from
+    /// uploading forever; a list saved before keeps its own switches.
+    #[serde(default = "on_by_default")]
     pub torrent_stop_ratio_on: bool,
     #[serde(default = "default_torrent_ratio")]
     pub torrent_stop_ratio: u32,
@@ -481,7 +483,7 @@ pub fn default_aria2_port() -> u16 {
 }
 
 pub fn default_torrent_ratio() -> u32 {
-    200
+    100
 }
 
 pub fn default_torrent_minutes() -> u32 {
@@ -619,7 +621,7 @@ impl Default for Settings {
             torrent_blocklist: String::new(),
             torrent_associations: false,
             torrent_proxy: false,
-            torrent_stop_ratio_on: false,
+            torrent_stop_ratio_on: true,
             torrent_stop_ratio: default_torrent_ratio(),
             torrent_stop_minutes_on: false,
             torrent_stop_minutes: default_torrent_minutes(),
@@ -1188,6 +1190,10 @@ pub fn engine_proxy(p: &ProxySettings) -> mdm_engine::Proxy {
 /// when Options says otherwise.
 pub fn share_helpers(settings: &Settings) {
     mdm_tools::proc::set_proxy(engine_proxy(&settings.proxy));
+    // The current browsers' User-Agent list and the sites' own picks, kept in
+    // the tools folder (#2559): without this, a look-up still tries the
+    // built-in list but never remembers what worked, nor refreshes the list.
+    mdm_tools::agents::use_tools_folder();
     mdm_tools::video::set_chapters(settings.video_chapters);
     mdm_tools::video::set_split_chapters(settings.video_split_chapters);
 }

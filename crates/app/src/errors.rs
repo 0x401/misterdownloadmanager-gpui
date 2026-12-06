@@ -346,6 +346,11 @@ fn refusal(r: &Refusal) -> String {
             ),
             &[("site", &ltr(site))],
         ),
+        Refusal::Expired { site } => fmt(
+            // i18n: a download's error: a file-sending site's link leads to nothing any more (the transfer expired or its sender deleted it); {site} = the site's name (WeTransfer)
+            t("this {site} link has expired or was deleted: ask whoever sent it for a new one"),
+            &[("site", &ltr(site))],
+        ),
         Refusal::NotTaken { site } => fmt(
             // i18n: a download's error: a video site kept answering MDM's request for the file with its download page again; {site} = the site's name (LuluStream)
             t("{site} didn't give the file this time: try again in a moment"),

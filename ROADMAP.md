@@ -592,6 +592,10 @@ Everything below ships together, in version 0.6.0, the next release.
   connection is set up off the window's thread (none without an account), and the system's
   certificates are read once and kept instead of for every connection
   ([#2640](https://github.com/anefzaoui/misterdownloadmanager/issues/2640))
+- ✅ WeTransfer: a transfer's link (its page, a `we.tl` short link) and the address WeTransfer's
+  Download button hands the browser download the file through MDM, over several connections and
+  with resume, instead of failing with 404 Not Found; an expired or deleted transfer says so
+  ([#2706](https://github.com/anefzaoui/misterdownloadmanager/issues/2706))
 - ✅ Command line: `/p folder` is **Download File Info**'s folder too, not only with `/n` or `/a`
   ([#2633](https://github.com/anefzaoui/misterdownloadmanager/issues/2633))
 - ✅ Android: a download whose part file Android took away from MDM after a reinstall finishes

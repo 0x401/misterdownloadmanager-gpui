@@ -1772,6 +1772,8 @@ pub fn state_of(e: &mdm_engine::Error) -> LinkState {
             _ => failed(e, None),
         },
         mdm_engine::Error::Throttled(..) => LinkState::Busy,
+        // A site's link that expired or was deleted (a WeTransfer transfer, #2706): its API's 404.
+        mdm_engine::Error::Refused(mdm_engine::Refusal::Expired { .. }) => LinkState::Offline(404),
         // i18n: Link grabber, a link's status: the remedy from the failure's sentence, for a site whose bot check lets only browsers through. The sentence, with the same advice, is the cell's hover tip
         mdm_engine::Error::BotCheck => failed(e, Some(crate::i18n::t("Alt+click the link"))),
         mdm_engine::Error::Refused(mdm_engine::Refusal::NeedsBrowser { .. }) => {

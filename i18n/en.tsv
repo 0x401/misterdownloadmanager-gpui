@@ -6990,6 +6990,10 @@
 #. Zip preview (#1775): the ZIP's list of files (its table of contents) is larger than MDM reads from a server
 	this ZIP's list of files is too large to read from the server: download the whole archive	this ZIP's list of files is too large to read from the server: download the whole archive
 #. text in errors.rs
+#. a download's error: a file-sending site's link leads to nothing any more (the transfer expired or its sender deleted it); {site} = the site's name (WeTransfer)
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+	this {site} link has expired or was deleted: ask whoever sent it for a new one	this {site} link has expired or was deleted: ask whoever sent it for a new one
+#. text in errors.rs
 #. a download's error: the address is a site's web page that needs a browser, not the file; {site} = the site's name (gofile)
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 	this {site} link is a web page, not the file: open it in your browser and download from there	this {site} link is a web page, not the file: open it in your browser and download from there

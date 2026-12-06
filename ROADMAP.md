@@ -920,6 +920,11 @@ Everything below ships together, in version 0.6.0, the next release.
   closes, instead of MDM’s main window coming up in its place
 - ✅ The video button follows the pointer smoothly while dragged and stays where it is dropped
   (it snapped back to its corner or middle from up to 100 px away on a wide player)
+- ✅ The browser add-on's video button has a grip, six dots at its start that are always there
+  and the only part that moves it; its logo and words only download (a click, a tap or Enter),
+  and the grip holds still as the button's quality arrives
+  ([#2635](https://github.com/anefzaoui/misterdownloadmanager/pull/2635); thanks to
+  [@Loukious](https://github.com/Loukious)!)
 - ✅ Every pull request and every change to main is scanned for signs of a tampered commit: code
   hidden at the end of long lines, scripts that run on install or when a folder opens, files that
   aren't what their name says and known indicators; main's whole history once a week

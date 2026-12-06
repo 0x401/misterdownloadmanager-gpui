@@ -583,6 +583,10 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Linux: the window no longer stops answering at start on a slow disk: the debrid accounts'
+  connection is set up off the window's thread (none without an account), and the system's
+  certificates are read once and kept instead of for every connection
+  ([#2640](https://github.com/anefzaoui/misterdownloadmanager/issues/2640))
 - ✅ Command line: `/p folder` is **Download File Info**'s folder too, not only with `/n` or `/a`
   ([#2633](https://github.com/anefzaoui/misterdownloadmanager/issues/2633))
 - ✅ Android: a download whose part file Android took away from MDM after a reinstall finishes

@@ -46,14 +46,18 @@ mod launch;
 mod linkparts;
 mod list;
 mod lookwatch;
+mod metered;
 mod model;
 mod mover;
 mod native;
+mod netcheck;
 mod netwatch;
 mod options;
 mod pacfetch;
 mod palette;
+mod phonefiletree;
 mod phonekit;
+mod phonesel;
 mod playlistdlg;
 mod preview;
 mod progress;
@@ -78,12 +82,18 @@ mod secrets;
 mod selection;
 mod selfcheck;
 mod settings;
+mod settingsio;
+// Each setting's name and its value in words, for the import review (#1891).
+mod settingsnames;
+mod sharecap;
 // The offer of Mesa's software renderer (#476): Windows only, where WARP draws without a card;
 // Linux and macOS have their own software OpenGL.
+mod moved;
 mod setup;
 mod sitewait;
 #[cfg(windows)]
 mod softgl;
+mod startcheck;
 mod store;
 mod sysprogress;
 mod theme;
@@ -175,6 +185,15 @@ pub fn app_picture() -> std::sync::Arc<egui::IconData> {
     .clone()
 }
 
+/// Hands off the person's computer: nothing opens in their browser, file manager or programs
+/// ([`launch`]). An off-screen run ([`offscreen`]) logs what would have opened instead, and so do
+/// this crate's own tests, which run on a computer someone is using: the expired-link tests
+/// opened their test server's `http://127.0.0.1:<port>/page` in that person's browser. (The
+/// clipboard needs no such rule: tests write only a private one, `win32::private_clipboard`.)
+pub fn hands_off() -> bool {
+    offscreen() || cfg!(test)
+}
+
 /// MDM_OFFSCREEN=1, for screenshots and checks (tools/lab/docs-shots.ps1): every window opens
 /// far off the screens, never takes the focus and has no taskbar button, and there is no tray
 /// icon and no sound, so nothing shows while it runs. The windows still draw, and PrintWindow
@@ -182,6 +201,14 @@ pub fn app_picture() -> std::sync::Arc<egui::IconData> {
 pub fn offscreen() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| std::env::var_os("MDM_OFFSCREEN").is_some_and(|v| v == "1"))
+}
+
+/// Pictures (MDM_TEST_ACTIVE): every window drawn as the focused one, title bars (winui::caption,
+/// win32::keep_from_foreground for the system's own) and all, though off-screen windows never
+/// have the focus. One switch, read once.
+pub fn test_active() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("MDM_TEST_ACTIVE").is_some())
 }
 
 /// The clipboard's text, if any. Never read in an off-screen run ([`offscreen`]): its windows
@@ -329,6 +356,7 @@ fn write_clipboard(off: bool, text: String) -> Option<String> {
         tracing::info!("clipboard (off-screen, not copied): {text}");
         None
     } else {
+        clipboard::own_copy(&text);
         Some(text)
     }
 }
@@ -470,6 +498,12 @@ pub fn main() -> std::process::ExitCode {
     // the system's keychain with it (#44).
     if std::env::args().nth(1).as_deref() == Some("--forget-sign-ins") {
         return secrets::forget_all();
+    }
+    // The network notice's Unblock (#2545, netcheck.rs), started elevated: turns off the Windows
+    // Firewall rules that block this program's own outgoing connections, and nothing else.
+    #[cfg(windows)]
+    if std::env::args().nth(1).as_deref() == Some(netcheck::UNBLOCK) {
+        return netcheck::unblock_main();
     }
     // The local time's offset, asked on a thread of its own from now on (#536).
     clock::start();

@@ -1,8 +1,13 @@
 // Runs extension/background.js against fake Firefox and Chrome APIs (no browser needed):
 //   node tools/extension/test.mjs
-import { readFileSync, readdirSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import fs, { readFileSync, readdirSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import assert from "node:assert/strict";
+import { WORK_MARKER, prepareWorkDir, validateWorkDir } from "./e2e.mjs";
 
 // A file's text with LF line endings: a Windows checkout (core.autocrlf=true) hands us CRLF, and
 // the tests slice and match sources, JSON and locales by "\n".
@@ -7533,6 +7538,131 @@ const until = async (what, ms, check) => {
   await askMsg(listeners, { type: "video-pick", token: "t-sub", choice: 0, subLang: "ext:0", subAuto: true }, from);
   const pk = natives(calls).find((x) => x.videoPick);
   assert.deepEqual(pk.videoPick, { token: "t-sub", choice: 0, subLang: "ext:0", subAuto: true });
+}
+// #2639: e2e.mjs refuses to wipe an E2E_WORK folder it didn't create, and rejects roots, the
+// repository and user folders.
+{
+  const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "mdm-e2e-guard-test-"));
+  try {
+    const fakeRepo = path.join(sandbox, "repo");
+    const fakeTemp = path.join(sandbox, "temp");
+    const fakeHome = path.join(sandbox, "home");
+    const fakeCargoTarget = path.join(sandbox, "cargo-target");
+    const fakeOutside = path.join(sandbox, "outside");
+    for (const d of [fakeRepo, fakeTemp, fakeHome, path.join(fakeHome, "Documents"), fakeCargoTarget, fakeOutside]) {
+      fs.mkdirSync(d, { recursive: true });
+    }
+    const opts = { repoRoot: fakeRepo, tempDirs: [fakeTemp], homeDirs: [fakeHome], cargoTargetDir: fakeCargoTarget };
+
+    // 1. Creates missing work folder and writes the marker file.
+    const fresh = path.join(fakeTemp, "fresh-run");
+    prepareWorkDir(fresh, opts);
+    assert.ok(fs.lstatSync(path.join(fresh, WORK_MARKER)).isFile(), "marker file created for new work folder");
+
+    // 2. Replaces a previously marked folder (even when it holds run files).
+    fs.mkdirSync(path.join(fresh, "data"), { recursive: true });
+    fs.writeFileSync(path.join(fresh, "data", "downloads.json"), "{}");
+    fs.writeFileSync(path.join(fresh, "stale.txt"), "old");
+    prepareWorkDir(fresh, opts);
+    assert.deepEqual(fs.readdirSync(fresh), [WORK_MARKER], "marked folder is reset with fresh marker only");
+
+    // 3. Replaces an empty existing folder and writes the marker file.
+    const empty = path.join(fakeTemp, "empty-run");
+    fs.mkdirSync(empty, { recursive: true });
+    prepareWorkDir(empty, opts);
+    assert.deepEqual(fs.readdirSync(empty), [WORK_MARKER], "empty folder gets marker file");
+
+    // 4. Refuses a non-empty folder without the marker file and preserves its files.
+    const unmarked = path.join(fakeTemp, "unmarked-run");
+    fs.mkdirSync(unmarked, { recursive: true });
+    const keepFile = path.join(unmarked, "other-run.txt");
+    fs.writeFileSync(keepFile, "keep me");
+    assert.throws(() => validateWorkDir(unmarked, opts), /not empty.*marker/i);
+    assert.throws(() => prepareWorkDir(unmarked, opts), /not empty.*marker/i);
+    assert.equal(fs.readFileSync(keepFile, "utf8"), "keep me", "unmarked folder contents untouched");
+
+    // 5. Refuses fake markers (a directory or wrong contents) without deleting contents.
+    const badMarkerDir = path.join(fakeTemp, "bad-marker-dir");
+    fs.mkdirSync(path.join(badMarkerDir, WORK_MARKER), { recursive: true });
+    fs.writeFileSync(path.join(badMarkerDir, "keep.txt"), "safe");
+    assert.throws(() => prepareWorkDir(badMarkerDir, opts), /marker/i);
+    assert.equal(fs.readFileSync(path.join(badMarkerDir, "keep.txt"), "utf8"), "safe");
+
+    const badMarkerContent = path.join(fakeTemp, "bad-marker-content");
+    fs.mkdirSync(badMarkerContent, { recursive: true });
+    fs.writeFileSync(path.join(badMarkerContent, WORK_MARKER), "not-ours");
+    fs.writeFileSync(path.join(badMarkerContent, "keep.txt"), "safe");
+    assert.throws(() => prepareWorkDir(badMarkerContent, opts), /marker/i);
+    assert.equal(fs.readFileSync(path.join(badMarkerContent, "keep.txt"), "utf8"), "safe");
+
+    // 6. Refuses a regular file at E2E_WORK.
+    const filePath = path.join(fakeTemp, "a-file");
+    fs.writeFileSync(filePath, "hello");
+    assert.throws(() => prepareWorkDir(filePath, opts), /not a folder/i);
+
+    // 7. Refuses direct symlinks and intermediate symlinks escaping temp/run folders.
+    const linkType = process.platform === "win32" ? "junction" : "dir";
+    const directLink = path.join(fakeTemp, "link-work");
+    fs.symlinkSync(fresh, directLink, linkType);
+    assert.throws(() => validateWorkDir(directLink, opts), /symbolic link/i);
+    const escapeParent = path.join(fakeTemp, "escape-home");
+    fs.symlinkSync(fakeHome, escapeParent, linkType);
+    assert.equal(validateWorkDir(path.join(escapeParent, "sub"), opts), path.join(escapeParent, "sub"), "a missing folder under a link to a plain folder is fine");
+
+    // 8. Allows subfolders under repo target/ and CARGO_TARGET_DIR, refuses roots and user/outside paths.
+    const repoRun = path.join(fakeRepo, "target", "e2e-2");
+    prepareWorkDir(repoRun, opts);
+    assert.ok(fs.lstatSync(path.join(repoRun, WORK_MARKER)).isFile(), "repo target subfolder allowed");
+    const cargoRun = path.join(fakeCargoTarget, "e2e-cargo");
+    prepareWorkDir(cargoRun, opts);
+    assert.ok(fs.lstatSync(path.join(cargoRun, WORK_MARKER)).isFile(), "CARGO_TARGET_DIR subfolder allowed");
+
+    const forbidden = [
+      [path.parse(sandbox).root, /drive or filesystem root/i],
+      [fakeRepo, /repository root/i],
+      [sandbox, /repository root|parent/i],
+      [path.join(fakeRepo, "target"), /not the folder itself/i],
+      [fakeTemp, /not the folder itself/i],
+      [fakeCargoTarget, /not the folder itself/i],
+      [fakeHome, /user folder/i],
+      [path.join(fakeHome, "Documents"), /user folder/i],
+    ];
+    // A run folder anywhere else (beside the worktree) is fine while it's missing or empty; a
+    // full one without the marker is refused (case 4).
+    const outsideRun = path.join(fakeOutside, "e2e");
+    prepareWorkDir(outsideRun, opts);
+    assert.ok(fs.lstatSync(path.join(outsideRun, WORK_MARKER)).isFile(), "a run folder outside temp and target is allowed");
+    for (const [badPath, pattern] of forbidden) {
+      assert.throws(() => validateWorkDir(badPath, opts), pattern, `refuses ${badPath}`);
+    }
+
+    // 9. Real CLI invocation refuses unsafe/unmarked E2E_WORK before doing anything else.
+    const e2eScript = fileURLToPath(new URL("./e2e.mjs", import.meta.url));
+    const repoActualRoot = path.resolve(path.dirname(e2eScript), "..", "..");
+    const realUnmarked = fs.mkdtempSync(path.join(os.tmpdir(), "mdm-e2e-cli-"));
+    try {
+      const cliKeep = path.join(realUnmarked, "important.txt");
+      fs.writeFileSync(cliKeep, "do not wipe");
+      for (const [envWork, pattern] of [
+        [realUnmarked, /not empty.*marker/i],
+        [repoActualRoot, /repository root/i],
+        [path.parse(repoActualRoot).root, /drive or filesystem root/i],
+      ]) {
+        const r = spawnSync(process.execPath, [e2eScript], {
+          env: { ...process.env, E2E_WORK: envWork },
+          encoding: "utf8",
+        });
+        assert.notEqual(r.status, 0, `e2e.mjs exits non-zero for ${envWork}`);
+        assert.match(r.stderr, pattern, `e2e.mjs explains refusal for ${envWork}`);
+      }
+      assert.equal(fs.readFileSync(cliKeep, "utf8"), "do not wipe", "CLI refusal leaves unmarked folder intact");
+    } finally {
+      fs.rmSync(realUnmarked, { recursive: true, force: true });
+    }
+  } finally {
+    fs.rmSync(sandbox, { recursive: true, force: true });
+  }
+  ok("#2639: e2e refuses unsafe or unmarked E2E_WORK folders and writes its marker when creating work");
 }
 assert.deepEqual(complaints, [], "nothing written to the console as an error or warning");
 

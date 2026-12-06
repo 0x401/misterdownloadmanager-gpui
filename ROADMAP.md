@@ -583,6 +583,10 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ The browser add-on no longer turns every web page into a download (`download.htm`) in
+  browsers on Chromium 123 to 127 (Chrome of those versions and the browsers built on them):
+  the rule that makes PDFs and songs downloads is set from Chromium 128 on only
+  ([#2619](https://github.com/anefzaoui/misterdownloadmanager/issues/2619))
 - ✅ The screenshots' demo ZIP is a real archive, so the list in the pictures no longer shows it
   as Damaged after the archive test ([#1661](https://github.com/anefzaoui/misterdownloadmanager/issues/1661))
 

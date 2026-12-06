@@ -363,7 +363,8 @@ function storeCookies(list, q, partitions) {
 function load(api, firefox, extra = {}) {
   const ctx = {
     fetch: fakeFetch,
-    navigator: { userAgent: "UA", userAgentData: { brands: [{ brand: "Chromium" }, { brand: "Brave" }] } },
+    // A Chromium whose session rules honour response header conditions (128 and later, #2619).
+    navigator: { userAgent: "UA", userAgentData: { brands: [{ brand: "Chromium", version: "131" }, { brand: "Brave", version: "131" }] } },
     console: quietConsole,
     URL,
     URLSearchParams,
@@ -862,6 +863,49 @@ ok("a pre-release add-on nudges only an app older than the latest release");
   await settle();
   assert.deepEqual(off.calls.filter((c) => c[0] === "dnr").pop()[1].addRules, []);
   ok("opened types: the session rule follows the app's list");
+}
+
+// #2619: Chromium 123 to 127 (and the browsers built on them) accept a session rule's
+// response header conditions and drop them unread, so the opened-types rule ("Content-Disposition:
+// attachment" for a PDF's answer) matched every page load and each page opened became a download
+// of itself ("download.htm"). The rule is set from 128 on only, whatever the browser calls itself;
+// before, those files open in the browser, as without the rule, and a rule an older add-on left in
+// the session is taken away.
+{
+  // A browser's DNR as Chromium 123 to 127 run it: the rule is taken, its header conditions ignored.
+  const pageBecomesDownload = (rules, answer) =>
+    rules.some((r) => r.action.type === "modifyHeaders" && r.condition.resourceTypes.includes(answer.type));
+  const page = { type: "main_frame", url: "https://www.crxsoso.com/", contentType: "text/html; charset=utf-8" };
+  for (const [what, navigator, honoured] of [
+    ["Chromium 127's client hints", { userAgent: "Mozilla/5.0 Chrome/127.0.0.0 Safari/537.36", userAgentData: { brands: [{ brand: "Chromium", version: "127" }, { brand: "Google Chrome", version: "127" }] } }, false],
+    ["a fork on Chromium 123 under its own brand", { userAgent: "Mozilla/5.0 Chrome/123.0.0.0 Safari/537.36 QIHU 360EE", userAgentData: { brands: [{ brand: "Not A(Brand", version: "99" }, { brand: "Chromium", version: "123" }] } }, false],
+    ["Chrome 109 (no header conditions at all)", { userAgent: "Mozilla/5.0 (Windows NT 6.1) Chrome/109.0.5414.120 Safari/537.36", userAgentData: { brands: [{ brand: "Chromium", version: "109" }] } }, false],
+    ["only a User-Agent, Chrome 125", { userAgent: "Mozilla/5.0 Chrome/125.0.6422.60 Safari/537.36" }, false],
+    ["neither says", { userAgent: "UA" }, false],
+    ["Chromium 128", { userAgent: "Mozilla/5.0 Chrome/128.0.0.0 Safari/537.36", userAgentData: { brands: [{ brand: "Chromium", version: "128" }] } }, true],
+    ["only a User-Agent, Chrome 140", { userAgent: "Mozilla/5.0 Chrome/140.0.0.0 Safari/537.36" }, true],
+    ["Edge 142", { userAgent: "Mozilla/5.0 Chrome/142.0.0.0 Safari/537.36 Edg/142.0.0.0", userAgentData: { brands: [{ brand: "Microsoft Edge", version: "142" }, { brand: "Chromium", version: "142" }] } }, true],
+  ]) {
+    const { api, calls, listeners } = fakeApi({ firefox: false, types: "PDF MP3 ZIP" });
+    // A rule an older add-on set in this browser session (session rules outlive its worker).
+    api.declarativeNetRequest.getSessionRules = async () => [{ id: 1 }, { id: 2 }];
+    load(api, false, { navigator });
+    await settle();
+    const last = calls.filter((c) => c[0] === "dnr").pop();
+    assert.ok(last, `${what}: the session rules are set`);
+    assert.deepEqual(last[1].removeRuleIds, [1, 2], `${what}: the old rules go`);
+    assert.equal(last[1].addRules.length > 0, honoured, `${what}: the opened-types rule ${honoured ? "set" : "not set"}`);
+    if (!honoured) assert.equal(pageBecomesDownload(last[1].addRules, page), false, `${what}: a page stays a page`);
+    // A PDF the browser downloads anyway (its server's attachment) is still MDM's, named as the
+    // browser named it: never a guess from its address once the rule isn't there.
+    const before = natives(calls).length;
+    listeners.determining({ id: 900, url: "https://cdn.test/f/report.pdf", finalUrl: "https://cdn.test/f/report.pdf", filename: "report.pdf", mime: "application/pdf", referrer: "https://site.test/", totalBytes: 1 << 20 }, () => {});
+    await settle();
+    const sent = natives(calls).slice(before);
+    assert.equal(sent.length, 1, `${what}: the PDF offered`);
+    assert.equal(Boolean(sent[0].nameGuessed), honoured, `${what}: named after its address only when the rule made it a download`);
+  }
+  ok("opened types: no session rule where Chromium drops header conditions (before 128), so pages stay pages (#2619)");
 }
 
 // #948: the rule leaves an attachment alone (its server's name stays the browser's). A file it

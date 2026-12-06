@@ -2931,6 +2931,9 @@ These ship in a later version, when they're ready.
 ### Being built
 
 - 🔄 Automatic crash, freeze and error reports, for those who agree once: a relay files each
+  problem as one GitHub issue, kept up to date, with nothing personal in it; the report MDM
+  would send and its checks are in review, the question, "See what's sent" and the Options switch
+  come next ([#2707](https://github.com/anefzaoui/misterdownloadmanager/issues/2707))
   problem as one GitHub issue, kept up to date, with nothing personal in it; the relay and the
   per-release function index it checks stacks against are in review, the app's side comes next
   ([#2707](https://github.com/anefzaoui/misterdownloadmanager/issues/2707))

@@ -583,6 +583,8 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Command line: `/p folder` is **Download File Info**'s folder too, not only with `/n` or `/a`
+  ([#2633](https://github.com/anefzaoui/misterdownloadmanager/issues/2633))
 - ✅ Android: a download whose part file Android took away from MDM after a reinstall finishes
   anyway (copied to a file of MDM's own under its name) instead of failing at its very end
   ([#2638](https://github.com/anefzaoui/misterdownloadmanager/issues/2638))

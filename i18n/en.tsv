@@ -443,6 +443,9 @@
 #. text in errors.rs
 #. an error: a server on this computer redirected the download to the internet, which would not go through the chosen network adapter; {adapter} its name
 	a server on this computer sent the download elsewhere, which would not go through {adapter}	a server on this computer sent the download elsewhere, which would not go through {adapter}
+#. text in the Options window; text in phonesettings.rs
+#. Import settings: why the settings that run a program (the 7-Zip program, yt-dlp's own config) are not ticked when the review opens
+	A setting that runs a program is not ticked: tick it only if you trust where the file comes from.	A setting that runs a program is not ticked: tick it only if you trust where the file comes from.
 #. message or event log entry in the main window
 #. tooltip on the disabled Rename box for a single-file torrent
 	A single-file torrent keeps its name	A single-file torrent keeps its name
@@ -745,6 +748,9 @@
 #. text in galleryphone.rs
 #. the phone's Download a gallery: no limit on how many files
 	All of them	All of them
+#. text in phonesettings.rs
+#. the phone's Import settings: a group's row (under its heading) that ticks all its changes
+	All of this group	All of this group
 #. text in grabberphone.rs
 #. the phone's Link grabber: a package's row that ticks all its links
 	All of this package	All of this package
@@ -894,8 +900,10 @@
 #. text in settingsnames.rs
 #. Import settings: no smallest size: files of any size are taken over
 	Any size	Any size
-#. button in the Options window; text in phonesettings.rs
-	Apply	Apply
+#. text in the Options window; text in phonesettings.rs
+#. button: Import settings: makes the changes ticked; {n} is how many are ticked, {total} how many the import has
+#. {n} = a number (keep the braces as they are)
+	Apply {n} of {total}	Apply {n} of {total}
 #. text in the Scheduler window
 	April	April
 #. window title in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); text in the Link grabber window; text in grabberphone.rs
@@ -1293,7 +1301,7 @@
 #. what to do when the proxy set in Options didn't let a helper's download connect; {proxy} = the Options tab Proxy / Socks; {name} = yt-dlp, ffmpeg or gallery-dl; {helpers} and {other} = the buttons Helpers and Use another program
 #. {name} = a file name (keep the braces as they are)
 	Check the proxy in Options → {proxy}, or download {name} yourself and choose it in {helpers} → {other}.	Check the proxy in Options → {proxy}, or download {name} yourself and choose it in {helpers} → {other}.
-#. text in the Options window; text in phonesettings.rs
+#. text in settingsio.rs
 #. Import settings: heading over the changes listed first
 	Check these first: programs, folders, connections and access to MDM.	Check these first: programs, folders, connections and access to MDM.
 #. text in helpers.rs
@@ -2903,6 +2911,9 @@
 	In OpenSnitch, allow {program}: answer Allow when it asks, or change its rule for this program to allow.	In OpenSnitch, allow {program}: answer Allow when it asks, or change its rule for this program to allow.
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	In the categories: the selected category's menu	In the categories: the selected category's menu
+#. text in settingsio.rs
+#. Import settings: an entry of a list setting (a tracker's address) that the list has, shown by its name alone
+	In the list	In the list
 #. text in the Options window
 #. Options → Accounts: the account's sign-in is in the system's keyring (Linux), which is locked now; MDM never unlocks it
 	in the locked keyring	in the locked keyring
@@ -4219,6 +4230,9 @@
 	Not found on this computer: {path}	Not found on this computer: {path}
 #. value in a column's filter list in the download list
 	Not in a queue	Not in a queue
+#. text in settingsio.rs
+#. Import settings: an entry of a list setting (a site rule, a tracker, a category) that the list doesn't have (before the import, or after it)
+	Not in the list	Not in the list
 #. text in helpersphone.rs
 #. the phone's Helpers: a helper isn't on the phone
 	Not installed	Not installed
@@ -4587,7 +4601,7 @@
 #. text in a download's Properties window
 #. a download's Connection settings on a phone: the label of the box of its mirrors, other addresses of the same file
 	Other addresses of the same file, separated by spaces	Other addresses of the same file, separated by spaces
-#. text in the Options window; text in phonesettings.rs
+#. text in settingsio.rs
 #. Import settings: heading over the rest of the changes
 	Other settings	Other settings
 #. text in the Add torrent window
@@ -5309,14 +5323,14 @@
 #. text in preview.rs
 #. the preview pane when no download is selected, under its title
 	Select a download to see its picture and details here.	Select a download to see its picture and details here.
-#. text in grabberphone.rs; text in phone.rs; text in phonefiletree.rs; text in phonesel.rs; button in playlistdlg.rs; text in playlistphone.rs; button in the Add torrent window; text in torrentfiles.rs; text in zipphone.rs; text in zippreview.rs
+#. text in grabberphone.rs; button in the Options window; text in phone.rs; text in phonefiletree.rs; text in phonesel.rs; text in phonesettings.rs; button in playlistdlg.rs; text in playlistphone.rs; button in the Add torrent window; text in torrentfiles.rs; text in zipphone.rs; text in zippreview.rs
 #. button in Download video for a playlist: tick every video
 	Select all	Select all
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Select all downloads	Select all downloads
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Select every download up to this one	Select every download up to this one
-#. text in phonefiletree.rs; button in playlistdlg.rs; button in the Add torrent window
+#. button in the Options window; text in phonefiletree.rs; button in playlistdlg.rs; button in the Add torrent window
 #. button in Download video for a playlist: untick every video
 	Select none	Select none
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
@@ -8097,7 +8111,7 @@
 #. in Download video for a playlist: how many videos are ticked, of how many
 #. {n} = a number (keep the braces as they are)
 	{n} of {total} chosen	{n} of {total} chosen
-#. text in the Link grabber window; text in grabberphone.rs
+#. text in the Link grabber window; text in grabberphone.rs; text in phonesettings.rs
 #. {n} = a number (keep the braces as they are)
 	{n} of {total} selected	{n} of {total} selected
 #. text in the Link grabber window

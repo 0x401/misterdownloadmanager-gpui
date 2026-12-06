@@ -221,12 +221,24 @@ computer, or back after a fresh install:
   to a work PC. A pasted message with words around the settings is fine.
 
 Importing never changes anything by itself. MDM first shows every setting the import would change,
-its value now and the new one, and **Apply** makes them all (and saves them as **OK** does), while
-**Cancel** makes none. The settings that run a program (7-Zip, yt-dlp's own config file), choose
-where downloads go, or change where MDM connects and what may reach it (the proxy, DNS, site
-rules, cookies for video sites, Remote, aria2 RPC, Click'n'Load, the start download dialog) come
-first, under **Check these first**, with what each does; the others follow under **Other
-settings**. Every setting goes by its name in Options (or a plain one where Options has none), and
+its value now and the new one, and **Cancel** makes none. The settings that run a program (7-Zip,
+yt-dlp's own config file), choose where downloads go, or change where MDM connects and what may
+reach it (the proxy, DNS, site rules, cookies for video sites, Remote, aria2 RPC, Click'n'Load, the
+start download dialog) come first, under **Check these first**, with what each does; the others
+follow under **Other settings**.
+
+You choose what comes in: every change has a check box, and **Apply** makes only the ticked ones
+(and saves them as **OK** does), saying how many (**Apply 5 of 7**); a setting you leave unticked
+stays as it is. All of them start ticked, except the settings that run a program: a file from
+someone else shouldn't point MDM at a program unless you tick it yourself, so they start unticked
+and keep their warning. The check box on a group's heading ticks or unticks the whole group (it
+shows when only some are ticked), and **Select all** and **Select none** take every change. A list
+in the settings (site rules, categories, your own trackers, Click'n'Load's sites, the sounds) opens
+to one check box per entry the import adds, changes or takes off, so you can take one site rule
+from a file and leave the rest: the entries you don't tick stay exactly as they are. Space ticks
+the selected row, and Right and Left open and close a list.
+
+Every setting goes by its name in Options (or a plain one where Options has none), and
 every value reads in words: *Manual proxy/socks configuration* rather than a number, *On* or
 *Off*, a speed or a size in its unit, a folder by its path. A setting the text doesn't have stays as it is, so settings
 from an older version change only what they hold. Settings from a newer version are read as far
@@ -249,8 +261,10 @@ the certificates trusted on it. A site rule keeps the password this computer alr
 The file is readable JSON: `{"mdm_settings": 1, "mdm_version": "…", "settings": {…}}`, one key a
 setting, in the same names as the settings file.
 
-On a phone, the same four commands are in **Settings → Export and import**. An export there,
-beside an earlier `mdm-settings.json`, is saved as `mdm-settings (2).json` and so on.
+On a phone, the same four commands are in **Settings → Export and import**. An import's review
+there has a switch on each change and each list entry, a row under each heading that takes its
+whole group, **Select all**, and **Apply** with its count. An export there, beside an earlier
+`mdm-settings.json`, is saved as `mdm-settings (2).json` and so on.
 
 ## Elsewhere
 

@@ -470,6 +470,271 @@ pub struct Change {
     pub now: String,
     pub new: String,
     pub note: Note,
+    /// Whether Apply makes it (#2600): ticked unless it runs a program ([`Risk::Runs`]); a list
+    /// with [`Change::items`] is ticked by them instead.
+    pub on: bool,
+    /// A list's entries the import adds, changes or takes off (site rules, categories, own
+    /// trackers), each ticked on its own; empty for a setting taken whole.
+    pub items: Vec<Item>,
+    /// How the list is made of the entries ticked ([`Plan::made`]).
+    plan: Option<Plan>,
+}
+
+/// What an import does to one entry of a list setting.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Entry {
+    Added,
+    Changed,
+    Removed,
+}
+
+/// One entry of a list setting an import adds, changes or takes off (#2600): the others stay
+/// as they are whichever of these are ticked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Item {
+    pub entry: Entry,
+    /// What it is (a rule's site, a category's name, a tracker's address).
+    pub name: String,
+    /// Its value now and the new one, in words; empty when it isn't in that list.
+    pub now: String,
+    pub new: String,
+    pub on: bool,
+}
+
+impl Item {
+    /// Its value now as the review shows it, or that the list hasn't it.
+    pub fn now_text(&self) -> String {
+        Item::text(self.entry != Entry::Added, &self.now)
+    }
+
+    /// Its new value as the review shows it, or that the list won't have it.
+    pub fn new_text(&self) -> String {
+        Item::text(self.entry != Entry::Removed, &self.new)
+    }
+
+    fn text(there: bool, words: &str) -> String {
+        match (there, words.is_empty()) {
+            // i18n: Import settings: an entry of a list setting (a site rule, a tracker, a category) that the list doesn't have (before the import, or after it)
+            (false, _) => crate::i18n::t("Not in the list").to_owned(),
+            // i18n: Import settings: an entry of a list setting (a tracker's address) that the list has, shown by its name alone
+            (true, true) => crate::i18n::t("In the list").to_owned(),
+            (true, false) => words.to_owned(),
+        }
+    }
+}
+
+/// Whether something is ticked: all of it, some of it (a group, a list), none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tick {
+    On,
+    Part,
+    Off,
+}
+
+impl Tick {
+    /// All of `ticks` together: none counts as Off.
+    fn of(ticks: impl IntoIterator<Item = Tick>) -> Tick {
+        let (mut on, mut off) = (false, false);
+        for t in ticks {
+            match t {
+                Tick::On => on = true,
+                Tick::Off => off = true,
+                Tick::Part => return Tick::Part,
+            }
+        }
+        match (on, off) {
+            (true, false) => Tick::On,
+            (true, true) => Tick::Part,
+            _ => Tick::Off,
+        }
+    }
+}
+
+/// A list setting's entries, now and as the import has them (with this computer's secrets, as
+/// the settings hold them), and which of them are the same entry.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Plan {
+    now: Vec<Value>,
+    new: Vec<Value>,
+    /// In the new list's order, then the entries it takes off: (its place now, its place in
+    /// the new list, its item when it differs).
+    slots: Vec<(Option<usize>, Option<usize>, Option<usize>)>,
+}
+
+impl Plan {
+    /// The list with only the ticked `items` done: an entry not ticked stays as it is now (or
+    /// isn't added), one that a text can't carry (a tracker's address with a key in it) stays,
+    /// each where it was; every entry ticked gives the new list as the import has it.
+    fn made(&self, items: &[Item]) -> Vec<Value> {
+        let ticked = |i: Option<usize>| i.is_some_and(|i| items.get(i).is_some_and(|it| it.on));
+        // (entry, its place now): the places anchor the entries kept below.
+        let mut out: Vec<(Value, Option<usize>)> = Vec::new();
+        let mut placed = vec![false; self.now.len()];
+        for &(now, new, item) in &self.slots {
+            let Some(new) = new else { continue };
+            match (now, item) {
+                // The same entry: as it is here.
+                (Some(n), None) => out.push((self.now[n].clone(), Some(n))),
+                (Some(n), Some(_)) => {
+                    let v = if ticked(item) {
+                        &self.new[new]
+                    } else {
+                        &self.now[n]
+                    };
+                    out.push((v.clone(), Some(n)));
+                }
+                (None, _) => {
+                    if ticked(item) {
+                        out.push((self.new[new].clone(), None));
+                    }
+                }
+            }
+            if let Some(n) = now {
+                placed[n] = true;
+            }
+        }
+        let taken_off: Vec<usize> = self
+            .slots
+            .iter()
+            .filter(|(_, new, item)| new.is_none() && ticked(*item))
+            .filter_map(|(now, _, _)| *now)
+            .collect();
+        for (n, was) in self.now.iter().enumerate() {
+            if placed[n] || taken_off.contains(&n) {
+                continue;
+            }
+            // After the last entry that came before it here.
+            let at = out
+                .iter()
+                .rposition(|(_, was)| was.is_some_and(|w| w < n))
+                .map_or(0, |p| p + 1);
+            out.insert(at, (was.clone(), Some(n)));
+        }
+        out.into_iter().map(|(v, _)| v).collect()
+    }
+}
+
+/// Lists whose entries are known by their place, not by what they hold (the four sounds).
+const BY_PLACE: &[&str] = &["sounds"];
+
+/// What makes an entry of list `key` the same entry in two lists: its place ([`BY_PLACE`]), a
+/// record's id, site or name, a pair's first value, or the entry itself.
+fn entry_id(key: &str, at: usize, v: &Value) -> String {
+    if BY_PLACE.contains(&key) {
+        return at.to_string();
+    }
+    match v {
+        Value::Array(a) => a.first().map(Value::to_string).unwrap_or_default(),
+        Value::Object(o) => ["id", "site", "category", "name"]
+            .iter()
+            .find_map(|f| o.get(*f).filter(|v| !v.is_null()))
+            .map_or_else(|| v.to_string(), |v| format!("{v}")),
+        other => other.to_string(),
+    }
+}
+
+/// Each entry's id, the second and later of the same id told apart by their number.
+fn entry_ids(key: &str, list: &[Option<Value>]) -> Vec<Option<String>> {
+    let mut seen: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    list.iter()
+        .enumerate()
+        .map(|(at, v)| {
+            let v = v.as_ref()?;
+            let id = entry_id(key, at, v);
+            let n = seen.entry(id.clone()).or_default();
+            *n += 1;
+            Some(format!("{id}#{n}"))
+        })
+        .collect()
+}
+
+/// A list setting's entries as the review shows them: what the import adds, changes or takes
+/// off, and how to make the list of those ticked. None when it doesn't differ entry by entry
+/// (the same entries in another order): then the list is taken whole.
+fn list_plan(
+    key: &str,
+    now: &[Value],
+    new: &[Value],
+    known: &std::collections::HashSet<String>,
+    on: bool,
+) -> Option<(Plan, Vec<Item>)> {
+    // Compared as a text carries them (no secret, no address with a key in it): an entry that
+    // can't be carried isn't one the import could change.
+    let carried = |v: &Value| {
+        let mut one = Map::new();
+        one.insert(key.to_owned(), Value::Array(vec![v.clone()]));
+        carried_object(one, known)
+            .remove(key)
+            .and_then(|l| l.as_array().and_then(|a| a.first().cloned()))
+    };
+    let now_c: Vec<Option<Value>> = now.iter().map(carried).collect();
+    let new_c: Vec<Option<Value>> = new.iter().map(carried).collect();
+    let now_ids = entry_ids(key, &now_c);
+    let new_ids = entry_ids(key, &new_c);
+    let words = |at: usize, v: &Value| crate::settingsnames::entry(key, at, v);
+    let mut slots = Vec::new();
+    let mut items = Vec::new();
+    let mut matched = vec![false; now.len()];
+    for (j, id) in new_ids.iter().enumerate() {
+        let Some(id) = id else { continue };
+        let found = now_ids.iter().position(|n| n.as_ref() == Some(id));
+        let new_v = new_c[j].as_ref().unwrap_or(&Value::Null);
+        match found {
+            Some(i) => {
+                matched[i] = true;
+                let now_v = now_c[i].as_ref().unwrap_or(&Value::Null);
+                if now_v == new_v {
+                    slots.push((Some(i), Some(j), None));
+                } else {
+                    let (name, was) = words(i, now_v);
+                    let (new_name, will) = words(j, new_v);
+                    slots.push((Some(i), Some(j), Some(items.len())));
+                    items.push(Item {
+                        entry: Entry::Changed,
+                        name: if new_name.is_empty() { name } else { new_name },
+                        now: was,
+                        new: will,
+                        on,
+                    });
+                }
+            }
+            None => {
+                let (name, will) = words(j, new_v);
+                slots.push((None, Some(j), Some(items.len())));
+                items.push(Item {
+                    entry: Entry::Added,
+                    name,
+                    now: String::new(),
+                    new: will,
+                    on,
+                });
+            }
+        }
+    }
+    for (i, v) in now_c.iter().enumerate() {
+        let Some(v) = v.as_ref().filter(|_| !matched[i]) else {
+            continue;
+        };
+        let (name, was) = words(i, v);
+        slots.push((Some(i), None, Some(items.len())));
+        items.push(Item {
+            entry: Entry::Removed,
+            name,
+            now: was,
+            new: String::new(),
+            on,
+        });
+    }
+    (!items.is_empty()).then(|| {
+        (
+            Plan {
+                now: now.to_vec(),
+                new: new.to_vec(),
+                slots,
+            },
+            items,
+        )
+    })
 }
 
 /// What a setting decides that an import should not change unseen: shown first in the review,
@@ -585,6 +850,53 @@ impl Change {
     pub fn warns(&self) -> bool {
         matches!(self.note, Note::Paths { .. } | Note::NotRead)
     }
+
+    /// Whether Apply could make it: not a value this version can't read.
+    pub fn applies(&self) -> bool {
+        self.note != Note::NotRead
+    }
+
+    /// Whether it is ticked: a list by its entries.
+    pub fn tick(&self) -> Tick {
+        if !self.applies() {
+            Tick::Off
+        } else if self.items.is_empty() {
+            if self.on { Tick::On } else { Tick::Off }
+        } else {
+            Tick::of(
+                self.items
+                    .iter()
+                    .map(|i| if i.on { Tick::On } else { Tick::Off }),
+            )
+        }
+    }
+
+    /// Ticks or unticks it, a list's every entry with it.
+    pub fn set(&mut self, on: bool) {
+        if !self.applies() {
+            return;
+        }
+        self.on = on;
+        for i in &mut self.items {
+            i.on = on;
+        }
+    }
+
+    fn new(key: &str, now: &Value, new: &Value, note: Note) -> Change {
+        let risk = risk(key);
+        Change {
+            key: key.to_owned(),
+            risk,
+            now: shown(key, now),
+            new: shown(key, new),
+            // A setting that runs a program comes in only when its person ticks it: a file
+            // from someone else shouldn't point MDM at a program unseen.
+            on: note != Note::NotRead && risk != Some(Risk::Runs),
+            note,
+            items: Vec::new(),
+            plan: None,
+        }
+    }
 }
 
 /// What an import would change ([`review`]).
@@ -606,12 +918,90 @@ impl Review {
         self.changes.iter().filter(|c| c.risk.is_some()).count()
     }
 
-    /// How many changes Apply makes.
+    /// How many changes Apply could make (all of them ticked).
     pub fn applied(&self) -> usize {
+        self.changes.iter().filter(|c| c.applies()).count()
+    }
+
+    /// How many changes Apply makes, as they are ticked (a list with some of its entries
+    /// ticked counts).
+    pub fn ticked(&self) -> usize {
         self.changes
             .iter()
-            .filter(|c| c.note != Note::NotRead)
+            .filter(|c| c.tick() != Tick::Off)
             .count()
+    }
+
+    /// The review's two groups, by their changes' places: those to check first, the others.
+    pub fn groups(&self) -> [std::ops::Range<usize>; 2] {
+        let risky = self.risky();
+        [0..risky, risky..self.changes.len()]
+    }
+
+    /// Whether the changes in `group` are ticked (those that can't be applied aside).
+    pub fn tick(&self, group: std::ops::Range<usize>) -> Tick {
+        Tick::of(
+            self.changes[group]
+                .iter()
+                .filter(|c| c.applies())
+                .map(Change::tick),
+        )
+    }
+
+    /// Ticks or unticks every change in `group` (Select all, Select none: every change).
+    pub fn set(&mut self, group: std::ops::Range<usize>, on: bool) {
+        for c in &mut self.changes[group] {
+            c.set(on);
+        }
+    }
+
+    /// The settings Apply makes: these settings as they were ([`Review::base`]) with only the
+    /// ticked changes made, a list's ticked entries only. Applied with
+    /// [`Settings::merge_changes`] against `base`, so a setting not ticked is never touched.
+    pub fn picked(&self) -> Settings {
+        crate::secrets::prepared(|| {
+            let object = |s: &Settings| {
+                serde_json::to_value(s)
+                    .ok()
+                    .and_then(|v| match v {
+                        Value::Object(o) => Some(o),
+                        _ => None,
+                    })
+                    .unwrap_or_default()
+            };
+            let mut out = object(&self.base);
+            let made = object(&self.settings);
+            for c in self.changes.iter().filter(|c| c.applies()) {
+                match &c.plan {
+                    Some(plan) if !c.items.is_empty() => {
+                        if c.tick() != Tick::Off {
+                            out.insert(c.key.clone(), Value::Array(plan.made(&c.items)));
+                        }
+                    }
+                    _ if c.on => match made.get(&c.key) {
+                        Some(v) => {
+                            out.insert(c.key.clone(), v.clone());
+                        }
+                        None => {
+                            out.remove(&c.key);
+                        }
+                    },
+                    _ => {}
+                }
+            }
+            // Each value was read alone before (`review`); should they not read together,
+            // nothing is applied rather than some of it.
+            match serde_json::from_value::<Settings>(Value::Object(out)) {
+                Ok(mut s) => {
+                    s.list_known_browsers();
+                    s
+                }
+                Err(e) => {
+                    tracing::warn!("settings import: the changes ticked don't read together ({e})");
+                    self.base.clone()
+                }
+            }
+        })
     }
 }
 
@@ -713,13 +1103,12 @@ pub fn review(current: &Settings, incoming: &Incoming, here: &Here) -> Review {
             }
             if !known.contains(key) {
                 made.insert(key.clone(), new.clone());
-                changes.push(Change {
-                    key: key.clone(),
-                    risk: None,
-                    now: shown(key, now.unwrap_or(&Value::Null)),
-                    new: shown(key, new),
-                    note: Note::Kept,
-                });
+                changes.push(Change::new(
+                    key,
+                    now.unwrap_or(&Value::Null),
+                    new,
+                    Note::Kept,
+                ));
                 continue;
             }
             // One key at a time: a value of the wrong kind (a newer MDM changed what it holds)
@@ -733,38 +1122,44 @@ pub fn review(current: &Settings, incoming: &Incoming, here: &Here) -> Review {
                 Ok(s) => {
                     // As this version reads it (a value it takes in another form compares in
                     // that form).
-                    let read_back = serde_json::to_value(&s)
+                    let full_back = serde_json::to_value(&s)
                         .ok()
                         .and_then(|v| v.as_object().cloned())
-                        .map(|o| carried_object(o, &known))
-                        .and_then(|o| o.get(key).cloned());
-                    let read_back = read_back.unwrap_or(Value::Null);
+                        .unwrap_or_default();
+                    let read_back = carried_object(full_back.clone(), &known)
+                        .get(key)
+                        .cloned()
+                        .unwrap_or(Value::Null);
                     if now == Some(&read_back) || (now.is_none() && read_back.is_null()) {
                         continue;
                     }
                     made = trial;
                     let (missing, network) = missing(key, &read_back, here);
-                    changes.push(Change {
-                        key: key.clone(),
-                        risk: risk(key),
-                        now: shown(key, now.unwrap_or(&Value::Null)),
-                        new: shown(key, &read_back),
-                        note: if missing.is_empty() && network.is_empty() {
-                            Note::None
-                        } else {
-                            Note::Paths { missing, network }
-                        },
-                    });
+                    let note = if missing.is_empty() && network.is_empty() {
+                        Note::None
+                    } else {
+                        Note::Paths { missing, network }
+                    };
+                    let mut change =
+                        Change::new(key, now.unwrap_or(&Value::Null), &read_back, note);
+                    // A list: each entry the import adds, changes or takes off on its own.
+                    if let (Some(Value::Array(was)), Some(Value::Array(will))) =
+                        (full.get(key), full_back.get(key))
+                        && let Some((plan, items)) = list_plan(key, was, will, &known, change.on)
+                    {
+                        change.plan = Some(plan);
+                        change.items = items;
+                    }
+                    changes.push(change);
                 }
                 Err(e) => {
                     tracing::info!("settings import: {key} not read ({e})");
-                    changes.push(Change {
-                        key: key.clone(),
-                        risk: risk(key),
-                        now: shown(key, now.unwrap_or(&Value::Null)),
-                        new: shown(key, new),
-                        note: Note::NotRead,
-                    });
+                    changes.push(Change::new(
+                        key,
+                        now.unwrap_or(&Value::Null),
+                        new,
+                        Note::NotRead,
+                    ));
                 }
             }
         }
@@ -1124,6 +1519,14 @@ pub const IMPORT_FILE: &str = crate::i18n::mark("Import from a file...");
 // i18n: button (and the phone's row): Options → Export / Import settings: reads settings copied as text from the clipboard, then shows what they change
 pub const PASTE_TEXT: &str = crate::i18n::mark("Paste text");
 
+// The review's two groups' headings, the same on the desktop and the phone; each ticks or
+// unticks its group's changes (#2600).
+pub const FIRST_GROUP: &str =
+    // i18n: Import settings: heading over the changes listed first
+    crate::i18n::mark("Check these first: programs, folders, connections and access to MDM.");
+// i18n: Import settings: heading over the rest of the changes
+pub const OTHER_GROUP: &str = crate::i18n::mark("Other settings");
+
 /// Never included, said under the buttons (desktop and phone).
 // i18n: Options → Export / Import settings (and the phone's page): what the exported settings never hold
 pub const NEVER_INCLUDED: &str = crate::i18n::mark(
@@ -1461,14 +1864,7 @@ mod tests {
             "Name: Books, File types: EPUB, Folder: /b"
         );
         assert_eq!(
-            Change {
-                key: "max_connections".into(),
-                risk: None,
-                now: String::new(),
-                new: String::new(),
-                note: Note::None,
-            }
-            .label(),
+            Change::new("max_connections", &Value::Null, &Value::Null, Note::None).label(),
             "Connections per download"
         );
     }
@@ -1934,5 +2330,393 @@ mod tests {
         assert_eq!(free_name(at, |_| false), at);
         let taken = |p: &Path| !p.ends_with("mdm-settings (3).json");
         assert_eq!(free_name(at, taken), Path::new("/d/mdm-settings (3).json"));
+    }
+
+    /// The settings as a JSON object, as the list file holds them (in memory, secrets as they
+    /// are), for comparing what Apply makes.
+    fn object(s: &Settings) -> Map<String, Value> {
+        crate::secrets::prepared(|| match serde_json::to_value(s).unwrap() {
+            Value::Object(o) => o,
+            _ => unreachable!(),
+        })
+    }
+
+    /// The keys whose values differ between `a` and `b`.
+    fn differ(a: &Settings, b: &Settings) -> Vec<String> {
+        let (a, b) = (object(a), object(b));
+        let mut keys: Vec<String> = a
+            .keys()
+            .chain(b.keys())
+            .filter(|k| a.get(*k) != b.get(*k))
+            .cloned()
+            .collect();
+        keys.sort();
+        keys.dedup();
+        keys
+    }
+
+    fn change<'a>(r: &'a mut Review, key: &str) -> &'a mut Change {
+        r.changes.iter_mut().find(|c| c.key == key).unwrap()
+    }
+
+    /// Apply makes only the changes ticked: a setting unticked keeps its value here.
+    #[test]
+    fn only_ticked_settings_change() {
+        let work = Settings {
+            max_connections: 12,
+            ..Default::default()
+        };
+        let home = Settings {
+            max_connections: 16,
+            speed_limit_kb: 750,
+            theme: "dark-blue".into(),
+            proxy_host: "proxy.example.test".into(),
+            ..Default::default()
+        };
+        let mut r = import(&work, &export(&home));
+        assert_eq!(r.applied(), 4);
+        // Ticked by default: Apply takes them all, as before.
+        assert_eq!(r.ticked(), 4);
+        assert_eq!(object(&r.picked()), object(&r.settings));
+        change(&mut r, "max_connections").set(false);
+        change(&mut r, "proxy_host").set(false);
+        let s = r.picked();
+        assert_eq!(s.max_connections, 12, "unticked: as it is here");
+        assert_eq!(s.proxy_host, "");
+        assert_eq!(s.speed_limit_kb, 750);
+        assert_eq!(s.theme, "dark-blue");
+        assert_eq!(differ(&work, &s), ["speed_limit_kb", "theme"]);
+        // Applied over settings changed while the review was open: those stay too.
+        let live = Settings {
+            max_connections: 20,
+            ..work.clone()
+        };
+        let out = Settings::merge_changes(&live, &r.base, &s);
+        assert_eq!(out.max_connections, 20);
+        assert_eq!(out.speed_limit_kb, 750);
+    }
+
+    /// A setting that runs a program (the 7-Zip program, yt-dlp's own configuration) comes in
+    /// unticked, with its warning; ticked by its person, it is applied.
+    #[test]
+    fn programs_start_unticked() {
+        let home = Settings {
+            seven_zip_path: "/opt/7zz".into(),
+            ytdlp_config: true,
+            max_connections: 16,
+            ..Default::default()
+        };
+        let mut r = import(&Settings::default(), &export(&home));
+        for key in ["seven_zip_path", "ytdlp_config"] {
+            let c = change(&mut r, key);
+            assert_eq!(c.risk, Some(Risk::Runs), "{key}");
+            assert!(!c.on, "{key} ticked");
+            assert_eq!(c.tick(), Tick::Off);
+            assert!(c.note().contains("Runs a program"), "{}", c.note());
+        }
+        assert_eq!(change(&mut r, "max_connections").tick(), Tick::On);
+        assert_eq!((r.ticked(), r.applied()), (1, 3));
+        let s = r.picked();
+        assert_eq!(s.seven_zip_path, "");
+        assert!(!s.ytdlp_config);
+        assert_eq!(s.max_connections, 16);
+        change(&mut r, "seven_zip_path").set(true);
+        assert_eq!(r.picked().seven_zip_path, "/opt/7zz");
+        assert!(!r.picked().ytdlp_config);
+    }
+
+    /// A group's heading ticks all its changes or none, and shows when some are ticked; Select
+    /// all and Select none take every change; a value that can't be read is never ticked.
+    #[test]
+    fn groups_tick_all_some_or_none() {
+        let home = Settings {
+            seven_zip_path: "/opt/7zz".into(),
+            proxy_host: "proxy.example.test".into(),
+            max_connections: 16,
+            speed_limit_kb: 750,
+            ..Default::default()
+        };
+        let mut text: Value = serde_json::from_str(&export(&home)).unwrap();
+        text["settings"]["global_limit_kb"] = json!("fast");
+        let mut r = import(&Settings::default(), &text.to_string());
+        let [top, rest] = r.groups();
+        assert_eq!(top, 0..2);
+        assert_eq!(rest, 2..5);
+        // The program unticked, the proxy ticked.
+        assert_eq!(r.tick(top.clone()), Tick::Part);
+        assert_eq!(r.tick(rest.clone()), Tick::On, "the value not read aside");
+        r.set(top.clone(), true);
+        assert_eq!(r.tick(top.clone()), Tick::On);
+        r.set(top.clone(), false);
+        assert_eq!(r.tick(top.clone()), Tick::Off);
+        assert_eq!(r.tick(rest.clone()), Tick::On, "the other group untouched");
+        change(&mut r, "max_connections").set(false);
+        assert_eq!(r.tick(rest.clone()), Tick::Part);
+        let all = 0..r.changes.len();
+        r.set(all.clone(), true);
+        assert_eq!(r.tick(all.clone()), Tick::On);
+        let unread = change(&mut r, "global_limit_kb");
+        assert_eq!(unread.tick(), Tick::Off);
+        assert!(!unread.on);
+        assert_eq!((r.ticked(), r.applied()), (4, 4));
+        r.set(all.clone(), false);
+        assert_eq!(r.tick(all), Tick::Off);
+        assert_eq!(r.ticked(), 0);
+        assert_eq!(differ(&r.base, &r.picked()), Vec::<String>::new());
+    }
+
+    /// A list's entries are picked one by one: one rule added, changed or taken off, and the
+    /// others left exactly as they are here (this computer's proxy password with them).
+    #[test]
+    fn list_entries_are_picked_one_by_one() {
+        let rule = |site: &str, agent: &str| mdm_ipc::siterules::SiteRule {
+            site: site.into(),
+            user_agent: agent.into(),
+            ..Default::default()
+        };
+        let mut work = Settings {
+            site_rules: vec![
+                rule("a.test", "A"),
+                rule("b.test", "B"),
+                rule("c.test", "C"),
+            ],
+            torrent_extra_trackers: vec![
+                "udp://one.test:1/announce".into(),
+                "udp://two.test:1/announce".into(),
+                "https://private.test/announce.php?passkey=S3CRET".into(),
+            ],
+            ..Default::default()
+        };
+        work.site_rules[1].proxy = Some("p.test:3128".into());
+        work.site_rules[1].proxy_user = "u".into();
+        work.site_rules[1].proxy_pass = "S3CRET-mine".into();
+        let home = Settings {
+            site_rules: vec![
+                rule("a.test", "A"),
+                rule("b.test", "B2"),
+                rule("d.test", "D"),
+            ],
+            torrent_extra_trackers: vec![
+                "udp://one.test:1/announce".into(),
+                "udp://three.test:1/announce".into(),
+            ],
+            ..Default::default()
+        };
+        let mut r = import(&work, &export(&home));
+        let rules = change(&mut r, "site_rules");
+        let entries: Vec<(Entry, &str)> = rules
+            .items
+            .iter()
+            .map(|i| (i.entry, i.name.as_str()))
+            .collect();
+        assert_eq!(
+            entries,
+            [
+                (Entry::Changed, "b.test"),
+                (Entry::Added, "d.test"),
+                (Entry::Removed, "c.test"),
+            ]
+        );
+        assert!(rules.items[0].now.contains('B'), "{:?}", rules.items[0]);
+        assert!(rules.items[0].new.contains("B2"), "{:?}", rules.items[0]);
+        assert_eq!(rules.items[1].now_text(), "Not in the list");
+        assert_eq!(rules.items[2].new_text(), "Not in the list");
+        let sites = |s: &Settings| {
+            s.site_rules
+                .iter()
+                .map(|r| format!("{}={}", r.site, r.user_agent))
+                .collect::<Vec<_>>()
+        };
+        let only = |r: &mut Review, k: usize| {
+            let c = change(r, "site_rules");
+            c.set(false);
+            c.items[k].on = true;
+            assert_eq!(c.tick(), Tick::Part);
+            r.picked()
+        };
+        // Changed only.
+        let s = only(&mut r, 0);
+        assert_eq!(sites(&s), ["a.test=A", "b.test=B2", "c.test=C"]);
+        // Added only: the others as they are, b.test's password with it.
+        let s = only(&mut r, 1);
+        assert_eq!(sites(&s), ["a.test=A", "b.test=B", "c.test=C", "d.test=D"]);
+        assert_eq!(s.site_rules[1], work.site_rules[1]);
+        // Taken off only.
+        let s = only(&mut r, 2);
+        assert_eq!(sites(&s), ["a.test=A", "b.test=B"]);
+        assert_eq!(s.site_rules[1].proxy_pass, "S3CRET-mine");
+        // All of them: the list as the file has it. None: the list as it is.
+        change(&mut r, "site_rules").set(true);
+        assert_eq!(sites(&r.picked()), ["a.test=A", "b.test=B2", "d.test=D"]);
+        change(&mut r, "site_rules").set(false);
+        assert_eq!(r.picked().site_rules, work.site_rules);
+        // A text list: one tracker added; the private one (never carried) stays all along.
+        let trackers = change(&mut r, "torrent_extra_trackers");
+        let entries: Vec<(Entry, &str)> = trackers
+            .items
+            .iter()
+            .map(|i| (i.entry, i.name.as_str()))
+            .collect();
+        assert_eq!(
+            entries,
+            [
+                (Entry::Added, "udp://three.test:1/announce"),
+                (Entry::Removed, "udp://two.test:1/announce"),
+            ]
+        );
+        assert_eq!(trackers.items[0].new_text(), "In the list");
+        trackers.items[1].on = false;
+        assert_eq!(
+            r.picked().torrent_extra_trackers,
+            [
+                "udp://one.test:1/announce",
+                "udp://two.test:1/announce",
+                "https://private.test/announce.php?passkey=S3CRET",
+                "udp://three.test:1/announce",
+            ]
+        );
+        change(&mut r, "torrent_extra_trackers").set(true);
+        assert_eq!(
+            r.picked().torrent_extra_trackers,
+            [
+                "udp://one.test:1/announce",
+                "https://private.test/announce.php?passkey=S3CRET",
+                "udp://three.test:1/announce",
+            ]
+        );
+    }
+
+    /// Categories are the same category by their id; a pair list (Click'n'Load's sites) by its
+    /// first value, its entry's state its value; the sounds by their place.
+    #[test]
+    fn list_entries_know_their_own() {
+        let cat = |id: u32, name: &str, types: &str| crate::model::CustomCategory {
+            id,
+            name: name.into(),
+            types: types.into(),
+            sites: String::new(),
+            folder: None,
+        };
+        let work = Settings {
+            custom_categories: vec![cat(1, "Books", "EPUB"), cat(2, "Fonts", "TTF")],
+            cnl_sites: vec![("a.test".into(), true), ("b.test".into(), true)],
+            ..Default::default()
+        };
+        let mut home = Settings {
+            custom_categories: vec![cat(1, "Books", "EPUB PDF"), cat(2, "Fonts", "TTF")],
+            cnl_sites: vec![("a.test".into(), false), ("b.test".into(), true)],
+            ..Default::default()
+        };
+        home.sounds[2] = (true, "/s/started.wav".into());
+        let r = import(&work, &export(&home));
+        let items = |key: &str| {
+            r.changes
+                .iter()
+                .find(|c| c.key == key)
+                .unwrap()
+                .items
+                .iter()
+                .map(|i| (i.entry, i.name.clone(), i.now.clone(), i.new.clone()))
+                .collect::<Vec<_>>()
+        };
+        let books = items("custom_categories");
+        assert_eq!(books.len(), 1);
+        assert_eq!((books[0].0, books[0].1.as_str()), (Entry::Changed, "Books"));
+        assert!(books[0].3.contains("EPUB PDF"), "{books:?}");
+        assert_eq!(
+            items("cnl_sites"),
+            [(
+                Entry::Changed,
+                "a.test".to_owned(),
+                "Allowed".to_owned(),
+                "Blocked".to_owned()
+            )]
+        );
+        assert_eq!(
+            items("sounds"),
+            [(
+                Entry::Changed,
+                "Queue processing started".to_owned(),
+                "Off".to_owned(),
+                "On, /s/started.wav".to_owned()
+            )]
+        );
+    }
+
+    /// Apply says how many changes it makes: a list with some of its entries ticked counts
+    /// once; none ticked, nothing to apply.
+    #[test]
+    fn apply_counts_the_changes_ticked() {
+        let work = Settings {
+            torrent_extra_trackers: vec!["udp://one.test:1/announce".into()],
+            ..Default::default()
+        };
+        let home = Settings {
+            max_connections: 16,
+            speed_limit_kb: 750,
+            seven_zip_path: "/opt/7zz".into(),
+            torrent_extra_trackers: vec![
+                "udp://two.test:1/announce".into(),
+                "udp://three.test:1/announce".into(),
+            ],
+            ..Default::default()
+        };
+        let mut r = import(&work, &export(&home));
+        assert_eq!((r.ticked(), r.applied()), (3, 4));
+        let trackers = change(&mut r, "torrent_extra_trackers");
+        assert_eq!(trackers.items.len(), 3);
+        trackers.items[0].on = false;
+        trackers.items[1].on = false;
+        assert_eq!(r.ticked(), 3, "a list partly ticked counts");
+        change(&mut r, "torrent_extra_trackers").items[2].on = false;
+        assert_eq!(r.ticked(), 2);
+        change(&mut r, "seven_zip_path").set(true);
+        assert_eq!(r.ticked(), 3);
+        r.set(0..r.changes.len(), false);
+        assert_eq!(r.ticked(), 0);
+    }
+
+    /// The guard: no setting is changed by Apply unless its change is ticked. Every setting an
+    /// export carries changes in the file; with none ticked Apply changes nothing, with one
+    /// ticked only that one, and with all ticked it makes what the whole import makes.
+    #[test]
+    fn nothing_unticked_is_ever_applied() {
+        let mut home = every_setting_filled();
+        home.proxy_mode = 3;
+        home.seven_zip_path = "/opt/7zz".into();
+        home.ytdlp_config = true;
+        home.max_connections = 3;
+        let work = Settings::default();
+        let mut r = import(&work, &export(&home));
+        assert!(r.changes.len() > 10, "{}", r.changes.len());
+        let all = 0..r.changes.len();
+        r.set(all.clone(), false);
+        assert!(
+            differ(&work, &r.picked()).is_empty(),
+            "{:?}",
+            differ(&work, &r.picked())
+        );
+        for i in all.clone() {
+            r.set(all.clone(), false);
+            r.changes[i].set(true);
+            let key = r.changes[i].key.clone();
+            let changed = differ(&work, &r.picked());
+            assert!(
+                changed.iter().all(|k| *k == key),
+                "{key} ticked alone, also changed: {changed:?}"
+            );
+            // And each entry of a list alone.
+            for k in 0..r.changes[i].items.len() {
+                r.changes[i].set(false);
+                r.changes[i].items[k].on = true;
+                let changed = differ(&work, &r.picked());
+                assert!(
+                    changed.iter().all(|c| *c == key),
+                    "{key}[{k}] ticked alone, also changed: {changed:?}"
+                );
+            }
+        }
+        r.set(all, true);
+        assert_eq!(object(&r.picked()), object(&r.settings));
     }
 }

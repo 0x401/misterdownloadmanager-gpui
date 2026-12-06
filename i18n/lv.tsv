@@ -539,6 +539,10 @@
 #. an error: a server on this computer redirected the download to the internet, which would not go through the chosen network adapter; {adapter} its name
 #, machine
 	a server on this computer sent the download elsewhere, which would not go through {adapter}	serveris šajā datorā novirzīja lejupielādi citur, kas neizmantotu {adapter}
+#. text in the Options window; text in phonesettings.rs
+#. Import settings: why the settings that run a program (the 7-Zip program, yt-dlp's own config) are not ticked when the review opens
+#, machine
+	A setting that runs a program is not ticked: tick it only if you trust where the file comes from.	Iestatījums, kas palaiž programmu, nav atzīmēts: atzīmējiet to tikai tad, ja uzticaties faila izcelsmei.
 #. message or event log entry in the main window
 #. tooltip on the disabled Rename box for a single-file torrent
 #, machine
@@ -932,6 +936,10 @@
 #. the phone's Download a gallery: no limit on how many files
 #, machine
 	All of them	Visus
+#. text in phonesettings.rs
+#. the phone's Import settings: a group's row (under its heading) that ticks all its changes
+#, machine
+	All of this group	Visi šajā grupā
 #. text in grabberphone.rs
 #. the phone's Link grabber: a package's row that ticks all its links
 #, machine
@@ -1119,6 +1127,11 @@
 #. Import settings: no smallest size: files of any size are taken over
 #, machine
 	Any size	Jebkurš izmērs
+#. text in the Options window; text in phonesettings.rs
+#. button: Import settings: makes the changes ticked; {n} is how many are ticked, {total} how many the import has
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Apply {n} of {total}	Lietot {n} no {total}
 #. button in the Options window; text in phonesettings.rs
 #, machine
 	Apply	Lietot
@@ -3711,6 +3724,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	In the categories: the selected category's menu	Kategorijās: atlasītās kategorijas izvēlne
+#. text in settingsio.rs
+#. Import settings: an entry of a list setting (a tracker's address) that the list has, shown by its name alone
+#, machine
+	In the list	Sarakstā
 #. text in the Options window
 #. Options → Accounts: the account's sign-in is in the system's keyring (Linux), which is locked now; MDM never unlocks it
 #, machine
@@ -5401,6 +5418,10 @@
 #. value in a column's filter list in the download list
 #, machine
 	Not in a queue	Nav rindā
+#. text in settingsio.rs
+#. Import settings: an entry of a list setting (a site rule, a tracker, a category) that the list doesn't have (before the import, or after it)
+#, machine
+	Not in the list	Nav sarakstā
 #. text in helpersphone.rs
 #. the phone's Helpers: a helper isn't on the phone
 #, machine

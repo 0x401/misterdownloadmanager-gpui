@@ -626,6 +626,10 @@ Everything below ships together, in version 0.6.0, the next release.
   on another computer or phone, and reads either back, showing every change before it is made; no
   passwords, download list or window places in it
   ([#1891](https://github.com/anefzaoui/misterdownloadmanager/issues/1891))
+- ✅ Import settings: choose what comes in, a check box on every change (all ticked, the settings
+  that run a program unticked), on each group's heading and on each entry of a list (one site rule
+  from a file, not the rest); **Apply** makes only those ticked and says how many; on the phone too
+  ([#2600](https://github.com/anefzaoui/misterdownloadmanager/issues/2600))
 
 - ✅ Tests: the browser popup's icon test waits for the system's answer instead of a 5-second clock
 

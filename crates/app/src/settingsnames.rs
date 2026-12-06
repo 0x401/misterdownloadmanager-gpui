@@ -261,20 +261,25 @@ fn sounds(v: &Value) -> Option<String> {
     let all = v.as_array()?;
     let mut out = Vec::new();
     for (event, pair) in crate::options::SOUND_EVENTS.iter().zip(all) {
-        let on = pair.get(0)?.as_bool()?;
-        let file = pair.get(1)?.as_str()?;
-        let state = if on {
-            crate::i18n::t("On")
-        } else {
-            crate::i18n::t("Off")
-        };
-        out.push(if file.is_empty() {
-            format!("{}: {state}", crate::i18n::t(event))
-        } else {
-            format!("{}: {state}, {file}", crate::i18n::t(event))
-        });
+        out.push(format!("{}: {}", crate::i18n::t(event), sound(pair)?));
     }
     Some(out.join("; "))
+}
+
+/// One sound: on or off, and its file.
+fn sound(pair: &Value) -> Option<String> {
+    let on = pair.get(0)?.as_bool()?;
+    let file = pair.get(1)?.as_str()?;
+    let state = if on {
+        crate::i18n::t("On")
+    } else {
+        crate::i18n::t("Off")
+    };
+    Some(if file.is_empty() {
+        state.to_owned()
+    } else {
+        format!("{state}, {file}")
+    })
 }
 
 /// Every setting an export carries, in Settings' order: its name and how its value reads.
@@ -1094,27 +1099,74 @@ pub fn words(how: &How, v: &Value) -> String {
             _ => plain(v),
         },
         How::Fields(fields) => match v {
-            Value::Object(o) => fields
-                .iter()
-                .filter(|(_, label, _)| !label.is_empty())
-                .filter_map(|(k, label, how)| {
-                    let f = o.get(*k)?;
-                    let empty = f.is_null()
-                        || f.as_str().is_some_and(str::is_empty)
-                        || f.as_array().is_some_and(Vec::is_empty);
-                    (!empty).then(|| {
-                        format!(
-                            "{}: {}",
-                            crate::options::no_colon_text(crate::i18n::t(label)),
-                            words(how, f)
-                        )
-                    })
-                })
-                .collect::<Vec<_>>()
-                .join(", "),
+            Value::Object(o) => record(fields, o, None),
             _ => plain(v),
         },
         How::With(f) => f(v).unwrap_or_else(|| plain(v)),
+    }
+}
+
+/// A record's fields by their names ([`How::Fields`]), the field `skip` left out.
+fn record(
+    fields: &[(&str, &str, How)],
+    o: &serde_json::Map<String, Value>,
+    skip: Option<&str>,
+) -> String {
+    fields
+        .iter()
+        .filter(|(k, label, _)| !label.is_empty() && Some(*k) != skip)
+        .filter_map(|(k, label, how)| {
+            let f = o.get(*k)?;
+            let empty = f.is_null()
+                || f.as_str().is_some_and(str::is_empty)
+                || f.as_array().is_some_and(Vec::is_empty);
+            (!empty).then(|| {
+                format!(
+                    "{}: {}",
+                    crate::options::no_colon_text(crate::i18n::t(label)),
+                    words(how, f)
+                )
+            })
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// One entry of list setting `key` (#2600), at its place `at`, in words: what it is (a rule's
+/// site, a category's name, a sound's event, a tracker's address) and the rest of its value
+/// (empty when the entry is all its name).
+pub fn entry(key: &str, at: usize, v: &Value) -> (String, String) {
+    let how = row(key).map_or(How::Plain, |(_, _, how)| *how);
+    match (how, v) {
+        (How::With(_), _) if key == "sounds" => (
+            crate::options::SOUND_EVENTS
+                .get(at)
+                .map(|e| crate::i18n::t(e).to_owned())
+                .unwrap_or_default(),
+            sound(v).unwrap_or_else(|| plain(v)),
+        ),
+        (How::Pair(a, b), Value::Array(pair)) if pair.len() == 2 => {
+            (words(a, &pair[0]), words(b, &pair[1]))
+        }
+        (How::Fields(fields), Value::Object(o)) => {
+            let named = ["site", "category", "name"].into_iter().find(|k| {
+                fields
+                    .iter()
+                    .any(|(f, label, _)| f == k && !label.is_empty())
+                    && o.get(*k).is_some_and(|v| !v.is_null())
+            });
+            match named {
+                Some(k) => {
+                    let field = fields.iter().find(|(f, _, _)| *f == k).map(|f| f.2);
+                    (
+                        words(&field.unwrap_or(How::Plain), &o[k]),
+                        record(fields, o, Some(k)),
+                    )
+                }
+                None => (record(fields, o, None), String::new()),
+            }
+        }
+        (how, v) => (words(&how, v), String::new()),
     }
 }
 

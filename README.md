@@ -412,8 +412,9 @@ right-to-left window.
   **Ctrl+C** or right-click → **Copy**; on a phone, hold a word to select it, as in Android
   ([how](docs/download-list.md#properties)).
 - **Takes your setup along**: export your settings to a file, or copy them as text and paste them
-  in MDM on another computer or phone; you see each change before it's made, and passwords never
-  leave the computer ([how](docs/options.md#export-and-import-settings)).
+  in MDM on another computer or phone; you see each change before it's made and tick the ones you
+  want (one site rule from a file, not the rest), and passwords never leave the computer
+  ([how](docs/options.md#export-and-import-settings)).
 - **No ads, no trial, no account**. Free and open source.
 
 Step by step: [your first download](docs/guide-first-download.md) ·

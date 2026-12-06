@@ -539,6 +539,10 @@
 #. an error: a server on this computer redirected the download to the internet, which would not go through the chosen network adapter; {adapter} its name
 #, machine
 	a server on this computer sent the download elsewhere, which would not go through {adapter}	ଏହି କମ୍ପ୍ୟୁଟରରେ ଥିବା ଏକ ସର୍ଭର୍ ଡାଉନଲୋଡ୍‌କୁ ଅନ୍ୟତ୍ର ପଠାଇଛି, ଯାହା {adapter} ଦେଇ ଯିବ ନାହିଁ
+#. text in the Options window; text in phonesettings.rs
+#. Import settings: why the settings that run a program (the 7-Zip program, yt-dlp's own config) are not ticked when the review opens
+#, machine
+	A setting that runs a program is not ticked: tick it only if you trust where the file comes from.	ପ୍ରୋଗ୍ରାମ୍ ଚଳାଉଥିବା ଏକ ସେଟିଂ ଚୟନ ହୋଇନାହିଁ: ଏହି ଫାଇଲ୍ ଯେଉଁଠାରୁ ଆସିଛି ତାହା ଉପରେ ଯଦି ଆପଣଙ୍କର ବିଶ୍ୱାସ ଅଛି, ତେବେ ହିଁ ଏହାକୁ ଚୟନ କରନ୍ତୁ।
 #. message or event log entry in the main window
 #. tooltip on the disabled Rename box for a single-file torrent
 #, machine
@@ -932,6 +936,10 @@
 #. the phone's Download a gallery: no limit on how many files
 #, machine
 	All of them	ସେସବୁ
+#. text in phonesettings.rs
+#. the phone's Import settings: a group's row (under its heading) that ticks all its changes
+#, machine
+	All of this group	ଏହି ଗ୍ରୁପ୍‌ର ସବୁ
 #. text in grabberphone.rs
 #. the phone's Link grabber: a package's row that ticks all its links
 #, machine
@@ -1119,6 +1127,11 @@
 #. Import settings: no smallest size: files of any size are taken over
 #, machine
 	Any size	ଯେକୌଣସି ଆକାର
+#. text in the Options window; text in phonesettings.rs
+#. button: Import settings: makes the changes ticked; {n} is how many are ticked, {total} how many the import has
+#. {n} = a number (keep the braces as they are)
+#, machine
+	Apply {n} of {total}	{total} ମଧ୍ୟରୁ {n} ଲାଗୁ କରନ୍ତୁ
 #. button in the Options window; text in phonesettings.rs
 #, machine
 	Apply	ଲାଗୁ କରନ୍ତୁ
@@ -3689,6 +3702,10 @@
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #, machine
 	In the categories: the selected category's menu	ବର୍ଗଗୁଡ଼ିକରେ: ଚୟନିତ ବର୍ଗର ମେନୁ
+#. text in settingsio.rs
+#. Import settings: an entry of a list setting (a tracker's address) that the list has, shown by its name alone
+#, machine
+	In the list	ତାଲିକାରେ ଅଛି
 #. text in the Options window
 #. Options → Accounts: the account's sign-in is in the system's keyring (Linux), which is locked now; MDM never unlocks it
 #, machine
@@ -5379,6 +5396,10 @@
 #. value in a column's filter list in the download list
 #, machine
 	Not in a queue	ଧାଡ଼ିରେ ନାହିଁ
+#. text in settingsio.rs
+#. Import settings: an entry of a list setting (a site rule, a tracker, a category) that the list doesn't have (before the import, or after it)
+#, machine
+	Not in the list	ତାଲିକାରେ ନାହିଁ
 #. text in helpersphone.rs
 #. the phone's Helpers: a helper isn't on the phone
 #, machine

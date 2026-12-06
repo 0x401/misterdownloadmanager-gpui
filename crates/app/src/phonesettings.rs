@@ -1619,7 +1619,8 @@ fn theme_cards(ui: &mut Ui, s: &Settings) -> Option<u8> {
 impl App {
     /// Settings → Export and import (#1891): the settings to a file (in a folder picked) or as
     /// text, and back from either; an import read shows its review here, each change with its
-    /// value now and the new one, until Apply (which applies them all) or Cancel.
+    /// value now and the new one and its switch (#2600: a list's entries each with theirs, a
+    /// group's row ticking its changes), until Apply (the changes ticked) or Cancel.
     fn transfer_rows(&mut self, ui: &mut Ui, x: &mut PhoneTransfer) {
         use crate::app::phoneoptions::note;
         use crate::settingsio as io;
@@ -1627,7 +1628,7 @@ impl App {
         if let Some(review) = x.io.poll(&ctx, &self.settings) {
             x.review = Some(review);
         }
-        if let Some(review) = &x.review {
+        if let Some(review) = &mut x.review {
             let applied = review.applied();
             note(
                 ui,
@@ -1638,6 +1639,19 @@ impl App {
                 ),
                 false,
             );
+            if review
+                .changes
+                .iter()
+                .any(|c| c.risk == Some(io::Risk::Runs) && c.applies())
+            {
+                note(
+                    ui,
+                    crate::i18n::t(
+                        "A setting that runs a program is not ticked: tick it only if you trust where the file comes from.",
+                    ),
+                    false,
+                );
+            }
             if review.newer {
                 note(
                     ui,
@@ -1647,44 +1661,165 @@ impl App {
                     false,
                 );
             }
-            let risky = review.risky();
-            for (i, c) in review.changes.iter().enumerate() {
+            // "3 of 5 selected": the changes ticked of those a row stands for.
+            let of = |n: usize, total: usize| {
+                crate::i18n::fmt(
+                    crate::i18n::t("{n} of {total} selected"),
+                    &[
+                        ("n", &crate::i18n::integer(n as u64)),
+                        ("total", &crate::i18n::integer(total as u64)),
+                    ],
+                )
+            };
+            // What a tap asks for, done once the rows are drawn.
+            enum Pick {
+                All(bool),
+                Group(std::ops::Range<usize>, bool),
+                Change(usize),
+                Item(usize, usize),
+            }
+            let mut pick = None;
+            let everything = 0..review.changes.len();
+            let all = review.tick(everything.clone()) == io::Tick::On;
+            let count = of(review.ticked(), applied);
+            let row = Row::new(crate::i18n::t("Select all"))
+                .summary(&count)
+                .trailing(Trailing::Switch(all));
+            if kit::row(ui, egui::Id::unique("phone-settings-import-all"), &row).clicked() {
+                pick = Some(Pick::All(!all));
+            }
+            let groups = review.groups();
+            let risky = groups[0].len();
+            for (g, group) in groups.into_iter().enumerate() {
+                if group.is_empty() {
+                    continue;
+                }
                 // What decides what runs, where files go and whom MDM connects to first, under
-                // its heading; the rest under theirs (as on the desktop).
-                if i == 0 && risky > 0 {
+                // its heading; the rest under theirs (as on the desktop), each heading with a
+                // row that ticks its group.
+                if risky > 0 {
                     kit::section_header(
                         ui,
-                        crate::i18n::t(
-                            "Check these first: programs, folders, connections and access to MDM.",
-                        ),
+                        crate::i18n::t(if g == 0 {
+                            io::FIRST_GROUP
+                        } else {
+                            io::OTHER_GROUP
+                        }),
                     );
-                } else if i == risky && risky > 0 {
-                    kit::section_header(ui, crate::i18n::t("Other settings"));
+                    let on = review.tick(group.clone()) == io::Tick::On;
+                    let ticked = review.changes[group.clone()]
+                        .iter()
+                        .filter(|c| c.tick() != io::Tick::Off)
+                        .count();
+                    let total = review.changes[group.clone()]
+                        .iter()
+                        .filter(|c| c.applies())
+                        .count();
+                    let count = of(ticked, total);
+                    // i18n: the phone's Import settings: a group's row (under its heading) that ticks all its changes
+                    let row = Row::new(crate::i18n::t("All of this group"))
+                        .summary(&count)
+                        .trailing(Trailing::Switch(on));
+                    if kit::row(
+                        ui,
+                        egui::Id::unique(("phone-settings-import-group", g)),
+                        &row,
+                    )
+                    .clicked()
+                    {
+                        pick = Some(Pick::Group(group.clone(), !on));
+                    }
                 }
-                // The value the import gives, then the one it replaces: no arrow, which would
-                // point the wrong way in a right-to-left language.
-                kit::info_row(ui, &c.label(), &crate::i18n::isolate(&c.new), None);
-                note(
-                    ui,
-                    &crate::i18n::fmt(
-                        // i18n: the phone's Import settings, under the value a setting gets: its value before
-                        crate::i18n::t("Now: {value}"),
-                        &[("value", &crate::i18n::isolate(&c.now))],
-                    ),
-                    false,
-                );
-                let said = c.note();
-                if !said.is_empty() {
-                    note(ui, &said, c.warns());
+                for i in group {
+                    let c = &review.changes[i];
+                    // The value the import gives, then the one it replaces: no arrow, which
+                    // would point the wrong way in a right-to-left language. A list says how
+                    // many of its entries are ticked; each entry follows on its own row.
+                    let label = c.label();
+                    let summary = if c.items.is_empty() {
+                        crate::i18n::isolate(&c.new)
+                    } else {
+                        of(c.items.iter().filter(|it| it.on).count(), c.items.len())
+                    };
+                    let row = Row::new(&label)
+                        .summary(&summary)
+                        .trailing(Trailing::Switch(c.tick() == io::Tick::On))
+                        .enabled(c.applies());
+                    if kit::row(ui, egui::Id::unique(("phone-settings-import", i)), &row).clicked()
+                    {
+                        pick = Some(Pick::Change(i));
+                    }
+                    if c.items.is_empty() {
+                        note(
+                            ui,
+                            &crate::i18n::fmt(
+                                // i18n: the phone's Import settings, under the value a setting gets: its value before
+                                crate::i18n::t("Now: {value}"),
+                                &[("value", &crate::i18n::isolate(&c.now))],
+                            ),
+                            false,
+                        );
+                    }
+                    let said = c.note();
+                    if !said.is_empty() {
+                        note(ui, &said, c.warns());
+                    }
+                    for (k, it) in c.items.iter().enumerate() {
+                        let name = crate::i18n::isolate(&it.name);
+                        let new = crate::i18n::isolate(&it.new_text());
+                        let row = Row::new(&name)
+                            .summary(&new)
+                            .trailing(Trailing::Switch(it.on));
+                        if kit::row(
+                            ui,
+                            egui::Id::unique(("phone-settings-import-item", i, k)),
+                            &row,
+                        )
+                        .clicked()
+                        {
+                            pick = Some(Pick::Item(i, k));
+                        }
+                        note(
+                            ui,
+                            &crate::i18n::fmt(
+                                crate::i18n::t("Now: {value}"),
+                                &[("value", &crate::i18n::isolate(&it.now_text()))],
+                            ),
+                            false,
+                        );
+                    }
                 }
             }
+            if pick.is_some() {
+                kit::haptic();
+            }
+            match pick {
+                Some(Pick::All(on)) => review.set(everything, on),
+                Some(Pick::Group(group, on)) => review.set(group, on),
+                Some(Pick::Change(i)) => {
+                    let on = review.changes[i].tick() != io::Tick::On;
+                    review.changes[i].set(on);
+                }
+                Some(Pick::Item(i, k)) => {
+                    let it = &mut review.changes[i].items[k];
+                    it.on = !it.on;
+                }
+                None => {}
+            }
+            let ticked = review.ticked();
             ui.add_space(8.0);
             let apply = kit::wide_button(
                 ui,
                 egui::Id::unique("phone-settings-import-apply"),
-                crate::i18n::t("Apply"),
+                &crate::i18n::fmt(
+                    crate::i18n::t("Apply {n} of {total}"),
+                    &[
+                        ("n", &crate::i18n::integer(ticked as u64)),
+                        ("total", &crate::i18n::integer(applied as u64)),
+                    ],
+                ),
                 kit::Style::Primary,
-                applied > 0,
+                ticked > 0,
                 false,
             )
             .clicked();
@@ -1697,17 +1832,18 @@ impl App {
                 false,
             )
             .clicked();
-            if apply && applied > 0 {
+            if apply && ticked > 0 {
                 kit::haptic();
                 if let Some(review) = x.review.take() {
-                    // What changed here since the review began stays (as Options' OK keeps it).
+                    // Only what is ticked; what changed here since the review began stays (as
+                    // Options' OK keeps it).
                     let new =
-                        Settings::merge_changes(&self.settings, &review.base, &review.settings);
+                        Settings::merge_changes(&self.settings, &review.base, &review.picked());
                     let before = self.settings.clone();
                     self.phone_apply(new);
                     self.follow_look(&before, &ctx);
                     x.io.said = crate::i18n::tn(
-                        applied as u64,
+                        ticked as u64,
                         // i18n: Import settings → Apply: done; {n} is how many settings changed
                         "{n} setting changed.",
                         "{n} settings changed.",

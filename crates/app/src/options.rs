@@ -109,9 +109,17 @@ enum Sub {
     Certs(winui::RowList),
     /// Export / Import... (#1891): the settings to a file or the clipboard, and back.
     Transfer,
-    /// Import settings: what an import changes, before it is applied, and its list.
-    /// The changes that decide most, and the others: each list's own state.
-    Review(Box<(crate::settingsio::Review, winui::RowList, winui::RowList)>),
+    /// Import settings: what an import changes, before it is applied, each ticked or not
+    /// (#2600). The changes that decide most, and the others: each list's own state; and
+    /// which changes show their list's entries.
+    Review(
+        Box<(
+            crate::settingsio::Review,
+            winui::RowList,
+            winui::RowList,
+            Vec<bool>,
+        )>,
+    ),
 }
 
 /// One row of Site rules: a rule and its number of connections (the exception under its
@@ -949,7 +957,9 @@ impl OptionsDialog {
             let mut list = winui::RowList::default();
             // i18n: Import settings: what a screen reader calls the list of changes
             list.name = crate::i18n::t("Changes");
-            self.sub = Some(Sub::Review(Box::new((review, first, list))));
+            // A list's entries show under it.
+            let open = vec![true; review.changes.len()];
+            self.sub = Some(Sub::Review(Box::new((review, first, list, open))));
             return false;
         }
         let busy = self.transfer.busy();
@@ -1106,23 +1116,26 @@ impl OptionsDialog {
     }
 
     /// Import settings' review (#1891): each setting the import changes, its value now and the
-    /// new one, with what to know about it; Apply makes them all (and closes Options as OK
-    /// does), Cancel none.
+    /// new one, with what to know about it, and its check box (#2600): a list's entries each
+    /// with their own, a group's heading ticking its changes, Select all and Select none all of
+    /// them. Apply makes those ticked (and closes Options as OK does), Cancel none.
     fn review_window(
         &mut self,
         ctx: &egui::Context,
-        review: &crate::settingsio::Review,
+        review: &mut crate::settingsio::Review,
         first: &mut winui::RowList,
         list: &mut winui::RowList,
+        open: &mut Vec<bool>,
     ) -> Outcome<()> {
-        let row =
-            |c: &crate::settingsio::Change| vec![c.label(), c.now.clone(), c.new.clone(), c.note()];
-        let risky = review.risky();
-        let (top_rows, rest_rows): (Vec<Vec<String>>, Vec<Vec<String>>) = (
-            review.changes[..risky].iter().map(row).collect(),
-            review.changes[risky..].iter().map(row).collect(),
-        );
+        use crate::settingsio::{FIRST_GROUP, OTHER_GROUP, Risk, Tick};
+        let [top, rest] = review.groups();
         let applied = review.applied();
+        // A setting that runs a program waits for its person's tick: said above the list.
+        let runs = review
+            .changes
+            .iter()
+            .any(|c| c.risk == Some(Risk::Runs) && c.applies());
+        open.resize(review.changes.len(), true);
         window(
             ctx,
             "opt-settings-review",
@@ -1151,6 +1164,20 @@ impl OptionsDialog {
                     o.x + 606.0,
                     14.0,
                 );
+                if runs {
+                    lines += winui::paragraph(
+                        &p,
+                        o.x + 14.0,
+                        o.y + 22.0 + 14.0 * lines as f32,
+                        // i18n: Import settings: why the settings that run a program (the 7-Zip program, yt-dlp's own config) are not ticked when the review opens
+                        crate::i18n::t(
+                            "A setting that runs a program is not ticked: tick it only if you trust where the file comes from.",
+                        ),
+                        LIGHT_TEXT(),
+                        o.x + 606.0,
+                        14.0,
+                    );
+                }
                 if review.newer {
                     lines += winui::paragraph(
                         &p,
@@ -1167,91 +1194,173 @@ impl OptionsDialog {
                 }
                 let cols: &[(&str, f32)] = &[
                     // i18n: column title: Import settings: the setting's name
-                    (crate::i18n::mark("Setting"), 160.0),
+                    (crate::i18n::mark("Setting"), 190.0),
                     // i18n: column title: Import settings: the setting's value now
-                    (crate::i18n::mark("Now"), 290.0),
+                    (crate::i18n::mark("Now"), 310.0),
                     // i18n: column title: Import settings: the value the import gives it
                     (crate::i18n::mark("New"), 430.0),
                     // i18n: column title: Import settings: what to know about a change (a folder not found here)
                     (crate::i18n::mark("Note"), 606.0),
                 ];
+                // A group's heading: its check box ticks all its changes, or none (partly
+                // ticked, it shows so).
+                let heading = |ui: &mut Ui,
+                               review: &mut crate::settingsio::Review,
+                               group: std::ops::Range<usize>,
+                               caption: &str,
+                               y: f32| {
+                    let glyph = o + vec2(14.0, y);
+                    let tick = review.tick(group.clone());
+                    let mut on = tick == Tick::On;
+                    if winui::checkbox_light_until(
+                        ui,
+                        glyph,
+                        &mut on,
+                        caption,
+                        true,
+                        Some(o.x + 606.0),
+                    )
+                    .clicked()
+                    {
+                        review.set(group, on);
+                    }
+                    if tick == Tick::Part {
+                        winui::row_check_mixed(ui.painter(), glyph);
+                    }
+                };
                 // The lists under the lines above them, to the buttons: the changes that decide
                 // what runs, where files go and whom MDM connects to first, under their heading,
                 // then the others under theirs.
                 let bottom = 350.0;
                 let mut y = 22.0 + 14.0 * lines.max(1) as f32;
-                if !top_rows.is_empty() {
-                    let heading = winui::paragraph(
-                        &p,
-                        o.x + 14.0,
-                        o.y + y + 10.0,
-                        // i18n: Import settings: heading over the changes listed first
-                        crate::i18n::t(
-                            "Check these first: programs, folders, connections and access to MDM.",
-                        ),
-                        LIGHT_TEXT(),
-                        o.x + 606.0,
-                        14.0,
-                    );
-                    y += 14.0 * heading.max(1) as f32 + 2.0;
-                    // Room for the other list's heading and three of its rows, when it has any.
-                    let rest = if rest_rows.is_empty() {
+                // A group's rows: each change, and a list's entries while it is open.
+                let shown = |review: &crate::settingsio::Review,
+                             open: &[bool],
+                             group: &std::ops::Range<usize>| {
+                    group
+                        .clone()
+                        .map(|c| {
+                            1 + if open[c] {
+                                review.changes[c].items.len()
+                            } else {
+                                0
+                            }
+                        })
+                        .sum::<usize>()
+                };
+                if !top.is_empty() {
+                    heading(ui, review, top.clone(), FIRST_GROUP, y);
+                    y += 16.0;
+                    // All its rows when both lists fit; else room for the other list's heading
+                    // and three of its rows, when it has any.
+                    // The header, the frame and its rows (the row list keeps a margin).
+                    let need = 31.0 + 17.0 * shown(review, open, &top) as f32;
+                    let rest_rows = shown(review, open, &rest);
+                    let room = if rest.is_empty() {
                         0.0
+                    } else if need + 24.0 + 27.0 + 17.0 * rest_rows as f32 <= bottom - y {
+                        24.0 + 27.0 + 17.0 * rest_rows as f32
                     } else {
-                        24.0 + 27.0 + 17.0 * rest_rows.len().min(3) as f32
+                        24.0 + 27.0 + 17.0 * rest_rows.min(3) as f32
                     };
-                    let h = (27.0 + 17.0 * top_rows.len() as f32).min(bottom - y - rest);
-                    report(
+                    let h = need.min(bottom - y - room);
+                    review_list(
                         ui,
                         o,
                         r(o, 14.0, y, 592.0, h),
                         cols,
-                        &top_rows,
+                        review,
+                        top.clone(),
+                        open,
                         first,
-                        true,
                         "opt-settings-review-first",
                     );
                     y += h;
-                    if !rest_rows.is_empty() {
-                        winui::paragraph(
-                            &p,
-                            o.x + 14.0,
-                            o.y + y + 18.0,
-                            // i18n: Import settings: heading over the rest of the changes
-                            crate::i18n::t("Other settings"),
-                            LIGHT_TEXT(),
-                            o.x + 606.0,
-                            14.0,
-                        );
+                    if !rest.is_empty() {
+                        heading(ui, review, rest.clone(), OTHER_GROUP, y + 8.0);
                         y += 24.0;
                     }
                 }
-                if !rest_rows.is_empty() {
-                    report(
+                if !rest.is_empty() {
+                    review_list(
                         ui,
                         o,
                         r(o, 14.0, y, 592.0, bottom - y),
                         cols,
-                        &rest_rows,
+                        review,
+                        rest.clone(),
+                        open,
                         list,
-                        true,
                         "opt-settings-review-list",
                     );
                 }
-                let [apply_at, cancel_at] = winui::button_row(
+                // Select all, Select none at the start of the buttons' row; Apply, which says
+                // how many of the changes it makes, and Cancel at its end.
+                let ticked = review.ticked();
+                let apply_label = crate::i18n::fmt(
+                    // i18n: button: Import settings: makes the changes ticked; {n} is how many are ticked, {total} how many the import has
+                    crate::i18n::t("Apply {n} of {total}"),
+                    &[
+                        ("n", &crate::i18n::integer(ticked as u64)),
+                        ("total", &crate::i18n::integer(applied as u64)),
+                    ],
+                );
+                let [all_at, none_at] = winui::button_row_from_left(
                     &p,
-                    &[("Apply", 444.0, 78.0), ("Cancel", 528.0, 78.0)],
+                    &[("Select all", 14.0, 90.0), ("Select none", 112.0, 90.0)],
                     8.0,
                     300.0,
                     150.0,
                 )[..] else {
                     unreachable!("two buttons")
                 };
+                let from = none_at.0 + none_at.1 + 16.0;
+                let [apply_at, cancel_at] = winui::button_row(
+                    &p,
+                    &[
+                        (apply_label.as_str(), 420.0, 102.0),
+                        ("Cancel", 528.0, 78.0),
+                    ],
+                    8.0,
+                    from,
+                    200.0,
+                )[..] else {
+                    unreachable!("two buttons")
+                };
+                let everything = 0..review.changes.len();
+                let all = winui::button_light(
+                    ui,
+                    r(o, all_at.0, 362.0, all_at.1, 23.0),
+                    "Select all",
+                    if review.tick(everything.clone()) == Tick::On {
+                        ButtonKind::Disabled
+                    } else {
+                        ButtonKind::Normal
+                    },
+                    false,
+                )
+                .clicked();
+                let none = winui::button_light(
+                    ui,
+                    r(o, none_at.0, 362.0, none_at.1, 23.0),
+                    "Select none",
+                    if ticked == 0 {
+                        ButtonKind::Disabled
+                    } else {
+                        ButtonKind::Normal
+                    },
+                    false,
+                )
+                .clicked();
+                if all || none {
+                    review.set(everything, all);
+                }
+                let ticked = review.ticked();
                 let apply = winui::button_light(
                     ui,
                     r(o, apply_at.0, 362.0, apply_at.1, 23.0),
-                    "Apply",
-                    if applied > 0 {
+                    &apply_label,
+                    if ticked > 0 {
                         ButtonKind::Default
                     } else {
                         ButtonKind::Disabled
@@ -1267,7 +1376,7 @@ impl OptionsDialog {
                     false,
                 )
                 .clicked();
-                if apply && applied > 0 {
+                if apply && ticked > 0 {
                     Outcome::Done(())
                 } else if cancel || winui::escape_pressed(ui) {
                     Outcome::Closed
@@ -5720,14 +5829,16 @@ impl OptionsDialog {
                 }
             }
             Sub::Review(mut review) => {
-                let (r, first, list) = &mut *review;
-                match self.review_window(ctx, r, first, list) {
+                let (r, first, list, open) = &mut *review;
+                match self.review_window(ctx, r, first, list, open) {
                     Outcome::Open => self.sub = Some(Sub::Review(review)),
                     // Cancel: back to Export / Import, nothing changed.
                     Outcome::Closed => self.sub = Some(Sub::Transfer),
                     Outcome::Done(()) => {
-                        let (r, _, _) = *review;
-                        self.take_imported(r.settings);
+                        // Only what is ticked: a setting not ticked stays as Options has it.
+                        let (r, _, _, _) = *review;
+                        let s = Settings::merge_changes(&self.resolved(), &r.base, &r.picked());
+                        self.take_imported(s);
                     }
                 }
             }
@@ -7975,19 +8086,9 @@ fn report_body(rc: Rect) -> Rect {
     ))
 }
 
-/// A report list (header 25 px, rows 17 px): `cols` are (title, right edge in client x).
-/// Returns true on a double click of a row.
-#[allow(clippy::too_many_arguments)]
-fn report(
-    ui: &mut Ui,
-    o: Pos2,
-    rc: Rect,
-    cols: &[(&str, f32)],
-    rows: &[Vec<String>],
-    st: &mut winui::RowList,
-    grid: bool,
-    id: &str,
-) -> (bool, bool) {
+/// A report list's frame and its header (25 px, `cols` are (title, right edge in client x)):
+/// the list's English left edge and the rect its rows take, for [`winui::row_list`].
+fn report_head(ui: &mut Ui, o: Pos2, rc: Rect, cols: &[(&str, f32)], id: &str) -> (f32, Rect) {
     let p = ui.painter().clone();
     list_frame(&p, rc);
     // Laid out in English, as `cols` are; each part made on screen.
@@ -8017,7 +8118,23 @@ fn report(
         x0 = right;
     }
     // The rows: the shared row list under the header (its frame on the list's).
-    let body = winui::rect(report_body(winui::rect(rc)));
+    (left, winui::rect(report_body(winui::rect(rc))))
+}
+
+/// A report list (header 25 px, rows 17 px): `cols` are (title, right edge in client x).
+/// Returns true on a double click of a row.
+#[allow(clippy::too_many_arguments)]
+fn report(
+    ui: &mut Ui,
+    o: Pos2,
+    rc: Rect,
+    cols: &[(&str, f32)],
+    rows: &[Vec<String>],
+    st: &mut winui::RowList,
+    grid: bool,
+    id: &str,
+) -> (bool, bool) {
+    let (left, body) = report_head(ui, o, rc, cols, id);
     let gridc = winui::GRID();
     let ev = winui::row_list(
         ui,
@@ -8080,6 +8197,193 @@ fn report(
         ev.double_clicked.or(ev.entered).is_some(),
         ev.delete.is_some(),
     )
+}
+
+/// One group of Import settings' review (#2600) as a report list: each change with its check
+/// box, a list's entries under it (its arrow shows or hides them), each with its own; a value
+/// this version can't read has its box greyed. Space or a double-click ticks the selected row
+/// (a double-click opens or closes a list), Right and Left open and close a list.
+#[allow(clippy::too_many_arguments)]
+fn review_list(
+    ui: &mut Ui,
+    o: Pos2,
+    rc: Rect,
+    cols: &[(&str, f32)],
+    review: &mut crate::settingsio::Review,
+    group: std::ops::Range<usize>,
+    open: &mut [bool],
+    st: &mut winui::RowList,
+    id: &str,
+) {
+    use crate::settingsio::Tick;
+    #[derive(Clone, Copy)]
+    enum Line {
+        Change(usize),
+        Item(usize, usize),
+    }
+    let mut lines = Vec::new();
+    for c in group {
+        lines.push(Line::Change(c));
+        if open[c] {
+            lines.extend((0..review.changes[c].items.len()).map(|i| Line::Item(c, i)));
+        }
+    }
+    // Each row's cells, its depth, its tick (None: it can't be applied), and whether it is a
+    // list that opens (and is open).
+    type Row = ([String; 4], f32, Option<Tick>, Option<bool>);
+    let rows: Vec<Row> = lines
+        .iter()
+        .map(|line| match *line {
+            Line::Change(c) => {
+                let c_ = &review.changes[c];
+                (
+                    [c_.label(), c_.now.clone(), c_.new.clone(), c_.note()],
+                    0.0,
+                    c_.applies().then(|| c_.tick()),
+                    (!c_.items.is_empty()).then_some(open[c]),
+                )
+            }
+            Line::Item(c, i) => {
+                let it = &review.changes[c].items[i];
+                let tick = if it.on { Tick::On } else { Tick::Off };
+                // Each in its own direction (a site's `*.example.org` in a right-to-left
+                // language).
+                let iso = crate::i18n::isolate;
+                (
+                    [
+                        iso(&it.name),
+                        iso(&it.now_text()),
+                        iso(&it.new_text()),
+                        String::new(),
+                    ],
+                    1.0,
+                    Some(tick),
+                    None,
+                )
+            }
+        })
+        .collect();
+    let (left, body) = report_head(ui, o, rc, cols, id);
+    let gridc = winui::GRID();
+    let (mut toggle, mut flip) = (None, None);
+    let ev = winui::row_list(
+        ui,
+        (id, "rows"),
+        winui::rect(body.expand(1.0)),
+        rows.len(),
+        17.0,
+        st,
+        |ui, clip, k, line, look| {
+            let top = line.top();
+            let (cells, depth, tick, list) = &rows[k];
+            // Read as its cells, joined, its box saying whether it is ticked.
+            look.name = cells
+                .iter()
+                .filter(|c| !c.is_empty())
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(", ");
+            fill(
+                clip,
+                line.left(),
+                top + 16.0,
+                line.right(),
+                top + 16.0,
+                gridc,
+            );
+            let x = left + 4.0 + 16.0 * depth;
+            let which = match lines[k] {
+                Line::Change(c) => (c, usize::MAX),
+                Line::Item(c, i) => (c, i),
+            };
+            if let Some(open) = list {
+                let arrow = Rect::from_min_size(pos2(x, top), vec2(14.0, 17.0));
+                if ui
+                    .interact(
+                        winui::rect(arrow),
+                        egui::Id::unique((id, "review-arrow", which)),
+                        winui::pointer_only(),
+                    )
+                    .clicked()
+                {
+                    flip = Some(k);
+                }
+                winui::tree_expander(clip, pos2(x + 3.0, top + 5.0), *open);
+            }
+            let glyph = pos2(x + 16.0, top + 2.0);
+            match tick {
+                Some(t) => {
+                    let mut on = *t == Tick::On;
+                    if winui::row_check(ui, clip, glyph, &mut on, &cells[0], (id, which)) {
+                        toggle = Some(k);
+                    }
+                    if *t == Tick::Part {
+                        winui::row_check_mixed(clip, glyph);
+                    }
+                }
+                None => winui::check_box_glyph(
+                    clip,
+                    winui::rect(Rect::from_min_size(glyph, vec2(13.0, 13.0))),
+                    false,
+                    winui::State::Disabled,
+                ),
+            }
+            let mut cx = left;
+            for (i, (_, right)) in cols.iter().enumerate() {
+                let right = o.x + right;
+                fill(clip, right + 1.0, top, right + 1.0, top + 16.0, gridc);
+                let from = if i == 0 { glyph.x + 13.0 } else { cx };
+                winui::fit(
+                    ui,
+                    clip,
+                    from + 6.0,
+                    top + 12.0,
+                    &cells[i],
+                    look.ink,
+                    right - 3.0,
+                    (id, "cell", which, i),
+                );
+                cx = right;
+            }
+        },
+    );
+    if let Some(k) = ev.space {
+        toggle = Some(k);
+    }
+    if let Some(k) = ev.double_clicked {
+        if rows[k].3.is_some() {
+            flip = Some(k);
+        } else {
+            toggle = Some(k);
+        }
+    }
+    if ev.focused {
+        st.type_to(ui, id, rows.len(), |i| rows[i].0[0].clone());
+        // Right opens the selected list, Left closes it.
+        if let Some(k) = st.selected.filter(|k| *k < rows.len())
+            && let Some(open) = rows[k].3
+            && ((winui::take_key(ui, egui::Key::ArrowRight) && !open)
+                || (winui::take_key(ui, egui::Key::ArrowLeft) && open))
+        {
+            flip = Some(k);
+        }
+    }
+    if let Some(k) = flip
+        && let Line::Change(c) = lines[k]
+    {
+        open[c] = !open[c];
+    }
+    match toggle.map(|k| lines[k]) {
+        Some(Line::Change(c)) => {
+            let on = review.changes[c].tick() != Tick::On;
+            review.changes[c].set(on);
+        }
+        Some(Line::Item(c, i)) => {
+            let item = &mut review.changes[c].items[i];
+            item.on = !item.on;
+        }
+        None => {}
+    }
 }
 
 /// A multi-line edit that wraps its text (the shared one).

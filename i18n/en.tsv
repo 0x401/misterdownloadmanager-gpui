@@ -9758,6 +9758,8 @@ menu	Test archive	Test archive
 #. View → Draw with: a greyed note under "… didn't start here"; why: the graphics card stopped working twice (a driver update or reset)
 menu	The graphics card was lost twice in 10 minutes	The graphics card was lost twice in 10 minutes
 #. menu command in the main window
+menu	The window froze inside the graphics driver with it	The window froze inside the graphics driver with it
+#. menu command in the main window
 #. View menu: submenu choosing MDM's look (colours, sizes, icons): Classic, Native…
 menu	Theme	Theme
 #. menu command in the main window

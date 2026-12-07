@@ -1547,6 +1547,48 @@ pub fn remember_gl_froze(module: &str, seconds: u64, llvmpipe: bool) {
     remember_failure(way, Why::FrozeInDriver, &details);
 }
 
+/// Where a frozen window thread's stack (its frames' modules, top first) shows it stuck inside
+/// Direct3D 12 or a card maker's Direct3D 12 driver, as #847's reports show it (#807: the
+/// window thread in Intel's `igd12um64xel.dll` under `D3D12Core.dll`, wgpu freeing a buffer): above
+/// the program's own code, `d3d12.dll`, `d3d12core.dll` or `dxgi.dll`, NVIDIA's `nvwgf2um*.dll`,
+/// AMD's `amdxc*.dll` or Intel's `igd12um*.dll`. Its module's name, if so. Below the program's
+/// code they don't count (a window's message handling), and neither does WARP's `d3d10warp.dll`:
+/// a software renderer has no other card to move to.
+pub fn d3d_driver_frame<'a>(modules: impl IntoIterator<Item = Option<&'a str>>) -> Option<String> {
+    let driver = |m: &str| {
+        let m = m.to_ascii_lowercase();
+        m == "d3d12.dll"
+            || m == "d3d12core.dll"
+            || m == "dxgi.dll"
+            || m.starts_with("nvwgf2um")
+            || m.starts_with("amdxc")
+            || m.starts_with("igd12um")
+    };
+    for m in modules.into_iter().flatten() {
+        if driver(m) {
+            return Some(m.to_owned());
+        }
+        if m.to_ascii_lowercase().ends_with(".exe") {
+            return None;
+        }
+    }
+    None
+}
+
+/// The window froze inside Direct3D 12's driver on a graphics card (the crash report's window
+/// read it from the freeze's stack, [`d3d_driver_frame`]): remembered as for OpenGL's
+/// ([`remember_gl_froze`]), so the next starts draw with OpenGL, and Direct3D 12 is tried again
+/// as [`wait`] says or after a driver update (#847). Windows only.
+pub fn remember_d3d_froze(module: &str, seconds: u64) {
+    if !cfg!(windows) {
+        return;
+    }
+    let name = Way::Card.name();
+    let details = format!("the window froze for {seconds} s inside {module} as {name} drew");
+    tracing::warn!("{name} can't draw MDM here: {details}; passed over from the next start");
+    remember_failure(Way::Card, Why::FrozeInDriver, &details);
+}
+
 /// The way an OpenGL session's failure is remembered for, and its name.
 fn gl_way(llvmpipe: bool) -> (Way, &'static str) {
     if llvmpipe {
@@ -3313,6 +3355,35 @@ mod tests {
         assert_eq!(plan(Some(api), None, NONE).watch, [card]);
         assert!(!plan(Some(Api::OpenGl), None, NONE).watched());
         assert!(!plan(Some(api), None, k(true, false, false)).watched());
+    }
+
+    /// A freeze's window thread inside Direct3D 12's driver (#807's stack), and not in the
+    /// program's own code, WARP, or OpenGL's driver (#847).
+    #[test]
+    fn a_freeze_inside_a_direct3d_12_driver() {
+        let mdm = "misterdownloadmanager.exe";
+        let at = |m: &[&'static str]| m.iter().map(|m| Some(*m)).collect::<Vec<_>>();
+        let intel = at(&[
+            "ntdll.dll",
+            "D3D12Core.dll",
+            "igd12um64xel.dll",
+            "D3D12Core.dll",
+            "D3D12.dll",
+            mdm,
+        ]);
+        assert_eq!(d3d_driver_frame(intel).as_deref(), Some("D3D12Core.dll"));
+        let nvidia = at(&["ntdll.dll", "nvwgf2umx.dll", mdm]);
+        assert_eq!(d3d_driver_frame(nvidia).as_deref(), Some("nvwgf2umx.dll"));
+        let amd = vec![None, Some("amdxc64.dll"), Some("dxgi.dll"), Some(mdm)];
+        assert_eq!(d3d_driver_frame(amd).as_deref(), Some("amdxc64.dll"));
+        for stack in [
+            at(&["ntdll.dll", "user32.dll", mdm, "d3d12.dll"]),
+            at(&["ntdll.dll", "d3d10warp.dll", mdm]),
+            at(&["ntdll.dll", "ig9icd64.dll", "opengl32.dll", mdm]),
+            vec![None, None],
+        ] {
+            assert_eq!(d3d_driver_frame(stack), None);
+        }
     }
 
     /// The software OpenGLs are told by their renderer's name; a card's isn't one (#2637).

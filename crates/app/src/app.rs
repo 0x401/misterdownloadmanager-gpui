@@ -1864,6 +1864,9 @@ pub struct App {
     /// What each torrent sent, run after run (`torrent_accounts`), when last counted (whole
     /// seconds), and when its totals last made the list be saved.
     accountant: crate::torrents::Accountant,
+    /// Each downloading torrent's bytes as last seen, when they last grew, and whether its event
+    /// log said it stalled (#2738, `queue::Member::Stalled`).
+    torrent_stall: std::collections::HashMap<String, (u64, Instant, bool)>,
     account_at: Instant,
     account_saved: Instant,
     /// What all torrents sent, in all, this run (`torrent_accounts`): the automatic upload
@@ -2873,6 +2876,7 @@ impl App {
             torrent_resync: HashMap::new(),
             torrent_idle_since: None,
             accountant: Default::default(),
+            torrent_stall: Default::default(),
             account_at: Instant::now(),
             account_saved: Instant::now(),
             upload_sent: 0,
@@ -4069,11 +4073,17 @@ impl App {
         let mut sharing_now = Vec::new();
         let mut changed = false;
         let mut hashes = std::collections::HashSet::new();
+        // Torrents that just went without data long enough: noted after the loop (#2738).
+        let mut stalled = Vec::new();
         for i in self.items.iter_mut() {
             let Some(spec) = i.torrent.as_mut() else {
                 continue;
             };
             hashes.insert(spec.hash.clone());
+            // Only a downloading torrent can stall; started again, it counts from then.
+            if i.status != Status::Downloading {
+                self.torrent_stall.remove(&spec.hash);
+            }
             // As last read: the window's thread never waits on librqbit (#693).
             let Some(st) = t.seen(&spec.hash) else {
                 // Out of the session (released when it finished): no check is running.
@@ -4097,6 +4107,21 @@ impl App {
             // it changes as peers come and go, and the next tick brings the list up to date.
             spec.peers = st.peers_live;
             spec.up_speed = st.up_speed;
+            // No data for a while (#2738): its queue starts the next download (`member_of`),
+            // said once in its event log; data again and it holds its place again.
+            if i.status == Status::Downloading && st.phase != mdm_torrent::Phase::Checking {
+                let e = self
+                    .torrent_stall
+                    .entry(spec.hash.clone())
+                    .or_insert((st.done, now, false));
+                if e.0 != st.done {
+                    *e = (st.done, now, false);
+                } else if !e.2 && now.duration_since(e.1) >= queue::stall_after() {
+                    e.2 = true;
+                    stalled.push(i.id);
+                    changed = true;
+                }
+            }
             if st.phase == mdm_torrent::Phase::Finished && dt > 0 {
                 spec.seeded_secs += dt;
                 changed = true;
@@ -4188,6 +4213,16 @@ impl App {
             }
         }
         self.accountant.keep(&hashes);
+        self.torrent_stall.retain(|h, _| hashes.contains(h));
+        let mins = queue::stall_after().as_secs().div_ceil(60);
+        for i in self.items.iter_mut().filter(|i| stalled.contains(&i.id)) {
+            i.note(crate::i18n::tn(
+                mins,
+                // i18n: event log entry: a torrent got no data for {n} minutes (no peers, or none sending); it keeps looking, and its queue may start the next download meanwhile
+                "No data for {n} minute: it keeps looking for peers, and its queue may start the next download meanwhile",
+                "No data for {n} minutes: it keeps looking for peers, and its queue may start the next download meanwhile",
+            ));
+        }
         if changed && self.account_saved.elapsed() >= Duration::from_secs(10) {
             self.account_saved = now;
             self.dirty = true;
@@ -11614,6 +11649,8 @@ impl App {
             // was): stopped by the user, not failed; a retry would record over it.
             Status::Error if self.saved_by_hand.contains(&id) => Member::Held,
             Status::Queued | Status::Stopped => Member::Waiting,
+            // A torrent that gets no data doesn't hold its queue's place (#2738).
+            Status::Downloading if self.torrent_stalled(i, now) => Member::Stalled,
             Status::Downloading => Member::Running,
             // Its archive is tested before it counts as done (#1661).
             Status::Complete if i.testing => Member::Running,
@@ -11624,6 +11661,17 @@ impl App {
                 Member::Failed { at, tries }
             }
         }
+    }
+
+    /// A downloading torrent that got no data for `queue::stall_after()` (#2738).
+    fn torrent_stalled(&self, i: &Item, now: Instant) -> bool {
+        i.torrent
+            .as_ref()
+            .and_then(|t| self.torrent_stall.get(&t.hash))
+            .is_some_and(|(_, since, _)| {
+                now.checked_duration_since(*since)
+                    .is_some_and(|d| d >= queue::stall_after())
+            })
     }
 
     /// Scheduler times, then start what running queues allow (notes/ENGINE.md §5).
@@ -22203,6 +22251,57 @@ mod live_save_tests {
             queue::to_start(&q, |id| member_in(&members, id), after),
             [1, 2, 3, 4]
         );
+    }
+
+    /// #2738: a downloading torrent that got no data for `queue::STALL_AFTER` doesn't hold its
+    /// queue's place, so the next download starts; one that got data lately still does.
+    #[test]
+    fn a_torrent_without_data_lets_its_queue_start_the_next_download() {
+        let address = |n: &str| url::Url::parse(&format!("http://127.0.0.1:9/{n}")).unwrap();
+        let torrent = |id: u64, hash: &str| {
+            let mut i = Item::new(
+                id,
+                address("set.torrent"),
+                PathBuf::from("set"),
+                Category::Torrents,
+            );
+            i.status = Status::Downloading;
+            i.torrent = Some(crate::torrents::TorrentSpec {
+                hash: hash.to_owned(),
+                ..serde_json::from_str(r#"{"hash":"","files":null,"folder":"set"}"#).unwrap()
+            });
+            i
+        };
+        let mut next = Item::new(
+            3,
+            address("next.bin"),
+            PathBuf::from("next.bin"),
+            Category::General,
+        );
+        next.status = Status::Queued;
+        let (stalled, busy) = ("a".repeat(40), "b".repeat(40));
+        let mut app =
+            super::start_disk_tests::app_with(vec![torrent(1, &stalled), torrent(2, &busy), next]);
+        let now = Instant::now();
+        let long_ago = now - queue::STALL_AFTER - Duration::from_secs(1);
+        app.torrent_stall.insert(stalled, (0, long_ago, true));
+        app.torrent_stall.insert(busy, (10, now, false));
+        assert_eq!(app.member_of(&app.items[0], now), Member::Stalled);
+        assert_eq!(app.member_of(&app.items[1], now), Member::Running);
+        let members = app.members(now);
+        let q = |ids: Vec<u64>| Queue {
+            items: ids,
+            running: true,
+            files_at_once: 1,
+            ..Queue::new("Main download queue", false)
+        };
+        // One at a time: the stalled torrent's place goes to the next download...
+        assert_eq!(
+            queue::to_start(&q(vec![1, 3]), |id| member_in(&members, id), now),
+            [3]
+        );
+        // ...but a torrent that gets data holds its own.
+        assert!(queue::to_start(&q(vec![2, 3]), |id| member_in(&members, id), now).is_empty());
     }
 
     /// A live stream a stop began to save, whose saving failed (its recording left as it was), is

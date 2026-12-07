@@ -4088,6 +4088,10 @@
 #. text in torrent downloads
 #. an error: the app has no folder for its torrent data
 	no data folder for torrents	no data folder for torrents
+#. message or event log entry in the main window
+#. event log entry: a torrent got no data for {n} minutes (no peers, or none sending); it keeps looking, and its queue may start the next download meanwhile
+#. {n} = a number (keep the braces as they are)
+	No data for {n} minute: it keeps looking for peers, and its queue may start the next download meanwhile	No data for {n} minute: it keeps looking for peers, and its queue may start the next download meanwhile
 #. text in phonesystem.rs
 #. the phone's queue: no day is chosen, so the schedule never starts it
 	No day chosen	No day chosen

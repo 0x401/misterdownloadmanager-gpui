@@ -240,6 +240,10 @@
 #. the phone's queue card: how many of its downloads wait for their turn
 #. {n} = a number (keep the braces as they are)
 @plural	{n} waiting|{n} waiting	{n} waiting|{n} waiting
+#. count in phone.rs
+#. the phone's Home page: downloads that wait in a queue for their turn
+#. {n} = a number (keep the braces as they are)
+@plural	{n} waiting in a queue|{n} waiting in a queue	{n} waiting in a queue|{n} waiting in a queue
 #. count in the main window
 #. the tip of MDM's notification area (tray) icon: {n} windows of MDM (Download complete...) wait while a full-screen game, app or presentation is on, and show when the user is back
 #. {n} = a number (keep the braces as they are)
@@ -541,6 +545,9 @@
 	Add a header	Add a header
 #. window title in a dialog box
 	Add a link	Add a link
+#. text in phone.rs
+#. the phone's Home page, under "Everything is downloaded"
+	Add a link to start another download.	Add a link to start another download.
 #. text in phoneoptions.rs
 	Add a login	Add a login
 #. text in phonedl.rs
@@ -1538,8 +1545,9 @@
 #. text in the Add torrent window
 #. Torrent settings: uTP, BitTorrent over UDP, which many peers use (more peers, often faster)
 	Connect over uTP too (UDP)	Connect over uTP too (UDP)
-#. text in extension.rs
+#. text in extension.rs; text in phone.rs
 #. in the browser extension's window, beside a browser whose extension reached MDM
+#. the phone's Home page: the phone has a network, of a kind it doesn't name
 	Connected	Connected
 #. text in extension.rs
 	Connected: downloads from your browser now come here.	Connected: downloads from your browser now come here.
@@ -1551,8 +1559,9 @@
 #. text in phonekit.rs; text in a download's progress window
 #. the trailing ... means it is still going on: keep it
 	Connecting...	Connecting...
-#. text in the Options window; text in phonebrowser.rs; text in phonesettings.rs
+#. text in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonesettings.rs
 #. tab title: connection settings
+#. the phone's Home page: the network the phone is on
 #. the phone's browser, the lock's sheet: the connection's protocol and cipher ("TLSv1.3 · TLS_AES_128_GCM_SHA256")
 	Connection	Connection
 #. text in phonebrowser.rs
@@ -2271,6 +2280,9 @@
 	Every local network address	Every local network address
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Everything at its normal size (100%)	Everything at its normal size (100%)
+#. text in phone.rs
+#. the phone's Home page, once nothing is left to download
+	Everything is downloaded	Everything is downloaded
 #. text in the Download video window; text in videophone.rs
 #. choice in Download video's Part: the part is encoded again so it starts and ends exactly at From and To (slower)
 	Exact cut, encoded again	Exact cut, encoded again
@@ -2347,6 +2359,7 @@
 #. the trailing ... means it is still going on: keep it
 	Extracting...	Extracting...
 #. text in phone.rs
+#. the phone's Home page: the count of the downloads that failed
 #. the phone's filter chip: the downloads that failed
 	Failed	Failed
 #. text in a dialog box
@@ -2476,7 +2489,7 @@
 #. text in setup.rs
 #. button of the first start's setup window, on its last step: the setup is done
 	Finish	Finish
-#. item in the Categories tree in the main window; text in remote.rs
+#. item in the Categories tree in the main window; text in phone.rs; text in remote.rs
 #. adjective: the downloads that are complete
 #. remote control page (on a phone): tab: downloads finished
 	Finished	Finished
@@ -2576,6 +2589,9 @@
 #. text in debrid.rs
 #. Options → Accounts: a debrid account without premium (it can't unlock links)
 	free account: links need premium	free account: links need premium
+#. text in phone.rs
+#. the phone's Home page: the storage the downloads folder has left
+	Free space	Free space
 #. text in helpers.rs
 #. a promise in the helpers window: the helpers are free, official and checked
 	Free, official and checked	Free, official and checked
@@ -2839,7 +2855,8 @@
 	History	History
 #. text in the Options window
 	Hold Alt while clicking a link to let the browser download it instead of Mister Download Manager.	Hold Alt while clicking a link to let the browser download it instead of Mister Download Manager.
-#. text in phonebrowser.rs
+#. text in phone.rs; text in phonebrowser.rs
+#. the phone's bottom bar: the dashboard page (the speed, the counts, the storage)
 #. the phone's browser: a button, the home page
 	Home	Home
 #. link (opens a web page) in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phone.rs; text in phonebrowser.rs; text in phoneoptions.rs
@@ -3808,6 +3825,9 @@
 #. text in the Scheduler window
 #. Monday, as short as a calendar's column head (two letters in English)
 	Mo	Mo
+#. text in phone.rs
+#. the phone's Home page: the phone is on its carrier's data, counted by the plan
+	Mobile data	Mobile data
 #. text in a download's progress window
 #. Zip preview's column: when the file was last changed, as the ZIP says
 	Modified	Modified
@@ -4046,6 +4066,9 @@
 #. the phone's browser: a button, the next match
 #. button of the first start's setup window: the next step
 	Next	Next
+#. text in phone.rs
+#. the phone's Home page: when the next scheduled queue starts
+	Next run	Next run
 #. text in settingsnames.rs
 #. Import settings: Options → Connection → DNS settings: the NextDNS configuration's ID
 	NextDNS ID	NextDNS ID
@@ -4243,7 +4266,9 @@
 #. text in helpers.rs
 #. helper name and what it does (Node.js and YouTube are names)
 	Node.js: unlocks YouTube's qualities	Node.js: unlocks YouTube's qualities
-#. text in the Options window; text in the Add torrent window; text in the Download video window
+#. text in the Options window; text in phone.rs; text in the Add torrent window; text in the Download video window
+#. the phone's Home page: no queue has a start time set
+#. the phone's Home page: nothing is uploading (a speed's place)
 #. Torrent settings on a phone: no block list's address given
 #. in the Subtitles list of Download video: download no subtitles
 	None	None
@@ -4433,6 +4458,9 @@
 	Off: you won't see how downloads go, and Android may stop them when you leave the app	Off: you won't see how downloads go, and Android may stop them when you leave the app
 #. text in the Options window; text in phonesettings.rs; text in settingsnames.rs
 	Offer to download links copied to the clipboard	Offer to download links copied to the clipboard
+#. text in phone.rs
+#. the phone's Home page: the phone has no network that reaches the internet
+	Offline	Offline
 #. text in the Link grabber window
 #. Link grabber, a link's status: the server hasn't the file; {status} is the HTTP code (404)
 	Offline ({status})	Offline ({status})
@@ -7109,6 +7137,10 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Tokelau	Tokelau
+#. text in phone.rs
+#. the phone's Home page: when the next scheduled queue starts, tomorrow; {time} = 08:00 or 8:00 AM
+#. {time} = a time of day (keep the braces as they are)
+	Tomorrow {time}	Tomorrow {time}
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Tonga	Tonga
@@ -7331,7 +7363,7 @@
 	Uncheck all	Uncheck all
 #. text in phonedl.rs; text in phonekit.rs
 	Undo	Undo
-#. item in the Categories tree in the main window; text in remote.rs
+#. item in the Categories tree in the main window; text in phone.rs; text in remote.rs
 #. adjective: the downloads that are not complete yet
 #. remote control page (on a phone): tab: downloads not finished yet
 	Unfinished	Unfinished
@@ -7347,7 +7379,8 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	United States Minor Outlying Islands	United States Minor Outlying Islands
-#. text in phonebrowser.rs; text in a download's Properties window
+#. text in phone.rs; text in phonebrowser.rs; text in a download's Properties window
+#. the phone's Home page: the storage's free space could not be read
 #. the phone's browser, the lock's sheet: a value that couldn't be read
 #. the web page is not known
 	Unknown	Unknown
@@ -7413,6 +7446,9 @@
 #. text in phonebrowser.rs
 #. the phone's browser's settings: the lists are downloading
 	Updating…	Updating…
+#. text in phone.rs
+#. the phone's Home page: the speed the torrents upload at
+	Upload	Upload
 #. text in phonesettings.rs; text in settingsnames.rs
 #. the phone's Settings → Torrents: the speed all torrents upload at, at most
 	Upload limit	Upload limit
@@ -7774,6 +7810,9 @@
 #. message or event log entry in the main window; text in netcheck.rs
 #. the window's title (#2545): why MDM can't connect to servers, and what to do
 	Why MDM can't connect	Why MDM can't connect
+#. text in phone.rs
+#. the phone's Home page: the phone is on a Wi-Fi network
+	Wi-Fi	Wi-Fi
 #. text in the Batch download window
 	Wildcard size	Wildcard size
 #. text in the Scheduler window
@@ -8015,6 +8054,10 @@
 #. text in the download list
 #. {column} = a column title (keep the braces as they are)
 	{column} contains	{column} contains
+#. text in phone.rs
+#. a count on the phone's Home page, and what is counted: "3 downloading"
+#. {count} = a number (keep the braces as they are)
+	{count} {label}	{count} {label}
 #. text in android/notices.rs; message or event log entry in the main window
 #. {count} = "2 downloading"; {speed} = all of them together, like "1.25 MB/sec"
 #. {count} = a number (keep the braces as they are)

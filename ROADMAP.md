@@ -588,6 +588,10 @@ Everything below ships together, in version 0.6.0, the next release.
   the phone: text, patterns (`*.srt`, `Season 1/*.srt`, `*.mkv !*sample*`) and `/regular
   expressions/`; what it finds stays in its folders, with **Select these** and **Leave these
   out**; **Torrent → Files...** shows the files as a folder tree
+- ✅ Torrents: a finished torrent keeps its own window (double click, or right-click → Torrent →
+  Details...): its files, peers, trackers, pieces and sharing; ticking more files there takes it
+  out of Complete, paused, and Resume downloads them
+  ([#2800](https://github.com/anefzaoui/misterdownloadmanager/issues/2800))
 - ✅ Torrents: **Save .torrent file as...** in the right-click menu's **Torrent** submenu saves the `.torrent` MDM keeps for a torrent (a magnet link's too, once its files are known) ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
 - ✅ Scheduler: the Schedule tab's check boxes, lines and time boxes in one column
 - ✅ Windows: i, l and ı keep their width in the classic text at 125 %, where they ran together (Turkish showed it most) ([#2594](https://github.com/anefzaoui/misterdownloadmanager/issues/2594))

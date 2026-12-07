@@ -1197,7 +1197,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Canada	Canada
-#. text in android/notices.rs; button in the Batch download window; text in batchphone.rs; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phonesettings.rs; button in a download's progress window; text in a download's progress window; button in the Refresh download address window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zipphone.rs; text in zippreview.rs
+#. text in android/notices.rs; button in the Batch download window; text in batchphone.rs; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phonesettings.rs; text in a download's progress window; button in the Refresh download address window; text in remote.rs; button in the Scheduler window; button in softgl.rs; button in the Add torrent window; button in traypanel.rs; text in the Download video window; text in zipphone.rs; text in zippreview.rs
 #. button: stop downloading the update
 #. the phone's browser: a button, cancel
 	Cancel	Cancel
@@ -1396,7 +1396,7 @@
 #. text in a dialog box
 #. the Columns dialog: what it is for, above its list of the download list's columns
 	Choose columns to show	Choose columns to show
-#. text in torrentphone.rs
+#. text in phonetorrent.rs; text in torrentphone.rs
 #. the phone's Add torrent: the row that opens the torrent's files, to choose which to download
 	Choose files	Choose files
 #. text in langpick.rs
@@ -4164,6 +4164,9 @@
 #. text in the Options window
 #. Options → Remote → Status: on, but the computer has no local network address now
 	No local network now: it starts when the computer joins one.	No local network now: it starts when the computer joins one.
+#. message or event log entry in the main window
+#. event log entry: a finished torrent's Files tab got more files ticked; it waits, paused, and Resume downloads them
+	No longer complete: Resume downloads the files ticked now	No longer complete: Resume downloads the files ticked now
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #. Tell a friend: Email found no mail program
 	No mail app opened.	No mail app opened.
@@ -7410,7 +7413,7 @@
 #. text in phonesettings.rs; text in settingsnames.rs
 #. the phone's Settings → Torrents: the speed all torrents upload at, at most
 	Upload limit	Upload limit
-#. text in phonetorrent.rs
+#. text in phonetorrent.rs; text in a download's progress window
 	Upload speed	Upload speed
 #. text in phonetorrent.rs
 	Uploaded	Uploaded
@@ -9525,6 +9528,10 @@ menu	Delete from queue	Delete from queue
 #. menu command in the main window
 #. verb: removes completed downloads whose files are missing from the list
 menu	Delete Missing	Delete Missing
+#. menu command in the main window
+#. right-click → Torrent submenu: open the selected torrent's own window (its files, peers, trackers, pieces and sharing), also once it has finished
+#. the trailing ... means it opens a window: keep it
+menu	Details...	Details...
 #. menu command in the main window
 #. View → Draw with: a graphics system's name (Microsoft's), usually kept as is
 menu	Direct3D	Direct3D

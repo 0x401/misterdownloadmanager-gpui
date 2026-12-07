@@ -74,13 +74,13 @@ Only the rows on the screen are drawn, so a torrent of thousands of files scroll
 
 Double-click the torrent in the list to open its progress window. Besides the usual status, a torrent's window has five tabs:
 
-- **Files** — each file, its size and how much of it is done. Files you unticked show **Skipped**. Tick or untick a file's box to change what is downloaded, even while the torrent runs. At least one file stays ticked. If you untick everything still missing, the torrent finishes. If a finished torrent that isn't running gets a file back, it waits as stopped until you resume it, so nothing downloads unseen.
+- **Files** — each file, its size and how much of it is done. Files you unticked show **Skipped**. Tick or untick a file's box to change what is downloaded, even while the torrent runs. At least one file stays ticked. If you untick everything still missing, the torrent finishes. If a finished torrent that isn't running gets a file back, it is no longer complete: it waits as stopped until you resume it, so nothing downloads unseen, and **Resume** downloads the new files. Unticking a file never deletes it.
 - **Peers** — the computers you are downloading from, with how much you received from and sent to each.
 - **Trackers** — the torrent's trackers. With none, peers come from the DHT and other peers.
 - **Pieces** — a map of the torrent's pieces: there, partly there, or missing.
 - **General** — the info hash, pieces, peers, how much was sent, the share ratio, how long it has been shared and the folder. What was sent and the time shared add up over all of the torrent's runs: they don't start again at 0 after a pause or a restart of MDM.
 
-The tabs stay once the torrent has finished, for as long as it is shared.
+A finished torrent keeps its window. Double-click it (with **On Double click** on **Properties**, the default), or right-click it → **Torrent** → **Details...**, to open it again: its files, to tick more of them, and its sharing. Its **Status** says **Sharing** while it is shared, and **General** shows its upload speed, the share ratio and its peers. Once it isn't shared, the tabs show what its files and pieces hold. On a phone, tap the torrent: its page's **Files** tab has **Choose files**.
 
 A torrent in a queue that gets no data for 5 minutes (no peers, or none that send) keeps looking for peers, but stops holding its queue's place: the queue's next download starts meanwhile, so one torrent without peers never holds up the rest. Its event log says so, and it counts again once data comes ([Queues and scheduler](queues-and-scheduler.md)).
 
@@ -94,6 +94,8 @@ The **Speed Limiter** tab of a torrent's window has, besides its download limit,
 
 Right-click a torrent in the list and open **Torrent**:
 
+- **Files...** — the torrent's files in a window of their own, to tick or untick them, running, stopped or finished.
+- **Details...** — the torrent's window (above), finished or not.
 - **Recheck files** — reads every piece of the torrent's files and checks it, for example after you moved files in or a disk had errors. A running torrent goes on afterwards and fetches what is missing. A stopped one stays stopped. Its event log says how much was found: a finished torrent with a damaged piece becomes stopped, and resuming it fetches the piece again.
 - **Reannounce** — asks the torrent's trackers for peers again now, instead of waiting for their next round. It works while the torrent runs or is shared.
 - **Add trackers...** — adds trackers, one address a line (`http`, `https` or `udp`). They are kept with the torrent, after the ones it has, and the **Trackers** tab shows them. A tracker on your computer or your local network is refused: MDM never contacts those ([why](torrent-security.md)).

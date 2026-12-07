@@ -583,6 +583,11 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Windows: MDM waiting in the notification area no longer stops answering for good when
+  Explorer announces a new taskbar twice in quick succession (restarts, display or session
+  changes); the tray icon and the window keep answering
+  ([#2728](https://github.com/anefzaoui/misterdownloadmanager/issues/2728); thanks to
+  [@3ALLBUY14](https://github.com/3ALLBUY14))
 - ✅ The app's own tests keep a torrent session they start on this computer (loopback, no DHT,
   local discovery or trackers), so running them no longer makes Windows Firewall ask about the
   test build

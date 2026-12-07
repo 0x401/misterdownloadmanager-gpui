@@ -123,7 +123,8 @@ enum Cmd {
         limit: Option<usize>,
     },
     /// Install (or update) yt-dlp for video downloads: its checksum list is verified against
-    /// yt-dlp's signing key, the program against that list.
+    /// yt-dlp's signing key, the program against that list. On Windows 7, a yt-dlp built for
+    /// Windows 7, with QuickJS for YouTube, checked against MDM's signed list.
     InstallYtdlp {
         /// The proxy for this run, instead of the app's Options → Proxy / Socks: "none", "system"
         /// (the system's settings; outside Windows the HTTPS_PROXY / HTTP_PROXY / ALL_PROXY

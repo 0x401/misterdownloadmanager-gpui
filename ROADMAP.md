@@ -589,6 +589,11 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Extracting keeps files and folders whose names are 231 to 255 characters long instead of deleting them as unsafe ([#2754](https://github.com/anefzaoui/misterdownloadmanager/pull/2754))
 - ✅ Torrents: IP blocklists keep lines whose description has colons or hyphens, and `.gz` lists of several parts are read whole ([#2753](https://github.com/anefzaoui/misterdownloadmanager/pull/2753))
 - ✅ Proxy auto-config: `dateRange()` reads single dates, ranges with years and wrong calls by the rules ([#2757](https://github.com/anefzaoui/misterdownloadmanager/pull/2757))
+- ✅ A link the browser hands over that a site's bot check refuses goes on from where the
+  browser's own download of it ended, when that is somewhere else (Moddb's mirror link, its file
+  on another server), as a refused link already did
+  ([#2614](https://github.com/anefzaoui/misterdownloadmanager/issues/2614), part of
+  [#668](https://github.com/anefzaoui/misterdownloadmanager/issues/668))
 - ✅ A file a server sends compressed (`Content-Encoding: gzip`, deflate, br or zstd, as an S3 or
   CloudFront object stored compressed) is saved as the file itself, uncompressed once it has
   arrived, with its own size; a `.tar.gz` sent so stays a `.tar.gz`, and data that doesn't

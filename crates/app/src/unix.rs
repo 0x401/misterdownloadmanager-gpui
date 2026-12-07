@@ -4664,6 +4664,35 @@ fn ns_app() -> Option<*mut objc2::runtime::AnyObject> {
     (!app.is_null()).then_some(app)
 }
 
+/// macOS: whether the system's appearance is dark now (System Settings → Appearance, Auto
+/// included), from `NSApplication.effectiveAppearance`, which follows it live; `None` off the
+/// main thread or before macOS 10.14. Not the window's: MDM sets the window's own appearance to
+/// its light or dark mode (`theme::apply_mode`), and from then on winit reports that one and
+/// hears no change of the system's, so a switch to Dark Mode went unseen until a restart (#2529).
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn macos_system_dark() -> Option<bool> {
+    use objc2::runtime::{AnyObject, Bool};
+    use objc2::{msg_send, sel};
+    use objc2_foundation::NSString;
+    // SAFETY: on the main thread (`ns_app`); `effectiveAppearance` is asked only where the
+    // application answers it, and gives an NSAppearance, whose `name` is an NSString.
+    unsafe {
+        let app = ns_app()?;
+        let answers: Bool = msg_send![app, respondsToSelector: sel!(effectiveAppearance)];
+        if !answers.as_bool() {
+            return None;
+        }
+        let appearance: *mut AnyObject = msg_send![app, effectiveAppearance];
+        if appearance.is_null() {
+            return None;
+        }
+        let name: *const NSString = msg_send![appearance, name];
+        // NSAppearanceNameDarkAqua, its high-contrast and vibrant variants.
+        Some(name.as_ref()?.to_string().contains("Dark"))
+    }
+}
+
 /// macOS: whether `NSApplication.sharedApplication` is currently the active foreground app with a
 /// visible, non-minimized titled window (#558).
 #[cfg(target_os = "macos")]

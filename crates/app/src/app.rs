@@ -18553,8 +18553,15 @@ fn alt_alone_released(events: &[egui::Event], down: &mut bool, alone: &mut bool)
                 *alone = false;
             }
             egui::Event::WindowFocused(false) => {
+                // Alt+Tab away: Windows lets go of Alt for the window as it loses the focus
+                // (winit's ModifiersChanged comes just before Focused(false)), with no other key
+                // seen (the system keeps the Tab). When the press, that release and the focus
+                // loss come in one pass (a slow frame: llvmpipe, Windows 7), the release isn't
+                // Alt alone: it opened the first menu in a window without the focus, and the menu
+                // stayed over the other program (#2658).
                 *down = false;
                 *alone = false;
+                released = false;
             }
             _ => {}
         }
@@ -21961,6 +21968,22 @@ mod alt_key_tests {
             &mut alone
         ));
         assert!(!alt_alone_released(&[alt(false)], &mut down, &mut alone));
+        // Alt+Tab away in one pass, as Windows and winit give it: Alt down, its release as the
+        // window loses the focus, then the focus loss; the Tab never reaches the window (#2658).
+        let tab_away = [
+            alt(true),
+            key(Key::AltLeft, true),
+            alt(false),
+            Event::WindowFocused(false),
+        ];
+        assert!(!alt_alone_released(&tab_away, &mut down, &mut alone));
+        // In two passes the focus count makes the release stale ([`App::frame`]'s epoch).
+        assert!(!alt_alone_released(&[alt(true)], &mut down, &mut alone));
+        assert!(!alt_alone_released(
+            &[alt(false), Event::WindowFocused(false)],
+            &mut down,
+            &mut alone
+        ));
     }
 }
 

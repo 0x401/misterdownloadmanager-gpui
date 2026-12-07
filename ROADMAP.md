@@ -635,6 +635,8 @@ Everything below ships together, in version 0.6.0, the next release.
   [anefzaoui/windows-link](https://github.com/anefzaoui/windows-link), pinned by commit, instead
   of a copy in this repository; CI checks the pinned commit is the published crate with that one
   change
+- ✅ Alt+Tab to another program no longer opens MDM's Tasks menu and leaves it on screen
+  ([#2658](https://github.com/anefzaoui/misterdownloadmanager/issues/2658))
 
 - ✅ Android: a torrent's files as folders when adding it and on its Torrent files page: a check
   box per folder that takes or leaves it whole, a search, filters by kind (audio, video, pictures,

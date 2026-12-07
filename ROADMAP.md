@@ -583,6 +583,9 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Helpers: the automatic updates of yt-dlp, gallery-dl, ffmpeg and Node.js wait while the
+  connection is metered (Windows 8 and later, NetworkManager on Linux), unless **Also on a
+  metered connection** is ticked ([#2486](https://github.com/anefzaoui/misterdownloadmanager/issues/2486))
 - ✅ Queues: a torrent that gets no data for 5 minutes keeps looking for peers without holding its queue's place, so the next download starts ([#2738](https://github.com/anefzaoui/misterdownloadmanager/issues/2738))
 - ✅ Torrents: a search over a torrent's files in **Add torrent**, **Torrent → Files...** and on
   the phone: text, patterns (`*.srt`, `Season 1/*.srt`, `*.mkv !*sample*`) and `/regular

@@ -1934,6 +1934,9 @@ pub struct App {
     /// set up from (so they are set up again only when that changes).
     debrid: mdm_debrid::Debrid,
     debrid_from: u64,
+    /// The latest setup of the accounts (`debrid_tick`): a setup made off the window's thread
+    /// applies only while it is still the latest.
+    debrid_setup: Arc<Mutex<u64>>,
     route: mdm_engine::Route,
     adapter_paused: Vec<u64>,
     /// Videos and galleries (#708): yt-dlp and gallery-dl take a speed limit only as they start
@@ -2900,6 +2903,7 @@ impl App {
             netwatch: Default::default(),
             debrid: Default::default(),
             debrid_from: 0,
+            debrid_setup: Default::default(),
             route: mdm_engine::Route::Any,
             adapter_paused: Vec::new(),
             helper_rates: HashMap::new(),
@@ -3913,7 +3917,9 @@ impl App {
     /// torrent session with it; what was stopped so starts again once the route lets it.
     /// Each frame (#44): the debrid accounts set up again when they, or MDM's network settings
     /// (the API calls take the same proxy, DNS and adapter), changed; then the services' host
-    /// lists read, off the window's thread. No account: no request at all.
+    /// lists read. Off the window's thread, the client too (#2640): making one reads the
+    /// system's certificates, which a slow disk held for 8 s with the window waiting. No
+    /// account: no client and no request at all.
     fn debrid_tick(&mut self) {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
@@ -3935,19 +3941,33 @@ impl App {
             .filter(|a| a.enabled)
             .filter_map(crate::settings::DebridAccount::account)
             .collect();
-        let Ok(http) = crate::debrid::http() else {
-            return;
+        // This setup is the latest: one still being made goes nowhere.
+        let setup = {
+            let mut latest = self.debrid_setup.lock().unwrap();
+            *latest += 1;
+            *latest
         };
-        let any = !accounts.is_empty();
-        self.debrid.set_accounts(accounts, http);
-        if any {
-            let debrid = self.debrid.clone();
-            self.rt.spawn(async move {
-                if let Err(e) = debrid.refresh_hosts().await {
-                    tracing::warn!("debrid host lists: {e:?}");
-                }
-            });
+        if accounts.is_empty() {
+            self.debrid.clear();
+            return;
         }
+        let (debrid, latest) = (self.debrid.clone(), self.debrid_setup.clone());
+        self.rt.spawn(async move {
+            let made = tokio::task::spawn_blocking(crate::debrid::http).await;
+            let Ok(Ok(http)) = made else {
+                return;
+            };
+            {
+                let latest = latest.lock().unwrap();
+                if *latest != setup {
+                    return;
+                }
+                debrid.set_accounts(accounts, http);
+            }
+            if let Err(e) = debrid.refresh_hosts().await {
+                tracing::warn!("debrid host lists: {e:?}");
+            }
+        });
     }
 
     /// Which account downloads go through (#44), for the windows that show and change it.
@@ -12813,12 +12833,18 @@ impl App {
             ctx.request_repaint_after(progress::SHOWN_WHOLE.saturating_sub(now.duration_since(at)));
         }
         if any_live {
-            // The list redraws as its progress clock ticks (every 250 ms), not a fixed
-            // 250 ms after this frame: a figure read on one tick is never left waiting
-            // for the next tick after the one it missed (#1441).
-            ctx.request_repaint_after(model::until_progress_tick(now));
-            // The speeds shown change on their own clock (#1176): a frame as it ticks.
-            ctx.request_repaint_after(model::until_shown(now));
+            if crate::renderer::on_processor() {
+                // Drawn on the processor (WARP, llvmpipe): once a second, on a tick of both
+                // clocks below (#2637).
+                ctx.request_repaint_after(model::until_on_processor_tick(now));
+            } else {
+                // The list redraws as its progress clock ticks (every 250 ms), not a fixed
+                // 250 ms after this frame: a figure read on one tick is never left waiting
+                // for the next tick after the one it missed (#1441).
+                ctx.request_repaint_after(model::until_progress_tick(now));
+                // The speeds shown change on their own clock (#1176): a frame as it ticks.
+                ctx.request_repaint_after(model::until_shown(now));
+            }
             // The list's progress figures, every 30 s while something runs: after a crash the
             // rows show about where each download was (torrents keep their own resume data,
             // files their state file; this is only what the list shows).
@@ -15540,7 +15566,9 @@ impl App {
             ctx,
         )
         .with_one_folder(self.settings.one_folder);
-        fi.remember = self.settings.change_folder_on_last;
+        // A folder the command line gave (`/p`, #2633) doesn't become the category's unless
+        // ticked: it is a script's choice, not the user's.
+        fi.remember = self.settings.change_folder_on_last && !fi.folder_given();
         fi.folders = self.settings.folder_history.clone();
         fi.nth = dialogs::Nth::free(self.file_infos.iter().map(|f| f.nth));
         if fi.nth != dialogs::Nth::FIRST {
@@ -16857,6 +16885,23 @@ impl App {
     /// runs (it was at most once a week). A new version's window comes to the front, as apps
     /// announce theirs. Not in off-screen test runs (their windows stay as asked).
     fn auto_update_check(&mut self, ctx: &egui::Context) {
+        // Windows 7's copy on Windows 10 or later (docs/windows-7.md): once, at the time of the
+        // check at start, the offer to switch to the regular copy, in Check for updates' window
+        // (its list and settings stay). Off-screen test runs only with their own feed, as below.
+        if crate::update::offers_switch()
+            && !self.settings.win7_switch_asked
+            && self.updates.is_none()
+            && crate::edition::UPDATE_CHECK
+            && self.started.elapsed() >= crate::help::CHECK_AFTER_START
+            && (!crate::offscreen() || std::env::var_os("MDM_UPDATE_FEED").is_some())
+        {
+            tracing::info!("Windows 7's copy on a newer Windows: offering the regular copy");
+            self.settings.win7_switch_asked = true;
+            self.dirty = true;
+            self.updates = Some(crate::help::Updates::switch(&self.rt, ctx));
+            self.raise_updates = true;
+            self.updates_auto = true;
+        }
         let now = chrono::Utc::now().timestamp();
         let first = self.update_checked_this_run.is_none()
             && self.started.elapsed() >= crate::help::CHECK_AFTER_START;
@@ -18514,8 +18559,15 @@ fn alt_alone_released(events: &[egui::Event], down: &mut bool, alone: &mut bool)
                 *alone = false;
             }
             egui::Event::WindowFocused(false) => {
+                // Alt+Tab away: Windows lets go of Alt for the window as it loses the focus
+                // (winit's ModifiersChanged comes just before Focused(false)), with no other key
+                // seen (the system keeps the Tab). When the press, that release and the focus
+                // loss come in one pass (a slow frame: llvmpipe, Windows 7), the release isn't
+                // Alt alone: it opened the first menu in a window without the focus, and the menu
+                // stayed over the other program (#2658).
                 *down = false;
                 *alone = false;
+                released = false;
             }
             _ => {}
         }
@@ -21922,6 +21974,22 @@ mod alt_key_tests {
             &mut alone
         ));
         assert!(!alt_alone_released(&[alt(false)], &mut down, &mut alone));
+        // Alt+Tab away in one pass, as Windows and winit give it: Alt down, its release as the
+        // window loses the focus, then the focus loss; the Tab never reaches the window (#2658).
+        let tab_away = [
+            alt(true),
+            key(Key::AltLeft, true),
+            alt(false),
+            Event::WindowFocused(false),
+        ];
+        assert!(!alt_alone_released(&tab_away, &mut down, &mut alone));
+        // In two passes the focus count makes the release stale ([`App::frame`]'s epoch).
+        assert!(!alt_alone_released(&[alt(true)], &mut down, &mut alone));
+        assert!(!alt_alone_released(
+            &[alt(false), Event::WindowFocused(false)],
+            &mut down,
+            &mut alone
+        ));
     }
 }
 

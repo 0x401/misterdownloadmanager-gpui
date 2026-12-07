@@ -29,7 +29,17 @@ pub fn torrent_file_identity(file: &std::fs::File) -> std::io::Result<[u64; 5]> 
         )
     } == 0
     {
-        return Err(std::io::Error::last_os_error());
+        let e = std::io::Error::last_os_error();
+        // Windows 7 has no FileIdInfo (Windows 8 and later) and refuses it as an invalid
+        // parameter: no file had an identity there, so every start of a torrent, a Resume after
+        // Pause too, asked about MDM's own files (#2648). Its file index then ([`file_index`]).
+        if !(cfg!(target_vendor = "win7")
+            && e.raw_os_error()
+                == Some(windows_sys::Win32::Foundation::ERROR_INVALID_PARAMETER as i32))
+        {
+            return Err(e);
+        }
+        id = file_index(file)?;
     }
     // SAFETY: the live handle and correctly sized output are valid for FileBasicInfo.
     if unsafe {
@@ -53,6 +63,33 @@ pub fn torrent_file_identity(file: &std::fs::File) -> std::io::Result<[u64; 5]> 
         basic.CreationTime as u64,
         0,
     ])
+}
+
+/// The file's volume and index as `FileIdInfo` gives them, from `GetFileInformationByHandle`
+/// (Windows XP and later), for Windows 7, which lacks `FileIdInfo`. On NTFS, the only file system
+/// [`keeps_file_ids`] lets through there (ReFS came with Windows 8), the index is the file's
+/// 64-bit reference number, `FileIdInfo`'s first 8 bytes on later Windows; the volume is the
+/// 32-bit serial number.
+#[cfg_attr(not(any(target_vendor = "win7", test)), allow(dead_code))]
+fn file_index(
+    file: &std::fs::File,
+) -> std::io::Result<windows_sys::Win32::Storage::FileSystem::FILE_ID_INFO> {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Storage::FileSystem::{
+        BY_HANDLE_FILE_INFORMATION, FILE_ID_INFO, GetFileInformationByHandle,
+    };
+    // SAFETY: every field of this output structure admits zero.
+    let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { zeroed() };
+    // SAFETY: the file owns a live handle and info is a writable output structure.
+    if unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut info) } == 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    let index = (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow);
+    // SAFETY: every field of this output structure admits zero.
+    let mut id: FILE_ID_INFO = unsafe { zeroed() };
+    id.VolumeSerialNumber = u64::from(info.dwVolumeSerialNumber);
+    id.FileId.Identifier[..8].copy_from_slice(&index.to_le_bytes());
+    Ok(id)
 }
 
 /// Whether the file's volume is NTFS or ReFS, where a file's index is its own and a recreated
@@ -84,6 +121,69 @@ fn keeps_file_ids(file: &std::fs::File) -> bool {
     let end = name.iter().position(|c| *c == 0).unwrap_or(name.len());
     let name = String::from_utf16_lossy(&name[..end]);
     name.eq_ignore_ascii_case("NTFS") || name.eq_ignore_ascii_case("ReFS")
+}
+
+#[cfg(test)]
+mod file_index_tests {
+    use super::*;
+
+    /// `FileIdInfo` as Windows 8 and later give it.
+    fn file_id_info(file: &std::fs::File) -> windows_sys::Win32::Storage::FileSystem::FILE_ID_INFO {
+        use std::os::windows::io::AsRawHandle;
+        use windows_sys::Win32::Storage::FileSystem::{
+            FILE_ID_INFO, FileIdInfo, GetFileInformationByHandleEx,
+        };
+        // SAFETY: every field of this output structure admits zero.
+        let mut id: FILE_ID_INFO = unsafe { zeroed() };
+        // SAFETY: the file owns a live handle and id is a writable output structure.
+        let ok = unsafe {
+            GetFileInformationByHandleEx(
+                file.as_raw_handle(),
+                FileIdInfo,
+                (&mut id as *mut FILE_ID_INFO).cast(),
+                size_of::<FILE_ID_INFO>() as u32,
+            )
+        };
+        assert_ne!(ok, 0, "{}", std::io::Error::last_os_error());
+        id
+    }
+
+    /// #2648: Windows 7's file index (no `FileIdInfo` there) is the number `FileIdInfo` gives on
+    /// NTFS: the same file opened again has it, another file has another, and the volume is
+    /// the serial number's 32 bits.
+    #[test]
+    fn windows_7s_file_index_is_file_id_infos_on_ntfs() {
+        let dir = tempfile::tempdir().unwrap();
+        let (a, b) = (dir.path().join("a.bin"), dir.path().join("b.bin"));
+        let fa = std::fs::File::create(&a).unwrap();
+        let fb = std::fs::File::create(&b).unwrap();
+        if !keeps_file_ids(&fa) {
+            eprintln!("the temporary folder isn't on NTFS or ReFS: not checked");
+            return;
+        }
+        let new = file_id_info(&fa);
+        let old = file_index(&fa).unwrap();
+        // ReFS's ids are 128 bits; NTFS's fill the first 8 bytes.
+        if new.FileId.Identifier[8..] != [0; 8] {
+            eprintln!("a ReFS volume: not checked");
+            return;
+        }
+        assert_eq!(old.FileId.Identifier, new.FileId.Identifier);
+        assert_ne!(old.FileId.Identifier, [0; 16]);
+        assert_eq!(
+            old.VolumeSerialNumber,
+            new.VolumeSerialNumber & u64::from(u32::MAX)
+        );
+        let again = std::fs::File::open(&a).unwrap();
+        assert_eq!(
+            file_index(&again).unwrap().FileId.Identifier,
+            old.FileId.Identifier
+        );
+        assert_ne!(
+            file_index(&fb).unwrap().FileId.Identifier,
+            old.FileId.Identifier
+        );
+    }
 }
 
 pub fn torrent_file_identity_at(path: &std::path::Path) -> std::io::Result<[u64; 5]> {
@@ -1468,6 +1568,14 @@ pub fn thin_frame_on(
 /// Windows 10 can't (DWMWA_CAPTION_COLOR is Windows 11's).
 pub(crate) fn windows_11() -> bool {
     windows_build().is_some_and(|build| build >= 22000)
+}
+
+/// Windows 10 or later (build 10240 and up): what the regular build needs (Rust's `-pc-` Windows
+/// targets), so a Windows 7 copy there offers to switch to it (update.rs `offers_switch`). Read
+/// from the registry, which says the truth to a program without Windows 10 in its manifest.
+#[cfg_attr(not(target_vendor = "win7"), allow(dead_code))]
+pub(crate) fn windows_10_or_later() -> bool {
+    windows_build().is_some_and(|build| build >= 10240)
 }
 
 fn windows_build() -> Option<u32> {
@@ -3386,6 +3494,19 @@ fn dpi_fns() -> DpiFns {
     };
     static FNS: std::sync::OnceLock<DpiFns> = std::sync::OnceLock::new();
     *FNS.get_or_init(|| {
+        let none = DpiFns {
+            get_dpi_for_window: None,
+            get_dpi_for_system: None,
+            adjust_window_rect_ex_for_dpi: None,
+            get_system_metrics_for_dpi: None,
+        };
+        // An off-screen test copy acting as Windows 7 (docs/windows-7.md), which has none of
+        // them: the older calls for the system's DPI, the only DPI Windows 7 has.
+        if crate::offscreen()
+            && std::env::var_os("MDM_TEST_NO_DPI_FUNCTIONS").is_some_and(|v| v == "1")
+        {
+            return none;
+        }
         let name: Vec<u16> = "user32.dll\0".encode_utf16().collect();
         // SAFETY: NUL-terminated System32 DLL name; module stays loaded for the process lifetime,
         // so retrieved function pointers remain valid and match user32's Win10 1607+ ABI.
@@ -3396,12 +3517,7 @@ fn dpi_fns() -> DpiFns {
                 LOAD_LIBRARY_SEARCH_SYSTEM32,
             );
             if module.is_null() {
-                return DpiFns {
-                    get_dpi_for_window: None,
-                    get_dpi_for_system: None,
-                    adjust_window_rect_ex_for_dpi: None,
-                    get_system_metrics_for_dpi: None,
-                };
+                return none;
             }
             macro_rules! proc {
                 ($sym:literal, $ty:ty) => {
@@ -3662,6 +3778,112 @@ mod dpi_import_tests {
         // Runtime lookup resolves cleanly and matches GDI/AdjustWindowRectEx on supported hosts.
         let fns = dpi_fns();
         assert!(system_dpi_with(fns.get_dpi_for_system) >= 96);
+    }
+}
+
+/// A message box with an error's icon and an OK button, for what MDM must say without a window
+/// of its own (no way of drawing one started). Returns when it is closed.
+pub fn message_box(title: &str, text: &str) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW};
+    let wide = |s: &str| -> Vec<u16> { s.encode_utf16().chain(std::iter::once(0)).collect() };
+    let (title, text) = (wide(title), wide(text));
+    // SAFETY: NUL-terminated texts that outlive the call; no owner window.
+    unsafe {
+        MessageBoxW(
+            std::ptr::null_mut(),
+            text.as_ptr(),
+            title.as_ptr(),
+            MB_OK | MB_ICONERROR,
+        );
+    }
+}
+
+/// A system message box with Yes and No (no owner window): true for Yes. For a question MDM asks
+/// when it can't draw a window of its own (Windows 7 without OpenGL 2.1, #2651). Used by Windows 7's
+/// build (no `gpu`); compiled everywhere.
+#[cfg_attr(gpu, allow(dead_code))]
+pub fn ask_yes_no(title: &str, text: &str) -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        IDYES, MB_ICONQUESTION, MB_YESNO, MessageBoxW,
+    };
+    let wide = |s: &str| -> Vec<u16> { s.encode_utf16().chain(std::iter::once(0)).collect() };
+    let (title, text) = (wide(title), wide(text));
+    // SAFETY: NUL-terminated texts that outlive the call; no owner window.
+    let answer = unsafe {
+        MessageBoxW(
+            std::ptr::null_mut(),
+            text.as_ptr(),
+            title.as_ptr(),
+            MB_YESNO | MB_ICONQUESTION,
+        )
+    };
+    answer == IDYES
+}
+
+/// Windows' own progress window (the shell's IProgressDialog: a title, two lines, a progress bar
+/// and Cancel, drawn and run by the shell on a thread of its own), for a download MDM makes when
+/// it can't draw a window of its own (Windows 7 without OpenGL 2.1: Mesa's llvmpipe, #2651).
+/// Closed when dropped. Used by Windows 7's build (no `gpu`); compiled everywhere.
+#[cfg_attr(gpu, allow(dead_code))]
+pub struct ShellProgress(windows::Win32::UI::Shell::IProgressDialog);
+
+#[cfg_attr(gpu, allow(dead_code))]
+impl ShellProgress {
+    /// Shown now, with `title` and `line` (its first line); None if the shell has none.
+    pub fn start(title: &str, line: &str) -> Option<ShellProgress> {
+        use windows::Win32::System::Com::{
+            CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
+        };
+        use windows::Win32::UI::Shell::{
+            CLSID_ProgressDialog, IProgressDialog, PROGDLG_NOMINIMIZE, PROGDLG_NORMAL,
+        };
+        use windows::core::HSTRING;
+        // SAFETY: COM on this thread (a second CoInitializeEx is harmless, and a thread already
+        // in another apartment keeps it); the dialog is a live interface from CoCreateInstance,
+        // its calls given NUL-terminated texts that outlive them, and no owner window.
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+            let dialog: IProgressDialog =
+                CoCreateInstance(&CLSID_ProgressDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+            dialog.SetTitle(&HSTRING::from(title)).ok()?;
+            dialog.SetLine(1, &HSTRING::from(line), false, None).ok()?;
+            dialog
+                .StartProgressDialog(
+                    None,
+                    None::<&windows::core::IUnknown>,
+                    PROGDLG_NORMAL | PROGDLG_NOMINIMIZE,
+                    None,
+                )
+                .ok()?;
+            Some(ShellProgress(dialog))
+        }
+    }
+
+    /// Its second line and its bar (`done` of `total`; a total of 0 leaves the bar as it is).
+    pub fn set(&self, line: &str, done: u64, total: u64) {
+        use windows::core::HSTRING;
+        // SAFETY: a live IProgressDialog; a NUL-terminated text that outlives the call.
+        unsafe {
+            let _ = self.0.SetLine(2, &HSTRING::from(line), false, None);
+            if total > 0 {
+                let _ = self.0.SetProgress64(done.min(total), total);
+            }
+        }
+    }
+
+    /// Cancel was pressed (or the window closed).
+    pub fn cancelled(&self) -> bool {
+        // SAFETY: a live IProgressDialog.
+        unsafe { self.0.HasUserCancelled().as_bool() }
+    }
+}
+
+impl Drop for ShellProgress {
+    fn drop(&mut self) {
+        // SAFETY: a live IProgressDialog, started by `start`.
+        unsafe {
+            let _ = self.0.StopProgressDialog();
+        }
     }
 }
 
@@ -8499,6 +8721,71 @@ pub fn thread_id() -> u32 {
     unsafe { windows_sys::Win32::System::Threading::GetCurrentThreadId() }
 }
 
+/// Tell `power` when the computer is about to sleep (`true`) and when it woke (`false`), on a
+/// thread of the system's own, so a window thread that is stuck as the computer goes to sleep
+/// doesn't hold the news back (crash.rs's freeze watchdog, #2537). Windows 8 and later
+/// (`PowerRegisterSuspendResumeNotification`, looked up at run time: Windows 7 has none, and
+/// its watchdog sees a sleep by its clocks alone). False when it couldn't be asked for.
+pub fn watch_power(power: fn(bool)) -> bool {
+    use windows_sys::Win32::System::LibraryLoader::{
+        GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
+    };
+    use windows_sys::Win32::System::Power::DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        DEVICE_NOTIFY_CALLBACK, PBT_APMRESUMEAUTOMATIC, PBT_APMRESUMESUSPEND, PBT_APMSUSPEND,
+    };
+    type Register = unsafe extern "system" fn(u32, *mut c_void, *mut *mut c_void) -> u32;
+    static POWER: std::sync::OnceLock<fn(bool)> = std::sync::OnceLock::new();
+    if POWER.set(power).is_err() {
+        return false;
+    }
+    unsafe extern "system" fn on_power(_: *const c_void, kind: u32, _: *const c_void) -> u32 {
+        let asleep = match kind {
+            PBT_APMSUSPEND => true,
+            PBT_APMRESUMEAUTOMATIC | PBT_APMRESUMESUSPEND => false,
+            _ => return 0,
+        };
+        if let Some(power) = POWER.get() {
+            power(asleep);
+        }
+        0
+    }
+    let name: Vec<u16> = "powrprof.dll\0".encode_utf16().collect();
+    // SAFETY: a NUL-terminated System32 DLL name; the module stays loaded for the process's
+    // life. The parameters are leaked: the system keeps the pointer for as long as the
+    // registration, which is never undone (the process's life). The callback only reads a
+    // `OnceLock` and stores atomics (crash.rs `power`), from any thread.
+    unsafe {
+        let module = LoadLibraryExW(
+            name.as_ptr(),
+            std::ptr::null_mut(),
+            LOAD_LIBRARY_SEARCH_SYSTEM32,
+        );
+        if module.is_null() {
+            return false;
+        }
+        let Some(register) = GetProcAddress(
+            module,
+            c"PowerRegisterSuspendResumeNotification".as_ptr().cast(),
+        ) else {
+            return false;
+        };
+        let register =
+            std::mem::transmute::<unsafe extern "system" fn() -> isize, Register>(register);
+        let params: &'static mut DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS =
+            Box::leak(Box::new(DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS {
+                Callback: Some(on_power),
+                Context: std::ptr::null_mut(),
+            }));
+        let mut handle: *mut c_void = std::ptr::null_mut();
+        register(
+            DEVICE_NOTIFY_CALLBACK,
+            (params as *mut DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS).cast(),
+            &mut handle,
+        ) == 0
+    }
+}
+
 /// Give this process's working set back to the system while every window is out of sight
 /// (#72, #2446: hidden to the tray or minimized): the pages go to the standby list, still in
 /// RAM, and come back on first touch (soft faults, no disk). What Task Manager's "Memory" column
@@ -11189,6 +11476,7 @@ pub fn copy_files(paths: &[&std::path::Path]) -> Result<(), String> {
 
 /// How long the share sheet's window waits for the share to end before it goes (a share the
 /// sheet never says ended: closed without choosing, on a Windows before 11).
+#[cfg(not(target_vendor = "win7"))]
 const SHARE_WAIT_MS: u32 = 5 * 60 * 1000;
 
 /// Windows' share sheet for the file at `path` (#1496): DataTransferManager through its interop
@@ -11199,6 +11487,7 @@ const SHARE_WAIT_MS: u32 = 5 * 60 * 1000;
 /// of its own, the window's: the sheet asks that thread for the file (`DataRequested`), and
 /// the window stays until the share is done or cancelled ([`SHARE_WAIT_MS`] at most). Returns
 /// once the sheet was asked for, or why it couldn't be.
+#[cfg(not(target_vendor = "win7"))]
 pub fn share_file(path: &std::path::Path) -> Result<(), String> {
     let (tx, rx) = std::sync::mpsc::channel();
     let path = path.to_owned();
@@ -11212,6 +11501,14 @@ pub fn share_file(path: &std::path::Path) -> Result<(), String> {
         .unwrap_or(Ok(()))
 }
 
+/// Windows 7's build (docs/windows-7.md): Windows 7 has no share sheet (DataTransferManager is
+/// Windows 10's WinRT), and a program that links WinRT's functions doesn't start there.
+#[cfg(target_vendor = "win7")]
+pub fn share_file(_path: &std::path::Path) -> Result<(), String> {
+    Err("Windows 7 has no share sheet".into())
+}
+
+#[cfg(not(target_vendor = "win7"))]
 fn share_on_this_thread(
     path: &std::path::Path,
     said: &std::sync::mpsc::Sender<Result<(), String>>,
@@ -11270,6 +11567,7 @@ fn share_on_this_thread(
 /// the file as a `StorageFile`, the window's DataTransferManager (through the desktop interop),
 /// and its `DataRequested` handler, which gives the sheet the file and closes the window once
 /// the share is done or cancelled. On the window's thread, with COM on it.
+#[cfg(not(target_vendor = "win7"))]
 fn share_prepare(
     hwnd: HWND,
     path: &std::path::Path,
@@ -11331,8 +11629,10 @@ fn share_prepare(
 }
 
 /// The share sheet's window ([`share_file`]): destroyed when dropped.
+#[cfg(not(target_vendor = "win7"))]
 struct ShareAnchor(HWND);
 
+#[cfg(not(target_vendor = "win7"))]
 impl ShareAnchor {
     /// A 1×1 window at the pointer, all but transparent (a window at alpha 0 counts as hidden);
     /// `show`: shown, activated and brought to the front (the tests make one never shown). The
@@ -11391,6 +11691,7 @@ impl ShareAnchor {
     }
 }
 
+#[cfg(not(target_vendor = "win7"))]
 impl Drop for ShareAnchor {
     fn drop(&mut self) {
         use windows_sys::Win32::UI::WindowsAndMessaging::DestroyWindow;
@@ -11428,6 +11729,7 @@ mod fileclip_tests {
     /// a downloaded file as a StorageFile from its path, the DataTransferManager of an MDM window
     /// through the desktop interop, and the handler that gives the sheet the file.
     #[test]
+    #[cfg(not(target_vendor = "win7"))]
     fn the_share_sheet_is_prepared_for_a_file() {
         super::com_on_this_thread();
         let dir = tempfile::tempdir().unwrap();
@@ -11847,6 +12149,120 @@ mod watch {
     }
 }
 
+/// Starts `exe` with `arg` elevated (Windows' admin prompt) and waits for it: its exit code,
+/// or why it didn't run (the prompt answered No: "cancelled"). `shown`: its windows are shown
+/// (Windows Update Standalone Installer's), else hidden (a helper of MDM's own).
+pub fn run_elevated(exe: &std::path::Path, arg: &str, shown: bool) -> Result<u32, String> {
+    use std::mem::{size_of, zeroed};
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Foundation::{CloseHandle, ERROR_CANCELLED, GetLastError};
+    use windows_sys::Win32::System::Threading::{
+        GetExitCodeProcess, INFINITE, WaitForSingleObject,
+    };
+    use windows_sys::Win32::UI::Shell::{
+        SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW,
+    };
+    use windows_sys::Win32::UI::WindowsAndMessaging::{SW_HIDE, SW_SHOWNORMAL};
+    let wide = |s: &std::ffi::OsStr| -> Vec<u16> { s.encode_wide().chain(Some(0)).collect() };
+    let file = wide(exe.as_os_str());
+    let verb = wide("runas".as_ref());
+    let params = wide(arg.as_ref());
+    // SAFETY: every field admits zero; the strings are NUL-terminated and outlive the call;
+    // the process handle, when one comes back, is waited on and closed below.
+    let mut info: SHELLEXECUTEINFOW = unsafe { zeroed() };
+    info.cbSize = size_of::<SHELLEXECUTEINFOW>() as u32;
+    info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
+    info.lpVerb = verb.as_ptr();
+    info.lpFile = file.as_ptr();
+    info.lpParameters = params.as_ptr();
+    info.nShow = if shown { SW_SHOWNORMAL } else { SW_HIDE };
+    // SAFETY: as above.
+    if unsafe { ShellExecuteExW(&mut info) } == 0 {
+        // SAFETY: reads this thread's last error.
+        let code = unsafe { GetLastError() };
+        return Err(if code == ERROR_CANCELLED {
+            "cancelled".to_owned()
+        } else {
+            std::io::Error::from_raw_os_error(code as i32).to_string()
+        });
+    }
+    if info.hProcess.is_null() {
+        return Err("no process".to_owned());
+    }
+    let mut code = 1u32;
+    // SAFETY: the handle ShellExecuteExW gave, waited on, read and closed once.
+    unsafe {
+        WaitForSingleObject(info.hProcess, INFINITE);
+        GetExitCodeProcess(info.hProcess, &mut code);
+        CloseHandle(info.hProcess);
+    }
+    Ok(code)
+}
+
+/// Whether Windows lacks `AddDllDirectory` (kernel32's): a Windows 7 SP1 without Microsoft's
+/// update KB3063858 (or KB2533623, or the SHA-2 update KB4474419, which bring it too). The yt-dlp
+/// built for Windows 7 can't start without it (mdm_tools' `winupdate`).
+pub fn dll_directories_missing() -> bool {
+    use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
+    let name: Vec<u16> = "kernel32.dll".encode_utf16().chain(Some(0)).collect();
+    // SAFETY: a NUL-terminated name; kernel32 is loaded in every process, and its handle isn't
+    // released (GetModuleHandleW takes no reference).
+    let kernel32 = unsafe { GetModuleHandleW(name.as_ptr()) };
+    if kernel32.is_null() {
+        return false;
+    }
+    // SAFETY: a loaded module's handle and a NUL-terminated ANSI name; the address is only
+    // compared, never called.
+    unsafe { GetProcAddress(kernel32, c"AddDllDirectory".as_ptr().cast()) }.is_none()
+}
+
+/// Windows' System32 folder as Windows gives it (GetSystemDirectoryW; System32 for a 32-bit MDM
+/// on 64-bit Windows too): never from `%SystemRoot%`, which any program that starts MDM sets.
+/// None unless absolute.
+pub fn system_folder() -> Option<std::path::PathBuf> {
+    use std::os::windows::ffi::OsStringExt;
+    use windows_sys::Win32::System::SystemInformation::GetSystemDirectoryW;
+    let mut buf = vec![0u16; 512];
+    loop {
+        // SAFETY: a buffer of the length given, which the call writes at most.
+        let n = unsafe { GetSystemDirectoryW(buf.as_mut_ptr(), buf.len() as u32) } as usize;
+        if n == 0 {
+            return None;
+        }
+        // Too small: `n` is the length it needs, its NUL included.
+        if n >= buf.len() {
+            buf.resize(n + 1, 0);
+            continue;
+        }
+        let path = std::path::PathBuf::from(std::ffi::OsString::from_wide(&buf[..n]));
+        return path.is_absolute().then_some(path);
+    }
+}
+
+/// Opens `path` to read it, letting others read it too but nobody write, rename or delete it
+/// while it is open: a file checked through this handle stays the file checked (KB3063858's
+/// package, until Windows' installer has read it).
+pub fn open_held(path: &std::path::Path) -> std::io::Result<std::fs::File> {
+    use std::os::windows::fs::OpenOptionsExt;
+    use windows_sys::Win32::Storage::FileSystem::FILE_SHARE_READ;
+    std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ)
+        .open(path)
+}
+
+/// Whether Windows itself is 64-bit, whatever this program's build (a 32-bit MDM on 64-bit
+/// Windows runs under WOW64).
+pub fn windows_is_64_bit() -> bool {
+    if cfg!(target_pointer_width = "64") {
+        return true;
+    }
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, IsWow64Process};
+    let mut wow64 = 0;
+    // SAFETY: the current process's pseudo handle, and a BOOL to write.
+    unsafe { IsWow64Process(GetCurrentProcess(), &mut wow64) != 0 && wow64 != 0 }
+}
+
 /// Why MDM can't connect (#2545, netcheck.rs): what Windows says about this computer's security
 /// programs and its firewall's rules. Every query only reads, except
 /// [`netcheck::disable_block_rules`], which the elevated `--firewall-unblock` helper alone calls.
@@ -12059,55 +12475,6 @@ pub mod netcheck {
         Ok(done)
     }
 
-    /// Starts `exe` with `arg` elevated (Windows' admin prompt) and waits for it: its exit code,
-    /// or why it didn't run (the prompt answered No: "cancelled").
-    pub fn run_elevated(exe: &Path, arg: &str) -> Result<u32, String> {
-        use std::mem::{size_of, zeroed};
-        use std::os::windows::ffi::OsStrExt;
-        use windows_sys::Win32::Foundation::{CloseHandle, ERROR_CANCELLED, GetLastError};
-        use windows_sys::Win32::System::Threading::{
-            GetExitCodeProcess, INFINITE, WaitForSingleObject,
-        };
-        use windows_sys::Win32::UI::Shell::{
-            SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW,
-        };
-        use windows_sys::Win32::UI::WindowsAndMessaging::SW_HIDE;
-        let wide = |s: &std::ffi::OsStr| -> Vec<u16> { s.encode_wide().chain(Some(0)).collect() };
-        let file = wide(exe.as_os_str());
-        let verb = wide("runas".as_ref());
-        let params = wide(arg.as_ref());
-        // SAFETY: every field admits zero; the strings are NUL-terminated and outlive the call;
-        // the process handle, when one comes back, is waited on and closed below.
-        let mut info: SHELLEXECUTEINFOW = unsafe { zeroed() };
-        info.cbSize = size_of::<SHELLEXECUTEINFOW>() as u32;
-        info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
-        info.lpVerb = verb.as_ptr();
-        info.lpFile = file.as_ptr();
-        info.lpParameters = params.as_ptr();
-        info.nShow = SW_HIDE;
-        // SAFETY: as above.
-        if unsafe { ShellExecuteExW(&mut info) } == 0 {
-            // SAFETY: reads this thread's last error.
-            let code = unsafe { GetLastError() };
-            return Err(if code == ERROR_CANCELLED {
-                "cancelled".to_owned()
-            } else {
-                std::io::Error::from_raw_os_error(code as i32).to_string()
-            });
-        }
-        if info.hProcess.is_null() {
-            return Err("no process".to_owned());
-        }
-        let mut code = 1u32;
-        // SAFETY: the handle ShellExecuteExW gave, waited on, read and closed once.
-        unsafe {
-            WaitForSingleObject(info.hProcess, INFINITE);
-            GetExitCodeProcess(info.hProcess, &mut code);
-            CloseHandle(info.hProcess);
-        }
-        Ok(code)
-    }
-
     /// Opens Windows' "Allow an app through Windows Firewall" page (Control Panel's Windows
     /// Defender Firewall, its Allowed apps page).
     pub fn open_allowed_apps() {
@@ -12132,6 +12499,7 @@ pub mod netcheck {
 /// its cost is unrestricted (a fixed or a variable data plan, an unknown cost, roaming, over its
 /// data limit), and its profile's name (a Wi-Fi's, "Ethernet 2"). None without a connection to
 /// the internet.
+#[cfg(not(target_vendor = "win7"))]
 pub fn network_state() -> Option<crate::metered::NetState> {
     use windows::Networking::Connectivity::{NetworkCostType, NetworkInformation};
     let profile = NetworkInformation::GetInternetConnectionProfile().ok()?;
@@ -12144,4 +12512,12 @@ pub fn network_state() -> Option<crate::metered::NetState> {
         .map(|n| n.to_string_lossy())
         .unwrap_or_default();
     Some(crate::metered::NetState { metered, network })
+}
+
+/// Windows 7's build (docs/windows-7.md): Windows 7 tells programs nothing about a metered
+/// connection (NetworkInformation is Windows 8's WinRT, which a Windows 7 program can't link), so
+/// none is known.
+#[cfg(target_vendor = "win7")]
+pub fn network_state() -> Option<crate::metered::NetState> {
+    None
 }

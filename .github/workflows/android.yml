@@ -173,6 +173,11 @@ jobs:
       - name: Design tokens
         run: python3 -I tools/android/phone-tokens.py --check
 
+      # The Play release notes built from CHANGELOG.md (release-meta.mjs): Play's limit, whole
+      # entries only, nothing the Play edition doesn't do (#2552).
+      - name: Play release notes
+        run: node --test tools/android/release-meta.test.mjs
+
       - name: Rust for Android
         run: |
           rustup show active-toolchain || rustup toolchain install
@@ -213,6 +218,12 @@ jobs:
       # edition's refusals.
       - name: Android core tests
         run: "cargo test -p mdm-app --features android-core --lib -- android:: edition::"
+
+      # The launch state machine (StartupMachine) and the activity's other JVM tests: no phone,
+      # no native library; the start-up fix's unit gate. skipCargo: this job's libraries are
+      # built for the emulator below, and the tests need none of them.
+      - name: Kotlin unit tests
+        run: gradle -p android testFullDebugUnitTest -Pmdm.abis=x86_64 -Pmdm.cargoProfile=android-ci -Pmdm.skipCargo=true --no-daemon
 
       # Both editions, for the emulator (x86_64), optimised without the release build's
       # whole-program optimisation (the android-ci profile, Cargo.toml).

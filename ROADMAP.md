@@ -583,6 +583,10 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Android: a scheduled queue starts at its start time with MDM closed, the screen off and the
+  phone dozing, stops at its stop time, never twice, and its alarm is set again after a restart;
+  without Alarms & reminders a notice starts it with a tap
+  ([#2515](https://github.com/anefzaoui/misterdownloadmanager/issues/2515))
 - ✅ Freeze reports: a window waiting while the computer reads MDM's memory back from its disk isn't reported as a freeze ([#2196](https://github.com/anefzaoui/misterdownloadmanager/issues/2196))
 - ✅ No freeze report for a window that stalls as the PC goes to sleep: the time Windows says it sleeps and wakes isn't counted ([#2537](https://github.com/anefzaoui/misterdownloadmanager/issues/2537))
 - ✅ A file the browser hands over under a hash name is named by the server's own name, else by
@@ -803,8 +807,8 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Android browser: Video found offers the stream an HLS or DASH page plays ([#2479](https://github.com/anefzaoui/misterdownloadmanager/issues/2479))
 - ✅ Android: a finished torrent's page shows its size, files, folder, ratio and sharing, with Stop
   sharing / Start sharing ([#2477](https://github.com/anefzaoui/misterdownloadmanager/issues/2477))
-- ✅ Android: a queue's start time asks for Alarms & reminders, and opens MDM shortly before the
-  start without it ([#2476](https://github.com/anefzaoui/misterdownloadmanager/issues/2476))
+- ✅ Android: a queue's start time asks for Alarms & reminders, and says what happens without it
+  ([#2476](https://github.com/anefzaoui/misterdownloadmanager/issues/2476))
 - ✅ Android: Delete with files removes a finished torrent's files (Android 11 and later)
   ([#2475](https://github.com/anefzaoui/misterdownloadmanager/issues/2475))
 - ✅ Android: Add a link's Rename asks for the file's name, in its folder, and leaves the category's

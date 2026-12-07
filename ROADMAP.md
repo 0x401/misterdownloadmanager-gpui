@@ -583,6 +583,7 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Scheduler: the Schedule tab's check boxes, lines and time boxes in one column
 - ✅ Windows: i, l and ı keep their width in the classic text at 125 %, where they ran together (Turkish showed it most) ([#2594](https://github.com/anefzaoui/misterdownloadmanager/issues/2594))
 - ✅ The progress window's share downloaded in plain brackets outside English, `(%4,66)` ([#2594](https://github.com/anefzaoui/misterdownloadmanager/issues/2594))
 - ✅ A download whose server never says the size is no longer listed as complete when it was cut short: MDM asks the server once more when it ends, and fails it when the file goes on; where nothing can tell, its log says the size couldn't be checked ([#2222](https://github.com/anefzaoui/misterdownloadmanager/issues/2222))

@@ -350,6 +350,12 @@ pub struct Shell {
     // Navigation and window chrome — what route is on screen and how it looks.
     pub(crate) route: Route,
     pub(crate) dark: bool,
+    /// The person picked a mode with the title bar's toggle: the system's
+    /// appearance no longer changes it while this window runs (#2529).
+    pub(crate) dark_pinned: bool,
+    /// The system's appearance, watched so a change applies at once — the
+    /// frame that wakes on it. Only the toggle stops it.
+    _appearance: Subscription,
     pub(crate) focus: FocusHandle,
     pub(crate) bounds_dirty: bool,
     pub(crate) bounds_saved: std::time::Instant,
@@ -1072,7 +1078,27 @@ impl Shell {
             .collect();
         let mut shell = Self {
             route: start_route(),
-            dark: theme::dark_from_env(),
+            dark: theme::start_dark(window),
+            // A forced mode (`MDM_DARK`) is not the system's to change.
+            dark_pinned: theme::dark_from_env(),
+            // The system's look, applied as it changes (#2529): while the
+            // person has not picked a mode, AppKit's or the desktop's change
+            // of Dark Mode repaints in the frame that reports it.
+            _appearance: {
+                let this = cx.entity().downgrade();
+                window.observe_window_appearance(move |window, cx| {
+                    let dark = theme::appearance_dark(window.appearance());
+                    this.update(cx, |this, cx| {
+                        if this.dark_pinned || this.dark == dark {
+                            return;
+                        }
+                        this.dark = dark;
+                        theme::apply(cx, dark);
+                        cx.notify();
+                    })
+                    .ok();
+                })
+            },
             focus: cx.focus_handle(),
             runner: crate::engine::engine().runner.clone(),
             jobs: crate::engine::engine().jobs.clone(),
@@ -1190,6 +1216,11 @@ impl Shell {
             table: None,
             table_data: std::rc::Rc::new(std::cell::RefCell::new(downloads::Snapshot::default())),
         };
+
+        // The kit's components paint from its own theme: the mode this window
+        // opens in (the system's, or the forced one) goes in before the first
+        // frame, so nothing flashes the library's greys (#2529).
+        theme::apply(cx, shell.dark);
 
         // The session loads librqbit's saved torrents itself; bridge each
         // restored row to its torrent so its progress keeps updating.

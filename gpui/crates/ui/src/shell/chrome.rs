@@ -366,6 +366,9 @@ impl Shell {
                                 .accessibility_label(label)
                                 .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
                                     this.dark = !this.dark;
+                                    // The person chose: the system's mode no
+                                    // longer changes this window's (#2529).
+                                    this.dark_pinned = true;
                                     theme::apply(cx, this.dark);
                                     cx.notify();
                                 }))

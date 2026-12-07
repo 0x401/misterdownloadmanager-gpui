@@ -1896,11 +1896,9 @@ impl Progress {
                     Some(frac) if crate::i18n::code() == "en" => {
                         format!("{} ( {:.2} % )", size3(item.downloaded), frac * 100.0) // not translated: English path (IDM's spacing)
                     }
-                    Some(frac) => format!(
-                        "{} ( {} )",
-                        size3(item.downloaded),
-                        crate::i18n::percent(frac, 2)
-                    ),
+                    Some(frac) => {
+                        share_in_brackets(&size3(item.downloaded), &crate::i18n::percent(frac, 2))
+                    }
                 },
             ),
             (
@@ -3017,6 +3015,13 @@ fn spoken_name(caption: &str, value: &str) -> String {
     name.replace('&', "&&")
 }
 
+/// The amount received with its share, in a language other than English: plain brackets around
+/// the share as the language writes it, "10,808 MB (%4,66)" (#2594). English keeps IDM's
+/// "( 4.66 % )": the spaces inside were IDM's English layout, not a rule of the other languages.
+fn share_in_brackets(size: &str, share: &str) -> String {
+    format!("{size} ({share})")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3226,6 +3231,14 @@ mod tests {
             60.0,
             "never past the Info column"
         );
+    }
+
+    /// Other languages put their share in plain brackets, without English's inner spaces
+    /// (#2594: Turkish showed "( %4,66 )").
+    #[test]
+    fn a_translated_share_sits_in_plain_brackets() {
+        assert_eq!(share_in_brackets("10,808 MB", "%4,66"), "10,808 MB (%4,66)");
+        assert_eq!(share_in_brackets("1,5 MB", "4,66 %"), "1,5 MB (4,66 %)");
     }
 
     /// A download of unknown size has no percentage in its title (from #384).

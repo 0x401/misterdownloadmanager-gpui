@@ -9081,7 +9081,7 @@ pub fn gl_driver(gl: &eframe::glow::Context) -> String {
 /// delay-loaded (build.rs, `/DELAYLOAD:opengl32.dll`): nothing has loaded an `opengl32.dll` before
 /// OpenGL's first start, and once this one is loaded by its full path, every later load by name
 /// (eframe's, GDI's pixel formats, the delay-loaded imports) is answered with it, as Windows does
-/// for a DLL of that name loaded already. Its own DLLs (pal1000's `libgallium_wgl.dll`) come from
+/// for a DLL of that name loaded already. Its own DLLs (Mesa's `libgallium_wgl.dll`) come from
 /// its folder, the rest from System32 only. It stays loaded for the process's life.
 ///
 /// Refused when an `opengl32.dll` is loaded already (Windows' own: a start with OpenGL before
@@ -9108,9 +9108,10 @@ pub fn load_mesa(dll: &std::path::Path) -> Result<(), String> {
             path_of(before)
         ));
     }
-    // pal1000's gallium has Mesa's Direct3D 12 driver too, which would draw on WARP again:
-    // llvmpipe only. Set before Mesa is loaded (its C runtime takes the environment then); MDM
-    // itself reads no GALLIUM_ variable.
+    // llvmpipe only: MDM's own Mesa build has no Direct3D 12 driver, but pal1000's (what lists
+    // before it named, still installed where it was) has, which would draw on WARP again. Set
+    // before Mesa is loaded (its C runtime takes the environment then); MDM itself reads no
+    // GALLIUM_ variable.
     // SAFETY: Windows' environment is the process's own block, written through Rust's lock.
     unsafe { std::env::set_var("GALLIUM_DRIVER", "llvmpipe") };
     let path: Vec<u16> = dll.as_os_str().encode_wide().chain(Some(0)).collect();

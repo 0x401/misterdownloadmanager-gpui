@@ -1475,7 +1475,7 @@ pub fn gl_driver_frame<'a>(
     let driver = |m: &str| {
         let m = m.to_ascii_lowercase();
         m == "opengl32.dll"
-            // Mesa's (#476: llvmpipe; pal1000's build keeps its drivers here).
+            // Mesa's (#476: llvmpipe, its driver and LLVM in this one DLL beside its opengl32.dll).
             || m == "libgallium_wgl.dll"
             || (m.starts_with("ig") && m.contains("icd") && m.ends_with(".dll"))
             || m.starts_with("nvoglv")

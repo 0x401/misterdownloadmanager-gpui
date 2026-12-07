@@ -40,9 +40,10 @@ they are. **Not now** keeps the Windows 7 copy, and it isn't asked again.
   OpenGL only. Windows' own OpenGL (version 1.1, what a PC without its graphics driver, a virtual
   machine without its guest tools or Remote Desktop gets) can't draw them. MDM then offers **Mesa's
   software renderer** (llvmpipe), as Windows 10 and 11 do where no graphics card draws: a message
-  asks whether to download it (about 63 MB, from Mesa's builds on GitHub, checked against MDM's
-  signed list), Windows' own progress window shows the download, and MDM starts again and draws
-  with it, on 64-bit and 32-bit Windows 7. It uses the processor instead of a graphics card, so the
+  asks whether to download it (about 15 MB on 64-bit Windows 7 and 13 MB on 32-bit, MDM's own
+  build of Mesa on GitHub, made for Windows 7 and later, checked against MDM's signed list),
+  Windows' own progress window shows the download, and MDM starts again and draws with it, on
+  64-bit and 32-bit Windows 7. It uses the processor instead of a graphics card, so the
   windows come up a few seconds slower. Choose **No** to install your graphics card's driver
   instead. Once a graphics driver with OpenGL 2.1 or later is there, MDM draws with it again.
 - **For video pages, one Windows update for yt-dlp:** the yt-dlp built for Windows 7 needs two

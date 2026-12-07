@@ -84,6 +84,7 @@ Right-click a torrent in the list and open **Torrent**:
 - **Download in order** — downloads the torrent's files from their start (see below). Click it again to go back to the rarest pieces first.
 - **First and last pieces first** — with **Download in order**, each file's first and last pieces come before the rest. It's on by default.
 - **Copy magnet link** — copies a magnet link for the torrent, with its trackers.
+- **Save .torrent file as...** — saves a copy of the torrent's `.torrent` file where you choose, named after the torrent, for example to add it to another computer or another program. MDM keeps one for every torrent, so it works after the torrent finished too. A magnet link has one once its list of files is known (before that the item is greyed).
 
 Each command's outcome goes into the torrent's event log; hover its **Status** cell in the list to read it.
 

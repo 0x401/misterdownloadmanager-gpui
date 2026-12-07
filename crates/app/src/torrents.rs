@@ -294,6 +294,29 @@ pub fn save_torrent(hash: &str, bytes: &[u8]) -> std::io::Result<()> {
     std::fs::rename(&tmp, &path)
 }
 
+/// Torrent → Save .torrent file as... (#2738): the .torrent kept for `hash` written to `to`.
+pub fn export_torrent(hash: &str, to: &Path) -> std::io::Result<()> {
+    let kept = torrent_file(hash)
+        .ok_or_else(|| std::io::Error::other(crate::i18n::t("no data folder").to_owned()))?;
+    copy_kept(&kept, to)
+}
+
+/// `from`'s bytes written to `to`: read whole first, so a `to` that is `from` itself (the data
+/// folder chosen in the Save dialog) is rewritten with the same bytes, never emptied.
+fn copy_kept(from: &Path, to: &Path) -> std::io::Result<()> {
+    let bytes = std::fs::read(from)?;
+    std::fs::write(to, bytes)
+}
+
+/// The name Save .torrent file as... suggests for the torrent named `name`: one plain file
+/// name ending in `.torrent`.
+pub fn torrent_file_name(name: &str) -> String {
+    let name = mdm_engine::naming::sanitize(name);
+    let stem = name.trim_end_matches(".torrent");
+    let stem = if stem.is_empty() { "download" } else { stem };
+    format!("{stem}.torrent")
+}
+
 /// A change of a torrent's kept files, beside the window.
 type Change = Box<dyn FnOnce() + Send>;
 
@@ -2396,6 +2419,33 @@ pub fn remote_choice(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn saving_a_torrent_file_copies_the_kept_one() {
+        let tmp = tempfile::tempdir().unwrap();
+        let kept = tmp.path().join("kept.torrent");
+        std::fs::write(&kept, b"d4:infod4:name1:aee").unwrap();
+        let to = tmp.path().join("chosen.torrent");
+        super::copy_kept(&kept, &to).unwrap();
+        assert_eq!(std::fs::read(&to).unwrap(), b"d4:infod4:name1:aee");
+        // The kept file chosen as the target stays whole.
+        super::copy_kept(&kept, &kept).unwrap();
+        assert_eq!(std::fs::read(&kept).unwrap(), b"d4:infod4:name1:aee");
+        // A folder that isn't there: an error to show, nothing made.
+        let gone = tmp.path().join("no-such-folder").join("x.torrent");
+        assert!(super::copy_kept(&kept, &gone).is_err());
+        assert!(!gone.exists());
+    }
+
+    #[test]
+    fn a_saved_torrent_file_is_named_after_the_torrent() {
+        use super::torrent_file_name as name;
+        assert_eq!(name("Open Movie Night"), "Open Movie Night.torrent");
+        assert_eq!(name("clip.mkv"), "clip.mkv.torrent");
+        assert_eq!(name("set.torrent"), "set.torrent");
+        assert!(!name("a/b\\c:d").contains(['/', '\\', ':']));
+        assert_eq!(name(""), "download.torrent");
+    }
+
     use super::*;
 
     /// A session started before the clock's first `set_config` (a magnet link Windows started

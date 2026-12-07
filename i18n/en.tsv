@@ -5299,6 +5299,9 @@
 #. text in categories.rs; text in phoneoptions.rs; text in a download's Properties window; text in the Add torrent window
 #. verb: a phone's form's main button: keep what was typed
 	Save	Save
+#. message or event log entry in the main window
+#. a message's window title: saving a torrent's .torrent file failed
+	Save .torrent file	Save .torrent file
 #. text in settingsnames.rs; checkbox in the Add torrent window
 #. Torrent settings: download http/https .torrent links as normal files instead of opening Add torrent (#1958)
 	Save .torrent links as a normal download	Save .torrent links as a normal download
@@ -5311,6 +5314,9 @@
 #. Options → Save to, a check box: new downloads of every category go to General's folder; {category} is General's name
 #. {category} = a category name such as "Music" (keep the braces as they are)
 	Save every download in "{category}" category's folder	Save every download in "{category}" category's folder
+#. text in phonedl.rs
+#. the phone's selection menu: save a copy of the torrent's .torrent file in a folder
+	Save the .torrent file	Save the .torrent file
 #. text in batchphone.rs; text in a dialog box; text in gallerydlg.rs; text in galleryphone.rs; text in grabberphone.rs; text in the Options window; text in phonesettings.rs; text in a download's Properties window; text in the Add torrent window; text in torrentphone.rs; text in the Download video window; text in videophone.rs
 #. the phone's Add a link sheet: where the file is saved
 #. tab title: where downloads are saved
@@ -6235,6 +6241,10 @@
 #. text in the Download video window
 #. why Download Now is greyed in Download video: Part's times are the whole video's (untick Only a part to download it whole)
 	That's the whole video: change From or To, or untick Only a part	That's the whole video: change From or To, or untick Only a part
+#. message or event log entry in the main window
+#. a message: the torrent's .torrent file could not be written where the user chose; {error} is the system's reason
+#. {error} = an error message (keep the braces as they are)
+	The .torrent file could not be saved: {error}	The .torrent file could not be saved: {error}
 #. text in torrent downloads
 #. an error: the copy of the .torrent file the app keeps is missing
 	the .torrent file kept for it is gone	the .torrent file kept for it is gone
@@ -9701,6 +9711,10 @@ menu	S&ettings...	S&ettings...
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 menu	S&top queue	S&top queue
+#. menu command in the main window
+#. right-click → Torrent: save a copy of the torrent's .torrent file (its list of files and pieces) where the user chooses
+#. the trailing ... means it opens a window: keep it
+menu	Save .torrent file as...	Save .torrent file as...
 #. menu command in the main window
 #. command: opens this queue's schedule (when it starts and stops)
 menu	Schedule	Schedule

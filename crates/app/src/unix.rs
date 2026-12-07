@@ -4034,6 +4034,14 @@ pub fn dump_now() -> bool {
     })
 }
 
+/// The computer's sleep and wake for crash.rs's freeze watchdog (win32.rs has Windows' power
+/// notifications). Not asked for here: Linux's and macOS's monotonic clocks stop while the
+/// computer sleeps and their wall clocks don't, so the watchdog sees every sleep by its clocks,
+/// and a sleep that cuts a report short by the same clocks, after it.
+pub fn watch_power(_power: fn(bool)) -> bool {
+    false
+}
+
 /// This thread's id as the dump knows it: the tid on Linux; on macOS none (the dump's ids are
 /// Mach port names of the monitor's own; the window thread is found as the main thread).
 #[allow(unsafe_code)]

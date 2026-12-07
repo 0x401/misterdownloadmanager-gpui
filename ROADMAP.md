@@ -665,6 +665,10 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Tests never open the browser or another program on the computer they run on: the expired-link
   tests had opened their test server's page in the browser of whoever was using it
 - ✅ README: a first look at the Android app, coming soon to Google Play
+- ✅ Android: a launch that says where it stopped, instead of a blue window: the start reports the
+  stage it reached (native library, engine, interface, first frame), the screen waits 20 seconds
+  at most, and a start that fails shows the stage, the last log lines and **Try again**, **Copy
+  details** and **Share log**
 - ✅ Settings: **Options → Export / Import...** saves them in a file or copies them as text to paste
   on another computer or phone, and reads either back, showing every change before it is made; no
   passwords, download list or window places in it
@@ -673,7 +677,6 @@ Everything below ships together, in version 0.6.0, the next release.
   that run a program unticked), on each group's heading and on each entry of a list (one site rule
   from a file, not the rest); **Apply** makes only those ticked and says how many; on the phone too
   ([#2600](https://github.com/anefzaoui/misterdownloadmanager/issues/2600))
-
 - ✅ Tests: the browser popup's icon test waits for the system's answer instead of a 5-second clock
 
 - ✅ Android browser: a site's own "open in the app" page that can't open the app by itself takes

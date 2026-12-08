@@ -15,7 +15,7 @@ use mdm_core::{Pick, Status, Task, ago, bytes, duration, eta, rate};
 use self::table::Row;
 use crate::theme::{Tokens, layout};
 
-use super::overlays::ChecksumDialog;
+use super::overlays::{ChecksumDialog, ConfirmKind};
 use super::*;
 
 mod table;
@@ -699,6 +699,7 @@ impl Shell {
         };
         let folder = meta.folder_in_with_subfolder(&dir, create_subfolder);
         let size = meta.total();
+        let hash = meta.info_hash.clone();
         let torrent_id = hub.start_meta(meta, dir, create_subfolder, files, paused);
         self.next_id += 1;
         let id = self.next_id;
@@ -712,6 +713,9 @@ impl Shell {
         };
         row.size = Some(size);
         row.torrent_id = Some(torrent_id);
+        // The hash the sheet already knows: Torrent → Save .torrent file as...
+        // and the restored session's bridge both read it (#2813).
+        row.torrent_hash = Some(hash);
         self.selection.set(id);
         self.tasks.insert(0, row);
         self.persist();
@@ -1457,10 +1461,83 @@ impl Shell {
                     result_for: String::new(),
                 });
             }
+            MenuAction::SaveTorrent => {
+                self.save_torrent_file(&first, window, cx);
+            }
+            MenuAction::DeleteMissing => self.ask_delete_missing(window, cx),
             MenuAction::Trash => self.ask_delete(ids, true, window, cx),
             MenuAction::Remove => self.ask_delete(ids, false, window, cx),
         }
         cx.notify();
+    }
+    /// Torrent → Save .torrent file as... (#2813): the `.torrent` MDM keeps for
+    /// the torrent, written where the system's save dialog says, named after the
+    /// torrent. Upstream keeps the bytes whole in hand, so choosing MDM's own
+    /// kept file rewrites it rather than emptying it.
+    fn save_torrent_file(&mut self, task: &Task, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(hash) = task.torrent_hash.clone() else {
+            return;
+        };
+        let suggested = mdm_core::torrent::torrent_file_name(&task.name);
+        let Some(to) = super::files::pick_save_path(&tr("Save .torrent file"), &suggested) else {
+            return;
+        };
+        // Upstream says nothing when the copy is written: only a failure is a
+        // message.
+        if let Err(why) = mdm_core::torrent::export_torrent(&hash, std::path::Path::new(&to)) {
+            let text = fmt(
+                tr("The .torrent file could not be saved: {error}"),
+                &[("error", &data(&why))],
+            );
+            window.push_notification(
+                Notification::error(text).title(tr("Save .torrent file")),
+                cx,
+            );
+        }
+    }
+    /// Delete Missing (#2586): finished downloads whose file is gone leave the
+    /// list, after the question; nothing on disk is deleted. A list with
+    /// nothing missing says so instead of asking.
+    fn ask_delete_missing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let missing = self.missing_rows();
+        if missing.is_empty() {
+            window.push_notification(
+                Notification::info(tr("No missing downloads found.")).title(tr("Delete Missing")),
+                cx,
+            );
+            return;
+        }
+        let count = missing.len() as u64;
+        let text = fmt(
+            &tn(
+                count,
+                "Remove {n} missing download from the list? Only the list entry will be \
+                 removed; no files on disk will be deleted.",
+                "Remove {n} missing downloads from the list? Only the list entries will be \
+                 removed; no files on disk will be deleted.",
+            ),
+            &[("n", &data(count))],
+        );
+        let mut ids: Vec<u64> = missing.iter().map(|task| task.id).collect();
+        ids.sort_unstable();
+        self.confirm_delete_kind(
+            text,
+            ids,
+            count,
+            false,
+            count,
+            ConfirmKind::DeleteMissing,
+            window,
+            cx,
+        );
+    }
+    /// Finished rows whose file is gone (#2586), in list order.
+    pub(crate) fn missing_rows(&self) -> Vec<&Task> {
+        self.tasks
+            .iter()
+            .filter(|task| task.status == Status::Done)
+            .filter(|task| !task.path().exists())
+            .collect()
     }
     /// The selected download's properties, as a strip along the bottom of the
     /// list: what it is and how its segments stand on the left, its numbers in

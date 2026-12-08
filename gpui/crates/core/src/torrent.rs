@@ -111,6 +111,71 @@ pub fn with_extra_trackers(bytes: &[u8], list: &[String]) -> Option<(Vec<u8>, us
     }
 }
 
+/// The `.torrent` the session keeps for `hash`: librqbit's own state file,
+/// `<data dir>/torrent/<hash>.torrent`. That is the copy upstream's Torrent →
+/// Save .torrent file as... writes out (#2813).
+pub fn kept_torrent_path(hash: &str) -> PathBuf {
+    crate::store::data_dir()
+        .join("torrent")
+        .join(format!("{hash}.torrent"))
+}
+
+/// The kept `.torrent`'s bytes, when the session has one: a magnet's arrives
+/// with its file list, a `.torrent`'s at once.
+pub fn kept_torrent(hash: &str) -> Option<Vec<u8>> {
+    mdm_torrent::read_file(&kept_torrent_path(hash)).ok()
+}
+
+/// The name Save .torrent file as... suggests for the torrent named `name`:
+/// one plain file name ending in `.torrent`.
+pub fn torrent_file_name(name: &str) -> String {
+    let name = mdm_engine::naming::sanitize(name);
+    let stem = name.trim_end_matches(".torrent");
+    let stem = if stem.is_empty() { "download" } else { stem };
+    format!("{stem}.torrent")
+}
+
+/// `hash`'s kept `.torrent` written to `to` (#2813).
+pub fn export_torrent(hash: &str, to: &std::path::Path) -> Result<(), String> {
+    copy_kept(&kept_torrent_path(hash), to)
+}
+
+/// `from`'s bytes written to `to`: read whole first, so a `to` that is `from`
+/// itself (the kept file chosen in the Save dialog) is rewritten with the same
+/// bytes, never emptied.
+pub fn copy_kept(from: &std::path::Path, to: &std::path::Path) -> Result<(), String> {
+    let bytes = std::fs::read(from).map_err(|why| why.to_string())?;
+    std::fs::write(to, bytes).map_err(|why| why.to_string())
+}
+
+/// The trackers `offered` brings that the list's copy of `hash` lacks (#2816).
+/// Trackers on this computer or the local network are never offered.
+pub fn missing_trackers(hash: &str, offered: &[String], proxied: bool) -> Vec<String> {
+    let have = kept_torrent(hash)
+        .map(|bytes| mdm_torrent::trackers::listed(&bytes))
+        .unwrap_or_default();
+    mdm_torrent::trackers::missing(&have, offered, proxied)
+}
+
+/// The trackers a magnet link or a `.torrent`'s bytes bring, as the list keeps
+/// them: what a torrent added again offers (#2816).
+pub fn offered_trackers(url: &str, bytes: Option<&[u8]>) -> Vec<String> {
+    match bytes {
+        Some(bytes) => mdm_torrent::trackers::listed(bytes),
+        None => mdm_torrent::trackers::in_magnet(url),
+    }
+}
+
+/// Whether the Add sheet's folder can be written to (#2828): made when it isn't
+/// there, then a probe file is written and removed. `Err` is the system's own
+/// reason, as the sheet quotes it.
+pub fn can_write(dir: &std::path::Path) -> Result<(), String> {
+    std::fs::create_dir_all(dir).map_err(|why| why.to_string())?;
+    let probe = dir.join(".mdm-write-test");
+    std::fs::write(&probe, b"").map_err(|why| why.to_string())?;
+    std::fs::remove_file(&probe).map_err(|why| why.to_string())
+}
+
 pub fn torrent_proxy(p: &ProxySettings) -> Option<String> {
     if p.mode != ProxyMode::Manual {
         return None;
@@ -502,6 +567,33 @@ impl TorrentHub {
             paused,
         );
         id
+    }
+
+    /// Give a torrent already in the list the trackers `list` brings (#2816):
+    /// what the Add sheet offers when the same torrent is added again. The kept
+    /// `.torrent` is rewritten, and a running session's copy is added again so
+    /// the new trackers are used at once. `Ok` is how many were new.
+    pub fn add_trackers(&self, hash: &str, list: &[String]) -> Result<usize, String> {
+        let bytes = kept_torrent(hash).ok_or_else(|| crate::i18n::t("no data folder").to_owned())?;
+        let with = mdm_torrent::trackers::add(&bytes, list)
+            .ok_or_else(|| mdm_torrent::TorrentError::NotATorrent.to_string())?;
+        let added = mdm_torrent::trackers::listed(&with)
+            .len()
+            .saturating_sub(mdm_torrent::trackers::listed(&bytes).len());
+        if with != bytes {
+            std::fs::write(kept_torrent_path(hash), &with).map_err(|why| why.to_string())?;
+            // A session that doesn't run is left alone: the next one reads the
+            // trackers from the kept file.
+            if let Some(session) = self.session().filter(|session| session.has(hash)) {
+                let hash = hash.to_owned();
+                self.runtime
+                    .handle()
+                    .spawn(async move {
+                        let _ = session.readd(&hash, &with, false).await;
+                    });
+            }
+        }
+        Ok(added)
     }
 
     /// Change which of the torrent's files are downloaded. `files` indexes
@@ -918,6 +1010,70 @@ fn upload_limit(settings: &Settings) -> Option<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A scratch folder of this test run, removed by the test that made it.
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("mdm-gpui-{}-{name}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// #2813: the kept `.torrent` copied where the user chose, whole even when
+    /// the kept file is the target itself.
+    #[test]
+    fn saving_a_torrent_file_copies_the_kept_one() {
+        let dir = scratch("save-torrent");
+        let kept = dir.join("kept.torrent");
+        std::fs::write(&kept, b"d4:infod4:name1:aee").unwrap();
+        let to = dir.join("chosen.torrent");
+        copy_kept(&kept, &to).unwrap();
+        assert_eq!(std::fs::read(&to).unwrap(), b"d4:infod4:name1:aee");
+        // The kept file chosen as the target stays whole.
+        copy_kept(&kept, &kept).unwrap();
+        assert_eq!(std::fs::read(&kept).unwrap(), b"d4:infod4:name1:aee");
+        // A folder that isn't there: an error to show, nothing made.
+        let gone = dir.join("no-such-folder").join("x.torrent");
+        assert!(copy_kept(&kept, &gone).is_err());
+        assert!(!gone.exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// #2813: one plain file name ending in `.torrent`, named after the torrent.
+    #[test]
+    fn a_suggested_torrent_file_name_ends_in_torrent() {
+        assert_eq!(torrent_file_name("Ubuntu 24.04"), "Ubuntu 24.04.torrent");
+        assert_eq!(torrent_file_name("already.torrent"), "already.torrent");
+        assert_eq!(torrent_file_name("a/b:c"), "a_b_c.torrent");
+        assert_eq!(torrent_file_name("   "), "download.torrent");
+    }
+
+    /// #2828: a folder MDM may write to is made when missing, a probe file
+    /// proves it and is taken away; one it may not says why.
+    #[test]
+    fn a_folder_is_probed_before_a_torrent_goes_there() {
+        let dir = scratch("write-check");
+        let missing = dir.join("made-now");
+        assert!(can_write(&missing).is_ok());
+        assert!(missing.is_dir(), "the folder is made");
+        assert!(!missing.join(".mdm-write-test").exists(), "no probe left");
+        // A path under a file can't be a folder: the system's reason comes back.
+        let file = dir.join("file");
+        std::fs::write(&file, b"x").unwrap();
+        assert!(can_write(&file.join("sub")).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// #2816: a magnet's own trackers are what an added-again torrent offers.
+    #[test]
+    fn a_magnets_trackers_are_what_it_offers() {
+        let magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567\
+                      &tr=udp%3A%2F%2Ftracker.example%3A80";
+        assert_eq!(
+            offered_trackers(magnet, None),
+            vec!["udp://tracker.example:80".to_owned()]
+        );
+        assert!(offered_trackers("https://example.com/x.torrent", None).is_empty());
+    }
 
     #[test]
     fn a_socks5_manual_proxy_is_used_for_torrents() {

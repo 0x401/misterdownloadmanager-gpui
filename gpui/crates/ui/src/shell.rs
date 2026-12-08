@@ -673,6 +673,12 @@ pub(crate) enum MenuAction {
     CopyLink,
     Redownload,
     VerifyChecksum,
+    /// Torrent → Save .torrent file as... (#2813): the `.torrent` MDM keeps for
+    /// this torrent written where the user chooses.
+    SaveTorrent,
+    /// Delete Missing (#2586): finished downloads whose files are gone leave
+    /// the list; nothing on disk is deleted.
+    DeleteMissing,
     Trash,
     Remove,
 }

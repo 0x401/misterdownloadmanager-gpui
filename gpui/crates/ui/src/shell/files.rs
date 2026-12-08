@@ -104,6 +104,40 @@ pub(crate) fn pick_program_file(prompt: &str) -> Option<String> {
     pick_path(prompt, false)
 }
 
+/// Where the user wants a file written (Torrent → Save .torrent file as...,
+/// #2813): the system's own Save dialog, with `suggested` as its name. None
+/// when it was cancelled or there is no such dialog.
+pub(crate) fn pick_save_path(prompt: &str, suggested: &str) -> Option<String> {
+    // A prompt or a name holding a quote stays one string for AppleScript.
+    let quoted = prompt.replace('\\', "\\\\").replace('"', "\\\"");
+    let named = suggested.replace('\\', "\\\\").replace('"', "\\\"");
+    #[cfg(target_os = "macos")]
+    let mut command = {
+        let mut command = std::process::Command::new("osascript");
+        command.arg("-e").arg(format!(
+            "POSIX path of (choose file name with prompt \"{quoted}\" default name \"{named}\")"
+        ));
+        command
+    };
+    #[cfg(not(target_os = "macos"))]
+    let mut command = {
+        let mut command = std::process::Command::new("zenity");
+        command
+            .arg("--file-selection")
+            .arg("--save")
+            .arg("--confirm-overwrite")
+            .arg(format!("--title={prompt}"))
+            .arg(format!("--filename={suggested}"));
+        command
+    };
+    let output = command.output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let path = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+    (!path.is_empty()).then_some(path)
+}
+
 /// The system's own dialog for a folder or for a file: AppleScript on macOS,
 /// zenity on Linux. Its prompt is the window's title, so it says what is being
 /// picked.

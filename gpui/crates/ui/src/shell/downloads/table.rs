@@ -417,7 +417,7 @@ impl TableDelegate for DownloadsTable {
         // of its rows; a click outside it selects the hovered row alone. Work
         // out the targets *before* changing the selection, then open the menu
         // for that set instead of for the row the pointer happens to be over.
-        let (targets, single, done, reveal, has_link, any_idle) = {
+        let (targets, single, done, reveal, has_link, any_idle, is_torrent, any_done) = {
             let state = shell.read(cx);
             let targets = menu_targets(state.selection.ids(), row.id);
             let chosen: Vec<&Task> = targets
@@ -429,7 +429,18 @@ impl TableDelegate for DownloadsTable {
             let reveal = single && (done || chosen[0].torrent_id.is_some());
             let has_link = chosen.iter().any(|task| !task.source.is_empty());
             let any_idle = chosen.iter().any(|task| !task.status.is_active());
-            (targets, single, done, reveal, has_link, any_idle)
+            // Save .torrent file as... needs one torrent whose .torrent MDM
+            // keeps: its hash is known and the kept copy is on disk (#2813).
+            let is_torrent = single
+                && chosen[0]
+                    .torrent_hash
+                    .as_deref()
+                    .is_some_and(|hash| mdm_core::torrent::kept_torrent(hash).is_some());
+            // Delete Missing looks at the whole list (#2586).
+            let any_done = state.tasks.iter().any(|task| task.status == Status::Done);
+            (
+                targets, single, done, reveal, has_link, any_idle, is_torrent, any_done,
+            )
         };
         let pos = {
             let state = shell.read(cx);
@@ -486,6 +497,22 @@ impl TableDelegate for DownloadsTable {
             tr("Verify checksum").to_owned(),
             single,
             MenuAction::VerifyChecksum,
+            targets.clone(),
+            shell.clone(),
+        );
+        let menu = menu_item(
+            menu,
+            shell_tc("menu", "Save .torrent file as...").to_owned(),
+            is_torrent,
+            MenuAction::SaveTorrent,
+            targets.clone(),
+            shell.clone(),
+        );
+        let menu = menu_item(
+            menu,
+            shell_tc("menu", "Delete Missing").to_owned(),
+            any_done,
+            MenuAction::DeleteMissing,
             targets.clone(),
             shell.clone(),
         );

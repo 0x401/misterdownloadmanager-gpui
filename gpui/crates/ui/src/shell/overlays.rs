@@ -6,6 +6,8 @@ use gpui_kit::base::FocusTrapElement as _;
 use gpui_kit::base::Selectable as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::checkbox::Checkbox;
+use gpui_kit::component::notification::Notification;
+use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{Icon, h_flex, v_flex};
@@ -135,6 +137,15 @@ pub(crate) struct OverlayState {
 /// ticked only for a delete "with files", and how many finished files go with
 /// it is said under the box. The box is never remembered (#1563): "don't show
 /// again" only turns off the question for a plain delete.
+/// Which question a ConfirmDialog asks. Both remove rows from the list; only a
+/// delete can take the files with it, so Delete Missing has no file box.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ConfirmKind {
+    Delete,
+    /// Delete Missing (#2586): finished downloads whose file is gone.
+    DeleteMissing,
+}
+
 pub(crate) struct ConfirmDialog {
     pub(crate) text: String,
     pub(crate) ids: Vec<u64>,
@@ -142,6 +153,7 @@ pub(crate) struct ConfirmDialog {
     pub(crate) files: bool,
     pub(crate) finished: u64,
     pub(crate) dont_show: bool,
+    pub(crate) kind: ConfirmKind,
     pub(crate) focus: FocusHandle,
 }
 
@@ -382,6 +394,14 @@ impl Shell {
             cx.notify();
         }
     }
+    /// The row a torrent's hash is already listed under, when it is (#2816):
+    /// finished torrents count too, as upstream's duplicate look-up does.
+    pub(crate) fn listed_torrent(&self, hash: &str) -> Option<u64> {
+        self.tasks
+            .iter()
+            .find(|task| task.torrent_hash.as_deref() == Some(hash))
+            .map(|task| task.id)
+    }
     pub(crate) fn close_add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.surfaces.add = None;
         window.focus(&self.focus.clone(), cx);
@@ -418,10 +438,71 @@ impl Shell {
                 self.surfaces.add = Some(sheet);
                 return;
             };
+            // The same torrent added again (#2816): upstream offers the
+            // trackers the list's copy lacks instead of a second row.
+            if let Some(existing) = self.listed_torrent(&meta.info_hash) {
+                let offered =
+                    mdm_core::torrent::offered_trackers(&sheet.url, Some(&meta.torrent));
+                let missing = mdm_core::torrent::missing_trackers(
+                    &meta.info_hash,
+                    &offered,
+                    self.settings.proxy.mode == mdm_core::settings::ProxyMode::Manual,
+                );
+                if missing.is_empty() {
+                    sheet.torrent_status = tr("Already in the download list").into();
+                    self.surfaces.add = Some(sheet);
+                    cx.notify();
+                    return;
+                }
+                let added = self
+                    .torrent
+                    .as_ref()
+                    .map(|hub| hub.add_trackers(&meta.info_hash, &missing));
+                match added {
+                    Some(Ok(added)) => {
+                        let text = fmt(
+                            &tn(
+                                added as u64,
+                                "{n} tracker added",
+                                "{n} trackers added",
+                            ),
+                            &[("n", &data(added as u64))],
+                        );
+                        window.push_notification(
+                            Notification::info(text).title(tr("Add trackers")),
+                            cx,
+                        );
+                        self.selection.set(existing);
+                        self.close_add(window, cx);
+                    }
+                    Some(Err(why)) => {
+                        sheet.torrent_status = why;
+                        self.surfaces.add = Some(sheet);
+                        cx.notify();
+                    }
+                    None => {
+                        sheet.torrent_status = torrent_start_failure(None).into();
+                        self.surfaces.add = Some(sheet);
+                        cx.notify();
+                    }
+                }
+                return;
+            }
             let files = mdm_core::torrent::chosen_files(&meta.files, &sheet.torrent_checked);
             if files.as_ref().is_some_and(|files| files.is_empty()) {
                 sheet.torrent_status = tr("No files selected").into();
                 self.surfaces.add = Some(sheet);
+                return;
+            }
+            // A folder MDM can't write to is caught here, before the row joins
+            // the list (#2828), with the system's own reason.
+            if let Err(why) = mdm_core::torrent::can_write(&sheet.dir) {
+                sheet.torrent_status = fmt(
+                    tr("MDM can't write to this folder ({error}). Choose another folder."),
+                    &[("error", &data(&why))],
+                );
+                self.surfaces.add = Some(sheet);
+                cx.notify();
                 return;
             }
             let name = if sheet.filename.trim().is_empty() {
@@ -1406,6 +1487,30 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.confirm_delete_kind(
+            text,
+            ids,
+            count,
+            files,
+            finished,
+            ConfirmKind::Delete,
+            window,
+            cx,
+        );
+    }
+
+    /// The same panel for a question that only takes rows out of the list.
+    pub(crate) fn confirm_delete_kind(
+        &mut self,
+        text: String,
+        ids: Vec<u64>,
+        count: u64,
+        files: bool,
+        finished: u64,
+        kind: ConfirmKind,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         self.surfaces.confirm_dialog = Some(ConfirmDialog {
@@ -1415,6 +1520,7 @@ impl Shell {
             files,
             finished,
             dont_show: false,
+            kind,
             focus,
         });
         cx.notify();
@@ -1448,6 +1554,12 @@ impl Shell {
         let files = dialog.files;
         let finished = dialog.finished;
         let dont_show = dialog.dont_show;
+        let missing = dialog.kind == ConfirmKind::DeleteMissing;
+        let title = if missing {
+            tr("Confirm deletion of missing downloads")
+        } else {
+            tr("Confirm deletion of downloads")
+        };
         let file_label = if count == 1 {
             tr("Also delete the file from disk").to_string()
         } else {
@@ -1493,7 +1605,7 @@ impl Shell {
                         div()
                             .text_sm()
                             .font_semibold()
-                            .child(tr("Confirm deletion of downloads")),
+                            .child(title),
                     )
                     .child(
                         h_flex()
@@ -1509,40 +1621,42 @@ impl Shell {
                                     .child(text),
                             ),
                     )
-                    .child(
-                        Checkbox::new("confirm-delete-files")
-                            .label(file_label)
-                            .checked(files)
-                            .on_change(cx.listener(|this, next: &bool, _window, cx| {
-                                if let Some(dialog) = &mut this.surfaces.confirm_dialog {
-                                    dialog.files = *next;
-                                }
-                                cx.notify();
-                            })),
-                    )
-                    .when(files && finished > 0, |this| {
+                    .when(!missing, |this| {
                         this.child(
-                            div().pl(rems(1.5)).text_xs().text_color(t.danger).child(fmt(
-                                &tn(
-                                    finished,
-                                    "This also deletes {n} finished file.",
-                                    "This also deletes {n} finished files.",
-                                ),
-                                &[("n", &data(finished))],
-                            )),
+                            Checkbox::new("confirm-delete-files")
+                                .label(file_label)
+                                .checked(files)
+                                .on_change(cx.listener(|this, next: &bool, _window, cx| {
+                                    if let Some(dialog) = &mut this.surfaces.confirm_dialog {
+                                        dialog.files = *next;
+                                    }
+                                    cx.notify();
+                                })),
+                        )
+                        .when(files && finished > 0, |this| {
+                            this.child(
+                                div().pl(rems(1.5)).text_xs().text_color(t.danger).child(fmt(
+                                    &tn(
+                                        finished,
+                                        "This also deletes {n} finished file.",
+                                        "This also deletes {n} finished files.",
+                                    ),
+                                    &[("n", &data(finished))],
+                                )),
+                            )
+                        })
+                        .child(
+                            Checkbox::new("confirm-delete-dont-show")
+                                .label(tr("Don't show this dialog again"))
+                                .checked(dont_show)
+                                .on_change(cx.listener(|this, next: &bool, _window, cx| {
+                                    if let Some(dialog) = &mut this.surfaces.confirm_dialog {
+                                        dialog.dont_show = *next;
+                                    }
+                                    cx.notify();
+                                })),
                         )
                     })
-                    .child(
-                        Checkbox::new("confirm-delete-dont-show")
-                            .label(tr("Don't show this dialog again"))
-                            .checked(dont_show)
-                            .on_change(cx.listener(|this, next: &bool, _window, cx| {
-                                if let Some(dialog) = &mut this.surfaces.confirm_dialog {
-                                    dialog.dont_show = *next;
-                                }
-                                cx.notify();
-                            })),
-                    )
                     .child(
                         h_flex()
                             .justify_end()

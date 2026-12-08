@@ -3130,6 +3130,10 @@ Everything below ships together, in version 0.6.0, the next release.
   left-overs in the program's code, no local paths in public files or pull requests, a reminder
   to word security fixes in the changelog vaguely, and the docs and the website checked for
   spelling and for links that lead nowhere (links to other sites weekly, as a report)
+- ✅ Contributing: each change's changelog entry is a small file of its own in `changes/`, put
+  together into CHANGELOG.md by `tools/release/changelog.py` where it is read and moved into the
+  version's section at the release, so pull requests no longer collide on the changelog; CI
+  checks every entry
 - ✅ macOS: when macOS asks whether MDM may use the local network (the first torrent asks, as it
   looks for peers nearby), the question says why MDM wants it and that downloads from the
   internet work without it, instead of macOS's generic text

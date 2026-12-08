@@ -884,6 +884,8 @@ Everything below ships together, in version 0.6.0, the next release.
   [#972](https://github.com/anefzaoui/misterdownloadmanager/discussions/972))
 - ✅ Silence automatic 7-Zip reminders across restarts while keeping the explanation for manual extraction
   ([#2152](https://github.com/anefzaoui/misterdownloadmanager/issues/2152))
+- ✅ Archives: a chosen 7-Zip is judged by its answer, not by how fast it answers on a busy
+  computer; a program with a window is recognised without being shown
 - ✅ Android: Chinese, Japanese and Korean each drawn with the face the phone names for them
   ([#2308](https://github.com/anefzaoui/misterdownloadmanager/issues/2308))
 - ✅ Chinese (Simplified): Windows punctuation, one word per feature and about 90 sentences

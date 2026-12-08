@@ -128,6 +128,26 @@ pub fn android_api_level() -> u32 {
     })
 }
 
+/// Tests only: the processor time the calling thread has used so far. A test that bounds how
+/// much work something is measures this, not the clock: on a busy computer the thread waits for
+/// a processor, and the clock counts that wait too.
+#[cfg(test)]
+#[allow(unsafe_code)]
+pub fn thread_cpu_time() -> std::time::Duration {
+    let mut now = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    // SAFETY: a timespec to fill; CLOCK_THREAD_CPUTIME_ID is the calling thread's clock (Linux,
+    // Android, macOS 10.12 and later, the BSDs).
+    let ok = unsafe { libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &mut now) };
+    assert_eq!(ok, 0, "{}", std::io::Error::last_os_error());
+    std::time::Duration::new(
+        u64::try_from(now.tv_sec).unwrap_or(0),
+        u32::try_from(now.tv_nsec).unwrap_or(0),
+    )
+}
+
 /// The identity of the plain file or folder at `path` (the folders MDM made for a torrent are
 /// recorded too). Anything else there (a pipe, a device, a link) has none and is not opened:
 /// opening a FIFO with nobody writing to it waits for ever, and the torrent would stay busy

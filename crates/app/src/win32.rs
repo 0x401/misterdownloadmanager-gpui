@@ -405,6 +405,30 @@ fn own_capture() -> Option<HWND> {
     (!h.is_null()).then_some(h)
 }
 
+/// Whether the user is moving or sizing our window titled `title` right now: its frame dragged
+/// (the system's move and size loop, on this thread). A dialog that changes its size while it is
+/// being sized (dialogs.rs, #2888) fights the drag: the loop puts back the size it tracks at the
+/// pointer's next move.
+pub fn being_sized(title: &str) -> bool {
+    use windows_sys::Win32::System::Threading::GetCurrentThreadId;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GUI_INMOVESIZE, GUITHREADINFO, GetGUIThreadInfo,
+    };
+    let mut info = GUITHREADINFO {
+        cbSize: size_of::<GUITHREADINFO>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: a plain query about this thread; `info` is a local with its size set, written
+    // during the call.
+    if unsafe { GetGUIThreadInfo(GetCurrentThreadId(), &mut info) } == 0
+        || info.flags & GUI_INMOVESIZE == 0
+        || info.hwndMoveSize.is_null()
+    {
+        return false;
+    }
+    find_own_window(title) == Some(info.hwndMoveSize)
+}
+
 /// The main window of this run, once it exists ([`set_main_window`]). 0: not known yet.
 static MAIN_WINDOW: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
 

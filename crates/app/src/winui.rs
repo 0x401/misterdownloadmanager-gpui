@@ -969,14 +969,45 @@ pub fn scroll_text(
     line_h: f32,
     keys: bool,
 ) {
+    scroll_lines(ui, id, area, s, line_h, keys, |p, x, baseline, right| {
+        data_paragraph(p, x, baseline, s, color, right, line_h)
+    });
+}
+
+/// [`scroll_text`] for words in the interface's language (an error that names what went wrong):
+/// drawn as [`paragraph`] draws them, so they read right to left in a right-to-left language.
+/// Without keys: the box is not the window's only one.
+pub fn scroll_paragraph(
+    ui: &mut Ui,
+    id: egui::Id,
+    area: Rect,
+    s: &str,
+    color: Color32,
+    line_h: f32,
+) {
+    scroll_lines(ui, id, area, s, line_h, false, |p, x, baseline, right| {
+        paragraph(p, x, baseline, s, color, right, line_h)
+    });
+}
+
+/// What [`scroll_text`] and [`scroll_paragraph`] share: `lay` draws `s`'s lines from `x` to
+/// `right` with the first baseline at `baseline` and says how many there were.
+fn scroll_lines(
+    ui: &mut Ui,
+    id: egui::Id,
+    area: Rect,
+    s: &str,
+    line_h: f32,
+    keys: bool,
+    lay: impl Fn(&Painter, f32, f32, f32) -> usize,
+) {
     use crate::scrollbar;
     const PAD: f32 = 6.0;
     let p = ui.painter().clone();
     let visible = ((area.height() - 6.0) / line_h).floor().max(1.0);
     // Laid out first where nothing shows: the bar takes room only when the text needs it.
     let measure = p.with_clip_rect(Rect::NOTHING);
-    let lines =
-        |right: f32| data_paragraph(&measure, area.left() + PAD, 0.0, s, color, right, line_h);
+    let lines = |right: f32| lay(&measure, area.left() + PAD, 0.0, right);
     let mut total = lines(area.right() - PAD) as f32;
     let bar = total > visible;
     let text_right = if bar {
@@ -1021,14 +1052,11 @@ pub fn scroll_text(
         ui.ctx().request_repaint();
     }
     let clip = p.with_clip_rect(rect(area.shrink(2.0)));
-    data_paragraph(
+    lay(
         &clip,
         area.left() + PAD,
         area.top() + 16.0 - top * line_h,
-        s,
-        color,
         text_right,
-        line_h,
     );
     if bar {
         let track = rect(Rect::from_min_max(

@@ -5922,6 +5922,7 @@ dependencies = [
  "mdm-ipc",
  "mdm-jobs",
  "mdm-remote",
+ "mdm-tools",
  "mdm-torrent",
  "serde",
  "serde_json",

@@ -3,7 +3,6 @@
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::FocusTrapElement as _;
-use gpui_kit::base::Selectable as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::notification::Notification;
@@ -56,6 +55,15 @@ pub(crate) fn is_torrent_link(url: &str) -> bool {
     torrent_source(url).is_some()
 }
 
+/// Whether a link is an image gallery's page, by the original's own list
+/// (`mdm_tools::pages::is_gallery_page`: Wikimedia Commons, Flickr, DeviantArt,
+/// ArtStation, Imgur, Pixiv, Pinterest, Danbooru, Tumblr, Bluesky…). gallery-dl
+/// downloads its pictures, as the original's "Download a gallery" window does;
+/// a picture's own address is a file, not a gallery.
+pub(crate) fn is_gallery_link(url: &str) -> bool {
+    mdm_core::address::parse_address(url).is_ok_and(|url| mdm_tools::pages::is_gallery_page(&url))
+}
+
 fn torrent_status(_status: &mdm_core::torrent::LookupStatus) -> String {
     // Upstream shows one line while a magnet's file list is looked up; the
     // peer counts it keeps for the Peers tab are not part of it.
@@ -92,7 +100,9 @@ pub(crate) struct AddSheet {
     pub(crate) subtitle_index: usize,
     /// Put the subtitles into the video file rather than beside it.
     pub(crate) embed_subs: bool,
-    /// Treat the link as an image gallery and start gallery-dl when confirmed.
+    /// The link is an image gallery's page ([`is_gallery_link`]): gallery-dl
+    /// downloads its pictures into a folder of their own, as the original's
+    /// "Download a gallery" window does. Recognised, never asked for.
     pub(crate) gallery: bool,
     /// Torrents are parsed in this same sheet before a row is created.
     pub(crate) torrent: bool,
@@ -259,6 +269,7 @@ impl Shell {
                     // Whatever the clipboard did, the user has taken over.
                     add.error = None;
                     add.torrent = is_torrent_link(&add.url);
+                    add.gallery = is_gallery_link(&add.url);
                     let url = add.url.clone();
                     this.lookup_video(&url);
                     this.lookup_torrent(&url);
@@ -314,7 +325,7 @@ impl Shell {
             quality_index: None,
             subtitle_index: 0,
             embed_subs: false,
-            gallery: false,
+            gallery: is_gallery_link(&url),
             torrent: is_torrent_link(&url),
             torrent_probe: None,
             torrent_meta: None,
@@ -331,15 +342,20 @@ impl Shell {
         cx.notify();
     }
     /// Ask the video engine about a page. Only video-ish links are worth the
-    /// lookup; a plain file goes straight to the normal download path.
+    /// lookup; a plain file goes straight to the normal download path, and a
+    /// gallery's page has no qualities to list (gallery-dl takes it).
     pub(crate) fn lookup_video(&mut self, url: &str) {
         let Some(hub) = &self.video else {
             return;
         };
         self.video_lookup = None;
+        self.video_list = None;
         self.video_state.clear();
         self.video_install = false;
         self.video_runtime_missing = false;
+        if self.surfaces.add.as_ref().is_some_and(|sheet| sheet.gallery) {
+            return;
+        }
         if looks_like_video(url) {
             // A link the browser handed over keeps its request: a site that
             // needs its sign-in lists its qualities only with the cookies.
@@ -1194,18 +1210,15 @@ impl Shell {
                     } else {
                         self.video_picker(t, sheet, cx)
                     })
-                    .when(!torrent, |this| {
+                    .when(!torrent && sheet.gallery, |this| {
+                        // Recognised from the address, as the original opens
+                        // its own "Download a gallery" window for one: no
+                        // button to turn it on, just what gallery-dl will do.
                         this.child(
-                            Button::new("add-gallery")
-                                .label(tr("Download a gallery"))
-                                .selected(sheet.gallery)
-                                .small()
-                                .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
-                                    if let Some(sheet) = &mut this.surfaces.add {
-                                        sheet.gallery = !sheet.gallery;
-                                    }
-                                    cx.notify();
-                                })),
+                            div()
+                                .text_xs()
+                                .text_color(t.text_secondary)
+                                .child(tr("gallery-dl can download this gallery's files.")),
                         )
                     })
                     .child(
@@ -1732,12 +1745,31 @@ impl Shell {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_torrent_link, sanitize_folder};
+    use super::{is_gallery_link, is_torrent_link, sanitize_folder};
 
     #[test]
     fn a_magnet_is_parsed_in_the_add_sheet() {
         assert!(is_torrent_link("magnet:?xt=urn:btih:abc"));
         assert!(!is_torrent_link("https://example.com/file.zip"));
+    }
+
+    /// The sheet takes gallery-dl's way from the address, as the original
+    /// takes it to its own "Download a gallery" window.
+    #[test]
+    fn gallery_pages_are_recognised_from_the_address() {
+        assert!(is_gallery_link(
+            "https://commons.wikimedia.org/wiki/Category:Sunsets"
+        ));
+        assert!(is_gallery_link(
+            "https://www.flickr.com/photos/nasa/albums/72177720313923911"
+        ));
+        assert!(is_gallery_link("https://www.pixiv.net/en/users/123456"));
+        // A file, and an ordinary page, keep the normal download path.
+        assert!(!is_gallery_link(
+            "https://commons.wikimedia.org/wiki/File:Sunset.jpg"
+        ));
+        assert!(!is_gallery_link("https://example.com/files/a.zip"));
+        assert!(!is_gallery_link("https://example.com/page"));
     }
 
     #[test]

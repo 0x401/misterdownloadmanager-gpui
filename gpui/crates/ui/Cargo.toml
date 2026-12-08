@@ -14,6 +14,8 @@ mdm-engine.workspace = true
 mdm-ipc.workspace = true
 mdm-torrent.workspace = true
 mdm-remote.workspace = true
+# The Add sheet recognises a gallery's page with the original's own list.
+mdm-tools.workspace = true
 # The Add sheet's link comes from the clipboard: a link is copied in a browser,
 # never typed. (Typing arrives with a real text field, after M2.)
 arboard = "3"

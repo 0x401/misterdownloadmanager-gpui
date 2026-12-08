@@ -163,7 +163,7 @@ impl Shell {
         }
         // An empty command is a second launch: the window comes to the front.
         if is_bare(&cmd) {
-            window.activate_window();
+            self.raise_window(window, cx);
             return "ok".to_owned();
         }
         if cmd.exit {
@@ -189,7 +189,7 @@ impl Shell {
                 if self.add_waits_for_sheet(&cmd) {
                     self.surfaces.pending_add_url = cmd.url.clone();
                     self.surfaces.pending_add_context = Some(cmd);
-                    window.activate_window();
+                    self.raise_window(window, cx);
                     return line(&AddAnswer {
                         id: None,
                         pending: true,
@@ -237,6 +237,18 @@ impl Shell {
                 code: None,
             }),
         }
+    }
+
+    /// Bring the window to the front, and the app with it.
+    ///
+    /// `Window::activate_window` only orders the window to the front inside
+    /// MDM: the browser that handed the download over stays above another
+    /// program's windows, so the sheet opens behind it. Activating the app
+    /// itself is what raises it over them (and brings it back after the
+    /// show/hide shortcut put the whole app away).
+    pub(crate) fn raise_window(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        window.activate_window();
+        cx.defer(|app| app.activate(true));
     }
 
     /// Whether an add waits in the Add sheet before it joins the list: the

@@ -68,6 +68,13 @@ pub fn take_commands() -> Vec<mdm_ipc::Incoming> {
         .unwrap_or_default()
 }
 
+/// Whether commands wait for a shell to read them. With the list closed to the
+/// menu-bar icon there is none: the desktop opens a window for them, as a
+/// second launch does, instead of letting a browser's download sit unread.
+pub fn has_queued_commands() -> bool {
+    commands().lock().is_ok_and(|list| !list.is_empty())
+}
+
 /// A command from the macOS menu-bar icon. The icon lives for the whole
 /// process, so it cannot call a window's method directly: the desktop shell
 /// queues the intent and the next shell tick carries it out.

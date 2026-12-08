@@ -369,7 +369,7 @@ impl Shell {
         }
         if let Some(address) = &cmd.show_download {
             self.ui_control("show-download", Some(address), cx);
-            window.activate_window();
+            self.raise_window(window, cx);
             return Some(json_line(&serde_json::json!({ "ok": true })));
         }
         // The extension's "options" buttons, and the windows a script asks for.
@@ -388,7 +388,7 @@ impl Shell {
             if let Some(section) = section {
                 self.go(Route::Settings(section), cx);
             }
-            window.activate_window();
+            self.raise_window(window, cx);
             return Some(json_line(&serde_json::json!({ "ok": true })));
         }
         // The button over a video: this build has no window of its own for it,
@@ -397,7 +397,7 @@ impl Shell {
             self.surfaces.pending_add_url = Some(page.clone());
             // The page's own cookies sign it in, as for any browser download.
             self.surfaces.pending_add_context = Some(cmd.clone());
-            window.activate_window();
+            self.raise_window(window, cx);
             return Some(json_line(&serde_json::json!({ "ok": true })));
         }
         None

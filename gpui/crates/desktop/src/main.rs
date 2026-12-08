@@ -339,6 +339,13 @@ fn main() {
                 cx.background_executor()
                     .timer(std::time::Duration::from_millis(200))
                     .await;
+                // A command with no window to read it — a browser handing a
+                // download over after the list was closed to the menu-bar
+                // icon — opens one, as a second launch does; the shell then
+                // takes it on its first tick.
+                if !mdm_ui::has_main_window() && mdm_ui::has_queued_commands() {
+                    cx.update(|app| wake_window(app));
+                }
                 match instance.take_message() {
                     Some(Message::Wake) => {
                         cx.update(|app| wake_window(app));

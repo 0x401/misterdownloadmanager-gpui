@@ -231,6 +231,30 @@ pub(crate) fn speed_item(entity: Entity<Shell>) -> SettingItem {
     .keywords(["Speed limit", "Speed", "MB", "KB", "Downloads"])
 }
 
+/// User-Agent for downloads added by hand. Empty is the original's
+/// "Automatic" choice; the switch beside it clears the field.
+pub(crate) fn user_agent_item(entity: Entity<Shell>) -> SettingItem {
+    let getter = entity.clone();
+    let setter = entity;
+    SettingItem::new(
+        tr("User-Agent for manually added downloads:"),
+        SettingField::input(
+            move |app: &App| {
+                app.read_entity(&getter, |shell, _| shell.settings.user_agent.clone())
+                    .into()
+            },
+            move |value: gpui_kit::SharedString, app: &mut App| {
+                app.update_entity(&setter, |shell, cx| {
+                    shell.settings.user_agent = value.to_string();
+                    shell.persist_settings();
+                    cx.notify();
+                });
+            },
+        ),
+    )
+    .keywords(["User-Agent", tr("browser")])
+}
+
 /// A boolean setting with gpui-kit's native Switch field. The getter and
 /// setter reach the Shell through its entity, so there is no mirror state.
 pub(crate) fn switch_item<F, G>(
@@ -671,6 +695,23 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
     match section {
         Section::Downloads => vec![
             speed_item(entity.clone()),
+            // The original's "Customize Download progress dialog / Edit..."
+            // opens a window of two choices. This build has no separate
+            // progress window, but both choices are kept and can be changed.
+            switch_item(
+                entity.clone(),
+                tr("Download progress"),
+                vec![tr("progress"), tr("window")],
+                |shell| shell.settings.show_progress,
+                |shell, on| shell.settings.show_progress = on,
+            ),
+            switch_item(
+                entity.clone(),
+                tr("Download progress: start minimized"),
+                vec![tr("progress"), tr("minimized")],
+                |shell| shell.settings.show_progress_minimized,
+                |shell, on| shell.settings.show_progress_minimized = on,
+            ),
             // The original's own switch: a browser's hand-off waits in the Add
             // sheet instead of joining the list and starting at once.
             switch_item(
@@ -679,6 +720,112 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
                 vec![tr("browser"), tr("dialog"), tr("Add new download")],
                 |shell| shell.settings.show_start_dialog,
                 |shell, on| shell.settings.show_start_dialog = on,
+            ),
+            // Only matters with the dialog off; the original greys it while
+            // the dialog is on. Here it simply has no effect with it on.
+            switch_item(
+                entity.clone(),
+                tr("Do not start downloading, only add files to the queue"),
+                vec![tr("queue"), tr("start")],
+                |shell| shell.settings.only_add_to_queue,
+                |shell, on| shell.settings.only_add_to_queue = on,
+            ),
+            switch_item(
+                entity.clone(),
+                tr("Show download complete dialog"),
+                vec![tr("complete"), tr("notification")],
+                |shell| shell.settings.show_complete,
+                |shell, on| shell.settings.show_complete = on,
+            ),
+            switch_item(
+                entity.clone(),
+                tr("Don't show pop-ups while a full-screen app or presentation is running"),
+                vec![tr("full screen"), tr("popup"), tr("presentation")],
+                |shell| shell.settings.hold_popups,
+                |shell, on| shell.settings.hold_popups = on,
+            ),
+            // MDM's note under the four switches above (#741).
+            row_item(
+                entity.clone(),
+                tr("Note: These settings don't relate to queue processing"),
+                vec!["queue"],
+                |_shell, _t, _cx| div().into_any_element(),
+            ),
+            switch_item(
+                entity.clone(),
+                tr("Start downloading immediately while displaying \"Download File Info\" dialog"),
+                vec![tr("early"), tr("start")],
+                |shell| shell.settings.start_immediately,
+                |shell, on| shell.settings.start_immediately = on,
+            ),
+            switch_item(
+                entity.clone(),
+                tr("Show queue selection panel on pressing \"Download Later\" button"),
+                vec![tr("queue"), tr("later")],
+                |shell| shell.settings.queue_panel_later,
+                |shell, on| shell.settings.queue_panel_later = on,
+            ),
+            switch_item(
+                entity.clone(),
+                tr("Show queue selection panel on closing batch download dialogs"),
+                vec![tr("queue"), tr("batch")],
+                |shell| shell.settings.queue_panel_batch,
+                |shell, on| shell.settings.queue_panel_batch = on,
+            ),
+            switch_item(
+                entity.clone(),
+                tr("Ignore file modification time changes when resuming a download"),
+                vec![tr("resume"), tr("time")],
+                |shell| shell.settings.ignore_mtime,
+                |shell, on| shell.settings.ignore_mtime = on,
+            ),
+            dropdown_item(
+                entity.clone(),
+                tr("If a duplicate download link is added:"),
+                vec![tr("duplicate"), tr("link")],
+                vec![
+                    (
+                        tr("Show a dialog and ask what to do."),
+                        "0",
+                    ),
+                    (
+                        tr("Add the duplicate with a numbered file name"),
+                        "1",
+                    ),
+                    (
+                        tr("Add the duplicate and overwrite the existing file"),
+                        "2",
+                    ),
+                    (
+                        tr("If existing file is complete, show download complete dialog; otherwise resume it."),
+                        "3",
+                    ),
+                ],
+                |shell| match shell.settings.duplicate_action {
+                    1 => "1",
+                    2 => "2",
+                    3 => "3",
+                    _ => "0",
+                },
+                |shell, value| shell.settings.duplicate_action = value.parse().unwrap_or(0),
+            ),
+            // The original's "User-Agent for manually added downloads" and
+            // its Automatic box: an empty User-Agent follows the engine's
+            // automatic choice, as in the original.
+            user_agent_item(entity.clone()),
+            switch_item(
+                entity.clone(),
+                tr("Automatic"),
+                vec!["User-Agent", tr("browser")],
+                |shell| shell.settings.user_agent.is_empty(),
+                |shell, on| {
+                    if on {
+                        shell.settings.user_agent.clear();
+                    } else if shell.settings.user_agent.is_empty() {
+                        // Start from the automatic one, as the original does.
+                        shell.settings.user_agent = mdm_engine::agent::automatic();
+                    }
+                },
             ),
             // MDM's own columns and video options: each a switch of its own.
             switch_item(
@@ -1672,7 +1819,16 @@ pub(crate) fn section_keywords(section: Section) -> Vec<&'static str> {
             "Browse",
             "General",
         ],
-        Section::Downloads => vec!["Speed limit", "Speed", "download time"],
+        Section::Downloads => vec![
+            "Speed limit",
+            "Speed",
+            "download time",
+            "queue",
+            "duplicate",
+            "User-Agent",
+            "progress",
+            "complete",
+        ],
         Section::Connection => vec![
             "Connections",
             "Segments",

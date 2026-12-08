@@ -261,6 +261,7 @@ impl Shell {
             false,
             a.proxy.clone(),
             None,
+            None,
             cx,
         );
         let id = self.next_id;

@@ -131,6 +131,46 @@ pub struct Settings {
     pub max_active: u32,
     /// Bytes per second for the whole program; 0 is no limit.
     pub speed_limit: u64,
+    /// The original's Options → Downloads, in its own order: whether a
+    /// download's progress window opens, and starts minimized. This build has
+    /// no separate progress window; both are kept so the original's saved
+    /// choices travel through `downloads.json` unchanged.
+    #[serde(default = "on_by_default")]
+    pub show_progress: bool,
+    #[serde(default)]
+    pub show_progress_minimized: bool,
+    /// Show the "Download complete" dialog when a download finishes.
+    #[serde(default = "on_by_default")]
+    pub show_complete: bool,
+    /// The original's `#741`: windows MDM opens by itself wait while a
+    /// full-screen app, a presentation or the locked screen is on.
+    #[serde(default = "on_by_default")]
+    pub hold_popups: bool,
+    /// With "Show start download dialog" off: add without starting.
+    #[serde(default)]
+    pub only_add_to_queue: bool,
+    /// Start a download behind its Download File Info dialog once its name
+    /// and folder are known (MDM's own; off on Android).
+    #[serde(default = "on_by_default")]
+    pub start_immediately: bool,
+    /// The original's queue-panel choices: this build has no separate panel,
+    /// but the choices are kept for its own `downloads.json`.
+    #[serde(default = "on_by_default")]
+    pub queue_panel_later: bool,
+    #[serde(default = "on_by_default")]
+    pub queue_panel_batch: bool,
+    /// Ignore a file's modification time when deciding whether a download
+    /// can carry on from its part file.
+    #[serde(default)]
+    pub ignore_mtime: bool,
+    /// What to do when a download's address is already listed: 0 ask, 1 add
+    /// with a numbered name, 2 overwrite, 3 use the one already there.
+    #[serde(default)]
+    pub duplicate_action: u8,
+    /// User-Agent for downloads added by hand; empty follows the engine's
+    /// automatic one (the default browser's).
+    #[serde(default)]
+    pub user_agent: String,
     /// Show the optional "Download duration" column, hidden by default as in
     /// the original (#2116).
     #[serde(default)]
@@ -584,6 +624,17 @@ impl Default for Settings {
             max_connections: DEFAULT_CONNECTIONS,
             max_active: DEFAULT_ACTIVE,
             speed_limit: 0,
+            show_progress: true,
+            show_progress_minimized: false,
+            show_complete: true,
+            hold_popups: true,
+            only_add_to_queue: false,
+            start_immediately: true,
+            queue_panel_later: true,
+            queue_panel_batch: true,
+            ignore_mtime: false,
+            duplicate_action: 0,
+            user_agent: String::new(),
             show_duration: false,
             sounds: default_sounds(),
             auto_extract: false,
@@ -856,6 +907,17 @@ impl Settings {
         }
         put!(
             "max_connections" => self.max_connections,
+            "show_progress" => self.show_progress,
+            "show_progress_minimized" => self.show_progress_minimized,
+            "show_complete" => self.show_complete,
+            "hold_popups" => self.hold_popups,
+            "only_add_to_queue" => self.only_add_to_queue,
+            "start_immediately" => self.start_immediately,
+            "queue_panel_later" => self.queue_panel_later,
+            "queue_panel_batch" => self.queue_panel_batch,
+            "ignore_mtime" => self.ignore_mtime,
+            "duplicate_action" => self.duplicate_action,
+            "user_agent" => &self.user_agent,
             "confirm_delete" => self.confirm_delete,
             "launch_on_startup" => self.launch_on_startup,
             "automation_api" => self.automation_api,
@@ -986,6 +1048,17 @@ impl Settings {
         }
         same!(
             "max_connections" => max_connections,
+            "show_progress" => show_progress,
+            "show_progress_minimized" => show_progress_minimized,
+            "show_complete" => show_complete,
+            "hold_popups" => hold_popups,
+            "only_add_to_queue" => only_add_to_queue,
+            "start_immediately" => start_immediately,
+            "queue_panel_later" => queue_panel_later,
+            "queue_panel_batch" => queue_panel_batch,
+            "ignore_mtime" => ignore_mtime,
+            "duplicate_action" => duplicate_action,
+            "user_agent" => user_agent,
             "confirm_delete" => confirm_delete,
             "launch_on_startup" => launch_on_startup,
             "automation_api" => automation_api,
@@ -1244,6 +1317,17 @@ mod tests {
             max_connections: 12,
             max_active: 2,
             speed_limit: 5_000_000,
+            show_progress: false,
+            show_progress_minimized: true,
+            show_complete: false,
+            hold_popups: false,
+            only_add_to_queue: true,
+            start_immediately: false,
+            queue_panel_later: false,
+            queue_panel_batch: false,
+            ignore_mtime: true,
+            duplicate_action: 2,
+            user_agent: "Mozilla/5.0 (test)".into(),
             show_duration: true,
             sounds: default_sounds(),
             auto_extract: true,
@@ -1607,5 +1691,52 @@ mod tests {
         assert!(!read.browser_captured("Opera"));
         assert_eq!(read.video_panel_scale, 80);
         assert_eq!(read.show_hide_hotkey, "Cmd+U");
+    }
+
+    /// Options → Downloads is another page the original writes into the same
+    /// file: every choice there keeps its own name when this program saves.
+    #[test]
+    fn downloads_page_settings_are_shared_with_the_original() {
+        let mut settings = Settings::default();
+        settings.show_complete = false;
+        settings.hold_popups = false;
+        settings.only_add_to_queue = true;
+        settings.start_immediately = false;
+        settings.queue_panel_later = false;
+        settings.queue_panel_batch = false;
+        settings.ignore_mtime = true;
+        settings.duplicate_action = 2;
+        settings.user_agent = "Mozilla/5.0 (MDM test)".into();
+
+        let patch = settings.shared_patch(&Map::new());
+        for key in [
+            "show_progress",
+            "show_progress_minimized",
+            "show_complete",
+            "hold_popups",
+            "show_start_dialog",
+            "only_add_to_queue",
+            "start_immediately",
+            "queue_panel_later",
+            "queue_panel_batch",
+            "ignore_mtime",
+            "duplicate_action",
+            "user_agent",
+        ] {
+            assert!(patch.contains_key(key), "not saved: {key}");
+        }
+        assert_eq!(patch["duplicate_action"], 2);
+        assert_eq!(patch["user_agent"], "Mozilla/5.0 (MDM test)");
+
+        let mut back = Settings::default();
+        back.apply_shared(&patch);
+        assert!(!back.show_complete);
+        assert!(!back.hold_popups);
+        assert!(back.only_add_to_queue);
+        assert!(!back.start_immediately);
+        assert!(!back.queue_panel_later && !back.queue_panel_batch);
+        assert!(back.ignore_mtime);
+        assert_eq!(back.duplicate_action, 2);
+        assert_eq!(back.user_agent, "Mozilla/5.0 (MDM test)");
     }
 }

@@ -1315,11 +1315,11 @@ impl Shell {
                                 }
                             }
                         }
-                        shell.poll_videos(cx);
-                        shell.poll_galleries(cx);
+                        shell.poll_videos(window, cx);
+                        shell.poll_galleries(window, cx);
                         shell.poll_torrent_probe(cx);
                         shell.poll_aria2(cx);
-                        shell.poll_torrents(cx);
+                        shell.poll_torrents(window, cx);
                         // Options → Torrent settings: with nothing running, the
                         // engine lets go of its DHT and its listening port.
                         if let Some(hub) = &shell.torrent {
@@ -1327,7 +1327,7 @@ impl Shell {
                         }
                         shell.poll_debrid(cx);
                         shell.poll_sends();
-                        shell.poll_jobs(cx);
+                        shell.poll_jobs(window, cx);
                         shell.tick_durations();
                         shell.publish_snapshot();
                         shell.tick_schedule(cx);

@@ -635,6 +635,7 @@ impl Shell {
                 browser.private,
                 browser.proxy.clone(),
                 browser.proxy_pac.clone(),
+                browser.user_agent.clone().or_else(|| self.own_user_agent()),
                 cx,
             );
         }

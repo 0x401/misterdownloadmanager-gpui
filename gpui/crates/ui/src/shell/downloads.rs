@@ -552,9 +552,18 @@ impl Shell {
     /// Adds a download to the list. It runs when a slot is free: the list may
     /// hold more downloads than the settings let run at once.
     pub(crate) fn start_download(&mut self, url: String, checksum: String, cx: &mut Context<Self>) {
+        // A link from a second launch is one the person added by hand.
+        let agent = self.own_user_agent();
         self.queue_download(
-            url, checksum, None, None, None, None, None, None, false, None, None, cx,
+            url, checksum, None, None, None, None, None, None, false, None, None, agent, cx,
         );
+    }
+
+    /// Options → Downloads → "User-Agent for manually added downloads":
+    /// empty means the engine's own automatic choice.
+    pub(crate) fn own_user_agent(&self) -> Option<String> {
+        let agent = self.settings.user_agent.trim();
+        (!agent.is_empty()).then(|| agent.to_owned())
     }
     /// Queue a link, with an optional folder and name from the browser.
     pub(crate) fn queue_download(
@@ -570,6 +579,7 @@ impl Shell {
         private: bool,
         proxy: Option<String>,
         proxy_pac: Option<String>,
+        user_agent: Option<String>,
         cx: &mut Context<Self>,
     ) {
         // Magnets never bypass the Add sheet: even a link from another launch
@@ -593,6 +603,7 @@ impl Shell {
         row.referer = referer.filter(|url| !url.trim().is_empty());
         row.final_url = final_url.filter(|url| !url.trim().is_empty());
         row.post = post;
+        row.user_agent = user_agent;
         row.private = private;
         row.proxy = proxy;
         row.proxy_pac = proxy_pac;
@@ -844,8 +855,19 @@ impl Shell {
         }
         cx.notify();
     }
+    /// The original's "Show download complete dialog": one notification per
+    /// finished download, unless it was turned off in Options → Downloads.
+    fn notify_done(&self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.settings.show_complete {
+            window.push_notification(
+                Notification::info(tr("Download complete")).title(tr("Mister Download Manager")),
+                cx,
+            );
+        }
+    }
+
     /// Copy the video engine's progress into the matching rows.
-    pub(crate) fn poll_videos(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn poll_videos(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(hub) = &self.video else {
             return;
         };
@@ -902,6 +924,7 @@ impl Shell {
         if failed {
             self.play_event_sound(mdm_core::settings::SoundEvent::Failed);
         }
+        let finished_now = !completed.is_empty();
         for (id, path) in completed {
             let slot = self.tasks.iter_mut().find(|t| t.id == id);
             if let Some(slot) = slot {
@@ -912,6 +935,9 @@ impl Shell {
             }
             self.play_event_sound(mdm_core::settings::SoundEvent::Done);
         }
+        if finished_now {
+            self.notify_done(window, cx);
+        }
         if settled {
             self.persist();
         }
@@ -920,7 +946,7 @@ impl Shell {
         }
     }
     /// Copy the gallery engine's progress into the matching rows.
-    pub(crate) fn poll_galleries(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn poll_galleries(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(hub) = &self.gallery else {
             return;
         };
@@ -978,6 +1004,7 @@ impl Shell {
         }
         if done {
             self.play_event_sound(mdm_core::settings::SoundEvent::Done);
+            self.notify_done(window, cx);
         }
         if settled {
             self.persist();
@@ -988,7 +1015,7 @@ impl Shell {
     }
     /// Copy the torrent session's progress into its rows. Seeding rows stay
     /// active and show the upload speed until a sharing limit is reached.
-    pub(crate) fn poll_torrents(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn poll_torrents(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(hub) = &self.torrent else {
             return;
         };
@@ -1089,6 +1116,7 @@ impl Shell {
         }
         if completed {
             self.play_event_sound(mdm_core::settings::SoundEvent::Done);
+            self.notify_done(window, cx);
         }
         if settled {
             self.persist();
@@ -1119,7 +1147,7 @@ impl Shell {
     }
 
     /// Takes each running download's state and puts it in its row.
-    pub(crate) fn poll_jobs(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn poll_jobs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.jobs().is_empty() {
             return;
         }
@@ -1180,6 +1208,7 @@ impl Shell {
         }
         if done_later {
             self.play_event_sound(mdm_core::settings::SoundEvent::Done);
+            self.notify_done(window, cx);
         }
         // A job that is over gives its slot to whatever waits behind it.
         let finished = self.jobs().iter().any(|job| job.is_over());

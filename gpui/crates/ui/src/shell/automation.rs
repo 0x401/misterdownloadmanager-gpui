@@ -290,10 +290,13 @@ impl Shell {
             cmd.private,
             cmd.proxy.clone(),
             cmd.proxy_pac.clone(),
+            cmd.user_agent.clone().or_else(|| self.own_user_agent()),
             cx,
         );
         let id = self.next_id;
-        if cmd.later {
+        // Options → Downloads → "Do not start downloading, only add files to
+        // the queue": a command-line or browser add with no dialog waits.
+        if cmd.later || self.settings.only_add_to_queue {
             if let Some(at) = self.tasks.iter().position(|task| task.id == id) {
                 self.stop_at(at, cx);
                 if let Some(task) = self.tasks.get_mut(at) {

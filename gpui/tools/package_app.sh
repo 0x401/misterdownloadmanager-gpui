@@ -98,6 +98,13 @@ cat > "$app/Contents/Info.plist" <<EOF
   </array>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
   <key>NSHighResolutionCapable</key><true/>
+  <!-- macOS asks once before the program reaches the local network (Local Network privacy, macOS 15
+       and later; upstream #2735, #2869): this reason is what the question shows instead of macOS's
+       generic text. What reaches it: downloads from addresses on the network, Torrent settings'
+       "Find peers on the local network" (on by default, so a first torrent asks), and Send to
+       device and the remote control, which look for other MDMs over Bonjour (crates/remote). -->
+  <key>NSLocalNetworkUsageDescription</key><string>Mister Download Manager uses the local network to download from computers and devices on it (such as a NAS), to find torrent peers nearby, and to reach your phones and computers for Send to device and the remote control. Downloads from the internet work without it.</string>
+  <key>NSBonjourServices</key><array><string>_mdm._tcp</string></array>
 </dict>
 </plist>
 EOF

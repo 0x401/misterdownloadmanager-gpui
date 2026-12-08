@@ -2690,6 +2690,11 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Linux: started without a Wayland display in a Wayland session (an XWayland-only start),
   MDM knows its windows are XWayland's; Download File Info and Download complete answered a click
   a second or two late while the main window was out of sight (on another workspace)
+- ✅ Linux on native Wayland: while the main window is out of sight (on another workspace), the
+  other windows (Download File Info, Download complete, the dialogs) open and answer; the
+  compositor doesn't let a window it isn't showing redraw, and every dialog was drawn only when
+  the main window was (by [@madratzz](https://github.com/madratzz),
+  [anefzaoui/egui#3](https://github.com/anefzaoui/egui/pull/3))
 - ✅ Google Drive’s print-preview PDF stays in its tab with browser capture enabled
   ([#2322](https://github.com/anefzaoui/misterdownloadmanager/issues/2322))
 - ✅ Telegram Web's downloads stay with the browser, which makes them in the page
@@ -3224,11 +3229,6 @@ These ship in a later version, when they're ready.
   "Automatically detect settings" (WPAD), and the automatic configuration scripts of Linux
   desktops and macOS, aren't read yet
   ([#1448](https://github.com/anefzaoui/misterdownloadmanager/issues/1448))
-- 🔍 Linux on native Wayland: while the main window is out of sight (on another workspace), the
-  other windows (Download File Info, Download complete, the dialogs) don't open or don't answer
-  until it is shown again, as the compositor doesn't let a window it isn't showing redraw and
-  every dialog is drawn with the main window; the fix is in MDM's copy of the window library
-  (eframe), to come with it
 - 🔍 A look-up that waits 20 s on a video server the network doesn't answer
   ([#1053](https://github.com/anefzaoui/misterdownloadmanager/issues/1053))
 - 🔍 The main window's own looks at the disk on a drive slow to answer: starting or resuming a

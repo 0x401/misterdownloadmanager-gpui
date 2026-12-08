@@ -404,6 +404,11 @@ pub struct Shell {
     pub(crate) proxy_password: Entity<InputState>,
     pub(crate) proxy_script: Entity<InputState>,
     pub(crate) _proxy_subscriptions: Vec<Subscription>,
+    /// Options → Downloads → User-Agent: the box always shows an agent (the
+    /// automatic one while the "custom" switch is off), and only a custom one
+    /// is written to the settings.
+    pub(crate) user_agent_input: Entity<InputState>,
+    pub(crate) _user_agent_subscription: Subscription,
     pub(crate) site_inputs: Vec<SiteRuleInputs>,
     // Sites Logins + Debrid accounts (Options → Site logins / Accounts).
     pub(crate) login_site: Entity<InputState>,
@@ -779,6 +784,28 @@ impl Shell {
             Settings::default()
         });
         mdm_core::settings::share_helpers(&settings);
+        let agent_shown = if settings.user_agent.trim().is_empty() {
+            mdm_engine::agent::automatic()
+        } else {
+            settings.user_agent.clone()
+        };
+        let user_agent_input = cx.new(|cx| {
+            InputState::new(window, cx).default_value(agent_shown)
+        });
+        let _user_agent_subscription = cx.subscribe_in(
+            &user_agent_input,
+            window,
+            |this: &mut Self, state, event: &InputEvent, _window, cx| {
+                // With the switch off the box is disabled and shows the
+                // automatic agent; a change is then only ours, not a choice.
+                if matches!(event, InputEvent::Change) && !this.settings.user_agent.trim().is_empty()
+                {
+                    this.settings.user_agent = state.read(cx).value().to_string();
+                    this.persist_settings();
+                    cx.notify();
+                }
+            },
+        );
         let proxy_url = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder("http://127.0.0.1:8080")
@@ -1134,6 +1161,8 @@ impl Shell {
             proxy_password,
             proxy_script,
             _proxy_subscriptions: proxy_subscriptions,
+            user_agent_input,
+            _user_agent_subscription,
             site_inputs,
             login_site,
             login_user,

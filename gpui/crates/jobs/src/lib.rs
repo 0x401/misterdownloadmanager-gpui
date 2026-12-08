@@ -45,6 +45,7 @@ impl Job {
         post: Option<&str>,
         auth: Option<(String, String)>,
         unlocker: Option<std::sync::Arc<dyn mdm_engine::Unlocker>>,
+        ignore_mtime: bool,
     ) -> Result<Job, String> {
         // A site or the clipboard may hand over a bare host or a protocol-relative
         // link. Read it the way a browser would instead of failing on the url
@@ -89,6 +90,7 @@ impl Job {
             max_connections: connections,
             proxy: engine_proxy(proxy),
             checksum: mdm_engine::verify::Hash::parse(checksum),
+            ignore_mtime,
             ..Options::default()
         };
         if let Some(agent) = &applied.user_agent {
@@ -384,11 +386,12 @@ impl Runner {
         post: Option<&str>,
         auth: Option<(String, String)>,
         unlocker: Option<std::sync::Arc<dyn mdm_engine::Unlocker>>,
+        ignore_mtime: bool,
     ) -> Result<Job, String> {
         let _inside = self.rt.enter();
         Job::start(
             id, url, dir, connections, proxy, checksum, applied, cookies, referer, post, auth,
-            unlocker,
+            unlocker, ignore_mtime,
         )
     }
 

@@ -834,6 +834,7 @@ impl Shell {
                 post.as_deref(),
                 auth,
                 unlocker,
+                self.settings.ignore_mtime,
             ) {
                 Ok(job) => {
                     job.set_limit(limit);

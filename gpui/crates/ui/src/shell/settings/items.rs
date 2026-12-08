@@ -6,6 +6,7 @@
 //! own too, so the shared catalogs already hold the translations).
 
 use gpui_kit::component::checkbox::Checkbox;
+use gpui_kit::component::input::Input;
 use gpui_kit::component::input::Textarea;
 use gpui_kit::component::setting::{SettingField, SettingItem};
 use gpui_kit::component::switch::Switch;
@@ -229,30 +230,6 @@ pub(crate) fn speed_item(entity: Entity<Shell>) -> SettingItem {
         ),
     )
     .keywords(["Speed limit", "Speed", "MB", "KB", "Downloads"])
-}
-
-/// User-Agent for downloads added by hand. Empty is the original's
-/// "Automatic" choice; the switch beside it clears the field.
-pub(crate) fn user_agent_item(entity: Entity<Shell>) -> SettingItem {
-    let getter = entity.clone();
-    let setter = entity;
-    SettingItem::new(
-        tr("User-Agent for manually added downloads:"),
-        SettingField::input(
-            move |app: &App| {
-                app.read_entity(&getter, |shell, _| shell.settings.user_agent.clone())
-                    .into()
-            },
-            move |value: gpui_kit::SharedString, app: &mut App| {
-                app.update_entity(&setter, |shell, cx| {
-                    shell.settings.user_agent = value.to_string();
-                    shell.persist_settings();
-                    cx.notify();
-                });
-            },
-        ),
-    )
-    .keywords(["User-Agent", tr("browser")])
 }
 
 /// A boolean setting with gpui-kit's native Switch field. The getter and
@@ -695,23 +672,6 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
     match section {
         Section::Downloads => vec![
             speed_item(entity.clone()),
-            // The original's "Customize Download progress dialog / Edit..."
-            // opens a window of two choices. This build has no separate
-            // progress window, but both choices are kept and can be changed.
-            switch_item(
-                entity.clone(),
-                tr("Download progress"),
-                vec![tr("progress"), tr("window")],
-                |shell| shell.settings.show_progress,
-                |shell, on| shell.settings.show_progress = on,
-            ),
-            switch_item(
-                entity.clone(),
-                tr("Download progress: start minimized"),
-                vec![tr("progress"), tr("minimized")],
-                |shell| shell.settings.show_progress_minimized,
-                |shell, on| shell.settings.show_progress_minimized = on,
-            ),
             // The original's own switch: a browser's hand-off waits in the Add
             // sheet instead of joining the list and starting at once.
             switch_item(
@@ -810,21 +770,41 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
                 |shell, value| shell.settings.duplicate_action = value.parse().unwrap_or(0),
             ),
             // The original's "User-Agent for manually added downloads" and
-            // its Automatic box: an empty User-Agent follows the engine's
-            // automatic choice, as in the original.
-            user_agent_item(entity.clone()),
-            switch_item(
+            // its Automatic box in one row. The switch reads as "use my own
+            // User-Agent": on is a custom one, off the engine's automatic one
+            // (the setting itself is inverted — empty means automatic). Off
+            // also disables the box, which keeps showing the agent in use.
+            row_item(
                 entity.clone(),
-                tr("Automatic"),
-                vec!["User-Agent", tr("browser")],
-                |shell| shell.settings.user_agent.is_empty(),
-                |shell, on| {
-                    if on {
-                        shell.settings.user_agent.clear();
-                    } else if shell.settings.user_agent.is_empty() {
-                        // Start from the automatic one, as the original does.
-                        shell.settings.user_agent = mdm_engine::agent::automatic();
-                    }
+                tr("User-Agent for manually added downloads:"),
+                vec!["User-Agent", tr("browser"), tr("Automatic")],
+                |shell, _t, cx| {
+                    let custom = !shell.settings.user_agent.trim().is_empty();
+                    h_flex()
+                        .gap_2()
+                        .items_center()
+                        .child(Input::new(&shell.user_agent_input).w_full().disabled(!custom))
+                        .child(
+                            Switch::new("custom-user-agent")
+                                .accessibility_label(tr("Use a custom User-Agent"))
+                                .checked(custom)
+                                .on_change(cx.listener(|this, on: &bool, window, cx| {
+                                    if *on {
+                                        // Start from the one the box shows.
+                                        this.settings.user_agent =
+                                            this.user_agent_input.read(cx).value().to_string();
+                                    } else {
+                                        this.settings.user_agent.clear();
+                                        let automatic = mdm_engine::agent::automatic();
+                                        this.user_agent_input.update(cx, |input, cx| {
+                                            input.set_value(automatic, window, cx);
+                                        });
+                                    }
+                                    this.persist_settings();
+                                    cx.notify();
+                                })),
+                        )
+                        .into_any_element()
                 },
             ),
             // MDM's own columns and video options: each a switch of its own.

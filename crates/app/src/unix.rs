@@ -7696,3 +7696,87 @@ pub fn dll_directories_missing() -> bool {
 pub fn open_held(path: &std::path::Path) -> std::io::Result<std::fs::File> {
     std::fs::File::open(path)
 }
+
+/// win32.rs' `processor_times`: the processors' idle time and all their time since the system
+/// started (summed over every processor), for how busy they are: the first frame's watch
+/// (renderer.rs). Linux: `/proc/stat`, in clock ticks.
+#[cfg(target_os = "linux")]
+#[cfg_attr(not(gpu), allow(dead_code))]
+pub fn processor_times() -> Option<(u64, u64)> {
+    proc_stat_times(&std::fs::read_to_string("/proc/stat").ok()?)
+}
+
+/// `/proc/stat`'s first line, `cpu  user nice system idle iowait irq softirq steal guest
+/// guest_nice`: idle (with the time waiting for a disk, when nothing else ran either) and all
+/// (the guests' time is in the user time already).
+#[cfg(any(target_os = "linux", test))]
+fn proc_stat_times(stat: &str) -> Option<(u64, u64)> {
+    let mut fields = stat.lines().next()?.split_whitespace();
+    if fields.next()? != "cpu" {
+        return None;
+    }
+    let ticks = fields
+        .take(8)
+        .map(|f| f.parse::<u64>().ok())
+        .collect::<Option<Vec<_>>>()?;
+    let idle = ticks.get(3)? + ticks.get(4).copied().unwrap_or(0);
+    Some((idle, ticks.iter().sum()))
+}
+
+/// macOS: the host's processor load (Mach's `host_statistics`), in clock ticks.
+#[cfg(target_os = "macos")]
+// libc marks its Mach calls deprecated in favour of the mach2 crate; they are the system's own.
+#[allow(unsafe_code, deprecated)]
+#[cfg_attr(not(gpu), allow(dead_code))]
+pub fn processor_times() -> Option<(u64, u64)> {
+    use std::sync::OnceLock;
+    // The host's port, asked once: each `mach_host_self` adds a reference to it.
+    static HOST: OnceLock<libc::mach_port_t> = OnceLock::new();
+    // SAFETY: no arguments; it returns a port name (0 when it fails, which the call below
+    // refuses).
+    let host = *HOST.get_or_init(|| unsafe { libc::mach_host_self() });
+    let mut info = libc::host_cpu_load_info {
+        cpu_ticks: [0; libc::CPU_STATE_MAX as usize],
+    };
+    let mut count = libc::HOST_CPU_LOAD_INFO_COUNT;
+    // SAFETY: `info` holds HOST_CPU_LOAD_INFO_COUNT integers, as `count` tells the call.
+    let r = unsafe {
+        libc::host_statistics(
+            host,
+            libc::HOST_CPU_LOAD_INFO,
+            (&raw mut info).cast(),
+            &mut count,
+        )
+    };
+    if r != libc::KERN_SUCCESS {
+        return None;
+    }
+    let ticks = info.cpu_ticks.map(u64::from);
+    Some((ticks[libc::CPU_STATE_IDLE as usize], ticks.iter().sum()))
+}
+
+/// Elsewhere (the BSDs) nothing draws through wgpu, so no start is watched.
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+#[allow(dead_code)]
+pub fn processor_times() -> Option<(u64, u64)> {
+    None
+}
+
+#[cfg(test)]
+mod processor_tests {
+    use super::proc_stat_times;
+
+    #[test]
+    fn proc_stat_reads_idle_and_all() {
+        // A 4.x kernel's line: user nice system idle iowait irq softirq steal guest guest_nice.
+        let stat = "cpu  100 5 50 800 20 3 2 0 40 0\ncpu0 50 2 25 400 10 1 1 0 20 0\nintr 1 2";
+        // Idle with the disk's wait; the guests' 40 aren't counted twice.
+        assert_eq!(proc_stat_times(stat), Some((820, 980)));
+        // An old kernel's four fields.
+        assert_eq!(proc_stat_times("cpu 1 2 3 4"), Some((4, 10)));
+        assert_eq!(proc_stat_times("cpu0 1 2 3 4"), None);
+        assert_eq!(proc_stat_times("cpu 1 2 x 4"), None);
+        assert_eq!(proc_stat_times("cpu 1 2"), None);
+        assert_eq!(proc_stat_times(""), None);
+    }
+}

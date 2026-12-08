@@ -1,6 +1,8 @@
 //! Everything that floats above the window: the Add sheet, and the checksum and
 //! trash dialogs.
 
+use std::rc::Rc;
+
 use gpui_kit::assets::IconName;
 use gpui_kit::base::FocusTrapElement as _;
 use gpui_kit::component::button::Button;
@@ -109,6 +111,10 @@ pub(crate) struct AddSheet {
     pub(crate) torrent_probe: Option<mdm_core::torrent::Probe>,
     pub(crate) torrent_meta: Option<mdm_core::torrent::Meta>,
     pub(crate) torrent_checked: Vec<bool>,
+    /// The search over this torrent's files (#2814): its box, and what its
+    /// text means, compiled whenever the text changes.
+    pub(crate) torrent_query: Entity<InputState>,
+    pub(crate) torrent_filter: Rc<mdm_core::filematch::Matcher>,
     pub(crate) torrent_subfolder: bool,
     pub(crate) torrent_status: String,
     /// The browser's own request for the link, when it handed the download
@@ -169,6 +175,7 @@ pub(crate) struct OverlayState {
     pub(crate) duplicate: Option<DuplicateAdd>,
     pub(crate) _add_subscription: Option<Subscription>,
     pub(crate) _add_filename_subscription: Option<Subscription>,
+    pub(crate) _add_query_subscription: Option<Subscription>,
     pub(crate) checksum_dialog: Option<ChecksumDialog>,
     pub(crate) confirm_dialog: Option<ConfirmDialog>,
     /// Options → File types / Save to: the address-list and category dialogs.
@@ -335,6 +342,26 @@ impl Shell {
         );
         self.surfaces._add_filename_subscription = Some(filename_subscription);
 
+        // The torrent's file search (#2814): compiled on each change, so a
+        // half-typed `/regex/` filters nothing instead of failing.
+        let torrent_query = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(mdm_core::filematch::hint())
+        });
+        let query_subscription = cx.subscribe_in(
+            &torrent_query,
+            window,
+            |this: &mut Self, state, event: &InputEvent, _window, cx| {
+                if matches!(event, InputEvent::Change)
+                    && let Some(add) = &mut this.surfaces.add
+                {
+                    add.torrent_filter =
+                        Rc::new(mdm_core::filematch::Matcher::new(&state.read(cx).value()));
+                    cx.notify();
+                }
+            },
+        );
+        self.surfaces._add_query_subscription = Some(query_subscription);
+
         let focus = input.read(cx).focus_handle(cx);
         window.focus(&focus, cx);
         self.surfaces.add = Some(AddSheet {
@@ -354,6 +381,8 @@ impl Shell {
             torrent_probe: None,
             torrent_meta: None,
             torrent_checked: Vec::new(),
+            torrent_query,
+            torrent_filter: Rc::default(),
             torrent_subfolder: true,
             torrent_status: String::new(),
             context: context.clone(),
@@ -825,14 +854,41 @@ impl Shell {
                     .text_color(t.text_secondary)
                     .child(meta.name.clone()),
             );
-            let total = meta.files.iter().filter(|file| !file.padding).count();
-            let picked = meta
+            // The search (#2814): the files it shows keep their folders in the
+            // path each row carries, so a match stays where it lives.
+            column = column.child(Input::new(&sheet.torrent_query).small().w_full());
+            column = column.child(
+                div()
+                    .text_xs()
+                    .text_color(if sheet.torrent_filter.invalid() {
+                        t.danger
+                    } else {
+                        t.text_tertiary
+                    })
+                    .child(if sheet.torrent_filter.invalid() {
+                        mdm_core::filematch::invalid_text().to_string()
+                    } else {
+                        mdm_core::filematch::help().to_string()
+                    }),
+            );
+            let shown: Vec<usize> = meta
                 .files
                 .iter()
                 .enumerate()
                 .filter(|(_, file)| !file.padding)
-                .filter(|(i, _)| sheet.torrent_checked.get(*i).copied().unwrap_or(false))
+                .filter(|(_, file)| {
+                    sheet
+                        .torrent_filter
+                        .matches(&file.path.to_string_lossy().replace('\\', "/"))
+                })
+                .map(|(index, _)| index)
+                .collect();
+            let total = shown.len();
+            let picked = shown
+                .iter()
+                .filter(|i| sheet.torrent_checked.get(**i).copied().unwrap_or(false))
                 .count();
+            let all = picked == total;
             column = column.child(
                 div()
                     .text_xs()
@@ -844,33 +900,69 @@ impl Shell {
                         ],
                     )),
             );
-            column = column.child(
+            if !sheet.torrent_filter.is_empty() {
+                column = column.child(div().text_xs().text_color(t.text_tertiary).child(tn(
+                    total as u64,
+                    "{n} file matches",
+                    "{n} files match",
+                )));
+            }
+            let mut buttons = h_flex().gap_2();
+            let every = shown.clone();
+            buttons = buttons.child(
                 Button::new("toggle-all-torrent-files")
-                    .label(if picked == total {
+                    .label(if all {
                         tr("Select none")
                     } else {
                         tr("Select all")
                     })
                     .ghost()
                     .small()
-                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                         if let Some(sheet) = &mut this.surfaces.add {
-                            let all = sheet.torrent_checked.iter().all(|on| *on);
-                            for on in &mut sheet.torrent_checked {
-                                *on = !all;
+                            for index in &every {
+                                if let Some(on) = sheet.torrent_checked.get_mut(*index) {
+                                    *on = !all;
+                                }
                             }
                         }
                         cx.notify();
                     })),
             );
+            if !sheet.torrent_filter.is_empty() {
+                // What the search shows, all at once: the original's two
+                // buttons over the file tree.
+                for (id, label, on) in [
+                    ("select-matching-torrent-files", tr("Select these"), true),
+                    ("leave-matching-torrent-files", tr("Leave these out"), false),
+                ] {
+                    let matching = shown.clone();
+                    buttons = buttons.child(
+                        Button::new(id)
+                            .label(label)
+                            .ghost()
+                            .small()
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                                if let Some(sheet) = &mut this.surfaces.add {
+                                    for index in &matching {
+                                        if let Some(ticked) = sheet.torrent_checked.get_mut(*index)
+                                        {
+                                            *ticked = on;
+                                        }
+                                    }
+                                }
+                                cx.notify();
+                            })),
+                    );
+                }
+            }
+            column = column.child(buttons);
             let mut rows = v_flex()
                 .gap_1()
                 .max_h(rems(13.75))
                 .overflow_y_scrollbar();
-            for (index, file) in meta.files.iter().enumerate() {
-                if file.padding {
-                    continue;
-                }
+            for index in shown {
+                let file = &meta.files[index];
                 let checked = sheet.torrent_checked.get(index).copied().unwrap_or(false);
                 let label = format!("{}  {}", file.path.display(), mdm_core::bytes(file.size));
                 rows = rows.child(

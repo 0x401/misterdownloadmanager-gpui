@@ -19,6 +19,7 @@ pub mod custom_categories;
 pub mod debrid;
 pub mod extension_seen;
 pub mod extract;
+pub mod filematch;
 pub mod gallery;
 pub mod helpers;
 pub mod hotkey;

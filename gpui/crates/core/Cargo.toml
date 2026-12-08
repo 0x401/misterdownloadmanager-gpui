@@ -13,6 +13,8 @@ serde_json = "1"
 base64.workspace = true
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 url = "2"
+# The search over a torrent's files (filematch.rs, upstream #2814).
+regex = "1"
 mdm-engine.workspace = true
 mdm-tools.workspace = true
 mdm-extract.workspace = true

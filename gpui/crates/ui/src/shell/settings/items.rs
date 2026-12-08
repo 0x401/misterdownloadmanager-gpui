@@ -781,9 +781,15 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
                 |shell, _t, cx| {
                     let custom = !shell.settings.user_agent.trim().is_empty();
                     h_flex()
+                        .w(rems(24.0))
                         .gap_2()
                         .items_center()
-                        .child(Input::new(&shell.user_agent_input).w_full().disabled(!custom))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .child(Input::new(&shell.user_agent_input).w_full().disabled(!custom)),
+                        )
                         .child(
                             Switch::new("custom-user-agent")
                                 .accessibility_label(tr("Use a custom User-Agent"))

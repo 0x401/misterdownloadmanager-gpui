@@ -378,6 +378,8 @@ pub struct Shell {
     pub(crate) sort: SortKey,
     pub(crate) descending: bool,
     pub(crate) last_tick: Option<u32>,
+    /// Self-opened pop-ups held while this window was full-screen (#1773).
+    pub(crate) held_popups: Vec<String>,
     /// The downloads table, built on the first frame (it needs this shell's
     /// entity) and kept: its columns remember their widths across frames.
     pub(crate) table: Option<Entity<TableState<DownloadsTable>>>,
@@ -542,6 +544,11 @@ impl Render for Shell {
             .add
             .as_ref()
             .map(|s| self.add_sheet(&t, s, cx));
+        let duplicate = self
+            .surfaces
+            .duplicate
+            .as_ref()
+            .map(|dialog| self.duplicate_dialog_view(&t, dialog, cx));
         let checksum_dialog = self
             .surfaces
             .checksum_dialog
@@ -633,6 +640,7 @@ impl Render for Shell {
             .when_some(settings_dialog, |this, dialog| this.child(dialog))
             .when_some(confirm_dialog, |this, dialog| this.child(dialog))
             .when_some(sheet, |this, sheet| this.child(sheet))
+            .when_some(duplicate, |this, dialog| this.child(dialog))
     }
 }
 
@@ -1136,10 +1144,12 @@ impl Shell {
             runner: crate::engine::engine().runner.clone(),
             jobs: crate::engine::engine().jobs.clone(),
             next_id,
+            held_popups: Vec::new(),
             surfaces: OverlayState {
                 pending_add_url: None,
                 pending_add_context: None,
                 add: None,
+                duplicate: None,
                 _add_subscription: None,
                 _add_filename_subscription: None,
                 checksum_dialog: None,
@@ -1357,6 +1367,7 @@ impl Shell {
                         shell.poll_debrid(cx);
                         shell.poll_sends();
                         shell.poll_jobs(window, cx);
+                        shell.flush_held_popups(window, cx);
                         shell.tick_durations();
                         shell.publish_snapshot();
                         shell.tick_schedule(cx);

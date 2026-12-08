@@ -116,6 +116,8 @@ pub(crate) struct AddSheet {
     /// flag go with the row, so a site's sign-in still works once the sheet's
     /// Start download is pressed.
     pub(crate) context: Option<mdm_ipc::Command>,
+    /// The row started behind this sheet by `start_immediately`, if any.
+    pub(crate) early: Option<EarlyAdd>,
 }
 
 /// The "Verify checksum…" dialog on a task: paste the published hash, see
@@ -132,6 +134,27 @@ pub(crate) struct ChecksumDialog {
     pub(crate) result_for: String,
 }
 
+/// A download started behind the Add sheet (Options → Downloads → Start
+/// downloading immediately while displaying Download File Info). The sheet's
+/// answer keeps, moves or drops it.
+#[derive(Clone)]
+pub(crate) struct EarlyAdd {
+    pub(crate) id: u64,
+    pub(crate) name: String,
+    pub(crate) dir: std::path::PathBuf,
+}
+
+/// Options → Downloads → "If a duplicate download link is added": the first
+/// choice asks, with the four answers the original offers.
+pub(crate) struct DuplicateAdd {
+    pub(crate) url: String,
+    pub(crate) name: Option<String>,
+    pub(crate) dir: std::path::PathBuf,
+    pub(crate) context: Option<mdm_ipc::Command>,
+    pub(crate) paused: bool,
+    pub(crate) focus: FocusHandle,
+}
+
 /// Everything that floats above the list: the Add sheet and the two dialogs,
 /// plus the subscriptions that keep their fields in step with the shell. Grouped so the window's core state does not carry a
 /// dozen one-off fields, and every dismissal sits next to its surface.
@@ -143,6 +166,7 @@ pub(crate) struct OverlayState {
     /// from it: the sheet keeps it for the row its Start download makes.
     pub(crate) pending_add_context: Option<mdm_ipc::Command>,
     pub(crate) add: Option<AddSheet>,
+    pub(crate) duplicate: Option<DuplicateAdd>,
     pub(crate) _add_subscription: Option<Subscription>,
     pub(crate) _add_filename_subscription: Option<Subscription>,
     pub(crate) checksum_dialog: Option<ChecksumDialog>,
@@ -317,7 +341,7 @@ impl Shell {
             focus: focus.clone(),
             input,
             url: url.clone(),
-            filename,
+            filename: filename.clone(),
             filename_input,
             dir: self.settings.save_to.clone(),
             error,
@@ -332,8 +356,43 @@ impl Shell {
             torrent_checked: Vec::new(),
             torrent_subfolder: true,
             torrent_status: String::new(),
-            context,
+            context: context.clone(),
+            early: None,
         });
+        // Options → Downloads → "Start downloading immediately while
+        // displaying Download File Info": start behind the sheet with its
+        // first name and folder, and let the answer keep, move or drop it.
+        if self.settings.start_immediately
+            && !is_torrent_link(&url)
+            && !is_gallery_link(&url)
+            && !looks_like_video(&url)
+        {
+            let browser = context.clone().unwrap_or_default();
+            let dir = self.settings.save_to.clone();
+            self.queue_download(
+                url.clone(),
+                String::new(),
+                Some(dir.clone()),
+                Some(filename.clone()),
+                browser.cookies.clone(),
+                browser.referer.clone().or_else(|| browser.page_url.clone()),
+                browser.final_url.clone(),
+                browser.post.clone(),
+                browser.private,
+                browser.proxy.clone(),
+                browser.proxy_pac.clone(),
+                browser.user_agent.clone().or_else(|| self.own_user_agent()),
+                cx,
+            );
+            let id = self.next_id;
+            if let Some(sheet) = self.surfaces.add.as_mut() {
+                sheet.early = Some(EarlyAdd {
+                    id,
+                    name: filename.clone(),
+                    dir,
+                });
+            }
+        }
         self.video_lookup = None;
         self.video_list = None;
         self.video_state.clear();
@@ -443,6 +502,14 @@ impl Shell {
             cx.notify();
         }
     }
+    /// Take a row out by id, cancelling its job as `remove_at` does (plain
+    /// `remove_rows` is for rows that already ended).
+    pub(crate) fn drop_row_id(&mut self, id: u64, cx: &mut Context<Self>) {
+        if let Some(at) = self.tasks.iter().position(|task| task.id == id) {
+            self.remove_at(at, cx);
+        }
+    }
+
     /// The row a torrent's hash is already listed under, when it is (#2816):
     /// finished torrents count too, as upstream's duplicate look-up does.
     pub(crate) fn listed_torrent(&self, hash: &str) -> Option<u64> {
@@ -452,6 +519,11 @@ impl Shell {
             .map(|task| task.id)
     }
     pub(crate) fn close_add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // A download started behind the sheet belongs to its answer: no
+        // answer (Cancel / Escape) drops it.
+        if let Some(early) = self.surfaces.add.take().and_then(|sheet| sheet.early) {
+            self.drop_row_id(early.id, cx);
+        }
         self.surfaces.add = None;
         window.focus(&self.focus.clone(), cx);
         cx.notify();
@@ -465,6 +537,104 @@ impl Shell {
     pub(crate) fn confirm_add_later(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.confirm_add_mode(window, cx, true);
     }
+    /// Add a plain link from the sheet, with Options → Downloads' duplicate
+    /// policy and the row the sheet may have started behind it.
+    fn add_plain(
+        &mut self,
+        url: String,
+        mut name: Option<String>,
+        dir: std::path::PathBuf,
+        browser: mdm_ipc::Command,
+        early: Option<EarlyAdd>,
+        paused: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        // The sheet's answer keeps the early row when its name and folder
+        // stayed the same; otherwise that row gives way to the new answer.
+        if let Some(early) = &early
+            && early.name == name.clone().unwrap_or_default()
+            && early.dir == dir
+        {
+            // "Later" on an early row stops it where it is.
+            if paused {
+                if let Some(at) = self.tasks.iter().position(|task| task.id == early.id) {
+                    self.stop_at(at, cx);
+                }
+                if self.settings.queue_panel_later {
+                    self.go(Route::Queues, cx);
+                }
+            }
+            return;
+        }
+        if let Some(early) = early {
+            self.drop_row_id(early.id, cx);
+        }
+        if let Some(old) = self.tasks.iter().find(|task| task.source == url).cloned() {
+            match self.settings.duplicate_action {
+                0 => {
+                    let focus = cx.focus_handle();
+                    focus.focus(window, cx);
+                    self.surfaces.duplicate = Some(DuplicateAdd {
+                        url,
+                        name,
+                        dir,
+                        context: Some(browser),
+                        paused,
+                        focus,
+                    });
+                    return;
+                }
+                1 => {
+                    let base = name.unwrap_or_else(|| file_hint(&url));
+                    let mut n = 2;
+                    let mut candidate = format!("{base} ({n})");
+                    while self.tasks.iter().any(|task| task.name == candidate) {
+                        n += 1;
+                        candidate = format!("{base} ({n})");
+                    }
+                    name = Some(candidate);
+                }
+                2 => self.drop_row_id(old.id, cx),
+                3 => {
+                    // A finished one shows the completion dialog; an
+                    // unfinished one is already there to resume.
+                    if old.status == mdm_core::Status::Done {
+                        self.notify_done(window, cx);
+                    }
+                    return;
+                }
+                _ => {}
+            }
+        }
+        self.queue_download(
+            url,
+            String::new(),
+            Some(dir),
+            name,
+            browser.cookies.clone(),
+            browser.referer.clone().or_else(|| browser.page_url.clone()),
+            browser.final_url.clone(),
+            browser.post.clone(),
+            browser.private,
+            browser.proxy.clone(),
+            browser.proxy_pac.clone(),
+            browser.user_agent.clone().or_else(|| self.own_user_agent()),
+            cx,
+        );
+        if paused {
+            let id = self.next_id;
+            if let Some(at) = self.tasks.iter().position(|task| task.id == id) {
+                self.stop_at(at, cx);
+            }
+            // Options → Downloads → "Show queue selection panel on pressing
+            // Download Later": with one queue, the panel is the Queues page.
+            if self.settings.queue_panel_later {
+                self.go(Route::Queues, cx);
+            }
+        }
+    }
+
     fn confirm_add_mode(&mut self, window: &mut Window, cx: &mut Context<Self>, paused: bool) {
         let Some(mut sheet) = self.surfaces.add.take() else {
             return;
@@ -623,19 +793,14 @@ impl Shell {
             // Referer sign the site in, its POST body is the form's download,
             // and a private window's download stays out of the saved list.
             let browser = sheet.context.clone().unwrap_or_default();
-            self.queue_download(
+            self.add_plain(
                 sheet.url,
-                String::new(),
-                Some(sheet.dir),
                 name,
-                browser.cookies.clone(),
-                browser.referer.clone().or_else(|| browser.page_url.clone()),
-                browser.final_url.clone(),
-                browser.post.clone(),
-                browser.private,
-                browser.proxy.clone(),
-                browser.proxy_pac.clone(),
-                browser.user_agent.clone().or_else(|| self.own_user_agent()),
+                sheet.dir,
+                browser,
+                sheet.early,
+                paused,
+                window,
                 cx,
             );
         }
@@ -1570,6 +1735,128 @@ impl Shell {
             focus,
         });
         cx.notify();
+    }
+
+    /// Closes the duplicate question.
+    pub(crate) fn close_duplicate(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.surfaces.duplicate = None;
+        window.focus(&self.focus.clone(), cx);
+        cx.notify();
+    }
+
+    /// The choice of Options → Downloads' duplicate question: add with a new
+    /// name, overwrite, or use the row already in the list.
+    pub(crate) fn answer_duplicate(
+        &mut self,
+        choice: u8,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(dialog) = self.surfaces.duplicate.take() else {
+            return;
+        };
+        let saved = self.settings.duplicate_action;
+        self.settings.duplicate_action = choice;
+        self.add_plain(
+            dialog.url,
+            dialog.name,
+            dialog.dir,
+            dialog.context.unwrap_or_default(),
+            None,
+            dialog.paused,
+            window,
+            cx,
+        );
+        self.settings.duplicate_action = saved;
+        window.focus(&self.focus.clone(), cx);
+        cx.notify();
+    }
+
+    /// The original's duplicate-link question, with its own four answers.
+    pub(crate) fn duplicate_dialog_view(
+        &self,
+        t: &Tokens,
+        dialog: &DuplicateAdd,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .bg(t.scrim)
+                    .id("duplicate-scrim")
+                    .occlude()
+                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                        this.close_duplicate(window, cx);
+                    })),
+            )
+            .child(
+                v_flex()
+                    .w(rems(32.0))
+                    .p_5()
+                    .gap_3()
+                    .rounded(layout::RADIUS_XL)
+                    .bg(t.surface)
+                    .border_1()
+                    .border_color(t.border_strong)
+                    .occlude()
+                    .track_focus(&dialog.focus)
+                    .focus_trap("duplicate-dialog", &dialog.focus)
+                    .child(
+                        div()
+                            .text_sm()
+                            .font_semibold()
+                            .child(tr("Duplicate download link")),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(t.text_secondary)
+                            .child(tr("A file with this name is already there:")),
+                    )
+                    .child(div().text_xs().child(dialog.url.clone()))
+                    .child(
+                        h_flex()
+                            .justify_end()
+                            .gap_2()
+                            .child(
+                                Button::new("duplicate-cancel")
+                                    .label(tr("Cancel"))
+                                    .ghost()
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.close_duplicate(window, cx);
+                                    })),
+                            )
+                            .child(
+                                Button::new("duplicate-numbered")
+                                    .label(tr("Add the duplicate with a numbered file name"))
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.answer_duplicate(1, window, cx);
+                                    })),
+                            )
+                            .child(
+                                Button::new("duplicate-overwrite")
+                                    .label(tr("Add the duplicate and overwrite the existing file"))
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.answer_duplicate(2, window, cx);
+                                    })),
+                            )
+                            .child(
+                                Button::new("duplicate-existing")
+                                    .label(tr("Use the existing download"))
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.answer_duplicate(3, window, cx);
+                                    })),
+                            ),
+                    ),
+            )
+            .into_any_element()
     }
 
     /// Closes the checksum question and returns the keyboard to the list.

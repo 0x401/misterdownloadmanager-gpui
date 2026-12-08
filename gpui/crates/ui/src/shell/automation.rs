@@ -35,8 +35,15 @@ impl Shell {
                     self.surfaces.pending_add_context = None;
                 }
                 crate::TrayAction::Batch | crate::TrayAction::BatchClipboard => {
-                    self.queue_clipboard_links();
-                    self.go(Route::Downloads(View::All), cx);
+                    let added = self.queue_clipboard_links();
+                    // Options → Downloads → "Show queue selection panel on
+                    // closing batch download dialogs": with one queue, the
+                    // panel is this build's Queues page.
+                    if added && self.settings.queue_panel_batch {
+                        self.go(Route::Queues, cx);
+                    } else {
+                        self.go(Route::Downloads(View::All), cx);
+                    }
                 }
                 crate::TrayAction::Limiter(on) => {
                     // The saved cap stays; toggling only changes whether it is
@@ -91,20 +98,23 @@ impl Shell {
 
     /// The tray's batch commands add every address on the clipboard, as the
     /// original's Link grabber does when the user takes the whole list.
-    fn queue_clipboard_links(&self) {
+    fn queue_clipboard_links(&self) -> bool {
         let Ok(mut clipboard) = arboard::Clipboard::new() else {
-            return;
+            return false;
         };
         let Ok(text) = clipboard.get_text() else {
-            return;
+            return false;
         };
+        let mut added = false;
         for line in text.lines() {
             let link = line.trim();
             let lower = link.to_ascii_lowercase();
             if lower.starts_with("http://") || lower.starts_with("https://") {
                 crate::queue_link(link.to_owned());
+                added = true;
             }
         }
+        added
     }
 
     /// Refresh what the Remote settings page shows. The server itself lives

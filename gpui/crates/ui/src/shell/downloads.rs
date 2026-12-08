@@ -858,10 +858,35 @@ impl Shell {
     }
     /// The original's "Show download complete dialog": one notification per
     /// finished download, unless it was turned off in Options → Downloads.
-    fn notify_done(&self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.settings.show_complete {
+    pub(crate) fn notify_done(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.settings.show_complete {
+            return;
+        }
+        let text = tr("Download complete");
+        // Options → Downloads → "Don't show pop-ups while a full-screen app
+        // or presentation is running": wait while this window is full-screen,
+        // then show them in order. Other apps' full-screen state isn't told
+        // to a program on macOS, as in the original there.
+        if self.settings.hold_popups && window.is_fullscreen() {
+            self.held_popups.push(text.to_string());
+            return;
+        }
+        window.push_notification(
+            Notification::info(text).title(tr("Mister Download Manager")),
+            cx,
+        );
+    }
+
+    /// Show the pop-ups the full-screen window held, once it is back.
+    pub(crate) fn flush_held_popups(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.held_popups.is_empty()
+            || (self.settings.hold_popups && window.is_fullscreen())
+        {
+            return;
+        }
+        for text in std::mem::take(&mut self.held_popups) {
             window.push_notification(
-                Notification::info(tr("Download complete")).title(tr("Mister Download Manager")),
+                Notification::info(text).title(tr("Mister Download Manager")),
                 cx,
             );
         }

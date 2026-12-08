@@ -40,9 +40,10 @@ they are. **Not now** keeps the Windows 7 copy, and it isn't asked again.
   OpenGL only. Windows' own OpenGL (version 1.1, what a PC without its graphics driver, a virtual
   machine without its guest tools or Remote Desktop gets) can't draw them. MDM then offers **Mesa's
   software renderer** (llvmpipe), as Windows 10 and 11 do where no graphics card draws: a message
-  asks whether to download it (about 63 MB, from Mesa's builds on GitHub, checked against MDM's
-  signed list), Windows' own progress window shows the download, and MDM starts again and draws
-  with it, on 64-bit and 32-bit Windows 7. It uses the processor instead of a graphics card, so the
+  asks whether to download it (about 15 MB on 64-bit Windows 7 and 13 MB on 32-bit, MDM's own
+  build of Mesa on GitHub, made for Windows 7 and later, checked against MDM's signed list),
+  Windows' own progress window shows the download, and MDM starts again and draws with it, on
+  64-bit and 32-bit Windows 7. It uses the processor instead of a graphics card, so the
   windows come up a few seconds slower. Choose **No** to install your graphics card's driver
   instead. Once a graphics driver with OpenGL 2.1 or later is there, MDM draws with it again.
 - **For video pages, one Windows update for yt-dlp:** the yt-dlp built for Windows 7 needs two
@@ -84,10 +85,13 @@ they are. **Not now** keeps the Windows 7 copy, and it isn't asked again.
   JavaScript runtime that runs there, in the same folder and checked by the same list, and MDM
   tells yt-dlp to use it (`--js-runtimes quickjs:<its path>`). **Helpers...** shows it as MDM's own
   JavaScript runtime; **Use another program...** on that row takes another one.
-- **ffmpeg:** MDM downloads its own build, the same as on Windows 10, for 64-bit and 32-bit
-  Windows 7. It needs Windows' Universal C Runtime (update KB2999226, which Windows Update or any
-  Visual C++ 2015 or later runtime installs). Windows 7's yt-dlp doesn't: its C runtimes are
-  inside it, so with KB3063858 (above) it runs on a Windows 7 SP1 without KB2999226.
+- **ffmpeg:** MDM downloads its own build, the same as on Windows 10 and 11, for 64-bit and 32-bit
+  Windows 7: [mdm-ffmpeg](https://github.com/anefzaoui/mdm-ffmpeg), a small LGPL ffmpeg built
+  from FFmpeg's release source by MDM's maintainer. It uses only what a bare Windows 7 SP1 has
+  (Windows' own `msvcrt.dll`, no Universal C Runtime), so it needs no update, and its HTTPS asks
+  Windows 7 for TLS 1.2, which Windows 7 leaves off for programs that don't. Windows 7's yt-dlp
+  doesn't need the Universal C Runtime either: its C runtimes are inside it, so with KB3063858
+  (above) it runs on a Windows 7 SP1 without KB2999226.
 - **gallery-dl:** MDM downloads its 32-bit build on both kinds of Windows 7: it is the one still
   built with a Python that runs on Windows 7.
 - **Sites with a bot check:** the browser-like connection, which MDM tries once when a site's bot

@@ -32,6 +32,7 @@ impl Shell {
                 crate::TrayAction::AddUrl => {
                     self.go(Route::Downloads(View::All), cx);
                     self.surfaces.pending_add_url = Some(String::new());
+                    self.surfaces.pending_add_context = None;
                 }
                 crate::TrayAction::Batch | crate::TrayAction::BatchClipboard => {
                     self.queue_clipboard_links();
@@ -180,6 +181,20 @@ impl Shell {
                 && !cmd.pair
                 && cmd.video_lookup.is_none();
             if is_add {
+                // Options → Downloads → "Show start download dialog": a
+                // download the browser hands over waits in the Add sheet, the
+                // window in front, rather than joining the list and starting
+                // behind the person's back. The sheet opens on the next tick,
+                // when it can own the keyboard.
+                if self.add_waits_for_sheet(&cmd) {
+                    self.surfaces.pending_add_url = cmd.url.clone();
+                    self.surfaces.pending_add_context = Some(cmd);
+                    window.activate_window();
+                    return line(&AddAnswer {
+                        id: None,
+                        pending: true,
+                    });
+                }
                 let id = self.add_from_command(&cmd, cx);
                 return line(&AddAnswer {
                     id: Some(id),
@@ -222,6 +237,27 @@ impl Shell {
                 code: None,
             }),
         }
+    }
+
+    /// Whether an add waits in the Add sheet before it joins the list: the
+    /// browser's own hand-off, with the original's "Show start download
+    /// dialog" on. A script's add (`silent`), one asked for later, a paired
+    /// device's, and the button's plain file (`video_direct`) all go in at
+    /// once, as they always have: nobody is there to press Start.
+    ///
+    /// "From the browser" is the host's own mark (`browser_handoff`), or what
+    /// only the extension sends: the page the download came from, and the
+    /// browser's cookie jar. The command line's `--referer` and `--cookie`
+    /// leave both off, so a script's add still answers with its row's id.
+    fn add_waits_for_sheet(&self, cmd: &mdm_ipc::Command) -> bool {
+        let from_browser =
+            cmd.browser_handoff || cmd.page_url.is_some() || !cmd.cookie_jar.is_empty();
+        self.settings.show_start_dialog
+            && from_browser
+            && !cmd.silent
+            && !cmd.later
+            && !cmd.remote
+            && !cmd.video_direct
     }
 
     /// Add a plain download from a command (CLI, MCP, remote or a second

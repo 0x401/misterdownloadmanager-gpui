@@ -101,6 +101,11 @@ pub(crate) struct AddSheet {
     pub(crate) torrent_checked: Vec<bool>,
     pub(crate) torrent_subfolder: bool,
     pub(crate) torrent_status: String,
+    /// The browser's own request for the link, when it handed the download
+    /// over: its cookies, Referer, User-Agent, POST body, proxy and private
+    /// flag go with the row, so a site's sign-in still works once the sheet's
+    /// Start download is pressed.
+    pub(crate) context: Option<mdm_ipc::Command>,
 }
 
 /// The "Verify checksum…" dialog on a task: paste the published hash, see
@@ -124,6 +129,9 @@ pub(crate) struct OverlayState {
     /// A magnet from the command line or another instance: opened by the next
     /// tick, when the window is available to own the Add sheet's focus.
     pub(crate) pending_add_url: Option<String>,
+    /// The browser's request for [`Self::pending_add_url`], when the link came
+    /// from it: the sheet keeps it for the row its Start download makes.
+    pub(crate) pending_add_context: Option<mdm_ipc::Command>,
     pub(crate) add: Option<AddSheet>,
     pub(crate) _add_subscription: Option<Subscription>,
     pub(crate) _add_filename_subscription: Option<Subscription>,
@@ -160,20 +168,24 @@ pub(crate) struct ConfirmDialog {
 impl Shell {
     pub(crate) fn open_add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (url, error) = clipboard_link();
-        self.open_add_with(url, error, window, cx);
+        self.open_add_with(url, error, None, window, cx);
     }
     /// Open the same sheet with a link handed over by another launch. Torrents
     /// arriving this way still wait for the file choice instead of entering
     /// the list on their own.
     pub(crate) fn open_add_url(&mut self, url: String, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_add_with(url, None, window, cx);
+        self.open_add_with(url, None, None, window, cx);
     }
-    /// Pick up a magnet queued by a path that had no window at the time.
+    /// Pick up a magnet queued by a path that had no window at the time, or a
+    /// download the browser handed over while "Show start download dialog" is
+    /// on: the sheet opens with the browser's own file name, and the request
+    /// that came with it stays for the row Start download makes.
     pub(crate) fn open_pending_add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(url) = self.surfaces.pending_add_url.take() else {
             return;
         };
-        self.open_add_url(url, window, cx);
+        let context = self.surfaces.pending_add_context.take();
+        self.open_add_with(url, None, context, window, cx);
     }
     /// Options → General → "Offer to download links copied to the clipboard":
     /// a newly copied link to a file type File types takes opens the Add sheet
@@ -226,6 +238,7 @@ impl Shell {
         &mut self,
         url: String,
         error: Option<String>,
+        context: Option<mdm_ipc::Command>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -255,7 +268,18 @@ impl Shell {
         );
         self.surfaces._add_subscription = Some(subscription);
 
-        let raw_hint = file_hint(&url);
+        // The browser's own name for the file it was downloading wins over the
+        // one the address suggests: a link ending in `download?id=7` names
+        // nothing, while the browser already knew what the server sent.
+        let browser_name = context
+            .as_ref()
+            .and_then(|cmd| cmd.name.clone())
+            .map(|name| mdm_engine::naming::sanitize(&name))
+            .filter(|name| !name.trim().is_empty());
+        let raw_hint = match browser_name {
+            Some(name) => name,
+            None => file_hint(&url),
+        };
         let filename: String = raw_hint.chars().take(SUGGESTED_STEM_MAX + 8).collect();
         let filename_input = cx.new(|cx| {
             InputState::new(window, cx)
@@ -297,6 +321,7 @@ impl Shell {
             torrent_checked: Vec::new(),
             torrent_subfolder: true,
             torrent_status: String::new(),
+            context,
         });
         self.video_lookup = None;
         self.video_list = None;
@@ -316,7 +341,15 @@ impl Shell {
         self.video_install = false;
         self.video_runtime_missing = false;
         if looks_like_video(url) {
-            hub.lookup(url.to_string());
+            // A link the browser handed over keeps its request: a site that
+            // needs its sign-in lists its qualities only with the cookies.
+            let context = self
+                .surfaces
+                .add
+                .as_ref()
+                .and_then(|sheet| sheet.context.clone())
+                .unwrap_or_default();
+            hub.lookup_with(url.to_string(), context);
             self.video_state = i18n::tc("extension", "Looking up the qualities…").into();
         }
     }
@@ -531,13 +564,8 @@ impl Shell {
                 sheet.filename.trim().to_owned()
             };
             let folder = sheet.dir.join(sanitize_folder(&name));
-            self.start_gallery(
-                sheet.url,
-                folder,
-                name,
-                mdm_core::video::VideoContext::default(),
-                cx,
-            );
+            let context = sheet.context.clone().unwrap_or_default();
+            self.start_gallery(sheet.url, folder, name, context, cx);
             self.close_add(window, cx);
             return;
         }
@@ -560,7 +588,7 @@ impl Shell {
                 quality.selector.clone(),
                 sheet.dir.clone(),
                 name,
-                mdm_core::video::VideoContext::default(),
+                sheet.context.clone().unwrap_or_default(),
                 lookup.info.clone(),
                 mdm_core::video::chosen_subs(
                     &lookup.subtitles,
@@ -575,18 +603,22 @@ impl Shell {
             } else {
                 Some(sheet.filename.trim().to_string())
             };
+            // The browser's own request goes with the row: its cookies and
+            // Referer sign the site in, its POST body is the form's download,
+            // and a private window's download stays out of the saved list.
+            let browser = sheet.context.clone().unwrap_or_default();
             self.queue_download(
                 sheet.url,
                 String::new(),
                 Some(sheet.dir),
                 name,
-                None,
-                None,
-                None,
-                None,
-                false,
-                None,
-                None,
+                browser.cookies.clone(),
+                browser.referer.clone().or_else(|| browser.page_url.clone()),
+                browser.final_url.clone(),
+                browser.post.clone(),
+                browser.private,
+                browser.proxy.clone(),
+                browser.proxy_pac.clone(),
                 cx,
             );
         }

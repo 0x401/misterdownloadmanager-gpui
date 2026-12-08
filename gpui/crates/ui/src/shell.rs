@@ -1111,6 +1111,7 @@ impl Shell {
             next_id,
             surfaces: OverlayState {
                 pending_add_url: None,
+                pending_add_context: None,
                 add: None,
                 _add_subscription: None,
                 _add_filename_subscription: None,

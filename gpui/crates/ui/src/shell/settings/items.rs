@@ -671,6 +671,15 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
     match section {
         Section::Downloads => vec![
             speed_item(entity.clone()),
+            // The original's own switch: a browser's hand-off waits in the Add
+            // sheet instead of joining the list and starting at once.
+            switch_item(
+                entity.clone(),
+                tr("Show start download dialog"),
+                vec![tr("browser"), tr("dialog"), tr("Add new download")],
+                |shell| shell.settings.show_start_dialog,
+                |shell, on| shell.settings.show_start_dialog = on,
+            ),
             // MDM's own columns and video options: each a switch of its own.
             switch_item(
                 entity.clone(),

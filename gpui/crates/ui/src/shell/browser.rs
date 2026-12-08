@@ -395,6 +395,8 @@ impl Shell {
         // so the Add sheet opens on the page and lists its qualities.
         if let Some(page) = &cmd.video_page {
             self.surfaces.pending_add_url = Some(page.clone());
+            // The page's own cookies sign it in, as for any browser download.
+            self.surfaces.pending_add_context = Some(cmd.clone());
             window.activate_window();
             return Some(json_line(&serde_json::json!({ "ok": true })));
         }

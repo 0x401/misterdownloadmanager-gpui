@@ -348,6 +348,12 @@ pub struct Settings {
     /// page, and whether it hands its downloads over (`BROWSERS` in order).
     #[serde(default = "default_browsers")]
     pub browsers: Vec<(String, bool)>,
+    /// The original's Options → Downloads → "Show start download dialog": a
+    /// download the browser hands over opens the Add sheet first — its file
+    /// name and folder there to change — and starts only on Start download.
+    /// Off, it joins the list and starts at once, as a script's add does.
+    #[serde(default = "on_by_default")]
+    pub show_start_dialog: bool,
     /// The download button the extension shows over videos.
     #[serde(default = "on_by_default")]
     pub video_panel: bool,
@@ -635,6 +641,7 @@ impl Default for Settings {
             mv2_extensions: true,
             advanced_integration: true,
             browsers: default_browsers(),
+            show_start_dialog: true,
             video_panel: true,
             video_panel_sites: String::new(),
             video_panel_compact: false,
@@ -864,6 +871,7 @@ impl Settings {
             // this same file, a change applying to the next download.
             "advanced_integration" => self.advanced_integration,
             "browsers" => &self.browsers,
+            "show_start_dialog" => self.show_start_dialog,
             "video_panel" => self.video_panel,
             "video_panel_sites" => &self.video_panel_sites,
             "video_panel_compact" => self.video_panel_compact,
@@ -991,6 +999,7 @@ impl Settings {
             "mv2_extensions" => mv2_extensions,
             "advanced_integration" => advanced_integration,
             "browsers" => browsers,
+            "show_start_dialog" => show_start_dialog,
             "video_panel" => video_panel,
             "video_panel_sites" => video_panel_sites,
             "video_panel_compact" => video_panel_compact,
@@ -1292,6 +1301,7 @@ mod tests {
             mv2_extensions: false,
             advanced_integration: false,
             browsers: vec![("Google Chrome".into(), false)],
+            show_start_dialog: false,
             video_panel: false,
             video_panel_sites: "*.example.com".into(),
             video_panel_compact: true,
@@ -1549,6 +1559,7 @@ mod tests {
         let mut settings = Settings::default();
         settings.advanced_integration = false;
         settings.browsers = vec![("Google Chrome".into(), false)];
+        settings.show_start_dialog = false;
         settings.video_panel = false;
         settings.video_panel_sites = "*.example.com".into();
         settings.video_panel_compact = true;
@@ -1564,6 +1575,7 @@ mod tests {
             patch["browsers"],
             serde_json::json!([["Google Chrome", false]])
         );
+        assert_eq!(patch["show_start_dialog"], false);
         assert_eq!(patch["video_panel"], false);
         assert_eq!(patch["video_panel_sites"], "*.example.com");
         assert_eq!(patch["video_panel_compact"], true);
@@ -1577,6 +1589,7 @@ mod tests {
         assert!(!back.advanced_integration);
         assert!(!back.browser_captured("Google Chrome"));
         assert!(back.browser_captured("Mozilla Firefox"), "not listed: on");
+        assert!(!back.show_start_dialog);
         assert!(!back.video_panel);
         assert_eq!(back.video_panel_scale, 120);
         assert!(!back.capture_opened);

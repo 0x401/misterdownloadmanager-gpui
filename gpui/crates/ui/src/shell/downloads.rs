@@ -576,6 +576,8 @@ impl Shell {
         // waits there for the file choice. The tick opens it with the window.
         if super::overlays::is_torrent_link(&url) {
             self.surfaces.pending_add_url = Some(url);
+            // A magnet carries its own trackers: no browser request to keep.
+            self.surfaces.pending_add_context = None;
             return;
         }
         self.next_id += 1;

@@ -303,6 +303,13 @@ impl VideoHub {
         self.spawn_lookup(url, None, mdm_ipc::Command::default());
     }
 
+    /// The same, with the browser's own request: its cookies sign a
+    /// members-only page in for the quality list, as they will for the
+    /// download the list starts.
+    pub fn lookup_with(&self, url: String, context: mdm_ipc::Command) {
+        self.spawn_lookup(url, None, context);
+    }
+
     /// Look a page up for the browser's quality menu. The answer comes back
     /// as [`Event::LookupTagged`] with the same token. `context` is the
     /// browser's request, kept in the answer for the download it starts.

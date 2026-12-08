@@ -586,6 +586,7 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Linux (X11, XWayland): a maximized window brought back from the tray is maximized again, a start keeps it maximized on GNOME and KDE Plasma too, and a restart keeps the window where it was ([#2418](https://github.com/anefzaoui/misterdownloadmanager/issues/2418))
 - ✅ Tests: the aria2 RPC tests give the app a port no other connection can take before it
   listens, wait until the app says it listens instead of polling, and always end the MDM they
   started, also when a check fails

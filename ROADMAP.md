@@ -88,6 +88,9 @@ Everything below ships together, in version 0.5.0.
   into every language, about 190 per language (machine translations, marked for review)
 - ✅ The translation tool moved to a current model after its old one was retired, so new texts keep
   reaching every language
+- ✅ Weblate counts machine translations as translated (waiting for review) and a person's checks
+  as approved, so each language's progress there matches the app; a person's translations stay
+  protected
 - ✅ Linux: browser integration reaches Brave Origin (and the Beta, Dev and Nightly versions of
   Brave, Chrome and Edge, and Vivaldi's snapshot); on macOS Brave is set up where it reads it,
   Chrome's folder. From the AppImage, the helper program the browsers start is copied out
@@ -3322,3 +3325,8 @@ These ship in a later version, when they're ready.
   ([#206](https://github.com/anefzaoui/misterdownloadmanager/issues/206))
 - 📋 Benchmarks against other download managers
   ([#71](https://github.com/anefzaoui/misterdownloadmanager/issues/71))
+
+### Translations
+
+- 📋 Approving a machine translation on Weblate without changing it reaches the app's catalogs
+  too, so the row counts as a person's

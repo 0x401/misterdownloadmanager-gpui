@@ -223,6 +223,116 @@ pub fn seven_zip() -> Option<PathBuf> {
     mdm_extract::find_7zip()
 }
 
+/// How long [`answers_as_7zip`] lets a program run before taking it for hung
+/// and ending it (#2895): a breaker for a program that never ends, never the
+/// time an answer is judged by. 7-Zip answers in milliseconds, but started at a
+/// low priority on a busy machine it waited seconds for the processor, up to
+/// 10 s measured — which a 5 s limit took for "not 7-Zip".
+const HUNG: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Whether `exe` answers as 7-Zip's command line program (#1525, #2895): run
+/// with nothing to do it lists its commands, the one this app extracts with
+/// among them, and ends. An archiver's window (`7zFM`, `7zG`, PeaZip) isn't it:
+/// on Windows that is read from the file, which is never run; elsewhere it is
+/// run without a display, where such a program ends at once. A program still
+/// running after [`HUNG`] is ended and isn't it. Never call this on the UI
+/// thread: it waits for the program.
+pub fn answers_as_7zip(exe: &Path) -> bool {
+    if opens_a_window(exe) {
+        return false;
+    }
+    usage(exe).is_some_and(|out| lists_extract(&out))
+}
+
+/// Whether `usage`, what a program printed with nothing to do, is 7-Zip's list
+/// of commands: the one this app extracts with, however 7z, 7za, 7zz and
+/// NanaZipC print it.
+fn lists_extract(usage: &str) -> bool {
+    usage.contains("x : eXtract files with full paths")
+}
+
+/// What `exe` prints when it is run with nothing to do, or `None` when it
+/// doesn't end within [`HUNG`] (it is ended then) or can't be started.
+fn usage(exe: &Path) -> Option<String> {
+    use std::io::Read as _;
+    let mut child = check_command(exe)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        // 7-Zip's errors explain nothing here, and a program that isn't it may
+        // print plenty; the usage goes to stdout.
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .ok()?;
+    // Read beside the wait: a program that talks more than a pipe holds would
+    // otherwise wait for us while we wait for it.
+    let reading = child.stdout.take().map(|mut out| {
+        std::thread::spawn(move || {
+            let mut text = String::new();
+            let _ = out.read_to_string(&mut text);
+            text
+        })
+    });
+    let start = std::time::Instant::now();
+    let ended = loop {
+        match child.try_wait() {
+            Ok(Some(_)) => break true,
+            Ok(None) if start.elapsed() < HUNG => {
+                std::thread::sleep(std::time::Duration::from_millis(25));
+            }
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                break false;
+            }
+        }
+    };
+    let text = reading.and_then(|reader| reader.join().ok());
+    if ended { text } else { None }
+}
+
+/// [`usage`]'s run of `exe`: no arguments, and no display (X11's `DISPLAY`,
+/// Wayland's `WAYLAND_DISPLAY`), so a program with a window ends at once where
+/// there is one instead of showing it until [`HUNG`]; 7-Zip's command line
+/// needs neither.
+fn check_command(exe: &Path) -> Command {
+    let mut cmd = Command::new(exe);
+    cmd.env_remove("DISPLAY").env_remove("WAYLAND_DISPLAY");
+    cmd
+}
+
+/// Whether `exe` is a Windows program with a window, read from its file (never
+/// run): a command line program, a file that isn't a Windows program, or one
+/// that can't be read (an app execution alias such as NanaZip's `NanaZipC.exe`)
+/// isn't.
+fn opens_a_window(exe: &Path) -> bool {
+    use std::io::Read as _;
+    let mut head = Vec::new();
+    std::fs::File::open(exe)
+        .and_then(|file| file.take(64 * 1024).read_to_end(&mut head))
+        .is_ok()
+        && windows_gui(&head)
+}
+
+/// Whether `head`, the start of a file, is a Windows program whose subsystem is
+/// "Windows GUI" (2): the DOS header's `MZ`, at its offset 0x3C where the
+/// `PE\0\0` signature is, then the 20-byte file header and the optional header,
+/// whose subsystem is at its byte 68 (PE32 and PE32+ alike).
+fn windows_gui(head: &[u8]) -> bool {
+    const SUBSYSTEM_WINDOWS_GUI: u16 = 2;
+    let bytes = |at: usize, n: usize| head.get(at..at.checked_add(n)?);
+    let word = |at: usize| bytes(at, 2).map(|b| u16::from_le_bytes([b[0], b[1]]));
+    let Some(pe) = bytes(0x3C, 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]])) else {
+        return false;
+    };
+    let pe = pe as usize;
+    bytes(0, 2) == Some(&b"MZ"[..])
+        && bytes(pe, 4) == Some(&b"PE\0\0"[..])
+        && pe
+            .checked_add(4 + 20 + 68)
+            .and_then(word)
+            .is_some_and(|subsystem| subsystem == SUBSYSTEM_WINDOWS_GUI)
+}
+
 /// Reads a downloaded archive back, as Options → Archives asks: the system's
 /// own tester, or 7-Zip's. Err: what the tool said, cut to a row's length.
 pub fn verify(path: &Path, tool: Option<&Path>) -> Result<(), String> {
@@ -416,5 +526,99 @@ mod tests {
             target(Path::new("/tmp/a/pack.7z")),
             Some(PathBuf::from("/tmp/a/pack"))
         );
+    }
+
+    /// #2895: 7-Zip's usage is recognised by the command this app extracts
+    /// with, whichever program of the family printed it.
+    #[test]
+    fn the_usage_is_recognised_by_the_command_mdm_needs() {
+        let usage = "\n7-Zip (z) 24.09 (x64) : Copyright (c) 1999-2024 Igor Pavlov : 2024-11-29\n\n\
+             Usage: 7z <command> [<switches>...] <archive_name> [<file_names>...]\n\n\
+             <Commands>\n  a : Add files to archive\n  b : Benchmark\n  d : Delete files from archive\n  \
+             e : Extract files from archive (without using directory names)\n  \
+             h : Calculate hash values for files\n  i : Show information about supported formats\n  \
+             l : List contents of archive\n  rn : Rename files in archive\n  t : Test integrity of archive\n  \
+             u : Update files to archive\n  x : eXtract files with full paths\n";
+        assert!(lists_extract(usage));
+        // An archiver that isn't 7-Zip's command line: a GUI's banner, or an
+        // empty answer.
+        assert!(!lists_extract("PeaZip 9.7.0\n"));
+        assert!(!lists_extract(""));
+        // The `e` command alone isn't it: only the full-path one is.
+        assert!(!lists_extract("  e : Extract files from archive\n"));
+    }
+
+    /// #2895: a program that doesn't answer as 7-Zip's command line is
+    /// refused, and one that can't be started doesn't wait out the limit.
+    #[test]
+    fn a_program_that_does_not_answer_as_7zip_is_refused() {
+        assert!(!answers_as_7zip(Path::new("no-such-7z")));
+        // A real program that ends at once, printing nothing.
+        assert!(!answers_as_7zip(Path::new("/bin/echo")));
+    }
+
+    /// The real 7-Zip found on this computer answers as 7-Zip (the program
+    /// picked in Options → Archives is judged the same way).
+    #[test]
+    fn the_7zip_found_here_answers_as_7zip() {
+        if let Some(exe) = seven_zip() {
+            assert!(!opens_a_window(&exe), "{}", exe.display());
+            assert!(answers_as_7zip(&exe), "{}", exe.display());
+        }
+    }
+
+    /// The start of a Windows program: `MZ`, the PE header at 0x80, the
+    /// `subsystem` in its optional header (`machine`: x64's, PE32+'s header).
+    fn pe_head(subsystem: u16) -> Vec<u8> {
+        let mut head = vec![0u8; 0x200];
+        head[..2].copy_from_slice(b"MZ");
+        head[0x3C..0x40].copy_from_slice(&0x80u32.to_le_bytes());
+        head[0x80..0x84].copy_from_slice(b"PE\0\0");
+        head[0x84..0x86].copy_from_slice(&0x8664u16.to_le_bytes());
+        head[0x98..0x9A].copy_from_slice(&0x20Bu16.to_le_bytes());
+        head[0x80 + 92..0x80 + 94].copy_from_slice(&subsystem.to_le_bytes());
+        head
+    }
+
+    /// A program with a window (an archiver's, picked by mistake) is known from
+    /// its header and never run; a command line program, or anything that isn't
+    /// a whole Windows program, is.
+    #[test]
+    fn a_program_with_a_window_is_known_from_its_header() {
+        assert!(windows_gui(&pe_head(2)));
+        assert!(!windows_gui(&pe_head(3)), "a command line program");
+        let mut cut = pe_head(2);
+        cut.truncate(0x80 + 93);
+        assert!(!windows_gui(&cut), "cut short");
+        let mut far = pe_head(2);
+        far[0x3C..0x40].copy_from_slice(&u32::MAX.to_le_bytes());
+        assert!(!windows_gui(&far), "a header beyond the file");
+        assert!(!windows_gui(b"#!/bin/sh\necho\n"));
+        assert!(!windows_gui(b""));
+        // This test's own program: a console one, on every system it runs on.
+        let me = std::env::current_exe().unwrap();
+        assert!(!opens_a_window(&me), "{}", me.display());
+        assert!(!opens_a_window(Path::new("no-such-program.exe")));
+        // Windows' File Explorer is a program with a window, read only.
+        if let Some(windows) = std::env::var_os("SystemRoot") {
+            let explorer = Path::new(&windows).join("explorer.exe");
+            assert!(opens_a_window(&explorer), "{}", explorer.display());
+            let cmd = Path::new(&windows).join("System32").join("cmd.exe");
+            assert!(!opens_a_window(&cmd), "{}", cmd.display());
+        }
+    }
+
+    /// The check runs a program without a display: on Linux one with a window
+    /// ends at once instead of showing it (`usage` sets the environment).
+    #[test]
+    fn the_check_runs_a_program_without_a_display() {
+        let cmd = check_command(Path::new("7z"));
+        let envs: Vec<_> = cmd.get_envs().collect();
+        for var in ["DISPLAY", "WAYLAND_DISPLAY"] {
+            assert!(
+                envs.contains(&(std::ffi::OsStr::new(var), None)),
+                "{var} kept"
+            );
+        }
     }
 }

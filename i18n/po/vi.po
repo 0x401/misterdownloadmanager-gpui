@@ -16628,6 +16628,13 @@ msgid "Force recheck"
 msgstr "Buộc kiểm tra lại"
 
 #. menu command in the main window
+#. Tasks → Import submenu: read download links from the clipboard into Link grabber
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgctxt "menu"
+msgid "From &clipboard"
+msgstr "Từ &khay nhớ tạm"
+
+#. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #. the trailing ... means it opens a window: keep it
 msgctxt "menu"
@@ -17056,6 +17063,13 @@ msgstr "Cửa sổ bị treo bên trong trình điều khiển đồ họa cùng
 msgctxt "menu"
 msgid "Theme"
 msgstr "Chủ đề"
+
+#. menu command in the main window
+#. Tasks → Export submenu: copy every download address to the clipboard
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgctxt "menu"
+msgid "To &clipboard"
+msgstr "Vào &khay nhớ tạm"
 
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation

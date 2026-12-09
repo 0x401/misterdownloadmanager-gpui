@@ -16628,6 +16628,13 @@ msgid "Force recheck"
 msgstr "強制重新檢查"
 
 #. menu command in the main window
+#. Tasks → Import submenu: read download links from the clipboard into Link grabber
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgctxt "menu"
+msgid "From &clipboard"
+msgstr "從剪貼簿(&C)"
+
+#. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #. the trailing ... means it opens a window: keep it
 msgctxt "menu"
@@ -17056,6 +17063,13 @@ msgstr "視窗隨之在顯示卡驅動程式中凍結"
 msgctxt "menu"
 msgid "Theme"
 msgstr "佈景主題"
+
+#. menu command in the main window
+#. Tasks → Export submenu: copy every download address to the clipboard
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgctxt "menu"
+msgid "To &clipboard"
+msgstr "複製到剪貼簿(&C)"
 
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation

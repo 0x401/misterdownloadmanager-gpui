@@ -16697,6 +16697,13 @@ msgid "Force recheck"
 msgstr "እንደገና እንዲፈተሽ ያስገድዱ"
 
 #. menu command in the main window
+#. Tasks → Import submenu: read download links from the clipboard into Link grabber
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgctxt "menu"
+msgid "From &clipboard"
+msgstr "ከ&ቅንጥብ ሰሌዳ"
+
+#. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #. the trailing ... means it opens a window: keep it
 msgctxt "menu"
@@ -17125,6 +17132,13 @@ msgstr "መስኮቱ ከእሱ ጋር በግራፊክስ ሾፌሩ ውስጥ ተ
 msgctxt "menu"
 msgid "Theme"
 msgstr "ገጽታ"
+
+#. menu command in the main window
+#. Tasks → Export submenu: copy every download address to the clipboard
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgctxt "menu"
+msgid "To &clipboard"
+msgstr "ወደ &ቅንጥብ ሰሌዳ"
 
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation

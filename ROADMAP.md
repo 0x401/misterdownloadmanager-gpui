@@ -981,6 +981,8 @@ Everything below ships together, in version 0.6.0, the next release.
   sortable by clicking its header (unmeasured items always at the bottom)
   ([#2116](https://github.com/anefzaoui/misterdownloadmanager/issues/2116), from
   [discussion #2082](https://github.com/anefzaoui/misterdownloadmanager/discussions/2082))
+- ✅ An **Average speed** column beside it: what came in over that active time, hidden by
+  default and sortable the same way ([#2433](https://github.com/anefzaoui/misterdownloadmanager/issues/2433), from [discussion #2428](https://github.com/anefzaoui/misterdownloadmanager/discussions/2428))
 - ✅ Headless / Docker server: configure custom download categories via `MDM_CATEGORIES` or
   `--categories` (comma-separated names, optional file extensions and folders)
 - ✅ Magnet links clicked in the browser reach MDM's **Add torrent** window while Torrent settings take torrents, even without OS protocol association; right-click **Download with Mister Download Manager** sends a magnet link regardless of that setting ([#2025](https://github.com/anefzaoui/misterdownloadmanager/issues/2025))

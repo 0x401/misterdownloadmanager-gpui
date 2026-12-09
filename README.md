@@ -377,7 +377,8 @@ right-to-left window.
   take its files **from some sites only**, matched by the page you downloaded from
   ([how](docs/options.md#save-to)).
 - **A list laid out your way**: show, move, resize and sort its columns, **Save To** (the folder
-  each download is in) and optional **Download duration** (active time per download) among them,
+  each download is in) and optional **Download duration** (active time per download) and
+  **Average speed** among them,
   choose them and their order in the **Columns** window (from the keyboard too), and filter any
   column ([how](docs/download-list.md)). Finished downloads whose file is gone are greyed out,
   and **Delete Missing** clears them from the list after asking

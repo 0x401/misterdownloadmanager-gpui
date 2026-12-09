@@ -2623,6 +2623,15 @@ fn sort_key(it: &Item, col: usize, queued: bool, asc: bool) -> (f64, String) {
             ),
             String::new(),
         ),
+        // The same: an unmeasured speed (#2433) sorts to the bottom either way.
+        list::AVG_SPEED => (
+            it.average_rate().unwrap_or(if asc {
+                f64::INFINITY
+            } else {
+                f64::NEG_INFINITY
+            }),
+            String::new(),
+        ),
         _ => (0.0, it.description.to_lowercase()),
     }
 }
@@ -3459,6 +3468,7 @@ impl App {
                 // A path reads left to right in any window, as Explorer's address bar shows it.
                 crate::i18n::ltr(&it.save_folder().display().to_string()),
                 it.duration_text(),
+                it.average_rate_text(),
             ],
             // A short word and a percentage in the cell while checked or joined (#736): the
             // whole words in its tip and for a screen reader.

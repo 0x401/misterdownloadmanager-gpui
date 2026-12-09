@@ -175,6 +175,10 @@ pub struct Settings {
     /// the original (#2116).
     #[serde(default)]
     pub show_duration: bool,
+    /// Show the optional "Average speed" column, hidden by default too and
+    /// drawn right after the duration (#2782).
+    #[serde(default)]
+    pub show_avg_speed: bool,
     /// The sound for each event, in the order the original's Options → Sounds
     /// lists them: a download completes, a download fails, the queue starts,
     /// the queue stops or finishes. On with an empty file plays nothing.
@@ -636,6 +640,7 @@ impl Default for Settings {
             duplicate_action: 0,
             user_agent: String::new(),
             show_duration: false,
+            show_avg_speed: false,
             sounds: default_sounds(),
             auto_extract: false,
             keep_archive: true,
@@ -1329,6 +1334,7 @@ mod tests {
             duplicate_action: 2,
             user_agent: "Mozilla/5.0 (test)".into(),
             show_duration: true,
+            show_avg_speed: true,
             sounds: default_sounds(),
             auto_extract: true,
             keep_archive: false,

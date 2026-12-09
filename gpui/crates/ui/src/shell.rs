@@ -344,6 +344,8 @@ pub enum SortKey {
     Progress,
     Status,
     Duration,
+    /// What came in over the active time (#2782).
+    AverageSpeed,
 }
 
 pub struct Shell {
@@ -454,6 +456,11 @@ pub struct Shell {
     pub(crate) _torrent_trackers_subscription: Subscription,
     pub(crate) seven_zip_path: Entity<InputState>,
     pub(crate) _seven_zip_subscription: Subscription,
+    /// What checking the chosen 7-Zip said, when it isn't 7-Zip's command line
+    /// program (#2895); empty once it answered as one.
+    pub(crate) seven_zip_fault: String,
+    /// The path last sent to that check, so typing doesn't start it twice.
+    pub(crate) seven_zip_checked: Option<String>,
     pub(crate) archive_passwords: Entity<TextareaState>,
     pub(crate) _archive_passwords_subscription: Subscription,
     // Options → File types: the two lists typed straight into the page.
@@ -1029,10 +1036,42 @@ impl Shell {
         let seven_zip_subscription = cx.subscribe_in(
             &seven_zip_path,
             window,
-            |this: &mut Self, state, event: &InputEvent, _window, cx| {
+            |this: &mut Self, state, event: &InputEvent, window, cx| {
                 if matches!(event, InputEvent::Change) {
-                    this.settings.seven_zip_path = state.read(cx).value().trim().to_owned();
+                    let typed = state.read(cx).value().trim().to_owned();
+                    this.settings.seven_zip_path = typed.clone();
                     this.persist_settings();
+                    // #2895: a program typed in answers for itself — run with
+                    // nothing to do it lists its commands, and only 7-Zip's
+                    // command line has the one extraction uses. Off the UI
+                    // thread: a program that hangs is ended after a minute.
+                    let path = std::path::PathBuf::from(&typed);
+                    if !typed.is_empty()
+                        && path.is_file()
+                        && this.seven_zip_checked.as_deref() != Some(typed.as_str())
+                    {
+                        this.seven_zip_checked = Some(typed.clone());
+                        cx.spawn_in(window, async move |this, cx| {
+                            let answers = cx
+                                .background_executor()
+                                .spawn(async move { mdm_core::extract::answers_as_7zip(&path) })
+                                .await;
+                            let _ = this.update_in(cx, |this, _window, cx| {
+                                this.seven_zip_fault = if answers {
+                                    String::new()
+                                } else {
+                                    tr("That isn't 7-Zip's command line program (7z.exe).")
+                                        .to_owned()
+                                };
+                                cx.notify();
+                            });
+                        })
+                        .detach();
+                    } else if typed.is_empty() || !path.is_file() {
+                        // A path that isn't a program is nothing to judge yet.
+                        this.seven_zip_checked = None;
+                        this.seven_zip_fault.clear();
+                    }
                     cx.notify();
                 }
             },
@@ -1216,6 +1255,8 @@ impl Shell {
             },
             seven_zip_path,
             _seven_zip_subscription: seven_zip_subscription,
+            seven_zip_fault: String::new(),
+            seven_zip_checked: None,
             archive_passwords,
             _archive_passwords_subscription: archive_passwords_subscription,
             auto_types,
@@ -1664,9 +1705,20 @@ impl Shell {
                     (x, y) if self.descending => y.cmp(&x),
                     (x, y) => x.cmp(&y),
                 },
+                // An unmeasured average (#2782) sorts to the bottom either
+                // way: nothing came in over no time at all.
+                SortKey::AverageSpeed => match (a.average_rate(), b.average_rate()) {
+                    (None, None) => std::cmp::Ordering::Equal,
+                    (None, _) => std::cmp::Ordering::Greater,
+                    (_, None) => std::cmp::Ordering::Less,
+                    (Some(x), Some(y)) if self.descending => {
+                        y.partial_cmp(&x).unwrap_or(std::cmp::Ordering::Equal)
+                    }
+                    (Some(x), Some(y)) => x.partial_cmp(&y).unwrap_or(std::cmp::Ordering::Equal),
+                },
             }
         });
-        if self.descending && self.sort != SortKey::Duration {
+        if self.descending && !matches!(self.sort, SortKey::Duration | SortKey::AverageSpeed) {
             rows.reverse();
         }
         rows

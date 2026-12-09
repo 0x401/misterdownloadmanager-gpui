@@ -11,7 +11,7 @@ use gpui_kit::component::input::Textarea;
 use gpui_kit::component::setting::{SettingField, SettingItem};
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::tab::{Tab, TabBar};
-use mdm_core::i18n::t as tr;
+use mdm_core::i18n::{t as tr, tc};
 
 use super::*;
 
@@ -825,6 +825,15 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
             ),
             switch_item(
                 entity.clone(),
+                tc("column", "Average speed"),
+                vec![tr("column"), tr("Average speed"), tr("speed")],
+                |shell| shell.settings.show_avg_speed,
+                |shell, on| {
+                    shell.settings.show_avg_speed = on;
+                },
+            ),
+            switch_item(
+                entity.clone(),
                 tr("Embed chapters"),
                 vec![tr("chapters"), "ffmpeg"],
                 |shell| shell.settings.video_chapters,
@@ -932,7 +941,7 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
                 entity.clone(),
                 "7-Zip",
                 vec!["7z", "RAR", tr("Archives"), tr("Find 7-Zip automatically")],
-                |shell, _t, cx| {
+                |shell, t, cx| {
                     let chosen = shell.settings.seven_zip_path.trim().to_owned();
                     let program = if chosen.is_empty() {
                         mdm_core::extract::seven_zip()
@@ -953,6 +962,16 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
                         .gap_2()
                         .child(div().text_xs().child(status))
                         .child(Input::new(&shell.seven_zip_path).small().w_full())
+                        // #2895: the program typed in was run, and said it
+                        // isn't 7-Zip's command line program.
+                        .when(!shell.seven_zip_fault.is_empty(), |this| {
+                            this.child(
+                                div()
+                                    .text_xs()
+                                    .text_color(t.danger)
+                                    .child(shell.seven_zip_fault.clone()),
+                            )
+                        })
                         .when(!chosen.is_empty(), |this| {
                             this.child(
                                 Button::new("seven-zip-auto")
@@ -960,6 +979,8 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
                                     .small()
                                     .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                                         this.settings.seven_zip_path.clear();
+                                        this.seven_zip_checked = None;
+                                        this.seven_zip_fault.clear();
                                         this.seven_zip_path.update(cx, |input, cx| {
                                             input.set_value("", window, cx);
                                         });

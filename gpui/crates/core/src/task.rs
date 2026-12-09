@@ -295,6 +295,13 @@ impl Task {
         Some((self.done as f64 / size as f64).clamp(0.0, 1.0) as f32)
     }
 
+    /// What came in over the time it was active, bytes/s — the "Average speed"
+    /// column (#2782). `None` until both sides are measured: nothing in yet, or
+    /// no active time (a row from before the duration column existed).
+    pub fn average_rate(&self) -> Option<f64> {
+        average_rate(self.done, self.active_ms)
+    }
+
     /// The path the file will have when it is done.
     pub fn path(&self) -> PathBuf {
         self.dir.join(&self.name)
@@ -369,7 +376,6 @@ pub fn bytes(size: u64) -> String {
     }
 }
 
-/// A rate as people read it: 3.2 MB/s.
 /// The "Download duration" column's text: `MM:SS` under an hour, `HH:MM:SS`
 /// after that, as upstream writes it.
 pub fn duration(ms: u64) -> String {
@@ -381,8 +387,16 @@ pub fn duration(ms: u64) -> String {
     }
 }
 
+/// A rate as people read it: 3.2 MB/s.
 pub fn rate(bytes_per_second: u64) -> String {
     format!("{}/s", bytes(bytes_per_second))
+}
+
+/// `bytes` over `ms` milliseconds, bytes/s (#2782): what came in over the time
+/// the download was active, so time spent paused or queued doesn't count
+/// against it. `None` when either side is unmeasured.
+pub fn average_rate(bytes: u64, ms: u64) -> Option<f64> {
+    (bytes > 0 && ms > 0).then(|| bytes as f64 * 1000.0 / ms as f64)
 }
 
 /// How long ago something joined the list, in the words a list uses.
@@ -447,6 +461,25 @@ mod tests {
     fn a_new_row_is_stamped_and_lands_first() {
         let task = Task::new(1, "a.iso", "/tmp");
         assert!(task.added > 1_700_000_000);
+    }
+
+    #[test]
+    fn the_average_speed_is_what_came_in_over_the_active_time() {
+        // #2782: 10 MiB in 4 s of active time, whatever the pauses were.
+        assert_eq!(
+            average_rate(10 * 1024 * 1024, 4_000),
+            Some(2.5 * 1024.0 * 1024.0)
+        );
+        // Unmeasured either way: nothing in, or no active time yet.
+        assert_eq!(average_rate(0, 4_000), None);
+        assert_eq!(average_rate(1024, 0), None);
+
+        let mut task = Task::new(1, "a.iso", "/tmp");
+        assert_eq!(task.average_rate(), None);
+        task.done = 2_000;
+        task.active_ms = 2_000;
+        assert_eq!(task.average_rate(), Some(1000.0));
+        assert_eq!(rate(1000), "1.0 KB/s");
     }
 
     #[test]

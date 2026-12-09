@@ -1342,6 +1342,7 @@ impl Shell {
         let mut snap = self.table_data.borrow_mut();
         snap.tokens = *t;
         snap.show_duration = self.settings.show_duration;
+        snap.show_avg_speed = self.settings.show_avg_speed;
         snap.name_width = name_width;
         snap.rows.clear();
         snap.rows.reserve(visible.len());
@@ -1376,7 +1377,11 @@ impl Shell {
     ) -> impl IntoElement {
         let visible = self.visible();
         let available = window.viewport_size().width.as_f32() - layout::SIDEBAR_W.as_f32();
-        let name_width = self::table::name_width(available, self.settings.show_duration);
+        let name_width = self::table::name_width(
+            available,
+            self.settings.show_duration,
+            self.settings.show_avg_speed,
+        );
         let width_changed = (self.table_data.borrow().name_width - name_width).abs() > 0.5;
         self.fill_table(t, view, &visible, name_width);
         // Column widths are cached by the table. Rebuild them only when the

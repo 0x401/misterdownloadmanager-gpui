@@ -25,7 +25,7 @@ use crate::shell::{self, MenuAction, Shell, SortKey};
 use crate::theme::{Tokens, layout};
 
 /// The columns, in the order they are drawn.
-pub(crate) const COLS: usize = 10;
+pub(crate) const COLS: usize = 11;
 const COL_TYPE: usize = 0;
 const COL_NAME: usize = 1;
 const COL_SIZE: usize = 2;
@@ -35,31 +35,43 @@ const COL_SPEED: usize = 5;
 const COL_LEFT: usize = 6;
 /// The optional "Download duration" column, hidden by default (#2116).
 const COL_DURATION: usize = 7;
-const COL_ADDED: usize = 8;
-const COL_ACTIONS: usize = 9;
+/// The optional "Average speed" column, right after it and hidden by default
+/// too (#2782).
+const COL_AVG_SPEED: usize = 8;
+const COL_ADDED: usize = 9;
+const COL_ACTIONS: usize = 10;
 
 /// Every lane except the file name has a fixed width. Their sum plus
 /// [`MIN_NAME_W`] is the narrowest content area that still shows the whole
 /// table; the window's minimum width is derived from it.
 const FIXED_WIDTH: [f32; COLS] = [
-    44., 0., 88., 92., 136., 88., 88., 88., 96., 72.,
+    44., 0., 88., 92., 136., 88., 88., 88., 88., 96., 72.,
 ];
 pub(crate) const MIN_NAME_W: f32 = 180.;
 const DEFAULT_NAME_W: f32 = 280.;
 
-fn fixed_width_total(show_duration: bool) -> f32 {
+/// Whether `col` is drawn, given the optional lanes' switches.
+fn shown(col: usize, show_duration: bool, show_avg_speed: bool) -> bool {
+    match col {
+        COL_DURATION => show_duration,
+        COL_AVG_SPEED => show_avg_speed,
+        _ => true,
+    }
+}
+
+fn fixed_width_total(show_duration: bool, show_avg_speed: bool) -> f32 {
     FIXED_WIDTH
         .iter()
         .enumerate()
-        .filter(|(ix, _)| *ix != COL_DURATION || show_duration)
+        .filter(|(ix, _)| shown(*ix, show_duration, show_avg_speed))
         .map(|(_, w)| *w)
         .sum()
 }
 
 /// The file name takes every pixel the fixed lanes leave behind, never less
 /// than the width that still shows a useful name.
-pub(crate) fn name_width(available: f32, show_duration: bool) -> f32 {
-    (available - fixed_width_total(show_duration)).max(MIN_NAME_W)
+pub(crate) fn name_width(available: f32, show_duration: bool, show_avg_speed: bool) -> f32 {
+    (available - fixed_width_total(show_duration, show_avg_speed)).max(MIN_NAME_W)
 }
 
 /// One row as the cells draw it: what a [`Task`] says, copied out when the
@@ -79,6 +91,8 @@ pub(crate) struct Row {
     pub(crate) left: Option<String>,
     /// Active download time, when at least one tick has measured it.
     pub(crate) duration: Option<u64>,
+    /// Average speed over that time, bytes/s (#2782), `None` while unmeasured.
+    pub(crate) average: Option<u64>,
     pub(crate) category: Category,
     pub(crate) added: u64,
     pub(crate) selected: bool,
@@ -100,6 +114,7 @@ impl Row {
             rate: task.rate,
             left,
             duration: (task.active_ms > 0).then_some(task.active_ms),
+            average: task.average_rate().map(|r| r.round() as u64),
             category: task.category,
             added: task.added,
             selected,
@@ -114,6 +129,8 @@ pub(crate) struct Snapshot {
     pub(crate) tokens: Tokens,
     /// Whether the optional Download duration lane is shown.
     pub(crate) show_duration: bool,
+    /// Whether the optional Average speed lane is shown (#2782).
+    pub(crate) show_avg_speed: bool,
     /// The file-name lane's current width, recomputed when the window resizes.
     pub(crate) name_width: f32,
     pub(crate) empty_title: String,
@@ -127,6 +144,7 @@ impl Default for Snapshot {
             rows: Vec::new(),
             tokens: crate::theme::of(false),
             show_duration: false,
+            show_avg_speed: false,
             name_width: DEFAULT_NAME_W,
             empty_title: String::new(),
             empty_hint: String::new(),
@@ -160,11 +178,13 @@ impl DownloadsTable {
     /// The logical columns currently drawn: duration is left out until its
     /// setting turns it on (#2116).
     fn visible_order(&self) -> Vec<usize> {
-        let show = self.shared.borrow().show_duration;
+        let snap = self.shared.borrow();
+        let (dur, avg) = (snap.show_duration, snap.show_avg_speed);
+        drop(snap);
         self.order
             .iter()
             .copied()
-            .filter(|col| *col != COL_DURATION || show)
+            .filter(|col| shown(*col, dur, avg))
             .collect()
     }
 
@@ -196,6 +216,7 @@ fn column_name(col_ix: usize) -> &'static str {
         COL_SPEED => tr("Transfer rate"),
         COL_LEFT => tr("Time left"),
         COL_DURATION => tr("Download duration"),
+        COL_AVG_SPEED => tc("column", "Average speed"),
         COL_ADDED => tc("column", "Added"),
         _ => tr("Actions"),
     }
@@ -210,6 +231,7 @@ fn column_sort(col_ix: usize) -> Option<SortKey> {
         COL_PROGRESS => Some(SortKey::Progress),
         COL_SIZE => Some(SortKey::Size),
         COL_DURATION => Some(SortKey::Duration),
+        COL_AVG_SPEED => Some(SortKey::AverageSpeed),
         COL_ADDED => Some(SortKey::Added),
         _ => None,
     }
@@ -373,6 +395,10 @@ impl TableDelegate for DownloadsTable {
                 row.duration
                     .map(mdm_core::duration)
                     .unwrap_or_else(|| "—".to_owned()),
+            ),
+            COL_AVG_SPEED => text_cell(
+                &t,
+                row.average.map(rate).unwrap_or_else(|| "—".to_owned()),
             ),
             COL_ADDED => text_cell(&t, ago(row.added)),
             _ => actions_cell(&row, self.shell.clone(), cx),
@@ -582,6 +608,7 @@ fn col_key(col_ix: usize) -> &'static str {
         COL_SPEED => "speed",
         COL_LEFT => "left",
         COL_DURATION => "duration",
+        COL_AVG_SPEED => "average",
         COL_ADDED => "added",
         _ => "actions",
     }
@@ -837,9 +864,9 @@ mod tests {
     // Importing `super::*` would also bring gpui's `test` attribute into
     // scope, which recurses when it expands. Name only what the tests use.
     use super::{
-        COL_ACTIONS, COL_ADDED, COL_DURATION, COL_LEFT, COL_NAME, COL_PROGRESS, COL_SIZE,
-        COL_SPEED, COL_STATUS, COL_TYPE, FIXED_WIDTH, MIN_NAME_W, fixed_width_total, menu_targets,
-        name_width,
+        COL_ACTIONS, COL_ADDED, COL_AVG_SPEED, COL_DURATION, COL_LEFT, COL_NAME, COL_PROGRESS,
+        COL_SIZE, COL_SPEED, COL_STATUS, COL_TYPE, FIXED_WIDTH, MIN_NAME_W, fixed_width_total,
+        menu_targets, name_width,
     };
     use crate::theme::layout;
 
@@ -853,16 +880,26 @@ mod tests {
         assert_eq!(COL_SPEED, 5);
         assert_eq!(COL_LEFT, 6);
         assert_eq!(COL_DURATION, 7);
-        assert_eq!(COL_ADDED, 8);
-        assert_eq!(COL_ACTIONS, 9);
+        assert_eq!(COL_AVG_SPEED, 8);
+        assert_eq!(COL_ADDED, 9);
+        assert_eq!(COL_ACTIONS, 10);
     }
 
     #[test]
     fn only_the_file_name_lane_takes_extra_window_width() {
-        let min_content = fixed_width_total(false) + MIN_NAME_W;
-        assert_eq!(name_width(min_content, false), MIN_NAME_W);
-        assert_eq!(name_width(min_content + 120., false), MIN_NAME_W + 120.);
-        assert_eq!(name_width(0., false), MIN_NAME_W);
+        // Both optional lanes are off by default, and neither takes width then.
+        let min_content = fixed_width_total(false, false) + MIN_NAME_W;
+        assert_eq!(name_width(min_content, false, false), MIN_NAME_W);
+        assert_eq!(
+            name_width(min_content + 120., false, false),
+            MIN_NAME_W + 120.
+        );
+        assert_eq!(name_width(0., false, false), MIN_NAME_W);
+        // Turning one on gives it its width back out of the file name.
+        assert_eq!(
+            fixed_width_total(true, true) - fixed_width_total(false, false),
+            FIXED_WIDTH[COL_DURATION] + FIXED_WIDTH[COL_AVG_SPEED]
+        );
         assert!(
             FIXED_WIDTH
                 .iter()

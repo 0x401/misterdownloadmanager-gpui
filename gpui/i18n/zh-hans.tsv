@@ -8,6 +8,7 @@
 	Agent written, but launchctl could not run: {why}	配置已写入，但无法调用 launchctl：{why}
 	Agent written, but launchctl did not load it: {why}	配置已写入，但 launchctl 没有立即加载：{why}
 	Audio {count}	音频 {count}
+column	Average speed	平均速度
 	Browser capture	浏览器捕获
 	Browser-like	仿浏览器
 	Checksum	校验和

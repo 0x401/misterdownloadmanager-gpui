@@ -593,6 +593,7 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Right-to-left languages: an English error, an address or a name shown on its own reads in its own direction, a size or a speed in the interface's words keeps its number first, a path broken across lines keeps its order, and Download File Info's free space line shows whole ([#2734](https://github.com/anefzaoui/misterdownloadmanager/issues/2734), [#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
 - ✅ Download video from a page, Download a gallery and Helpers open without looking for yt-dlp,
   ffmpeg, gallery-dl and Node.js on the window's thread: one status of the helpers is kept up to
   date beside the window, and they say "Checking helpers..." for the moment it takes; the browser's

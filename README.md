@@ -387,7 +387,7 @@ right-to-left window.
   and **Delete Missing** clears them from the list after asking
   ([how](docs/download-list.md#downloads-whose-file-is-gone)).
 - **Downloads overnight** with queues and a scheduler that can wake the computer, then shuts it
-  down if you like. Drag files into the order you want on the Scheduler’s **Files in the queue** tab.
+  down if you like. Drag files into the order you want on the Scheduler’s **Files in the queue** tab, or select several with a box.
 - **Through your VPN only**, if you want: hold every download to one network adapter, with a kill
   switch, and choose an encrypted DNS. Each download shows its server's country.
 - **From your phone, or on a server**: control MDM from a phone on your home network, or run it

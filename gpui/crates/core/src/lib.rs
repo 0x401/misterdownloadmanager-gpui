@@ -37,7 +37,7 @@ pub mod torrent;
 pub mod video;
 
 pub use i18n::{mark, t, tc, tn};
-pub use schedule::{Action, due};
+pub use schedule::{Action, due, nothing_left};
 pub use selection::{Pick, Selection};
 pub use settings::Settings;
 pub use task::{Category, Segment, Status, Task, ago, bytes, duration, eta, rate};

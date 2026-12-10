@@ -223,6 +223,11 @@ pub struct Task {
     /// The info hash, saved so a restored session can be bridged to its row.
     #[serde(default)]
     pub torrent_hash: Option<String>,
+    /// A torrent that has every byte and is only sharing, which the session
+    /// keeps running (and shows as `Running`). Not saved: the session says so
+    /// again within a tick of a restart (#2487).
+    #[serde(skip)]
+    pub seeding: bool,
     /// The GID an aria2 program gave this download, kept so its programs can
     /// find it again after a restart. Downloads of our own use `gid_of(id)`.
     #[serde(default)]
@@ -277,6 +282,7 @@ impl Task {
             gallery_id: None,
             torrent_id: None,
             torrent_hash: None,
+            seeding: false,
             aria2_gid: None,
             user_agent: None,
             headers: Vec::new(),
@@ -305,6 +311,13 @@ impl Task {
     /// The path the file will have when it is done.
     pub fn path(&self) -> PathBuf {
         self.dir.join(&self.name)
+    }
+
+    /// Is this row still bringing bytes in? A finished torrent that is only
+    /// sharing counts as done, not as downloading: the session keeps it running
+    /// and the row shows `Running` while it seeds (#2487).
+    pub fn is_downloading(&self) -> bool {
+        self.status.is_active() && !(self.seeding && self.status == Status::Running)
     }
 
     /// How full each cell of a segment bar is, 0…1. Real segment ranges come

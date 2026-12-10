@@ -163,6 +163,11 @@ pub struct Settings {
     /// can carry on from its part file.
     #[serde(default)]
     pub ignore_mtime: bool,
+    /// Options → Downloads: "Exit MDM when all downloads finish" (#2487). Once
+    /// a download finishes and nothing is left to download, MDM exits; a
+    /// finished torrent that only shares doesn't keep it open. Off.
+    #[serde(default)]
+    pub exit_when_all_done: bool,
     /// What to do when a download's address is already listed: 0 ask, 1 add
     /// with a numbered name, 2 overwrite, 3 use the one already there.
     #[serde(default)]
@@ -637,6 +642,7 @@ impl Default for Settings {
             queue_panel_later: true,
             queue_panel_batch: true,
             ignore_mtime: false,
+            exit_when_all_done: false,
             duplicate_action: 0,
             user_agent: String::new(),
             show_duration: false,
@@ -921,6 +927,7 @@ impl Settings {
             "queue_panel_later" => self.queue_panel_later,
             "queue_panel_batch" => self.queue_panel_batch,
             "ignore_mtime" => self.ignore_mtime,
+            "exit_when_all_done" => self.exit_when_all_done,
             "duplicate_action" => self.duplicate_action,
             "user_agent" => &self.user_agent,
             "confirm_delete" => self.confirm_delete,
@@ -1062,6 +1069,7 @@ impl Settings {
             "queue_panel_later" => queue_panel_later,
             "queue_panel_batch" => queue_panel_batch,
             "ignore_mtime" => ignore_mtime,
+            "exit_when_all_done" => exit_when_all_done,
             "duplicate_action" => duplicate_action,
             "user_agent" => user_agent,
             "confirm_delete" => confirm_delete,
@@ -1331,6 +1339,7 @@ mod tests {
             queue_panel_later: false,
             queue_panel_batch: false,
             ignore_mtime: true,
+            exit_when_all_done: true,
             duplicate_action: 2,
             user_agent: "Mozilla/5.0 (test)".into(),
             show_duration: true,
@@ -1711,6 +1720,7 @@ mod tests {
         settings.queue_panel_later = false;
         settings.queue_panel_batch = false;
         settings.ignore_mtime = true;
+        settings.exit_when_all_done = true;
         settings.duplicate_action = 2;
         settings.user_agent = "Mozilla/5.0 (MDM test)".into();
 
@@ -1726,6 +1736,7 @@ mod tests {
             "queue_panel_later",
             "queue_panel_batch",
             "ignore_mtime",
+            "exit_when_all_done",
             "duplicate_action",
             "user_agent",
         ] {
@@ -1742,6 +1753,7 @@ mod tests {
         assert!(!back.start_immediately);
         assert!(!back.queue_panel_later && !back.queue_panel_batch);
         assert!(back.ignore_mtime);
+        assert!(back.exit_when_all_done);
         assert_eq!(back.duplicate_action, 2);
         assert_eq!(back.user_agent, "Mozilla/5.0 (MDM test)");
     }

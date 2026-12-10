@@ -86,3 +86,5 @@ column	Average speed	平均速度
 	Added {count} videos	已添加 {count} 个视频
 	This is a playlist: open it in the app to choose its videos	这是一个播放列表：请在应用中打开以选择视频
 	Scale:	比例：
+	Exit MDM when all downloads finish	全部下载完成后退出 MDM
+	When a download finishes and nothing else is downloading, waiting in a running queue or waiting for a queue's start time, MDM exits. Torrents that are only sharing don't keep it open, and exiting stops their sharing	当某个下载完成、且没有其他下载仍在进行、没有等待运行中的队列或在等队列的启动时间时，MDM 会退出。仅在做种的种子不会让它保持打开，退出会停止做种

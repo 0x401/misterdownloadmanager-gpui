@@ -962,6 +962,8 @@ impl Shell {
             self.play_event_sound(mdm_core::settings::SoundEvent::Done);
         }
         if finished_now {
+            // "Exit MDM when all downloads finish" counts from here (#2487).
+            self.all_done_pending = true;
             self.notify_done(window, cx);
         }
         if settled {
@@ -1029,6 +1031,7 @@ impl Shell {
             self.play_event_sound(mdm_core::settings::SoundEvent::Failed);
         }
         if done {
+            self.all_done_pending = true;
             self.play_event_sound(mdm_core::settings::SoundEvent::Done);
             self.notify_done(window, cx);
         }
@@ -1068,7 +1071,11 @@ impl Shell {
             let Some(slot) = self.tasks.iter_mut().find(|t| t.id == task_id) else {
                 continue;
             };
-            let status = match progress.state {
+            let state = progress.state.clone();
+            // Everything is there and it is only sharing: #2487 treats that as
+            // done, so the row cannot keep "Exit when all downloads finish" open.
+            let seeding = state == TorrentState::Seeding;
+            let status = match state {
                 TorrentState::Metadata => Status::Connecting,
                 TorrentState::Running | TorrentState::Seeding => Status::Running,
                 TorrentState::Done => {
@@ -1081,6 +1088,7 @@ impl Shell {
                 }
                 TorrentState::Paused => Status::Paused,
             };
+            slot.seeding = seeding;
             if slot.status != status {
                 settled = true;
                 changed = true;
@@ -1141,6 +1149,7 @@ impl Shell {
             self.play_event_sound(mdm_core::settings::SoundEvent::Failed);
         }
         if completed {
+            self.all_done_pending = true;
             self.play_event_sound(mdm_core::settings::SoundEvent::Done);
             self.notify_done(window, cx);
         }
@@ -1233,6 +1242,7 @@ impl Shell {
             self.play_event_sound(mdm_core::settings::SoundEvent::Failed);
         }
         if done_later {
+            self.all_done_pending = true;
             self.play_event_sound(mdm_core::settings::SoundEvent::Done);
             self.notify_done(window, cx);
         }
@@ -1252,6 +1262,9 @@ impl Shell {
         }
 
         if !to_extract.is_empty() {
+            // Options → Downloads → "Exit MDM when all downloads finish" waits
+            // while an archive is still being unpacked or tested (#2487).
+            self.extracts_running += to_extract.len();
             let keep = self.settings.keep_archive;
             let options = mdm_core::extract::Options {
                 into: mdm_core::extract::Into::from_setting(self.settings.extract_subfolder),
@@ -1291,6 +1304,7 @@ impl Shell {
                         })
                         .await;
                     let _ = this.update(cx, |shell, cx| {
+                        shell.extracts_running = shell.extracts_running.saturating_sub(1);
                         if let Some(task) = shell.tasks.iter_mut().find(|task| task.id == id) {
                             match outcome {
                                 Ok((dir, fault)) => {

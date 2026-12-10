@@ -382,6 +382,12 @@ pub struct Shell {
     pub(crate) last_tick: Option<u32>,
     /// Self-opened pop-ups held while this window was full-screen (#1773).
     pub(crate) held_popups: Vec<String>,
+    /// A download finished since anything last started: Options → Downloads →
+    /// "Exit MDM when all downloads finish" waits for one of these (#2487).
+    pub(crate) all_done_pending: bool,
+    /// Archives still being unpacked or tested: the same setting waits for
+    /// them, like the original's "nothing extracted or tested" (#2487).
+    pub(crate) extracts_running: usize,
     /// The downloads table, built on the first frame (it needs this shell's
     /// entity) and kept: its columns remember their widths across frames.
     pub(crate) table: Option<Entity<TableState<DownloadsTable>>>,
@@ -1184,6 +1190,8 @@ impl Shell {
             jobs: crate::engine::engine().jobs.clone(),
             next_id,
             held_popups: Vec::new(),
+            all_done_pending: false,
+            extracts_running: 0,
             surfaces: OverlayState {
                 pending_add_url: None,
                 pending_add_context: None,
@@ -1413,6 +1421,7 @@ impl Shell {
                         shell.tick_durations();
                         shell.publish_snapshot();
                         shell.tick_schedule(cx);
+                        shell.exit_if_all_done(cx);
                         // Options → General: a link copied to the clipboard is
                         // offered for download, about once a second. Only a
                         // changed text is looked at.
@@ -1575,6 +1584,37 @@ impl Shell {
             }
             None => {}
         }
+    }
+    /// Options → Downloads → "Exit MDM when all downloads finish" (#2487).
+    /// Looked at once a tick: a download has just finished and nothing is left
+    /// — no row bringing bytes in, no archive still being unpacked or tested,
+    /// and no scheduled start still to come with something to start — so MDM
+    /// exits the way the tray's Exit does. A finished torrent that only shares
+    /// doesn't keep it open, and exiting stops its sharing.
+    pub(crate) fn exit_if_all_done(&mut self, cx: &mut Context<Self>) {
+        if !self.settings.exit_when_all_done || !self.all_done_pending {
+            return;
+        }
+        // Something started again after the finish that raised the flag: that
+        // was not the last download after all.
+        if !self.jobs().is_empty() || self.tasks.iter().any(Task::is_downloading) {
+            self.all_done_pending = false;
+            return;
+        }
+        if self.extracts_running > 0 {
+            return;
+        }
+        let now = chrono::Local::now();
+        let date = now.date_naive();
+        let clock = (
+            (date.year(), date.month(), date.day()),
+            now.time().num_seconds_from_midnight(),
+        );
+        if !mdm_core::nothing_left(&self.tasks, &self.settings.schedule, Some(clock)) {
+            return;
+        }
+        self.persist();
+        cx.quit();
     }
     /// Options → Sounds: plays the file chosen for `event`, when it is on.
     pub(crate) fn play_event_sound(&self, event: mdm_core::settings::SoundEvent) {

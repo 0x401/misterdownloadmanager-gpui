@@ -263,6 +263,24 @@ where
     .keywords(std::iter::once(title).chain(keywords))
 }
 
+/// The same switch, with the sentence that explains it under the title: the
+/// original keeps that one in a tooltip, which this interface says as the row's
+/// description instead (#2487).
+pub(crate) fn described_switch_item<F, G>(
+    entity: Entity<Shell>,
+    title: &'static str,
+    description: &'static str,
+    keywords: Vec<&'static str>,
+    get: F,
+    set: G,
+) -> SettingItem
+where
+    F: Fn(&Shell) -> bool + 'static,
+    G: Fn(&mut Shell, bool) + 'static,
+{
+    switch_item(entity, title, keywords, get, set).description(description)
+}
+
 /// The same switch, for a title that includes the category being edited.
 pub(crate) fn named_switch_item<F, G>(
     entity: Entity<Shell>,
@@ -738,6 +756,16 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
                 vec![tr("resume"), tr("time")],
                 |shell| shell.settings.ignore_mtime,
                 |shell, on| shell.settings.ignore_mtime = on,
+            ),
+            // Options → Downloads → "Exit MDM when all downloads finish"
+            // (#2487): the same box the original puts under the one above.
+            described_switch_item(
+                entity.clone(),
+                tr("Exit MDM when all downloads finish"),
+                tr("When a download finishes and nothing else is downloading, waiting in a running queue or waiting for a queue's start time, MDM exits. Torrents that are only sharing don't keep it open, and exiting stops their sharing"),
+                vec![tr("exit"), tr("quit"), tr("all downloads"), tr("finish")],
+                |shell| shell.settings.exit_when_all_done,
+                |shell, on| shell.settings.exit_when_all_done = on,
             ),
             dropdown_item(
                 entity.clone(),

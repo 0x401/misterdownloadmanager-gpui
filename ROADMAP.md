@@ -1402,6 +1402,9 @@ Everything below ships together, in version 0.6.0, the next release.
   screenshots only when what they show can change
 - ✅ CI: a pull request compiles the Android app's Rust once: its unsigned release build packs the
   library the debug APKs were built with; main still builds the release for every processor
+- ✅ CI: the Android app's two editions are built side by side, each on a machine of its own, and
+  the phone's screenshots are shared between two emulators, so a change to the app waits less for
+  the Android checks; every check still runs
 - ✅ CI: the Android jobs' cache of Rust's downloads is saved from main only: each pull request's
   own copy (about 470 MB) had filled GitHub's 10 GB and pushed out the Gradle caches, so Gradle
   fetched from Maven Central again, which refused it at times (429)

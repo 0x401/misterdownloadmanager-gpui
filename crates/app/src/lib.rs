@@ -12,6 +12,7 @@ mod clipbatch;
 mod clipboard;
 mod clock;
 mod cnl;
+mod columns;
 mod countries;
 mod crash;
 mod crashsend;

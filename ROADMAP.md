@@ -3207,6 +3207,12 @@ Everything below ships together, in version 0.6.0, the next release.
   machine headless with its CPU cap, runs a program in it and returns its exit code and output,
   copies files in and out, and shuts it down; the machine's account stays in a private file that
   only the helper reads, never on a command line or on screen
+- ✅ Tables: every list with columns (the Scheduler's files, Options' lists, the progress window's
+  tables, Zip preview, Link grabber, Add torrent's files) is the main download list's table: its
+  columns resize by dragging the line between their titles, a double-click fits a column to its
+  longest entry, the widths are kept for the next start, and right to left mirrors; a check keeps
+  a new window from drawing a table of its own
+  ([#3000](https://github.com/anefzaoui/misterdownloadmanager/issues/3000))
 
 ## Being worked on
 

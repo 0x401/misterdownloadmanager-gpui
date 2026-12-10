@@ -2764,6 +2764,7 @@ impl App {
         crate::i18n::set_lang(settings.language.as_deref());
         crate::theme::language_fonts(ctx);
         crate::regional::set(&settings.regional);
+        crate::columns::load(&settings.column_widths);
         crate::webmark::set(settings.mark_downloads);
         if settings.proxy_mode == 2 {
             crate::pacfetch::refresh(&settings.proxy_script, &rt);
@@ -5064,6 +5065,13 @@ impl App {
             // position by the time it is seen).
             "select-text" if crate::offscreen() => {
                 winui::select_text_for_shot(tab);
+                ctx.request_repaint();
+            }
+            // Off-screen test copies: a list's column border dragged by <dx> pixels
+            // (`column-drag:<list>:<column>:<dx>`) or double-clicked (`column-fit:<list>:<column>`)
+            // in its next draw (#3000's checks; lists in columns.rs's `for_shot`).
+            "column-drag" | "column-fit" if crate::offscreen() => {
+                crate::columns::for_shot(tab, window == "column-drag");
                 ctx.request_repaint();
             }
             // Add torrent with its magnet box empty, as the toolbar's Add magnet link opens it.
@@ -18987,6 +18995,11 @@ impl App {
             if open {
                 self.scheduler = Some(s);
             }
+        }
+        // The tables' column widths (columns.rs, #3000), kept for the next start as they change.
+        if let Some(widths) = crate::columns::take_changed() {
+            self.settings.column_widths = widths;
+            self.dirty = true;
         }
         if let Some(d) = &mut self.speed_settings {
             match d.show(ctx) {

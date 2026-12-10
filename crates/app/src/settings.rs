@@ -706,6 +706,9 @@ pub struct Settings {
     /// The Scheduler's window as the user last sized it: its client, width and height in the
     /// layout's points. None: IDM's.
     pub scheduler_size: Option<[u32; 2]>,
+    /// The tables' column widths as the user left them (#3000; columns.rs): each table's name
+    /// and its widths in the layout's points. A table not listed has its defaults.
+    pub column_widths: Vec<(String, Vec<u32>)>,
     /// Download File Info's width as the user last left it (#2488): its client's, in the layout's
     /// points. None: its least (IDM's).
     pub file_info_width: Option<u32>,
@@ -960,6 +963,7 @@ impl Default for Settings {
             grabber_hide_pages: true,
             grabber_size: None,
             scheduler_size: None,
+            column_widths: Vec::new(),
             file_info_width: None,
             grabber_depth: 3,
             grabber_types: String::new(),

@@ -1,7 +1,7 @@
 //! The per-download progress dialog, painted to IDM 6.42's pixels
 //! (notes/ui-spec/progress-dialog.md). Coordinates are client pixels from the spec.
 
-use egui::{Color32, Pos2, Ui, ViewportId, vec2};
+use egui::{Color32, Pos2, Rect, Ui, ViewportId, pos2, vec2};
 use mdm_engine::Snapshot;
 use mdm_engine::download::ConnStatus;
 
@@ -2587,38 +2587,60 @@ fn table_sized(
     let body_h = table_body_height(shown);
     let outer = r(o, 17.0, 273.0, 513.0, body_h + 28.0);
     winui::solid(p, outer, winui::FIELD_EDGE());
-    let (bg, head, line) = (
-        winui::FIELD(),
-        winui::LIST_HEADER(),
-        crate::theme::colors().header_sep,
-    );
     fill(
         p,
         o.x + 18.0,
         o.y + 274.0,
         o.x + 528.0,
         o.y + 299.0 + body_h,
-        bg,
+        winui::FIELD(),
     );
-    fill(p, o.x + 19.0, o.y + 275.0, o.x + 527.0, o.y + 298.0, head);
-    winui::header_shade(p, o.x + 19.0, o.x + 527.0, o.y + 298.0, false);
-    for x in seps {
-        winui::header_divider(p, o.x + x, o.y + 275.0, o.y + 298.0, line);
+    // The shared table's header (columns.rs, #3000): its borders resize, a double-click fits a
+    // column, the widths are kept under the table's id. `seps` are the dividers as they first
+    // are; the last column ends at the scroll bar.
+    let titles: Vec<&str> = heads.iter().map(|(_, h)| crate::i18n::t(h)).collect();
+    let mut left = 19.0;
+    let defaults: Vec<f32> = (0..titles.len())
+        .map(|c| {
+            let border = seps.get(c).copied().unwrap_or(510.0);
+            let w = border + 1.0 - left;
+            left = border + 1.0;
+            w
+        })
+        .collect();
+    // Where column 0's text starts: after its box and its icon in a table of files.
+    let lead0 = if icons {
+        6.0 + if checks.is_some() { 17.0 } else { 0.0 } + crate::fileicons::INDENT - 4.0
+    } else {
+        6.0
+    };
+    let cols = crate::columns::Table {
+        key: id,
+        head: Rect::from_min_max(o + vec2(19.0, 275.0), o + vec2(511.0, 299.0)),
+        titles: &titles,
+        defaults: &defaults,
     }
-    for (x, h) in heads {
-        text(p, o.x + x, o.y + 290.0, crate::i18n::t(h), winui::TEXT());
-    }
+    .show(ui, |c| {
+        let cells: Vec<String> = rows
+            .iter()
+            .filter_map(|r| r.get(c).map(|t| table_cell_text(icons, c, t).into_owned()))
+            .collect();
+        let lead = if c == 0 { lead0 } else { 6.0 };
+        crate::columns::fit_texts(p, titles[c], lead, cells.iter().map(String::as_str))
+    });
     let visible = shown;
     // Per window: each progress window scrolls its own tables.
     let key = egui::Id::unique(("torrent-table", id, ui.ctx().viewport_id()));
     let body = r(o, 19.0, 299.0, 508.0, body_h);
     let first = first_row(ui, key, body, rows.len(), visible);
     let clip = p.with_clip_rect(body);
-    let right_of = |c: usize| seps.get(c).map_or(o.x + 520.0, |x| o.x + x - 4.0);
     for (k, row) in rows.iter().skip(first).take(visible + 1).enumerate() {
         let top = o.y + 299.0 + 17.0 * k as f32;
         for (c, cell) in row.iter().enumerate() {
-            let mut x = heads.get(c).map_or(o.x + 25.0, |h| o.x + h.0);
+            let Some(&(x0, x1)) = cols.get(c) else {
+                continue;
+            };
+            let mut x = x0 + 6.0;
             // A table of files (the Files tab): each name after its type's icon, and its
             // check box first when files can be chosen (#39). Only rows wholly shown take a
             // click (the one cut off under the frame doesn't).
@@ -2644,8 +2666,13 @@ fn table_sized(
                 x += crate::fileicons::INDENT - 4.0;
             }
             let shown = table_cell_text(icons, c, cell);
+            // Cut to its own column.
+            let cell_clip = clip.with_clip_rect(
+                winui::rect(Rect::from_min_max(pos2(x0, top), pos2(x1, top + 17.0)))
+                    .intersect(clip.clip_rect()),
+            );
             let (rect, cut) =
-                winui::text_fit(&clip, x, top + 12.0, &shown, winui::TEXT(), right_of(c));
+                winui::text_fit(&cell_clip, x, top + 12.0, &shown, winui::TEXT(), x1 - 4.0);
             // Cells hold info hashes, folders, trackers, peers: copyable (whole on hover).
             winui::copyable(ui, rect.intersect(body), (id, first + k, c), cell, cut);
         }
@@ -2935,15 +2962,6 @@ fn connections(ui: &mut Ui, p: &egui::Painter, o: Pos2, snap: Option<&Snapshot>)
         // A list's background, or the theme's own for this table (Luna's greyish mauve).
         connections_bg(),
     );
-    fill(
-        p,
-        o.x + 19.0,
-        o.y + 275.0,
-        o.x + 510.0,
-        o.y + 298.0,
-        winui::LIST_HEADER(),
-    );
-    winui::header_shade(p, o.x + 19.0, o.x + 510.0, o.y + 298.0, false);
     // Listed by connection number, like IDM (the engine reports them in arrival order).
     let mut conns: Vec<_> = snap
         .map(|s| s.connections.iter().collect())
@@ -2958,33 +2976,42 @@ fn connections(ui: &mut Ui, p: &egui::Painter, o: Pos2, snap: Option<&Snapshot>)
         .map(|c| winui::text_width(p, &(c.id + 1).to_string()))
         .fold(0.0, f32::max);
     let dx = number_column_extra(widest, winui::text_width(p, number));
-    for x in [48.0 + dx, 148.0 + dx, 498.0] {
-        winui::header_divider(
-            p,
-            o.x + x,
-            o.y + 275.0,
-            o.y + 298.0,
-            crate::theme::colors().header_sep,
-        );
+    let titles = [
+        number,
+        // i18n: column title: bytes this connection received
+        crate::i18n::t("Downloaded"),
+        // i18n: column title: what the connection is doing
+        crate::i18n::t("Info"),
+    ];
+    let infos: Vec<String> = conns
+        .iter()
+        .map(|c| {
+            // A connection to one of its mirrors (#1693) says which.
+            let mirror = c
+                .mirror
+                .and_then(|i| snap.and_then(|s| s.mirrors.get(i)))
+                .map(mdm_engine::MirrorView::place);
+            conn_info(&c.status, mirror.as_deref())
+        })
+        .collect();
+    // The shared table's header (columns.rs, #3000), the scroll bar after it.
+    let cols = crate::columns::Table {
+        key: "progress-connections",
+        head: Rect::from_min_max(o + vec2(19.0, 275.0), o + vec2(511.0, 299.0)),
+        titles: &titles,
+        defaults: &[30.0 + dx, 100.0, 362.0 - dx],
     }
-    // Column titles end in "..." before their column's line, whole on hover; a long "N." starts
-    // at the list's edge.
-    let head = |x: f32, right: f32, label: &str| {
-        let (rc, cut) = winui::text_fit(p, o.x + x, o.y + 290.0, label, winui::TEXT(), o.x + right);
-        if cut {
-            winui::full_on_hover(ui, rc, ("connections-head", x as i32), label);
-        }
-    };
-    let x = if winui::text_width(p, number) > 21.0 {
-        21.0
-    } else {
-        25.0
-    };
-    head(x, 46.0 + dx, number);
-    // i18n: column title: bytes this connection received
-    head(55.0 + dx, 146.0 + dx, crate::i18n::t("Downloaded"));
-    // i18n: column title: what the connection is doing
-    head(155.0 + dx, 496.0, crate::i18n::t("Info"));
+    .show(ui, |c| {
+        let cells: Vec<String> = match c {
+            0 => conns.iter().map(|c| (c.id + 1).to_string()).collect(),
+            1 => conns.iter().map(|c| size3(c.downloaded)).collect(),
+            _ => infos.clone(),
+        };
+        // The number ends 15 px short of its border.
+        let lead = if c == 0 { 15.0 } else { 6.0 };
+        crate::columns::fit_texts(p, titles[c], lead, cells.iter().map(String::as_str))
+    });
+    let [(n0, n1), (d0, _), (i0, i1)] = [cols[0], cols[1], cols[2]];
     let key = egui::Id::unique(("conn-scroll", ui.ctx().viewport_id()));
     let visible = 6usize;
     let body = r(o, 19.0, 299.0, 492.0, 100.0);
@@ -2992,39 +3019,41 @@ fn connections(ui: &mut Ui, p: &egui::Painter, o: Pos2, snap: Option<&Snapshot>)
     let clip = p.with_clip_rect(body);
     for (k, c) in conns.iter().skip(first).take(visible + 1).enumerate() {
         let top = o.y + 299.0 + 17.0 * k as f32;
+        // Each cut to its own column.
+        let cell = |a: f32, b: f32| {
+            clip.with_clip_rect(
+                winui::rect(Rect::from_min_max(pos2(a, top), pos2(b, top + 17.0)))
+                    .intersect(clip.clip_rect()),
+            )
+        };
         // Its room starts at the list's edge, not 6 px into it as a window's text does.
         winui::text_right_within(
-            &clip,
-            o.x + 33.0 + dx,
+            &cell(n0, n1),
+            n1 - 15.0,
             top + 12.0,
             &(c.id + 1).to_string(),
             winui::TEXT(),
-            o.x + 21.0,
+            n0 + 2.0,
         );
         text(
-            &clip,
-            o.x + 56.0 + dx,
+            &cell(d0, cols[1].1),
+            d0 + 7.0,
             top + 12.0,
             &size3(c.downloaded),
             winui::TEXT(),
         );
-        // A connection to one of its mirrors (#1693) says which.
-        let mirror = c
-            .mirror
-            .and_then(|i| snap.and_then(|s| s.mirrors.get(i)))
-            .map(mdm_engine::MirrorView::place);
-        let info = conn_info(&c.status, mirror.as_deref());
+        let info = &infos[first + k];
         // The Info column ends at the scrollbar.
         let (rect, cut) = winui::text_fit(
-            &clip,
-            o.x + 155.0 + dx,
+            &cell(i0, i1),
+            i0 + 6.0,
             top + 12.0,
-            &info,
+            info,
             winui::TEXT(),
-            o.x + 507.0,
+            i1.min(o.x + 510.0) - 3.0,
         );
         if cut {
-            winui::full_on_hover(ui, rect.intersect(body), ("conn", c.id), &info);
+            winui::full_on_hover(ui, rect.intersect(body), ("conn", c.id), info);
         }
     }
     // The shared scroll bar, the main list's.

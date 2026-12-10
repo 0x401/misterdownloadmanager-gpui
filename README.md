@@ -379,7 +379,8 @@ right-to-left window.
   ([how](docs/options.md#save-to)).
   The installed desktop app prepares missing category folders on its first start and when
   you add a category, following your saved folder choices and keeping existing files.
-- **A list laid out your way**: show, move, resize and sort its columns, **Save To** (the folder
+- **A list laid out your way**: show, move, resize and sort its columns (every table in MDM
+  resizes its columns and remembers their widths), **Save To** (the folder
   each download is in) and optional **Download duration** (active time per download) and
   **Average speed** among them,
   choose them and their order in the **Columns** window (from the keyboard too), and filter any

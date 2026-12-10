@@ -21,9 +21,10 @@
 //! (`crate::derive`). A key MDM doesn't know or a value it can't read is named in a warning and
 //! the base's value kept: a theme never gets half a title bar.
 //!
-//! Read from data so far: every look's layout, and the faces of Windows 11's and Windows 8's
-//! flat buttons and of GNOME's and KDE's round ones. The other looks' faces are still painted by
-//! `winui::caption`'s code for their base until each moves here.
+//! Read from data so far: every look's layout, the faces of Windows 11's and Windows 8's flat
+//! buttons and of GNOME's and KDE's round ones, and Windows 7's strip (its faces, edges and
+//! glyphs' outline). The other looks' faces are still painted by `winui::caption`'s code for
+//! their base until each moves here.
 
 use egui::Color32;
 use serde_json::Value;
@@ -78,6 +79,9 @@ impl Colour {
         Some(match self {
             Colour::None => return None,
             Colour::Literal(c) => *c,
+            // The inactive bar left transparent is the active one (as the role says), so a face
+            // mixed into it (Windows 7's) is mixed into the bar it is on.
+            Colour::Role("caption.inactive") if pal.caption_inactive.a() == 0 => pal.caption,
             Colour::Role(key) => pal.role(key).unwrap_or(Color32::TRANSPARENT),
             Colour::Mix(a, b, t) => mix(of(a), of(b), *t),
             Colour::Shade(a, dl) => shade(of(a), *dl),
@@ -290,6 +294,10 @@ const STATES: [(&str, State); 4] = [
 pub struct Face {
     pub face: Option<Colour>,
     pub glyph: Option<Colour>,
+    /// The face's one-pixel edge, where the shape draws one (Windows 7's strip).
+    pub edge: Option<Colour>,
+    /// A one-pixel outline round the glyph (Windows 7's white glyphs, outlined in dark).
+    pub outline: Option<Colour>,
 }
 
 /// Which of a state's colours.
@@ -297,6 +305,8 @@ pub struct Face {
 pub enum Part {
     Face,
     Glyph,
+    Edge,
+    Outline,
 }
 
 /// Every state's [`Face`], for the buttons and for Close, on the active window and on an
@@ -326,6 +336,8 @@ impl Faces {
         match part {
             Part::Face => f.face.as_ref(),
             Part::Glyph => f.glyph.as_ref(),
+            Part::Edge => f.edge.as_ref(),
+            Part::Outline => f.outline.as_ref(),
         }
     }
 
@@ -333,7 +345,7 @@ impl Faces {
     /// on an inactive window (`close.inactive.<state>`), Close's (`close.<state>`), every
     /// button's on an inactive window (`inactive.<state>`), every button's (`<state>`); a greyed
     /// button's from `close.disabled` and `disabled` only. Then the same for the button at rest;
-    /// then nothing (a face) or the title's colour (a glyph).
+    /// then nothing (a face, an edge, an outline) or the title's colour (a glyph).
     pub fn get(&self, close: bool, inactive: bool, state: State, part: Part) -> Colour {
         let chain = |state: State| {
             let inactive = inactive && state != State::Disabled;
@@ -356,8 +368,8 @@ impl Faces {
                     .flatten()
             })
             .unwrap_or(match part {
-                Part::Face => Colour::None,
                 Part::Glyph => Colour::Role("caption.text"),
+                Part::Face | Part::Edge | Part::Outline => Colour::None,
             })
     }
 
@@ -366,7 +378,7 @@ impl Faces {
     fn any(&self) -> bool {
         self.table
             .iter()
-            .any(|f| f.face.is_some() || f.glyph.is_some())
+            .any(|f| f.face.is_some() || f.glyph.is_some() || f.edge.is_some())
     }
 }
 
@@ -444,7 +456,11 @@ fn preset_text(look: CaptionLook) -> &'static str {
 fn faces_are_data(look: CaptionLook) -> bool {
     matches!(
         look,
-        CaptionLook::System | CaptionLook::Metro | CaptionLook::Adwaita | CaptionLook::Breeze
+        CaptionLook::System
+            | CaptionLook::Metro
+            | CaptionLook::Adwaita
+            | CaptionLook::Breeze
+            | CaptionLook::Aero
     )
 }
 
@@ -763,20 +779,23 @@ fn one_of<T: Copy>(v: &Value, path: &str, names: &[(&str, T)], slot: &mut T) -> 
     }
 }
 
-/// A state's table (`face`, `glyph`); its warnings, one a line.
+/// A state's table (`face`, `glyph`, `edge`, `outline`); its warnings, one a line.
 fn face(v: &Value, path: &str, slot: &mut Face) -> String {
+    const KEYS: [&str; 4] = ["face", "glyph", "edge", "outline"];
     let Some(t) = v.as_object() else {
-        return format!("{path}: not a table (face, glyph)");
+        return format!("{path}: not a table ({})", KEYS.join(", "));
     };
     let mut out = Vec::new();
     for (k, v) in t {
         let target = match k.as_str() {
             "face" => &mut slot.face,
             "glyph" => &mut slot.glyph,
+            "edge" => &mut slot.edge,
+            "outline" => &mut slot.outline,
             _ => {
                 out.push(format!(
                     "{path}.{k}: not a key{}",
-                    suggest(k, ["face", "glyph"].into_iter())
+                    suggest(k, KEYS.into_iter())
                 ));
                 continue;
             }
@@ -1106,6 +1125,81 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Windows 7's strip, state by state, as its code painted it before its colours were data
+    /// (#45): the face (Close red, the others the theme's button colour) lighter toward the
+    /// gloss under the pointer and darker pressed, faded into the bar while the window isn't the
+    /// active one; its edge darker than the bar; the glyph white, faded where the face is; the
+    /// glyph's dark outline in every state. A greyed button is checked on the active window: its
+    /// colours don't follow the window (`Faces::get`), so it fades into the active bar.
+    #[test]
+    fn aero_faces_match_the_painted_ones() {
+        use crate::derive::{mix, shade};
+        use State::*;
+        let theme = crate::themefile::builtin("aero", include_str!("../assets/themes/aero.toml"));
+        let c = Chrome::preset(CaptionLook::Aero);
+        let mut checked = 0;
+        for pal in [&theme.light, &theme.dark] {
+            for close in [false, true] {
+                for active in [true, false] {
+                    for state in [Rest, Hover, Pressed, Disabled] {
+                        let enabled = state != Disabled;
+                        if !enabled && !active {
+                            continue;
+                        }
+                        let bar = if !active && pal.caption_inactive.a() > 0 {
+                            pal.caption_inactive
+                        } else {
+                            pal.caption
+                        };
+                        let base = if close {
+                            pal.caption_close
+                        } else {
+                            pal.caption_button
+                        };
+                        let base = match state {
+                            Pressed => shade(base, -0.1),
+                            Hover => mix(base, pal.gloss, 0.3),
+                            _ => base,
+                        };
+                        let want_face = if enabled && active {
+                            base
+                        } else {
+                            mix(base, bar, 0.55)
+                        };
+                        let want_glyph = if enabled && active {
+                            pal.caption_close_text
+                        } else {
+                            pal.caption_close_text.gamma_multiply(0.7)
+                        };
+                        let at = format!("close {close} active {active} {state:?}");
+                        let get = |part| c.colour(pal, close, !active, state, part);
+                        assert_eq!(get(Part::Face), Some(want_face), "{at}");
+                        assert_eq!(get(Part::Glyph), Some(want_glyph), "{at}");
+                        assert_eq!(get(Part::Edge), Some(shade(bar, -0.35)), "{at}");
+                        assert_eq!(
+                            get(Part::Outline),
+                            Some(Color32::from_black_alpha(120)),
+                            "{at}"
+                        );
+                        checked += 1;
+                    }
+                }
+            }
+        }
+        assert_eq!(checked, 28);
+    }
+
+    /// The inactive bar a theme leaves transparent is the active one in an expression (as the
+    /// role says), not black.
+    #[test]
+    fn a_transparent_inactive_bar_is_the_active_one() {
+        let pal = &crate::palette::CLASSIC.light;
+        assert_eq!(pal.caption_inactive.a(), 0);
+        let c = Colour::parse("mix(caption.button, caption.inactive, 0.55)").unwrap();
+        let want = crate::derive::mix(pal.caption_button, pal.caption, 0.55);
+        assert_eq!(c.resolve(pal), Some(want));
     }
 
     /// #2729, step 5: GNOME's and KDE's round buttons, state by state, as their code painted

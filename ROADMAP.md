@@ -775,6 +775,9 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Themes: the Adwaita and Breeze title bars composed by MDM too, their round buttons' edges
   included, so every renderer draws them the same; their buttons' colours per state now in the
   theme file (`[chrome]`) (part of [#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
+- ✅ Themes: Aero's title bar composed by MDM too, pixel for pixel (its glass, its button strip with
+  rounded corners, the title's glow), and its buttons' colours in the theme file, so Direct3D and
+  OpenGL draw it the same (part of [#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
 - ✅ Options → General: the menu items' Edit... button as wide as its label, its caption ending before it;
   a scroll bar too short for a thumb shows its arrows only, a list row that fits counts as shown
   ([#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))

@@ -2664,6 +2664,36 @@ pub fn fill_shaded_sides(
     p.add(egui::Shape::mesh(mesh));
 }
 
+/// The colour [`fill_shaded`] gives at `t` of the height (0 at the top, 1 at the bottom) through
+/// `stops`, as a renderer interpolates its bands' corners there: for a canvas row
+/// (`crate::pixels::Canvas::rows`), worked out on the processor. Where two stops share a
+/// place (a sharp change), a row past it takes the lower band's colour.
+pub fn shaded_at(stops: &[(f32, Color32)], t: f32) -> Color32 {
+    let (Some(first), Some(last)) = (stops.first(), stops.last()) else {
+        return Color32::TRANSPARENT;
+    };
+    let lerp = |a: Color32, b: Color32, t: f32| {
+        let m = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
+        Color32::from_rgba_premultiplied(
+            m(a.r(), b.r()),
+            m(a.g(), b.g()),
+            m(a.b(), b.b()),
+            m(a.a(), b.a()),
+        )
+    };
+    let mut all = Vec::with_capacity(stops.len() + 2);
+    all.push((0.0, first.1));
+    all.extend(stops.iter().map(|&(t, c)| (t.clamp(0.0, 1.0), c)));
+    all.push((1.0, last.1));
+    for w in all.windows(2) {
+        let ((t0, c0), (t1, c1)) = (w[0], w[1]);
+        if t1 > t0 && t >= t0 && t < t1 {
+            return lerp(c0, c1, (t - t0) / (t1 - t0));
+        }
+    }
+    last.1
+}
+
 /// How an era theme's glossy parts shade (#45): Windows XP's soft fall from white, Windows 7's
 /// two halves, Mac OS X's gel (a bright top, a dark middle, light coming back at the bottom).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -9073,15 +9103,28 @@ pub mod caption {
         let st = style();
         let maximized = ui.ctx().input(|i| i.viewport().maximized) == Some(true);
         if let Some(era) = st.era {
-            era_button(
-                ui,
-                &resp,
-                rc,
-                b,
-                era,
-                (hover, pressed, enabled, active),
-                (maximized, top),
-            );
+            match canvas {
+                // Windows 7's strip: its colours are the theme's chrome, composed on the
+                // processor (`crate::pixels`).
+                Some(cv) if era == Shine::Aero => strip_button(
+                    ui,
+                    &resp,
+                    cv,
+                    rc,
+                    b,
+                    (hover, pressed, enabled, active),
+                    (maximized, top),
+                ),
+                _ => era_button(
+                    ui,
+                    &resp,
+                    rc,
+                    b,
+                    era,
+                    (hover, pressed, enabled, active),
+                    (maximized, top),
+                ),
+            }
             let clicked = resp.clicked();
             if b == CaptionButton::ToTray {
                 resp.on_hover_text(name);
@@ -9166,6 +9209,182 @@ pub mod caption {
         clicked
     }
 
+    /// An era theme's button tile in its place `rc` (`top`: the room above a hung tile for the
+    /// window's border): the tile on whole pixels, which of its sides (west, east) are rounded,
+    /// and its glyph's centre.
+    fn era_tile(
+        st: &Style,
+        rc: Rect,
+        b: CaptionButton,
+        era: Shine,
+        top: f32,
+        ppp: f32,
+    ) -> (Rect, (bool, bool), Pos2) {
+        let size = vec2(
+            if st.tile.x > 0.0 {
+                st.tile.x
+            } else {
+                rc.width()
+            },
+            st.tile.y,
+        );
+        let tile = tile_in(rc, size, st.hang, top);
+        // Windows 7's Minimize, Maximize and Close are one strip: each shares its edge with the
+        // next (one line between them, not two side by side), only the strip's outer bottom
+        // corners rounded. Ours (to the tray) stays a button of its own.
+        let joined = era == Shine::Aero && b != CaptionButton::ToTray;
+        // The strip's outer ends: Close's at the window's end, Minimize's toward the title.
+        let (lead_round, end_round) = match b {
+            _ if !joined => (true, true),
+            CaptionButton::Close => (false, true),
+            CaptionButton::Minimize => (true, false),
+            _ => (false, false),
+        };
+        let sides = if rtl() {
+            (end_round, lead_round)
+        } else {
+            (lead_round, end_round)
+        };
+        let tile = if joined && b != CaptionButton::Close {
+            if rtl() {
+                Rect::from_min_max(pos2(tile.min.x - 1.0, tile.min.y), tile.max)
+            } else {
+                Rect::from_min_max(tile.min, pos2(tile.max.x + 1.0, tile.max.y))
+            }
+        } else {
+            tile
+        };
+        // The glyph's place, from the tile as laid out (unchanged by the snap below).
+        let glyph_at = glyph_centre(tile, ppp);
+        // The tile on whole pixels, once, and both its face and its edge drawn from it: an odd
+        // size centred on a whole point (Luna's 21, Windows 7's 27) has half-pixel sides, where
+        // the face (a mesh, filling every pixel whose centre it covers) began a pixel before
+        // the edge (rounded to whole pixels when drawn), a sliver of the face outside the
+        // button's top and left edge (#1612).
+        (super::snap(ppp, tile), sides, glyph_at)
+    }
+
+    /// Windows 7's caption button (the theme's `shape = "strip"`, its colours the theme's
+    /// chrome: `crate::chromespec`) composed into the bar's canvas `cv`: the tile, shaded toward
+    /// the theme's gloss in two halves, its outer bottom corners rounded, under its one-pixel
+    /// edge (shared with the next button's); the glyph outlined, then drawn. Every edge on whole
+    /// pixels and every corner a fixed coverage, so every renderer draws the same pixels.
+    fn strip_button(
+        ui: &Ui,
+        resp: &Response,
+        cv: &mut crate::pixels::Canvas,
+        rc: Rect,
+        b: CaptionButton,
+        (hover, pressed, enabled, active): (bool, bool, bool, bool),
+        (maximized, top): (bool, f32),
+    ) {
+        use crate::chromespec::{Part, State};
+        let st = style();
+        let ppp = cv.ppp();
+        let (tile, (west, east), glyph_at) = era_tile(&st, rc, b, Shine::Aero, top, ppp);
+        let state = if !enabled {
+            State::Disabled
+        } else if pressed {
+            State::Pressed
+        } else if hover {
+            State::Hover
+        } else {
+            State::Rest
+        };
+        let (ch, pal) = (crate::chromespec::current(), crate::theme::colors());
+        let close = b == CaptionButton::Close;
+        let colour = |part| ch.colour(pal, close, !active, state, part);
+        // The bar shows through a translucent face, worked out here: the shading starts from
+        // the colour seen.
+        let bar = bar_colour(active);
+        let at = cv.to_px(tile);
+        // Windows 7's tile: square at the top (hung from the bar's edge), its outer bottom
+        // corners rounded by 4 points.
+        let r = (4.0 * ppp).round();
+        let radii = [
+            0.0,
+            0.0,
+            if west { r } else { 0.0 },
+            if east { r } else { 0.0 },
+        ];
+        if let Some(face) = colour(Part::Face) {
+            let stops = Shine::Aero.stops(crate::pixels::over(bar, face), pal.gloss);
+            cv.rounded_rows(at, radii, |t| super::shaded_at(&stops, t));
+        }
+        if let Some(edge) = colour(Part::Edge) {
+            cv.ring(at, radii, ppp.round().max(1.0) as i32, edge);
+        }
+        // Windows 7's glyphs: white, outlined all round (not a shadow below).
+        let (size, width) = (0.9, 2.0);
+        // Minimize's dash and Maximize's box, where the theme has no picture for them: whole
+        // pixels around the glyph's centre, as a 2-point line is drawn crisp there (a picture
+        // drawn at 0.9 of its size lands between pixels: soft, and thinner at 125 %).
+        let spans =
+            (crate::themeicons::source(b.need(maximized), 16.0 * size * ppp, Color32::WHITE, true)
+                .is_none())
+            .then(|| {
+                let c = cv.to_px(Rect::from_min_size(glyph_at, egui::Vec2::ZERO));
+                let (cx, cy) = (c.x0, c.y0);
+                let thick = (width * ppp).round().max(1.0) as i32;
+                let px = |x0, y0, x1, y1| crate::pixels::Px { x0, y0, x1, y1 };
+                match b {
+                    CaptionButton::Minimize => {
+                        let half = (4.5 * ppp).round() as i32;
+                        let y0 = cy - thick / 2;
+                        Some(vec![px(cx - half, y0, cx + half, y0 + thick)])
+                    }
+                    CaptionButton::Maximize if !maximized => {
+                        // A frame `thick` wide round a box 8 points across, its sides apart (each
+                        // pixel in one of them, so an outline's copy lays over it once).
+                        let side = (8.0 * ppp).round() as i32;
+                        let (x0, y0) = (cx - side / 2, cy - side / 2);
+                        let (x1, y1) = (x0 + side, y0 + side);
+                        Some(vec![
+                            px(x0, y0, x1, y0 + thick),
+                            px(x0, y1 - thick, x1, y1),
+                            px(x0, y0 + thick, x0 + thick, y1 - thick),
+                            px(x1 - thick, y0 + thick, x1, y1 - thick),
+                        ])
+                    }
+                    _ => None,
+                }
+            })
+            .flatten();
+        let step = ppp.round().max(1.0) as i32;
+        if let Some(outline) = colour(Part::Outline) {
+            for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
+                match &spans {
+                    Some(spans) => {
+                        for d in spans {
+                            let moved = crate::pixels::Px {
+                                x0: d.x0 + dx * step,
+                                y0: d.y0 + dy * step,
+                                x1: d.x1 + dx * step,
+                                y1: d.y1 + dy * step,
+                            };
+                            cv.fill_px(moved, outline);
+                        }
+                    }
+                    None => {
+                        let d = vec2(dx as f32, dy as f32);
+                        b.glyph_px(ui, cv, glyph_at + d, outline, maximized, size, width);
+                    }
+                }
+            }
+        }
+        if let Some(ink) = colour(Part::Glyph) {
+            match &spans {
+                Some(spans) => {
+                    for d in spans {
+                        cv.fill_px(*d, ink);
+                    }
+                }
+                None => b.glyph_px(ui, cv, glyph_at, ink, maximized, size, width),
+            }
+        }
+        show_focus(ui, resp, tile);
+    }
+
     /// An era theme's caption button (#45) in its place `rc`: a shaded tile with an edge, its
     /// own face at rest (Close red; Mac OS X's red, amber and green on the active window), lighter
     /// under the pointer and darker pressed, faded while greyed or the window inactive (or the
@@ -9208,48 +9427,9 @@ pub mod caption {
             show_focus(ui, resp, Rect::from_center_size(at, vec2(22.0, 22.0)));
             return;
         }
-        let size = vec2(
-            if st.tile.x > 0.0 {
-                st.tile.x
-            } else {
-                rc.width()
-            },
-            st.tile.y,
-        );
-        let tile = tile_in(rc, size, st.hang, top);
-        // Windows 7's Minimize, Maximize and Close are one strip: each shares its edge with the
-        // next (one line between them, not two side by side), only the strip's outer bottom
-        // corners rounded. Ours (to the tray) stays a button of its own.
-        let joined = era == Shine::Aero && b != CaptionButton::ToTray;
-        // The strip's outer ends: Close's at the window's end, Minimize's toward the title.
-        let (lead_round, end_round) = match b {
-            _ if !joined => (true, true),
-            CaptionButton::Close => (false, true),
-            CaptionButton::Minimize => (true, false),
-            _ => (false, false),
-        };
-        let sides = if rtl() {
-            (end_round, lead_round)
-        } else {
-            (lead_round, end_round)
-        };
-        let tile = if joined && b != CaptionButton::Close {
-            if rtl() {
-                Rect::from_min_max(pos2(tile.min.x - 1.0, tile.min.y), tile.max)
-            } else {
-                Rect::from_min_max(tile.min, pos2(tile.max.x + 1.0, tile.max.y))
-            }
-        } else {
-            tile
-        };
-        // The glyph's place, from the tile as laid out (unchanged by the snap below).
-        let glyph_at = glyph_centre(tile, ui.ctx().pixels_per_point());
-        // The tile on whole pixels, once, and both its face and its edge drawn from it: an odd
-        // size centred on a whole point (Luna's 21, Windows 7's 27) has half-pixel sides, where
-        // the face (a mesh, filling every pixel whose centre it covers) began a pixel before
-        // the edge (rounded to whole pixels when drawn), a sliver of the face outside the
-        // button's top and left edge (#1612).
-        let tile = super::snap(ui.ctx().pixels_per_point(), tile);
+        let (tile, sides, glyph_at) = era_tile(&st, rc, b, era, top, ui.ctx().pixels_per_point());
+        // The tile's height as laid out (Mac OS X's corners are half of it).
+        let tile_h = st.tile.y;
         // While the window isn't the active one, the theme's own faces for it where it has them
         // (Windows XP: the buttons and Close half-faded into the bar, their edge and glyph
         // still crisp), else the button's own faded into the bar, as a greyed one's.
@@ -9290,7 +9470,7 @@ pub mod caption {
         let (top, bottom) = match era {
             Shine::Luna => (3.0, 3.0),
             Shine::Aero => (0.0, 4.0),
-            Shine::Aqua => (size.y / 2.0, size.y / 2.0),
+            Shine::Aqua => (tile_h / 2.0, tile_h / 2.0),
         };
         let stops = match era {
             // Windows XP: a light corner at the top, the face deep below it.
@@ -9472,19 +9652,23 @@ pub mod caption {
         let st = style();
         let bar = bar_colour(active);
         let ppp = ui.ctx().pixels_per_point();
-        // The flat looks (Windows 8 to 11) and the round ones (GNOME, KDE): the bar, its buttons
-        // and the icon composed on the processor (`crate::pixels`), handed to egui as opaque
-        // whole-pixel quads in the bar's place below the title. The era looks are still painted
-        // by egui (their own steps).
-        let mut canvas = st
-            .era
-            .is_none()
+        // The flat looks (Windows 8 to 11), the round ones (GNOME, KDE) and Windows 7's: the bar,
+        // its buttons and the icon composed on the processor (`crate::pixels`), handed to egui as
+        // opaque whole-pixel quads in the bar's place below the title. The other era looks are
+        // still painted by egui (their own steps).
+        let mut canvas = (st.era.is_none() || st.era == Some(Shine::Aero))
             .then(|| crate::pixels::Canvas::new(rect, ppp));
         let slot = p.add(egui::Shape::Noop);
         let top = match st.era {
             Some(era) => {
                 let stops = bar_stops(era, bar, crate::theme::colors().gloss, active);
-                fill_shaded(&p, rect, 0.0, &stops);
+                match canvas.as_mut() {
+                    Some(cv) => {
+                        let b = cv.to_px(rect);
+                        cv.rows(b, |t| super::shaded_at(&stops, t));
+                    }
+                    None => fill_shaded(&p, rect, 0.0, &stops),
+                }
                 stops.first().map_or(bar, |s| s.1)
             }
             None => {
@@ -9578,15 +9762,17 @@ pub mod caption {
                 let g = p.layout_no_wrap(shown.clone(), font.clone(), shadow);
                 p.galley(drawn.min + vec2(1.0, 1.0), g, shadow);
             }
-            // Windows 7: the title on a soft glow (the light variant's dark title).
+            // Windows 7: the title on a soft glow (the light variant's dark title), as egui's
+            // shadow drew it: 1 point wider all round, its corners 8 points round, fading to
+            // nothing across 14 points.
             Some(Shine::Aero) if !c.dark => {
-                let glow = egui::epaint::Shadow {
-                    offset: [0, 0],
-                    blur: 14,
-                    spread: 1,
-                    color: c.gloss.gamma_multiply(0.75),
-                };
-                p.add(glow.as_shape(drawn.expand2(vec2(6.0, 0.0)), 8));
+                let (spread, radius, blur) = (1.0, 8.0, 14.0);
+                let glow = c.gloss.gamma_multiply(0.75);
+                let around = drawn.expand2(vec2(6.0, 0.0)).expand(spread);
+                // Windows 7's bar is always composed.
+                if let Some(cv) = canvas.as_mut() {
+                    cv.glow(around, radius + spread, blur, glow);
+                }
             }
             // Mac OS X: a light line under the title, as if pressed into the bar.
             Some(Shine::Aqua) if !c.dark => {

@@ -1439,6 +1439,9 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ CI: each pull request's run keeps the app's programs it built (Windows, Linux, macOS when it
   builds there, and Windows 7) as downloads for three days, so a reviewer tries the change in a
   test machine without building it there
+- ✅ CI: the Linux checks run on Ubuntu 24.04, so the Linux programs a pull request's run keeps
+  start on Ubuntu 24.04 and newer, and those downloads leave out their debug information to stay
+  small
 - ✅ Torrents: trackers are checked more carefully.
 - ✅ Download video: **Split into chapters** saves a video with chapters as one file per chapter
   too (numbered, titled, without encoding again), the whole video kept; `--split-chapters` on the

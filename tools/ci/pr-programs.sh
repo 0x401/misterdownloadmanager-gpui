@@ -34,6 +34,12 @@ else sha256_of() { shasum -a 256 "$1" | cut -d' ' -f1; }; fi
 temp=$RUNNER_TEMP
 if command -v cygpath > /dev/null; then temp=$(cygpath -u "$RUNNER_TEMP"); fi
 
+# Linux: the artifact's copies lose their debug information (most of a debug build's size; the
+# symbol table stays, so a backtrace still names its functions). The tests' build keeps it.
+strip_debug=
+case "$system" in linux*) if command -v strip > /dev/null; then strip_debug=1; fi ;; esac
+size_of() { awk -v b="$(wc -c < "$1" | tr -d ' ')" 'BEGIN { printf "%.1f MB", b / 1048576 }'; }
+
 built() { [[ " $CARGO_ARGS " == *" --workspace "* || " $CARGO_ARGS " == *" -p $1 "* ]]; }
 
 name="mdm-pr$PR-$system-$build-$HEAD_SHA"
@@ -55,8 +61,12 @@ for pair in mdm-app:misterdownloadmanager mdm-cli:misterdownloadmanager-cli; do
   fi
   cp "$folder/$program" "$out/$program"
   found=$((found + 1))
-  bytes=$(wc -c < "$out/$program" | tr -d ' ')
-  rows+=("| \`$program\` | $(awk -v b="$bytes" 'BEGIN { printf "%.1f MB", b / 1048576 }') | \`$(sha256_of "$out/$program")\` |")
+  size=$(size_of "$out/$program")
+  if [ -n "$strip_debug" ]; then
+    strip --strip-debug "$out/$program"
+    size="$(size_of "$out/$program") (stripped; $size before)"
+  fi
+  rows+=("| \`$program\` | $size | \`$(sha256_of "$out/$program")\` |")
 done
 
 {
@@ -77,6 +87,9 @@ done
         echo "It needs glibc ${glibc#GLIBC_} or newer (the runner's system): an older distribution can't start it."
       fi ;;
     esac
+    if [ -n "$strip_debug" ]; then
+      echo "Stripped of its debug information (\`strip --strip-debug\`: function names kept) to keep the download small; the tests' build keeps it."
+    fi
     echo "It is the pull request's code: run it only inside a test VM, with \`MDM_DATA_DIR\` set to a folder of its own."
   fi
   echo

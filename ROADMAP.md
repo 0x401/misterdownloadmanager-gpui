@@ -602,6 +602,9 @@ Everything below ships together, in version 0.6.0, the next release.
   date beside the window, and they say "Checking helpers..." for the moment it takes; the browser's
   quality menu answers at once right after MDM starts
   ([#2728](https://github.com/anefzaoui/misterdownloadmanager/issues/2728))
+- ✅ A video or gallery starts without waiting on its helpers' files on the window's thread, and
+  the browser's quality menu gets its answer while MDM is still opening its window, instead of
+  "MDM is busy" ([#2728](https://github.com/anefzaoui/misterdownloadmanager/issues/2728))
 
 - ✅ The notification-area icon's library moves to tray-icon 0.27 on every system
 - ✅ Download video: a long error is shown whole (it scrolls, and copies from its right-click menu), and the window can be resized, the list taking the room, never larger than the screen allows ([#2848](https://github.com/anefzaoui/misterdownloadmanager/issues/2848))

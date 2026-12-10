@@ -2189,6 +2189,11 @@ msgstr "Kāwai"
 msgid "Category folder"
 msgstr "Kōpaki kāwai"
 
+#. message or event log entry in the main window
+#. title of an error preparing the download category folders
+msgid "Category folders"
+msgstr "Ngā kōpaki kāwai"
+
 #. text in categories.rs
 msgid "Category properties"
 msgstr "Ngā āhuatanga kāwai"
@@ -2887,6 +2892,12 @@ msgstr "Kāore i taea taua wāhitau te tirotiro: {error}"
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: the proxy set in Options ({proxy}, its address) didn't let MDM connect
 msgid "could not connect through the proxy {proxy}"
 msgstr "Kāore i taea te hono mā te takawaenga {proxy}"
+
+#. text in categories.rs
+#. a category folder couldn't be created; {folder} is its path, {error} is the system's explanation
+#. {error} = an error message (keep the braces as they are)
+msgid "Could not create {folder}: {error}"
+msgstr "Kāore i taea te hanga {folder}: {error}"
 
 #. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: its server ({host}) couldn't be reached

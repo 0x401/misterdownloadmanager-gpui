@@ -2189,6 +2189,11 @@ msgstr "범주"
 msgid "Category folder"
 msgstr "범주 폴더"
 
+#. message or event log entry in the main window
+#. title of an error preparing the download category folders
+msgid "Category folders"
+msgstr "범주 폴더"
+
 #. text in categories.rs
 msgid "Category properties"
 msgstr "범주 속성"
@@ -2887,6 +2892,12 @@ msgstr "해당 주소를 확인할 수 없음: {error}"
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: the proxy set in Options ({proxy}, its address) didn't let MDM connect
 msgid "could not connect through the proxy {proxy}"
 msgstr "프록시 {proxy}를 통해 연결할 수 없음"
+
+#. text in categories.rs
+#. a category folder couldn't be created; {folder} is its path, {error} is the system's explanation
+#. {error} = an error message (keep the braces as they are)
+msgid "Could not create {folder}: {error}"
+msgstr "{folder} 폴더를 만들 수 없음: {error}"
 
 #. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: its server ({host}) couldn't be reached

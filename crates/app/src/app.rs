@@ -2119,6 +2119,8 @@ pub struct App {
     /// The next duplicate check is passed (the user chose to add it anyway).
     duplicate_cleared: bool,
     downloads: PathBuf,
+    /// Directory setup runs on a worker; its answer, error or not, ends the round.
+    category_setup: Option<crate::launch::Asked<Vec<PathBuf>, Result<(), String>>>,
     dirty: bool,
     /// `secrets::Vault::confirmed` when last seen.
     secrets_confirmed: u64,
@@ -3124,6 +3126,7 @@ impl App {
             duplicates_waiting: Default::default(),
             duplicate_cleared: false,
             downloads,
+            category_setup: Some(Default::default()),
             dirty: false,
             secrets_confirmed: 0,
             last_save: Instant::now(),
@@ -11838,8 +11841,24 @@ impl App {
         Ok(answer)
     }
 
+    /// A category committed from the main window or Download File Info's "+".
+    fn apply_category_edit(&mut self, edit: crate::categories::CategoryEdit) -> model::Category {
+        let added = edit.target == crate::categories::Target::New;
+        let category = crate::categories::apply(&mut self.settings, edit, &self.downloads);
+        if added {
+            self.settings.category_folders_initialized = false;
+            self.category_setup = Some(Default::default());
+        }
+        self.dirty = true;
+        category
+    }
+
     /// Options → OK: keep the new settings and act on what changed.
-    fn apply_options(&mut self, new: Settings) {
+    fn apply_options(&mut self, mut new: Settings) {
+        if new.categories_added_since(&self.settings) {
+            new.category_folders_initialized = false;
+            self.category_setup = Some(Default::default());
+        }
         new.publish_categories();
         // Portable mode writes nothing outside its folder (the option is off there).
         if new.launch_on_startup != self.settings.launch_on_startup
@@ -18072,7 +18091,7 @@ impl App {
                 }
                 Outcome::Done(e) => {
                     self.category_dlg = None;
-                    let made = crate::categories::apply(&mut self.settings, e, &self.downloads);
+                    let made = self.apply_category_edit(e);
                     // Made with a Download File Info's "+": that window's download goes in it.
                     if let Some(nth) = self.category_for_file_info.take()
                         && let Some(fi) = self.file_infos.iter_mut().find(|f| f.nth == nth)
@@ -19331,11 +19350,61 @@ impl eframe::App for App {
 }
 
 impl App {
+    fn initialize_category_folders(&mut self, ctx: &egui::Context) {
+        if self.settings.category_folders_initialized
+            || self.category_setup.is_none()
+            || self.headless
+            || crate::offscreen()
+            || cfg!(target_os = "android")
+            || mdm_ipc::portable_dir().is_some()
+        {
+            return;
+        }
+        self.poll_category_folders(ctx);
+    }
+
+    /// Advance the worker independently of the desktop/portable startup policy.
+    fn poll_category_folders(&mut self, ctx: &egui::Context) {
+        if self.settings.category_folders_initialized {
+            return;
+        }
+        let Some(setup) = &self.category_setup else {
+            return;
+        };
+        let folders = self.settings.category_folders(&self.downloads);
+        let Some(result) = setup.get(
+            &folders,
+            Duration::MAX,
+            Duration::ZERO,
+            Some(ctx),
+            |paths| crate::categories::initialize_folders(paths),
+        ) else {
+            return;
+        };
+        // Keep an unrelated notice visible; the worker's answer stays cached until it closes.
+        if result.is_err() && self.notice.is_some() {
+            return;
+        }
+        self.category_setup = None;
+        // Done either way: a folder that can't be made (a drive or share that isn't connected)
+        // is said once, not at every start; a download makes its own folder when it saves.
+        self.settings.category_folders_initialized = true;
+        self.dirty = true;
+        match result {
+            Ok(()) => {}
+            Err(error) => {
+                // i18n: title of an error preparing the download category folders
+                self.notice = Some((crate::i18n::mark("Category folders"), error));
+            }
+        }
+    }
+
     /// What runs at every frame, window or not (`logic`, and a headless run's loop).
     pub fn tick(&mut self, ctx: &egui::Context) {
         // The freeze watchdog times this as it times `ui` (crash.rs): a command or the clock
         // that hangs is reported too, minimized or not (#202).
         crate::crash::logic_begin();
+        self.initialize_category_folders(ctx);
         // Windows' "Animation effects" followed (#2188).
         #[cfg(windows)]
         crate::theme::follow_motion(ctx);
@@ -27783,6 +27852,180 @@ mod remaximize_wiring_tests {
             ))),
             Some(egui::vec2(0.0, 28.0))
         );
+    }
+}
+
+#[cfg(test)]
+mod category_setup_tests {
+    use super::*;
+
+    fn new_category(name: &str) -> crate::categories::CategoryEdit {
+        crate::categories::CategoryEdit {
+            target: crate::categories::Target::New,
+            name: name.into(),
+            types: "epub".into(),
+            sites: String::new(),
+            folder: String::new(),
+        }
+    }
+
+    fn app(dir: &std::path::Path) -> std::mem::ManuallyDrop<App> {
+        let rt = Box::leak(Box::new(
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap(),
+        ));
+        let (_, commands) = std::sync::mpsc::channel();
+        let loaded = store::Loaded {
+            next_id: 1,
+            items: Vec::new(),
+            columns: None,
+            settings: Settings::default(),
+            queues: Vec::new(),
+        };
+        let mut app = std::mem::ManuallyDrop::new(App::assemble(
+            &egui::Context::default(),
+            rt.handle().clone(),
+            commands,
+            loaded,
+            crate::Start::Shown,
+        ));
+        app.downloads = dir.to_owned();
+        app
+    }
+
+    fn finish_worker(app: &App, ctx: &egui::Context) -> Result<(), String> {
+        if app.settings.category_folders_initialized {
+            return Ok(());
+        }
+        let paths = app.settings.category_folders(&app.downloads);
+        app.category_setup
+            .as_ref()
+            .unwrap()
+            .get(
+                &paths,
+                Duration::MAX,
+                Duration::from_secs(15),
+                Some(ctx),
+                |paths| crate::categories::initialize_folders(paths),
+            )
+            .expect("the folder worker completed")
+    }
+
+    #[test]
+    fn category_setup_completes_once_and_the_marker_survives_settings_roundtrip() {
+        let _registry = crate::model::isolate_categories();
+        let dir = tempfile::tempdir().unwrap();
+        let ctx = egui::Context::default();
+        let mut app = app(dir.path());
+        app.poll_category_folders(&ctx);
+        finish_worker(&app, &ctx).unwrap();
+        app.poll_category_folders(&ctx);
+        assert!(app.settings.category_folders_initialized);
+        assert!(app.dirty);
+        assert!(app.category_setup.is_none());
+        assert!(app.items.is_empty());
+        let saved = serde_json::to_string(&app.settings).unwrap();
+        let reloaded: Settings = serde_json::from_str(&saved).unwrap();
+        assert!(reloaded.category_folders_initialized);
+        // A settings file saved before this existed is an update, not a first start.
+        assert!(
+            serde_json::from_str::<Settings>("{}")
+                .unwrap()
+                .category_folders_initialized
+        );
+        assert!(!Settings::default().category_folders_initialized);
+        let video = dir.path().join("Video");
+        assert!(video.is_dir());
+        std::fs::remove_dir(&video).unwrap();
+        app.poll_category_folders(&ctx);
+        assert!(
+            !video.exists(),
+            "a completed setup isn't repeated every frame"
+        );
+    }
+
+    #[test]
+    fn category_setup_defers_its_error_and_says_it_once() {
+        let _registry = crate::model::isolate_categories();
+        let dir = tempfile::tempdir().unwrap();
+        let blocked = dir.path().join("Video");
+        std::fs::write(&blocked, b"keep me").unwrap();
+        let ctx = egui::Context::default();
+        let mut first = app(dir.path());
+        let existing_notice = "existing notice";
+        first.notice = Some((existing_notice, String::from("still open")));
+        first.poll_category_folders(&ctx);
+        assert!(finish_worker(&first, &ctx).is_err());
+        first.poll_category_folders(&ctx);
+        assert_eq!(first.notice.as_ref().unwrap().0, "existing notice");
+        assert!(first.category_setup.is_some());
+        first.notice = None;
+        first.poll_category_folders(&ctx);
+        assert_eq!(first.notice.as_ref().unwrap().0, "Category folders");
+        // Said once: the round is over and saved as done, so the next start stays quiet.
+        assert!(first.settings.category_folders_initialized);
+        assert!(first.dirty);
+        assert!(first.category_setup.is_none());
+        assert_eq!(std::fs::read(&blocked).unwrap(), b"keep me");
+        first.notice = None;
+        first.poll_category_folders(&ctx);
+        assert!(first.notice.is_none(), "not said again");
+        let saved = serde_json::to_string(&first.settings).unwrap();
+        let reloaded: Settings = serde_json::from_str(&saved).unwrap();
+        assert!(reloaded.category_folders_initialized);
+    }
+
+    #[test]
+    fn category_setup_does_nothing_in_a_headless_run() {
+        let dir = tempfile::tempdir().unwrap();
+        let downloads = dir.path().join("Downloads");
+        let mut app = app(&downloads);
+        app.headless = true;
+        app.initialize_category_folders(&egui::Context::default());
+        assert!(!downloads.exists());
+        assert!(!app.settings.category_folders_initialized);
+    }
+
+    #[test]
+    fn category_setup_waits_for_options_ok_and_then_prepares_the_new_folder() {
+        let _registry = crate::model::isolate_categories();
+        let dir = tempfile::tempdir().unwrap();
+        let ctx = egui::Context::default();
+        let mut app = app(dir.path());
+        finish_worker(&app, &ctx).unwrap();
+        app.poll_category_folders(&ctx);
+        let mut draft = app.settings.clone();
+        crate::categories::apply(&mut draft, new_category("Books"), dir.path());
+        app.poll_category_folders(&ctx);
+        assert!(
+            !dir.path().join("Books").exists(),
+            "an Options draft creates no folder"
+        );
+        app.apply_options(draft);
+        assert!(!app.settings.category_folders_initialized);
+        finish_worker(&app, &ctx).unwrap();
+        app.poll_category_folders(&ctx);
+        assert!(app.settings.category_folders_initialized);
+        assert!(dir.path().join("Books").is_dir());
+        assert!(app.items.is_empty());
+    }
+
+    #[test]
+    fn category_setup_prepares_a_category_added_from_the_main_window() {
+        let _registry = crate::model::isolate_categories();
+        let dir = tempfile::tempdir().unwrap();
+        let ctx = egui::Context::default();
+        let mut app = app(dir.path());
+        finish_worker(&app, &ctx).unwrap();
+        app.poll_category_folders(&ctx);
+        app.apply_category_edit(new_category("Books"));
+        assert!(!app.settings.category_folders_initialized);
+        finish_worker(&app, &ctx).unwrap();
+        app.poll_category_folders(&ctx);
+        assert!(dir.path().join("Books").is_dir());
+        assert!(app.items.is_empty());
     }
 }
 

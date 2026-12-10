@@ -2258,6 +2258,11 @@ msgstr "શ્રેણી"
 msgid "Category folder"
 msgstr "કેટેગરી ફોલ્ડર"
 
+#. message or event log entry in the main window
+#. title of an error preparing the download category folders
+msgid "Category folders"
+msgstr "કેટેગરી ફોલ્ડર્સ"
+
 #. text in categories.rs
 msgid "Category properties"
 msgstr "શ્રેણી ગુણધર્મો"
@@ -2956,6 +2961,12 @@ msgstr "તે સરનામું તપાસી શકાયું નથ�
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: the proxy set in Options ({proxy}, its address) didn't let MDM connect
 msgid "could not connect through the proxy {proxy}"
 msgstr "પ્રોક્સી {proxy} મારફતે કનેક્ટ થઈ શકાયું નથી"
+
+#. text in categories.rs
+#. a category folder couldn't be created; {folder} is its path, {error} is the system's explanation
+#. {error} = an error message (keep the braces as they are)
+msgid "Could not create {folder}: {error}"
+msgstr "{folder} બનાવી શકાયું નથી: {error}"
 
 #. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: its server ({host}) couldn't be reached

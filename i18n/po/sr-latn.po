@@ -2327,6 +2327,11 @@ msgstr "Kategorija"
 msgid "Category folder"
 msgstr "Fascikla kategorije"
 
+#. message or event log entry in the main window
+#. title of an error preparing the download category folders
+msgid "Category folders"
+msgstr "Fascikle kategorija"
+
 #. text in categories.rs
 msgid "Category properties"
 msgstr "Svojstva kategorije"
@@ -3025,6 +3030,12 @@ msgstr "Nije moguće proveriti tu adresu: {error}"
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: the proxy set in Options ({proxy}, its address) didn't let MDM connect
 msgid "could not connect through the proxy {proxy}"
 msgstr "nije moguće povezati se preko proksija {proxy}"
+
+#. text in categories.rs
+#. a category folder couldn't be created; {folder} is its path, {error} is the system's explanation
+#. {error} = an error message (keep the braces as they are)
+msgid "Could not create {folder}: {error}"
+msgstr "Nije moguće kreirati {folder}: {error}"
 
 #. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: its server ({host}) couldn't be reached

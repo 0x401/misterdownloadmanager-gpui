@@ -376,6 +376,8 @@ right-to-left window.
   download in one folder** if you prefer, the categories still sorting the list; a category can
   take its files **from some sites only**, matched by the page you downloaded from
   ([how](docs/options.md#save-to)).
+  The installed desktop app prepares missing category folders on its first start and when
+  you add a category, following your saved folder choices and keeping existing files.
 - **A list laid out your way**: show, move, resize and sort its columns, **Save To** (the folder
   each download is in) and optional **Download duration** (active time per download) and
   **Average speed** among them,

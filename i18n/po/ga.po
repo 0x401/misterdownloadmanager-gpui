@@ -2465,6 +2465,11 @@ msgstr "Catagóir"
 msgid "Category folder"
 msgstr "Fillteán catagóire"
 
+#. message or event log entry in the main window
+#. title of an error preparing the download category folders
+msgid "Category folders"
+msgstr "Fillteáin chatagóire"
+
 #. text in categories.rs
 msgid "Category properties"
 msgstr "Airíonna catagóire"
@@ -3163,6 +3168,12 @@ msgstr "Níorbh fhéidir an seoladh sin a sheiceáil: {error}"
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: the proxy set in Options ({proxy}, its address) didn't let MDM connect
 msgid "could not connect through the proxy {proxy}"
 msgstr "níorbh fhéidir nascadh tríd an seachfhreastalaí {proxy}"
+
+#. text in categories.rs
+#. a category folder couldn't be created; {folder} is its path, {error} is the system's explanation
+#. {error} = an error message (keep the braces as they are)
+msgid "Could not create {folder}: {error}"
+msgstr "Níorbh fhéidir {folder} a chruthú: {error}"
 
 #. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: its server ({host}) couldn't be reached

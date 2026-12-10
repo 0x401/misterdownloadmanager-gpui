@@ -3169,6 +3169,10 @@ Everything below ships together, in version 0.6.0, the next release.
   machine mark, and a person's reviewed rows stay protected; pull requests on the catalogs still
   work
 - ✅ Lab: the screenshot script (`tools/lab/docs-shots.ps1`) waits until the window reports a theme as drawn (and for the window to appear) instead of a fixed pause, and stops with an error naming the theme when the deadline passes, so a slow build no longer shoots the previous theme ([#2916](https://github.com/anefzaoui/misterdownloadmanager/issues/2916))
+- ✅ Lab: one helper for the Windows test machines (`tools/lab/windows-vm/guest.ps1`): starts a
+  machine headless with its CPU cap, runs a program in it and returns its exit code and output,
+  copies files in and out, and shuts it down; the machine's account stays in a private file that
+  only the helper reads, never on a command line or on screen
 
 ## Being worked on
 

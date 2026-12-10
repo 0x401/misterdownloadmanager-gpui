@@ -14684,6 +14684,12 @@ msgid "All qualities and subtitles..."
 msgstr "ทุกคุณภาพและคำบรรยาย..."
 
 #. text in the browser extension
+#. button after popup_access in the toolbar button's popup: the browser then asks the user to let the extension read every web site (its access to their pages, cookies and downloads)
+msgctxt "extension"
+msgid "Allow on all sites"
+msgstr "อนุญาตในทุกไซต์"
+
+#. text in the browser extension
 #. choice under Send downloads to: an MDM running on another computer of the network, such as a home server; keep the name Mister Download Manager as it is
 msgctxt "extension"
 msgid "Another Mister Download Manager (a server)"
@@ -15805,6 +15811,12 @@ msgstr "รายการดาวน์โหลดที่เสร็จแ
 msgctxt "extension"
 msgid "These are the downloads of the Mister Download Manager at {server}. Open their files there."
 msgstr "นี่คือรายการดาวน์โหลดของ Mister Download Manager ที่ {server} เปิดไฟล์ที่นั่น"
+
+#. text in the browser extension
+#. one line at the top of the toolbar button's popup when the extension isn't allowed to read all web sites (older Firefox asks for it after the install; or the user limited the extension's site access); followed by the button popup_access_allow; keep the name Mister Download Manager as it is
+msgctxt "extension"
+msgid "This browser doesn't let Mister Download Manager read web sites yet, so their downloads stay with the browser."
+msgstr "เบราว์เซอร์นี้ยังไม่อนุญาตให้ Mister Download Manager อ่านเว็บไซต์ การดาวน์โหลดจากเว็บไซต์เหล่านั้นจึงยังอยู่กับเบราว์เซอร์"
 
 #. text in the browser extension
 #. why a download stayed with the browser: the app's Options don't capture downloads from this browser (its box is unticked in the list of browsers)

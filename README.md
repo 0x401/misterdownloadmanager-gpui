@@ -344,7 +344,8 @@ right-to-left window.
 - **Resumes** after a crash, a restart or a dropped connection, without starting over. A link
   that expired doesn't stop it either: **Refresh download address** waits for the new one from
   your browser or the clipboard, checks it is the same file first, and goes on
-  ([how](docs/guide-resume-broken-download.md#when-the-link-has-expired)).
+  ([how](docs/guide-resume-broken-download.md#when-the-link-has-expired)). For a video, it reads
+  the page you picked it on for the stream's new address by itself.
 - **Plays a video or song while it downloads**: right-click it → **Preview**, and MDM fetches it
   from the start first ([how](docs/download-list.md#opening-a-download)).
 - **Site rules**: a User-Agent, extra request headers, a number of connections, "connect the

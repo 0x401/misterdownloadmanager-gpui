@@ -2998,6 +2998,12 @@ msgstr "не може да се воспостави врска со {host}"
 msgid "could not reach {host} ({cause})"
 msgstr "не може да се воспостави врска со {host} ({cause})"
 
+#. text in the Refresh download address window
+#. in the Refresh download address window, when MDM couldn't read the video's page to look for its new address; {error} = the reason
+#. {error} = an error message (keep the braces as they are)
+msgid "Could not read its page: {error}"
+msgstr ""
+
 #. text in helpers.rs
 #. Helpers: the last update check failed (no network...); MDM checks again later by itself
 msgid "Couldn't check for updates: MDM tries again later"
@@ -5576,6 +5582,11 @@ msgstr "не може да се дојде до неговата папка {fol
 msgid "Its own limits:"
 msgstr "Сопствени ограничувања:"
 
+#. text in the Refresh download address window
+#. in the Refresh download address window, after MDM looked on the video's page for its new address by itself and found none
+msgid "Its page has no new link for it. Open the page and pick it again, or copy the new link."
+msgstr ""
+
 #. text in the download list (sizes, speeds, status)
 #. why a video download failed: ffmpeg couldn't join its picture and sound into one file; {error} = ffmpeg's reason, in English
 #. {error} = an error message (keep the braces as they are)
@@ -6996,6 +7007,12 @@ msgstr "Никогаш не го прикажувајте на овие сајт
 #. button: create a new item
 msgid "New"
 msgstr "Ново"
+
+#. message or event log entry in the main window
+#. event log: MDM read the page a video was picked on and found its stream's new address there by itself; it goes on from it; {host} = the new address's server
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+msgid "New address found on its page ({host}): going on from it"
+msgstr ""
 
 #. message or event log entry in the main window
 #. event log: the browser's new download of the same file gave a download that waited for a new address (its link had expired) its address, and it goes on from there; {host} = the new address's server
@@ -10864,6 +10881,11 @@ msgstr "Тоа е истата адреса. Земете нова врска о
 #. Options → Archives, in red: the program chosen with "Use another program..." isn't 7-Zip's command line program (an archiver's window was picked instead); 7z.exe is that program's file name
 msgid "That isn't 7-Zip's command line program (7z.exe)."
 msgstr "Тоа не е програмата за командна линија на 7-Zip (7z.exe)."
+
+#. message or event log entry in the main window
+#. error in the Refresh download address window when a video download gets a link that is neither its stream's new address nor its page
+msgid "That link is not this video's stream or page."
+msgstr ""
 
 #. text in the Refresh download address window
 #. error in the Refresh download address window when the new link leads to an HTML page

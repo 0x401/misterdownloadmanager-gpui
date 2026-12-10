@@ -955,6 +955,10 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ An expired link is renewed from the page the download was started from, for any site that
   lists the file's link there: the same file (its size checked) takes over with no window
   (in [#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
+- ✅ **Refresh download address** for video downloads: MDM reads the page the video was picked on
+  for its stream's new address by itself; else picking the same video again there, in the same
+  quality, or pasting its page's link, gives the waiting download its new address, and it goes on
+  from what it has instead of starting over in a new row
 - ✅ The Scheduler's window can be resized and maximized: the queues' list and the queue's files
   take the room it gains, and it opens at the size it was left at
 - ✅ Download File Info can be made wider (its address, Save As and description boxes widen with

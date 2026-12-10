@@ -7118,6 +7118,57 @@ impl App {
         crate::chrome::hide_menu_windows(ctx);
     }
 
+    /// Handles closing the main window from either the window manager's close button or macOS
+    /// `Cmd+W`, following [`crate::tray::on_close`] (`close_to_tray` and `hide_dock_on_close`).
+    fn close_main_window(&mut self, ctx: &egui::Context, from_viewport_request: bool) {
+        use crate::tray::OnClose;
+        let quitting = self.exiting;
+        let keep = self.settings.close_to_tray;
+        let tray = self.tray.is_some();
+        #[cfg(target_os = "macos")]
+        let dock = crate::unix::open_events::dock_reopens();
+        #[cfg(not(target_os = "macos"))]
+        let dock = false;
+        // The shell's answer, only when it matters (macOS: asked afresh).
+        let icon = if keep && tray && !quitting && !dock {
+            self.tray_icon_now()
+        } else {
+            crate::tray::Icon::Gone
+        };
+        let taskbar = cfg!(not(target_os = "linux"));
+        match crate::tray::on_close(quitting, keep, tray, icon, taskbar, dock) {
+            OnClose::Hide => {
+                #[cfg(target_os = "macos")]
+                tracing::info!("close: hiding the main window");
+                #[cfg(not(target_os = "macos"))]
+                tracing::info!("close: hidden to the notification area (tray icon: {icon:?})");
+                self.close_menus(ctx);
+                if from_viewport_request {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                }
+                self.hide_to_tray(ctx);
+                #[cfg(target_os = "macos")]
+                if !crate::offscreen() {
+                    crate::unix::macos_hide_main_window();
+                }
+            }
+            OnClose::Minimize => {
+                tracing::info!("close: no visible tray icon; minimizing to the taskbar");
+                if from_viewport_request {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                }
+                crate::dialogs::minimize(ctx, self.main_hwnd);
+            }
+            OnClose::Quit => {
+                tracing::info!("close: quitting");
+                self.exiting = true;
+                if !from_viewport_request {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+            }
+        }
+    }
+
     /// The main window into the tray: downloads, queues and schedules go on. Wayland can't hide a
     /// window, so there it goes to the dock / task list instead.
     fn hide_to_tray(&mut self, ctx: &egui::Context) {
@@ -7587,40 +7638,7 @@ impl App {
         // Asked to quit (`quit`: File → Exit, Cmd+Q, MDM → Quit, Exit when done…), the close quits
         // whatever the option.
         if ctx.input(|i| i.viewport().close_requested()) {
-            use crate::tray::OnClose;
-            let quitting = self.exiting;
-            let keep = self.settings.close_to_tray;
-            let tray = self.tray.is_some();
-            #[cfg(target_os = "macos")]
-            let dock = crate::unix::open_events::dock_reopens();
-            #[cfg(not(target_os = "macos"))]
-            let dock = false;
-            // The shell's answer, only when it matters (macOS: asked afresh).
-            let icon = if keep && tray && !quitting && !dock {
-                self.tray_icon_now()
-            } else {
-                crate::tray::Icon::Gone
-            };
-            let taskbar = cfg!(not(target_os = "linux"));
-            match crate::tray::on_close(quitting, keep, tray, icon, taskbar, dock) {
-                OnClose::Hide => {
-                    #[cfg(target_os = "macos")]
-                    tracing::info!("close: hiding the main window");
-                    #[cfg(not(target_os = "macos"))]
-                    tracing::info!("close: hidden to the notification area (tray icon: {icon:?})");
-                    ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-                    self.hide_to_tray(ctx);
-                }
-                OnClose::Minimize => {
-                    tracing::info!("close: no visible tray icon; minimizing to the taskbar");
-                    ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-                    crate::dialogs::minimize(ctx, self.main_hwnd);
-                }
-                OnClose::Quit => {
-                    tracing::info!("close: quitting");
-                    self.exiting = true;
-                }
-            }
+            self.close_main_window(ctx, true);
         }
         #[cfg(target_os = "linux")]
         self.remaximize_tick();
@@ -16158,6 +16176,13 @@ impl App {
                 PopupResult::Dismissed => self.popup = None,
             }
         }
+        // macOS: Cmd+W closes the main window through the same close-to-menu-bar / Dock-hiding
+        // path as the title bar's close button.
+        #[cfg(target_os = "macos")]
+        if chosen.is_none() && ctx.input_mut(|i| consume_command_key(i, egui::Key::W)) {
+            self.close_main_window(&ctx, false);
+            return;
+        }
         // Ctrl+F finds, F3 finds the next match (Downloads menu); Ctrl+N adds a download and
         // Ctrl+B the links in the clipboard (#709), neither in IDM. Not Ctrl+Shift+V for that: the
         // windowing library answers the paste keys by reading the clipboard on the window's
@@ -23179,7 +23204,7 @@ mod alt_key_tests {
 
 /// Consumes `key` pressed with [`egui::Modifiers::COMMAND`] alone, leaving macOS `Ctrl+Cmd+<key>`
 /// (such as `Ctrl+Cmd+F` full screen) and `Cmd+Shift` / `Cmd+Alt` unconsumed (#2735).
-fn consume_command_key(i: &mut egui::InputState, key: egui::Key) -> bool {
+pub(crate) fn consume_command_key(i: &mut egui::InputState, key: egui::Key) -> bool {
     let mut consumed = false;
     i.events.retain(|ev| {
         let hit = matches!(
@@ -23286,6 +23311,45 @@ mod command_shortcut_tests {
             (false, 1),
             "Cmd+Option+F must not match Cmd+F"
         );
+    }
+
+    #[test]
+    fn cmd_w_matches_exact_command_modifier_only() {
+        let press_w = |modifiers: Modifiers| {
+            let ctx = egui::Context::default();
+            let raw = RawInput {
+                events: vec![Event::Key {
+                    key: Key::W,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers,
+                }],
+                ..Default::default()
+            };
+            let mut fired = false;
+            let mut out = ctx.run_ui(raw, |ui| {
+                ui.ctx().input_mut(|i| {
+                    fired = consume_command_key(i, Key::W);
+                });
+            });
+            out.textures_delta.clear();
+            fired
+        };
+        let cmd_only = Modifiers {
+            mac_cmd: true,
+            command: true,
+            ..Modifiers::NONE
+        };
+        assert!(press_w(cmd_only));
+        assert!(!press_w(Modifiers {
+            shift: true,
+            ..cmd_only
+        }));
+        assert!(!press_w(Modifiers {
+            ctrl: true,
+            ..cmd_only
+        }));
     }
 }
 

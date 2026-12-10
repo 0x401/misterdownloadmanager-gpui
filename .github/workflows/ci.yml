@@ -208,6 +208,28 @@ jobs:
         shell: pwsh
         run: '& $env:RUSTC_WRAPPER --show-stats'
 
+      # A pull request's programs as the tests above built them (debug; nothing compiled again),
+      # for a reviewer's test VM to download instead of building the pull request in it
+      # (tools/ci/pr-programs.sh: only those whose crate this run built; their sizes and SHA-256
+      # in the summary). Kept 3 days. The pull request's code: never run outside a test VM.
+      - name: The app's programs, for review in a test VM
+        id: programs
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          CARGO_ARGS: ${{ needs.plan.outputs.cargo_args }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: bash tools/ci/pr-programs.sh runner debug target/debug
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.programs.outputs.name != ''
+        with:
+          name: ${{ steps.programs.outputs.name }}
+          path: ${{ steps.programs.outputs.dir }}
+          if-no-files-found: error
+          retention-days: 3
+
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: github.event_name != 'pull_request' && steps.cargo-cache.outputs.cache-hit != 'true'
         with:
@@ -294,6 +316,27 @@ jobs:
             ForEach-Object { "target/$env:TARGET/release/$_.exe" }
           python tools/win7/imports.py check @programs
           if ($LASTEXITCODE) { throw "a program imports a function Windows 7 doesn't have" }
+
+      # A pull request's Windows 7 programs (release, as built above), for a reviewer's Windows
+      # test VM, as the rust job's (tools/ci/pr-programs.sh). They run on Windows 7 SP1 to 11.
+      - name: The app's programs, for review in a test VM
+        id: programs
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          CARGO_ARGS: -p mdm-app -p mdm-cli
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          ARCH: ${{ matrix.arch }}
+        run: bash tools/ci/pr-programs.sh "windows7-$ARCH" release-win7 "target/$TARGET/release"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.programs.outputs.name != ''
+        with:
+          name: ${{ steps.programs.outputs.name }}
+          path: ${{ steps.programs.outputs.dir }}
+          if-no-files-found: error
+          retention-days: 3
 
       # The checker itself: its PE reader against every program, as LLVM's reader lists them.
       - name: The import check's own tests

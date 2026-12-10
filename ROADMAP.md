@@ -1432,6 +1432,9 @@ Everything below ships together, in version 0.6.0, the next release.
   Windows 7, Android), written by main and read by pull requests, so a pull request doesn't
   compile again what main already compiled where GitHub's own cache doesn't keep it (Windows 7,
   the Android jobs). Release builds never use it
+- ✅ CI: each pull request's run keeps the app's programs it built (Windows, Linux, macOS when it
+  builds there, and Windows 7) as downloads for three days, so a reviewer tries the change in a
+  test machine without building it there
 - ✅ Torrents: trackers are checked more carefully.
 - ✅ Download video: **Split into chapters** saves a video with chapters as one file per chapter
   too (numbered, titled, without encoding again), the whole video kept; `--split-chapters` on the

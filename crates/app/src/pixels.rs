@@ -11,6 +11,8 @@
 //! - a gradient is one colour per pixel row ([`Canvas::rows`]), worked out here;
 //! - a picture (a theme's caption glyph, the window's icon) is put in pixel for pixel, resampled
 //!   here when its size isn't the box's ([`Canvas::picture`]);
+//! - a circle's edge is covered in part by a fixed share worked out here ([`Canvas::disc`]), not
+//!   feathered by each renderer's anti-aliasing;
 //! - every colour is laid over what is under it here ([`over`]), so each pixel ends opaque.
 //!
 //! [`Canvas::shape`] then hands egui runs of equal pixels, each one quad of one colour, which
@@ -59,6 +61,8 @@ enum Op {
     Rows(Px, Vec<Color32>),
     Picture(Px, Arc<ColorImage>, Color32),
     Text(i32, i32, TextPixels),
+    /// A disc filling the box ([`Canvas::disc`]).
+    Disc(Px, Color32),
 }
 
 impl PartialEq for Op {
@@ -72,6 +76,7 @@ impl PartialEq for Op {
             (Op::Rows(a, c), Op::Rows(b, d)) => a == b && c == d,
             (Op::Picture(a, i, c), Op::Picture(b, j, d)) => a == b && c == d && Arc::ptr_eq(i, j),
             (Op::Text(x, y, p), Op::Text(u, v, q)) => x == u && y == v && Arc::ptr_eq(p, q),
+            (Op::Disc(a, c), Op::Disc(b, d)) => a == b && c == d,
             _ => false,
         }
     }
@@ -171,6 +176,17 @@ impl Canvas {
             .map(|y| colour((y as f32 + 0.5) / h))
             .collect();
         self.ops.push(Op::Rows(b, rows));
+    }
+
+    /// A disc of `c` filling the pixels `b` (a circle when `b` is square): each pixel whose
+    /// square lies inside it takes `c`, each one its edge crosses `c` at the share of its 8 × 8
+    /// samples inside ([`disc_coverage`]), laid over what is there. GNOME's and KDE's round
+    /// caption buttons: egui would feather the edge, and each renderer blends that feather its
+    /// own way.
+    pub fn disc(&mut self, b: Px, c: Color32) {
+        if b.width() > 0 && b.height() > 0 && c != Color32::TRANSPARENT {
+            self.ops.push(Op::Disc(b, c));
+        }
     }
 
     /// The picture `img` (premultiplied, as egui's) in the pixels `at`, each of its pixels
@@ -313,10 +329,54 @@ impl Canvas {
                         lay(x0 + x, y0 + y, c);
                     }
                 }
+                Op::Disc(b, c) => {
+                    let (bw, bh) = (b.width(), b.height());
+                    for y in 0..bh {
+                        for x in 0..bw {
+                            let k = disc_coverage(bw, bh, x, y);
+                            if k > 0 {
+                                lay(b.x0 + x, b.y0 + y, covered(*c, k));
+                            }
+                        }
+                    }
+                }
             }
         }
         px
     }
+}
+
+/// The samples a pixel takes across and down for [`disc_coverage`].
+const SAMPLES: i32 = 8;
+
+/// How many of the pixel `x`, `y`'s 8 × 8 samples (at their centres) lie inside the ellipse
+/// filling a box `w` × `h` pixels: 0 to 64. Whole numbers only, so it is the same everywhere.
+fn disc_coverage(w: i32, h: i32, x: i32, y: i32) -> u32 {
+    // In units of 1 / (2 × SAMPLES) of a pixel, so each sample's centre is a whole number.
+    let n = 2 * SAMPLES as i64;
+    let (rx, ry) = (w as i64 * n / 2, h as i64 * n / 2);
+    let mut k = 0;
+    for j in 0..SAMPLES as i64 {
+        let dy = y as i64 * n + 2 * j + 1 - ry;
+        for i in 0..SAMPLES as i64 {
+            let dx = x as i64 * n + 2 * i + 1 - rx;
+            // dx² / rx² + dy² / ry² <= 1, without dividing.
+            if dx * dx * ry * ry + dy * dy * rx * rx <= rx * rx * ry * ry {
+                k += 1;
+            }
+        }
+    }
+    k
+}
+
+/// `c` (premultiplied) at `k` 64ths of its strength, rounded to the nearest level.
+fn covered(c: Color32, k: u32) -> Color32 {
+    let full = (SAMPLES * SAMPLES) as u32;
+    if k >= full {
+        return c;
+    }
+    let of = |v: u8| ((v as u32 * k + full / 2) / full) as u8;
+    Color32::from_rgba_premultiplied(of(c.r()), of(c.g()), of(c.b()), of(c.a()))
 }
 
 #[cfg(test)]
@@ -650,6 +710,54 @@ mod tests {
                 assert!((p - p.round()).abs() < 1e-4, "{p} isn't a whole pixel");
             }
         }
+    }
+
+    /// A disc (GNOME's and KDE's round caption buttons): full inside, nothing outside its box's
+    /// corners, its edge pixels a fixed share of the colour, the same in each quarter (mirrored),
+    /// its area within a pixel of a circle's; every pixel opaque over the bar.
+    #[test]
+    fn a_disc_is_covered_on_the_processor() {
+        let bar = rgb(0xeb, 0xeb, 0xeb);
+        let face = Color32::from_rgba_premultiplied(5, 5, 5, 26);
+        for d in [18, 22, 24, 30] {
+            let mut c = Canvas::new(Rect::from_min_size(Pos2::ZERO, vec2(40.0, 40.0)), 1.0);
+            c.fill_px(whole(40, 40), bar);
+            c.disc(
+                Px {
+                    x0: 3,
+                    y0: 5,
+                    x1: 3 + d,
+                    y1: 5 + d,
+                },
+                face,
+            );
+            let at = |x: i32, y: i32| c.get(3 + x, 5 + y);
+            // The middle is the face over the bar; the box's corners and outside it, the bar.
+            assert_eq!(at(d / 2, d / 2), over(bar, face), "{d}");
+            assert_eq!(at(0, 0), bar, "{d}");
+            assert_eq!(at(d - 1, d - 1), bar, "{d}");
+            assert_eq!(at(-1, d / 2), bar, "{d}");
+            assert_eq!(at(d, d / 2), bar, "{d}");
+            for y in 0..d {
+                for x in 0..d {
+                    let p = at(x, y);
+                    assert_eq!(p.a(), 255);
+                    assert_eq!(p, at(d - 1 - x, y), "{d}: {x},{y} mirrored");
+                    assert_eq!(p, at(x, d - 1 - y), "{d}: {x},{y} flipped");
+                    assert_eq!(p, at(y, x), "{d}: {x},{y} transposed");
+                }
+            }
+            let area: u32 = (0..d)
+                .flat_map(|y| (0..d).map(move |x| disc_coverage(d, d, x, y)))
+                .sum();
+            let circle = std::f64::consts::PI * (d as f64 / 2.0).powi(2);
+            assert!((area as f64 / 64.0 - circle).abs() < 1.0, "{d}: {area}");
+        }
+        // A transparent colour or an empty box paints nothing.
+        let mut c = Canvas::new(Rect::from_min_size(Pos2::ZERO, vec2(4.0, 4.0)), 1.0);
+        c.disc(whole(4, 4), Color32::TRANSPARENT);
+        c.disc(whole(0, 4), face);
+        assert!(c.ops.is_empty());
     }
 
     /// A picture of the box's size goes in pixel for pixel, tinted; a picture twice the size is

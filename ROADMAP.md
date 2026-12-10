@@ -1397,6 +1397,10 @@ Everything below ships together, in version 0.6.0, the next release.
   longer fetch everything from Maven Central, which refused them at times (429)
 - ✅ CI cancels a pull request's runs when it is merged or closed: runs of pull requests already
   merged no longer hold the runners main and the open pull requests wait for
+- ✅ CI: the fuzzing builds no longer walk the repository's whole artifact list through GitHub's API
+  (it never held what they looked for, and could loop until the hourly request limit of the
+  repository's token was gone for every other workflow); the website build reads the latest release's
+  tag from github.com when that limit is out, so its download links stay right
 - ✅ CI: the Android app's debug APKs are built once, then its smoke tests (Android 14 and 16) and
   the phone's screenshots run side by side, each in its own emulator; a pull request takes the
   screenshots only when what they show can change

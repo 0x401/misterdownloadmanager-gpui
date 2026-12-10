@@ -27,8 +27,8 @@
 //! and only when something differs from the last frame's canvas of the same window
 //! ([`Canvas::shape`]): an unchanged title bar costs a comparison of a few notes per frame.
 //!
-//! The flat looks' and Windows 7's title bars are painted with it (winui::caption); the others'
-//! painters move to it one by one (docs/themes.md).
+//! The flat looks', Windows 7's and Windows XP's title bars are painted with it
+//! (winui::caption); the others' painters move to it one by one (docs/themes.md).
 
 use std::sync::Arc;
 

@@ -8627,53 +8627,14 @@ pub mod caption {
         }
     }
 
-    /// An era's bar, shaded from its top: XP's light edge on a deep colour, Windows 7's glassy
-    /// halves, Mac OS X's light grey falling to the bar's colour.
-    fn bar_stops(era: Shine, bar: Color32, g: Color32, active: bool) -> Vec<(f32, Color32)> {
-        use crate::derive::{mix, shade, shade_chroma};
+    /// An era's bar, shaded from its top, where its chrome has no `[bar]` of its own: Windows
+    /// 7's glassy halves, Mac OS X's light grey falling to the bar's colour.
+    fn bar_stops(era: Shine, bar: Color32, g: Color32) -> Vec<(f32, Color32)> {
+        use crate::derive::{mix, shade};
         match era {
-            // Windows XP's active bar, row by row (#1612; measured from XP's own screens, in
-            // the bar's 32 rows at 100 %): a light band under the window's top edge, falling
-            // back to the bar's colour by the seventh row, then lighter and more vivid again
-            // toward the bottom and a dark bottom edge. Each row's colour comes from the bar's
-            // own (on Luna's #0054e3: band #3d95ff, lighter to #0069ff, bottom #0041ce), so dark
-            // Luna's bar is shaded the same way. XP's top row, a rim of about the bar's colour,
-            // is the window's edge: Windows 11 draws its own one-pixel border over that row of
-            // a window, so the band is first, as XP's light top edge.
-            Shine::Luna if active => {
-                let top = |row: f32| (row + 0.5) / CAPTION_H;
-                let end = |row: f32| 1.0 - (row + 0.5) / CAPTION_H;
-                let v = |dl: f32, k: f32| shade_chroma(bar, dl, k);
-                vec![
-                    (top(1.0), v(0.204, 1.11)),
-                    (top(2.0), v(0.204, 1.24)),
-                    (top(3.0), v(0.12, 1.23)),
-                    (top(4.0), v(0.031, 1.04)),
-                    (top(5.0), v(0.014, 1.02)),
-                    (top(7.0), bar),
-                    (end(18.0), bar),
-                    (end(12.0), v(0.017, 1.04)),
-                    (end(8.0), v(0.041, 1.07)),
-                    (end(6.0), v(0.084, 1.17)),
-                    (end(4.0), v(0.084, 1.17)),
-                    (end(3.0), v(0.069, 1.14)),
-                    (end(2.0), v(0.043, 1.08)),
-                    (end(1.0), v(-0.015, 1.04)),
-                    (end(0.0), v(-0.057, 0.99)),
-                ]
-            }
-            // A bright rim along the top, the bar's colour, lighter again toward the bottom,
-            // then a dark bottom edge (the inactive bar, as #1628 set it).
-            Shine::Luna => vec![
-                (0.0, shade(bar, 0.1)),
-                (0.06, shade(bar, 0.13)),
-                (0.12, shade(bar, 0.05)),
-                (0.2, bar),
-                (0.55, bar),
-                (0.88, shade(bar, 0.05)),
-                (0.94, shade(bar, 0.02)),
-                (1.0, shade(bar, -0.1)),
-            ],
+            // Windows XP's rows are its chrome's (`[bar]`, assets/chrome/luna.toml), which every
+            // theme on it inherits.
+            Shine::Luna => vec![(0.0, bar)],
             // Windows 7's glass caption: one smooth fall from a lighter top to the bar's colour,
             // darkening a little faster toward the bottom (as measured on Windows 7's own caption
             // over a plain backdrop), then the glass frame's inner edge: a light row over a dark
@@ -8921,14 +8882,13 @@ pub mod caption {
             })
         }
 
-        /// Windows XP's own glyph (Luna, #1612) on a 21-pixel tile whose edge's top-left pixel
-        /// is `at`, as XP's pixels sit on it: Minimize a short thick bar low and to the left,
-        /// Maximize a box with a thick top, Restore two of them, Close a thick X; all whole
-        /// pixels, so crisp (rounded to the screen's at other scales). False for our own button,
-        /// which keeps [`Self::glyph`].
-        fn xp_glyph(self, ui: &Ui, p: &Painter, at: Pos2, ink: Color32, maximized: bool) -> bool {
-            use egui::emath::GuiRounding;
-            // (left, top, right, bottom) in the tile's pixels, right and bottom excluded.
+        /// Windows XP's own glyph (Luna, #1612) on a 21-pixel tile, as XP's pixels sit on it:
+        /// Minimize a short thick bar low and to the left, Maximize a box with a thick top,
+        /// Restore two of them, Close a thick X. Boxes (left, top, right, bottom; right and bottom
+        /// excluded) in points from the tile's top-left corner, each drawn on whole pixels, so
+        /// crisp (rounded to the screen's at other scales). None for our own button, which keeps
+        /// [`Self::glyph`].
+        fn xp_spans(self, maximized: bool) -> Option<&'static [(u8, u8, u8, u8)]> {
             type Spans = &'static [(u8, u8, u8, u8)];
             const MINIMIZE: Spans = &[(5, 13, 12, 16)];
             const MAXIMIZE: Spans = &[
@@ -8968,12 +8928,21 @@ pub mod caption {
                 (6, 15, 7, 16),
                 (14, 15, 15, 16),
             ];
-            let spans = match self {
+            Some(match self {
                 CaptionButton::Minimize => MINIMIZE,
                 CaptionButton::Maximize if maximized => RESTORE,
                 CaptionButton::Maximize => MAXIMIZE,
                 CaptionButton::Close => CLOSE,
-                CaptionButton::ToTray => return false,
+                CaptionButton::ToTray => return None,
+            })
+        }
+
+        /// [`Self::xp_spans`] painted by egui on the tile whose edge's top-left pixel is `at`.
+        /// False for our own button.
+        fn xp_glyph(self, ui: &Ui, p: &Painter, at: Pos2, ink: Color32, maximized: bool) -> bool {
+            use egui::emath::GuiRounding;
+            let Some(spans) = self.xp_spans(maximized) else {
+                return false;
             };
             // One mesh of whole-pixel quads: no feathering, so no soft or doubled edges, and a
             // single pixel (the X's tips) is drawn too.
@@ -9107,6 +9076,17 @@ pub mod caption {
                 // Windows 7's strip: its colours are the theme's chrome, composed on the
                 // processor (`crate::pixels`).
                 Some(cv) if era == Shine::Aero => strip_button(
+                    ui,
+                    &resp,
+                    cv,
+                    rc,
+                    b,
+                    (hover, pressed, enabled, active),
+                    (maximized, top),
+                ),
+                // Windows XP's tiles: their colours are the theme's chrome, composed on the
+                // processor (`crate::pixels`).
+                Some(cv) if era == Shine::Luna => rounded_button(
                     ui,
                     &resp,
                     cv,
@@ -9262,6 +9242,82 @@ pub mod caption {
         // the edge (rounded to whole pixels when drawn), a sliver of the face outside the
         // button's top and left edge (#1612).
         (super::snap(ppp, tile), sides, glyph_at)
+    }
+
+    /// Windows XP's caption button (the theme's `shape = "rounded"`, its colours the theme's
+    /// chrome: `crate::chromespec`) composed into the bar's canvas `cv`: the tile shaded from
+    /// its face toward the theme's gloss ([`xp_tile_stops`]), its four corners rounded by 3
+    /// points, under its one-pixel edge; XP's own glyph in whole pixels ([`CaptionButton::
+    /// xp_spans`]; ours, Hide, the shared glyph). Every edge on whole pixels and every corner a
+    /// fixed coverage, so every renderer draws the same pixels.
+    fn rounded_button(
+        ui: &Ui,
+        resp: &Response,
+        cv: &mut crate::pixels::Canvas,
+        rc: Rect,
+        b: CaptionButton,
+        (hover, pressed, enabled, active): (bool, bool, bool, bool),
+        (maximized, top): (bool, f32),
+    ) {
+        use crate::chromespec::{Part, State};
+        let st = style();
+        let ppp = cv.ppp();
+        let (tile, _, glyph_at) = era_tile(&st, rc, b, Shine::Luna, top, ppp);
+        let state = if !enabled {
+            State::Disabled
+        } else if pressed {
+            State::Pressed
+        } else if hover {
+            State::Hover
+        } else {
+            State::Rest
+        };
+        let (ch, pal) = (crate::chromespec::current(), crate::theme::colors());
+        let close = b == CaptionButton::Close;
+        let colour = |part| ch.colour(pal, close, !active, state, part);
+        let at = cv.to_px(tile);
+        let r = (3.0 * ppp).round();
+        let radii = [r; 4];
+        if let Some(face) = colour(Part::Face) {
+            // The bar shows through a translucent face, worked out here: the shading starts
+            // from the colour seen.
+            let face = crate::pixels::over(bar_colour(active), face);
+            let stops = xp_tile_stops(face, pal.gloss);
+            cv.rounded_rows(at, radii, |t| super::shaded_at(&stops, t));
+        }
+        if let Some(edge) = colour(Part::Edge) {
+            cv.ring(at, radii, ppp.round().max(1.0) as i32, edge);
+        }
+        if let Some(ink) = colour(Part::Glyph) {
+            match b.xp_spans(maximized) {
+                Some(spans) => {
+                    for &(l, t, r, bt) in spans {
+                        let span = Rect::from_min_max(
+                            tile.min + vec2(l.into(), t.into()),
+                            tile.min + vec2(r.into(), bt.into()),
+                        );
+                        cv.fill(span, ink);
+                    }
+                }
+                None => {
+                    let width = ch.buttons.glyph_width;
+                    b.glyph_px(ui, cv, glyph_at, ink, maximized, 0.8, width);
+                }
+            }
+        }
+        show_focus(ui, resp, tile);
+    }
+
+    /// Windows XP's caption tile, top to bottom, from its face `f` toward the gloss `g`: a light
+    /// corner at the top, the face deep below it.
+    fn xp_tile_stops(f: Color32, g: Color32) -> Vec<(f32, Color32)> {
+        use crate::derive::{mix, shade};
+        vec![
+            (0.0, mix(f, g, 0.4)),
+            (0.3, mix(f, g, 0.1)),
+            (0.8, f),
+            (1.0, shade(f, -0.04)),
+        ]
     }
 
     /// Windows 7's caption button (the theme's `shape = "strip"`, its colours the theme's
@@ -9473,13 +9529,7 @@ pub mod caption {
             Shine::Aqua => (tile_h / 2.0, tile_h / 2.0),
         };
         let stops = match era {
-            // Windows XP: a light corner at the top, the face deep below it.
-            Shine::Luna => vec![
-                (0.0, mix(base, c.gloss, 0.4)),
-                (0.3, mix(base, c.gloss, 0.1)),
-                (0.8, base),
-                (1.0, shade(base, -0.04)),
-            ],
+            Shine::Luna => xp_tile_stops(base, c.gloss),
             _ => era.stops(base, c.gloss).to_vec(),
         };
         fill_shaded_sides(p, tile, (top, bottom), sides, &stops);
@@ -9620,6 +9670,73 @@ pub mod caption {
         Rect::from_center_size(pos2(x, rect.center().y).round(), vec2(16.0, 16.0))
     }
 
+    /// The bar `rect`'s shading `stops` in the canvas `cv`, one colour per row of pixels; with
+    /// `corners` (their radius in points, and the colour outside them), its top corners rounded,
+    /// each pixel there its share of the bar over that colour.
+    fn paint_bar(
+        cv: &mut crate::pixels::Canvas,
+        rect: Rect,
+        stops: &[(f32, Color32)],
+        corners: Option<(f32, Color32)>,
+    ) {
+        let at = cv.to_px(rect);
+        let shade = |t| super::shaded_at(stops, t);
+        let Some((radius, outside)) = corners else {
+            cv.rows(at, shade);
+            return;
+        };
+        // Opaque: nothing behind the window shows there.
+        let outside = crate::pixels::over(shade(0.0), outside);
+        let r = (radius * cv.ppp())
+            .round()
+            .min(at.width() as f32 / 2.0)
+            .max(0.0);
+        let n = r as i32;
+        for x0 in [at.x0, at.x1 - n] {
+            let corner = crate::pixels::Px {
+                x0,
+                y0: at.y0,
+                x1: x0 + n,
+                y1: at.y0 + n,
+            };
+            cv.fill_px(corner, outside);
+        }
+        cv.rounded_rows(at, [r, r, 0.0, 0.0], shade);
+    }
+
+    /// The window's top corners as its bar paints them: None (square, nothing painted outside
+    /// the window) where the system rounds them itself ([`system_rounds_corners`]), where the
+    /// theme's are square, or where its `corners.fallback` says `square`; with `paint`, their
+    /// radius and the frame's outer ring, painted outside them (none without a ring).
+    fn bar_corners(
+        ch: &crate::chromespec::Chrome,
+        pal: &crate::palette::Palette,
+        active: bool,
+    ) -> Option<(f32, Color32)> {
+        use crate::chromespec::Fallback;
+        let c = &ch.corners;
+        if c.top <= 0.0 || c.fallback == Fallback::Square || system_rounds_corners() {
+            return None;
+        }
+        ch.rings(pal, active).first().map(|ring| (c.top, *ring))
+    }
+
+    /// Whether the system rounds a drawn window's corners itself: Windows 11 (asked for by
+    /// win32::caption_less). Windows 10 and 7 don't, so a theme's corners follow its
+    /// `corners.fallback` there.
+    fn system_rounds_corners() -> bool {
+        #[cfg(windows)]
+        {
+            crate::win32::windows_11()
+        }
+        // Linux and macOS keep the system's title bar until their platform steps (theme API
+        // steps 8 and 9), which say what their window managers can shape.
+        #[cfg(not(windows))]
+        {
+            false
+        }
+    }
+
     /// What a drawn title bar did: the button pressed, and where its buttons and its icon are (in
     /// points), for the window's hit test (win32::set_caption_hits).
     pub struct TitleBar {
@@ -9652,32 +9769,32 @@ pub mod caption {
         let st = style();
         let bar = bar_colour(active);
         let ppp = ui.ctx().pixels_per_point();
-        // The flat looks (Windows 8 to 11), the round ones (GNOME, KDE) and Windows 7's: the bar,
-        // its buttons and the icon composed on the processor (`crate::pixels`), handed to egui as
-        // opaque whole-pixel quads in the bar's place below the title. The other era looks are
-        // still painted by egui (their own steps).
-        let mut canvas = (st.era.is_none() || st.era == Some(Shine::Aero))
-            .then(|| crate::pixels::Canvas::new(rect, ppp));
+        // The flat looks (Windows 8 to 11), the round ones (GNOME, KDE), Windows 7's and Windows
+        // XP's: the bar, its buttons and the icon composed on the processor (`crate::pixels`),
+        // handed to egui as opaque whole-pixel quads in the bar's place below the title. The
+        // other era looks are still painted by egui (their own steps).
+        let mut canvas =
+            (st.era.is_none() || st.era == Some(Shine::Aero) || st.era == Some(Shine::Luna))
+                .then(|| crate::pixels::Canvas::new(rect, ppp));
         let slot = p.add(egui::Shape::Noop);
-        let top = match st.era {
-            Some(era) => {
-                let stops = bar_stops(era, bar, crate::theme::colors().gloss, active);
-                match canvas.as_mut() {
-                    Some(cv) => {
-                        let b = cv.to_px(rect);
-                        cv.rows(b, |t| super::shaded_at(&stops, t));
-                    }
-                    None => fill_shaded(&p, rect, 0.0, &stops),
-                }
+        let (ch, pal) = (crate::chromespec::current(), crate::theme::colors());
+        // The bar's shading: its chrome's where it has one (Windows XP's rows), else its era's,
+        // still code (Windows 7's glass, Mac OS X's); else the bar's one colour.
+        let stops = ch
+            .bar(pal, active)
+            .or_else(|| st.era.map(|era| bar_stops(era, bar, pal.gloss)));
+        let top = match (stops, canvas.as_mut()) {
+            (stops, Some(cv)) => {
+                let stops = stops.unwrap_or_else(|| vec![(0.0, bar)]);
+                paint_bar(cv, rect, &stops, bar_corners(ch, pal, active));
                 stops.first().map_or(bar, |s| s.1)
             }
-            None => {
-                match canvas.as_mut() {
-                    Some(cv) => cv.fill(rect, bar),
-                    None => {
-                        p.rect_filled(rect, 0.0, bar);
-                    }
-                }
+            (Some(stops), None) => {
+                fill_shaded(&p, rect, 0.0, &stops);
+                stops.first().map_or(bar, |s| s.1)
+            }
+            (None, None) => {
+                p.rect_filled(rect, 0.0, bar);
                 bar
             }
         };
@@ -9760,7 +9877,10 @@ pub mod caption {
             Some(Shine::Luna) => {
                 let shadow = crate::derive::shade(bar, -0.25);
                 let g = p.layout_no_wrap(shown.clone(), font.clone(), shadow);
-                p.galley(drawn.min + vec2(1.0, 1.0), g, shadow);
+                // Windows XP's bar is always composed.
+                if let Some(cv) = canvas.as_mut() {
+                    cv.text(ui.ctx(), &g, drawn.min + vec2(1.0, 1.0), shadow);
+                }
             }
             // Windows 7: the title on a soft glow (the light variant's dark title), as egui's
             // shadow drew it: 1 point wider all round, its corners 8 points round, fading to
@@ -10156,7 +10276,7 @@ pub mod caption {
 
         /// #1612: Luna's active bar has Windows XP's rows on Luna's own colour (each stop sits on
         /// a row's centre at 100 %, so it is that row's colour), its light band first, and the
-        /// inactive bar keeps its stops.
+        /// inactive bar keeps its stops. Its chrome's data (`[bar]`).
         #[test]
         fn luna_active_bar_has_xp_rows() {
             let near = |c: Color32, xp: u32| {
@@ -10167,8 +10287,12 @@ pub mod caption {
                     "{c:?} vs #{xp:06x}"
                 );
             };
-            let bar = Color32::from_rgb(0x00, 0x54, 0xe3);
-            let stops = bar_stops(Shine::Luna, bar, Color32::WHITE, true);
+            let theme =
+                crate::themefile::builtin("luna", include_str!("../assets/themes/luna.toml"));
+            let pal = &theme.light;
+            assert_eq!(pal.caption, Color32::from_rgb(0x00, 0x54, 0xe3));
+            let chrome = crate::chromespec::Chrome::preset(crate::palette::CaptionLook::Luna);
+            let stops = chrome.bar(pal, true).unwrap();
             let at = |row: f32| {
                 let t = (row + 0.5) / CAPTION_H;
                 stops.iter().find(|s| (s.0 - t).abs() < 1e-4).unwrap().1
@@ -10179,10 +10303,36 @@ pub mod caption {
             near(at(7.0), 0x0054e3); // the bar's own colour
             near(at(CAPTION_H - 7.0), 0x0069ff); // lighter toward the bottom
             near(at(CAPTION_H - 1.0), 0x0041ce); // the dark bottom edge
-            let inactive = Color32::from_rgb(0x7a, 0x96, 0xdf);
-            let old = bar_stops(Shine::Luna, inactive, Color32::WHITE, false);
+            let inactive = pal.caption_inactive;
+            assert_eq!(inactive, Color32::from_rgb(0x7a, 0x96, 0xdf));
+            let old = chrome.bar(pal, false).unwrap();
             assert_eq!(old[0], (0.0, crate::derive::shade(inactive, 0.1)));
             assert_eq!(old.len(), 8);
+        }
+
+        /// The fallback `paint`: the bar's top corners rounded, the frame's outer ring outside
+        /// them (the corner pixel itself), each pixel on the curve part of each, the same at
+        /// both corners; nothing below the radius. Without corners, square.
+        #[test]
+        fn painted_corners_round_the_bar_s_top() {
+            let (bar, ring) = (Color32::from_rgb(0, 84, 227), Color32::from_rgb(0, 30, 120));
+            for ppp in [1.0, 1.25] {
+                let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(100.0, CAPTION_H));
+                let mut cv = crate::pixels::Canvas::new(rect, ppp);
+                paint_bar(&mut cv, rect, &[(0.0, bar)], Some((8.0, ring)));
+                let (w, _) = cv.size();
+                assert_eq!(cv.get(0, 0), ring, "{ppp}");
+                assert_eq!(cv.get(w - 1, 0), ring, "{ppp}");
+                let r = (8.0 * ppp).round() as i32;
+                assert_eq!(cv.get(r, 0), bar, "{ppp}");
+                assert_eq!(cv.get(0, r), bar, "{ppp}");
+                let curve = cv.get(2, 2);
+                assert!(curve != bar && curve != ring && curve.a() == 255, "{ppp}");
+                assert_eq!(curve, cv.get(w - 3, 2), "{ppp}");
+                let mut square = crate::pixels::Canvas::new(rect, ppp);
+                paint_bar(&mut square, rect, &[(0.0, bar)], None);
+                assert_eq!(square.get(0, 0), bar, "{ppp}");
+            }
         }
     }
 }

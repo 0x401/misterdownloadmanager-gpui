@@ -1095,6 +1095,13 @@ pub fn os_version() -> String {
         .unwrap_or_else(|| "Linux".into())
 }
 
+/// macOS's version, "12.7.6" (`sw_vers -productVersion`), or None when it can't be read. It
+/// starts a program: never on the UI thread.
+#[cfg(target_os = "macos")]
+pub fn macos_version() -> Option<String> {
+    printed_within(Command::new("sw_vers").arg("-productVersion"), 2)
+}
+
 /// What `cmd` prints, trimmed, when it succeeds within `secs` seconds (`launch::output_within`).
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 fn printed_within(cmd: &mut Command, secs: u64) -> Option<String> {

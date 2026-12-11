@@ -1001,6 +1001,9 @@ Everything below ships together, in version 0.6.0, the next release.
   turned off or too small for the file; a file the bin turns down stays where it is and is
   reported, archives after extracting too
   ([#2661](https://github.com/anefzaoui/misterdownloadmanager/issues/2661), in [#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
+- ✅ macOS before 14: the **Add MDM to your browser** window no longer offers Safari, whose
+  extension needs macOS 14 or later; the other browsers' rows stay
+  ([discussion #2948](https://github.com/anefzaoui/misterdownloadmanager/discussions/2948), in [#2735](https://github.com/anefzaoui/misterdownloadmanager/issues/2735))
 - ✅ The download progress window opens with its details shown or hidden as Show / Hide details
   last left them ([discussion #2759](https://github.com/anefzaoui/misterdownloadmanager/discussions/2759), in [#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
 - ✅ **Options → Downloads → Exit MDM when all downloads finish**: MDM exits once nothing is left

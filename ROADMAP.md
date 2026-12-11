@@ -3252,6 +3252,12 @@ Everything below ships together, in version 0.6.0, the next release.
   whole in the progress window, and a column dragged or fitted very wide kept after a restart
   (from [#3005](https://github.com/anefzaoui/misterdownloadmanager/pull/3005), thanks @zahef;
   [#3000](https://github.com/anefzaoui/misterdownloadmanager/issues/3000))
+- ✅ A server busy with MDM's own other downloads no longer makes a download give up: it waits
+  and tries again (1, 2, 4, 8 and 15 seconds apart, then every 15 to 30, and right away when one
+  of MDM's own connections to that server ends); a refused extra part no longer stops a download
+  that is receiving; a server's own "try again in" time is followed up to a minute; and only a
+  server busy for 5 minutes with nothing of MDM's open to it stops a download, which keeps what
+  it has so it resumes ([#2730](https://github.com/anefzaoui/misterdownloadmanager/issues/2730))
 
 ## Being worked on
 

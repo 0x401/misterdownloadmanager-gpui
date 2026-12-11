@@ -996,6 +996,11 @@ Everything below ships together, in version 0.6.0, the next release.
   several rows, which Space or the right-click menu's **Check** / **Uncheck** tick or untick
   together ([#973](https://github.com/anefzaoui/misterdownloadmanager/discussions/973),
   [#972](https://github.com/anefzaoui/misterdownloadmanager/discussions/972))
+- ✅ A finished file deleted with its download goes to the Recycle Bin (the Trash on macOS and
+  Linux), and the delete question says which go for good, on a drive with no bin or a Recycle Bin
+  turned off or too small for the file; a file the bin turns down stays where it is and is
+  reported, archives after extracting too
+  ([#2661](https://github.com/anefzaoui/misterdownloadmanager/issues/2661), in [#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
 - ✅ The download progress window opens with its details shown or hidden as Show / Hide details
   last left them ([discussion #2759](https://github.com/anefzaoui/misterdownloadmanager/discussions/2759), in [#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
 - ✅ **Options → Downloads → Exit MDM when all downloads finish**: MDM exits once nothing is left

@@ -184,7 +184,18 @@ msgstr[2] "Čakajo še {n} prenosi. Ali jih želite preklicati tudi vi?"
 msgstr[3] "Čaka še {n} prenosov. Ali jih želite preklicati tudi vi?"
 
 #. count in a dialog box
-#. under "Also delete the files from disk", while it is ticked: how many of the downloads being deleted are finished, whose complete files are deleted from the disk too
+#. under "Also delete the files from disk", after the line saying how many files go to the Recycle Bin or Trash: how many other finished files are deleted for good, with no way to restore them (their drive has no bin, or the bin is off or too small)
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "This also deletes {n} finished file for good."
+msgid_plural "This also deletes {n} finished files for good."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+msgstr[3] ""
+
+#. count in a dialog box
+#. under "Also delete the files from disk", while it is ticked: how many of the downloads being deleted are finished, whose complete files are deleted from the disk too (for good: their drive has no Recycle Bin or Trash)
 #. {n} = a number (keep the braces as they are)
 msgctxt "@plural"
 msgid "This also deletes {n} finished file."
@@ -193,6 +204,28 @@ msgstr[0] "S tem bo izbrisana tudi {n} končana datoteka."
 msgstr[1] "S tem bosta izbrisani tudi {n} končani datoteki."
 msgstr[2] "S tem bodo izbrisane tudi {n} končane datoteke."
 msgstr[3] "S tem bo izbrisanih tudi {n} končanih datotek."
+
+#. count in a dialog box
+#. under "Also delete the files from disk", while it is ticked (Windows): how many finished files go to the Recycle Bin, where they can be restored from
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "This also moves {n} finished file to the Recycle Bin."
+msgid_plural "This also moves {n} finished files to the Recycle Bin."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+msgstr[3] ""
+
+#. count in a dialog box
+#. under "Also delete the files from disk", while it is ticked (macOS, Linux): how many finished files go to the Trash, where they can be restored from
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "This also moves {n} finished file to the Trash."
+msgid_plural "This also moves {n} finished files to the Trash."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+msgstr[3] ""
 
 #. count in the Options window; count in phonesettings.rs
 #. Import settings: above the list of changes; {n} is how many settings Apply changes
@@ -11594,6 +11627,16 @@ msgstr "Uporabniško ime in geslo posrednika ne smeta vsebovati prelomov vrstic 
 msgid "The queue \"{queue}\" is due to start"
 msgstr "Čakalna vrsta »{queue}« naj bi se začela"
 
+#. text in trash.rs
+#. after "{file} could not be deleted from the disk: ": the Recycle Bin wouldn't take the file, so it stayed (Windows would have deleted it for good)
+msgid "the Recycle Bin can't take it (it is turned off for that drive, or the file is too big for it)"
+msgstr ""
+
+#. text in win32.rs
+#. after "{file} could not be deleted from the disk: ": the Recycle Bin didn't take the file, which is still in its folder
+msgid "the Recycle Bin didn't take it"
+msgstr ""
+
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #. why updates could not be checked: the newest release on the site has no number
 msgid "the release has no version"
@@ -11918,6 +11961,11 @@ msgstr "Torrent ni bil zagnan, ker je bilo zavrnjeno dovoljenje za uporabo obsto
 #. {error} = an error message (keep the braces as they are)
 msgid "The trackers could not be added: {error}"
 msgstr "Sledilnikov ni bilo mogoče dodati: {error}"
+
+#. text in trash.rs
+#. after "{file} could not be deleted from the disk: ": the Trash (macOS, Linux) wouldn't take the file, so it stayed
+msgid "the Trash can't take it"
+msgstr ""
 
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #. {error} = an error message (keep the braces as they are)
@@ -13669,6 +13717,11 @@ msgstr "Windows preveri tako označene datoteke: SmartScreen pred prvim zagonom 
 #. Options → Accounts: Windows Credential Manager didn't answer, so the sign-ins stay in MDM's settings, encrypted so that only this Windows account can read them
 msgid "Windows Credential Manager didn't answer, so sign-ins and passwords are kept in MDM's settings, encrypted for your Windows account."
 msgstr "Upravitelj poverilnic sistema Windows se ni odzval, zato so prijave in gesla shranjena v nastavitvah MDM, šifriranih za vaš račun Windows."
+
+#. text in win32.rs
+#. after "{file} could not be deleted from the disk: ": the file was meant for the Recycle Bin, but Windows erased it instead (it can't be restored)
+msgid "Windows deleted it for good instead of moving it to the Recycle Bin"
+msgstr ""
 
 #. text in winupdate.rs
 #. Windows 7: Windows' own installer is installing the update (its window and the administrator prompt are Windows'); {kb} = its number

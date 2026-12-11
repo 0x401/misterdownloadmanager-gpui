@@ -5756,44 +5756,23 @@ pub fn trim_heap() {
     }
 }
 
-/// Move `files` to the Trash (an archive and its volumes after extracting, #37), with the
-/// system's own tool: `gio trash` (GLib's, on most Linux desktops) or `trash-put`; on macOS
-/// `trash` (macOS 14 and later), else the Finder. False when none could: the files are kept.
-pub fn to_trash(files: &[PathBuf]) -> bool {
-    if files.is_empty() {
-        return true;
-    }
+/// Move `file` to the Trash with the system's own tool (`crate::trash`, when the home folder's
+/// Trash can't take it: a file on another drive): `gio trash` (GLib's, on most Linux desktops)
+/// or `trash-put`. Neither deletes for good: false when neither could, and the file is kept.
+/// A tool's success counts only with the file gone from its place (as Windows' is checked:
+/// `win32::recycle`): one that answers 0 and leaves it there didn't take it.
+#[cfg(not(any(target_os = "macos", target_os = "android")))]
+pub fn to_trash(file: &Path) -> bool {
     let run = |cmd: &mut Command| {
         cmd.stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status()
             .is_ok_and(|s| s.success())
+            && !file.exists()
     };
-    if cfg!(target_os = "macos") {
-        if run(Command::new("trash").args(files)) {
-            return true;
-        }
-        // The Finder moves them as a person would (it may ask once to let MDM drive it).
-        let list: Vec<String> = files
-            .iter()
-            .map(|f| {
-                let p = f
-                    .display()
-                    .to_string()
-                    .replace('\\', "\\\\")
-                    .replace('"', "\\\"");
-                format!("POSIX file \"{p}\"")
-            })
-            .collect();
-        let script = format!(
-            "tell application \"Finder\" to delete {{{}}}",
-            list.join(", ")
-        );
-        return run(Command::new("osascript").arg("-e").arg(script));
-    }
-    run(Command::new("gio").arg("trash").arg("--").args(files))
-        || run(Command::new("trash-put").arg("--").args(files))
+    run(Command::new("gio").arg("trash").arg("--").arg(file))
+        || run(Command::new("trash-put").arg("--").arg(file))
 }
 
 /// Is process `pid` still running?
@@ -6979,6 +6958,66 @@ pub(crate) fn fallback_rename_no_replace(from: &Path, to: &Path) -> std::io::Res
 
 #[cfg(target_os = "macos")]
 pub use macos_hotkey::GlobalHotKeyOs;
+
+/// Whether `path` is on a local volume (`MNT_LOCAL`), whose Trash takes its files; a network
+/// one (SMB, NFS, AFP) deletes them for good (`crate::trash::Bins`, #2946). From the kernel's
+/// table of mounted volumes (`getfsstat` with `MNT_NOWAIT`: what it already knows, asking no
+/// drive) and the path alone: the longest mount point above it, as Linux reads its mount table.
+/// Nothing on the drive is looked at, so a dead network mount can't hold the window. True when
+/// the system can't tell (the Trash is then tried, and a file it turns down stays).
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn local_volume(path: &std::path::Path) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+    let Ok(path) = std::path::absolute(path) else {
+        return true;
+    };
+    // SAFETY: a null buffer asks only how many volumes there are.
+    let count = unsafe { libc::getfsstat(std::ptr::null_mut(), 0, libc::MNT_NOWAIT) };
+    if count <= 0 {
+        return true;
+    }
+    // Room for a few mounted meanwhile.
+    let room = count as usize + 8;
+    // SAFETY: plain C structs, all zeros valid values.
+    let mut table: Vec<libc::statfs> = vec![unsafe { std::mem::zeroed() }; room];
+    let bytes = (room * std::mem::size_of::<libc::statfs>()) as libc::c_int;
+    // SAFETY: `table` holds `room` structs, `bytes` long; getfsstat fills at most that many.
+    let filled = unsafe { libc::getfsstat(table.as_mut_ptr(), bytes, libc::MNT_NOWAIT) };
+    if filled <= 0 {
+        return true;
+    }
+    table
+        .iter()
+        .take(filled as usize)
+        .filter_map(|st| {
+            // SAFETY: the kernel's NUL-terminated mount point, inside the struct.
+            let on = unsafe { std::ffi::CStr::from_ptr(st.f_mntonname.as_ptr()) };
+            let on = std::path::Path::new(std::ffi::OsStr::from_bytes(on.to_bytes()));
+            path.starts_with(on)
+                .then_some((on.components().count(), st.f_flags))
+        })
+        .max_by_key(|(depth, _)| *depth)
+        .is_none_or(|(_, flags)| flags & libc::MNT_LOCAL as u32 != 0)
+}
+
+/// Foundation's own Trash for a deleted download's file (#2661, `crate::trash`): the file
+/// goes to the Trash of its volume.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn trash_item(file: &std::path::Path) -> std::io::Result<()> {
+    use objc2_foundation::{NSFileManager, NSString, NSURL};
+    use std::io;
+    let path = std::path::absolute(file)?;
+    let path = NSString::from_str(&path.to_string_lossy());
+    #[allow(unused_unsafe)]
+    // SAFETY: a file URL made from a path, and the default file manager, on this thread.
+    let done = unsafe {
+        let url = NSURL::fileURLWithPath(&path);
+        NSFileManager::defaultManager().trashItemAtURL_resultingItemURL_error(&url, None)
+    };
+    done.map_err(|e| io::Error::other(e.localizedDescription().to_string()))
+}
 
 #[cfg(test)]
 mod macos_focus_tests {

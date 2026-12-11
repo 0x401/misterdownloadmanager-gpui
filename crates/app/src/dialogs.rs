@@ -6376,6 +6376,13 @@ pub struct ConfirmDelete {
     pub files: bool,
     /// How many of the downloads are finished: their files go too when `files` is ticked.
     pub finished: u64,
+    /// Of those, how many go to the system's bin (#2661, `crate::trash`); the rest for good.
+    pub binned: u64,
+    /// The downloads whose finished files the question promises to the bin: the delete sends
+    /// exactly these there, and deletes no other for good instead (#2946).
+    pub to_bin: std::collections::HashSet<u64>,
+    /// The finished downloads it weighed for that (one that finishes while it is open isn't).
+    pub weighed: std::collections::HashSet<u64>,
     dont_show: bool,
 }
 
@@ -6394,6 +6401,9 @@ impl ConfirmDelete {
             remember_unfinished: unfinished_choice.is_some() && !with_files,
             files: with_files || unfinished_choice.unwrap_or(false),
             finished,
+            binned: 0,
+            to_bin: Default::default(),
+            weighed: Default::default(),
             dont_show: false,
         }
     }
@@ -6475,15 +6485,7 @@ it from Mister Download Manager list of downloads?",
                 // Ticked, the finished downloads' files go too: said, so none is lost by
                 // surprise (#1563); under the box, beside its caption.
                 let warn = if self.files && self.finished > 0 {
-                    let text = crate::i18n::fmt(
-                        // i18n: under "Also delete the files from disk", while it is ticked: how many of the downloads being deleted are finished, whose complete files are deleted from the disk too
-                        &crate::i18n::tn(
-                            self.finished,
-                            "This also deletes {n} finished file.",
-                            "This also deletes {n} finished files.",
-                        ),
-                        &[("n", &crate::i18n::integer(self.finished))],
-                    );
+                    let text = delete_warning(self.finished, self.binned);
                     let lines = winui::paragraph(
                         &p,
                         o.x + 40.0,
@@ -6534,6 +6536,59 @@ it from Mister Download Manager list of downloads?",
             },
         )
     }
+}
+
+/// What the delete question says of the finished files going with their downloads (#1563): how
+/// many go to the system's bin (#2661: the Recycle Bin, the Trash), and how many for good (a
+/// drive with no bin, a Recycle Bin turned off or too small for the file).
+fn delete_warning(finished: u64, binned: u64) -> String {
+    let binned = binned.min(finished);
+    let good = finished - binned;
+    let mut lines = Vec::new();
+    if binned > 0 {
+        let text = if cfg!(windows) {
+            // i18n: under "Also delete the files from disk", while it is ticked (Windows): how many finished files go to the Recycle Bin, where they can be restored from
+            crate::i18n::tn(
+                binned,
+                "This also moves {n} finished file to the Recycle Bin.",
+                "This also moves {n} finished files to the Recycle Bin.",
+            )
+        } else {
+            // i18n: under "Also delete the files from disk", while it is ticked (macOS, Linux): how many finished files go to the Trash, where they can be restored from
+            crate::i18n::tn(
+                binned,
+                "This also moves {n} finished file to the Trash.",
+                "This also moves {n} finished files to the Trash.",
+            )
+        };
+        lines.push(crate::i18n::fmt(
+            &text,
+            &[("n", &crate::i18n::integer(binned))],
+        ));
+    }
+    if good > 0 {
+        // Beside a line about the bin, this one says the difference: these can't be restored.
+        let text = if binned > 0 {
+            // i18n: under "Also delete the files from disk", after the line saying how many files go to the Recycle Bin or Trash: how many other finished files are deleted for good, with no way to restore them (their drive has no bin, or the bin is off or too small)
+            crate::i18n::tn(
+                good,
+                "This also deletes {n} finished file for good.",
+                "This also deletes {n} finished files for good.",
+            )
+        } else {
+            // i18n: under "Also delete the files from disk", while it is ticked: how many of the downloads being deleted are finished, whose complete files are deleted from the disk too (for good: their drive has no Recycle Bin or Trash)
+            crate::i18n::tn(
+                good,
+                "This also deletes {n} finished file.",
+                "This also deletes {n} finished files.",
+            )
+        };
+        lines.push(crate::i18n::fmt(
+            &text,
+            &[("n", &crate::i18n::integer(good))],
+        ));
+    }
+    lines.join(" ")
 }
 
 // ---- Confirm deletion of missing downloads (light) ---------------------------------------------
@@ -9502,6 +9557,28 @@ mod tests {
         assert_eq!(wider.right, at.right + 120.0);
         assert_eq!(wider.category, at.category);
         assert_eq!(wider.client, at.client, "its least size stays IDM's");
+    }
+
+    /// #2661: the delete question says how many finished files go to the system's bin and how many
+    /// go for good (a drive with none).
+    #[test]
+    fn the_delete_question_says_where_finished_files_go() {
+        let bin = if cfg!(windows) {
+            "Recycle Bin"
+        } else {
+            "Trash"
+        };
+        assert_eq!(
+            delete_warning(2, 2),
+            format!("This also moves 2 finished files to the {bin}.")
+        );
+        assert_eq!(delete_warning(1, 0), "This also deletes 1 finished file.");
+        assert_eq!(
+            delete_warning(3, 1),
+            format!(
+                "This also moves 1 finished file to the {bin}. This also deletes 2 finished files for good."
+            )
+        );
     }
 
     /// Download File Info's labels sit on their boxes' text baselines (the owner saw Category

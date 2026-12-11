@@ -114,6 +114,7 @@ mod torrentdlg;
 mod torrentfiles;
 mod torrents;
 mod transfer;
+mod trash;
 #[cfg(not(target_os = "android"))]
 mod tray;
 // Android has no notification-area icon: the app's ongoing notification stands for it there.

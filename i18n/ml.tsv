@@ -1643,6 +1643,10 @@
 #. Import settings: a category's folder (Options → Save to)
 #, machine
 	Category folder	വിഭാഗം ഫോൾഡർ
+#. message or event log entry in the main window
+#. title of an error preparing the download category folders
+#, machine
+	Category folders	വിഭാഗം ഫോൾഡറുകൾ
 #. text in categories.rs
 #, machine
 	Category properties	വിഭാഗത്തിന്റെ ഗുണവിശേഷതകൾ
@@ -2200,6 +2204,11 @@
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: the proxy set in Options ({proxy}, its address) didn't let MDM connect
 #, machine
 	could not connect through the proxy {proxy}	പ്രോക്സി {proxy} വഴി കണക്റ്റുചെയ്യാനായില്ല
+#. text in categories.rs
+#. a category folder couldn't be created; {folder} is its path, {error} is the system's explanation
+#. {error} = an error message (keep the braces as they are)
+#, machine
+	Could not create {folder}: {error}	{folder} സൃഷ്ടിക്കാനായില്ല: {error}
 #. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: its server ({host}) couldn't be reached
 #. {host} = a server name such as "example.com" (keep the braces as they are)
@@ -11521,6 +11530,8 @@ extension	All	എല്ലാം
 #. the trailing ... means it is still going on: keep it
 #, machine
 extension	All qualities and subtitles...	എല്ലാ ഗുണനിലവാരങ്ങളും സബ്ടൈറ്റിലുകളും...
+#, machine
+extension	Allow on all sites	എല്ലാ സൈറ്റുകളിലും അനുവദിക്കുക
 #. text in the browser extension
 #. choice under Send downloads to: an MDM running on another computer of the network, such as a home server; keep the name Mister Download Manager as it is
 #, machine
@@ -12278,6 +12289,8 @@ extension	The {count} finished downloads go off the list. Their files stay where
 #. note at the top of the list in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when downloads go to another Mister Download Manager (a server): the buttons that need the file on this computer are not offered; keep the name Mister Download Manager as it is
 #, machine
 extension	These are the downloads of the Mister Download Manager at {server}. Open their files there.	ഇവ {server}-ലെ Mister Download Manager-ന്റെ ഡൗൺലോഡുകളാണ്. അവിടെ അവയുടെ ഫയലുകൾ തുറക്കുക.
+#, machine
+extension	This browser doesn't let Mister Download Manager read web sites yet, so their downloads stay with the browser.	ഈ ബ്രൗസർ ഇതുവരെ Mister Download Manager-നെ വെബ്സൈറ്റുകൾ വായിക്കാൻ അനുവദിക്കുന്നില്ല, അതിനാൽ അവയുടെ ഡൗൺലോഡുകൾ ബ്രൗസറിൽത്തന്നെ നിൽക്കുന്നു.
 #. text in the browser extension
 #. why a download stayed with the browser: the app's Options don't capture downloads from this browser (its box is unticked in the list of browsers)
 #, machine

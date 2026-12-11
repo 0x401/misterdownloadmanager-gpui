@@ -150,7 +150,9 @@ RULES = [
     # The browser extension and its tools.
     Rule("extension/**", flags=("extension",), why="the browser extension"),
     Rule("extension/manifest.json", crates=("mdm-app",),
-         why="include_str! in extension.rs' tests (the Windows 7 offer follows its minimum)"),
+         why="include_str! in extension.rs' tests (the Windows 7 offer needs its minimum)"),
+    Rule("extension/manifest.firefox.json", crates=("mdm-app",),
+         why="include_str! in extension.rs' tests (the Windows 7 offer needs its minimum)"),
     Rule("tools/extension/**", flags=("extension",), why="the extension's tools"),
     Rule("crates/ipc/src/extension.rs", flags=("extension",), why="tools/extension/check-pack.mjs reads it"),
     # CodeQL's own configuration: every language.
@@ -246,9 +248,12 @@ JS_EXT = {".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".html", ".htm", ".vue"}
 CODEQL_LANGUAGES = ["rust", "javascript-typescript", "actions"]
 CRATE_NAME = re.compile(r"^[A-Za-z0-9_-]+$")
 
+# Linux x64 on a named Ubuntu, not ubuntu-latest: the programs it builds need its glibc or a
+# newer one, and a pull request's are tried in the 24.04 test machines (ci.yml's artifact).
+LINUX = "ubuntu-24.04"
 PR_LEGS = [
     {"os": "windows-latest"},
-    {"os": "ubuntu-latest"},
+    {"os": LINUX},
     {"os": "macos-latest", "experimental": True},
 ]
 EXTRA_LEGS = [
@@ -465,7 +470,7 @@ class Decision:
     def legs(self) -> list[dict]:
         if self.mode == "full":
             return PR_LEGS + ([] if self.event in SCOPED_EVENTS else EXTRA_LEGS)
-        legs = [{"os": "ubuntu-latest"}]
+        legs = [{"os": LINUX}]
         if "windows" in self.flags:
             legs.insert(0, {"os": "windows-latest"})
         if "macos" in self.flags:

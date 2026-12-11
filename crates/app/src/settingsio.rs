@@ -65,6 +65,7 @@ pub const LEFT_OUT: &[(&str, Left)] = &[
     ("drop_target_pos", Left::Machine),
     ("grabber_size", Left::Machine),
     ("scheduler_size", Left::Machine),
+    ("column_widths", Left::Machine),
     ("file_info_width", Left::Machine),
     // How this computer draws MDM (its graphics, its desktop session).
     ("renderer", Left::Machine),
@@ -72,6 +73,8 @@ pub const LEFT_OUT: &[(&str, Left)] = &[
     // What this copy asked once, its snooze and its last update check.
     ("language_asked", Left::Machine),
     ("helpers_asked", Left::Machine),
+    // Folder preparation belongs to this installation; another copy must prepare its own.
+    ("category_folders_initialized", Left::Machine),
     ("extension_never_ask", Left::Machine),
     ("software_renderer_asked", Left::Machine),
     ("win7_switch_asked", Left::Machine),
@@ -1728,6 +1731,7 @@ mod tests {
             drop_target_pos: Some((1, 2)),
             grabber_size: Some([1, 2]),
             scheduler_size: Some([1, 2]),
+            column_widths: vec![("sched-files".into(), vec![300, 60, 80, 70])],
             file_info_width: Some(1),
             torrent_associations: Some(true),
             language: Some("de".into()),

@@ -601,15 +601,33 @@ msgstr "&Padam"
 msgid "&Help"
 msgstr "&Bantuan"
 
+#. text in filetreeview.rs
+#. a torrent's files, right-click menu: give the highlighted files (and folders) a high download priority
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgid "&High"
+msgstr ""
+
 #. button in the Scheduler window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 msgid "&New queue"
 msgstr "Giliran &baharu"
 
+#. text in filetreeview.rs
+#. a torrent's files, right-click menu: give the highlighted files (and folders) the usual download priority
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgid "&Normal"
+msgstr ""
+
 #. text in phonesystem.rs
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 msgid "&Scheduler and queues"
 msgstr "&Penjadual dan baris gilir"
+
+#. text in filetreeview.rs
+#. a torrent's files, right-click menu: don't download the highlighted files (untick them)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgid "&Skip"
+msgstr ""
 
 #. text in the Scheduler window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -2189,6 +2207,11 @@ msgstr "Kategori"
 msgid "Category folder"
 msgstr "Folder kategori"
 
+#. message or event log entry in the main window
+#. title of an error preparing the download category folders
+msgid "Category folders"
+msgstr "Folder kategori"
+
 #. text in categories.rs
 msgid "Category properties"
 msgstr "Sifat kategori"
@@ -2888,6 +2911,12 @@ msgstr "Tidak dapat menyemak alamat tersebut: {error}"
 msgid "could not connect through the proxy {proxy}"
 msgstr "tidak dapat menyambung melalui proksi {proxy}"
 
+#. text in categories.rs
+#. a category folder couldn't be created; {folder} is its path, {error} is the system's explanation
+#. {error} = an error message (keep the braces as they are)
+msgid "Could not create {folder}: {error}"
+msgstr "Tidak dapat mencipta {folder}: {error}"
+
 #. text in errors.rs
 #. a helper (yt-dlp, ffmpeg) couldn't be downloaded: its server ({host}) couldn't be reached
 #. {host} = a server name such as "example.com" (keep the braces as they are)
@@ -2899,6 +2928,12 @@ msgstr "tidak dapat menghubungi {host}"
 #. {host} = a server name such as "example.com" (keep the braces as they are)
 msgid "could not reach {host} ({cause})"
 msgstr "tidak dapat menghubungi {host} ({cause})"
+
+#. text in the Refresh download address window
+#. in the Refresh download address window, when MDM couldn't read the video's page to look for its new address; {error} = the reason
+#. {error} = an error message (keep the braces as they are)
+msgid "Could not read its page: {error}"
+msgstr ""
 
 #. text in helpers.rs
 #. Helpers: the last update check failed (no network...); MDM checks again later by itself
@@ -3478,6 +3513,16 @@ msgstr "Kemajuan muat turun"
 #. window title: Options → Downloads → Edit... (the progress window's settings)
 msgid "Download progress dialog"
 msgstr "Dialog kemajuan muat turun"
+
+#. text in settingsnames.rs
+#. Import settings: a download's progress window opens with its details (connections, segments) shown, as Show details / Hide details last left it
+msgid "Download progress: show details"
+msgstr ""
+
+#. text in settingsnames.rs
+#. Import settings: download windows (progress, Download complete) open stacked in a corner of the screen
+msgid "Download progress: stack in a corner"
+msgstr ""
 
 #. text in settingsnames.rs
 #. Import settings: a download's progress window opens minimized, on the taskbar
@@ -4904,6 +4949,11 @@ msgstr "Sembunyikan ke kawasan pemberitahuan"
 msgid "Hide web pages"
 msgstr "Sembunyikan halaman web"
 
+#. text in phonefiletree.rs
+#. a torrent file's download priority: before the Normal ones
+msgid "High"
+msgstr ""
+
 #. text in phonebrowser.rs
 #. the phone's browser's menu: the pages seen
 msgid "History"
@@ -5468,6 +5518,11 @@ msgstr "foldernya {folder} tidak dapat dicapai"
 msgid "Its own limits:"
 msgstr "Hadnya sendiri:"
 
+#. text in the Refresh download address window
+#. in the Refresh download address window, after MDM looked on the video's page for its new address by itself and found none
+msgid "Its page has no new link for it. Open the page and pick it again, or copy the new link."
+msgstr ""
+
 #. text in the download list (sizes, speeds, status)
 #. why a video download failed: ffmpeg couldn't join its picture and sound into one file; {error} = ffmpeg's reason, in English
 #. {error} = an error message (keep the braces as they are)
@@ -5966,6 +6021,12 @@ msgstr "Mencari..."
 msgid "Luxembourg"
 msgstr "Luxembourg"
 
+#. text in filetreeview.rs
+#. a torrent's files, right-click menu: give the highlighted files (and folders) the highest download priority
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgid "Ma&ximum"
+msgstr ""
+
 #. text in countries.rs
 #. a country's name (where a download's server is)
 msgid "Macau"
@@ -6096,6 +6157,11 @@ msgstr "Bilangan sambungan maks."
 #. a window's title-bar button: makes the window fill the screen
 msgid "Maximize"
 msgstr "Maksimumkan"
+
+#. text in phonefiletree.rs
+#. a torrent file's download priority: its pieces are downloaded before all others
+msgid "Maximum"
+msgstr ""
 
 #. text in a dialog box
 #. {kb} is an input box (kilobytes per second), drawn where it stands in the translation
@@ -6542,6 +6608,11 @@ msgstr "Salinan Mister Download Manager sendiri, versi {version}"
 msgid "Mister Download Manager's X11 window needs {libraries}, which this system lacks: it opens on Wayland instead, where its menus may open away from their titles."
 msgstr "Tetingkap X11 Mister Download Manager memerlukan {libraries}, yang tiada pada sistem ini: tetingkap dibuka melalui Wayland, yang menyebabkan menunya mungkin muncul jauh daripada tajuknya."
 
+#. text in phonefiletree.rs
+#. a torrent folder's download priority when its files have different ones
+msgid "Mixed"
+msgstr ""
+
 #. text in the Scheduler window
 #. Monday, as short as a calendar's column head (two letters in English)
 msgid "Mo"
@@ -6872,6 +6943,12 @@ msgstr "Jangan sekali-kali tunjukkannya di tapak ini:"
 #. button: create a new item
 msgid "New"
 msgstr "Baharu"
+
+#. message or event log entry in the main window
+#. event log: MDM read the page a video was picked on and found its stream's new address there by itself; it goes on from it; {host} = the new address's server
+#. {host} = a server name such as "example.com" (keep the braces as they are)
+msgid "New address found on its page ({host}): going on from it"
+msgstr ""
 
 #. message or event log entry in the main window
 #. event log: the browser's new download of the same file gave a download that waited for a new address (its link had expired) its address, and it goes on from there; {host} = the new address's server
@@ -7320,6 +7397,11 @@ msgstr "Tiada: rakan sebaya datang daripada DHT dan rakan sebaya lain"
 #. a country's name (where a download's server is)
 msgid "Norfolk Island"
 msgstr "Pulau Norfolk"
+
+#. text in phonefiletree.rs
+#. a torrent file's download priority: the usual one
+msgid "Normal"
+msgstr ""
 
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -8401,6 +8483,16 @@ msgstr "Anak tetingkap pratonton"
 #. the phone's browser: a button, the match before
 msgid "Previous"
 msgstr "Sebelum"
+
+#. text in filetreeview.rs
+#. column title in a torrent's files: each file's download priority (Maximum, High, Normal, Skip)
+msgid "Priority"
+msgstr ""
+
+#. text in phonefiletree.rs
+#. the phone's torrent files: what a screen reader says for the button that sets a file's (or folder's) download priority; {file} is the file's or folder's name, {priority} its priority now
+msgid "Priority of {file}: {priority}"
+msgstr ""
 
 #. link (opens a web page) in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phoneoptions.rs
 msgid "Privacy policy"
@@ -9958,6 +10050,11 @@ msgstr "saiz tidak diketahui"
 msgid "Size:"
 msgstr "Saiz:"
 
+#. text in phonefiletree.rs
+#. a torrent file's download priority: not downloaded at all (as its checkbox unticked)
+msgid "Skip"
+msgstr ""
+
 #. text in a download's progress window; text in torrentfiles.rs
 #. a torrent file the user chose not to download
 #. status of a torrent file the user chose not to download
@@ -10153,6 +10250,11 @@ msgstr "Pisahkan kepada bab"
 #. a country's name (where a download's server is)
 msgid "Sri Lanka"
 msgstr "Sri Lanka"
+
+#. checkbox in the Options window
+#. Options → Downloads → Edit...: progress and Download complete windows open one beside the other in the bottom corner of the screen, not over the main window
+msgid "Stack download windows in a corner of the screen"
+msgstr ""
 
 #. text in the Link grabber window; text in grabberphone.rs; text in phonesystem.rs; text in remote.rs
 #. Link grabber button: download the ticked links now
@@ -10720,6 +10822,11 @@ msgstr "Itu alamat yang sama. Dapatkan pautan baharu daripada halaman."
 #. Options → Archives, in red: the program chosen with "Use another program..." isn't 7-Zip's command line program (an archiver's window was picked instead); 7z.exe is that program's file name
 msgid "That isn't 7-Zip's command line program (7z.exe)."
 msgstr "Itu bukan program baris perintah 7-Zip (7z.exe)."
+
+#. message or event log entry in the main window
+#. error in the Refresh download address window when a video download gets a link that is neither its stream's new address nor its page
+msgid "That link is not this video's stream or page."
+msgstr ""
 
 #. text in the Refresh download address window
 #. error in the Refresh download address window when the new link leads to an HTML page
@@ -14587,6 +14694,12 @@ msgid "All qualities and subtitles..."
 msgstr "Semua kualiti dan sari kata..."
 
 #. text in the browser extension
+#. button after popup_access in the toolbar button's popup: the browser then asks the user to let the extension read every web site (its access to their pages, cookies and downloads)
+msgctxt "extension"
+msgid "Allow on all sites"
+msgstr "Benarkan di semua tapak"
+
+#. text in the browser extension
 #. choice under Send downloads to: an MDM running on another computer of the network, such as a home server; keep the name Mister Download Manager as it is
 msgctxt "extension"
 msgid "Another Mister Download Manager (a server)"
@@ -15708,6 +15821,12 @@ msgstr "Adakah anda mahu mengalih keluar {count} muat turun yang selesai daripad
 msgctxt "extension"
 msgid "These are the downloads of the Mister Download Manager at {server}. Open their files there."
 msgstr "Ini ialah muat turun Mister Download Manager di {server}. Buka failnya di sana."
+
+#. text in the browser extension
+#. one line at the top of the toolbar button's popup when the extension isn't allowed to read all web sites (older Firefox asks for it after the install; or the user limited the extension's site access); followed by the button popup_access_allow; keep the name Mister Download Manager as it is
+msgctxt "extension"
+msgid "This browser doesn't let Mister Download Manager read web sites yet, so their downloads stay with the browser."
+msgstr "Pelayar ini belum membenarkan Mister Download Manager membaca tapak web, jadi muat turunnya kekal dalam pelayar."
 
 #. text in the browser extension
 #. why a download stayed with the browser: the app's Options don't capture downloads from this browser (its box is unticked in the list of browsers)

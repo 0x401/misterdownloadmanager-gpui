@@ -1443,6 +1443,8 @@ Everything below ships together, in version 0.6.0, the next release.
   screenshots only when what they show can change
 - ✅ CI: the Android builds wait out Maven Central's "too many requests" (up to 8 tries, waits doubling
   from 1 s) instead of failing the job
+- ✅ CI: the Android builds fetch Maven Central's files from Google's copy of it first, with Central
+  itself as the fallback; the files are checked against the same checksums
 - ✅ CI: a pull request compiles the Android app's Rust once: its unsigned release build packs the
   library the debug APKs were built with; main still builds the release for every processor
 - ✅ CI: the Android app's two editions are built side by side, each on a machine of its own, and

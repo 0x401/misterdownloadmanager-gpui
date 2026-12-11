@@ -12,6 +12,7 @@
 //! drawn on either side.
 
 use std::collections::BTreeMap;
+#[cfg(not(test))]
 use std::sync::Mutex;
 
 use egui::{CursorIcon, Rect, Response, Ui, pos2};
@@ -241,11 +242,30 @@ struct Kept {
     changed: bool,
 }
 
+#[cfg(not(test))]
 static KEPT: Mutex<Option<Kept>> = Mutex::new(None);
 
+#[cfg(not(test))]
 fn kept<R>(f: impl FnOnce(&mut Kept) -> R) -> R {
     let mut k = KEPT.lock().unwrap_or_else(|e| e.into_inner());
     f(k.get_or_insert_with(Kept::default))
+}
+
+// Tests run in parallel, each on its own thread, and [`load`] replaces every table's widths (as
+// the app does at its start and when the settings are read again): one process-wide store let
+// another test's `load` wipe the widths a drag had just kept, 50 px short of the assert (the
+// Scheduler's table, #3003). Each test thread gets a store of its own.
+#[cfg(test)]
+thread_local! {
+    static KEPT: std::cell::RefCell<Kept> = const { std::cell::RefCell::new(Kept {
+        saved: BTreeMap::new(),
+        changed: false,
+    }) };
+}
+
+#[cfg(test)]
+fn kept<R>(f: impl FnOnce(&mut Kept) -> R) -> R {
+    KEPT.with(|k| f(&mut k.borrow_mut()))
 }
 
 /// The tables' widths from the settings (`column_widths`), at the start and after the settings
@@ -671,6 +691,20 @@ mod tests {
         // Settings from before (no such key): every table at its defaults.
         let old: crate::settings::Settings = serde_json::from_str("{}").unwrap();
         assert!(old.column_widths.is_empty());
+    }
+
+    /// The kept widths are per test thread: another test's `load` (which replaces every table's
+    /// widths, as at the app's start) can't wipe what this one kept.
+    #[test]
+    fn another_threads_load_leaves_the_kept_widths_alone() {
+        let d = [100.0, 50.0];
+        keep("t-iso", &[140.0, 50.0], &d);
+        std::thread::spawn(|| {
+            load(&[]);
+        })
+        .join()
+        .unwrap();
+        assert_eq!(widths_of("t-iso", &d), [140.0, 50.0]);
     }
 
     /// The shared header, driven by real pointer events: a drag on its border resizes the column

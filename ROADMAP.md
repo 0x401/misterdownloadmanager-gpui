@@ -619,6 +619,7 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Tests: the aria2 RPC tests give the app a port no other connection can take before it
   listens, wait until the app says it listens instead of polling, and always end the MDM they
   started, also when a check fails
+- ✅ Tests: the check that a dragged table header keeps its column widths no longer fails now and then: each test keeps its own copy of the tables' widths, so another test loading the settings can't reset them mid-drag
 - ✅ Tests: the engine's memory test checks the memory held for the disk while the disk holds
   the writes, and the whole download against the larger budget a flush of its own may use, so
   a slower machine whose flush runs during the download no longer fails it

@@ -668,9 +668,13 @@ pub struct Settings {
     /// Options → Sites Logins → Cookies for video sites (#229): the browser whose cookies
     /// yt-dlp reads on this computer when the extension passed none (yt-dlp's name: `firefox`,
     /// `chrome`...; empty: off, the default), and its profile (a name or a folder; empty: the
-    /// browser's last used). A settings file from before has neither: off.
+    /// browser's last used). A settings file from before has neither: off. `file` (#2691): the
+    /// cookie file `video_cookies_file` names instead (an older MDM reads it as off).
     pub video_cookies: String,
     pub video_cookies_profile: String,
+    /// Options → Sites Logins → Cookies for video sites → From a file (#2691): the person's own
+    /// cookie file (Netscape `cookies.txt` or a JSON export), only ever read. Empty: none.
+    pub video_cookies_file: String,
     /// Options → Sites Logins → Use my yt-dlp config file: yt-dlp also reads its own config
     /// file, and MDM's arguments still win over it. Off; a settings file from before has none:
     /// off.
@@ -955,6 +959,7 @@ impl Default for Settings {
             video_sound_language: String::new(),
             video_cookies: String::new(),
             video_cookies_profile: String::new(),
+            video_cookies_file: String::new(),
             ytdlp_config: false,
             extract_auto: false,
             hide_auto_7zip_notice: false,
@@ -1156,6 +1161,9 @@ pub(crate) fn fnv(s: &str) -> u64 {
 
 /// The most entries a drop list keeps.
 pub const HISTORY: usize = 20;
+
+/// [`Settings::video_cookies`]' value for Cookies for video sites → From a file (#2691).
+pub const VIDEO_COOKIES_FILE: &str = "file";
 
 /// Put `value` first in a drop list's history: once, newest first, at most `HISTORY`.
 pub fn remember(list: &mut Vec<String>, value: &str) {
@@ -1772,6 +1780,14 @@ impl Settings {
     pub fn video_cookies(&self) -> Option<mdm_tools::proc::BrowserCookies> {
         mdm_tools::proc::BrowserCookies::new(&self.video_cookies, &self.video_cookies_profile)
     }
+
+    /// Options → Sites Logins → Cookies for video sites → From a file (#2691): the file, when
+    /// that is the choice and one is named.
+    pub fn video_cookies_file(&self) -> Option<std::path::PathBuf> {
+        let file = self.video_cookies_file.trim();
+        (self.video_cookies == VIDEO_COOKIES_FILE && !file.is_empty())
+            .then(|| std::path::PathBuf::from(file))
+    }
 }
 
 /// Keep every yt-dlp run on Options' cookies for video sites (cheap when they didn't change)
@@ -1779,6 +1795,7 @@ impl Settings {
 /// sound on its cover (#1962), and the sound language chosen in Options (#1961).
 pub fn share_video_settings(s: &Settings) {
     mdm_tools::proc::set_browser_cookies(s.video_cookies());
+    mdm_tools::cookiefile::set_chosen(s.video_cookies_file());
     mdm_tools::proc::set_user_config(s.ytdlp_config);
     // The browsers' User-Agent list and the sites' own, kept in the tools folder (#2559).
     mdm_tools::agents::use_tools_folder();

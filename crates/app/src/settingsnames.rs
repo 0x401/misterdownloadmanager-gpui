@@ -48,6 +48,13 @@ pub enum How {
     With(fn(&Value) -> Option<String>),
 }
 
+/// Cookies for video sites: off, a cookie file, else a browser's name, shown as it is.
+const VIDEO_COOKIES: &[(&str, &str)] = &[
+    ("", crate::i18n::mark("Off")),
+    // i18n: Import settings: Cookies for video sites: the cookies come from a file the person chose
+    ("file", crate::i18n::mark("From a file")),
+];
+
 const ON_OFF_ALLOWED: &[(&str, &str)] = &[
     // i18n: Import settings: a site Click'n'Load may send links from
     ("true", crate::i18n::mark("Allowed")),
@@ -967,7 +974,7 @@ pub const NAMES: &[(&str, &str, How)] = &[
     (
         "video_cookies",
         crate::i18n::mark("Cookies for video sites"),
-        How::Text(crate::i18n::mark("Off")),
+        How::Words(VIDEO_COOKIES, true),
     ),
     (
         "video_cookies_profile",
@@ -975,6 +982,12 @@ pub const NAMES: &[(&str, &str, How)] = &[
         crate::i18n::mark("Browser profile for cookies"),
         // i18n: Import settings: no profile chosen: the browser's last used one
         How::Text(crate::i18n::mark("The browser's last used")),
+    ),
+    (
+        "video_cookies_file",
+        // i18n: Import settings: Options → Sites Logins → Cookies for video sites: the cookie file chosen
+        crate::i18n::mark("Cookie file for video sites"),
+        How::Text(crate::i18n::mark("(none)")),
     ),
     (
         "ytdlp_config",

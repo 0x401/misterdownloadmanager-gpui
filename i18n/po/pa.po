@@ -840,6 +840,11 @@ msgid "<< Hide details"
 msgstr "<< ਵੇਰਵੇ ਲੁਕਾਓ"
 
 #. text in the Options window
+#. Options → Sites Logins → Cookies for video sites → From a file: the tooltip of the choice and of its box
+msgid "A cookie file you exported from your browser (cookies.txt, or a JSON export). MDM only reads it, again each time, and gives each video's site only that site's cookies. Used when the browser's extension didn't pass the page's own."
+msgstr ""
+
+#. text in the Options window
 #. Options → Accounts: what these accounts are, and the services' rule against sharing
 msgid "A debrid service downloads a file host's link with your own paid account and gives MDM a direct link. Use only your own account: sharing an account or its links breaks the services' terms and can get it suspended. Downloads the browser already started stay as they are."
 msgstr "ਡੀਬ੍ਰਿਡ ਸੇਵਾ ਤੁਹਾਡੇ ਆਪਣੇ ਭੁਗਤਾਨਸ਼ੁਦਾ ਖਾਤੇ ਦੀ ਵਰਤੋਂ ਕਰਕੇ ਫ਼ਾਈਲ ਹੋਸਟ ਦੇ ਲਿੰਕ ਤੋਂ ਫ਼ਾਈਲ ਡਾਊਨਲੋਡ ਕਰਦੀ ਹੈ ਅਤੇ MDM ਨੂੰ ਸਿੱਧਾ ਲਿੰਕ ਦਿੰਦੀ ਹੈ। ਸਿਰਫ਼ ਆਪਣਾ ਖਾਤਾ ਵਰਤੋ: ਖਾਤਾ ਜਾਂ ਇਸ ਦੇ ਲਿੰਕ ਸਾਂਝੇ ਕਰਨਾ ਸੇਵਾਵਾਂ ਦੀਆਂ ਸ਼ਰਤਾਂ ਦੀ ਉਲੰਘਣਾ ਹੈ ਅਤੇ ਇਸ ਕਾਰਨ ਖਾਤਾ ਮੁਅੱਤਲ ਹੋ ਸਕਦਾ ਹੈ। ਬ੍ਰਾਊਜ਼ਰ ਵੱਲੋਂ ਪਹਿਲਾਂ ਹੀ ਸ਼ੁਰੂ ਕੀਤੇ ਡਾਊਨਲੋਡ ਜਿਵੇਂ ਦੇ ਤਿਵੇਂ ਰਹਿੰਦੇ ਹਨ।"
@@ -1484,7 +1489,7 @@ msgstr "ਸਾਰੇ ਡਾਊਨਲੋਡ"
 msgid "All file types"
 msgstr "ਸਾਰੀਆਂ ਫ਼ਾਈਲ ਕਿਸਮਾਂ"
 
-#. message or event log entry in the main window; text in settingsio.rs; text in standard windows
+#. message or event log entry in the main window; text in the Options window; text in settingsio.rs; text in standard windows
 msgid "All files"
 msgstr "ਸਾਰੀਆਂ ਫਾਈਲਾਂ"
 
@@ -2585,6 +2590,16 @@ msgstr "ਦਿਖਾਉਣ ਲਈ ਕਾਲਮ ਚੁਣੋ"
 msgid "Choose files"
 msgstr "ਫ਼ਾਈਲਾਂ ਚੁਣੋ"
 
+#. text in the Options window
+#. Options → Sites Logins → Cookies for video sites → From a file: the title of the window, and the tooltip of the button, that pick the cookie file
+msgid "Choose the cookie file"
+msgstr ""
+
+#. text in the Options window
+#. Options → Sites Logins → Cookies for video sites: From a file chosen, no file named yet
+msgid "Choose the cookie file: until then, no cookies are used."
+msgstr ""
+
 #. text in langpick.rs
 msgid "Choose the language Mister Download Manager shows its windows in:"
 msgstr "ਉਹ ਭਾਸ਼ਾ ਚੁਣੋ ਜਿਸ ਵਿੱਚ Mister Download Manager ਆਪਣੀਆਂ ਵਿੰਡੋਜ਼ ਦਿਖਾਉਂਦਾ ਹੈ:"
@@ -2918,6 +2933,16 @@ msgstr "ਯੋਗਦਾਨੀ"
 #. a country's name (where a download's server is)
 msgid "Cook Islands"
 msgstr "ਕੁੱਕ ਟਾਪੂ"
+
+#. text in settingsnames.rs
+#. Import settings: Options → Sites Logins → Cookies for video sites: the cookie file chosen
+msgid "Cookie file for video sites"
+msgstr ""
+
+#. text in the Options window
+#. Options → Sites Logins → Cookies for video sites → From a file: the file type in its window
+msgid "Cookie files"
+msgstr ""
 
 #. group box title in the Options window; text in settingsnames.rs
 #. Options → Sites Logins: group box title: yt-dlp signs in to video sites with a browser's cookies
@@ -4659,6 +4684,16 @@ msgstr "ਤੋਂ"
 #. the phone's Settings → Torrents → Port's dialog: the ports it takes, and empty for none fixed
 msgid "From 1 to 65535; empty for any free port"
 msgstr "1 ਤੋਂ 65535 ਤੱਕ; ਕਿਸੇ ਵੀ ਖਾਲੀ ਪੋਰਟ ਲਈ ਖਾਲੀ ਛੱਡੋ"
+
+#. text in settingsnames.rs
+#. Import settings: Cookies for video sites: the cookies come from a file the person chose
+msgid "From a file"
+msgstr ""
+
+#. option (radio button) in the Options window
+#. Options → Sites Logins → Cookies for video sites: read the cookies of the file named in the box after it
+msgid "From a file:"
+msgstr ""
 
 #. message or event log entry in the main window
 #. where a download came from, in its log: an image gallery, by gallery-dl
@@ -7756,6 +7791,7 @@ msgid "October"
 msgstr "ਅਕਤੂਬਰ"
 
 #. option (radio button) in the Options window; text in settingsnames.rs
+#. Options → Sites Logins → Cookies for video sites: don't read any browser's cookies (the default)
 #. Import settings: an on/off setting's value: off
 msgid "Off"
 msgstr "ਬੰਦ"
@@ -11667,6 +11703,11 @@ msgstr "ਸਾਈਟ ਨੇ ਫ਼ਾਈਲ ਦੀ ਬਜਾਏ ਵੈੱਬ ਪ
 #. the Download video window: the site's page came cut short or the connection dropped while yt-dlp read it (asked twice already)
 msgid "The site stopped sending the page partway through. Check the connection and look the page up again in a moment."
 msgstr "ਸਾਈਟ ਨੇ ਅੱਧ ਵਿਚਕਾਰ ਹੀ ਪੰਨਾ ਭੇਜਣਾ ਬੰਦ ਕਰ ਦਿੱਤਾ। ਕੁਨੈਕਸ਼ਨ ਦੀ ਜਾਂਚ ਕਰੋ ਅਤੇ ਕੁਝ ਦੇਰ ਬਾਅਦ ਪੰਨਾ ਦੁਬਾਰਾ ਦੇਖੋ।"
+
+#. text in the Download video window
+#. the Download video window: the site asked for a sign-in; Options → Sites Logins → Cookies for video sites is From a file, and that file gave no working sign-in for the site
+msgid "The site wants you signed in, and your cookie file has no working sign-in for it. Sign in to the site in your browser, export its cookies to that file again, then try again."
+msgstr ""
 
 #. text in the Download video window
 #. the Download video window: the site asked for a sign-in although the browser's extension passed the page's cookies

@@ -275,6 +275,10 @@ cookies, the small files that keep you signed in.
   account, and put that profile in **Profile** (its name, or its folder with **...**). yt-dlp
   reads that profile's cookies only. yt-dlp's developers advise this too: a site may limit an
   account it sees used by a program.
+- **A cookie file** (no browser signed in on this computer, or a browser yt-dlp can't read):
+  export your cookies with a browser add-on that saves a `cookies.txt` (the Netscape format) or a
+  JSON list, then choose **From a file** in **Options → Sites Logins → Cookies for video sites**
+  and pick that file with **...**. See [A cookie file](#a-cookie-file).
 
 Signed in, YouTube sometimes refuses what it gives a visitor: its servers answer the video with
 *HTTP Error 403: Forbidden*, or the look-up with its bot check, where a private window plays it.
@@ -283,10 +287,29 @@ cookies, as a private window would, and the download's log says so. A private, m
 age-restricted video keeps them.
 
 ![Options, Sites Logins: Cookies for video sites, From browser: Firefox](images/help/options-logins.webp)
-*Cookies for video sites: off, or a browser and its profile.*
+*Cookies for video sites: off, a browser and its profile, or a cookie file.*
 
 Sign in to the site in that browser first. MDM never logs or shows the cookies; the download's
 log names only the browser they came from.
+
+### A cookie file
+
+**From a file** uses a cookie file you exported yourself, for every video MDM looks up or
+downloads without the page's own cookies from the extension (a pasted address, a playlist):
+
+- It reads the Netscape `cookies.txt` format (curl's and yt-dlp's, with its `#HttpOnly_` lines)
+  and the JSON lists cookie add-ons export (a list of cookies with `domain`, `name` and `value`).
+  Expired cookies are left out.
+- Each video's site gets that site's cookies only (a YouTube video, those of youtube.com and
+  its hosts), never another site's.
+- MDM only reads the file: it never changes, moves or uploads it. It reads it again for each
+  look-up and download, so a newer export is used from the next one on, without restarting.
+- yt-dlp gets a copy of the site's cookies in MDM's own data folder, readable by you only, and
+  the copy is deleted when the look-up or the download ends.
+- A video from a browser's private window never uses it, as with **From browser**.
+
+Cookies never leave your computer: MDM sends them only to the video's own site, as your browser
+would.
 
 ### Which browsers
 

@@ -64,7 +64,9 @@ newest one.
   cookies, so you're signed in as in the browser. For pasted links and playlists, **Options →
   Sites Logins → Cookies for video sites** lets yt-dlp read a browser's cookies, from the
   profile you choose: a separate one with a spare account works well. Chrome, Edge and Brave
-  lock theirs on Windows, and the window says so; Firefox works.
+  lock theirs on Windows, and the window says so; Firefox works. Or choose **From a file**: a
+  `cookies.txt` you exported, read only, each site given its own cookies alone, never sent
+  anywhere else.
   [The help](video.md#sites-that-want-you-signed-in) says more.
 - **Your own yt-dlp and ffmpeg**: **Helpers...** takes a copy you already have.
 

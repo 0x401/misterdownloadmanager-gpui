@@ -1015,6 +1015,11 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ macOS: yt-dlp, gallery-dl and the other helpers installed with `pip install --user`, in
   `~/Library/Python/<version>/bin`, are found without picking them by hand
   ([discussion #2951](https://github.com/anefzaoui/misterdownloadmanager/discussions/2951), in [#2735](https://github.com/anefzaoui/misterdownloadmanager/issues/2735))
+- ✅ **Options → Sites Logins → Cookies for video sites → From a file**: yt-dlp signs in with a
+  `cookies.txt` (or a JSON export) you saved from your browser, each video's site given only its
+  own cookies; MDM only reads the file, again for each look-up, and the copy yt-dlp gets is
+  deleted when it ends ([#2691](https://github.com/anefzaoui/misterdownloadmanager/issues/2691),
+  in [#2737](https://github.com/anefzaoui/misterdownloadmanager/issues/2737))
 - ✅ **Options → Downloads → Exit MDM when all downloads finish**: MDM exits once nothing is left
   to download (torrents only sharing don't count) ([#2487](https://github.com/anefzaoui/misterdownloadmanager/issues/2487), from
   [discussion #1687](https://github.com/anefzaoui/misterdownloadmanager/discussions/1687))

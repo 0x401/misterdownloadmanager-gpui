@@ -3557,7 +3557,7 @@ impl OptionsDialog {
         let (dbl, del_key) = report(
             ui,
             o,
-            r(o, 21.0, 93.0, 383.0, 140.0),
+            r(o, 21.0, 93.0, 383.0, 120.0),
             &[
                 // i18n: column title: the site (and path) a login is for
                 (crate::i18n::mark("Site/path"), 262.0),
@@ -3587,7 +3587,7 @@ impl OptionsDialog {
         };
         let new = winui::button_light(
             ui,
-            r(o, new_at.0, 241.0, new_at.1, 21.0),
+            r(o, new_at.0, 221.0, new_at.1, 21.0),
             // i18n: button: create a new item
             "New",
             ButtonKind::Normal,
@@ -3601,11 +3601,11 @@ impl OptionsDialog {
         };
         let edit =
             // i18n: verb: edit the item
-            winui::button_light(ui, r(o, edit_at.0, 241.0, edit_at.1, 21.0), "Edit", kind, false).clicked();
+            winui::button_light(ui, r(o, edit_at.0, 221.0, edit_at.1, 21.0), "Edit", kind, false).clicked();
         // i18n: verb: remove the item
         let remove = winui::button_light(
             ui,
-            r(o, remove_at.0, 241.0, remove_at.1, 21.0),
+            r(o, remove_at.0, 221.0, remove_at.1, 21.0),
             "Remove",
             kind,
             false,
@@ -3636,26 +3636,32 @@ impl OptionsDialog {
         }
     }
 
-    /// Sites Logins → Cookies for video sites (#229): Off, or the browser whose cookies yt-dlp
+    /// Sites Logins → Cookies for video sites (#229): Off, the browser whose cookies yt-dlp
     /// reads on this computer (`--cookies-from-browser`) when the extension passed none, and its
-    /// profile (a name, or a folder: a Chromium fork's).
+    /// profile (a name, or a folder: a Chromium fork's), or a cookie file of the person's own
+    /// (#2691, [`mdm_tools::cookiefile`]).
     fn video_cookies(&mut self, ui: &mut Ui, o: Pos2) {
         let p = ui.painter().clone();
         // i18n: Options → Sites Logins: group box title: yt-dlp signs in to video sites with a browser's cookies
-        group(ui, o, 16.0, 270.0, 392.0, 130.0, "Cookies for video sites");
+        group(ui, o, 16.0, 250.0, 392.0, 150.0, "Cookies for video sites");
         let browsers = mdm_tools::proc::cookie_browsers();
         let at = self.cookie_browser.min(browsers.len() - 1);
-        let on = !self.s.video_cookies.is_empty();
+        let from_file = self.s.video_cookies == crate::settings::VIDEO_COOKIES_FILE;
+        let on = !self.s.video_cookies.is_empty() && !from_file;
         // i18n: Options → Sites Logins → Cookies for video sites: the tooltip of its choices
         let tip = crate::i18n::t(
             "yt-dlp signs in to video sites with this browser's cookies, read from its files on this computer only. Used when the browser's extension didn't pass the page's own: a pasted address, a playlist.",
         );
+        // i18n: Options → Sites Logins → Cookies for video sites → From a file: the tooltip of the choice and of its box
+        let file_tip = crate::i18n::t(
+            "A cookie file you exported from your browser (cookies.txt, or a JSON export). MDM only reads it, again each time, and gives each video's site only that site's cookies. Used when the browser's extension didn't pass the page's own.",
+        );
         // i18n: Options → Sites Logins → Cookies for video sites: don't read any browser's cookies (the default)
-        let off =
-            winui::radio_light(ui, o + vec2(30.0, 288.0), !on, "Off", true).on_hover_text(tip);
+        let off = winui::radio_light(ui, o + vec2(30.0, 268.0), !on && !from_file, "Off", true)
+            .on_hover_text(tip);
         let from = winui::radio_light_until(
             ui,
-            o + vec2(30.0, 314.0),
+            o + vec2(30.0, 294.0),
             on,
             // i18n: Options → Sites Logins → Cookies for video sites: read the cookies of the browser chosen in the list after it
             "From browser:",
@@ -3663,15 +3669,30 @@ impl OptionsDialog {
             Some(194.0),
         )
         .on_hover_text(tip);
+        let file = winui::radio_light_until(
+            ui,
+            o + vec2(30.0, 346.0),
+            from_file,
+            // i18n: Options → Sites Logins → Cookies for video sites: read the cookies of the file named in the box after it
+            "From a file:",
+            true,
+            Some(194.0),
+        )
+        .on_hover_text(file_tip);
         let choose = |s: &mut Settings, i: usize| s.video_cookies = browsers[i].to_owned();
-        match winui::radio_keys(ui, &[off.clone(), from.clone()]) {
+        let choose_file =
+            |s: &mut Settings| s.video_cookies = crate::settings::VIDEO_COOKIES_FILE.to_owned();
+        match winui::radio_keys(ui, &[off.clone(), from.clone(), file.clone()]) {
             Some(0) => self.s.video_cookies.clear(),
-            Some(_) => choose(&mut self.s, at),
+            Some(1) => choose(&mut self.s, at),
+            Some(_) => choose_file(&mut self.s),
             None if off.clicked() => self.s.video_cookies.clear(),
             None if from.clicked() => choose(&mut self.s, at),
+            None if file.clicked() => choose_file(&mut self.s),
             None => {}
         }
-        let on = !self.s.video_cookies.is_empty();
+        let from_file = self.s.video_cookies == crate::settings::VIDEO_COOKIES_FILE;
+        let on = !self.s.video_cookies.is_empty() && !from_file;
         let names: Vec<&str> = browsers
             .iter()
             .map(|b| crate::videodlg::browser_label(b))
@@ -3683,7 +3704,7 @@ impl OptionsDialog {
             .collect();
         if let Some(i) = winui::combo_light_icons(
             ui,
-            r(o, 200.0, 311.0, 192.0, 21.0),
+            r(o, 200.0, 291.0, 192.0, 21.0),
             &names,
             &logos,
             at,
@@ -3699,13 +3720,13 @@ impl OptionsDialog {
         // i18n: Options → Sites Logins → Cookies for video sites: label before the browser profile's name or folder (may stay empty)
         let label = crate::i18n::t("Profile (optional):");
         let (rect, cut) =
-            winui::text_right_within(&p, o.x + 194.0, o.y + 354.0, label, ink, o.x + 30.0);
+            winui::text_right_within(&p, o.x + 194.0, o.y + 334.0, label, ink, o.x + 30.0);
         if cut {
             winui::full_on_hover(ui, rect, "cookie-profile", label);
         }
         winui::edit_light_on(
             ui,
-            r(o, 200.0, 338.0, 160.0, 23.0),
+            r(o, 200.0, 318.0, 160.0, 23.0),
             &mut self.s.video_cookies_profile,
             on,
             false,
@@ -3722,7 +3743,7 @@ impl OptionsDialog {
         } else {
             ButtonKind::Disabled
         };
-        if winui::button_light(ui, r(o, 365.0, 339.0, 27.0, 21.0), "...", kind, false)
+        if winui::button_light(ui, r(o, 365.0, 319.0, 27.0, 21.0), "...", kind, false)
             .on_hover_text(pick_title)
             .clicked()
         {
@@ -3734,10 +3755,53 @@ impl OptionsDialog {
         if let Some(dir) = winui::picked(ui.ctx(), "options-cookie-profile") {
             self.s.video_cookies_profile = dir.display().to_string();
         }
+        // The cookie file: typed, or chosen with "...".
+        winui::edit_light_on(
+            ui,
+            r(o, 200.0, 343.0, 160.0, 23.0),
+            &mut self.s.video_cookies_file,
+            from_file,
+            false,
+            LIGHT_PAGE(),
+        )
+        .on_hover_text(file_tip);
+        // i18n: Options → Sites Logins → Cookies for video sites → From a file: the title of the window, and the tooltip of the button, that pick the cookie file
+        let file_title = crate::i18n::t("Choose the cookie file");
+        let file_kind = if from_file {
+            ButtonKind::Normal
+        } else {
+            ButtonKind::Disabled
+        };
+        if winui::button_light(ui, r(o, 365.0, 344.0, 27.0, 21.0), "...", file_kind, false)
+            .on_hover_text(file_title)
+            .clicked()
+        {
+            let title = file_title.to_owned();
+            // i18n: Options → Sites Logins → Cookies for video sites → From a file: the file type in its window
+            let kinds = crate::i18n::t("Cookie files").to_owned();
+            let all = crate::i18n::t("All files").to_owned();
+            winui::start_pick(ui.ctx(), "options-cookie-file", move || {
+                crate::winui::file_dialog(&title)
+                    .add_filter(kinds, &["txt", "json"])
+                    .add_filter(all, &["*"])
+                    .pick_file()
+            });
+        }
+        if let Some(path) = winui::picked(ui.ctx(), "options-cookie-file") {
+            self.s.video_cookies_file = path.display().to_string();
+        }
         // What to expect: Chrome-family browsers on Windows lock their cookies (Chrome 127 and
         // later's app-bound encryption); yt-dlp says so when it meets it, Options says so first.
         let chromium = on && !matches!(self.s.video_cookies.as_str(), "firefox" | "safari");
-        let (note, ink) = if cfg!(windows) && chromium {
+        // Whether the file is there isn't looked at here: the window never waits on the disk.
+        let no_file = from_file && self.s.video_cookies_file.trim().is_empty();
+        let (note, ink) = if no_file {
+            (
+                // i18n: Options → Sites Logins → Cookies for video sites: From a file chosen, no file named yet
+                crate::i18n::t("Choose the cookie file: until then, no cookies are used."),
+                winui::ERROR(),
+            )
+        } else if cfg!(windows) && chromium {
             (
                 // i18n: Options → Sites Logins → Cookies for video sites, a Chrome-like browser chosen on Windows
                 crate::i18n::t(
@@ -3759,14 +3823,14 @@ impl OptionsDialog {
             ui,
             &p,
             o.x + 30.0,
-            o.y + 380.0,
+            o.y + 372.0,
             crate::icons::Mark::of_ink(ink),
         );
         winui::paragraph_until(
             ui,
             &p,
             x,
-            o.y + 380.0,
+            o.y + 372.0,
             note,
             ink,
             o.x + 400.0,

@@ -3644,6 +3644,9 @@ pub(crate) fn lookup_error(
         if sent {
             // i18n: the Download video window: the site asked for a sign-in although the browser's extension passed the page's cookies
             "The site wants you signed in, even with your browser's cookies for this page. Sign in to it in your browser, then try again."
+        } else if mdm_tools::cookiefile::chosen().is_some() {
+            // i18n: the Download video window: the site asked for a sign-in; Options → Sites Logins → Cookies for video sites is From a file, and that file gave no working sign-in for the site
+            "The site wants you signed in, and your cookie file has no working sign-in for it. Sign in to the site in your browser, export its cookies to that file again, then try again."
         } else if cfg!(target_os = "android") {
             // i18n: the Download video window on a phone: the site lets only signed-in viewers have this video; the button under it opens the site in MDM's browser to sign in
             "This site lets only signed-in viewers have this video. Sign in to it with MDM's browser, then try again."

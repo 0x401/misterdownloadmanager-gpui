@@ -1261,6 +1261,22 @@ fn client_px(client: [f32; 2], scale: f32) -> [i32; 2] {
 /// # Safety
 /// `hwnd` is a window of this thread.
 unsafe fn size_to_client(hwnd: HWND, style: u32, ex: u32, client: [i32; 2]) {
+    // SAFETY: (the caller's) `hwnd` is a window of this thread.
+    unsafe { size_to_client_with_excess(hwnd, style, ex, client, [0, 0]) };
+}
+
+/// [`size_to_client`], subtracting `excess` from the initial `AdjustWindowRectExForDpi` size
+/// when `WM_NCCALCSIZE` gives part of the style's frame to the client.
+///
+/// # Safety
+/// `hwnd` is a window of this thread.
+unsafe fn size_to_client_with_excess(
+    hwnd: HWND,
+    style: u32,
+    ex: u32,
+    client: [i32; 2],
+    excess: [i32; 2],
+) {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         GetClientRect, GetWindowRect, IsIconic, IsZoomed,
     };
@@ -1279,8 +1295,8 @@ unsafe fn size_to_client(hwnd: HWND, style: u32, ex: u32, client: [i32; 2]) {
             std::ptr::null_mut(),
             0,
             0,
-            rc.right - rc.left,
-            rc.bottom - rc.top,
+            (rc.right - rc.left - excess[0]).max(1),
+            (rc.bottom - rc.top - excess[1]).max(1),
             SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
         );
         if IsIconic(hwnd) != 0 || IsZoomed(hwnd) != 0 {
@@ -1638,7 +1654,9 @@ pub fn sizable_thin_frame(title: &str, client: [f32; 2], scale: f32) -> Option<i
         caption_less(hwnd, Drawn::Sizable);
         let style = drawn_style(GetWindowLongPtrW(hwnd, GWL_STYLE) as u32, Drawn::Sizable);
         let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
-        size_to_client(hwnd, style, ex, client_px(client, scale));
+        let edges = drawn_frame_edges(hwnd, Drawn::Sizable);
+        let excess = sizable_frame_excess(edges, edges, composed());
+        size_to_client_with_excess(hwnd, style, ex, client_px(client, scale), excess);
     }
     Some(hwnd as isize)
 }
@@ -2068,6 +2086,80 @@ unsafe fn drawn_frame_edges(hwnd: HWND, kind: Drawn) -> [i32; 4] {
         adjust_window_rect_for_window(hwnd, &mut f, style, ex);
         [-f.left, -f.top, f.right, f.bottom]
     }
+}
+
+/// What [`sizable_client`] keeps outside the client (left, top, right, bottom) of a resizable
+/// window framed by [`caption_less`] whose sizing frame is `drawn_edges`, not maximized. Worked
+/// out by [`sizable_client`] itself, on a window at the origin, so the least size and the first
+/// size follow whatever it gives the client, with or without composition (#2728).
+fn sizable_kept_frame(drawn_edges: [i32; 4], composed: bool) -> [i32; 4] {
+    // Any window larger than its frame: only the differences count.
+    let window = RECT {
+        left: 0,
+        top: 0,
+        right: 10_000,
+        bottom: 10_000,
+    };
+    let [l, t, r, b] = drawn_edges;
+    let framed = RECT {
+        left: window.left + l,
+        top: window.top + t,
+        right: window.right - r,
+        bottom: window.bottom - b,
+    };
+    let c = sizable_client(&window, framed, false, composed);
+    [
+        c.left - window.left,
+        c.top - window.top,
+        window.right - c.right,
+        window.bottom - c.bottom,
+    ]
+}
+
+/// How much wider and taller a window sized for `style_edges` is than what [`sizable_client`]
+/// leaves outside the client ([`sizable_kept_frame`]).
+fn sizable_frame_excess(style_edges: [i32; 4], drawn_edges: [i32; 4], composed: bool) -> [i32; 2] {
+    let [cl, ct, cr, cb] = style_edges;
+    let [kl, kt, kr, kb] = sizable_kept_frame(drawn_edges, composed);
+    [
+        ((cl + cr) - (kl + kr)).max(0),
+        ((ct + cb) - (kt + kb)).max(0),
+    ]
+}
+
+/// Trim `excess` from a `MINMAXINFO` track size when the underlying procedure filled it in.
+fn adjust_track_size(
+    before: windows_sys::Win32::Foundation::POINT,
+    after: windows_sys::Win32::Foundation::POINT,
+    excess: [i32; 2],
+) -> windows_sys::Win32::Foundation::POINT {
+    if after.x != before.x || after.y != before.y {
+        windows_sys::Win32::Foundation::POINT {
+            x: (after.x - excess[0]).max(1),
+            y: (after.y - excess[1]).max(1),
+        }
+    } else {
+        after
+    }
+}
+
+/// Frame pixels `winit` counts in `WM_GETMINMAXINFO` beyond what [`sizable_client`] keeps
+/// outside the client (#2728).
+///
+/// # Safety
+/// `hwnd` is a window of this thread.
+unsafe fn sizable_track_excess(hwnd: HWND) -> [i32; 2] {
+    // SAFETY: (the caller's) our own window, on its thread; `f` is a local rectangle.
+    let style_edges = unsafe {
+        let style = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32;
+        let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
+        let mut f: RECT = zeroed();
+        adjust_window_rect_for_window(hwnd, &mut f, style, ex);
+        [-f.left, -f.top, f.right, f.bottom]
+    };
+    // SAFETY: (the caller's) our own window, on its thread.
+    let drawn_edges = unsafe { drawn_frame_edges(hwnd, Drawn::Sizable) };
+    sizable_frame_excess(style_edges, drawn_edges, composed())
 }
 
 /// Minimize our window `hwnd` as its title bar's own Minimize does: by the system's command
@@ -2637,11 +2729,21 @@ unsafe extern "system" fn caption_less_proc(
         }
         WM_NCMOUSELEAVE if sizable => set_max_button(hwnd, MaxButton::default()),
         WM_GETMINMAXINFO if sizable && lparam != 0 => {
+            // SAFETY: for WM_GETMINMAXINFO, lParam points to the MINMAXINFO to fill.
+            let (before_min, before_max) = unsafe {
+                let info =
+                    &*(lparam as *const windows_sys::Win32::UI::WindowsAndMessaging::MINMAXINFO);
+                (info.ptMinTrackSize, info.ptMaxTrackSize)
+            };
             let res = unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) };
+            // SAFETY: `hwnd` is our own window on this thread.
+            let excess = unsafe { sizable_track_excess(hwnd) };
             // SAFETY: for WM_GETMINMAXINFO, lParam points to the MINMAXINFO to fill.
             let info = unsafe {
                 &mut *(lparam as *mut windows_sys::Win32::UI::WindowsAndMessaging::MINMAXINFO)
             };
+            info.ptMinTrackSize = adjust_track_size(before_min, info.ptMinTrackSize, excess);
+            info.ptMaxTrackSize = adjust_track_size(before_max, info.ptMaxTrackSize, excess);
             if let Some((r, m)) = maximized_to_work_area(hwnd) {
                 info.ptMaxPosition = POINT {
                     x: r.left - m.x,
@@ -2892,6 +2994,40 @@ mod frame_tests {
         );
         let c = sizable_client(&window, framed, true, true);
         assert_eq!([c.left, c.top, c.right, c.bottom], [107, 57, 1023, 593]);
+    }
+
+    #[test]
+    fn sizable_frame_excess_and_track_size_adjustment() {
+        use windows_sys::Win32::Foundation::POINT;
+        // What sizable_client keeps outside the client: the frame less its top when composed,
+        // the plain border on every side without composition.
+        assert_eq!(sizable_kept_frame([7, 7, 7, 7], true), [7, 0, 7, 7]);
+        assert_eq!(sizable_kept_frame([8, 9, 10, 11], true), [8, 0, 10, 11]);
+        assert_eq!(sizable_kept_frame([7, 7, 7, 7], false), [PLAIN_BORDER; 4]);
+        assert_eq!(
+            sizable_frame_excess([7, 7, 7, 7], [7, 7, 7, 7], true),
+            [0, 7]
+        );
+        assert_eq!(
+            sizable_frame_excess([7, 38, 7, 7], [7, 7, 7, 7], true),
+            [0, 38]
+        );
+        assert_eq!(
+            sizable_frame_excess([7, 7, 7, 7], [7, 7, 7, 7], false),
+            [12, 12]
+        );
+
+        let before = POINT { x: 136, y: 39 };
+        let unchanged = adjust_track_size(before, before, [0, 7]);
+        assert_eq!(
+            [unchanged.x, unchanged.y],
+            [136, 39],
+            "untouched track size stays unchanged"
+        );
+        let min_hit = adjust_track_size(before, POINT { x: 514, y: 538 }, [0, 7]);
+        assert_eq!([min_hit.x, min_hit.y], [514, 531]);
+        let clamped = adjust_track_size(before, POINT { x: 4, y: 5 }, [12, 12]);
+        assert_eq!([clamped.x, clamped.y], [1, 1]);
     }
 }
 
@@ -3240,6 +3376,147 @@ mod caption_less_tests {
             }
         }
         NO_COMPOSITION.with(|c| c.set(false));
+    }
+
+    #[test]
+    fn sizable_thin_frame_keeps_exact_client_height_at_min_size() {
+        use windows_sys::Win32::Foundation::POINT;
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            DefWindowProcW, RegisterClassW, WNDCLASSW,
+        };
+
+        thread_local! {
+            static MIN_CLIENT: std::cell::Cell<Option<[i32; 2]>> = const { std::cell::Cell::new(None) };
+        }
+        struct TestGuard;
+        impl Drop for TestGuard {
+            fn drop(&mut self) {
+                NO_COMPOSITION.with(|c| c.set(false));
+                MIN_CLIENT.with(|m| m.set(None));
+            }
+        }
+        unsafe extern "system" fn winit_like_min_track_proc(
+            hwnd: HWND,
+            msg: u32,
+            wparam: WPARAM,
+            lparam: LPARAM,
+        ) -> LRESULT {
+            if msg == WM_GETMINMAXINFO
+                && lparam != 0
+                && let Some([mw, mh]) = MIN_CLIENT.with(|m| m.get())
+            {
+                // SAFETY: `lparam` points to `MINMAXINFO` (Win32 contract); `hwnd` is our test
+                // window on this thread.
+                unsafe {
+                    DefWindowProcW(hwnd, msg, wparam, lparam);
+                    let style = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32;
+                    let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
+                    let mut rc = RECT {
+                        left: 0,
+                        top: 0,
+                        right: mw,
+                        bottom: mh,
+                    };
+                    adjust_window_rect_for_window(hwnd, &mut rc, style, ex);
+                    (*(lparam as *mut MINMAXINFO)).ptMinTrackSize = POINT {
+                        x: rc.right - rc.left,
+                        y: rc.bottom - rc.top,
+                    };
+                }
+                return 0;
+            }
+            // SAFETY: delegates unhandled messages to the system window procedure.
+            unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
+        }
+
+        let _guard = TestGuard;
+        let class: Vec<u16> = "mdm-sizable-min-track-test\0".encode_utf16().collect();
+        // SAFETY: a test class (left registered, as the other tests' are) and hidden off-screen
+        // windows on this thread, destroyed before returning; `info` and the rectangles are locals.
+        unsafe {
+            let mut wc: WNDCLASSW = zeroed();
+            wc.lpfnWndProc = Some(winit_like_min_track_proc);
+            wc.lpszClassName = class.as_ptr();
+            RegisterClassW(&wc);
+
+            for plain in [false, true] {
+                NO_COMPOSITION.with(|c| c.set(plain));
+                MIN_CLIENT.with(|m| m.set(None));
+                let title = format!("mdm sizable min test {plain} {}", std::process::id());
+                let wide: Vec<u16> = title.encode_utf16().chain(Some(0)).collect();
+                let hwnd = CreateWindowExW(
+                    WINIT_EX,
+                    class.as_ptr(),
+                    wide.as_ptr(),
+                    WINIT_MAIN,
+                    -20000,
+                    -20000,
+                    548,
+                    580,
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    std::ptr::null(),
+                );
+                assert!(!hwnd.is_null());
+                MIN_CLIENT.with(|m| m.set(Some([500, 524])));
+                assert!(sizable_thin_frame(&title, [500.0, 524.0], 1.0).is_some());
+
+                let mut c: RECT = zeroed();
+                GetClientRect(hwnd, &mut c);
+                assert_eq!([c.right, c.bottom], [500, 524], "plain={plain}");
+
+                // The frame the window really keeps outside its client, as its own
+                // WM_NCCALCSIZE (sizable_client) gave it: the least size is the least client
+                // plus exactly that, whatever sizable_client gives the client.
+                let mut w: RECT = zeroed();
+                GetWindowRect(hwnd, &mut w);
+                let kept = [w.right - w.left - c.right, w.bottom - w.top - c.bottom];
+                let mut info: MINMAXINFO = zeroed();
+                info.ptMinTrackSize = POINT { x: 136, y: 39 };
+                info.ptMaxTrackSize = POINT { x: 4000, y: 3000 };
+                SendMessageW(
+                    hwnd,
+                    WM_GETMINMAXINFO,
+                    0,
+                    &mut info as *mut MINMAXINFO as LPARAM,
+                );
+                assert_eq!(
+                    [info.ptMinTrackSize.x, info.ptMinTrackSize.y],
+                    [500 + kept[0], 524 + kept[1]],
+                    "least size vs the frame the window keeps {kept:?} (plain={plain})"
+                );
+                assert_eq!(
+                    [info.ptMaxTrackSize.x, info.ptMaxTrackSize.y],
+                    [4000, 3000],
+                    "ptMaxTrackSize untouched when base proc does not set it (plain={plain})"
+                );
+
+                // Sized far below its least size, as a drag of its edge to the end does: the
+                // system holds it at the least size, and the client is the least client asked.
+                SetWindowPos(
+                    hwnd,
+                    std::ptr::null_mut(),
+                    0,
+                    0,
+                    100,
+                    100,
+                    SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
+                );
+                let mut c: RECT = zeroed();
+                GetClientRect(hwnd, &mut c);
+                let mut w: RECT = zeroed();
+                GetWindowRect(hwnd, &mut w);
+                assert_eq!(
+                    [c.right, c.bottom],
+                    [500, 524],
+                    "client at the least size (window {}x{}, plain={plain})",
+                    w.right - w.left,
+                    w.bottom - w.top
+                );
+                DestroyWindow(hwnd);
+            }
+        }
     }
 }
 

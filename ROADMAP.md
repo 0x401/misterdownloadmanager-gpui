@@ -825,6 +825,11 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Main window with a drawn title bar: Windows no longer paints its sizing frame over the bar's
   top (a light strip with OpenGL; Metro's buttons looked cut off)
   ([#2624](https://github.com/anefzaoui/misterdownloadmanager/issues/2624))
+- ✅ Resizable windows with a drawn title bar (Metro, Adwaita, Breeze, Luna, Aero, Aqua) on
+  Windows: the dialogs and the main window drag down to their exact least size and open at the size
+  asked for, no longer taller by the top sizing border (7 px at 100 %; without composition, on
+  Windows 7's Basic and Windows Classic themes, 12 or 4 px wider and taller)
+  ([#2728](https://github.com/anefzaoui/misterdownloadmanager/issues/2728))
 - ✅ A text in the interface's language is never held up while another language is unpacked
   (the window's lookups waited for it; a macOS test of a restart's start failed behind it)
 - ✅ The Windows setup checks that MDM can run (`--self-check`) and offers to install a missing

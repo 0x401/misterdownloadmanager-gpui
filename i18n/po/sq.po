@@ -3589,6 +3589,11 @@ msgid "Download progress: show details"
 msgstr ""
 
 #. text in settingsnames.rs
+#. Import settings: download windows (progress, Download complete) open stacked in a corner of the screen
+msgid "Download progress: stack in a corner"
+msgstr ""
+
+#. text in settingsnames.rs
 #. Import settings: a download's progress window opens minimized, on the taskbar
 msgid "Download progress: start minimized"
 msgstr "Ecuria e shkarkimit: nisja e minimizuar"
@@ -10314,6 +10319,11 @@ msgstr "Ndaje në kapituj"
 #. a country's name (where a download's server is)
 msgid "Sri Lanka"
 msgstr "Sri Lanka"
+
+#. checkbox in the Options window
+#. Options → Downloads → Edit...: progress and Download complete windows open one beside the other in the bottom corner of the screen, not over the main window
+msgid "Stack download windows in a corner of the screen"
+msgstr ""
 
 #. text in the Link grabber window; text in grabberphone.rs; text in phonesystem.rs; text in remote.rs
 #. Link grabber button: download the ticked links now

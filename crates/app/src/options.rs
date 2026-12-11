@@ -81,9 +81,13 @@ enum Sub {
     Panels(bool, PanelSize, u16, String, String),
     /// General → Keys...: (also take the files the browser would open).
     Keys(bool),
-    /// Downloads → Customize "Download progress" dialog → Edit... (#1041, #1966): (show it
-    /// when a download starts, starts it minimized).
-    Progress { show: bool, minimized: bool },
+    /// Downloads → Customize "Download progress" dialog → Edit... (#1041, #1966, #3020): (show
+    /// it when a download starts, starts it minimized, download windows stack in a corner).
+    Progress {
+        show: bool,
+        minimized: bool,
+        stack: bool,
+    },
     /// General → Test browser integration...: the checks, read beside the window (#1218) when it
     /// opened, and again once a Set it up finished.
     Test(crate::extension::Tester),
@@ -572,6 +576,7 @@ impl OptionsDialog {
                 self.sub = Some(Sub::Progress {
                     show: self.s.show_progress,
                     minimized: self.s.show_progress_minimized,
+                    stack: self.s.stack_download_windows,
                 })
             }
             "keys" => self.sub = Some(Sub::Keys(self.s.capture_opened)),
@@ -2378,6 +2383,7 @@ impl OptionsDialog {
             self.sub = Some(Sub::Progress {
                 show: self.s.show_progress,
                 minimized: self.s.show_progress_minimized,
+                stack: self.s.stack_download_windows,
             });
         }
         let s = &mut self.s;
@@ -6625,22 +6631,30 @@ impl OptionsDialog {
             Sub::Progress {
                 mut show,
                 mut minimized,
+                mut stack,
             } => {
                 let out = window(
                     ctx,
                     "opt-progress",
                     // i18n: window title: Options → Downloads → Edit... (the progress window's settings)
                     "Download progress dialog",
-                    [400.0, 196.0],
+                    [400.0, 242.0],
                     false,
                     LIGHT_BG(),
-                    |ui, o| progress_dialog(ui, o, &mut show, &mut minimized),
+                    |ui, o| progress_dialog(ui, o, &mut show, &mut minimized, &mut stack),
                 );
                 match out {
-                    Outcome::Open => self.sub = Some(Sub::Progress { show, minimized }),
+                    Outcome::Open => {
+                        self.sub = Some(Sub::Progress {
+                            show,
+                            minimized,
+                            stack,
+                        })
+                    }
                     Outcome::Done(()) => {
                         self.s.show_progress = show;
                         self.s.show_progress_minimized = minimized;
+                        self.s.stack_download_windows = stack;
                     }
                     Outcome::Closed => {}
                 }
@@ -7517,8 +7531,15 @@ fn read_sites_file(path: &std::path::Path) -> std::io::Result<String> {
 
 /// Downloads → Customize "Download progress" dialog → Edit... (#1041): whether a download's
 /// progress window opens when it starts, minimized or not (#1966), and where to find it when it
-/// doesn't.
-fn progress_dialog(ui: &mut Ui, o: Pos2, show: &mut bool, minimized: &mut bool) -> Outcome<()> {
+/// doesn't; and whether download windows (progress, Download complete) open stacked in a corner
+/// of the screen or over the main window (#3020).
+fn progress_dialog(
+    ui: &mut Ui,
+    o: Pos2,
+    show: &mut bool,
+    minimized: &mut bool,
+    stack: &mut bool,
+) -> Outcome<()> {
     let p = ui.painter().clone();
     let mut choice = match (*show, *minimized) {
         (false, _) => 2,
@@ -7584,7 +7605,15 @@ fn progress_dialog(ui: &mut Ui, o: Pos2, show: &mut bool, minimized: &mut bool) 
             14.0,
         );
     }
-    ok_cancel(ui, o, 232.0, 164.0, true)
+    // i18n: Options → Downloads → Edit...: progress and Download complete windows open one beside the other in the bottom corner of the screen, not over the main window
+    winui::checkbox_light(
+        ui,
+        o + vec2(14.0, 178.0),
+        stack,
+        "Stack download windows in a corner of the screen",
+        true,
+    );
+    ok_cancel(ui, o, 232.0, 210.0, true)
 }
 
 pub(crate) fn ok_cancel(ui: &mut Ui, o: Pos2, x: f32, y: f32, valid: bool) -> Outcome<()> {
@@ -8981,7 +9010,8 @@ mod tests {
             dlg.sub,
             Some(Sub::Progress {
                 show: false,
-                minimized: false
+                minimized: false,
+                stack: true
             })
         ));
     }
@@ -8992,17 +9022,18 @@ mod tests {
         let ctx = context();
         let mut show = true;
         let mut minimized = false;
+        let mut stack = true;
         let mut out = Outcome::Open;
         frame(&ctx, Vec::new(), |ui| {
-            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized)
+            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut stack)
         });
         click(&ctx, pos2(34.0, 94.0), |ui| {
-            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized);
+            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut stack);
         });
         assert!(!show);
         assert!(matches!(out, Outcome::Open));
-        click(&ctx, pos2(268.0, 174.0), |ui| {
-            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized);
+        click(&ctx, pos2(268.0, 220.0), |ui| {
+            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut stack);
         });
         assert!(matches!(out, Outcome::Done(())));
         assert!(!show);
@@ -9014,18 +9045,49 @@ mod tests {
         let ctx = context();
         let mut show = true;
         let mut minimized = false;
+        let mut stack = true;
         let mut out = Outcome::Open;
         frame(&ctx, Vec::new(), |ui| {
-            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized)
+            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut stack)
         });
         click(&ctx, pos2(34.0, 72.0), |ui| {
-            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized);
+            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut stack);
         });
         assert!(show && minimized);
-        click(&ctx, pos2(268.0, 174.0), |ui| {
-            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized);
+        click(&ctx, pos2(268.0, 220.0), |ui| {
+            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut stack);
         });
         assert!(matches!(out, Outcome::Done(())));
         assert!(show && minimized);
+        assert!(stack);
+    }
+
+    /// #3020: "Stack download windows in a corner of the screen" is on until unticked, and OK
+    /// keeps it off; ticked again, on.
+    #[test]
+    fn the_download_progress_dialog_turns_the_stack_off_and_on() {
+        let ctx = context();
+        let mut show = true;
+        let mut minimized = false;
+        let mut stack = Settings::default().stack_download_windows;
+        assert!(stack);
+        let mut out = Outcome::Open;
+        frame(&ctx, Vec::new(), |ui| {
+            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut stack)
+        });
+        click(&ctx, pos2(20.0, 184.0), |ui| {
+            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut stack);
+        });
+        assert!(!stack);
+        assert!(matches!(out, Outcome::Open));
+        click(&ctx, pos2(268.0, 220.0), |ui| {
+            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut stack);
+        });
+        assert!(matches!(out, Outcome::Done(())));
+        assert!(!stack && show && !minimized);
+        click(&ctx, pos2(20.0, 184.0), |ui| {
+            out = progress_dialog(ui, Pos2::ZERO, &mut show, &mut minimized, &mut stack);
+        });
+        assert!(stack);
     }
 }

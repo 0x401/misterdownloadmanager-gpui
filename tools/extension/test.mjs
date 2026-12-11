@@ -4588,6 +4588,10 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
     assert.ok(/const IDLE_MS = 1500;\s*const LEAVE_MS = 400;\s*const FAINT_MS = 3000;/.test(source), "its times");
     const tick = fn("tick");
     assert.ok(tick.includes("const wanted = onButton || menuOpen || Boolean(dragging) || keyboardOn();"), "tick: wanted while on it, its menu, a drag, the keyboard");
+    // #3015: the keyboard's focus on the player keeps it whole only IDLE_MS after the last key, as
+    // the pointer's move does (the e2e's videoFocus runs it); the button's own focus keeps it.
+    assert.ok(/playerFocused\(\) && Date\.now\(\) - lastKey < IDLE_MS\)/.test(source), "keyboardOn: the player's focus only IDLE_MS after a key (#3015)");
+    assert.ok(tick.includes("const sinceMove = now - Math.max(over ? lastMove : 0, keyed ? lastKey : 0);"), "tick: a key on the player counts as the pointer's move (#3015)");
     assert.ok(/if \(!over && !wanted && lookingFor\) \{\s*clearTimeout\(lookTimer\);\s*lookingFor = null;/.test(tick), "tick: off the video, the early look-up waits no more (#1053's pass asks nothing)");
     assert.ok(tick.includes('if (fade === "gone") return hide();') && tick.includes('pill.classList.toggle("faint", fade === "faint");'), "tick: faint, then gone");
     assert.ok(fn("show").includes('pill.classList.remove("faint");'), "show: whole again as the pointer moves over the video");

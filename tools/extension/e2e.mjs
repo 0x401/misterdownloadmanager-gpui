@@ -750,7 +750,7 @@ async function chromium(bin, profile, dl, page, ready, name = "Chromium") {
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, Buffer.from(data, "base64"));
     };
-    const KEYS = { ArrowDown: 40, ArrowUp: 38, Enter: 13, Tab: 9, End: 35, Home: 36 };
+    const KEYS = { ArrowDown: 40, ArrowUp: 38, Enter: 13, Tab: 9, End: 35, Home: 36, f: 70 };
     const key = async (k) => {
       for (const type of ["keyDown", "keyUp"]) {
         // Enter carries its text, as a real key press does.
@@ -1057,7 +1057,7 @@ async function firefox(bin, profile, dl, page, ready, name = "Firefox") {
       await bidi.send("input.performActions", { context, actions: sources });
     };
     // WebDriver key codes.
-    const KEYS = { ArrowDown: "\uE015", ArrowUp: "\uE013", Enter: "\uE007", Tab: "\uE004", End: "\uE010", Home: "\uE011" };
+    const KEYS = { ArrowDown: "\uE015", ArrowUp: "\uE013", Enter: "\uE007", Tab: "\uE004", End: "\uE010", Home: "\uE011", f: "f" };
     const key = (k) =>
       bidi.send("input.performActions", {
         context,
@@ -1743,8 +1743,11 @@ const whole = async (session) => {
   return p && p.faint ? null : b;
 };
 
-// #480: a mouse-focused player must still fade, including after entering fullscreen. Run
-// against a local player so YouTube's network, sign-in and changing layout aren't involved.
+// #480: a mouse-focused player must still fade, including after entering fullscreen. #3015: so
+// must a player with the keyboard's focus, once the last key is a moment old (a page that focuses
+// its player as a key is pressed, as YouTube's F does); the next key brings it back, and the
+// button itself, reached with Tab, stays whole. Run against a local player so YouTube's network,
+// sign-in and changing layout aren't involved.
 export async function videoFocus(session) {
   await session.navigate(`${LAB}/page?video=${encodeURIComponent("/gen/1M/clip.mp4")}`);
   await session.evaluate(`(() => {
@@ -1783,6 +1786,28 @@ export async function videoFocus(session) {
   if (!(await session.evaluate('document.querySelector("mdm-video-button").parentNode === document.fullscreenElement'))) throw new Error("button is outside fullscreen player");
   await idle();
   if (await shown()) throw new Error("#480: mouse focus keeps the fullscreen video button visible after idle");
+
+  // #3015: in full screen, the page focuses its player as F is pressed (focus elsewhere first),
+  // which gives the player the keyboard's focus; the pointer rests over the video.
+  await session.evaluate(`(() => {
+    const player = document.querySelector("#focus-player");
+    globalThis.focusOnF = (e) => { if (e.key === "f") player.focus(); };
+    addEventListener("keydown", globalThis.focusOnF);
+    player.blur();
+  })()`);
+  await session.key("f");
+  if (!(await focused("focus-player")) || !(await keyboard())) throw new Error(`F did not give the player keyboard focus: ${await session.evaluate('document.activeElement?.id || document.activeElement?.localName')}`);
+  await until("the video button after F", 5000, shown);
+  await idle();
+  if (await shown()) throw new Error("#3015: a player focused by F keeps the fullscreen video button whole after idle");
+  await until("the video button gone after F", 5000, async () => !(await rect(session, "mdm-video-button")));
+  await session.key("f");
+  await until("the video button back on the next key", 5000, shown);
+  await session.key("Tab");
+  if (!(await session.evaluate('document.activeElement?.localName === "mdm-video-button"'))) throw new Error("Tab from the player focused by F skipped the video button");
+  await idle();
+  if (!(await shown())) throw new Error("keyboard-focused video button faded in full screen");
+  await session.evaluate('removeEventListener("keydown", globalThis.focusOnF)');
   await session.evaluate("document.exitFullscreen()");
 
   // Tab into the player from a preceding control, without a pointer over the video.
@@ -1796,8 +1821,10 @@ export async function videoFocus(session) {
   await session.key("Tab");
   if (!(await focused("focus-player")) || !(await keyboard())) throw new Error("Tab did not give the player keyboard focus");
   await until("the keyboard video button", 5000, shown);
+  // Faint as the last key gets old (#3015), and gone: Tab still reaches it, shown again.
   await idle();
-  if (!(await shown())) throw new Error("keyboard-focused player lost its video button");
+  if (await shown()) throw new Error("#3015: keyboard focus on the player keeps the video button whole after idle");
+  await until("the video button gone after Tab", 5000, async () => !(await rect(session, "mdm-video-button")));
   await session.key("Tab");
   if (!(await session.evaluate('document.activeElement?.localName === "mdm-video-button"'))) throw new Error("Tab skipped the video button");
   await idle();
@@ -1817,7 +1844,7 @@ export async function videoFocus(session) {
   await until("the hovered video button", 5000, shown);
   await session.key("Tab");
   if (!(await session.evaluate('document.activeElement?.localName === "mdm-video-button"'))) throw new Error("Tab from a mouse-focused player skipped the video button");
-  return "mouse focus fades in normal view and fullscreen; keyboard focus stays, Tab enters and leaves, switching to the mouse fades again";
+  return "mouse focus fades in normal view and fullscreen; so does the player's keyboard focus once the last key is old (F in fullscreen, Tab), the next key brings it back, Tab reaches it even gone and it stays while focused, switching to the mouse fades again";
 }
 
 // Point at the video (rectangle `v`) until the button shows; its rectangle, or null.

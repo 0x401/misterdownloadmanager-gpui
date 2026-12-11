@@ -3267,6 +3267,10 @@ Everything below ships together, in version 0.6.0, the next release.
   that is receiving; a server's own "try again in" time is followed up to a minute; and only a
   server busy for 5 minutes with nothing of MDM's open to it stops a download, which keeps what
   it has so it resumes ([#2730](https://github.com/anefzaoui/misterdownloadmanager/issues/2730))
+- ✅ Browser add-on: the Download video button fades in a video's full screen after a key press
+  on the player (F on YouTube), as it does after the mouse: a key on the player shows it for a
+  moment, the next key brings it back, and Tab still reaches it and keeps it while it has the
+  focus ([#3015](https://github.com/anefzaoui/misterdownloadmanager/issues/3015))
 
 ## Being worked on
 

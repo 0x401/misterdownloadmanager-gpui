@@ -680,6 +680,8 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ The daily User-Agent test also looks each video up from a home connection's address, and a
   site's "too many requests" on GitHub's shared addresses no longer drops a User-Agent that
   passed elsewhere ([#2656](https://github.com/anefzaoui/misterdownloadmanager/issues/2656))
+- ✅ The daily User-Agent test runs on Windows again: it unpacks yt-dlp with Python, since the
+  Windows runners stopped shipping unzip
 - ✅ Windows: MDM waiting in the notification area no longer stops answering for good when
   Explorer announces a new taskbar twice in quick succession (restarts, display or session
   changes); the tray icon and the window keep answering

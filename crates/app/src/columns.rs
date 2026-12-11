@@ -20,10 +20,16 @@ use crate::winui;
 
 /// The narrowest a column gets by a drag.
 pub const MIN_WIDTH: f32 = 16.0;
+/// The widest a column gets by a drag or a fit, and the widest a saved width is taken back as
+/// (a settings file edited by hand, or broken): every width a column is given comes back at the
+/// next start. From #3005 (zahef's shared header), which capped its widths the same way.
+pub const MAX_WIDTH: f32 = 4000.0;
 /// How far from a border a press grabs it for resizing.
 pub const GRIP: f32 = 4.0;
-/// The widest a saved width is taken back as (a settings file edited by hand, or broken).
-const MAX_SAVED: u32 = 4000;
+/// Where a column title's baseline is, down from the top of a header of the download list's
+/// height (24 px): the download list's titles (list.rs) and every [`Table`]'s, as each table had
+/// them before they shared one header (#3005 kept each table's own).
+pub const TITLE_BASELINE: f32 = 15.0;
 
 /// A column on screen, in English: its slot (the caller's index into its widths), its left
 /// edge, and the pixel column its border is drawn on.
@@ -46,10 +52,12 @@ pub struct Resize {
 }
 
 impl Resize {
-    /// The column's width with the pointer at English `x`: whole pixels, never under
-    /// [`MIN_WIDTH`].
+    /// The column's width with the pointer at English `x`: whole pixels, from [`MIN_WIDTH`] to
+    /// [`MAX_WIDTH`].
     pub fn width_at(&self, x: f32) -> f32 {
-        (self.width + x - self.x0).round().max(MIN_WIDTH)
+        (self.width + x - self.x0)
+            .round()
+            .clamp(MIN_WIDTH, MAX_WIDTH)
     }
 }
 
@@ -144,7 +152,7 @@ pub fn borders(
         .or(shot.as_ref().filter(|s| s.dx.is_none()).map(|s| s.col))
         .filter(|c| *c < widths.len())
     {
-        widths[col] = fit(col).ceil().max(MIN_WIDTH);
+        widths[col] = fit(col).ceil().clamp(MIN_WIDTH, MAX_WIDTH);
         *resize = None;
         out.fitted = Some(col);
     }
@@ -218,7 +226,7 @@ pub fn to_saved(widths: &[f32], defaults: &[f32]) -> Vec<u32> {
 pub fn from_saved(saved: &[u32], defaults: &[f32]) -> Vec<f32> {
     let mut out = defaults.to_vec();
     for (w, s) in out.iter_mut().zip(saved) {
-        if (MIN_WIDTH as u32..=MAX_SAVED).contains(s) {
+        if (MIN_WIDTH as u32..=MAX_WIDTH as u32).contains(s) {
             *w = *s as f32;
         }
     }
@@ -358,8 +366,8 @@ impl Table<'_> {
         winui::fill_l(&p, l, t, r, bottom, winui::LIST_HEADER());
         winui::header_shade(&p, l, r, bottom, false);
         let sep = crate::theme::colors().header_sep;
-        // The title's baseline: as a 23 px header has it, centred in a taller or shorter one.
-        let baseline = t + ((self.head.height() - 23.0) / 2.0).round() + 16.0;
+        // The title's baseline: the download list's, centred in a taller or shorter header.
+        let baseline = t + ((self.head.height() - 24.0) / 2.0).round() + TITLE_BASELINE;
         for (&(c, x0, x1), title) in cols.iter().zip(self.titles) {
             // Cut to its own column, as the cells are.
             let col = p.with_clip_rect(
@@ -396,6 +404,8 @@ mod tests {
         widths: [f32; 3],
         resize: Option<Resize>,
         fits: Vec<usize>,
+        /// What a double-click's fit asks for.
+        fit_to: f32,
     }
 
     impl Header {
@@ -407,6 +417,7 @@ mod tests {
                 widths: [100.0, 50.0, 80.0],
                 resize: None,
                 fits: Vec::new(),
+                fit_to: 123.4,
             }
         }
 
@@ -420,7 +431,7 @@ mod tests {
             };
             let mut seen = Borders::default();
             let (widths, resize, fits) = (&mut self.widths, &mut self.resize, &mut self.fits);
-            let rtl = self.rtl;
+            let (rtl, fit_to) = (self.rtl, self.fit_to);
             let mut out = self.ctx.run_ui(raw, |ui| {
                 let _surface = winui::Surface::enter_if(rtl, 0.0, 400.0);
                 let header = winui::rect(Rect::from_min_max(pos2(0.0, 0.0), pos2(400.0, 24.0)));
@@ -437,7 +448,7 @@ mod tests {
                     .collect();
                 seen = borders(ui, "t", &hresp, &spans, widths, resize, |c| {
                     fits.push(c);
-                    123.4
+                    fit_to
                 });
             });
             // Nothing is painted here.
@@ -707,6 +718,75 @@ mod tests {
         pass(vec![button(179.5, false)]);
         assert_eq!(pass(Vec::new()), vec![(10.0, 179.0), (180.0, 239.0)]);
         assert_eq!(widths_of("t-table", &defaults), [170.0, 60.0]);
+    }
+
+    /// A width a drag or a fit gives is one the settings give back at the next start: both stop
+    /// at the widest a saved width is taken back as (from #3005, which capped them too).
+    #[test]
+    fn a_width_given_comes_back_at_the_next_start() {
+        let r = Resize {
+            col: 0,
+            width: 100.0,
+            x0: 0.0,
+        };
+        assert_eq!(r.width_at(1.0e6), MAX_WIDTH, "dragged far right");
+        let mut h = Header::new(false);
+        h.fit_to = 1.0e6;
+        h.pass(vec![Event::PointerMoved(h.at(149.5))], 0.016);
+        for _ in 0..2 {
+            let (down, up) = (h.button(149.5, true), h.button(149.5, false));
+            h.pass(vec![down], 0.05);
+            h.pass(vec![up], 0.05);
+        }
+        h.pass(Vec::new(), 0.016);
+        assert_eq!(
+            h.widths,
+            [100.0, MAX_WIDTH, 80.0],
+            "a fit to a very long cell"
+        );
+        let d = [100.0, 50.0, 80.0];
+        assert_eq!(from_saved(&to_saved(&h.widths, &d), &d), h.widths);
+    }
+
+    /// A table's titles sit where the download list's do: 15 px down a 24 px header (list.rs),
+    /// as each table had them before the shared header (#3005 kept each one's own baseline).
+    #[test]
+    fn a_tables_titles_sit_where_the_download_lists_do() {
+        let ctx = egui::Context::default();
+        let raw = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(400.0, 300.0))),
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(raw, |ui| {
+            Table {
+                key: "t-baseline",
+                head: Rect::from_min_max(pos2(10.0, 20.0), pos2(300.0, 44.0)),
+                titles: &["Name", "Size"],
+                defaults: &[120.0, 60.0],
+            }
+            .show(ui, |_| 77.0);
+            // The download list's title, on its header 20 px down (list.rs).
+            winui::text(ui.painter(), 320.0, 20.0 + 15.0, "Name", winui::TEXT());
+        });
+        let tops: Vec<(f32, f32)> = out
+            .shapes
+            .iter()
+            .filter_map(|c| match &c.shape {
+                egui::Shape::Text(t) if t.galley.text() == "Name" => Some((t.pos.x, t.pos.y)),
+                _ => None,
+            })
+            .collect();
+        // Nothing is painted here.
+        out.textures_delta.clear();
+        let table = tops
+            .iter()
+            .find(|(x, _)| *x < 300.0)
+            .expect("the table's title");
+        let list = tops
+            .iter()
+            .find(|(x, _)| *x >= 300.0)
+            .expect("the list's title");
+        assert_eq!(table.1, list.1, "the title's top: table vs download list");
     }
 
     /// The guard (#3000): no list paints a column header of its own. Only the shared header

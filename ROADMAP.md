@@ -3235,6 +3235,10 @@ Everything below ships together, in version 0.6.0, the next release.
   longest entry, the widths are kept for the next start, and right to left mirrors; a check keeps
   a new window from drawing a table of its own
   ([#3000](https://github.com/anefzaoui/misterdownloadmanager/issues/3000))
+- ✅ Tables: their column titles on the download list's line, a long connection number title
+  whole in the progress window, and a column dragged or fitted very wide kept after a restart
+  (from [#3005](https://github.com/anefzaoui/misterdownloadmanager/pull/3005), thanks @zahef;
+  [#3000](https://github.com/anefzaoui/misterdownloadmanager/issues/3000))
 
 ## Being worked on
 

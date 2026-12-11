@@ -162,6 +162,14 @@ proxy.
   script (by its address or inline). With no proxy, or the system's, nothing is sent and MDM goes
   by its own Options. A QUIC proxy can't be shared.
 
+  Some VPN extensions switch off every other extension that holds this permission, MDM's too
+  (Chrome then shows "Extension disabled by" and the VPN's name). Chrome doesn't let an extension
+  ask for it later, so MDM's extension can't give it up there without losing the switch above. To
+  use both: run the VPN's own app instead of its extension, if it has one (MDM then goes through it
+  like every other program, with nothing to set); or put the VPN's proxy in **Options → Proxy /
+  Socks**, and switch MDM's extension back on at `chrome://extensions` (the VPN extension may
+  switch it off again); or use Firefox, where the permission is asked for only at the switch.
+
 In both, the proxy's login is never read: a proxy that asks for the VPN extension's own login
 can't be shared, and the download says so rather than going without it.
 

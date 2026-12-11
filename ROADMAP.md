@@ -863,6 +863,10 @@ Everything below ships together, in version 0.6.0, the next release.
   Android emulator test waits for a video's finished file, bounds every step and lets the app's
   screen stop before clearing the app ([#2547](https://github.com/anefzaoui/misterdownloadmanager/issues/2547))
 
+- ✅ The Android emulator test finishes its long download before it starts the queue: the lab
+  server counts a client's connections across files, so the queue's downloads made the long one
+  fail now and then, and its leftover part file showed up in a later check
+
 - ✅ Android: one outlined text box everywhere, its name on its top edge, errors under it
   ([#2466](https://github.com/anefzaoui/misterdownloadmanager/issues/2466))
 

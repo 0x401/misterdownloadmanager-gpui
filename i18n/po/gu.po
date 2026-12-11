@@ -365,9 +365,10 @@ msgid_plural "{n} failed"
 msgstr[0] "{n} નિષ્ફળ"
 msgstr[1] "{n} નિષ્ફળ"
 
-#. count in the main window; count in the Batch download window; count in batchphone.rs; count in a dialog box; count in the Link grabber window; count in the Add torrent window; count in torrentfiles.rs; count in torrentphone.rs; count in zipphone.rs; count in zippreview.rs
+#. count in the main window; count in the Batch download window; count in batchphone.rs; count in a dialog box; count in the Link grabber window; count in statswin.rs; count in the Add torrent window; count in torrentfiles.rs; count in torrentphone.rs; count in zipphone.rs; count in zippreview.rs
 #. how many files the pattern gives in all
 #. Link grabber: a package's row: {n} is its number of links
+#. Statistics window: how many downloads finished, in a list's row
 #. {n} = a number (keep the braces as they are)
 msgctxt "@plural"
 msgid "{n} file"
@@ -923,6 +924,11 @@ msgstr "એક ખાનગી ટોરેન્ટ: જાહેર ટ્ર�
 #. message or event log entry in the main window
 msgid "A private torrent: your own trackers aren't added"
 msgstr "એક ખાનગી ટૉરેન્ટ: તમારા પોતાના ટ્રેકર્સ ઉમેરવામાં આવતા નથી"
+
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the disk (full, gone, a path too long, the file in use)
+msgid "A problem with the disk"
+msgstr ""
 
 #. text in the Options window
 #. Options → Sites Logins → Cookies for video sites: the tooltip of the profile box
@@ -1521,6 +1527,11 @@ msgstr "અપલોડ કરનારના બધા"
 msgid "All three are open source. MDM gets them from their official releases with its own downloader and checks each file's signature before it runs. About 140 MB, once."
 msgstr "આ ત્રણેય ઓપન સોર્સ છે. MDM તેમને તેમના સત્તાવાર રિલીઝમાંથી પોતાના ડાઉનલોડર વડે મેળવે છે અને ચલાવતાં પહેલાં દરેક ફાઇલની સહી તપાસે છે. એક જ વાર લગભગ 140 MB."
 
+#. text in stats.rs
+#. Statistics window: period picker: everything recorded
+msgid "All time"
+msgstr ""
+
 #. text in cnl.rs; text in phonesystem.rs
 #. button in the Click'n'Load window: let this site send links (remembered)
 #. the phone's notice's button: turn MDM's notifications on in Android's settings
@@ -1969,6 +1980,16 @@ msgstr "નીચેના ફાઇલ પ્રકારોનું ડાઉ
 msgid "Automation API"
 msgstr "ઓટોમેશન API"
 
+#. text in statswin.rs
+#. Statistics window, Where from: the column of a site's average speed
+msgid "Average speed"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window, Summary: the data over the time spent downloading
+msgid "Average speed:"
+msgstr ""
+
 #. text in countries.rs
 #. a country's name (where a download's server is)
 msgid "Azerbaijan"
@@ -2196,6 +2217,11 @@ msgstr "બુર્કિના ફાસો"
 msgid "Burundi"
 msgstr "બુરુન્ડી"
 
+#. text in statswin.rs
+#. Statistics window, Reliability → Records: the day with the most data finished
+msgid "Busiest day:"
+msgstr ""
+
 #. text in the Link grabber window
 #. Link grabber, a link's status: the server asked to try later (429, 503)
 msgid "Busy, try later"
@@ -2209,6 +2235,16 @@ msgstr "બટનનું કદ:"
 #. message or event log entry in the main window
 msgid "by batch download"
 msgstr "બૅચ ડાઉનલોડ દ્વારા"
+
+#. text in statswin.rs
+#. Statistics window, Where from: the list of categories (Video, Music...) with their data and files
+msgid "By category"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window, Where from: the list of kinds of download (files, videos, torrents...) with their data and files
+msgid "By kind"
+msgstr ""
 
 #. message or event log entry in the main window
 msgid "by Link grabber"
@@ -2697,7 +2733,7 @@ msgstr "ક્લિપબોર્ડ"
 msgid "Clock:"
 msgstr "ઘડિયાળ:"
 
-#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; button in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; button in rssdlg.rs; button in setup.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
+#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; button in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; button in rssdlg.rs; button in setup.rs; button in statswin.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
 #. both verbs: Verify = check the file now; Close = close the window
 #. tooltip of the × that closes the Categories pane
 #. verb: closes this window
@@ -3181,6 +3217,21 @@ msgstr "ડાર્ક"
 #. text in settingsnames.rs
 msgid "Dark Mode support"
 msgstr "ડાર્ક મોડ સપોર્ટ"
+
+#. text in statswin.rs
+#. Statistics window, Summary: the data in the downloads finished in the period
+msgid "Data downloaded:"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window, Summary: the chart's title: data finished each day
+msgid "Data per day"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window, Summary: the chart's title: data finished each month
+msgid "Data per month"
+msgstr ""
 
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 msgid "Date order:"
@@ -4250,8 +4301,9 @@ msgstr "એક્સટ્રેક્ટ કરી રહ્યું છે...
 msgid "Failed"
 msgstr "નિષ્ફળ"
 
-#. text in a dialog box
+#. text in a dialog box; text in statswin.rs
 #. label over the list of the downloads of the group that failed
+#. Statistics window, Reliability: downloads that failed in the period (each failure counts)
 msgid "Failed:"
 msgstr "નિષ્ફળ થયેલા:"
 
@@ -4279,6 +4331,11 @@ msgstr "કોઈપણ ઍપ અથવા વેબ પરથી ઝડપી 
 #. tooltip of "Quick cut, at keyframes" in Download video: what it does
 msgid "Fast: the streams are copied as they are, so the part may start a little before From"
 msgstr "ઝડપી: સ્ટ્રીમ્સ જેમ છે તેમ કોપી થાય છે, તેથી ભાગ From થી થોડો વહેલો શરૂ થઈ શકે છે"
+
+#. text in statswin.rs
+#. Statistics window, Reliability → Records: the highest average speed of one download
+msgid "Fastest download:"
+msgstr ""
 
 #. text in phonedl.rs
 #. the phone's sort dialog: the fastest downloads at the top
@@ -4380,9 +4437,10 @@ msgstr "ફાઇલ પ્રકારો:"
 msgid "File:"
 msgstr "ફાઇલ:"
 
-#. text in batchphone.rs; text in filetreeview.rs; text in phonefiletree.rs; text in phonetorrent.rs; text in a download's progress window; text in torrentphone.rs
+#. text in batchphone.rs; text in filetreeview.rs; text in phonefiletree.rs; text in phonetorrent.rs; text in a download's progress window; text in stats.rs; text in torrentphone.rs
 #. the phone's Batch download: the heading over the files the pattern makes
 #. tab title: the torrent's files
+#. Statistics window: a kind of download: an ordinary file from a web address
 msgid "Files"
 msgstr "ફાઇલો"
 
@@ -4394,6 +4452,11 @@ msgstr "ફાઇલો પહેલેથી જ ત્યાં છે"
 #. label before the box for how many of a gallery's files to download at most
 msgid "Files at most"
 msgstr "વધુમાં વધુ ફાઇલો"
+
+#. text in statswin.rs
+#. Statistics window, Summary: how many downloads finished in the period
+msgid "Files finished:"
+msgstr ""
 
 #. text in the Add torrent window; text in torrentphone.rs
 #. {folder} = the folder the torrent's files are saved in
@@ -4483,8 +4546,9 @@ msgstr "પૂર્ણ થયેલા ડાઉનલોડ અહીં બ�
 msgid "Finished files stay; unfinished parts are deleted"
 msgstr "પૂર્ણ થયેલી ફાઇલો રહે છે; અધૂરા ભાગો કાઢી નાખવામાં આવે છે"
 
-#. text in preview.rs
+#. text in preview.rs; text in statswin.rs
 #. label in the preview pane: when the download finished
+#. Statistics window, Reliability: downloads that finished in the period
 msgid "Finished:"
 msgstr "પૂર્ણ થયું:"
 
@@ -4780,6 +4844,11 @@ msgstr "{low} થી {high} સુધી"
 msgid "From:"
 msgstr "આનાથી:"
 
+#. text in stats.rs
+#. Statistics window: a kind of download: from an FTP server
+msgid "FTP"
+msgstr ""
+
 #. checkbox in the Options window
 msgid "ftp"
 msgstr "ftp"
@@ -4798,6 +4867,11 @@ msgstr "પૂર્ણ"
 #. a country's name (where a download's server is)
 msgid "Gabon"
 msgstr "ગેબોન"
+
+#. text in stats.rs
+#. Statistics window: a kind of download: image galleries (gallery-dl)
+msgid "Galleries"
+msgstr ""
 
 #. text in galleryphone.rs
 #. the phone's Download a gallery: gallery-dl has no copy for Android that MDM can install
@@ -5759,6 +5833,11 @@ msgstr "સૂચિમાં રહેલી ફાઇલ રાખો, જો 
 msgid "Kenya"
 msgstr "કેન્યા"
 
+#. text in statswin.rs
+#. Statistics window: a note at its foot: the statistics are kept and shown on this computer only
+msgid "Kept on this computer only."
+msgstr ""
+
 #. text in the Add torrent window
 #. Add trackers: under the box
 msgid "Kept with the torrent, after the trackers it has."
@@ -5823,10 +5902,25 @@ msgstr "લાઓસ"
 msgid "larger than a feed can be"
 msgstr "ફીડ હોઈ શકે તેના કરતાં મોટું"
 
+#. text in statswin.rs
+#. Statistics window, Reliability → Records: the largest file finished
+msgid "Largest file:"
+msgstr ""
+
 #. text in phonedl.rs
 #. the phone's sort dialog: the biggest files at the top
 msgid "Largest first"
 msgstr "સૌથી મોટી ફાઇલો પહેલા"
+
+#. text in stats.rs
+#. Statistics window: period picker: today and the 29 days before
+msgid "Last 30 days"
+msgstr ""
+
+#. text in stats.rs
+#. Statistics window: period picker: today and the 6 days before
+msgid "Last 7 days"
+msgstr ""
 
 #. text in the Batch download window; text in batchphone.rs
 msgid "Last file:"
@@ -6812,6 +6906,10 @@ msgstr "વધુ ગુણવત્તા અને ફોર્મેટ"
 msgid "Morocco"
 msgstr "મોરોક્કો"
 
+#. text in statswin.rs
+msgid "Most common failure reasons"
+msgstr ""
+
 #. text in playlistdlg.rs
 #. a quality in Download video for a whole playlist: each video's best H.264 video with AAC sound, an MP4 that every video editor, TV and phone plays; keep "(H.264 + AAC)" as it is
 msgid "Most compatible (H.264 + AAC)"
@@ -6821,6 +6919,12 @@ msgstr "સૌથી સુસંગત (H.264 + AAC)"
 #. a choice in the Download video window: the best H.264 video with AAC sound, an MP4 that every video editor, TV and phone plays; keep "(H.264 + AAC)" as it is; {height} is the resolution (1080p)
 msgid "Most compatible (H.264 + AAC) · {height}"
 msgstr "સૌથી સુસંગત (H.264 + AAC) · {height}"
+
+#. text in statswin.rs
+#. Statistics window, Summary: beside the chart: its tallest bar's data; {size} is e.g. 1.2 GB
+#. {size} = a file size such as "4.2 MB" (keep the braces as they are)
+msgid "Most: {size}"
+msgstr ""
 
 #. text in phoneforms.rs; button in a download's Properties window
 #. verb: move the file to another folder
@@ -7520,6 +7624,11 @@ msgstr "આ પૃષ્ઠ પર કોઈ નહીં"
 msgid "None ticked: every feed."
 msgstr "કોઈ ટિક નથી: દરેક ફીડ."
 
+#. text in statswin.rs
+#. Statistics window: no speed to show (nothing timed in the period)
+msgid "None yet"
+msgstr ""
+
 #. text in phonetorrent.rs; text in a download's progress window
 msgid "None: peers come from the DHT and other peers"
 msgstr "કોઈ નહીં: પીઅર્સ DHT અને અન્ય પીઅર્સમાંથી આવે છે"
@@ -7734,6 +7843,11 @@ msgstr "હજુ કંઈ પૂર્ણ થયું નથી"
 #. the phone's empty Downloading filter: its title
 msgid "Nothing is downloading"
 msgstr "કંઈ ડાઉનલોડ થઈ રહ્યું નથી"
+
+#. text in statswin.rs
+#. Statistics window: nothing recorded in the period
+msgid "Nothing recorded in this period yet. Downloads count here once they finish, fail or are removed before finishing."
+msgstr ""
 
 #. message or event log entry in the main window
 msgid "Nothing to download in {item}: drop links, a .torrent file, or a list of addresses (.txt, .ef2)."
@@ -8491,6 +8605,11 @@ msgstr "પીયર્સ"
 msgid "Peers were found, but none answered yet. A firewall or a VPN may be blocking the connections."
 msgstr "પીયર્સ મળ્યા, પરંતુ હજુ સુધી કોઈએ જવાબ આપ્યો નથી. ફાયરવોલ અથવા VPN કનેક્શન્સને બ્લોક કરી રહ્યું હશે."
 
+#. text in statswin.rs
+#. Statistics window: label before the period picker
+msgid "Period:"
+msgstr ""
+
 #. option (radio button) in the Scheduler window
 msgid "Periodic synchronization"
 msgstr "સમયાંતરે સિંક્રનાઇઝેશન"
@@ -8867,6 +8986,12 @@ msgstr "ક્રેશ ડેટા વાંચી રહ્યા છીએ�
 msgid "Reading the file list..."
 msgstr "ફાઇલ સૂચિ વાંચી રહ્યું છે..."
 
+#. text in statswin.rs
+#. Statistics window: while the record is being read
+#. the trailing ... means it is still going on: keep it
+msgid "Reading the statistics..."
+msgstr ""
+
 #. text in the Add torrent window; text in torrentphone.rs
 #. the trailing ... means it is still going on: keep it
 msgid "Reading the torrent..."
@@ -8939,6 +9064,11 @@ msgstr "ફરીથી તપાસ નિષ્ફળ: {error}"
 msgid "Recording..."
 msgstr "રેકોર્ડિંગ..."
 
+#. text in statswin.rs
+#. Statistics window, Reliability: the period's records (largest file, fastest download, busiest day)
+msgid "Records"
+msgstr ""
+
 #. message or event log entry in the main window; text in archtest.rs
 #. window title, verb: download the file again from the start
 msgid "Redownload"
@@ -8982,6 +9112,11 @@ msgstr "પ્રાદેશિક"
 #. RSS feeds window, Download rules: the two boxes above hold regular expressions
 msgid "Regular expressions"
 msgstr "નિયમિત અભિવ્યક્તિઓ"
+
+#. text in statswin.rs
+#. Statistics window: the tab with finished, failed and cancelled downloads, failure reasons and records
+msgid "Reliability"
+msgstr ""
 
 #. text in phonebrowser.rs
 #. the phone's browser: a button, load the page again
@@ -9075,6 +9210,11 @@ msgstr "સૂચિમાંથી {name} દૂર કરવું છે?"
 #. {name} = a file name (keep the braces as they are)
 msgid "Removed \"{name}\""
 msgstr "\"{name}\" દૂર કર્યું"
+
+#. text in statswin.rs
+#. Statistics window, Reliability: downloads removed from the list before they finished, in the period
+msgid "Removed before finishing:"
+msgstr ""
 
 #. text in phonesystem.rs
 #. the phone's message after a download left a queue
@@ -10257,6 +10397,11 @@ msgstr "તેના કેટલાક વોલ્યુમ હજુ પણ �
 msgid "Some of the torrent's files are already in this folder:"
 msgstr "આ ફોલ્ડરમાં ટોરેન્ટની કેટલીક ફાઇલો પહેલેથી જ છે:"
 
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason none of the others
+msgid "Something else"
+msgstr ""
+
 #. text in phonedl.rs
 msgid "Sort"
 msgstr "ક્રમબદ્ધ કરો"
@@ -10544,6 +10689,11 @@ msgstr "ઍપ સાથે શરૂ થાય છે"
 msgid "State"
 msgstr "સ્થિતિ"
 
+#. text in statswin.rs
+#. the Statistics window's title (Downloads → Statistics...)
+msgid "Statistics"
+msgstr ""
+
 #. text in the Link grabber window; group box title in the Options window; text in phonedl.rs; text in a download's progress window; text in the Scheduler window; text in torrentfiles.rs
 #. the phone's sort dialog: grouped by status (downloading, paused, finished...)
 #. noun: label before the download's state
@@ -10744,6 +10894,11 @@ msgstr "{language} ના સબટાઇટલ્સ ડાઉનલોડ થ�
 #. a country's name (where a download's server is)
 msgid "Sudan"
 msgstr "સુદાન"
+
+#. text in statswin.rs
+#. Statistics window: the tab with the totals and the chart of data per day
+msgid "Summary"
+msgstr ""
 
 #. text in the Options window; text in phoneoptions.rs; text in the Scheduler window; text in settingsnames.rs
 msgid "Sunday"
@@ -11187,6 +11342,11 @@ msgstr "{n} સેકન્ડમાં કમ્પ્યુટર બંધ �
 msgid "the connection closed before the part was complete"
 msgstr "ભાગ પૂર્ણ થાય તે પહેલાં કનેક્શન બંધ થઈ ગયું"
 
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the connection failed (no network, a timeout, a refused connection)
+msgid "The connection failed"
+msgstr ""
+
 #. text in the Download video window
 #. the phone's Download video page: the connection to the site broke off while the page was read (a network filter, a weak connection)
 msgid "The connection to the site broke off. Check the phone's internet connection, then look it up again."
@@ -11321,6 +11481,11 @@ msgstr "ફાઇલ ક્ષતિગ્રસ્ત હાલતમાં પ
 #. error in the Refresh download address window when the file on the server changed (different ETag, date, or digest)
 msgid "The file at that address has changed on the server."
 msgstr "તે સરનામાં પરની ફાઇલ સર્વર પર બદલાઈ ગઈ છે."
+
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the file on the server changed, or the server couldn't resume it
+msgid "The file changed on the server"
+msgstr ""
 
 #. text in errors.rs
 msgid "the file changed on the server"
@@ -11643,6 +11808,11 @@ msgstr "સર્વરને સમસ્યા છે. પછીથી ફર�
 msgid "the server is busy ({status}); try again later"
 msgstr "સર્વર વ્યસ્ત છે ({status}); પછીથી ફરી પ્રયાસ કરો"
 
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the server answered with an error code; {code} is its number (404, 503)
+msgid "The server refused (HTTP {code})"
+msgstr ""
+
 #. text in phonesystem.rs
 #. why a download failed (phone): the server refused access (403); the link may have expired
 msgid "The server refused access. The link may have expired: get a new one."
@@ -11693,6 +11863,11 @@ msgstr "સાઇટ સુધી પહોંચી શકાયું નથ�
 #. why Part is greyed in Download video: the site doesn't say how long the video is (a live stream, for one)
 msgid "The site doesn't say how long this video is"
 msgstr "સાઇટ આ વિડિઓ કેટલો લાંબો છે તે જણાવતી નથી"
+
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the site sent a web page, a bot check or asked to wait
+msgid "The site held it back"
+msgstr ""
 
 #. text in errors.rs
 #. why a download failed (#701): a file host answered with its own web page (a countdown before the link, a captcha, a sign-in) where the file was expected. The browser gets past it; MDM's browser extension then hands the real file back to MDM
@@ -11787,6 +11962,12 @@ msgstr "સાઇટનું સુરક્ષા પ્રમાણપત્�
 #. why a download failed: the issuer of the site's security certificate took it back
 msgid "the site's security certificate was revoked by its issuer, so MDM won't trust it"
 msgstr "સાઇટનું સુરક્ષા પ્રમાણપત્ર તેના ઇશ્યુઅર દ્વારા રદ કરવામાં આવ્યું હતું, તેથી MDM તેના પર વિશ્વાસ કરશે નહીં"
+
+#. text in statswin.rs
+#. Statistics window: the record couldn't be read; {error} is the system's reason
+#. {error} = an error message (keep the braces as they are)
+msgid "The statistics couldn't be read: {error}"
+msgstr ""
 
 #. text in crashui.rs
 #. crash report window: the symbols couldn't be downloaded; the report still works
@@ -12310,6 +12491,11 @@ msgstr "આ વીડિયો સુરક્ષિત છે (DRM): કોઈ 
 msgid "This video needs you to be signed in. Use the Download video button over it in your browser, which passes your sign-in on, or choose your browser in Options → Sites Logins → Cookies for video sites."
 msgstr "આ વીડિયો માટે તમારે સાઇન ઇન કરેલું હોવું જરૂરી છે. તમારા બ્રાઉઝરમાં તેના પર દેખાતા “વિડિઓ ડાઉનલોડ કરો” બટનનો ઉપયોગ કરો, જે તમારા સાઇન-ઇનની માહિતી મોકલે છે, અથવા વિકલ્પો → સાઇટ્સના લૉગિન → વિડિઓ સાઇટ્સ માટેની કૂકીઝમાં તમારું બ્રાઉઝર પસંદ કરો."
 
+#. text in stats.rs
+#. Statistics window: period picker: since January 1
+msgid "This year"
+msgstr ""
+
 #. text in errors.rs
 #. Zip preview (#1775): a ZIP split over several files (volumes): its files can't be fetched one by one
 msgid "this ZIP is split over several files, so its files can't be downloaded one by one: download every part"
@@ -12380,6 +12566,11 @@ msgstr "પસંદ કરેલી: {files}, {size}"
 msgid "Time left"
 msgstr "બાકી સમય"
 
+#. text in statswin.rs
+#. Statistics window, Summary: the time downloads were receiving data (paused, queued or waiting doesn't count)
+msgid "Time spent downloading:"
+msgstr ""
+
 #. text in sharelimits.rs
 #. the phone's Share limits page: how long a finished torrent may share without sending anything to anyone
 msgid "Time without uploading"
@@ -12419,6 +12610,11 @@ msgstr "Mister Download Manager બંધ હોય ત્યારે કતા
 msgid "To:"
 msgstr "પ્રતિ:"
 
+#. text in stats.rs
+#. Statistics window: period picker: since midnight
+msgid "Today"
+msgstr ""
+
 #. text in phone.rs
 #. the phone's download row: when it finished, today; {time} = 10:42 or 10:42 AM
 #. {time} = a time of day (keep the braces as they are)
@@ -12454,6 +12650,11 @@ msgstr "ટોંગા"
 #. text in errors.rs
 msgid "too many redirects"
 msgstr "ખૂબ વધુ રીડાયરેક્ટ્સ"
+
+#. text in statswin.rs
+#. Statistics window, Where from: the sites MDM downloaded the most data from (host names only)
+msgid "Top sites"
+msgstr ""
 
 #. text in settingsnames.rs
 #. Import settings: Speed Limiter: the top speed of all downloads together
@@ -12508,8 +12709,9 @@ msgstr "ટૉરેન્ટ સેટિંગ્સ"
 msgid "Torrent settings say to use the proxy, but Proxy / Socks has no SOCKS5 proxy"
 msgstr "ટોરેન્ટ સેટિંગ્સમાં પ્રોક્સીનો ઉપયોગ કરવાનું કહેવામાં આવ્યું છે, પરંતુ પ્રોક્સી / Socksમાં કોઈ SOCKS5 પ્રોક્સી નથી"
 
-#. text in the download list (sizes, speeds, status); text in phonesettings.rs
+#. text in the download list (sizes, speeds, status); text in phonesettings.rs; text in stats.rs
 #. category name: torrent downloads (BitTorrent)
+#. Statistics window: a kind of download: torrents and magnet links
 msgid "Torrents"
 msgstr "ટૉરેન્ટ્સ"
 
@@ -13293,8 +13495,9 @@ msgstr "વિડિઓ ટૂલ્સ"
 msgid "Video: {folder}"
 msgstr "વિડિઓ: {folder}"
 
-#. text in phonesettings.rs; text in playlistdlg.rs
+#. text in phonesettings.rs; text in playlistdlg.rs; text in stats.rs
 #. what a screen reader calls the list of a playlist's videos
+#. Statistics window: a kind of download: videos from a page (yt-dlp)
 msgid "Videos"
 msgstr "વીડિયો"
 
@@ -13555,6 +13758,11 @@ msgstr "જ્યારે {name} પૂર્ણ થયા પછી શેર 
 #. Import settings: what a changed setting does (the categories' folders)
 msgid "Where downloads are saved"
 msgstr "ડાઉનલોડ્સ ક્યાં સાચવવામાં આવે છે"
+
+#. text in statswin.rs
+#. Statistics window: the tab with data by category, by kind of download and by site
+msgid "Where from"
+msgstr ""
 
 #. text in settingsio.rs
 #. Import settings: what a changed setting does (the proxy, DNS, site rules)
@@ -14401,6 +14609,12 @@ msgstr "{n} ડાઉનલોડ થોભાવ્યું"
 #. {n} = a number (keep the braces as they are)
 msgid "{n} download removed"
 msgstr "{n} ડાઉનલોડ દૂર કર્યું"
+
+#. text in statswin.rs
+#. Statistics window: lines of the record that couldn't be read (cut short, edited); {n} is how many
+#. {n} = a number (keep the braces as they are)
+msgid "{n} lines of the record couldn't be read and are left out."
+msgstr ""
 
 #. text in zipphone.rs; text in zippreview.rs
 #. Zip preview, under the list: {n} files of the ZIP aren't listed because MDM can't take them out on their own: encrypted ones, ones packed in a way MDM can't unpack from the server, links, or names that would leave their folder; the whole archive still downloads
@@ -17335,6 +17549,14 @@ msgstr "કતાર શરૂ કરો(&q)"
 msgctxt "menu"
 msgid "Start now"
 msgstr "હમણાં શરૂ કરો"
+
+#. menu command in the main window
+#. menu item: opens the Statistics window (how much, how fast and from where MDM downloaded)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#. the trailing ... means it opens a window: keep it
+msgctxt "menu"
+msgid "Stat&istics..."
+msgstr ""
 
 #. menu command in the main window
 #. verb: stops the queue

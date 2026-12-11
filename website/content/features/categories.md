@@ -86,3 +86,10 @@ their folder.
 
 A category can be limited to a site, so the same MP4 goes to a different folder depending on where
 it came from. More file types are sorted for you too.
+
+## Statistics: what MDM did for you
+
+**Downloads → Statistics...** sums up how much you downloaded, how fast, from which sites and
+categories, and how reliably, for today, the last 7 or 30 days, this year or all time, with a
+chart of the data per day. Removing downloads from the list keeps their statistics, and they stay
+on your computer: MDM never sends them anywhere.

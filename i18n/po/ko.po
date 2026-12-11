@@ -326,9 +326,10 @@ msgid "{n} failed"
 msgid_plural "{n} failed"
 msgstr[0] "{n}개 실패"
 
-#. count in the main window; count in the Batch download window; count in batchphone.rs; count in a dialog box; count in the Link grabber window; count in the Add torrent window; count in torrentfiles.rs; count in torrentphone.rs; count in zipphone.rs; count in zippreview.rs
+#. count in the main window; count in the Batch download window; count in batchphone.rs; count in a dialog box; count in the Link grabber window; count in statswin.rs; count in the Add torrent window; count in torrentfiles.rs; count in torrentphone.rs; count in zipphone.rs; count in zippreview.rs
 #. how many files the pattern gives in all
 #. Link grabber: a package's row: {n} is its number of links
+#. Statistics window: how many downloads finished, in a list's row
 #. {n} = a number (keep the braces as they are)
 msgctxt "@plural"
 msgid "{n} file"
@@ -851,6 +852,11 @@ msgstr "비공개 토렌트: 공개 트래커 목록이 추가되지 않았습�
 #. message or event log entry in the main window
 msgid "A private torrent: your own trackers aren't added"
 msgstr "비공개 토렌트: 사용자 트래커가 추가되지 않음"
+
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the disk (full, gone, a path too long, the file in use)
+msgid "A problem with the disk"
+msgstr ""
 
 #. text in the Options window
 #. Options → Sites Logins → Cookies for video sites: the tooltip of the profile box
@@ -1449,6 +1455,11 @@ msgstr "업로더의 모든 자막"
 msgid "All three are open source. MDM gets them from their official releases with its own downloader and checks each file's signature before it runs. About 140 MB, once."
 msgstr "세 가지 모두 오픈 소스입니다. MDM은 자체 다운로더로 공식 릴리스에서 파일을 가져오고, 실행하기 전에 각 파일의 서명을 확인합니다. 한 번에 약 140MB입니다."
 
+#. text in stats.rs
+#. Statistics window: period picker: everything recorded
+msgid "All time"
+msgstr ""
+
 #. text in cnl.rs; text in phonesystem.rs
 #. button in the Click'n'Load window: let this site send links (remembered)
 #. the phone's notice's button: turn MDM's notifications on in Android's settings
@@ -1897,6 +1908,16 @@ msgstr "다음 파일 형식의 다운로드 자동 시작:"
 msgid "Automation API"
 msgstr "자동화 API"
 
+#. text in statswin.rs
+#. Statistics window, Where from: the column of a site's average speed
+msgid "Average speed"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window, Summary: the data over the time spent downloading
+msgid "Average speed:"
+msgstr ""
+
 #. text in countries.rs
 #. a country's name (where a download's server is)
 msgid "Azerbaijan"
@@ -2124,6 +2145,11 @@ msgstr "부르키나파소"
 msgid "Burundi"
 msgstr "부룬디"
 
+#. text in statswin.rs
+#. Statistics window, Reliability → Records: the day with the most data finished
+msgid "Busiest day:"
+msgstr ""
+
 #. text in the Link grabber window
 #. Link grabber, a link's status: the server asked to try later (429, 503)
 msgid "Busy, try later"
@@ -2137,6 +2163,16 @@ msgstr "단추 크기:"
 #. message or event log entry in the main window
 msgid "by batch download"
 msgstr "일괄 다운로드"
+
+#. text in statswin.rs
+#. Statistics window, Where from: the list of categories (Video, Music...) with their data and files
+msgid "By category"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window, Where from: the list of kinds of download (files, videos, torrents...) with their data and files
+msgid "By kind"
+msgstr ""
 
 #. message or event log entry in the main window
 msgid "by Link grabber"
@@ -2625,7 +2661,7 @@ msgstr "클립보드"
 msgid "Clock:"
 msgstr "시계:"
 
-#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; button in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; button in rssdlg.rs; button in setup.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
+#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; button in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; button in rssdlg.rs; button in setup.rs; button in statswin.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
 #. both verbs: Verify = check the file now; Close = close the window
 #. tooltip of the × that closes the Categories pane
 #. verb: closes this window
@@ -3109,6 +3145,21 @@ msgstr "어둡게"
 #. text in settingsnames.rs
 msgid "Dark Mode support"
 msgstr "다크 모드 지원"
+
+#. text in statswin.rs
+#. Statistics window, Summary: the data in the downloads finished in the period
+msgid "Data downloaded:"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window, Summary: the chart's title: data finished each day
+msgid "Data per day"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window, Summary: the chart's title: data finished each month
+msgid "Data per month"
+msgstr ""
 
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 msgid "Date order:"
@@ -4178,8 +4229,9 @@ msgstr "압축 해제 중..."
 msgid "Failed"
 msgstr "실패"
 
-#. text in a dialog box
+#. text in a dialog box; text in statswin.rs
 #. label over the list of the downloads of the group that failed
+#. Statistics window, Reliability: downloads that failed in the period (each failure counts)
 msgid "Failed:"
 msgstr "실패:"
 
@@ -4207,6 +4259,11 @@ msgstr "어떤 앱이나 웹에서든 중단 없이 빠르게 다운로드합니
 #. tooltip of "Quick cut, at keyframes" in Download video: what it does
 msgid "Fast: the streams are copied as they are, so the part may start a little before From"
 msgstr "빠른 작업: 스트림이 있는 그대로 복사되므로, 시작 시간이 지정한 시간보다 약간 빠를 수 있습니다."
+
+#. text in statswin.rs
+#. Statistics window, Reliability → Records: the highest average speed of one download
+msgid "Fastest download:"
+msgstr ""
 
 #. text in phonedl.rs
 #. the phone's sort dialog: the fastest downloads at the top
@@ -4308,9 +4365,10 @@ msgstr "파일 형식:"
 msgid "File:"
 msgstr "파일:"
 
-#. text in batchphone.rs; text in filetreeview.rs; text in phonefiletree.rs; text in phonetorrent.rs; text in a download's progress window; text in torrentphone.rs
+#. text in batchphone.rs; text in filetreeview.rs; text in phonefiletree.rs; text in phonetorrent.rs; text in a download's progress window; text in stats.rs; text in torrentphone.rs
 #. the phone's Batch download: the heading over the files the pattern makes
 #. tab title: the torrent's files
+#. Statistics window: a kind of download: an ordinary file from a web address
 msgid "Files"
 msgstr "파일"
 
@@ -4322,6 +4380,11 @@ msgstr "이미 있는 파일"
 #. label before the box for how many of a gallery's files to download at most
 msgid "Files at most"
 msgstr "최대 파일 수"
+
+#. text in statswin.rs
+#. Statistics window, Summary: how many downloads finished in the period
+msgid "Files finished:"
+msgstr ""
 
 #. text in the Add torrent window; text in torrentphone.rs
 #. {folder} = the folder the torrent's files are saved in
@@ -4411,8 +4474,9 @@ msgstr "완료된 다운로드는 여기에 표시됩니다."
 msgid "Finished files stay; unfinished parts are deleted"
 msgstr "완료된 파일은 유지되고, 미완료된 부분은 삭제됩니다"
 
-#. text in preview.rs
+#. text in preview.rs; text in statswin.rs
 #. label in the preview pane: when the download finished
+#. Statistics window, Reliability: downloads that finished in the period
 msgid "Finished:"
 msgstr "완료됨:"
 
@@ -4708,6 +4772,11 @@ msgstr "{low}에서 {high}까지"
 msgid "From:"
 msgstr "시작:"
 
+#. text in stats.rs
+#. Statistics window: a kind of download: from an FTP server
+msgid "FTP"
+msgstr ""
+
 #. checkbox in the Options window
 msgid "ftp"
 msgstr "FTP"
@@ -4726,6 +4795,11 @@ msgstr "크게"
 #. a country's name (where a download's server is)
 msgid "Gabon"
 msgstr "가봉"
+
+#. text in stats.rs
+#. Statistics window: a kind of download: image galleries (gallery-dl)
+msgid "Galleries"
+msgstr ""
 
 #. text in galleryphone.rs
 #. the phone's Download a gallery: gallery-dl has no copy for Android that MDM can install
@@ -5687,6 +5761,11 @@ msgstr "목록에 있는 항목 유지(미완료 시 재개)"
 msgid "Kenya"
 msgstr "케냐"
 
+#. text in statswin.rs
+#. Statistics window: a note at its foot: the statistics are kept and shown on this computer only
+msgid "Kept on this computer only."
+msgstr ""
+
 #. text in the Add torrent window
 #. Add trackers: under the box
 msgid "Kept with the torrent, after the trackers it has."
@@ -5751,10 +5830,25 @@ msgstr "라오스"
 msgid "larger than a feed can be"
 msgstr "피드가 될 수 있는 크기보다 큼"
 
+#. text in statswin.rs
+#. Statistics window, Reliability → Records: the largest file finished
+msgid "Largest file:"
+msgstr ""
+
 #. text in phonedl.rs
 #. the phone's sort dialog: the biggest files at the top
 msgid "Largest first"
 msgstr "가장 큰 파일 먼저"
+
+#. text in stats.rs
+#. Statistics window: period picker: today and the 29 days before
+msgid "Last 30 days"
+msgstr ""
+
+#. text in stats.rs
+#. Statistics window: period picker: today and the 6 days before
+msgid "Last 7 days"
+msgstr ""
 
 #. text in the Batch download window; text in batchphone.rs
 msgid "Last file:"
@@ -6740,6 +6834,10 @@ msgstr "더 많은 화질 및 형식"
 msgid "Morocco"
 msgstr "모로코"
 
+#. text in statswin.rs
+msgid "Most common failure reasons"
+msgstr ""
+
 #. text in playlistdlg.rs
 #. a quality in Download video for a whole playlist: each video's best H.264 video with AAC sound, an MP4 that every video editor, TV and phone plays; keep "(H.264 + AAC)" as it is
 msgid "Most compatible (H.264 + AAC)"
@@ -6749,6 +6847,12 @@ msgstr "최대 호환(H.264 + AAC)"
 #. a choice in the Download video window: the best H.264 video with AAC sound, an MP4 that every video editor, TV and phone plays; keep "(H.264 + AAC)" as it is; {height} is the resolution (1080p)
 msgid "Most compatible (H.264 + AAC) · {height}"
 msgstr "최대 호환(H.264 + AAC) · {height}"
+
+#. text in statswin.rs
+#. Statistics window, Summary: beside the chart: its tallest bar's data; {size} is e.g. 1.2 GB
+#. {size} = a file size such as "4.2 MB" (keep the braces as they are)
+msgid "Most: {size}"
+msgstr ""
 
 #. text in phoneforms.rs; button in a download's Properties window
 #. verb: move the file to another folder
@@ -7448,6 +7552,11 @@ msgstr "이 페이지에 없음"
 msgid "None ticked: every feed."
 msgstr "선택된 항목 없음: 모든 피드"
 
+#. text in statswin.rs
+#. Statistics window: no speed to show (nothing timed in the period)
+msgid "None yet"
+msgstr ""
+
 #. text in phonetorrent.rs; text in a download's progress window
 msgid "None: peers come from the DHT and other peers"
 msgstr "없음: 피어는 DHT 및 다른 피어에서 가져옵니다."
@@ -7662,6 +7771,11 @@ msgstr "아직 완료된 항목 없음"
 #. the phone's empty Downloading filter: its title
 msgid "Nothing is downloading"
 msgstr "다운로드 중인 항목 없음"
+
+#. text in statswin.rs
+#. Statistics window: nothing recorded in the period
+msgid "Nothing recorded in this period yet. Downloads count here once they finish, fail or are removed before finishing."
+msgstr ""
 
 #. message or event log entry in the main window
 msgid "Nothing to download in {item}: drop links, a .torrent file, or a list of addresses (.txt, .ef2)."
@@ -8419,6 +8533,11 @@ msgstr "피어"
 msgid "Peers were found, but none answered yet. A firewall or a VPN may be blocking the connections."
 msgstr "피어를 찾았지만 아직 응답이 없습니다. 방화벽 또는 VPN에서 연결을 차단하고 있을 수 있습니다."
 
+#. text in statswin.rs
+#. Statistics window: label before the period picker
+msgid "Period:"
+msgstr ""
+
 #. option (radio button) in the Scheduler window
 msgid "Periodic synchronization"
 msgstr "주기적 동기화"
@@ -8795,6 +8914,12 @@ msgstr "크래시 데이터 읽는 중…"
 msgid "Reading the file list..."
 msgstr "파일 목록 읽는 중..."
 
+#. text in statswin.rs
+#. Statistics window: while the record is being read
+#. the trailing ... means it is still going on: keep it
+msgid "Reading the statistics..."
+msgstr ""
+
 #. text in the Add torrent window; text in torrentphone.rs
 #. the trailing ... means it is still going on: keep it
 msgid "Reading the torrent..."
@@ -8867,6 +8992,11 @@ msgstr "재확인에 실패했습니다: {error}"
 msgid "Recording..."
 msgstr "녹화 중..."
 
+#. text in statswin.rs
+#. Statistics window, Reliability: the period's records (largest file, fastest download, busiest day)
+msgid "Records"
+msgstr ""
+
 #. message or event log entry in the main window; text in archtest.rs
 #. window title, verb: download the file again from the start
 msgid "Redownload"
@@ -8910,6 +9040,11 @@ msgstr "지역"
 #. RSS feeds window, Download rules: the two boxes above hold regular expressions
 msgid "Regular expressions"
 msgstr "정규식"
+
+#. text in statswin.rs
+#. Statistics window: the tab with finished, failed and cancelled downloads, failure reasons and records
+msgid "Reliability"
+msgstr ""
 
 #. text in phonebrowser.rs
 #. the phone's browser: a button, load the page again
@@ -9003,6 +9138,11 @@ msgstr "목록에서 {name}을(를) 제거하시겠습니까?"
 #. {name} = a file name (keep the braces as they are)
 msgid "Removed \"{name}\""
 msgstr "\"{name}\" 제거됨"
+
+#. text in statswin.rs
+#. Statistics window, Reliability: downloads removed from the list before they finished, in the period
+msgid "Removed before finishing:"
+msgstr ""
 
 #. text in phonesystem.rs
 #. the phone's message after a download left a queue
@@ -10185,6 +10325,11 @@ msgstr "일부 볼륨이 아직 다운로드 중입니다."
 msgid "Some of the torrent's files are already in this folder:"
 msgstr "일부 토렌트 파일이 이미 이 폴더에 있습니다:"
 
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason none of the others
+msgid "Something else"
+msgstr ""
+
 #. text in phonedl.rs
 msgid "Sort"
 msgstr "정렬"
@@ -10472,6 +10617,11 @@ msgstr "앱과 함께 시작"
 msgid "State"
 msgstr "상태"
 
+#. text in statswin.rs
+#. the Statistics window's title (Downloads → Statistics...)
+msgid "Statistics"
+msgstr ""
+
 #. text in the Link grabber window; group box title in the Options window; text in phonedl.rs; text in a download's progress window; text in the Scheduler window; text in torrentfiles.rs
 #. the phone's sort dialog: grouped by status (downloading, paused, finished...)
 #. noun: label before the download's state
@@ -10672,6 +10822,11 @@ msgstr "{language} 자막을 다운로드할 수 없습니다. {site}에서 거�
 #. a country's name (where a download's server is)
 msgid "Sudan"
 msgstr "수단"
+
+#. text in statswin.rs
+#. Statistics window: the tab with the totals and the chart of data per day
+msgid "Summary"
+msgstr ""
 
 #. text in the Options window; text in phoneoptions.rs; text in the Scheduler window; text in settingsnames.rs
 msgid "Sunday"
@@ -11115,6 +11270,11 @@ msgstr "컴퓨터가 {n}초 후에 종료됩니다."
 msgid "the connection closed before the part was complete"
 msgstr "부분이 완료되기 전에 연결이 끊김"
 
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the connection failed (no network, a timeout, a refused connection)
+msgid "The connection failed"
+msgstr ""
+
 #. text in the Download video window
 #. the phone's Download video page: the connection to the site broke off while the page was read (a network filter, a weak connection)
 msgid "The connection to the site broke off. Check the phone's internet connection, then look it up again."
@@ -11249,6 +11409,11 @@ msgstr "파일이 손상된 상태로 도착했습니다. 다시 보내세요."
 #. error in the Refresh download address window when the file on the server changed (different ETag, date, or digest)
 msgid "The file at that address has changed on the server."
 msgstr "해당 주소의 파일이 서버에서 변경되었습니다."
+
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the file on the server changed, or the server couldn't resume it
+msgid "The file changed on the server"
+msgstr ""
 
 #. text in errors.rs
 msgid "the file changed on the server"
@@ -11571,6 +11736,11 @@ msgstr "서버에 문제가 있습니다. 나중에 다시 시도하세요."
 msgid "the server is busy ({status}); try again later"
 msgstr "서버가 사용 중입니다({status}), 나중에 다시 시도하세요."
 
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the server answered with an error code; {code} is its number (404, 503)
+msgid "The server refused (HTTP {code})"
+msgstr ""
+
 #. text in phonesystem.rs
 #. why a download failed (phone): the server refused access (403); the link may have expired
 msgid "The server refused access. The link may have expired: get a new one."
@@ -11621,6 +11791,11 @@ msgstr "사이트에 연결할 수 없습니다. 주소와 휴대폰의 인터�
 #. why Part is greyed in Download video: the site doesn't say how long the video is (a live stream, for one)
 msgid "The site doesn't say how long this video is"
 msgstr "이 사이트에서는 이 동영상의 길이를 알 수 없습니다."
+
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the site sent a web page, a bot check or asked to wait
+msgid "The site held it back"
+msgstr ""
 
 #. text in errors.rs
 #. why a download failed (#701): a file host answered with its own web page (a countdown before the link, a captcha, a sign-in) where the file was expected. The browser gets past it; MDM's browser extension then hands the real file back to MDM
@@ -11715,6 +11890,12 @@ msgstr "사이트의 보안 인증서가 거부되어 MDM에서 실제 사이트
 #. why a download failed: the issuer of the site's security certificate took it back
 msgid "the site's security certificate was revoked by its issuer, so MDM won't trust it"
 msgstr "사이트의 보안 인증서가 발급자에 의해 취소되어 MDM에서 신뢰하지 않습니다."
+
+#. text in statswin.rs
+#. Statistics window: the record couldn't be read; {error} is the system's reason
+#. {error} = an error message (keep the braces as they are)
+msgid "The statistics couldn't be read: {error}"
+msgstr ""
 
 #. text in crashui.rs
 #. crash report window: the symbols couldn't be downloaded; the report still works
@@ -12238,6 +12419,11 @@ msgstr "이 동영상은 DRM으로 보호되어 있어 어떤 도구로도 저�
 msgid "This video needs you to be signed in. Use the Download video button over it in your browser, which passes your sign-in on, or choose your browser in Options → Sites Logins → Cookies for video sites."
 msgstr "이 동영상을 보려면 로그인해야 합니다. 브라우저에서 동영상 위에 있는 동영상 다운로드 단추를 사용하면 로그인 정보가 전달됩니다. 또는 옵션 → 사이트 로그인 → 동영상 사이트용 쿠키에서 브라우저를 선택하세요."
 
+#. text in stats.rs
+#. Statistics window: period picker: since January 1
+msgid "This year"
+msgstr ""
+
 #. text in errors.rs
 #. Zip preview (#1775): a ZIP split over several files (volumes): its files can't be fetched one by one
 msgid "this ZIP is split over several files, so its files can't be downloaded one by one: download every part"
@@ -12308,6 +12494,11 @@ msgstr "선택됨: {files}, {size}"
 msgid "Time left"
 msgstr "남은 시간"
 
+#. text in statswin.rs
+#. Statistics window, Summary: the time downloads were receiving data (paused, queued or waiting doesn't count)
+msgid "Time spent downloading:"
+msgstr ""
+
 #. text in sharelimits.rs
 #. the phone's Share limits page: how long a finished torrent may share without sending anything to anyone
 msgid "Time without uploading"
@@ -12347,6 +12538,11 @@ msgstr "Mister Download Manager이 닫혀 있을 때 시작 시간에 맞춰 대
 msgid "To:"
 msgstr "받는 사람:"
 
+#. text in stats.rs
+#. Statistics window: period picker: since midnight
+msgid "Today"
+msgstr ""
+
 #. text in phone.rs
 #. the phone's download row: when it finished, today; {time} = 10:42 or 10:42 AM
 #. {time} = a time of day (keep the braces as they are)
@@ -12382,6 +12578,11 @@ msgstr "통가"
 #. text in errors.rs
 msgid "too many redirects"
 msgstr "너무 많은 리디렉션"
+
+#. text in statswin.rs
+#. Statistics window, Where from: the sites MDM downloaded the most data from (host names only)
+msgid "Top sites"
+msgstr ""
 
 #. text in settingsnames.rs
 #. Import settings: Speed Limiter: the top speed of all downloads together
@@ -12436,8 +12637,9 @@ msgstr "토렌트 설정"
 msgid "Torrent settings say to use the proxy, but Proxy / Socks has no SOCKS5 proxy"
 msgstr "토렌트 설정에서 프록시를 사용하도록 지정했지만, 프록시/Socks에 SOCKS5 프록시가 없습니다."
 
-#. text in the download list (sizes, speeds, status); text in phonesettings.rs
+#. text in the download list (sizes, speeds, status); text in phonesettings.rs; text in stats.rs
 #. category name: torrent downloads (BitTorrent)
+#. Statistics window: a kind of download: torrents and magnet links
 msgid "Torrents"
 msgstr "토렌트"
 
@@ -13221,8 +13423,9 @@ msgstr "동영상 도구"
 msgid "Video: {folder}"
 msgstr "동영상: {folder}"
 
-#. text in phonesettings.rs; text in playlistdlg.rs
+#. text in phonesettings.rs; text in playlistdlg.rs; text in stats.rs
 #. what a screen reader calls the list of a playlist's videos
+#. Statistics window: a kind of download: videos from a page (yt-dlp)
 msgid "Videos"
 msgstr "동영상"
 
@@ -13483,6 +13686,11 @@ msgstr "완료 후 {name} 공유가 중지될 때:"
 #. Import settings: what a changed setting does (the categories' folders)
 msgid "Where downloads are saved"
 msgstr "다운로드 저장 위치"
+
+#. text in statswin.rs
+#. Statistics window: the tab with data by category, by kind of download and by site
+msgid "Where from"
+msgstr ""
 
 #. text in settingsio.rs
 #. Import settings: what a changed setting does (the proxy, DNS, site rules)
@@ -14329,6 +14537,12 @@ msgstr "{n}개 다운로드 일시 중지됨"
 #. {n} = a number (keep the braces as they are)
 msgid "{n} download removed"
 msgstr "{n}개 다운로드 제거됨"
+
+#. text in statswin.rs
+#. Statistics window: lines of the record that couldn't be read (cut short, edited); {n} is how many
+#. {n} = a number (keep the braces as they are)
+msgid "{n} lines of the record couldn't be read and are left out."
+msgstr ""
 
 #. text in zipphone.rs; text in zippreview.rs
 #. Zip preview, under the list: {n} files of the ZIP aren't listed because MDM can't take them out on their own: encrypted ones, ones packed in a way MDM can't unpack from the server, links, or names that would leave their folder; the whole archive still downloads
@@ -17263,6 +17477,14 @@ msgstr "큐 시작(&Q)"
 msgctxt "menu"
 msgid "Start now"
 msgstr "지금 시작"
+
+#. menu command in the main window
+#. menu item: opens the Statistics window (how much, how fast and from where MDM downloaded)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#. the trailing ... means it opens a window: keep it
+msgctxt "menu"
+msgid "Stat&istics..."
+msgstr ""
 
 #. menu command in the main window
 #. verb: stops the queue

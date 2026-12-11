@@ -248,6 +248,28 @@ pressing Enter keeps everything. On **Yes**, MDM looks at the files once more an
 the entries whose file is still gone. Only the list entries go: Delete Missing never deletes a
 file.
 
+## Statistics
+
+**Downloads → Statistics...** (also in the **Help** menu) shows what MDM has downloaded for you:
+how much, how fast, from where and how reliably. Choose a period at the top: **Today**, **Last 7
+days**, **Last 30 days**, **This year** or **All time**.
+
+- **Summary**: the data downloaded, the files finished, the time spent downloading (only while
+  data came in: paused, queued or waiting doesn't count) and the average speed, with a chart of
+  the data per day (per month for a year or all time). Point at a bar for its day and size.
+- **Where from**: data and files by category and by kind of download (files, videos, torrents,
+  FTP, galleries), and the five sites you downloaded the most from, with their average speed.
+- **Reliability**: how many downloads finished, failed or were removed before finishing, the most
+  common reasons downloads failed, and the records: the largest file, the fastest download and
+  the busiest day.
+
+MDM keeps its own record for this, one line for each download that finishes, fails or is removed
+before finishing, in `statistics.jsonl` in its data folder. Removing downloads from the list
+doesn't remove them from the statistics. The record keeps only a download's site name (never
+its address), and none for a torrent or a download from a private browser window. It stays on
+your computer: MDM never sends it anywhere. Downloads that ended before this version aren't in
+it.
+
 ## Next steps
 
 - [Watch a download's connections →](connections-and-speed.md)

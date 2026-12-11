@@ -13640,3 +13640,48 @@ example.org"; // values typed in, not texts to translate
         assert_eq!(focus, ids[0].accesskit_id());
     }
 }
+
+/// A bar chart of `values` in `rc` (the Statistics window's data per day, #2434): one bar each,
+/// as tall as its share of the largest, in the meters' fill, on a baseline; each bar's `tips`
+/// shows on hover, and the whole chart reads as its tips to a screen reader.
+pub fn bar_chart(ui: &Ui, rc: Rect, values: &[u64], tips: &[String], id: &str) {
+    let p = ui.painter();
+    let c = crate::theme::colors();
+    let most = values.iter().copied().max().unwrap_or(0).max(1) as f32;
+    let n = values.len().max(1) as f32;
+    let step = rc.width() / n;
+    let gap = if step >= 6.0 {
+        (step / 4.0).floor().max(1.0)
+    } else {
+        0.0
+    };
+    for (k, v) in values.iter().enumerate() {
+        let x0 = mx(rc.left() + step * k as f32 + gap / 2.0);
+        let x1 = mx(rc.left() + step * (k + 1) as f32 - gap / 2.0).max(x0 + 1.0);
+        let h = (rc.height() - 1.0) * (*v as f32 / most);
+        let top = (rc.bottom() - 1.0 - h).round();
+        if *v > 0 {
+            p.rect_filled(
+                Rect::from_min_max(
+                    pos2(x0, top.min(rc.bottom() - 2.0)),
+                    pos2(x1, rc.bottom() - 1.0),
+                ),
+                0.0,
+                c.meter_fill,
+            );
+        }
+        if let Some(tip) = tips.get(k) {
+            let column = Rect::from_min_max(pos2(x0, rc.top()), pos2(x1, rc.bottom()));
+            ui.interact(column, widget_id(ui, (id, k)), Sense::hover())
+                .on_hover_text(tip);
+        }
+    }
+    hline(
+        p,
+        rc.left(),
+        rc.right() - 1.0,
+        rc.bottom() - 1.0,
+        GROUP_LINE(),
+    );
+    readable(ui, rc, (id, "all"), &tips.join(", "));
+}

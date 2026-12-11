@@ -156,9 +156,10 @@
 #. the phone's summary card: how many downloads failed
 #. {n} = a number (keep the braces as they are)
 @plural	{n} failed|{n} failed	{n} failed|{n} failed
-#. count in the main window; count in the Batch download window; count in batchphone.rs; count in a dialog box; count in the Link grabber window; count in the Add torrent window; count in torrentfiles.rs; count in torrentphone.rs; count in zipphone.rs; count in zippreview.rs
+#. count in the main window; count in the Batch download window; count in batchphone.rs; count in a dialog box; count in the Link grabber window; count in statswin.rs; count in the Add torrent window; count in torrentfiles.rs; count in torrentphone.rs; count in zipphone.rs; count in zippreview.rs
 #. how many files the pattern gives in all
 #. Link grabber: a package's row: {n} is its number of links
+#. Statistics window: how many downloads finished, in a list's row
 #. {n} = a number (keep the braces as they are)
 @plural	{n} file|{n} files	{n} file|{n} files
 #. count in the main window
@@ -446,6 +447,9 @@
 	A private torrent: the public tracker list isn't added	A private torrent: the public tracker list isn't added
 #. message or event log entry in the main window
 	A private torrent: your own trackers aren't added	A private torrent: your own trackers aren't added
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the disk (full, gone, a path too long, the file in use)
+	A problem with the disk	A problem with the disk
 #. text in the Options window
 #. Options → Sites Logins → Cookies for video sites: the tooltip of the profile box
 	A profile's name or its folder. Empty: the profile used last. For a browser built on Chromium that isn't listed (Helium, Thorium...), choose Chromium and its profile's folder.	A profile's name or its folder. Empty: the profile used last. For a browser built on Chromium that isn't listed (Helium, Thorium...), choose Chromium and its profile's folder.
@@ -805,6 +809,9 @@
 	All the uploader's	All the uploader's
 #. text in helpers.rs
 	All three are open source. MDM gets them from their official releases with its own downloader and checks each file's signature before it runs. About 140 MB, once.	All three are open source. MDM gets them from their official releases with its own downloader and checks each file's signature before it runs. About 140 MB, once.
+#. text in stats.rs
+#. Statistics window: period picker: everything recorded
+	All time	All time
 #. text in cnl.rs; text in phonesystem.rs
 #. button in the Click'n'Load window: let this site send links (remembered)
 #. the phone's notice's button: turn MDM's notifications on in Android's settings
@@ -1075,6 +1082,12 @@
 #. text in settingsnames.rs
 #. Import settings: the local automation API (status queries over MDM's command channel)
 	Automation API	Automation API
+#. text in statswin.rs
+#. Statistics window, Where from: the column of a site's average speed
+	Average speed	Average speed
+#. text in statswin.rs
+#. Statistics window, Summary: the data over the time spent downloading
+	Average speed:	Average speed:
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Azerbaijan	Azerbaijan
@@ -1210,6 +1223,9 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Burundi	Burundi
+#. text in statswin.rs
+#. Statistics window, Reliability → Records: the day with the most data finished
+	Busiest day:	Busiest day:
 #. text in the Link grabber window
 #. Link grabber, a link's status: the server asked to try later (429, 503)
 	Busy, try later	Busy, try later
@@ -1218,6 +1234,12 @@
 	Button size:	Button size:
 #. message or event log entry in the main window
 	by batch download	by batch download
+#. text in statswin.rs
+#. Statistics window, Where from: the list of categories (Video, Music...) with their data and files
+	By category	By category
+#. text in statswin.rs
+#. Statistics window, Where from: the list of kinds of download (files, videos, torrents...) with their data and files
+	By kind	By kind
 #. message or event log entry in the main window
 	by Link grabber	by Link grabber
 #. text in countries.rs
@@ -1515,7 +1537,7 @@
 	Clipboard	Clipboard
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 	Clock:	Clock:
-#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; button in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; button in rssdlg.rs; button in setup.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
+#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; button in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; button in rssdlg.rs; button in setup.rs; button in statswin.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
 #. both verbs: Verify = check the file now; Close = close the window
 #. tooltip of the × that closes the Categories pane
 #. verb: closes this window
@@ -1806,6 +1828,15 @@
 	Dark	Dark
 #. text in settingsnames.rs
 	Dark Mode support	Dark Mode support
+#. text in statswin.rs
+#. Statistics window, Summary: the data in the downloads finished in the period
+	Data downloaded:	Data downloaded:
+#. text in statswin.rs
+#. Statistics window, Summary: the chart's title: data finished each day
+	Data per day	Data per day
+#. text in statswin.rs
+#. Statistics window, Summary: the chart's title: data finished each month
+	Data per month	Data per month
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 	Date order:	Date order:
 #. page title in the Options window; text in settingsnames.rs
@@ -2438,8 +2469,9 @@
 #. the phone's Home page: the count of the downloads that failed
 #. the phone's filter chip: the downloads that failed
 	Failed	Failed
-#. text in a dialog box
+#. text in a dialog box; text in statswin.rs
 #. label over the list of the downloads of the group that failed
+#. Statistics window, Reliability: downloads that failed in the period (each failure counts)
 	Failed:	Failed:
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -2456,6 +2488,9 @@
 #. text in the Download video window
 #. tooltip of "Quick cut, at keyframes" in Download video: what it does
 	Fast: the streams are copied as they are, so the part may start a little before From	Fast: the streams are copied as they are, so the part may start a little before From
+#. text in statswin.rs
+#. Statistics window, Reliability → Records: the highest average speed of one download
+	Fastest download:	Fastest download:
 #. text in phonedl.rs
 #. the phone's sort dialog: the fastest downloads at the top
 	Fastest first	Fastest first
@@ -2514,15 +2549,19 @@
 #. text in preview.rs
 #. label in the preview pane: whether the downloaded file is still where it was saved
 	File:	File:
-#. text in batchphone.rs; text in filetreeview.rs; text in phonefiletree.rs; text in phonetorrent.rs; text in a download's progress window; text in torrentphone.rs
+#. text in batchphone.rs; text in filetreeview.rs; text in phonefiletree.rs; text in phonetorrent.rs; text in a download's progress window; text in stats.rs; text in torrentphone.rs
 #. the phone's Batch download: the heading over the files the pattern makes
 #. tab title: the torrent's files
+#. Statistics window: a kind of download: an ordinary file from a web address
 	Files	Files
 #. window title in a dialog box; text in a dialog box
 	Files already there	Files already there
 #. text in gallerydlg.rs; text in galleryphone.rs
 #. label before the box for how many of a gallery's files to download at most
 	Files at most	Files at most
+#. text in statswin.rs
+#. Statistics window, Summary: how many downloads finished in the period
+	Files finished:	Files finished:
 #. text in the Add torrent window; text in torrentphone.rs
 #. {folder} = the folder the torrent's files are saved in
 	Files go to: {folder}	Files go to: {folder}
@@ -2575,8 +2614,9 @@
 #. text in phonedl.rs
 #. the phone's delete sheet, with unfinished downloads among those deleted: under "Remove from the list only"
 	Finished files stay; unfinished parts are deleted	Finished files stay; unfinished parts are deleted
-#. text in preview.rs
+#. text in preview.rs; text in statswin.rs
 #. label in the preview pane: when the download finished
+#. Statistics window, Reliability: downloads that finished in the period
 	Finished:	Finished:
 #. text in phonekit.rs; text in a download's progress window
 #. a download's stage on the phone after its last byte (checks, moving the file)
@@ -2750,6 +2790,9 @@
 	From {low} to {high}	From {low} to {high}
 #. text in the Batch download window; text in batchphone.rs
 	From:	From:
+#. text in stats.rs
+#. Statistics window: a kind of download: from an FTP server
+	FTP	FTP
 #. checkbox in the Options window
 	ftp	ftp
 #. tooltip (why a control is greyed) in the Options window
@@ -2761,6 +2804,9 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Gabon	Gabon
+#. text in stats.rs
+#. Statistics window: a kind of download: image galleries (gallery-dl)
+	Galleries	Galleries
 #. text in galleryphone.rs
 #. the phone's Download a gallery: gallery-dl has no copy for Android that MDM can install
 	Galleries need gallery-dl, which MDM can't install on a phone yet. Add the pictures as files instead (Add link).	Galleries need gallery-dl, which MDM can't install on a phone yet. Add the pictures as files instead (Add link).
@@ -3335,6 +3381,9 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Kenya	Kenya
+#. text in statswin.rs
+#. Statistics window: a note at its foot: the statistics are kept and shown on this computer only
+	Kept on this computer only.	Kept on this computer only.
 #. text in the Add torrent window
 #. Add trackers: under the box
 	Kept with the torrent, after the trackers it has.	Kept with the torrent, after the trackers it has.
@@ -3373,9 +3422,18 @@
 #. message or event log entry in the main window
 #. RSS: a feed bigger than MDM reads (5 MB)
 	larger than a feed can be	larger than a feed can be
+#. text in statswin.rs
+#. Statistics window, Reliability → Records: the largest file finished
+	Largest file:	Largest file:
 #. text in phonedl.rs
 #. the phone's sort dialog: the biggest files at the top
 	Largest first	Largest first
+#. text in stats.rs
+#. Statistics window: period picker: today and the 29 days before
+	Last 30 days	Last 30 days
+#. text in stats.rs
+#. Statistics window: period picker: today and the 6 days before
+	Last 7 days	Last 7 days
 #. text in the Batch download window; text in batchphone.rs
 	Last file:	Last file:
 #. text in the Options window
@@ -3970,12 +4028,18 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Morocco	Morocco
+#. text in statswin.rs
+	Most common failure reasons	Most common failure reasons
 #. text in playlistdlg.rs
 #. a quality in Download video for a whole playlist: each video's best H.264 video with AAC sound, an MP4 that every video editor, TV and phone plays; keep "(H.264 + AAC)" as it is
 	Most compatible (H.264 + AAC)	Most compatible (H.264 + AAC)
 #. text in the Download video window
 #. a choice in the Download video window: the best H.264 video with AAC sound, an MP4 that every video editor, TV and phone plays; keep "(H.264 + AAC)" as it is; {height} is the resolution (1080p)
 	Most compatible (H.264 + AAC) · {height}	Most compatible (H.264 + AAC) · {height}
+#. text in statswin.rs
+#. Statistics window, Summary: beside the chart: its tallest bar's data; {size} is e.g. 1.2 GB
+#. {size} = a file size such as "4.2 MB" (keep the braces as they are)
+	Most: {size}	Most: {size}
 #. text in phoneforms.rs; button in a download's Properties window
 #. verb: move the file to another folder
 	Move	Move
@@ -4390,6 +4454,9 @@
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: no feed ticked means the rule watches all of them
 	None ticked: every feed.	None ticked: every feed.
+#. text in statswin.rs
+#. Statistics window: no speed to show (nothing timed in the period)
+	None yet	None yet
 #. text in phonetorrent.rs; text in a download's progress window
 	None: peers come from the DHT and other peers	None: peers come from the DHT and other peers
 #. text in countries.rs
@@ -4517,6 +4584,9 @@
 #. message or event log entry in the main window
 #. the phone's empty Downloading filter: its title
 	Nothing is downloading	Nothing is downloading
+#. text in statswin.rs
+#. Statistics window: nothing recorded in the period
+	Nothing recorded in this period yet. Downloads count here once they finish, fail or are removed before finishing.	Nothing recorded in this period yet. Downloads count here once they finish, fail or are removed before finishing.
 #. message or event log entry in the main window
 	Nothing to download in {item}: drop links, a .torrent file, or a list of addresses (.txt, .ef2).	Nothing to download in {item}: drop links, a .torrent file, or a list of addresses (.txt, .ef2).
 #. message or event log entry in the main window
@@ -4969,6 +5039,9 @@
 #. text in the Add torrent window
 #. a magnet link's lookup, after 30 seconds: peers are known but none answered
 	Peers were found, but none answered yet. A firewall or a VPN may be blocking the connections.	Peers were found, but none answered yet. A firewall or a VPN may be blocking the connections.
+#. text in statswin.rs
+#. Statistics window: label before the period picker
+	Period:	Period:
 #. option (radio button) in the Scheduler window
 	Periodic synchronization	Periodic synchronization
 #. text in countries.rs
@@ -5193,6 +5266,10 @@
 #. text in the Add torrent window
 #. the trailing ... means it is still going on: keep it
 	Reading the file list...	Reading the file list...
+#. text in statswin.rs
+#. Statistics window: while the record is being read
+#. the trailing ... means it is still going on: keep it
+	Reading the statistics...	Reading the statistics...
 #. text in the Add torrent window; text in torrentphone.rs
 #. the trailing ... means it is still going on: keep it
 	Reading the torrent...	Reading the torrent...
@@ -5239,6 +5316,9 @@
 #. a live stream's status: yt-dlp records it (it shows no progress, only the size so far)
 #. the trailing ... means it is still going on: keep it
 	Recording...	Recording...
+#. text in statswin.rs
+#. Statistics window, Reliability: the period's records (largest file, fastest download, busiest day)
+	Records	Records
 #. message or event log entry in the main window; text in archtest.rs
 #. window title, verb: download the file again from the start
 	Redownload	Redownload
@@ -5265,6 +5345,9 @@
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: the two boxes above hold regular expressions
 	Regular expressions	Regular expressions
+#. text in statswin.rs
+#. Statistics window: the tab with finished, failed and cancelled downloads, failure reasons and records
+	Reliability	Reliability
 #. text in phonebrowser.rs
 #. the phone's browser: a button, load the page again
 	Reload	Reload
@@ -5322,6 +5405,9 @@
 #. the phone's message after a download was removed from the list, with Undo
 #. {name} = a file name (keep the braces as they are)
 	Removed "{name}"	Removed "{name}"
+#. text in statswin.rs
+#. Statistics window, Reliability: downloads removed from the list before they finished, in the period
+	Removed before finishing:	Removed before finishing:
 #. text in phonesystem.rs
 #. the phone's message after a download left a queue
 	Removed from the queue	Removed from the queue
@@ -6033,6 +6119,9 @@
 	some of its volumes are still downloading	some of its volumes are still downloading
 #. text in a dialog box
 	Some of the torrent's files are already in this folder:	Some of the torrent's files are already in this folder:
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason none of the others
+	Something else	Something else
 #. text in phonedl.rs
 	Sort	Sort
 #. text in phonedl.rs
@@ -6204,6 +6293,9 @@
 #. text in the Options window
 #. column title: the account's state (premium, days left)
 	State	State
+#. text in statswin.rs
+#. the Statistics window's title (Downloads → Statistics...)
+	Statistics	Statistics
 #. text in the Link grabber window; group box title in the Options window; text in phonedl.rs; text in a download's progress window; text in the Scheduler window; text in torrentfiles.rs
 #. the phone's sort dialog: grouped by status (downloading, paused, finished...)
 #. noun: label before the download's state
@@ -6327,6 +6419,9 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Sudan	Sudan
+#. text in statswin.rs
+#. Statistics window: the tab with the totals and the chart of data per day
+	Summary	Summary
 #. text in the Options window; text in phoneoptions.rs; text in the Scheduler window; text in settingsnames.rs
 	Sunday	Sunday
 #. link (opens a web page) in the Help menu's windows (About, updates, shortcuts, Tell a friend)
@@ -6589,6 +6684,9 @@
 	The computer will shut down in {n} seconds.	The computer will shut down in {n} seconds.
 #. text in errors.rs
 	the connection closed before the part was complete	the connection closed before the part was complete
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the connection failed (no network, a timeout, a refused connection)
+	The connection failed	The connection failed
 #. text in the Download video window
 #. the phone's Download video page: the connection to the site broke off while the page was read (a network filter, a weak connection)
 	The connection to the site broke off. Check the phone's internet connection, then look it up again.	The connection to the site broke off. Check the phone's internet connection, then look it up again.
@@ -6668,6 +6766,9 @@
 #. text in the Refresh download address window
 #. error in the Refresh download address window when the file on the server changed (different ETag, date, or digest)
 	The file at that address has changed on the server.	The file at that address has changed on the server.
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the file on the server changed, or the server couldn't resume it
+	The file changed on the server	The file changed on the server
 #. text in errors.rs
 	the file changed on the server	the file changed on the server
 #. message or event log entry in the main window
@@ -6857,6 +6958,9 @@
 	The server has a problem. Try again later.	The server has a problem. Try again later.
 #. text in errors.rs
 	the server is busy ({status}); try again later	the server is busy ({status}); try again later
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the server answered with an error code; {code} is its number (404, 503)
+	The server refused (HTTP {code})	The server refused (HTTP {code})
 #. text in phonesystem.rs
 #. why a download failed (phone): the server refused access (403); the link may have expired
 	The server refused access. The link may have expired: get a new one.	The server refused access. The link may have expired: get a new one.
@@ -6888,6 +6992,9 @@
 #. tooltip (why a control is greyed) in the Download video window; text in videophone.rs
 #. why Part is greyed in Download video: the site doesn't say how long the video is (a live stream, for one)
 	The site doesn't say how long this video is	The site doesn't say how long this video is
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the site sent a web page, a bot check or asked to wait
+	The site held it back	The site held it back
 #. text in errors.rs
 #. why a download failed (#701): a file host answered with its own web page (a countdown before the link, a captcha, a sign-in) where the file was expected. The browser gets past it; MDM's browser extension then hands the real file back to MDM
 	the site sent a web page instead of the file (a waiting page, a captcha or a sign-in): open the link in your browser, finish there, and the download comes back to MDM	the site sent a web page instead of the file (a waiting page, a captcha or a sign-in): open the link in your browser, finish there, and the download comes back to MDM
@@ -6944,6 +7051,10 @@
 #. text in errors.rs
 #. why a download failed: the issuer of the site's security certificate took it back
 	the site's security certificate was revoked by its issuer, so MDM won't trust it	the site's security certificate was revoked by its issuer, so MDM won't trust it
+#. text in statswin.rs
+#. Statistics window: the record couldn't be read; {error} is the system's reason
+#. {error} = an error message (keep the braces as they are)
+	The statistics couldn't be read: {error}	The statistics couldn't be read: {error}
 #. text in crashui.rs
 #. crash report window: the symbols couldn't be downloaded; the report still works
 	The symbols couldn't be fetched: some lines of the report show addresses instead of names (the developers can still read them).	The symbols couldn't be fetched: some lines of the report show addresses instead of names (the developers can still read them).
@@ -7254,6 +7365,9 @@
 #. text in the Download video window
 #. the Download video window: the video needs the user to be signed in
 	This video needs you to be signed in. Use the Download video button over it in your browser, which passes your sign-in on, or choose your browser in Options → Sites Logins → Cookies for video sites.	This video needs you to be signed in. Use the Download video button over it in your browser, which passes your sign-in on, or choose your browser in Options → Sites Logins → Cookies for video sites.
+#. text in stats.rs
+#. Statistics window: period picker: since January 1
+	This year	This year
 #. text in errors.rs
 #. Zip preview (#1775): a ZIP split over several files (volumes): its files can't be fetched one by one
 	this ZIP is split over several files, so its files can't be downloaded one by one: download every part	this ZIP is split over several files, so its files can't be downloaded one by one: download every part
@@ -7296,6 +7410,9 @@
 	Ticked: {files}, {size}	Ticked: {files}, {size}
 #. text in a download's progress window; text in the Scheduler window
 	Time left	Time left
+#. text in statswin.rs
+#. Statistics window, Summary: the time downloads were receiving data (paused, queued or waiting doesn't count)
+	Time spent downloading:	Time spent downloading:
 #. text in sharelimits.rs
 #. the phone's Share limits page: how long a finished torrent may share without sending anything to anyone
 	Time without uploading	Time without uploading
@@ -7319,6 +7436,9 @@
 	To start the queue at its start time while Mister Download Manager is closed, Android needs it allowed in Alarms & reminders. Without it, the queue starts by itself only while the app is open; otherwise a notice around the start time lets you start it.	To start the queue at its start time while Mister Download Manager is closed, Android needs it allowed in Alarms & reminders. Without it, the queue starts by itself only while the app is open; otherwise a notice around the start time lets you start it.
 #. text in the Batch download window; text in batchphone.rs
 	To:	To:
+#. text in stats.rs
+#. Statistics window: period picker: since midnight
+	Today	Today
 #. text in phone.rs
 #. the phone's download row: when it finished, today; {time} = 10:42 or 10:42 AM
 #. {time} = a time of day (keep the braces as they are)
@@ -7341,6 +7461,9 @@
 	Tonga	Tonga
 #. text in errors.rs
 	too many redirects	too many redirects
+#. text in statswin.rs
+#. Statistics window, Where from: the sites MDM downloaded the most data from (host names only)
+	Top sites	Top sites
 #. text in settingsnames.rs
 #. Import settings: Speed Limiter: the top speed of all downloads together
 	Top speed for all downloads together	Top speed for all downloads together
@@ -7372,8 +7495,9 @@
 #. text in torrent downloads
 #. an error: Torrent settings ask for the proxy, and Options → Proxy / Socks has no SOCKS5 one
 	Torrent settings say to use the proxy, but Proxy / Socks has no SOCKS5 proxy	Torrent settings say to use the proxy, but Proxy / Socks has no SOCKS5 proxy
-#. text in the download list (sizes, speeds, status); text in phonesettings.rs
+#. text in the download list (sizes, speeds, status); text in phonesettings.rs; text in stats.rs
 #. category name: torrent downloads (BitTorrent)
+#. Statistics window: a kind of download: torrents and magnet links
 	Torrents	Torrents
 #. text in torrent downloads
 #. an error, with the reason
@@ -7843,8 +7967,9 @@
 #. text in videophone.rs
 #. the phone's Download video page, Save to: the Video category's folder; {folder} where it is
 	Video: {folder}	Video: {folder}
-#. text in phonesettings.rs; text in playlistdlg.rs
+#. text in phonesettings.rs; text in playlistdlg.rs; text in stats.rs
 #. what a screen reader calls the list of a playlist's videos
+#. Statistics window: a kind of download: videos from a page (yt-dlp)
 	Videos	Videos
 #. group box title in the Options window; text in settingsnames.rs
 #. Options → Regional: group box title: the language of a video's sound, for videos that come with several (dubbed ones)
@@ -8004,6 +8129,9 @@
 #. text in settingsio.rs
 #. Import settings: what a changed setting does (the categories' folders)
 	Where downloads are saved	Where downloads are saved
+#. text in statswin.rs
+#. Statistics window: the tab with data by category, by kind of download and by site
+	Where from	Where from
 #. text in settingsio.rs
 #. Import settings: what a changed setting does (the proxy, DNS, site rules)
 	Where MDM's connections go	Where MDM's connections go
@@ -8530,6 +8658,10 @@
 #. the phone's message after downloads were removed from the list, with Undo
 #. {n} = a number (keep the braces as they are)
 	{n} download removed	{n} download removed
+#. text in statswin.rs
+#. Statistics window: lines of the record that couldn't be read (cut short, edited); {n} is how many
+#. {n} = a number (keep the braces as they are)
+	{n} lines of the record couldn't be read and are left out.	{n} lines of the record couldn't be read and are left out.
 #. text in zipphone.rs; text in zippreview.rs
 #. Zip preview, under the list: {n} files of the ZIP aren't listed because MDM can't take them out on their own: encrypted ones, ones packed in a way MDM can't unpack from the server, links, or names that would leave their folder; the whole archive still downloads
 #. {n} = a number (keep the braces as they are)
@@ -10064,6 +10196,11 @@ menu	Speed &Limiter	Speed &Limiter
 menu	Start &queue	Start &queue
 #. menu command in the main window
 menu	Start now	Start now
+#. menu command in the main window
+#. menu item: opens the Statistics window (how much, how fast and from where MDM downloaded)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#. the trailing ... means it opens a window: keep it
+menu	Stat&istics...	Stat&istics...
 #. menu command in the main window
 #. verb: stops the queue
 menu	Stop	Stop

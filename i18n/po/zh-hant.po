@@ -326,9 +326,10 @@ msgid "{n} failed"
 msgid_plural "{n} failed"
 msgstr[0] "{n} 個失敗"
 
-#. count in the main window; count in the Batch download window; count in batchphone.rs; count in a dialog box; count in the Link grabber window; count in the Add torrent window; count in torrentfiles.rs; count in torrentphone.rs; count in zipphone.rs; count in zippreview.rs
+#. count in the main window; count in the Batch download window; count in batchphone.rs; count in a dialog box; count in the Link grabber window; count in statswin.rs; count in the Add torrent window; count in torrentfiles.rs; count in torrentphone.rs; count in zipphone.rs; count in zippreview.rs
 #. how many files the pattern gives in all
 #. Link grabber: a package's row: {n} is its number of links
+#. Statistics window: how many downloads finished, in a list's row
 #. {n} = a number (keep the braces as they are)
 msgctxt "@plural"
 msgid "{n} file"
@@ -851,6 +852,11 @@ msgstr "私人 torrent：未新增公開追蹤器清單"
 #. message or event log entry in the main window
 msgid "A private torrent: your own trackers aren't added"
 msgstr "私人 torrent：未新增您自己的追蹤器"
+
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the disk (full, gone, a path too long, the file in use)
+msgid "A problem with the disk"
+msgstr ""
 
 #. text in the Options window
 #. Options → Sites Logins → Cookies for video sites: the tooltip of the profile box
@@ -1449,6 +1455,11 @@ msgstr "上傳者所有"
 msgid "All three are open source. MDM gets them from their official releases with its own downloader and checks each file's signature before it runs. About 140 MB, once."
 msgstr "這三個都是開放原始碼。MDM 會從其官方版本下載，並在執行前檢查每個檔案的簽章。大約 140 MB，一次性。"
 
+#. text in stats.rs
+#. Statistics window: period picker: everything recorded
+msgid "All time"
+msgstr ""
+
 #. text in cnl.rs; text in phonesystem.rs
 #. button in the Click'n'Load window: let this site send links (remembered)
 #. the phone's notice's button: turn MDM's notifications on in Android's settings
@@ -1897,6 +1908,16 @@ msgstr "自動開始下載以下檔案類型:"
 msgid "Automation API"
 msgstr "自動化 API"
 
+#. text in statswin.rs
+#. Statistics window, Where from: the column of a site's average speed
+msgid "Average speed"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window, Summary: the data over the time spent downloading
+msgid "Average speed:"
+msgstr ""
+
 #. text in countries.rs
 #. a country's name (where a download's server is)
 msgid "Azerbaijan"
@@ -2124,6 +2145,11 @@ msgstr "布吉納法索"
 msgid "Burundi"
 msgstr "蒲隆地"
 
+#. text in statswin.rs
+#. Statistics window, Reliability → Records: the day with the most data finished
+msgid "Busiest day:"
+msgstr ""
+
 #. text in the Link grabber window
 #. Link grabber, a link's status: the server asked to try later (429, 503)
 msgid "Busy, try later"
@@ -2137,6 +2163,16 @@ msgstr "按鈕大小："
 #. message or event log entry in the main window
 msgid "by batch download"
 msgstr "透過批次下載"
+
+#. text in statswin.rs
+#. Statistics window, Where from: the list of categories (Video, Music...) with their data and files
+msgid "By category"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window, Where from: the list of kinds of download (files, videos, torrents...) with their data and files
+msgid "By kind"
+msgstr ""
 
 #. message or event log entry in the main window
 msgid "by Link grabber"
@@ -2625,7 +2661,7 @@ msgstr "剪貼簿"
 msgid "Clock:"
 msgstr "時鐘："
 
-#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; button in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; button in rssdlg.rs; button in setup.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
+#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; button in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; button in rssdlg.rs; button in setup.rs; button in statswin.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
 #. both verbs: Verify = check the file now; Close = close the window
 #. tooltip of the × that closes the Categories pane
 #. verb: closes this window
@@ -3109,6 +3145,21 @@ msgstr "深色"
 #. text in settingsnames.rs
 msgid "Dark Mode support"
 msgstr "深色模式支援"
+
+#. text in statswin.rs
+#. Statistics window, Summary: the data in the downloads finished in the period
+msgid "Data downloaded:"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window, Summary: the chart's title: data finished each day
+msgid "Data per day"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window, Summary: the chart's title: data finished each month
+msgid "Data per month"
+msgstr ""
 
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 msgid "Date order:"
@@ -4178,8 +4229,9 @@ msgstr "正在解壓縮..."
 msgid "Failed"
 msgstr "失敗"
 
-#. text in a dialog box
+#. text in a dialog box; text in statswin.rs
 #. label over the list of the downloads of the group that failed
+#. Statistics window, Reliability: downloads that failed in the period (each failure counts)
 msgid "Failed:"
 msgstr "失敗："
 
@@ -4207,6 +4259,11 @@ msgstr "從任何應用程式或網路快速下載並持續進行。"
 #. tooltip of "Quick cut, at keyframes" in Download video: what it does
 msgid "Fast: the streams are copied as they are, so the part may start a little before From"
 msgstr "快速：串流會依原樣複製，因此部分內容可能會在「從」時間之前一點點開始"
+
+#. text in statswin.rs
+#. Statistics window, Reliability → Records: the highest average speed of one download
+msgid "Fastest download:"
+msgstr ""
 
 #. text in phonedl.rs
 #. the phone's sort dialog: the fastest downloads at the top
@@ -4308,9 +4365,10 @@ msgstr "檔案類型:"
 msgid "File:"
 msgstr "檔案："
 
-#. text in batchphone.rs; text in filetreeview.rs; text in phonefiletree.rs; text in phonetorrent.rs; text in a download's progress window; text in torrentphone.rs
+#. text in batchphone.rs; text in filetreeview.rs; text in phonefiletree.rs; text in phonetorrent.rs; text in a download's progress window; text in stats.rs; text in torrentphone.rs
 #. the phone's Batch download: the heading over the files the pattern makes
 #. tab title: the torrent's files
+#. Statistics window: a kind of download: an ordinary file from a web address
 msgid "Files"
 msgstr "檔案"
 
@@ -4322,6 +4380,11 @@ msgstr "檔案已存在"
 #. label before the box for how many of a gallery's files to download at most
 msgid "Files at most"
 msgstr "最多檔案數"
+
+#. text in statswin.rs
+#. Statistics window, Summary: how many downloads finished in the period
+msgid "Files finished:"
+msgstr ""
 
 #. text in the Add torrent window; text in torrentphone.rs
 #. {folder} = the folder the torrent's files are saved in
@@ -4411,8 +4474,9 @@ msgstr "已完成的下載項目會顯示在此處。"
 msgid "Finished files stay; unfinished parts are deleted"
 msgstr "已完成的檔案會保留；未完成的部分會刪除"
 
-#. text in preview.rs
+#. text in preview.rs; text in statswin.rs
 #. label in the preview pane: when the download finished
+#. Statistics window, Reliability: downloads that finished in the period
 msgid "Finished:"
 msgstr "已完成："
 
@@ -4708,6 +4772,11 @@ msgstr "從 {low} 到 {high}"
 msgid "From:"
 msgstr "從:"
 
+#. text in stats.rs
+#. Statistics window: a kind of download: from an FTP server
+msgid "FTP"
+msgstr ""
+
 #. checkbox in the Options window
 msgid "ftp"
 msgstr "FTP"
@@ -4726,6 +4795,11 @@ msgstr "完整"
 #. a country's name (where a download's server is)
 msgid "Gabon"
 msgstr "加彭"
+
+#. text in stats.rs
+#. Statistics window: a kind of download: image galleries (gallery-dl)
+msgid "Galleries"
+msgstr ""
 
 #. text in galleryphone.rs
 #. the phone's Download a gallery: gallery-dl has no copy for Android that MDM can install
@@ -5687,6 +5761,11 @@ msgstr "保留清單中的項目，若未完成則繼續"
 msgid "Kenya"
 msgstr "肯亞"
 
+#. text in statswin.rs
+#. Statistics window: a note at its foot: the statistics are kept and shown on this computer only
+msgid "Kept on this computer only."
+msgstr ""
+
 #. text in the Add torrent window
 #. Add trackers: under the box
 msgid "Kept with the torrent, after the trackers it has."
@@ -5751,10 +5830,25 @@ msgstr "寮國"
 msgid "larger than a feed can be"
 msgstr "大於摘要可讀取的大小"
 
+#. text in statswin.rs
+#. Statistics window, Reliability → Records: the largest file finished
+msgid "Largest file:"
+msgstr ""
+
 #. text in phonedl.rs
 #. the phone's sort dialog: the biggest files at the top
 msgid "Largest first"
 msgstr "最大優先"
+
+#. text in stats.rs
+#. Statistics window: period picker: today and the 29 days before
+msgid "Last 30 days"
+msgstr ""
+
+#. text in stats.rs
+#. Statistics window: period picker: today and the 6 days before
+msgid "Last 7 days"
+msgstr ""
 
 #. text in the Batch download window; text in batchphone.rs
 msgid "Last file:"
@@ -6740,6 +6834,10 @@ msgstr "更多品質與格式"
 msgid "Morocco"
 msgstr "摩洛哥"
 
+#. text in statswin.rs
+msgid "Most common failure reasons"
+msgstr ""
+
 #. text in playlistdlg.rs
 #. a quality in Download video for a whole playlist: each video's best H.264 video with AAC sound, an MP4 that every video editor, TV and phone plays; keep "(H.264 + AAC)" as it is
 msgid "Most compatible (H.264 + AAC)"
@@ -6749,6 +6847,12 @@ msgstr "最相容 (H.264 + AAC)"
 #. a choice in the Download video window: the best H.264 video with AAC sound, an MP4 that every video editor, TV and phone plays; keep "(H.264 + AAC)" as it is; {height} is the resolution (1080p)
 msgid "Most compatible (H.264 + AAC) · {height}"
 msgstr "最相容 (H.264 + AAC) · {height}"
+
+#. text in statswin.rs
+#. Statistics window, Summary: beside the chart: its tallest bar's data; {size} is e.g. 1.2 GB
+#. {size} = a file size such as "4.2 MB" (keep the braces as they are)
+msgid "Most: {size}"
+msgstr ""
 
 #. text in phoneforms.rs; button in a download's Properties window
 #. verb: move the file to another folder
@@ -7448,6 +7552,11 @@ msgstr "此頁面沒有字幕"
 msgid "None ticked: every feed."
 msgstr "未勾選：所有 RSS 摘要。"
 
+#. text in statswin.rs
+#. Statistics window: no speed to show (nothing timed in the period)
+msgid "None yet"
+msgstr ""
+
 #. text in phonetorrent.rs; text in a download's progress window
 msgid "None: peers come from the DHT and other peers"
 msgstr "無：對等節點來自 DHT 和其他對等節點"
@@ -7662,6 +7771,11 @@ msgstr "尚未完成任何項目"
 #. the phone's empty Downloading filter: its title
 msgid "Nothing is downloading"
 msgstr "沒有正在下載的項目"
+
+#. text in statswin.rs
+#. Statistics window: nothing recorded in the period
+msgid "Nothing recorded in this period yet. Downloads count here once they finish, fail or are removed before finishing."
+msgstr ""
 
 #. message or event log entry in the main window
 msgid "Nothing to download in {item}: drop links, a .torrent file, or a list of addresses (.txt, .ef2)."
@@ -8419,6 +8533,11 @@ msgstr "同儕"
 msgid "Peers were found, but none answered yet. A firewall or a VPN may be blocking the connections."
 msgstr "已找到對等節點，但尚未有任何回應。防火牆或 VPN 可能正在封鎖連線。"
 
+#. text in statswin.rs
+#. Statistics window: label before the period picker
+msgid "Period:"
+msgstr ""
+
 #. option (radio button) in the Scheduler window
 msgid "Periodic synchronization"
 msgstr "定期同步處理"
@@ -8795,6 +8914,12 @@ msgstr "正在讀取當機資料…"
 msgid "Reading the file list..."
 msgstr "正在讀取檔案清單..."
 
+#. text in statswin.rs
+#. Statistics window: while the record is being read
+#. the trailing ... means it is still going on: keep it
+msgid "Reading the statistics..."
+msgstr ""
+
 #. text in the Add torrent window; text in torrentphone.rs
 #. the trailing ... means it is still going on: keep it
 msgid "Reading the torrent..."
@@ -8867,6 +8992,11 @@ msgstr "重新檢查失敗：{error}"
 msgid "Recording..."
 msgstr "正在錄製..."
 
+#. text in statswin.rs
+#. Statistics window, Reliability: the period's records (largest file, fastest download, busiest day)
+msgid "Records"
+msgstr ""
+
 #. message or event log entry in the main window; text in archtest.rs
 #. window title, verb: download the file again from the start
 msgid "Redownload"
@@ -8910,6 +9040,11 @@ msgstr "地區"
 #. RSS feeds window, Download rules: the two boxes above hold regular expressions
 msgid "Regular expressions"
 msgstr "正規表示式"
+
+#. text in statswin.rs
+#. Statistics window: the tab with finished, failed and cancelled downloads, failure reasons and records
+msgid "Reliability"
+msgstr ""
 
 #. text in phonebrowser.rs
 #. the phone's browser: a button, load the page again
@@ -9003,6 +9138,11 @@ msgstr "從清單中移除 {name}？"
 #. {name} = a file name (keep the braces as they are)
 msgid "Removed \"{name}\""
 msgstr "已移除「{name}」"
+
+#. text in statswin.rs
+#. Statistics window, Reliability: downloads removed from the list before they finished, in the period
+msgid "Removed before finishing:"
+msgstr ""
 
 #. text in phonesystem.rs
 #. the phone's message after a download left a queue
@@ -10185,6 +10325,11 @@ msgstr "其中一些磁碟區仍在下載中"
 msgid "Some of the torrent's files are already in this folder:"
 msgstr "此 torrent 的部分檔案已在此資料夾中："
 
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason none of the others
+msgid "Something else"
+msgstr ""
+
 #. text in phonedl.rs
 msgid "Sort"
 msgstr "排序"
@@ -10472,6 +10617,11 @@ msgstr "隨應用程式啟動"
 msgid "State"
 msgstr "狀態"
 
+#. text in statswin.rs
+#. the Statistics window's title (Downloads → Statistics...)
+msgid "Statistics"
+msgstr ""
+
 #. text in the Link grabber window; group box title in the Options window; text in phonedl.rs; text in a download's progress window; text in the Scheduler window; text in torrentfiles.rs
 #. the phone's sort dialog: grouped by status (downloading, paused, finished...)
 #. noun: label before the download's state
@@ -10672,6 +10822,11 @@ msgstr "{language} 字幕無法下載：{site} 拒絕 (要求過多)。"
 #. a country's name (where a download's server is)
 msgid "Sudan"
 msgstr "蘇丹"
+
+#. text in statswin.rs
+#. Statistics window: the tab with the totals and the chart of data per day
+msgid "Summary"
+msgstr ""
 
 #. text in the Options window; text in phoneoptions.rs; text in the Scheduler window; text in settingsnames.rs
 msgid "Sunday"
@@ -11115,6 +11270,11 @@ msgstr "電腦將在 {n} 秒後關機。"
 msgid "the connection closed before the part was complete"
 msgstr "連線在部分內容完成前已中斷"
 
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the connection failed (no network, a timeout, a refused connection)
+msgid "The connection failed"
+msgstr ""
+
 #. text in the Download video window
 #. the phone's Download video page: the connection to the site broke off while the page was read (a network filter, a weak connection)
 msgid "The connection to the site broke off. Check the phone's internet connection, then look it up again."
@@ -11249,6 +11409,11 @@ msgstr "檔案已損壞。請重新傳送。"
 #. error in the Refresh download address window when the file on the server changed (different ETag, date, or digest)
 msgid "The file at that address has changed on the server."
 msgstr "伺服器上該位址的檔案已變更。"
+
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the file on the server changed, or the server couldn't resume it
+msgid "The file changed on the server"
+msgstr ""
 
 #. text in errors.rs
 msgid "the file changed on the server"
@@ -11571,6 +11736,11 @@ msgstr "伺服器發生問題。請稍後再試。"
 msgid "the server is busy ({status}); try again later"
 msgstr "伺服器忙碌（{status}）；請稍後再試"
 
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the server answered with an error code; {code} is its number (404, 503)
+msgid "The server refused (HTTP {code})"
+msgstr ""
+
 #. text in phonesystem.rs
 #. why a download failed (phone): the server refused access (403); the link may have expired
 msgid "The server refused access. The link may have expired: get a new one."
@@ -11621,6 +11791,11 @@ msgstr "無法連線到網站：請檢查位址和手機的網際網路連線，
 #. why Part is greyed in Download video: the site doesn't say how long the video is (a live stream, for one)
 msgid "The site doesn't say how long this video is"
 msgstr "網站未提供此影片的長度"
+
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the site sent a web page, a bot check or asked to wait
+msgid "The site held it back"
+msgstr ""
 
 #. text in errors.rs
 #. why a download failed (#701): a file host answered with its own web page (a countdown before the link, a captcha, a sign-in) where the file was expected. The browser gets past it; MDM's browser extension then hands the real file back to MDM
@@ -11715,6 +11890,12 @@ msgstr "網站的安全性憑證遭到拒絕，因此 MDM 無法確定這是真�
 #. why a download failed: the issuer of the site's security certificate took it back
 msgid "the site's security certificate was revoked by its issuer, so MDM won't trust it"
 msgstr "網站的安全性憑證已由其發行者撤銷，因此 MDM 不會信任它"
+
+#. text in statswin.rs
+#. Statistics window: the record couldn't be read; {error} is the system's reason
+#. {error} = an error message (keep the braces as they are)
+msgid "The statistics couldn't be read: {error}"
+msgstr ""
 
 #. text in crashui.rs
 #. crash report window: the symbols couldn't be downloaded; the report still works
@@ -12238,6 +12419,11 @@ msgstr "此視訊受保護 (DRM)：沒有工具可以儲存它。"
 msgid "This video needs you to be signed in. Use the Download video button over it in your browser, which passes your sign-in on, or choose your browser in Options → Sites Logins → Cookies for video sites."
 msgstr "此視訊需要您登入。請使用瀏覽器中視訊上方的「下載視訊」按鈕，該按鈕會傳遞您的登入資訊，或在「選項」→「網站登入」→「視訊網站的 Cookie」中選擇您的瀏覽器。"
 
+#. text in stats.rs
+#. Statistics window: period picker: since January 1
+msgid "This year"
+msgstr ""
+
 #. text in errors.rs
 #. Zip preview (#1775): a ZIP split over several files (volumes): its files can't be fetched one by one
 msgid "this ZIP is split over several files, so its files can't be downloaded one by one: download every part"
@@ -12308,6 +12494,11 @@ msgstr "已勾選：{files}，{size}"
 msgid "Time left"
 msgstr "剩餘時間"
 
+#. text in statswin.rs
+#. Statistics window, Summary: the time downloads were receiving data (paused, queued or waiting doesn't count)
+msgid "Time spent downloading:"
+msgstr ""
+
 #. text in sharelimits.rs
 #. the phone's Share limits page: how long a finished torrent may share without sending anything to anyone
 msgid "Time without uploading"
@@ -12347,6 +12538,11 @@ msgstr "若要在 Mister Download Manager 關閉時於預定時間啟動佇列�
 msgid "To:"
 msgstr "到:"
 
+#. text in stats.rs
+#. Statistics window: period picker: since midnight
+msgid "Today"
+msgstr ""
+
 #. text in phone.rs
 #. the phone's download row: when it finished, today; {time} = 10:42 or 10:42 AM
 #. {time} = a time of day (keep the braces as they are)
@@ -12382,6 +12578,11 @@ msgstr "東加"
 #. text in errors.rs
 msgid "too many redirects"
 msgstr "重新導向次數過多"
+
+#. text in statswin.rs
+#. Statistics window, Where from: the sites MDM downloaded the most data from (host names only)
+msgid "Top sites"
+msgstr ""
 
 #. text in settingsnames.rs
 #. Import settings: Speed Limiter: the top speed of all downloads together
@@ -12436,8 +12637,9 @@ msgstr "Torrent 設定"
 msgid "Torrent settings say to use the proxy, but Proxy / Socks has no SOCKS5 proxy"
 msgstr "Torrent 設定指示使用代理，但 Proxy / Socks 沒有 SOCKS5 代理"
 
-#. text in the download list (sizes, speeds, status); text in phonesettings.rs
+#. text in the download list (sizes, speeds, status); text in phonesettings.rs; text in stats.rs
 #. category name: torrent downloads (BitTorrent)
+#. Statistics window: a kind of download: torrents and magnet links
 msgid "Torrents"
 msgstr "Torrent"
 
@@ -13221,8 +13423,9 @@ msgstr "影片工具"
 msgid "Video: {folder}"
 msgstr "影片：{folder}"
 
-#. text in phonesettings.rs; text in playlistdlg.rs
+#. text in phonesettings.rs; text in playlistdlg.rs; text in stats.rs
 #. what a screen reader calls the list of a playlist's videos
+#. Statistics window: a kind of download: videos from a page (yt-dlp)
 msgid "Videos"
 msgstr "影片"
 
@@ -13483,6 +13686,11 @@ msgstr "當 {name} 完成後停止分享："
 #. Import settings: what a changed setting does (the categories' folders)
 msgid "Where downloads are saved"
 msgstr "下載儲存位置"
+
+#. text in statswin.rs
+#. Statistics window: the tab with data by category, by kind of download and by site
+msgid "Where from"
+msgstr ""
 
 #. text in settingsio.rs
 #. Import settings: what a changed setting does (the proxy, DNS, site rules)
@@ -14329,6 +14537,12 @@ msgstr "已暫停 {n} 個下載"
 #. {n} = a number (keep the braces as they are)
 msgid "{n} download removed"
 msgstr "已移除 {n} 個下載項目"
+
+#. text in statswin.rs
+#. Statistics window: lines of the record that couldn't be read (cut short, edited); {n} is how many
+#. {n} = a number (keep the braces as they are)
+msgid "{n} lines of the record couldn't be read and are left out."
+msgstr ""
 
 #. text in zipphone.rs; text in zippreview.rs
 #. Zip preview, under the list: {n} files of the ZIP aren't listed because MDM can't take them out on their own: encrypted ones, ones packed in a way MDM can't unpack from the server, links, or names that would leave their folder; the whole archive still downloads
@@ -17263,6 +17477,14 @@ msgstr "啟動佇列(&Q)"
 msgctxt "menu"
 msgid "Start now"
 msgstr "立即開始"
+
+#. menu command in the main window
+#. menu item: opens the Statistics window (how much, how fast and from where MDM downloaded)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#. the trailing ... means it opens a window: keep it
+msgctxt "menu"
+msgid "Stat&istics..."
+msgstr ""
 
 #. menu command in the main window
 #. verb: stops the queue

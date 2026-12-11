@@ -198,7 +198,7 @@ jobs:
       # `--workspace`, or `-p <crate>` for each crate the pull request affects (crate names only:
       # the analyzer checks them).
       - name: Clippy
-        run: cargo clippy ${{ needs.plan.outputs.cargo_args }} --all-targets ${{ env.TARGET_ARGS }} -- -D warnings
+        run: cargo clippy --locked ${{ needs.plan.outputs.cargo_args }} --all-targets ${{ env.TARGET_ARGS }} -- -D warnings
 
       # What clippy took from the compiled-code cache (counted apart from the tests').
       - name: The compiled-code cache's hits in clippy
@@ -209,7 +209,7 @@ jobs:
           & $env:RUSTC_WRAPPER --zero-stats
 
       - name: Tests
-        run: cargo test ${{ needs.plan.outputs.cargo_args }} ${{ env.TARGET_ARGS }}
+        run: cargo test --locked ${{ needs.plan.outputs.cargo_args }} ${{ env.TARGET_ARGS }}
 
       - name: The compiled-code cache's hits in the tests
         if: always() && steps.sccache.outputs.enabled == 'true'

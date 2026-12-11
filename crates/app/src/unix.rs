@@ -8303,3 +8303,29 @@ mod processor_tests {
         assert_eq!(proc_stat_times(""), None);
     }
 }
+
+// ---- The window's frame on Linux (theme API step 8 builds it here) -----------------------------
+
+/// What a Linux window's session can do with a drawn look's frame (`crate::chromeapply`): its
+/// window manager's decorations stay until step 8's client-side decorations.
+#[cfg(target_os = "linux")]
+pub fn frame_capabilities(_window: crate::chromeapply::Window) -> crate::chromeapply::Capabilities {
+    crate::chromeapply::Capabilities::NATIVE
+}
+
+/// Give a Linux window the frame MDM asks for: nothing until step 8 (its window manager's frame).
+#[cfg(target_os = "linux")]
+pub fn frame_apply(_window: crate::chromeapply::Window, _f: &crate::chromeapply::FrameApply) {}
+
+// ---- The window's frame on macOS (theme API step 9 builds it here) -----------------------------
+
+/// What a macOS window can do with a drawn look's frame (`crate::chromeapply`): AppKit's title
+/// bar stays until step 9.
+#[cfg(target_os = "macos")]
+pub fn frame_capabilities(_window: crate::chromeapply::Window) -> crate::chromeapply::Capabilities {
+    crate::chromeapply::Capabilities::NATIVE
+}
+
+/// Give a macOS window the frame MDM asks for: nothing until step 9 (AppKit's frame).
+#[cfg(target_os = "macos")]
+pub fn frame_apply(_window: crate::chromeapply::Window, _f: &crate::chromeapply::FrameApply) {}

@@ -801,6 +801,10 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Themes: Aqua's title bar composed by MDM too, pixel for pixel (its shaded bar, its round gel
   buttons, the title's light line), and its bar's shading and buttons' colours in the theme file,
   Minimize's and Maximize's own included, so Direct3D and OpenGL draw it the same (part of [#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
+- ✅ Themes: each window's frame and corners from its theme, as far as Windows can draw them: on
+  Windows 7 Basic and Classic the theme's frame (Luna's blue one, Aero's pale Basic one, never a
+  black line) and its rounded corners cut out; on Windows 11 the corners rounded as the theme says
+  (Metro's square) (part of [#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
 - ✅ Options → General: the menu items' Edit... button as wide as its label, its caption ending before it;
   a scroll bar too short for a thumb shows its arrows only, a list row that fits counts as shown
   ([#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))

@@ -1390,6 +1390,21 @@ pub fn forget_caption(hwnd: isize) {
             }
         });
     }
+    FRAMES.with(|m| {
+        if let Ok(mut m) = m.try_borrow_mut() {
+            m.remove(&hwnd);
+        }
+    });
+    FRAME_ACTIVE.with(|m| {
+        if let Ok(mut m) = m.try_borrow_mut() {
+            m.remove(&hwnd);
+        }
+    });
+    REGIONS.with(|m| {
+        if let Ok(mut m) = m.try_borrow_mut() {
+            m.remove(&hwnd);
+        }
+    });
 }
 
 /// Was "Hide to the notification area" chosen in window `hwnd`'s system menu (once)?
@@ -1428,8 +1443,9 @@ impl SizeBands {
 
     /// The bands of a client `width` × `height` whose window has the system's sizing frame
     /// `frame` (left, top, right, bottom) round it: its top (the frame's top is the client's,
-    /// [`sizable_client`]), or, without composition, every side less the drawn border.
-    fn of(frame: [i32; 4], width: i32, height: i32, composed: bool) -> SizeBands {
+    /// [`sizable_client`]), or, without composition, every side less the frame MDM draws there,
+    /// `border` ([`drawn_border`]).
+    fn of(frame: [i32; 4], border: [i32; 4], width: i32, height: i32, composed: bool) -> SizeBands {
         let [l, t, r, b] = frame;
         if composed {
             SizeBands {
@@ -1439,12 +1455,13 @@ impl SizeBands {
                 ..SizeBands::NONE
             }
         } else {
-            let less = |n: i32| (n - PLAIN_BORDER).max(0);
+            let [bl, bt, br, bb] = border;
+            let less = |n: i32, drawn: i32| (n - drawn).max(0);
             SizeBands {
-                left: less(l),
-                top: less(t),
-                right: less(r),
-                bottom: less(b),
+                left: less(l, bl),
+                top: less(t, bt),
+                right: less(r, br),
+                bottom: less(b, bb),
                 width,
                 height,
             }
@@ -1529,10 +1546,17 @@ thread_local! {
 /// virtual machines and many older PCs) Windows paints the sizing frame itself, and for a window
 /// without a caption it paints the old flat one: a light band 7 px wide down the left, right and
 /// bottom in the inactive border colour, between a white and a dark edge. The client is then the
-/// whole window less [`PLAIN_BORDER`] (painted by `paint_plain_border`), as Windows 10 and 11
-/// show it, and the frame's other bands size the window from inside the client too
-/// ([`SizeBands`]).
-fn sizable_client(window: &RECT, framed: RECT, zoomed: bool, composed: bool) -> RECT {
+/// whole window less the frame MDM draws round it, `border` (left, top, right, bottom: the
+/// theme's rings, [`paint_frame_rings`], or [`PLAIN_BORDER`] all round until the theme's frame is
+/// asked for, [`drawn_border`]), and the system's sizing frame's other bands size the window from
+/// inside the client too ([`SizeBands`]).
+fn sizable_client(
+    window: &RECT,
+    framed: RECT,
+    zoomed: bool,
+    composed: bool,
+    border: [i32; 4],
+) -> RECT {
     if zoomed {
         framed
     } else if composed {
@@ -1541,11 +1565,12 @@ fn sizable_client(window: &RECT, framed: RECT, zoomed: bool, composed: bool) -> 
             ..framed
         }
     } else {
+        let [l, t, r, b] = border;
         RECT {
-            left: window.left + PLAIN_BORDER,
-            top: window.top + PLAIN_BORDER,
-            right: window.right - PLAIN_BORDER,
-            bottom: window.bottom - PLAIN_BORDER,
+            left: window.left + l,
+            top: window.top + t,
+            right: window.right - r,
+            bottom: window.bottom - b,
         }
     }
 }
@@ -1655,7 +1680,7 @@ pub fn sizable_thin_frame(title: &str, client: [f32; 2], scale: f32) -> Option<i
         let style = drawn_style(GetWindowLongPtrW(hwnd, GWL_STYLE) as u32, Drawn::Sizable);
         let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
         let edges = drawn_frame_edges(hwnd, Drawn::Sizable);
-        let excess = sizable_frame_excess(edges, edges, composed());
+        let excess = sizable_frame_excess(edges, edges, composed(), drawn_border(hwnd));
         size_to_client_with_excess(hwnd, style, ex, client_px(client, scale), excess);
     }
     Some(hwnd as isize)
@@ -1812,9 +1837,6 @@ pub(crate) fn drawn_ex_style(ex: u32) -> u32 {
 /// # Safety
 /// `hwnd` is a window of this thread.
 unsafe fn caption_less(hwnd: HWND, kind: Drawn) {
-    use windows_sys::Win32::Graphics::Dwm::{
-        DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute,
-    };
     use windows_sys::Win32::UI::WindowsAndMessaging::SWP_NOSIZE;
     // Register before the subclass can receive the shell's first button notification.
     taskbar_button_created_message();
@@ -1827,13 +1849,11 @@ unsafe fn caption_less(hwnd: HWND, kind: Drawn) {
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, drawn_ex_style(ex) as isize);
         let style = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32;
         SetWindowLongPtrW(hwnd, GWL_STYLE, drawn_style(style, kind) as isize);
-        // Windows 11 rounds a window with a caption style by itself, not a popup: asked for.
-        let corner = DWMWCP_ROUND;
-        DwmSetWindowAttribute(
+        // Windows 11 rounds a window with a caption style by itself, not a popup: asked for, as
+        // the theme's corners say (again by [`frame_apply`] when the theme changes).
+        set_corner_preference(
             hwnd,
-            DWMWA_WINDOW_CORNER_PREFERENCE as u32,
-            &corner as *const _ as *const c_void,
-            size_of::<i32>() as u32,
+            corner_preference(crate::chromespec::current().corners.top),
         );
         // The frame measured again (WM_NCCALCSIZE), by the system.
         SetWindowPos(
@@ -1864,6 +1884,8 @@ unsafe fn caption_back(hwnd: HWND) {
     unsafe {
         RemoveWindowSubclass(hwnd, Some(caption_less_proc), DRAWN_SUBCLASS);
         dwm_frame_off(hwnd, false);
+        // The system's frame and corners back (a region cut for the theme's corners goes).
+        windows_sys::Win32::Graphics::Gdi::SetWindowRgn(hwnd, std::ptr::null_mut(), 1);
         let style = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32;
         SetWindowLongPtrW(hwnd, GWL_STYLE, ((style & !WS_POPUP) | WS_CAPTION) as isize);
         let corner = DWMWCP_DEFAULT;
@@ -2089,10 +2111,12 @@ unsafe fn drawn_frame_edges(hwnd: HWND, kind: Drawn) -> [i32; 4] {
 }
 
 /// What [`sizable_client`] keeps outside the client (left, top, right, bottom) of a resizable
-/// window framed by [`caption_less`] whose sizing frame is `drawn_edges`, not maximized. Worked
-/// out by [`sizable_client`] itself, on a window at the origin, so the least size and the first
-/// size follow whatever it gives the client, with or without composition (#2728).
-fn sizable_kept_frame(drawn_edges: [i32; 4], composed: bool) -> [i32; 4] {
+/// window framed by [`caption_less`] whose sizing frame is `drawn_edges` and, without
+/// composition, whose frame MDM draws is `border` ([`drawn_border`]: the theme's, else
+/// [`PLAIN_BORDER`]), not maximized. Worked out by [`sizable_client`] itself, on a window at the
+/// origin, so the least size and the first size follow whatever it gives the client, with or
+/// without composition, whichever frame the theme gives (#2728).
+fn sizable_kept_frame(drawn_edges: [i32; 4], composed: bool, border: [i32; 4]) -> [i32; 4] {
     // Any window larger than its frame: only the differences count.
     let window = RECT {
         left: 0,
@@ -2107,7 +2131,7 @@ fn sizable_kept_frame(drawn_edges: [i32; 4], composed: bool) -> [i32; 4] {
         right: window.right - r,
         bottom: window.bottom - b,
     };
-    let c = sizable_client(&window, framed, false, composed);
+    let c = sizable_client(&window, framed, false, composed, border);
     [
         c.left - window.left,
         c.top - window.top,
@@ -2118,9 +2142,14 @@ fn sizable_kept_frame(drawn_edges: [i32; 4], composed: bool) -> [i32; 4] {
 
 /// How much wider and taller a window sized for `style_edges` is than what [`sizable_client`]
 /// leaves outside the client ([`sizable_kept_frame`]).
-fn sizable_frame_excess(style_edges: [i32; 4], drawn_edges: [i32; 4], composed: bool) -> [i32; 2] {
+fn sizable_frame_excess(
+    style_edges: [i32; 4],
+    drawn_edges: [i32; 4],
+    composed: bool,
+    border: [i32; 4],
+) -> [i32; 2] {
     let [cl, ct, cr, cb] = style_edges;
-    let [kl, kt, kr, kb] = sizable_kept_frame(drawn_edges, composed);
+    let [kl, kt, kr, kb] = sizable_kept_frame(drawn_edges, composed, border);
     [
         ((cl + cr) - (kl + kr)).max(0),
         ((ct + cb) - (kt + kb)).max(0),
@@ -2159,7 +2188,7 @@ unsafe fn sizable_track_excess(hwnd: HWND) -> [i32; 2] {
     };
     // SAFETY: (the caller's) our own window, on its thread.
     let drawn_edges = unsafe { drawn_frame_edges(hwnd, Drawn::Sizable) };
-    sizable_frame_excess(style_edges, drawn_edges, composed())
+    sizable_frame_excess(style_edges, drawn_edges, composed(), drawn_border(hwnd))
 }
 
 /// Minimize our window `hwnd` as its title bar's own Minimize does: by the system's command
@@ -2241,6 +2270,295 @@ fn border_edges(v: &RECT, c: &RECT) -> [bool; 4] {
         c.right >= v.right,
         c.bottom >= v.bottom,
     ]
+}
+
+/// What `window`'s system can do with a drawn look's frame (`crate::chromeapply`): Windows 11
+/// rounds it by a preference, Windows 10 and Windows 7 with composition leave it square, and
+/// Windows 7 without composition (Basic, Classic) leaves the whole frame to MDM, its corners cut
+/// by a window region; DWM gives the shadow wherever it composes.
+pub fn frame_capabilities(window: crate::chromeapply::Window) -> crate::chromeapply::Capabilities {
+    use crate::chromeapply::{Capabilities, Shadow, Shape};
+    let composed = composed();
+    Capabilities {
+        csd: true,
+        draws_frame: composed,
+        border_over_client: if window.handle != 0 && composed {
+            border_over_client(window.handle)
+        } else {
+            [false; 4]
+        },
+        shape: if !composed {
+            Shape::Region
+        } else if windows_11() {
+            Shape::Preference
+        } else {
+            Shape::None
+        },
+        shadow: if composed {
+            Shadow::System
+        } else {
+            Shadow::None
+        },
+        system_resizes: true,
+        double_click: crate::chromeapply::DoubleClick::Maximize,
+    }
+}
+
+/// Give `window` the frame `f` asks for (`crate::chromeapply`).
+pub fn frame_apply(window: crate::chromeapply::Window, f: &crate::chromeapply::FrameApply) {
+    if window.handle != 0 {
+        apply_frame(window.handle as HWND, f);
+    }
+}
+
+thread_local! {
+    /// The frame last asked for each window whose title bar is ours ([`frame_apply`]).
+    static FRAMES: std::cell::RefCell<std::collections::HashMap<isize, crate::chromeapply::FrameApply>> =
+        Default::default();
+}
+
+/// [`frame_apply`] on our window `hwnd`: kept for its frame's measuring and painting, and
+/// carried out where it changed: Windows 11's corner preference; without composition the frame
+/// measured again (its widths, [`sizable_client`]), painted again (its rings,
+/// [`paint_frame_rings`]) and its corners cut again ([`cut_region`]).
+fn apply_frame(hwnd: HWND, f: &crate::chromeapply::FrameApply) {
+    use windows_sys::Win32::Graphics::Gdi::{RDW_FRAME, RDW_INVALIDATE, RedrawWindow};
+    use windows_sys::Win32::UI::WindowsAndMessaging::SWP_NOSIZE;
+    let Some(before) = FRAMES.with(|m| {
+        m.try_borrow_mut()
+            .ok()
+            .map(|mut m| m.insert(hwnd as isize, f.clone()))
+    }) else {
+        return;
+    };
+    if before.as_ref() == Some(f) {
+        return;
+    }
+    let corners_changed = before.as_ref().is_none_or(|b| b.corners != f.corners);
+    if f.drawn && corners_changed && windows_11() {
+        // SAFETY: our own window, on its thread.
+        unsafe { set_corner_preference(hwnd, corner_preference(f.corners[0])) };
+    }
+    if composed() {
+        return;
+    }
+    // SAFETY: our own window, on its thread: the system measures and paints its frame again.
+    unsafe {
+        if before.as_ref().is_none_or(|b| b.widths != f.widths) {
+            SetWindowPos(
+                hwnd,
+                std::ptr::null_mut(),
+                0,
+                0,
+                0,
+                0,
+                SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+            );
+        } else {
+            RedrawWindow(
+                hwnd,
+                std::ptr::null(),
+                std::ptr::null_mut(),
+                RDW_FRAME | RDW_INVALIDATE,
+            );
+        }
+        cut_region(hwnd);
+    }
+}
+
+/// The frame asked for our window `hwnd` ([`frame_apply`]), where MDM draws one round it
+/// (a drawn look, without composition).
+fn mdm_frame(hwnd: HWND) -> Option<crate::chromeapply::FrameApply> {
+    FRAMES.with(|m| {
+        m.try_borrow().ok().and_then(|m| {
+            m.get(&(hwnd as isize))
+                .filter(|f| f.drawn && f.widths != [0; 4])
+                .cloned()
+        })
+    })
+}
+
+/// The frame MDM gives a resizable window round its client without composition (left, top,
+/// right, bottom, in pixels): the theme's ([`frame_apply`]), else [`PLAIN_BORDER`] all round
+/// (before its first frame is asked for).
+fn drawn_border(hwnd: HWND) -> [i32; 4] {
+    mdm_frame(hwnd).map_or([PLAIN_BORDER; 4], |f| f.widths.map(i32::from))
+}
+
+/// Windows 11's corner preference for a theme's top corners `top` (points): 0 not rounded, up
+/// to 4 rounded small, 5 and up rounded (docs/themes.md). No look is a special case.
+fn corner_preference(top: f32) -> i32 {
+    use windows_sys::Win32::Graphics::Dwm::{DWMWCP_DONOTROUND, DWMWCP_ROUND, DWMWCP_ROUNDSMALL};
+    if top <= 0.0 {
+        DWMWCP_DONOTROUND
+    } else if top < 5.0 {
+        DWMWCP_ROUNDSMALL
+    } else {
+        DWMWCP_ROUND
+    }
+}
+
+/// Ask DWM to round our window `hwnd`'s corners as `pref` says (Windows 11; ignored before).
+///
+/// # Safety
+/// `hwnd` is a window of this thread.
+unsafe fn set_corner_preference(hwnd: HWND, pref: i32) {
+    use windows_sys::Win32::Graphics::Dwm::{
+        DWMWA_WINDOW_CORNER_PREFERENCE, DwmSetWindowAttribute,
+    };
+    // SAFETY: (the caller's) our own window; the preference is read from a local during the call.
+    unsafe {
+        DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_WINDOW_CORNER_PREFERENCE as u32,
+            &pref as *const i32 as *const c_void,
+            size_of::<i32>() as u32,
+        );
+    }
+}
+
+/// A window's region's size (width, height) and its corners' radii (top, bottom), in pixels.
+type RegionKey = (i32, i32, [u16; 2]);
+
+thread_local! {
+    /// Whether each window whose frame MDM paints is the active one (WM_NCACTIVATE).
+    static FRAME_ACTIVE: std::cell::RefCell<std::collections::HashMap<isize, bool>> =
+        Default::default();
+    /// The region each window's corners were last cut by: its size and its corners' radii.
+    static REGIONS: std::cell::RefCell<std::collections::HashMap<isize, RegionKey>> =
+        Default::default();
+}
+
+/// Whether our window `hwnd`'s frame is painted as the active window's: as the system last said
+/// (WM_NCACTIVATE), else whether it is; always in pictures of windows off the screens
+/// (MDM_TEST_ACTIVE), as their title bars are.
+fn frame_active(hwnd: HWND) -> bool {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetActiveWindow;
+    crate::test_active()
+        || FRAME_ACTIVE
+            .with(|m| {
+                m.try_borrow()
+                    .ok()
+                    .and_then(|m| m.get(&(hwnd as isize)).copied())
+            })
+            // SAFETY: a plain query.
+            .unwrap_or_else(|| unsafe { GetActiveWindow() } == hwnd)
+}
+
+/// WM_NCPAINT without desktop composition for our window `hwnd` whose frame MDM paints
+/// ([`frame_apply`]): its rings, from [`crate::chromeapply::FrameApply::strips`] (the boxes every
+/// system paints its frame from), in the window's DC. False when MDM paints none there.
+///
+/// # Safety
+/// `hwnd` is our own window, on its thread.
+unsafe fn paint_frame_rings(hwnd: HWND) -> bool {
+    use windows_sys::Win32::Graphics::Gdi::{CreateSolidBrush, FillRect, GetWindowDC, ReleaseDC};
+    use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowRect;
+    let Some(f) = mdm_frame(hwnd) else {
+        return false;
+    };
+    let active = frame_active(hwnd);
+    // SAFETY: (the caller's) our own window; its DC is released and each brush deleted below;
+    // the rectangles are locals.
+    unsafe {
+        let mut window: RECT = zeroed();
+        if GetWindowRect(hwnd, &mut window) == 0 {
+            return false;
+        }
+        let dc = GetWindowDC(hwnd);
+        if dc.is_null() {
+            return false;
+        }
+        let (w, h) = (window.right - window.left, window.bottom - window.top);
+        for ([left, top, right, bottom], c) in f.strips(w, h, active) {
+            let brush = CreateSolidBrush(u32::from_le_bytes([c.r(), c.g(), c.b(), 0]));
+            if !brush.is_null() {
+                let r = RECT {
+                    left,
+                    top,
+                    right,
+                    bottom,
+                };
+                FillRect(dc, &r, brush);
+                DeleteObject(brush as _);
+            }
+        }
+        ReleaseDC(hwnd, dc);
+    }
+    true
+}
+
+/// Cut our window `hwnd`'s corners by a window region as its frame asks ([`frame_apply`]: the
+/// theme's corners, without composition), along the curve its bar is painted with
+/// ([`crate::pixels::corner_cuts`]); or take its region away (with composition, maximized,
+/// minimized, square corners). Only when its size or its corners changed.
+///
+/// # Safety
+/// `hwnd` is our own window, on its thread.
+unsafe fn cut_region(hwnd: HWND) {
+    use windows_sys::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, RGN_OR, SetWindowRgn};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetWindowRect, IsIconic, IsZoomed};
+    // SAFETY: (the caller's) our own window; the regions made here are combined and deleted
+    // here, the last one handed to the system (which owns it once set).
+    unsafe {
+        let mut window: RECT = zeroed();
+        if GetWindowRect(hwnd, &mut window) == 0 {
+            return;
+        }
+        let (w, h) = (window.right - window.left, window.bottom - window.top);
+        let radii = (!composed() && IsZoomed(hwnd) == 0 && IsIconic(hwnd) == 0)
+            .then(|| mdm_frame(hwnd))
+            .flatten()
+            .map(|f| f.corners_px())
+            .filter(|r| {
+                *r != [0, 0] && i32::from(r[0] + r[1]) <= h && 2 * i32::from(r[0].max(r[1])) <= w
+            });
+        let key = radii.map(|r| (w, h, r));
+        let last = REGIONS.with(|m| {
+            m.try_borrow()
+                .ok()
+                .and_then(|m| m.get(&(hwnd as isize)).copied())
+        });
+        if key == last {
+            return;
+        }
+        REGIONS.with(|m| {
+            if let Ok(mut m) = m.try_borrow_mut() {
+                match key {
+                    Some(k) => m.insert(hwnd as isize, k),
+                    None => m.remove(&(hwnd as isize)),
+                };
+            }
+        });
+        let Some([top, bottom]) = radii else {
+            SetWindowRgn(hwnd, std::ptr::null_mut(), 1);
+            return;
+        };
+        let (top, bottom) = (
+            crate::pixels::corner_cuts(top),
+            crate::pixels::corner_cuts(bottom),
+        );
+        let rgn = CreateRectRgn(0, top.len() as i32, w, h - bottom.len() as i32);
+        if rgn.is_null() {
+            return;
+        }
+        let rows = top.iter().enumerate().map(|(y, n)| (y as i32, *n)).chain(
+            bottom
+                .iter()
+                .enumerate()
+                .map(|(y, n)| (h - 1 - y as i32, *n)),
+        );
+        for (y, n) in rows {
+            let row = CreateRectRgn(n, y, w - n, y + 1);
+            if !row.is_null() {
+                CombineRgn(rgn, rgn, row, RGN_OR);
+                DeleteObject(row as _);
+            }
+        }
+        if SetWindowRgn(hwnd, rgn, 1) == 0 {
+            DeleteObject(rgn as _);
+        }
+    }
 }
 
 thread_local! {
@@ -2541,7 +2859,13 @@ unsafe extern "system" fn caption_less_proc(
                     DefWindowProcW(hwnd, msg, wparam, lparam);
                 }
                 if sizable {
-                    *r = sizable_client(&window, *r, IsZoomed(hwnd) != 0, composed());
+                    *r = sizable_client(
+                        &window,
+                        *r,
+                        IsZoomed(hwnd) != 0,
+                        composed(),
+                        drawn_border(hwnd),
+                    );
                 }
             }
             return 0;
@@ -2579,6 +2903,11 @@ unsafe extern "system" fn caption_less_proc(
                 // SAFETY: our own window, framed by caption_less as `kind`, on its thread.
                 unsafe { fade_caption(hwnd, kind, msg == WM_WINDOWPOSCHANGING) };
             }
+            if msg == WM_WINDOWPOSCHANGED && !composed() {
+                // Its corners cut again for its new size, or uncut when maximized.
+                // SAFETY: our own window, on its thread.
+                unsafe { cut_region(hwnd) };
+            }
             if msg == WM_WINDOWPOSCHANGED && animating(hwnd) {
                 // As below.
                 // SAFETY: a message posted to our own window.
@@ -2601,7 +2930,22 @@ unsafe extern "system" fn caption_less_proc(
             return 0;
         }
         // Activation changes repaint the non-client area: with lParam -1 the system skips that.
-        WM_NCACTIVATE => return unsafe { DefSubclassProc(hwnd, msg, wparam, -1) },
+        // Without composition MDM's frame is painted again in the colours of the new state.
+        WM_NCACTIVATE => {
+            FRAME_ACTIVE.with(|m| {
+                if let Ok(mut m) = m.try_borrow_mut() {
+                    m.insert(hwnd as isize, wparam != 0);
+                }
+            });
+            // SAFETY: our own window, on its thread.
+            unsafe {
+                let res = DefSubclassProc(hwnd, msg, wparam, -1);
+                if !composed() {
+                    paint_frame_rings(hwnd);
+                }
+                return res;
+            }
+        }
         // The system paints a resizable window's sizing frame as its styles have it, the top
         // band too, though that band is the client's here ([`sizable_client`], #2555): wherever
         // the window's picture is drawn into its own surface (OpenGL, Mesa's llvmpipe), it
@@ -2613,6 +2957,11 @@ unsafe extern "system" fn caption_less_proc(
         // made here are ours, deleted once the system has painted.
         // Without desktop composition the frame round the client is our one-pixel border
         // ([`sizable_client`]), painted here; Windows' own painting of it is the old flat frame.
+        // Where MDM draws the frame (its theme's, [`frame_apply`]): its rings, round every
+        // window whose title bar is ours, the dialogs' one-pixel border too (Windows paints
+        // that in the window frame colour, black in Classic).
+        // SAFETY: our own window, on its thread.
+        WM_NCPAINT if !composed() && unsafe { paint_frame_rings(hwnd) } => return 0,
         WM_NCPAINT if sizable && !composed() => {
             // SAFETY: our own window, on its thread.
             unsafe { paint_plain_border(hwnd) };
@@ -2772,7 +3121,13 @@ unsafe extern "system" fn caption_less_proc(
             if sizable && IsZoomed(hwnd) == 0 {
                 let mut c: RECT = zeroed();
                 GetClientRect(hwnd, &mut c);
-                SizeBands::of(drawn_frame_edges(hwnd, kind), c.right, c.bottom, composed())
+                SizeBands::of(
+                    drawn_frame_edges(hwnd, kind),
+                    drawn_border(hwnd),
+                    c.right,
+                    c.bottom,
+                    composed(),
+                )
             } else {
                 SizeBands::NONE
             }
@@ -2863,7 +3218,7 @@ mod frame_tests {
         // A resizable window's top sizing frame, 10 px at 150 % (#2555): it sizes the window
         // from the top and its corners, the buttons excepted; under it, the bar as before.
         use windows_sys::Win32::UI::WindowsAndMessaging::{HTTOP, HTTOPLEFT, HTTOPRIGHT};
-        let top = SizeBands::of([10, 10, 10, 10], 822, 600, true);
+        let top = SizeBands::of([10, 10, 10, 10], [PLAIN_BORDER; 4], 822, 600, true);
         assert_eq!(frame_hit(300, 0, &h, top), HTTOP as LRESULT);
         assert_eq!(frame_hit(300, 9, &h, top), HTTOP as LRESULT);
         assert_eq!(frame_hit(300, 10, &h, top), HTCAPTION);
@@ -2925,13 +3280,13 @@ mod frame_tests {
             right: 1022,
             bottom: 592,
         };
-        let c = sizable_client(&window, framed, false, false);
+        let c = sizable_client(&window, framed, false, false, [PLAIN_BORDER; 4]);
         assert_eq!([c.left, c.top, c.right, c.bottom], [101, 51, 1029, 599]);
         // Maximized: the system's client, as with composition.
-        let c = sizable_client(&window, framed, true, false);
+        let c = sizable_client(&window, framed, true, false, [PLAIN_BORDER; 4]);
         assert_eq!([c.left, c.top, c.right, c.bottom], [108, 58, 1022, 592]);
         // An 8 px frame (Windows 7 at 100 %) in a 928 × 548 client: 7 px bands.
-        let bands = SizeBands::of([8, 8, 8, 8], 928, 548, false);
+        let bands = SizeBands::of([8, 8, 8, 8], [PLAIN_BORDER; 4], 928, 548, false);
         assert_eq!(
             [bands.left, bands.top, bands.right, bands.bottom],
             [7, 7, 7, 7]
@@ -2968,6 +3323,73 @@ mod frame_tests {
         assert_eq!(bands.hit(400, 548), None);
     }
 
+    /// Theme API step 7: without composition a theme's frame (Windows XP's, 4 px on the sides
+    /// and bottom, its outer ring above the bar) is the client's edge, and the system's sizing
+    /// frame's rest still sizes the window from inside the client.
+    #[test]
+    fn without_composition_the_theme_s_frame_rounds_the_client() {
+        let window = RECT {
+            left: 100,
+            top: 50,
+            right: 1030,
+            bottom: 600,
+        };
+        let framed = RECT {
+            left: 108,
+            top: 58,
+            right: 1022,
+            bottom: 592,
+        };
+        let luna = [4, 1, 4, 4];
+        let c = sizable_client(&window, framed, false, false, luna);
+        assert_eq!([c.left, c.top, c.right, c.bottom], [104, 51, 1026, 596]);
+        // With composition or maximized, the theme's frame isn't MDM's: as before.
+        let c = sizable_client(&window, framed, false, true, luna);
+        assert_eq!([c.left, c.top, c.right, c.bottom], [108, 50, 1022, 592]);
+        let c = sizable_client(&window, framed, true, false, luna);
+        assert_eq!([c.left, c.top, c.right, c.bottom], [108, 58, 1022, 592]);
+        // The 8 px sizing frame less the drawn one: 4 px bands at the sides and bottom, 7 at
+        // the top.
+        let bands = SizeBands::of([8, 8, 8, 8], luna, 922, 545, false);
+        assert_eq!(
+            [bands.left, bands.top, bands.right, bands.bottom],
+            [4, 7, 4, 4]
+        );
+        // A frame as wide as the sizing frame: the system's own frame sizes it, no band inside.
+        let bands = SizeBands::of([8, 8, 8, 8], [8, 1, 8, 8], 914, 541, false);
+        assert_eq!([bands.left, bands.right, bands.bottom], [0, 0, 0]);
+    }
+
+    /// Windows 11's corner preference follows the theme's top radius alone (points): none
+    /// square, up to 4 small, 5 and up round.
+    #[test]
+    fn windows_11_rounds_as_the_theme_s_corners_say() {
+        use windows_sys::Win32::Graphics::Dwm::{
+            DWMWCP_DONOTROUND, DWMWCP_ROUND, DWMWCP_ROUNDSMALL,
+        };
+        for (top, want) in [
+            (0.0, DWMWCP_DONOTROUND),
+            (1.0, DWMWCP_ROUNDSMALL),
+            (3.0, DWMWCP_ROUNDSMALL),
+            (4.5, DWMWCP_ROUNDSMALL),
+            (5.0, DWMWCP_ROUND),
+            (8.0, DWMWCP_ROUND),
+        ] {
+            assert_eq!(corner_preference(top), want, "{top}");
+        }
+        // The presets: Windows 8's square, KDE's small, the rest round.
+        use crate::palette::CaptionLook;
+        for (name, look) in crate::chromespec::PRESETS {
+            let want = match look {
+                CaptionLook::Metro => DWMWCP_DONOTROUND,
+                CaptionLook::Breeze => DWMWCP_ROUNDSMALL,
+                _ => DWMWCP_ROUND,
+            };
+            let top = crate::chromespec::Chrome::preset(look).corners.top;
+            assert_eq!(corner_preference(top), want, "{name}");
+        }
+    }
+
     /// #2555: a resizable window whose title bar is ours keeps the system's sizing frame left,
     /// right and below, its top the client's (the drawn bar at the window's top edge, as the
     /// dialogs'); maximized, the system's client (the frame beyond the screen's edges).
@@ -2986,13 +3408,13 @@ mod frame_tests {
             right: 1023,
             bottom: 593,
         };
-        let c = sizable_client(&window, framed, false, true);
+        let c = sizable_client(&window, framed, false, true, [PLAIN_BORDER; 4]);
         assert_eq!(
             [c.left, c.top, c.right, c.bottom],
             [107, 50, 1023, 593],
             "the top at the window's edge, the other sides framed"
         );
-        let c = sizable_client(&window, framed, true, true);
+        let c = sizable_client(&window, framed, true, true, [PLAIN_BORDER; 4]);
         assert_eq!([c.left, c.top, c.right, c.bottom], [107, 57, 1023, 593]);
     }
 
@@ -3001,19 +3423,23 @@ mod frame_tests {
         use windows_sys::Win32::Foundation::POINT;
         // What sizable_client keeps outside the client: the frame less its top when composed,
         // the plain border on every side without composition.
-        assert_eq!(sizable_kept_frame([7, 7, 7, 7], true), [7, 0, 7, 7]);
-        assert_eq!(sizable_kept_frame([8, 9, 10, 11], true), [8, 0, 10, 11]);
-        assert_eq!(sizable_kept_frame([7, 7, 7, 7], false), [PLAIN_BORDER; 4]);
+        let plain = [PLAIN_BORDER; 4];
+        assert_eq!(sizable_kept_frame([7, 7, 7, 7], true, plain), [7, 0, 7, 7]);
         assert_eq!(
-            sizable_frame_excess([7, 7, 7, 7], [7, 7, 7, 7], true),
+            sizable_kept_frame([8, 9, 10, 11], true, plain),
+            [8, 0, 10, 11]
+        );
+        assert_eq!(sizable_kept_frame([7, 7, 7, 7], false, plain), plain);
+        assert_eq!(
+            sizable_frame_excess([7, 7, 7, 7], [7, 7, 7, 7], true, plain),
             [0, 7]
         );
         assert_eq!(
-            sizable_frame_excess([7, 38, 7, 7], [7, 7, 7, 7], true),
+            sizable_frame_excess([7, 38, 7, 7], [7, 7, 7, 7], true, plain),
             [0, 38]
         );
         assert_eq!(
-            sizable_frame_excess([7, 7, 7, 7], [7, 7, 7, 7], false),
+            sizable_frame_excess([7, 7, 7, 7], [7, 7, 7, 7], false, plain),
             [12, 12]
         );
 
@@ -3028,6 +3454,74 @@ mod frame_tests {
         assert_eq!([min_hit.x, min_hit.y], [514, 531]);
         let clamped = adjust_track_size(before, POINT { x: 4, y: 5 }, [12, 12]);
         assert_eq!([clamped.x, clamped.y], [1, 1]);
+    }
+
+    /// #2728's trim with the theme's frames (theme API step 7): what is trimmed from the track
+    /// sizes is the sizing frame less the frame MDM really keeps round the client, the theme's
+    /// where MDM draws one, so a frame is never trimmed twice, and a frame with no excess
+    /// leaves the track sizes as the window's procedure gave them.
+    #[test]
+    fn track_size_trim_follows_the_theme_s_frame() {
+        use crate::chromeapply::{Capabilities, DoubleClick, FrameApply, Shadow, Shape};
+        use windows_sys::Win32::Foundation::POINT;
+        let sizing = [8, 8, 8, 8];
+        let plain = [PLAIN_BORDER; 4];
+        let before = POINT { x: 136, y: 39 };
+        let filled = POINT { x: 516, y: 540 };
+
+        // The default frame, without composition: all but its one pixel trimmed.
+        assert_eq!(sizable_frame_excess(sizing, sizing, false, plain), [14, 14]);
+        // A theme's frame as wide as the sizing frame keeps it all: nothing to trim, and the
+        // track sizes stay as filled in.
+        let excess = sizable_frame_excess(sizing, sizing, false, sizing);
+        assert_eq!(excess, [0, 0]);
+        let kept = adjust_track_size(before, filled, excess);
+        assert_eq!([kept.x, kept.y], [filled.x, filled.y]);
+
+        // Every preset's frame on Windows 7 without composition (Region, MDM's frame): kept
+        // round the client as asked, only the rest of the sizing frame trimmed.
+        let pal = &crate::palette::CLASSIC.light;
+        let no_dwm = Capabilities {
+            csd: true,
+            draws_frame: false,
+            border_over_client: [false; 4],
+            shape: Shape::Region,
+            shadow: Shadow::None,
+            system_resizes: true,
+            double_click: DoubleClick::Maximize,
+        };
+        let dwm = Capabilities {
+            draws_frame: true,
+            shape: Shape::Preference,
+            shadow: Shadow::System,
+            ..no_dwm
+        };
+        for (name, look) in crate::chromespec::PRESETS {
+            let chrome = crate::chromespec::Chrome::preset(look);
+            let f = FrameApply::new(chrome, pal, &no_dwm, 1.0, true, true);
+            let border = f.widths.map(i32::from);
+            assert_eq!(sizable_kept_frame(sizing, false, border), border, "{name}");
+            let [l, t, r, b] = border;
+            assert_eq!(
+                sizable_frame_excess(sizing, sizing, false, border),
+                [16 - (l + r), 16 - (t + b)],
+                "{name}"
+            );
+            // With composition (Windows 10 and 11) the system frames the window: MDM's frame
+            // has no width (drawn_border is the default), and the trim is the default frame's
+            // whatever border is given, the top band alone (the Windows 10 fix).
+            let f = FrameApply::new(chrome, pal, &dwm, 1.0, true, true);
+            assert_eq!(f.widths, [0; 4], "{name}");
+            for border in [plain, border, sizing] {
+                assert_eq!(
+                    sizable_frame_excess([7, 7, 7, 7], [7, 7, 7, 7], true, border),
+                    [0, 7],
+                    "{name} {border:?}"
+                );
+            }
+            let trimmed = adjust_track_size(before, filled, [0, 7]);
+            assert_eq!([trimmed.x, trimmed.y], [516, 533], "{name}");
+        }
     }
 }
 

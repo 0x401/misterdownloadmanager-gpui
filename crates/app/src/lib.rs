@@ -7,6 +7,7 @@ mod browsericons;
 mod categories;
 mod checksum;
 mod chrome;
+mod chromeapply;
 mod chromespec;
 mod clipbatch;
 mod clipboard;

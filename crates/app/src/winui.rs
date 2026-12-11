@@ -9788,56 +9788,71 @@ pub mod caption {
             cv.rows(at, shade);
             return;
         };
-        // Opaque: nothing behind the window shows there.
-        let outside = crate::pixels::over(shade(0.0), outside);
         let r = (radius * cv.ppp())
             .round()
             .min(at.width() as f32 / 2.0)
             .max(0.0);
         let n = r as i32;
-        for x0 in [at.x0, at.x1 - n] {
-            let corner = crate::pixels::Px {
-                x0,
-                y0: at.y0,
-                x1: x0 + n,
-                y1: at.y0 + n,
-            };
-            cv.fill_px(corner, outside);
+        // Opaque: nothing behind the window shows there. A transparent outside stays so (a
+        // transparent window, chromeapply's Shape::Alpha: what is behind the window shows).
+        if outside != Color32::TRANSPARENT {
+            let outside = crate::pixels::over(shade(0.0), outside);
+            for x0 in [at.x0, at.x1 - n] {
+                let corner = crate::pixels::Px {
+                    x0,
+                    y0: at.y0,
+                    x1: x0 + n,
+                    y1: at.y0 + n,
+                };
+                cv.fill_px(corner, outside);
+            }
         }
         cv.rounded_rows(at, [r, r, 0.0, 0.0], shade);
     }
 
-    /// The window's top corners as its bar paints them: None (square, nothing painted outside
-    /// the window) where the system rounds them itself ([`system_rounds_corners`]), where the
-    /// theme's are square, or where its `corners.fallback` says `square`; with `paint`, their
-    /// radius and the frame's outer ring, painted outside them (none without a ring).
+    /// The window's top corners as its bar paints them ([`crate::chromeapply::bar_paints_corners`]
+    /// over the window's capabilities, [`frame_capabilities`]): None (square, nothing painted
+    /// outside the window) where the system shapes them itself (Windows 11's preference, Windows
+    /// 7's region), where the theme's are square, or where its `corners.fallback` says `square`;
+    /// with `paint`, their radius and the frame's outer ring, painted outside them (none without
+    /// a ring).
     fn bar_corners(
         ch: &crate::chromespec::Chrome,
         pal: &crate::palette::Palette,
         active: bool,
     ) -> Option<(f32, Color32)> {
-        use crate::chromespec::Fallback;
-        let c = &ch.corners;
-        if c.top <= 0.0 || c.fallback == Fallback::Square || system_rounds_corners() {
+        let caps = FRAME_CAPS.with(|c| c.get());
+        if !crate::chromeapply::bar_paints_corners(&caps, ch) {
             return None;
         }
-        ch.rings(pal, active).first().map(|ring| (c.top, *ring))
+        ch.rings(pal, active)
+            .first()
+            .map(|ring| (ch.corners.top, *ring))
     }
 
-    /// Whether the system rounds a drawn window's corners itself: Windows 11 (asked for by
-    /// win32::caption_less). Windows 10 and 7 don't, so a theme's corners follow its
-    /// `corners.fallback` there.
-    fn system_rounds_corners() -> bool {
-        #[cfg(windows)]
-        {
-            crate::win32::windows_11()
-        }
-        // Linux and macOS keep the system's title bar until their platform steps (theme API
-        // steps 8 and 9), which say what their window managers can shape.
-        #[cfg(not(windows))]
-        {
-            false
-        }
+    thread_local! {
+        /// The next title bar's window's capabilities ([`frame_capabilities`]).
+        static FRAME_CAPS: std::cell::Cell<crate::chromeapply::Capabilities> =
+            const { std::cell::Cell::new(DEFAULT_CAPS) };
+    }
+
+    /// Until a window says otherwise: the system rounds the corners where it can (Windows 11),
+    /// else they follow the theme's `corners.fallback`.
+    const DEFAULT_CAPS: crate::chromeapply::Capabilities = crate::chromeapply::Capabilities {
+        shape: if cfg!(windows) {
+            crate::chromeapply::Shape::Preference
+        } else {
+            crate::chromeapply::Shape::None
+        },
+        ..crate::chromeapply::Capabilities::NATIVE
+    };
+
+    /// Tell the next [`title_bar`] what its window's system can do with its frame
+    /// (`crate::chromeapply::capabilities`): which of its corners the bar paints. Each system's
+    /// window calls it from its own step of the theme API (7 Windows, 8 Linux, 9 macOS).
+    #[allow(dead_code)]
+    pub fn frame_capabilities(caps: crate::chromeapply::Capabilities) {
+        FRAME_CAPS.with(|c| c.set(caps));
     }
 
     /// What a drawn title bar did: the button pressed, and where its buttons and its icon are (in

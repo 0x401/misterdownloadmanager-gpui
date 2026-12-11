@@ -1438,6 +1438,23 @@ pub fn drawn_title(
     #[cfg(windows)]
     if let Some(h) = hwnd {
         crate::winui::caption::frame_border(crate::win32::border_over_client(h));
+        // The theme's frame and corners, as far as the system can (crate::chromeapply): a
+        // dialog with Maximize is one the user sizes.
+        let window = crate::chromeapply::Window {
+            handle: h,
+            ctx: ui.ctx(),
+        };
+        let caps = crate::chromeapply::capabilities(window);
+        let frame = crate::chromeapply::FrameApply::new(
+            crate::chromespec::current(),
+            crate::theme::colors(),
+            &caps,
+            ui.ctx().pixels_per_point(),
+            true,
+            max_at.is_some(),
+        );
+        crate::chromeapply::apply(window, &frame);
+        crate::winui::caption::frame_capabilities(caps);
     }
     let bar = crate::winui::caption::title_bar(ui, rect, title, buttons);
     #[cfg(windows)]

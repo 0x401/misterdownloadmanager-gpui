@@ -453,6 +453,29 @@ impl Canvas {
     }
 }
 
+/// How many pixels of each row a corner rounded by `radius` pixels cuts from the window's edge,
+/// the row on the window's edge first: those less than half covered by the curve ([`coverage`],
+/// the curve the bar's corners are painted with). A window region keeps a pixel or not (Windows 7
+/// without composition: `crate::chromeapply::Shape::Region`).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn corner_cuts(radius: u16) -> Vec<i32> {
+    let r = i32::from(radius);
+    let b = Px {
+        x0: 0,
+        y0: 0,
+        x1: 2 * r,
+        y1: 2 * r,
+    };
+    let rf = r as f32;
+    (0..r)
+        .map(|y| {
+            (0..r)
+                .take_while(|&x| coverage(b, [rf; 4], x, y) < 0.5)
+                .count() as i32
+        })
+        .collect()
+}
+
 /// How much of the pixel `x`, `y` the box `b` with its corners rounded by `radii` pixels (nw,
 /// ne, sw, se) covers, from 0 to 1: 1 inside, 0 outside, and at a corner the share of 8 × 8
 /// points spread evenly over the pixel that fall inside its curve (a fixed count, so the same
@@ -808,6 +831,31 @@ mod tests {
             x1,
             y1,
         }
+    }
+
+    /// A corner's cut rows: the most on the window's edge, fewer row by row, none by the curve's
+    /// end; each cut pixel less than half covered by the painted curve, each kept one at least
+    /// half.
+    #[test]
+    fn corner_cuts_follow_the_painted_curve() {
+        assert!(corner_cuts(0).is_empty());
+        for r in [3u16, 6, 8, 10] {
+            let cuts = corner_cuts(r);
+            assert_eq!(cuts.len(), usize::from(r));
+            assert!(cuts.windows(2).all(|w| w[0] >= w[1]), "{r}: {cuts:?}");
+            assert!(cuts[0] > 0 && cuts[0] < i32::from(r), "{r}: {cuts:?}");
+            let rf = f32::from(r);
+            let b = whole(2 * i32::from(r), 2 * i32::from(r));
+            for (y, &n) in cuts.iter().enumerate() {
+                let y = y as i32;
+                if n > 0 {
+                    assert!(coverage(b, [rf; 4], n - 1, y) < 0.5, "{r}");
+                }
+                assert!(coverage(b, [rf; 4], n, y) >= 0.5, "{r}");
+            }
+        }
+        // Windows XP's 8 px corner.
+        assert_eq!(corner_cuts(8), [5, 3, 2, 1, 1, 0, 0, 0]);
     }
 
     /// A translucent colour over an opaque one is opaque, and the sum a renderer's blending

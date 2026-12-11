@@ -26,7 +26,12 @@ const MAIN_RECT_PX: &str = "mdm-main-rect-px";
 /// measured at the old one then, scale::settled); and in screen pixels, which mean the same on
 /// every screen whatever its scale (#1311).
 pub fn publish_main_rect(ctx: &egui::Context) {
-    if let Some(rc) = ctx.input(|i| i.viewport().outer_rect) {
+    let outer = ctx.input(|i| i.viewport().outer_rect);
+    // Linux, X11: the outline the window shows, as MDM knows it (winit's frame around the
+    // window can lag a change of decorations, and a drawn frame's shadow isn't the window).
+    #[cfg(target_os = "linux")]
+    let outer = crate::unix::csd::main_outline(ctx).or(outer);
+    if let Some(rc) = outer {
         let zoom = ctx.zoom_factor();
         let px = rc * ctx.pixels_per_point();
         ctx.data_mut(|d| {
@@ -1495,6 +1500,137 @@ fn toggle_maximized(ctx: &egui::Context, hwnd: Option<isize>) {
     let _ = hwnd;
     let max = ctx.input(|i| i.viewport().maximized) == Some(true);
     ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!max));
+}
+
+/// What a press on a drawn window's frame (client-side decorations) leaves to its window:
+/// [`csd_input`]'s answer.
+#[cfg_attr(windows, allow(dead_code))]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum FrameInput {
+    /// A right-click on the title bar: the window menu, at the pointer (`unix::csd` asks the
+    /// window manager for its own; else MDM shows one).
+    Menu(Pos2),
+}
+
+/// Whether the window is maximized or full screen: no frame, corners or shadow then.
+#[cfg_attr(windows, allow(dead_code))]
+pub fn window_filled(ctx: &egui::Context) -> bool {
+    ctx.input(|i| i.viewport().maximized == Some(true) || i.viewport().fullscreen == Some(true))
+}
+
+/// A window whose title bar and frame MDM draws where the window manager doesn't frame it
+/// (client-side decorations: Linux; theme API step 8). On Windows the frame's hit test does all
+/// of this (win32::set_caption_hits). Through egui's portable viewport commands, so the window
+/// manager moves and sizes the window (its snapping and tiling keep working):
+/// - a drag on the bar `bar` moves the window (`StartDrag`: `_NET_WM_MOVERESIZE` on X11,
+///   `xdg_toplevel.move` on Wayland);
+/// - a double-click does what the platform says (`double_click`, `chromeapply::Capabilities`:
+///   maximize or restore it on Linux, as GTK does; Wayland's setting for it can't be read);
+/// - a press on an edge or a corner of `window` (the window inside its shadow's margin, which
+///   the edges reach into) resizes it (`BeginResize`), each edge `edge` points wide but at least
+///   6 pixels, the corners along twice that, the pointer's shape saying which ([`edge_at`]);
+///   none while it is maximized, or when it isn't `resizable`;
+/// - a right-click on the bar asks for the window menu.
+///
+/// Call it before the bar's buttons are made: they lie over the bar and keep their clicks.
+#[cfg_attr(windows, allow(dead_code))]
+pub fn csd_input(
+    ui: &mut Ui,
+    window: egui::Rect,
+    bar: egui::Rect,
+    edge: f32,
+    resizable: bool,
+    double_click: crate::chromeapply::DoubleClick,
+) -> Option<FrameInput> {
+    use egui::{PointerButton, Sense, ViewportCommand};
+    let ctx = ui.ctx().clone();
+    let filled = window_filled(&ctx);
+    let mut out = None;
+    let moved = ui.interact(bar, ui.scope_id().with("csd-bar"), Sense::click_and_drag());
+    if moved.drag_started_by(PointerButton::Primary) {
+        ctx.send_viewport_cmd(ViewportCommand::StartDrag);
+    }
+    if moved.double_clicked() {
+        use crate::chromeapply::DoubleClick;
+        match double_click {
+            DoubleClick::Maximize => ctx.send_viewport_cmd(ViewportCommand::Maximized(!filled)),
+            DoubleClick::Minimize => ctx.send_viewport_cmd(ViewportCommand::Minimized(true)),
+            DoubleClick::Nothing => {}
+        }
+    }
+    if moved.secondary_clicked() {
+        let at = moved.interact_pointer_pos().unwrap_or(bar.left_center());
+        out = Some(FrameInput::Menu(at));
+    }
+    if !resizable || filled {
+        return out;
+    }
+    let ppp = ctx.pixels_per_point().max(0.1);
+    let e = edge.max(6.0 / ppp);
+    let c = 2.0 * e;
+    // Where a shadow's margin is round the window (the area beyond `window`), the band in it
+    // sizes the window and inside only the frame does, as GTK's windows have it: the list,
+    // the panels and the status bar keep their presses up to the frame. Without one, the band
+    // lies inside the window.
+    let margin = (window.left() - ui.max_rect().left()).max(0.0);
+    let inside = if margin > 0.0 { edge.max(1.0 / ppp) } else { e };
+    let full = ui.max_rect().intersect(window.expand(e.min(margin)));
+    // Read from the pointer itself, before any widget: the window's panels, lists and the status
+    // bar's grip reach its edges, and egui's hit test gave them the press at some edges and not
+    // at others (a widget under the pointer that takes clicks wins over a thin drag area). A
+    // press on an edge sizes the window at once, as GTK's frames do; a menu or a popup open
+    // over the edge keeps its clicks.
+    let (hover, pressed) = ctx.input(|i| {
+        (
+            i.pointer.hover_pos(),
+            i.pointer.button_pressed(PointerButton::Primary),
+        )
+    });
+    let Some(at) = hover.filter(|p| full.contains(*p)) else {
+        return out;
+    };
+    if ctx
+        .layer_id_at(at)
+        .is_some_and(|l| l.order > egui::Order::Middle)
+    {
+        return out;
+    }
+    if let Some((dir, cursor)) = edge_at(window, at, inside, c) {
+        ctx.set_cursor_icon(cursor);
+        if pressed {
+            ctx.send_viewport_cmd(ViewportCommand::BeginResize(dir));
+        }
+    }
+    out
+}
+
+/// Which edge or corner of `window` sizes it from `at` ([`csd_input`]): within `e` of an edge
+/// (inside or out), a corner where that is within `c` of the next edge too, as GTK's frames
+/// and Windows' sizing borders do.
+#[cfg_attr(windows, allow(dead_code))]
+fn edge_at(
+    window: egui::Rect,
+    at: egui::Pos2,
+    e: f32,
+    c: f32,
+) -> Option<(egui::ResizeDirection, egui::CursorIcon)> {
+    use egui::{CursorIcon as C, ResizeDirection as D};
+    let (l, t, r, b) = (window.left(), window.top(), window.right(), window.bottom());
+    let (near_l, near_r) = (at.x < l + e, at.x > r - e);
+    let (near_t, near_b) = (at.y < t + e, at.y > b - e);
+    let (by_l, by_r) = (at.x < l + c, at.x > r - c);
+    let (by_t, by_b) = (at.y < t + c, at.y > b - c);
+    Some(match () {
+        _ if (near_t && by_l) || (near_l && by_t) => (D::NorthWest, C::ResizeNorthWest),
+        _ if (near_t && by_r) || (near_r && by_t) => (D::NorthEast, C::ResizeNorthEast),
+        _ if (near_b && by_l) || (near_l && by_b) => (D::SouthWest, C::ResizeSouthWest),
+        _ if (near_b && by_r) || (near_r && by_b) => (D::SouthEast, C::ResizeSouthEast),
+        _ if near_t => (D::North, C::ResizeNorth),
+        _ if near_b => (D::South, C::ResizeSouth),
+        _ if near_l => (D::West, C::ResizeWest),
+        _ if near_r => (D::East, C::ResizeEast),
+        _ => return None,
+    })
 }
 
 /// Whether the window manager asked this window to close (its title bar's ×, Alt+F4, a
@@ -9196,6 +9332,36 @@ impl GroupDone {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A drawn frame's edges and corners (csd_input): within 6 points of an edge, inside or
+    /// out, a corner along twice that; the window's inside and the far outside size nothing.
+    #[test]
+    fn a_drawn_frame_sizes_from_its_edges_and_corners() {
+        use egui::{ResizeDirection as D, pos2};
+        let w = egui::Rect::from_min_max(pos2(100.0, 100.0), pos2(500.0, 400.0));
+        let at = |x: f32, y: f32| edge_at(w, pos2(x, y), 6.0, 12.0).map(|(d, _)| d);
+        assert_eq!(at(300.0, 98.0), Some(D::North));
+        assert_eq!(at(300.0, 103.0), Some(D::North));
+        assert_eq!(at(300.0, 397.0), Some(D::South));
+        assert_eq!(at(102.0, 250.0), Some(D::West));
+        assert_eq!(at(497.0, 250.0), Some(D::East));
+        assert_eq!(at(503.0, 250.0), Some(D::East));
+        assert_eq!(at(98.0, 98.0), Some(D::NorthWest));
+        assert_eq!(at(110.0, 102.0), Some(D::NorthWest));
+        assert_eq!(at(498.0, 108.0), Some(D::NorthEast));
+        assert_eq!(at(497.0, 397.0), Some(D::SouthEast));
+        assert_eq!(at(102.0, 390.0), Some(D::SouthWest));
+        // Inside the window, and an edge's corner beyond twice its width along it.
+        assert_eq!(at(300.0, 250.0), None);
+        assert_eq!(at(120.0, 120.0), None);
+        assert_eq!(at(300.0, 110.0), None);
+        // With a shadow's margin round the window, inside only its frame (1 px here) sizes it.
+        let framed = |x: f32, y: f32| edge_at(w, pos2(x, y), 1.0, 12.0).map(|(d, _)| d);
+        assert_eq!(framed(300.0, 100.5), Some(D::North));
+        assert_eq!(framed(300.0, 98.0), Some(D::North));
+        assert_eq!(framed(300.0, 103.0), None);
+        assert_eq!(framed(497.0, 250.0), None);
+    }
 
     /// #3020: two download windows opened together each get a place of their own (the stack, or
     /// where the screen isn't known a cascade step apart); with the stack turned off in Options,

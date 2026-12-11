@@ -16281,6 +16281,13 @@ msgid "&Classic"
 msgstr ""
 
 #. menu command in the main window
+#. the window menu (a right-click on the title bar)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgctxt "menu"
+msgid "&Close"
+msgstr ""
+
+#. menu command in the main window
 #. header menu: opens the dialog that chooses the list's columns
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #. the trailing ... means it opens a window: keep it
@@ -16396,6 +16403,13 @@ msgstr ""
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 msgctxt "menu"
 msgid "&Reset columns"
+msgstr ""
+
+#. menu command in the main window
+#. the window menu (a right-click on the title bar): the window back to its size before it was maximized
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgctxt "menu"
+msgid "&Restore"
 msgstr ""
 
 #. menu command in the main window
@@ -16910,6 +16924,13 @@ msgid "Luna"
 msgstr ""
 
 #. menu command in the main window
+#. the window menu (a right-click on the title bar)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgctxt "menu"
+msgid "Ma&ximize"
+msgstr ""
+
+#. menu command in the main window
 #. View → Draw with: a graphics system's name (Apple's), usually kept as is
 msgctxt "menu"
 msgid "Metal"
@@ -16931,6 +16952,13 @@ msgstr ""
 #. View → Theme: a style theme's name (Windows 8's flat look); keep "Metro" unless your language writes it otherwise
 msgctxt "menu"
 msgid "Metro"
+msgstr ""
+
+#. menu command in the main window
+#. the window menu (a right-click on the title bar)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgctxt "menu"
+msgid "Mi&nimize"
 msgstr ""
 
 #. menu command in the main window

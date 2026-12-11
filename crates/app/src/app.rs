@@ -530,6 +530,16 @@ enum MissingScanFor {
     Remove,
 }
 
+/// What MDM's window menu does to the main window ([`Cmd::Window`]).
+#[cfg_attr(windows, allow(dead_code))]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum WindowAct {
+    Restore,
+    Minimize,
+    Maximize,
+    Close,
+}
+
 /// Menu, toolbar and context-menu commands.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Cmd {
@@ -561,6 +571,10 @@ enum Cmd {
     /// Tasks → Show drop target (shown / hidden); the drop target's Show main window.
     ToggleDropTarget,
     ShowMain,
+    /// MDM's window menu ([`Popup::Window`]): the main window minimized, maximized, restored or
+    /// closed (as its title bar's buttons).
+    #[cfg_attr(windows, allow(dead_code))]
+    Window(WindowAct),
     /// Tasks → Export / Import (D-021): IDM's export file (.ef2), a text file, or the clipboard.
     Export {
         ef2: bool,
@@ -1334,6 +1348,10 @@ enum Popup {
     DropTarget,
     /// Categories right-click: the node's view (None: the "Queues" root).
     Node(Option<View>),
+    /// A right-click on the title bar MDM draws where the window manager shows no window menu
+    /// of its own (client-side decorations: Wayland, an X11 window manager without one).
+    #[cfg_attr(windows, allow(dead_code))]
+    Window,
 }
 
 // The main window in a phone's layout (Android).
@@ -13243,6 +13261,15 @@ impl App {
                 self.dirty = true;
             }
             Cmd::ShowMain => self.show_window(ctx),
+            Cmd::Window(act) => {
+                let cmd = match act {
+                    WindowAct::Restore => egui::ViewportCommand::Maximized(false),
+                    WindowAct::Maximize => egui::ViewportCommand::Maximized(true),
+                    WindowAct::Minimize => egui::ViewportCommand::Minimized(true),
+                    WindowAct::Close => egui::ViewportCommand::Close,
+                };
+                ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, cmd);
+            }
             Cmd::Export { ef2 } => self.export(ef2),
             Cmd::ExportClipboard => self.export_to_clipboard(ctx),
             Cmd::Import { ef2 } => self.import(ef2),
@@ -14951,6 +14978,7 @@ impl App {
                 None,
             ),
             Popup::Node(node) => (self.node_entries(node), None),
+            Popup::Window => (self.window_menu_entries(), None),
             Popup::DropTarget => (
                 vec![
                     MenuEntry::Item("Show Mister Download Manager", Cmd::ShowMain, true, false),
@@ -14961,6 +14989,30 @@ impl App {
                 None,
             ),
         }
+    }
+
+    /// MDM's window menu (where the window manager shows none for a drawn title bar): Restore
+    /// or Maximize, whichever applies, Minimize, and Close.
+    #[cfg_attr(windows, allow(dead_code))]
+    fn window_menu_entries(&self) -> Vec<MenuEntry<Cmd>> {
+        use MenuEntry::{Item as I, Sep};
+        let filled = crate::dialogs::window_filled(&self.ui_ctx);
+        vec![
+            // i18n: the window menu (a right-click on the title bar): the window back to its size before it was maximized
+            I("&Restore", Cmd::Window(WindowAct::Restore), filled, false),
+            // i18n: the window menu (a right-click on the title bar)
+            I("Mi&nimize", Cmd::Window(WindowAct::Minimize), true, false),
+            // i18n: the window menu (a right-click on the title bar)
+            I(
+                "Ma&ximize",
+                Cmd::Window(WindowAct::Maximize),
+                !filled,
+                false,
+            ),
+            Sep,
+            // i18n: the window menu (a right-click on the title bar)
+            I("&Close", Cmd::Window(WindowAct::Close), true, false),
+        ]
     }
 
     /// Right-click on the list's blank space: what applies to the whole list (IDM greys the
@@ -15626,8 +15678,119 @@ impl App {
         }
         #[cfg(not(windows))]
         {
-            let _ = ui;
-            full
+            self.csd_caption(ui, full)
+        }
+    }
+
+    /// Whether the main window's last frame was drawn by MDM without a system frame
+    /// ([`Self::csd_caption`]): its panel then leaves the window's background to it (the corners'
+    /// outside and the shadow's margin stay transparent).
+    fn csd_drawn(ctx: &egui::Context) -> bool {
+        !cfg!(windows)
+            && ctx.data(|d| d.get_temp::<bool>(egui::Id::unique("csd-drawn"))) == Some(true)
+    }
+
+    /// The main window's title bar and frame where no system frame is (client-side decorations:
+    /// Linux, theme API step 8, docs/themes.md; macOS's capabilities are its own step's). While a
+    /// drawn look is on and the session lets MDM draw them (`chromeapply::capabilities`), the
+    /// window manager's decorations are off (`chromeapply::apply`) and MDM draws, inside the
+    /// window: the painted shadow in its margin (with a compositor), the frame's rings, the bar,
+    /// and the client's background; the window manager moves and sizes the window from them
+    /// (`dialogs::csd_input`). Maximized or full screen: the bar alone. Returns what is left
+    /// for the layout.
+    #[cfg(not(windows))]
+    fn csd_caption(&mut self, ui: &mut Ui, full: egui::Rect) -> egui::Rect {
+        use crate::chromeapply::{self, FrameApply, Shape, Window};
+        use crate::winui::caption::{self, CAPTION_H, CaptionButton};
+        use egui::{Rect, pos2, vec2};
+        let ctx = ui.ctx().clone();
+        // The main window: the platform knows its own (unix::csd).
+        let window = Window {
+            handle: 0,
+            ctx: &ctx,
+        };
+        let caps = chromeapply::capabilities(window);
+        let look = crate::theme::current().controls.caption != crate::palette::CaptionLook::System;
+        let ppp = ctx.pixels_per_point();
+        let filled = crate::dialogs::window_filled(&ctx);
+        let mut f = FrameApply::new(
+            crate::chromespec::current(),
+            crate::theme::colors(),
+            &caps,
+            ppp,
+            look,
+            true,
+        );
+        if filled {
+            f = f.maximized();
+        }
+        // The client's content reaches the window's bottom edge, where nothing can cut it: the
+        // bottom corners stay square (only the frame and the bar are cut).
+        f.corners[1] = 0.0;
+        chromeapply::apply(window, &f);
+        ctx.data_mut(|d| d.insert_temp(egui::Id::unique("csd-drawn"), f.drawn));
+        if !f.drawn {
+            return full;
+        }
+        let active = crate::test_active() || ctx.input(|i| i.viewport().focused) != Some(false);
+        let alpha = caps.shape == Shape::Alpha;
+        let m = f32::from(f.shadow_margin) / ppp;
+        let win = full.shrink(m);
+        let [l, t, r, b] = f.widths.map(|w| f32::from(w) / ppp);
+        let inner = Rect::from_min_max(win.min + vec2(l, t), win.max - vec2(r, b));
+        let rest = Rect::from_min_max(pos2(inner.min.x, inner.min.y + CAPTION_H), inner.max);
+        ui.painter().rect_filled(rest, 0.0, chrome::WINDOW_BG());
+        caption::window_frame(ui, full, win, &f, active, alpha);
+        let bar_rect = Rect::from_min_size(inner.min, vec2(inner.width(), CAPTION_H));
+        let edge = l.max(r).max(b);
+        let input = crate::dialogs::csd_input(
+            ui,
+            win,
+            bar_rect,
+            edge,
+            !caps.system_resizes,
+            caps.double_click,
+        );
+        // On a transparent window (Alpha) the bar leaves its corners to the window's outline,
+        // which cuts them with the frame (caption::frame_clip), as a window region does on
+        // Windows 7 (chromeapply::bar_paints_corners).
+        caption::frame_capabilities(caps);
+        if alpha && f.corners != [0.0; 2] {
+            caption::frame_clip(win, f.corners);
+        }
+        let buttons = [
+            (CaptionButton::Close, true),
+            (CaptionButton::Maximize, true),
+            (CaptionButton::Minimize, true),
+        ];
+        let bar = caption::title_bar(ui, bar_rect, crate::MAIN_TITLE, &buttons);
+        match bar.pressed {
+            Some(CaptionButton::Close) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            Some(CaptionButton::Minimize) => crate::dialogs::minimize(&ctx, None),
+            Some(CaptionButton::Maximize) => {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!filled));
+            }
+            _ => {}
+        }
+        if let Some(crate::dialogs::FrameInput::Menu(at)) = input
+            && !Self::system_window_menu()
+        {
+            self.open_popup(Popup::Window, at);
+        }
+        rest
+    }
+
+    /// The window manager's own window menu at the pointer, where it has one for a drawn title
+    /// bar (X11: unix::csd); false elsewhere (MDM's own then, [`Popup::Window`]).
+    #[cfg(not(windows))]
+    fn system_window_menu() -> bool {
+        #[cfg(target_os = "linux")]
+        {
+            crate::unix::csd::show_window_menu()
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            false
         }
     }
 
@@ -16886,14 +17049,21 @@ impl App {
             && let (Some(outer), Some(inner)) = (outer, inner)
         {
             // Linux, X11: the frame as the window manager says it, not winit's copy (#2418).
+            // None while MDM draws it: the window is its own outer box, built undecorated at
+            // the next start in that look (lib.rs), whatever frame the window manager left
+            // in `_NET_FRAME_EXTENTS` from before (Mutter keeps its title bar's there).
             #[cfg(target_os = "linux")]
-            let frame = main_frame(
-                &mut self.frame_read,
-                inner,
-                outer,
-                ctx.pixels_per_point(),
-                crate::unix::main_window_frame,
-            );
+            let frame = if crate::unix::csd::drawn() {
+                Some(egui::Vec2::ZERO)
+            } else {
+                main_frame(
+                    &mut self.frame_read,
+                    inner,
+                    outer,
+                    ctx.pixels_per_point(),
+                    crate::unix::main_window_frame,
+                )
+            };
             #[cfg(not(target_os = "linux"))]
             let frame = None;
             let origin = frame_origin(outer.min, inner.min, frame);
@@ -19941,8 +20111,15 @@ impl App {
         }
         crate::crash::step(crate::crash::Step::MainWindow);
         winui::name_window(ui, crate::MAIN_TITLE);
+        // Under client-side decorations the window's background is the frame's to paint (its
+        // corners and its shadow's margin may be transparent).
+        let fill = if Self::csd_drawn(&ctx) {
+            egui::Color32::TRANSPARENT
+        } else {
+            chrome::WINDOW_BG()
+        };
         egui::CentralPanel::no_frame()
-            .frame(egui::Frame::new().fill(chrome::WINDOW_BG()))
+            .frame(egui::Frame::new().fill(fill))
             .show(ui, |ui| self.paint(ui));
         // A menu opened from the keyboard, said to screen readers (#328).
         chrome::tell_screen_readers(&ctx);
@@ -23040,6 +23217,7 @@ mod access_key_tests {
             Popup::QueueDrop(false),
             Popup::TorrentDrop,
             Popup::DropTarget,
+            Popup::Window,
             Popup::Item(None),
         ];
         popups.extend([1, 2, 3].map(|id| Popup::Item(Some(id))));

@@ -231,6 +231,9 @@ INERT = [
     # The crash relay (a Cloudflare Worker): tested by its own workflow, crash-relay.yml, on every
     # pull request that touches it; read by no crate.
     "services/crash-relay/**",
+    # The comment guard (hides "paste this" lures in issues and discussions): tested by its own
+    # workflow, comment-guard.yml, on every pull request that touches it; read by no crate.
+    "tools/comment-guard/**",
     "tools/demo-cli.ps1",
     "tools/ui-click.ps1",
 ]

@@ -6817,7 +6817,7 @@ msgstr "緬甸"
 #. text in a download's progress window
 #. column title: connection number (abbreviation of Number)
 msgid "N."
-msgstr "否"
+msgstr "序號"
 
 #. message or event log entry in the main window; text in filetreeview.rs; text in the Link grabber window; text in phonesystem.rs; text in a download's Properties window; text in settingsnames.rs
 #. the phone's dialog: a queue's name

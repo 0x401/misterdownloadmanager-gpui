@@ -1339,6 +1339,12 @@ impl Shell {
                             task.status == Status::Paused,
                         );
                         task.torrent_id = Some(job);
+                        // The files' priorities are the session's only for this
+                        // run (#2738): hand last run's back before a piece is
+                        // asked for.
+                        if !task.torrent_priorities.is_empty() {
+                            hub.set_priorities(job, task.torrent_priorities.clone());
+                        }
                     }
                     task.error = None;
                 } else if task.torrent_id.is_some() {

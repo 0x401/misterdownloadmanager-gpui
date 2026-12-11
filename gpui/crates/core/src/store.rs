@@ -221,6 +221,18 @@ fn task_of(item: &Map<String, Value>) -> Task {
         .unwrap_or_else(|| 0);
     if let Some(torrent) = torrent {
         row.torrent_hash = Some(text(torrent, "hash")).filter(|hash| !hash.is_empty());
+        // Each file's priority level (#2738), as the original saves them: an
+        // array of small numbers by the file's index.
+        row.torrent_priorities = torrent
+            .get("priorities")
+            .and_then(Value::as_array)
+            .map(|levels| {
+                levels
+                    .iter()
+                    .map(|level| level.as_u64().unwrap_or(0).min(2) as u8)
+                    .collect()
+            })
+            .unwrap_or_default();
     }
     row
 }
@@ -270,7 +282,46 @@ fn patch(origin: &Map<String, Value>, row: &Task) -> Map<String, Value> {
     if row.private && !before.private {
         item.insert("private_window".into(), Value::Bool(true));
     }
+    // The torrent's own object: the hash once it is known (a magnet's comes
+    // after its lookup), and each file's priority (#2738). A row that has no
+    // object yet gets one then, so a restart can bridge the row back to the
+    // session and the priorities outlive it.
+    if row.torrent_hash.is_some()
+        && (row.torrent_hash != before.torrent_hash
+            || row.torrent_priorities != before.torrent_priorities)
+    {
+        write_torrent(&mut item, row);
+    }
     item
+}
+
+/// The item's `torrent` object, brought up to what `row` says: every key the
+/// original keeps (its `uploaded` count, its own `files`) is left as it was.
+fn write_torrent(item: &mut Map<String, Value>, row: &Task) {
+    let mut torrent = item
+        .get("torrent")
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
+    if let Some(hash) = &row.torrent_hash {
+        torrent.insert("hash".into(), Value::from(hash.clone()));
+    }
+    torrent
+        .entry("folder")
+        .or_insert_with(|| Value::from(dest_text(row)));
+    torrent.entry("files").or_insert(Value::Null);
+    torrent.entry("uploaded").or_insert(Value::from(0));
+    if row.torrent_priorities.is_empty() {
+        torrent.remove("priorities");
+    } else {
+        let levels: Vec<Value> = row
+            .torrent_priorities
+            .iter()
+            .map(|level| Value::from(*level))
+            .collect();
+        torrent.insert("priorities".into(), Value::Array(levels));
+    }
+    item.insert("torrent".into(), Value::Object(torrent));
 }
 
 /// A row this program added, as the original's own item.
@@ -302,6 +353,13 @@ fn fresh(row: &Task) -> Option<Map<String, Value>> {
     }
     if let Some(referer) = &row.referer {
         item.insert("referer".into(), Value::from(referer.clone()));
+    }
+    // A torrent this program added keeps its object as the original's rows do:
+    // its hash, so a restart bridges it to the session, and its files'
+    // priorities (#2738). A magnet's hash is known only after its lookup, so
+    // the object is written then, by the next save.
+    if row.torrent_hash.is_some() {
+        write_torrent(&mut item, row);
     }
     Some(item)
 }
@@ -595,6 +653,62 @@ mod tests {
     fn a_missing_file_is_an_empty_list() {
         let file = temp("none");
         assert!(load_from(&file).unwrap().is_empty());
+    }
+
+    /// #2738: each file's priority is saved in the torrent's object and read
+    /// back; the object's other keys (the original's `uploaded`, its `files`)
+    /// stay as they were.
+    #[test]
+    fn file_priorities_are_saved_and_read_back() {
+        let file = temp("priorities");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, ORIGINAL).unwrap();
+
+        let mut rows = load_from(&file).unwrap();
+        rows[1].torrent_priorities = vec![2, 0, 1];
+        save_to(&file, &rows).unwrap();
+
+        let doc: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!(doc["items"][1]["torrent"]["priorities"][0], 2);
+        assert_eq!(doc["items"][1]["torrent"]["priorities"][2], 1);
+        assert_eq!(doc["items"][1]["torrent"]["uploaded"], 77, "kept as it was");
+        assert_eq!(doc["items"][1]["torrent"]["hash"], "0123456789abcdef0123456789abcdef01234567");
+        let back = load_from(&file).unwrap();
+        assert_eq!(back[1].torrent_priorities, vec![2, 0, 1]);
+        assert_eq!(back[1].torrent_hash, rows[1].torrent_hash);
+
+        // All Normal again: the key goes rather than an all-zero list.
+        rows[1].torrent_priorities.clear();
+        save_to(&file, &rows).unwrap();
+        let doc: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert!(doc["items"][1]["torrent"].get("priorities").is_none());
+        let _ = std::fs::remove_dir_all(file.parent().unwrap());
+    }
+
+    /// A torrent this program added keeps its own object too: the original
+    /// needs the hash there to see a torrent rather than a plain download.
+    #[test]
+    fn a_torrent_added_here_keeps_its_object() {
+        let file = temp("fresh-torrent");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, ORIGINAL).unwrap();
+
+        let mut rows = load_from(&file).unwrap();
+        let mut row = Task::new(12, "a set", "/Users/x/Downloads/Torrents");
+        row.source = "magnet:?xt=urn:btih:89abcdef0123456789abcdef0123456789abcdef".into();
+        row.torrent_hash = Some("89abcdef0123456789abcdef0123456789abcdef".into());
+        rows.push(row);
+        save_to(&file, &rows).unwrap();
+
+        let doc: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        let item = &doc["items"][2];
+        assert_eq!(item["torrent"]["hash"], "89abcdef0123456789abcdef0123456789abcdef");
+        assert_eq!(item["torrent"]["folder"], "/Users/x/Downloads/Torrents");
+        assert_eq!(item["torrent"]["files"], Value::Null, "every file");
+        assert_eq!(item["dest"], "/Users/x/Downloads/Torrents");
+        let back = load_from(&file).unwrap();
+        assert_eq!(back[2].torrent_hash, Some("89abcdef0123456789abcdef0123456789abcdef".into()));
+        let _ = std::fs::remove_dir_all(file.parent().unwrap());
     }
 
     #[test]

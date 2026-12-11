@@ -13,8 +13,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 pub use mdm_torrent::{
-    FileEntry, Lookup, LookupStatus, Meta, Peer, Phase, Source, Stats, Swarm, SwarmFile,
-    TorrentError,
+    FileEntry, FilePriority, Lookup, LookupStatus, Meta, Peer, Phase, Source, Stats, Swarm,
+    SwarmFile, TorrentError,
 };
 
 use crate::settings::{ProxyMode, ProxySettings, Settings};
@@ -251,6 +251,52 @@ pub fn chosen_files(files: &[FileEntry], chosen: &[bool]) -> Option<Vec<usize>> 
         .collect();
     let all = files.iter().filter(|file| !file.padding).count() == indexes.len();
     (!all).then_some(indexes)
+}
+
+/// A file's priority as the saved levels say (#2738): a file past the end of
+/// `levels` is Normal, the engine's own default.
+pub fn level_at(levels: &[u8], index: usize) -> FilePriority {
+    match levels.get(index).copied().unwrap_or(0) {
+        0 => FilePriority::Normal,
+        1 => FilePriority::High,
+        _ => FilePriority::Maximum,
+    }
+}
+
+/// `levels` with one file's priority changed: the engine takes a file's level
+/// by its index, and the trailing Normal ones are left out as upstream saves
+/// them, so a change to the last file doesn't grow the list for nothing.
+pub fn levels_with(levels: &[u8], index: usize, priority: FilePriority) -> Vec<u8> {
+    let mut next = levels.to_vec();
+    if next.len() <= index {
+        // A file past the end reads as Normal, so its level is the only one
+        // that has to be written; the gap in between stays Normal.
+        if priority == FilePriority::Normal {
+            return next;
+        }
+        next.resize(index + 1, 0);
+    }
+    next[index] = priority.level();
+    while next.last() == Some(&0) {
+        next.pop();
+    }
+    next
+}
+
+/// The levels of a whole torrent: `chosen` files get `priority`, every file
+/// left out is Skip (it has no level at all, the unticked box being one
+/// state), and the trailing Normal levels are dropped.
+pub fn levels_from(count: usize, chosen: &[bool], priority: FilePriority) -> Vec<u8> {
+    let mut levels = vec![0u8; count];
+    for (index, on) in chosen.iter().enumerate().take(count) {
+        if *on {
+            levels[index] = priority.level();
+        }
+    }
+    while levels.last() == Some(&0) {
+        levels.pop();
+    }
+    levels
 }
 
 /// Everything a session is built from, kept so one can be started again after
@@ -615,6 +661,25 @@ impl TorrentHub {
         self.runtime.handle().spawn(async move {
             let _ = session.choose(&hash, &chosen).await;
         });
+    }
+
+    /// Each file's priority (#2738): a higher level's pieces are asked for
+    /// first, `Skip` being the unticked box ([`Self::choose_files`]). The
+    /// session follows at once, and keeps them for every later add of the
+    /// same torrent; `levels` are [`levels_with`]/[`levels_from`]'s.
+    pub fn set_priorities(&self, id: u64, levels: Vec<u8>) {
+        let Some(session) = self.session() else {
+            return;
+        };
+        let hash = self
+            .jobs
+            .lock()
+            .ok()
+            .and_then(|jobs| jobs.get(&id).and_then(|job| job.hash.clone()));
+        let Some(hash) = hash else {
+            return;
+        };
+        session.set_priorities(&hash, levels);
     }
 
     /// Start a magnet, or a `.torrent` whose bytes are already read, without
@@ -1141,5 +1206,45 @@ mod tests {
         assert_eq!(chosen_files(&files, &[true, false, false]), Some(vec![0]));
         assert_eq!(chosen_files(&files, &[false, true, true]), Some(vec![2]));
         assert_eq!(chosen_files(&files, &[false, false, false]), Some(vec![]));
+    }
+
+    /// #2738: each file's level by its index, unchanged files read as Normal,
+    /// and the trailing Normal levels never saved.
+    #[test]
+    fn a_files_priority_is_its_level() {
+        assert_eq!(level_at(&[], 0), FilePriority::Normal);
+        assert_eq!(level_at(&[2], 0), FilePriority::Maximum);
+        assert_eq!(level_at(&[2], 3), FilePriority::Normal, "past the end");
+        assert_eq!(level_at(&[1, 0, 2], 2), FilePriority::Maximum);
+        // Set one file; the rest stay as they were.
+        assert_eq!(
+            levels_with(&[], 2, FilePriority::High),
+            vec![0, 0, 1],
+            "the gap in between is Normal"
+        );
+        assert_eq!(
+            levels_with(&[2, 0, 1], 1, FilePriority::Maximum),
+            vec![2, 2, 1]
+        );
+        // Back to Normal: the level goes, and so do the Normal ones after it.
+        assert_eq!(levels_with(&[2, 2, 1], 1, FilePriority::Normal), vec![2, 0, 1]);
+        assert_eq!(levels_with(&[2, 2, 1], 2, FilePriority::Normal), vec![2, 2]);
+        assert_eq!(levels_with(&[], 5, FilePriority::Normal), Vec::<u8>::new());
+        // Skip has no level: a skipped file stays Normal here, `chosen` says so.
+        assert_eq!(
+            levels_with(&[2], 0, FilePriority::Skip),
+            Vec::<u8>::new(),
+            "Skip is the unticked box, not a level"
+        );
+        // A whole torrent at one priority: every file, then only the ticked.
+        assert_eq!(
+            levels_from(3, &[true, true, true], FilePriority::Maximum),
+            vec![2, 2, 2]
+        );
+        assert_eq!(
+            levels_from(3, &[true, false, false], FilePriority::High),
+            vec![1],
+            "the unticked ones and the trailing Normals are left out"
+        );
     }
 }

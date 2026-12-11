@@ -8,6 +8,7 @@ use gpui_kit::component::status_bar::StatusBar;
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::WindowExt as _;
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::component::{h_flex, v_flex};
 use mdm_core::i18n::{self, fmt, t as tr, tn};
 use mdm_core::{Pick, Status, Task, ago, bytes, duration, eta, rate};
@@ -44,6 +45,19 @@ pub(crate) struct TorrentDetails {
     pub(crate) task_id: Option<u64>,
     pub(crate) piece_length: u32,
     pub(crate) swarm: mdm_core::torrent::Swarm,
+}
+
+/// A file's priority in the interface's words (#2738), as the original's file
+/// tree names the four.
+fn priority_label(priority: mdm_core::torrent::FilePriority) -> String {
+    use mdm_core::torrent::FilePriority;
+    tr(match priority {
+        FilePriority::Maximum => "Maximum",
+        FilePriority::High => "High",
+        FilePriority::Normal => "Normal",
+        FilePriority::Skip => "Skip",
+    })
+    .to_owned()
 }
 
 /// The peer's own name when it sent one, else the transport librqbit saw.
@@ -489,6 +503,23 @@ impl Shell {
         self.persist();
         cx.notify();
     }
+    /// Close the one thing floating over the list, topmost first: the checksum
+    /// dialog, the confirm box, then the Add sheet. False when nothing is open.
+    pub(crate) fn close_topmost(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.surfaces.checksum_dialog.is_some() {
+            self.close_checksum(window, cx);
+            return true;
+        }
+        if self.surfaces.confirm_dialog.is_some() {
+            self.close_confirm(window, cx);
+            return true;
+        }
+        if self.surfaces.add.is_some() {
+            self.close_add(window, cx);
+            return true;
+        }
+        false
+    }
     pub(crate) fn on_key(
         &mut self,
         event: &KeyDownEvent,
@@ -498,6 +529,19 @@ impl Shell {
         let key = event.keystroke.key.as_str();
         let shift = event.keystroke.modifiers.shift;
         let command = event.keystroke.modifiers.platform || event.keystroke.modifiers.control;
+
+        // Cmd+W (#2938): the topmost sheet or dialog closes, as Escape does;
+        // with none open the main window closes, which is exactly the close
+        // button's behaviour — into the menu bar, or a quit, as "Keep running
+        // when closing the window" says. The downloads go on either way: the
+        // engines belong to the process.
+        if key == "w" && command && !shift && !event.keystroke.modifiers.alt {
+            if self.close_topmost(window, cx) {
+                return;
+            }
+            window.remove_window();
+            return;
+        }
 
         if key == "escape" && self.surfaces.checksum_dialog.is_some() {
             self.close_checksum(window, cx);
@@ -1692,12 +1736,14 @@ impl Shell {
     }
 
     /// The torrent's files, as upstream's Files tab lists them: a tick to
-    /// download one, its size, and how much of it is there (or `Skipped`).
+    /// download one, its size, how much of it is there (or `Skipped`), and its
+    /// priority (#2738) — set on a row's right-click menu.
     fn torrent_files(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let Some(task) = self.shown() else {
             return div().into_any_element();
         };
         let id = task.id;
+        let levels = task.torrent_priorities.clone();
         let files = &self.torrent_details.swarm.files;
         if files.is_empty() {
             return div().into_any_element();
@@ -1709,7 +1755,8 @@ impl Shell {
             .text_color(t.text_tertiary)
             .child(div().flex_1().child(tr("File")))
             .child(div().w(rems(7.0)).text_right().child(tr("Size")))
-            .child(div().w(rems(7.0)).text_right().child(tr("Done")));
+            .child(div().w(rems(7.0)).text_right().child(tr("Done")))
+            .child(div().w(rems(6.0)).text_right().child(tr("Priority")));
         let mut rows = v_flex()
             .gap_0p5()
             .max_h(rems(9.0))
@@ -1724,6 +1771,7 @@ impl Shell {
                 .collect();
             let index = file.index;
             let chosen = file.chosen;
+            let priority = mdm_core::torrent::level_at(&levels, index);
             let done = if !chosen {
                 tr("Skipped").to_owned()
             } else if file.size == 0 {
@@ -1731,12 +1779,39 @@ impl Shell {
             } else {
                 i18n::percent(file.done as f64 / file.size as f64, 0)
             };
+            let label = if chosen {
+                priority_label(priority)
+            } else {
+                tr("Skip").to_owned()
+            };
+            let shell = cx.entity();
+            let own_index = index;
+            let own_chosen = chosen;
+            let current = priority;
             rows = rows.child(
                 h_flex()
                     .gap_3()
                     .px_2()
                     .py_1()
                     .rounded(layout::RADIUS_SM)
+                    .cursor_context_menu()
+                    .context_menu(move |menu, _window, _app| {
+                        let mut menu = menu;
+                        for each in mdm_core::torrent::FilePriority::ALL {
+                            let shell = shell.clone();
+                            menu = menu.item(
+                                PopupMenuItem::new(priority_label(each))
+                                    .checked(each == current)
+                                    .on_click(move |_, _, app| {
+                                        let shell = shell.clone();
+                                        app.update_entity(&shell, |shell, cx| {
+                                            shell.set_file_priority(id, own_index, each, cx)
+                                        });
+                                    }),
+                            );
+                        }
+                        menu
+                    })
                     .child(
                         div().flex_1().min_w_0().child(
                             Checkbox::new(ElementId::Name(
@@ -1748,7 +1823,7 @@ impl Shell {
                             .on_change(cx.listener(move |this, on: &bool, _, cx| {
                                 let mut next = others.clone();
                                 if *on {
-                                    next.push(index);
+                                    next.push(own_index);
                                 } else if next.is_empty() {
                                     // A torrent of nothing can't be downloaded:
                                     // keep the last file ticked.
@@ -1756,6 +1831,16 @@ impl Shell {
                                 }
                                 if let Some(hub) = &this.torrent {
                                     hub.choose_files(id, next);
+                                }
+                                if !*on {
+                                    // Skip is the unticked box: the file has no
+                                    // level any more (#2738).
+                                    this.set_file_priority(
+                                        id,
+                                        own_index,
+                                        mdm_core::torrent::FilePriority::Skip,
+                                        cx,
+                                    );
                                 }
                                 cx.notify();
                             })),
@@ -1768,7 +1853,20 @@ impl Shell {
                             .text_color(t.text_secondary)
                             .child(bytes(file.size)),
                     )
-                    .child(div().w(rems(7.0)).text_right().child(done)),
+                    .child(div().w(rems(7.0)).text_right().child(done))
+                    .child(
+                        div()
+                            .w(rems(6.0))
+                            .text_right()
+                            .text_color(if priority == mdm_core::torrent::FilePriority::Normal
+                                && own_chosen
+                            {
+                                t.text_tertiary
+                            } else {
+                                t.text_secondary
+                            })
+                            .child(label),
+                    ),
             );
         }
         v_flex()
@@ -1776,6 +1874,48 @@ impl Shell {
             .child(head)
             .child(rows)
             .into_any_element()
+    }
+
+    /// One file's priority changed from the Files tab's menu (#2738): its level
+    /// for the engine, and whether it is chosen at all — Skip is the unticked
+    /// box, and choosing any other priority ticks the file.
+    pub(crate) fn set_file_priority(
+        &mut self,
+        id: u64,
+        index: usize,
+        priority: mdm_core::torrent::FilePriority,
+        cx: &mut Context<Self>,
+    ) {
+        use mdm_core::torrent::FilePriority;
+        let mut chosen: Vec<usize> = self
+            .torrent_details
+            .swarm
+            .files
+            .iter()
+            .filter(|file| file.chosen)
+            .map(|file| file.index)
+            .collect();
+        if priority == FilePriority::Skip {
+            chosen.retain(|each| *each != index);
+            if chosen.is_empty() {
+                // A torrent of nothing can't be downloaded: keep the last
+                // file ticked, as the box does.
+                return;
+            }
+        } else if !chosen.contains(&index) {
+            chosen.push(index);
+        }
+        let Some(task) = self.tasks.iter_mut().find(|task| task.id == id) else {
+            return;
+        };
+        let levels = mdm_core::torrent::levels_with(&task.torrent_priorities, index, priority);
+        task.torrent_priorities = levels.clone();
+        if let Some(hub) = &self.torrent {
+            hub.set_priorities(id, levels);
+            hub.choose_files(id, chosen);
+        }
+        self.persist();
+        cx.notify();
     }
 
     pub(crate) fn detail_body(

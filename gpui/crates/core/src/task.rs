@@ -223,6 +223,12 @@ pub struct Task {
     /// The info hash, saved so a restored session can be bridged to its row.
     #[serde(default)]
     pub torrent_hash: Option<String>,
+    /// Each of the torrent's files' priority level (#2738), by its index:
+    /// 0 Normal, 1 High, 2 Maximum, a file past the end Normal. A file that
+    /// isn't chosen is Skip whatever this says. Saved in the item's torrent
+    /// object, as the original keeps them.
+    #[serde(default)]
+    pub torrent_priorities: Vec<u8>,
     /// A torrent that has every byte and is only sharing, which the session
     /// keeps running (and shows as `Running`). Not saved: the session says so
     /// again within a tick of a restart (#2487).
@@ -282,6 +288,7 @@ impl Task {
             gallery_id: None,
             torrent_id: None,
             torrent_hash: None,
+            torrent_priorities: Vec::new(),
             seeding: false,
             aria2_gid: None,
             user_agent: None,

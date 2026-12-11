@@ -3385,6 +3385,41 @@ async fn run_fresh(
                     }
                 }
             }
+            // #2996: a server that serves its file only in bounded pieces (Bilibili's Akamai
+            // mirrors refuse a request without a Range, an open one, or one past some size, with
+            // their edge's 403 page) is asked once more for the first piece; a 206 says so, and
+            // the whole download goes on in pieces of that size (`request_cap`).
+            if let Err(e) = &first
+                && in_pieces_may_help(e, &opts, &asked, unlocked.is_some())
+            {
+                let host = target.host_str().unwrap_or("?").to_owned();
+                shared.event(format!(
+                    "{host}: {e}; asking for its first {} only",
+                    disk::human(PIECE_CAP)
+                ));
+                let mut again = opts.clone();
+                let mut ranged = asked.clone();
+                ranged.insert(header::RANGE, range_value(0, PIECE_CAP));
+                match ask.at(&mut again, &target, &ranged).await {
+                    Ok((client1, Ok(answer), as_mdm))
+                        if answer.0.0.status() == StatusCode::PARTIAL_CONTENT =>
+                    {
+                        shared.event(format!(
+                            "{host} serves the file in pieces only: downloading it in pieces of {}",
+                            disk::human(PIECE_CAP)
+                        ));
+                        again.request_cap = Some(PIECE_CAP);
+                        (opts, client0, first, asked_as_mdm) = (again, client1, Ok(answer), as_mdm);
+                    }
+                    Ok((_, Err(Error::Cancelled), _)) | Err(Error::Cancelled) => {
+                        return Err(Error::Cancelled);
+                    }
+                    Err(e @ Error::Adapter(_)) => return Err(e),
+                    // Not that: the first refusal stays the one handled below.
+                    Ok((_, Ok(_), _)) => shared.event(format!("{host}: not in pieces either")),
+                    Ok((_, Err(e), _)) | Err(e) => shared.event(format!("{host}: {e}")),
+                }
+            }
             // #668: the site refused MDM's connection as a program's (its bot check, or a 412):
             // asked once more, the way a browser connects, at the same address with the same
             // headers. Its refusal stays the one told if that fails too.
@@ -3589,6 +3624,7 @@ async fn run_fresh(
         saved.asked_as_own = asked_own;
         saved.browser_like = browser.is_some();
         saved.ipv4 = final_url.host_str().and_then(|h| opts.family_of(h));
+        saved.request_cap = opts.cap();
         let ctx = Arc::new(Ctx {
             client: client0.clone(),
             validators: Mutex::new(validators),
@@ -3983,6 +4019,16 @@ async fn run_resume(
     };
     if state_file != state_path(&saved.dest) {
         return Err(bad("does not belong to the file it names"));
+    }
+    // #2996: its server serves the file in pieces only; it is asked so again.
+    if opts.request_cap.is_none()
+        && let Some(cap) = saved.request_cap.filter(|c| *c > 0)
+    {
+        opts.request_cap = Some(cap);
+        shared.event(format!(
+            "Going on in pieces of {}, as its server serves the file",
+            disk::human(cap)
+        ));
     }
     let _reservation =
         naming::reserve(&saved.dest).ok_or_else(|| Error::InUse(saved.dest.clone()))?;
@@ -5449,6 +5495,26 @@ fn agent_refused(e: &Error) -> bool {
 /// (FileHippo's, #630).
 fn refused_as_a_program(e: &Error) -> bool {
     matches!(e, Error::BotCheck) || matches!(e, Error::Status(s) if s.as_u16() == 412)
+}
+
+/// The piece a server that serves its file only in bounded ranges is asked for at a time
+/// (#2996): as large as yt-dlp's usual `http_chunk_size`, well below the sizes such servers
+/// refuse (Bilibili's Akamai mirrors took 50 MB and refused 200 MB).
+pub const PIECE_CAP: u64 = 10 << 20;
+
+/// A first request whose refusal a bounded range may get past (#2996): a 403 (the site's own
+/// or its edge's bot-check page) to a GET that asked for the whole file, not in pieces already,
+/// at a direct link a helper gave (`unlocked`: yt-dlp's for a video's stream, a service's). Such
+/// a link gets no other second try (the browser-like connection, other headers), and media
+/// servers are where files come in pieces only. A link of the site's own goes on to those tries
+/// as before.
+fn in_pieces_may_help(e: &Error, opts: &Options, asked: &HeaderMap, unlocked: bool) -> bool {
+    unlocked
+        && (matches!(e, Error::BotCheck)
+            || matches!(e, Error::Status(s) if *s == StatusCode::FORBIDDEN))
+        && opts.cap().is_none()
+        && opts.post.is_none()
+        && !asked.contains_key(header::RANGE)
 }
 
 /// The User-Agent a download may name itself with at a site whose bot check refused it

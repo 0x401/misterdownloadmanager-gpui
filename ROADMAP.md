@@ -599,6 +599,10 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Bilibili videos download again: its video servers send a file only in pieces of limited size and
+  turned away MDM's whole-file request as a bot check; MDM now asks such a server for its file in
+  pieces, on several connections, and goes on so after a pause
+  ([#2996](https://github.com/anefzaoui/misterdownloadmanager/issues/2996))
 - ✅ Browser integration docs: what to do when a VPN extension switches off MDM's extension in
   Chrome, Edge or Brave ([#2730](https://github.com/anefzaoui/misterdownloadmanager/issues/2730))
 - ✅ macOS: **⌘W** closes dialogs, progress windows and the tray panel, and hides the main window to the menu bar (following **Keep running when closing the window** and **Hide the Dock icon when closing the main window**, and returning focus cleanly when no other window is open)

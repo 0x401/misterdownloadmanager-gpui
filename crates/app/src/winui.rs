@@ -8628,7 +8628,7 @@ pub mod caption {
     }
 
     /// An era's bar, shaded from its top, where its chrome has no `[bar]` of its own: Windows
-    /// 7's glassy halves, Mac OS X's light grey falling to the bar's colour.
+    /// 7's glassy halves (Windows XP's and Mac OS X's are their chrome's: one colour here).
     fn bar_stops(era: Shine, bar: Color32, g: Color32) -> Vec<(f32, Color32)> {
         use crate::derive::{mix, shade};
         match era {
@@ -8654,7 +8654,9 @@ pub mod caption {
                     (1.0, dark),
                 ]
             }
-            Shine::Aqua => vec![(0.0, mix(bar, g, 0.6)), (1.0, bar)],
+            // Mac OS X's light grey falling to the bar's colour is its chrome's (`[bar]`,
+            // assets/chrome/aqua.toml), which every theme on it inherits.
+            Shine::Aqua => vec![(0.0, bar)],
         }
     }
 
@@ -8681,6 +8683,18 @@ pub mod caption {
                 CaptionButton::Minimize => crate::i18n::mark("Minimize"),
                 // i18n: tooltip of a button in a download's progress window: hides the window to the notification area (system tray); the download goes on
                 CaptionButton::ToTray => crate::i18n::mark("Hide to the notification area"),
+            }
+        }
+
+        /// Its own colour tables in the theme's chrome (`minimize`, `maximize`, `tray`); Close
+        /// has Close's.
+        fn own(self) -> Option<crate::chromespec::Own> {
+            use crate::chromespec::Own;
+            match self {
+                CaptionButton::Minimize => Some(Own::Minimize),
+                CaptionButton::Maximize => Some(Own::Maximize),
+                CaptionButton::ToTray => Some(Own::Tray),
+                CaptionButton::Close => None,
             }
         }
 
@@ -9095,6 +9109,17 @@ pub mod caption {
                     (hover, pressed, enabled, active),
                     (maximized, top),
                 ),
+                // Mac OS X's gels: their colours are the theme's chrome, composed on the
+                // processor (`crate::pixels`).
+                Some(cv) if era == Shine::Aqua => gel_button(
+                    ui,
+                    &resp,
+                    cv,
+                    rc,
+                    b,
+                    (hover, pressed, enabled, active),
+                    (maximized, top),
+                ),
                 _ => era_button(
                     ui,
                     &resp,
@@ -9140,9 +9165,9 @@ pub mod caption {
                 State::Rest
             };
             let (ch, pal) = (crate::chromespec::current(), crate::theme::colors());
-            let ink = ch.colour(pal, close, !active, state, Part::Glyph);
+            let ink = ch.colour_of(pal, b.own(), close, !active, state, Part::Glyph);
             (
-                ch.colour(pal, close, !active, state, Part::Face),
+                ch.colour_of(pal, b.own(), close, !active, state, Part::Face),
                 ink.unwrap_or(Color32::TRANSPARENT),
                 ch.buttons.glyph_width,
             )
@@ -9274,7 +9299,7 @@ pub mod caption {
         };
         let (ch, pal) = (crate::chromespec::current(), crate::theme::colors());
         let close = b == CaptionButton::Close;
-        let colour = |part| ch.colour(pal, close, !active, state, part);
+        let colour = |part| ch.colour_of(pal, b.own(), close, !active, state, part);
         let at = cv.to_px(tile);
         let r = (3.0 * ppp).round();
         let radii = [r; 4];
@@ -9349,7 +9374,7 @@ pub mod caption {
         };
         let (ch, pal) = (crate::chromespec::current(), crate::theme::colors());
         let close = b == CaptionButton::Close;
-        let colour = |part| ch.colour(pal, close, !active, state, part);
+        let colour = |part| ch.colour_of(pal, b.own(), close, !active, state, part);
         // The bar shows through a translucent face, worked out here: the shading starts from
         // the colour seen.
         let bar = bar_colour(active);
@@ -9437,6 +9462,84 @@ pub mod caption {
                 }
                 None => b.glyph_px(ui, cv, glyph_at, ink, maximized, size, width),
             }
+        }
+        show_focus(ui, resp, tile);
+    }
+
+    /// Mac OS X's caption button (the `aqua` look's `shape = "circle"`, its colours the theme's
+    /// chrome: `crate::chromespec`) composed into the bar's canvas `cv`: a gel, its face shaded
+    /// toward the theme's gloss (a bright top, a darker middle, light coming back at the bottom),
+    /// round, under its one-pixel edge; its glyph where the theme gives one (under the pointer).
+    /// Minimize, Maximize and our Hide button read their own colours first (`minimize`,
+    /// `maximize`, `tray`); Hide is a toolbar's picture there, a rounded tint under the pointer
+    /// with no edge. Every edge on whole pixels and every curve a fixed coverage, so every
+    /// renderer draws the same pixels.
+    fn gel_button(
+        ui: &Ui,
+        resp: &Response,
+        cv: &mut crate::pixels::Canvas,
+        rc: Rect,
+        b: CaptionButton,
+        (hover, pressed, enabled, active): (bool, bool, bool, bool),
+        (maximized, top): (bool, f32),
+    ) {
+        use crate::chromespec::{Part, State};
+        let st = style();
+        let ppp = cv.ppp();
+        let state = if !enabled {
+            State::Disabled
+        } else if pressed {
+            State::Pressed
+        } else if hover {
+            State::Hover
+        } else {
+            State::Rest
+        };
+        let (ch, pal) = (crate::chromespec::current(), crate::theme::colors());
+        let close = b == CaptionButton::Close;
+        let colour = |part| ch.colour_of(pal, b.own(), close, !active, state, part);
+        if b == CaptionButton::ToTray {
+            // A 22-point tint, its corners rounded by 4, and the glyph at its full size.
+            let face = super::snap(
+                ppp,
+                Rect::from_center_size(rc.center().round(), vec2(22.0, 22.0)),
+            );
+            if let Some(tint) = colour(Part::Face) {
+                let r = (4.0 * ppp).round();
+                cv.rounded_rows(cv.to_px(face), [r; 4], |_| tint);
+            }
+            if let Some(ink) = colour(Part::Glyph) {
+                b.glyph_px(ui, cv, glyph_centre(face, ppp), ink, maximized, 1.0, 1.0);
+            }
+            show_focus(ui, resp, face);
+            return;
+        }
+        let (tile, _, glyph_at) = era_tile(&st, rc, b, Shine::Aqua, top, ppp);
+        let at = cv.to_px(tile);
+        // Round: every corner's radius half the tile's shorter side.
+        let r = at.width().min(at.height()).max(0) as f32 / 2.0;
+        let radii = [r; 4];
+        if let Some(face) = colour(Part::Face) {
+            // The bar shows through a translucent face, worked out here: the shading starts
+            // from the colour seen.
+            let face = crate::pixels::over(bar_colour(active), face);
+            let stops = Shine::Aqua.stops(face, pal.gloss);
+            cv.rounded_rows(at, radii, |t| super::shaded_at(&stops, t));
+        }
+        if let Some(edge) = colour(Part::Edge) {
+            cv.ring(at, radii, ppp.round().max(1.0) as i32, edge);
+        }
+        if let Some(ink) = colour(Part::Glyph) {
+            let size = ch.buttons.glyph_size_of(close, b.own());
+            b.glyph_px(
+                ui,
+                cv,
+                glyph_at,
+                ink,
+                maximized,
+                size,
+                ch.buttons.glyph_width,
+            );
         }
         show_focus(ui, resp, tile);
     }
@@ -9769,17 +9872,17 @@ pub mod caption {
         let st = style();
         let bar = bar_colour(active);
         let ppp = ui.ctx().pixels_per_point();
-        // The flat looks (Windows 8 to 11), the round ones (GNOME, KDE), Windows 7's and Windows
-        // XP's: the bar, its buttons and the icon composed on the processor (`crate::pixels`),
-        // handed to egui as opaque whole-pixel quads in the bar's place below the title. The
-        // other era looks are still painted by egui (their own steps).
-        let mut canvas =
-            (st.era.is_none() || st.era == Some(Shine::Aero) || st.era == Some(Shine::Luna))
-                .then(|| crate::pixels::Canvas::new(rect, ppp));
+        // The flat looks (Windows 8 to 11), the round ones (GNOME, KDE), Windows 7's, Windows
+        // XP's and Mac OS X's: the bar, its buttons and the icon composed on the processor
+        // (`crate::pixels`), handed to egui as opaque whole-pixel quads in the bar's place below
+        // the title.
+        let mut canvas = (st.era.is_none()
+            || matches!(st.era, Some(Shine::Aero | Shine::Luna | Shine::Aqua)))
+        .then(|| crate::pixels::Canvas::new(rect, ppp));
         let slot = p.add(egui::Shape::Noop);
         let (ch, pal) = (crate::chromespec::current(), crate::theme::colors());
-        // The bar's shading: its chrome's where it has one (Windows XP's rows), else its era's,
-        // still code (Windows 7's glass, Mac OS X's); else the bar's one colour.
+        // The bar's shading: its chrome's where it has one (Windows XP's rows, Mac OS X's), else
+        // its era's, still code (Windows 7's glass); else the bar's one colour.
         let stops = ch
             .bar(pal, active)
             .or_else(|| st.era.map(|era| bar_stops(era, bar, pal.gloss)));
@@ -9898,7 +10001,10 @@ pub mod caption {
             Some(Shine::Aqua) if !c.dark => {
                 let light = c.gloss.gamma_multiply(0.7);
                 let g = p.layout_no_wrap(shown.clone(), font.clone(), light);
-                p.galley(drawn.min + vec2(0.0, 1.0), g, light);
+                // Mac OS X's bar is always composed.
+                if let Some(cv) = canvas.as_mut() {
+                    cv.text(ui.ctx(), &g, drawn.min + vec2(0.0, 1.0), light);
+                }
             }
             _ => {}
         }
@@ -10271,6 +10377,69 @@ pub mod caption {
                         assert!((v - v.round()).abs() < 1e-3, "{ppp} {v}");
                     }
                 }
+            }
+        }
+
+        /// Mac OS X's gels draw their glyphs crisp (`glyph_px`) on the earlier painter's
+        /// footprint (#3002): the cross and the bar as large as its feathered ones, Maximize's
+        /// box smaller than both (its own `maximize-glyph-size`). Each glyph's box at 100 % and
+        /// 125 %, in pixels across and down: the pixels it covers by two fifths or more (on the
+        /// screenshots, the ones more than 80 levels from the gel without its glyph).
+        #[test]
+        fn aqua_glyphs_keep_their_earlier_footprint() {
+            let ctx = egui::Context::default();
+            egui_extras::install_image_loaders(&ctx);
+            let buttons =
+                &crate::chromespec::Chrome::preset(crate::palette::CaptionLook::Aqua).buttons;
+            let want = [
+                (CaptionButton::Close, 1.0, [8, 8]),
+                (CaptionButton::Minimize, 1.0, [6, 2]),
+                (CaptionButton::Maximize, 1.0, [4, 4]),
+                (CaptionButton::Close, 1.25, [8, 8]),
+                (CaptionButton::Minimize, 1.25, [8, 3]),
+                (CaptionButton::Maximize, 1.25, [6, 6]),
+            ];
+            for (b, ppp, size) in want {
+                let close = b == CaptionButton::Close;
+                let s = buttons.glyph_size_of(close, b.own());
+                // As `glyph_px` places it, around a whole pixel (`glyph_centre`).
+                let c = pos2(96.0, 12.0);
+                let at = super::super::snap(ppp, Rect::from_center_size(c, vec2(16.0, 16.0) * s));
+                let px = [
+                    (at.width() * ppp).round() as u32,
+                    (at.height() * ppp).round() as u32,
+                ];
+                let src = b.shapes_svg(false, s, buttons.glyph_width, false);
+                let egui::ImageSource::Bytes { uri, bytes } = src else {
+                    panic!("not bytes")
+                };
+                ctx.include_bytes(uri.clone(), bytes);
+                let hint = egui::load::SizeHint::Size {
+                    width: px[0],
+                    height: px[1],
+                    maintain_aspect_ratio: true,
+                };
+                let Ok(egui::load::ImagePoll::Ready { image }) = ctx.try_load_image(&uri, hint)
+                else {
+                    panic!("{b:?} at {ppp}: not drawn");
+                };
+                let [w, _] = image.size;
+                let inked: Vec<(usize, usize)> = image
+                    .pixels
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, p)| p.a() >= 102)
+                    .map(|(i, _)| (i % w, i / w))
+                    .collect();
+                let span = |f: fn(&(usize, usize)) -> usize| {
+                    let v = inked.iter().map(f);
+                    v.clone().max().unwrap() - v.min().unwrap() + 1
+                };
+                assert_eq!(
+                    [span(|p| p.0), span(|p| p.1)],
+                    size,
+                    "{b:?} at {ppp}: size {s}, drawn {px:?}"
+                );
             }
         }
 

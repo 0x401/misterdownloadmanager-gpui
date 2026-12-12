@@ -596,6 +596,11 @@ enum Cmd {
     /// categories and settings in one file, and back.
     ExportList,
     ImportList,
+    /// Right-click → Export unfinished download..., Tasks → Export / Import → Unfinished
+    /// download... (#2698): one stopped download's data so far in one file, and back on another
+    /// computer.
+    ExportUnfinished,
+    ImportUnfinished,
     /// Download again from the start (File menu, right-click), after asking.
     Redownload,
     /// Move the file or rename it (right-click, Ctrl+M).
@@ -1925,6 +1930,15 @@ pub struct App {
     /// read, and the Import download list window once one is read.
     list_backup: crate::listbackup::Work,
     list_import: Option<crate::listbackup::ImportWindow>,
+    /// Export / Import unfinished download (#2698): its windows, and a package being read.
+    part_export: Option<crate::partpack::ExportWindow>,
+    part_import: Option<crate::partpack::ImportWindow>,
+    part_reading: Option<
+        std::sync::mpsc::Receiver<(
+            PathBuf,
+            Result<crate::partpack::Incoming, crate::partpack::Refused>,
+        )>,
+    >,
     /// Downloads moved so once already this run (never twice: a second refusal is an error).
     moved_downloads: std::collections::HashSet<u64>,
     /// Downloads whose folder refused them, while another is looked for off the window's thread
@@ -2509,6 +2523,13 @@ fn page_data_for(link: &str, page: Option<&str>, data: Option<&str>) -> Option<S
 
 /// Marks each file the engine starts writing as downloaded from the web (Mark-of-the-Web, macOS'
 /// quarantine: `webmark::mark`, as the option and Windows' policy say), as browsers mark theirs.
+/// Whether Export / Import unfinished download (#2698) are offered: on desktops. Android's
+/// pickers give the app's own content addresses, not paths a package is written to or read from
+/// in pieces, and its resume states live in the app's storage: not there yet.
+fn unfinished_menus() -> bool {
+    !cfg!(target_os = "android")
+}
+
 /// Every download, whatever its address (web, FTP, a magnet link sent to a debrid account), and
 /// what is extracted from it; the mark names the address without its login (`webmark::source`).
 /// Also what a video's and a gallery's jobs show their saved files to, on their own threads
@@ -3228,6 +3249,9 @@ impl App {
             moved_notices: Default::default(),
             list_backup: Default::default(),
             list_import: None,
+            part_export: None,
+            part_import: None,
+            part_reading: None,
             moved_downloads: Default::default(),
             relocating: HashMap::new(),
             #[cfg(windows)]
@@ -5907,6 +5931,43 @@ impl App {
             }
             "list-import" if crate::offscreen() && !tab.is_empty() => {
                 self.list_backup.open(ctx, PathBuf::from(tab));
+            }
+            // Export unfinished download (#2698): `part-export:<file name>` opens its window for
+            // that download (the first one when no name is given); off-screen test copies only,
+            // as their dialogs answer: `part-export-tick` ticks "Include request headers and
+            // cookies", `part-export-save:<file>` writes the package there (Export... and the
+            // Save dialog), `part-import:<file>` reads one (Tasks → Import and the Open dialog),
+            // `part-import-to:<folder>` imports it there (the folder typed, then Import).
+            "part-export" => {
+                let id = self
+                    .items
+                    .iter()
+                    .find(|i| tab.is_empty() || i.file_name.eq_ignore_ascii_case(tab))
+                    .map(|i| i.id);
+                if let Some(id) = id {
+                    self.export_unfinished(id);
+                }
+            }
+            "part-export-tick" if crate::offscreen() => {
+                if let Some(w) = &mut self.part_export
+                    && !w.src.private.is_empty()
+                {
+                    w.private = true;
+                }
+            }
+            "part-export-save" if crate::offscreen() && !tab.is_empty() => {
+                if let Some(w) = &mut self.part_export {
+                    w.save(ctx, PathBuf::from(tab));
+                }
+            }
+            "part-import" if crate::offscreen() && !tab.is_empty() => {
+                self.read_unfinished(ctx, PathBuf::from(tab));
+            }
+            "part-import-to" if crate::offscreen() && !tab.is_empty() => {
+                if let Some(w) = &mut self.part_import {
+                    w.folder = tab.to_owned();
+                    w.start(ctx);
+                }
             }
             // View → Theme → a theme, as the menu picks it (#45): `theme:native` (tests of the
             // live switch without a click).
@@ -14126,6 +14187,12 @@ impl App {
             Cmd::ImportClipboard => self.import_clip = Some(crate::clipboard::Prefill::ask()),
             Cmd::ExportList => self.export_list(),
             Cmd::ImportList => self.import_list(),
+            Cmd::ExportUnfinished => {
+                if let Some(id) = target {
+                    self.export_unfinished(id);
+                }
+            }
+            Cmd::ImportUnfinished => self.import_unfinished(),
             Cmd::LinkGrabber => {
                 self.show_import(Vec::new(), String::new());
                 dialogs::raise(ctx, dialogs::dialog_viewport("grabber"));
@@ -14253,6 +14320,7 @@ impl App {
                     Status::Complete => {
                         // Downloaded again: its file is where MDM saved it.
                         i.moved_away = false;
+                        i.from_package = false;
                         self.missing.invalidate(&i.dest);
                         finished.push(i.id);
                     }
@@ -14269,6 +14337,8 @@ impl App {
         failed.retain(|id| !self.heal_if_outdated(*id, ctx));
         // A folder that can't be written: another that can, and on it goes (#2544).
         failed.retain(|id| !self.move_if_unwritable(*id, ctx));
+        // An imported unfinished download whose file changed on the server since (#2698).
+        failed.retain(|id| !self.restart_changed_import(*id));
         // Failed for a reason that may pass: it starts again by itself, a few times (#2694).
         failed.retain(|id| !self.retry_later(*id));
         self.retry_due(ctx);
@@ -15129,6 +15199,13 @@ impl App {
                     vec![
                         // i18n: Tasks → Export submenu: save the whole download list (downloads, queues, categories, settings) to one file, to restore it here or on another computer
                         I("&Download list backup...", Cmd::ExportList, true, false),
+                        // i18n: Tasks → Export submenu: save the selected stopped download's data so far to one file, to go on with it on another computer
+                        I(
+                            "&Unfinished download...",
+                            Cmd::ExportUnfinished,
+                            unfinished_menus() && sel.is_some_and(crate::partpack::exportable),
+                            false,
+                        ),
                         Sep,
                         I(
                             "To &IDM export file...",
@@ -15148,6 +15225,13 @@ impl App {
                     vec![
                         // i18n: Tasks → Import submenu: read a download list backup (saved with Tasks → Export → Download list backup...) and add its downloads to the list
                         I("&Download list backup...", Cmd::ImportList, true, false),
+                        // i18n: Tasks → Import submenu: read an unfinished download exported on another computer (Export unfinished download...) and go on with it here
+                        I(
+                            "&Unfinished download...",
+                            Cmd::ImportUnfinished,
+                            unfinished_menus(),
+                            false,
+                        ),
                         Sep,
                         I(
                             "From &IDM export file...",
@@ -16094,6 +16178,13 @@ impl App {
             Sep,
             // i18n: right-click menu: the submenu of the paired MDMs (a phone, another computer) a download can be sent to
             Sub("Send to", any, self.send_to_entries()),
+            // i18n: right-click menu: save this stopped download's data so far to one file, to go on with it on another computer (Tasks → Import → Unfinished download... there)
+            I(
+                "Export unfinished download...",
+                Cmd::ExportUnfinished,
+                unfinished_menus() && it.is_some_and(crate::partpack::exportable),
+                false,
+            ),
             Sep,
             Sub(
                 "On Double click",
@@ -18242,6 +18333,177 @@ impl App {
         self.dirty = true;
     }
 
+    /// Right-click → Export unfinished download... (#2698): its window, which asks whether its
+    /// request headers and cookies go too before the Save dialog.
+    fn export_unfinished(&mut self, id: u64) {
+        let Some(item) = self.items.iter().find(|i| i.id == id) else {
+            return;
+        };
+        if !crate::partpack::exportable(item) {
+            return;
+        }
+        let src = crate::partpack::Source::of(item);
+        self.part_export = Some(crate::partpack::ExportWindow::new(id, src));
+    }
+
+    /// The export window's Export...: the system's Save dialog, `<file name>.mdmpart` in the
+    /// Downloads folder; the package is written once it is answered (`poll_picks`).
+    fn pick_unfinished_package(&mut self) {
+        let Some(w) = &self.part_export else { return };
+        // i18n: title of the Save dialog of Export unfinished download
+        let title = crate::i18n::t("Export unfinished download").to_owned();
+        // i18n: the file type of an unfinished download's package in the Save and Open dialogs
+        let kind = crate::i18n::t("Unfinished download").to_owned();
+        let name = w.src.package_name();
+        let dir = self.downloads.clone();
+        winui::start_pick(&self.ui_ctx, crate::partpack::PICK_EXPORT, move || {
+            // Off-screen test runs have no Save dialog to answer: that file.
+            if crate::offscreen()
+                && let Some(file) = std::env::var_os("MDM_TEST_SAVE_AS")
+            {
+                return Some(PathBuf::from(file));
+            }
+            crate::winui::save_dialog(&title, &dir, &name)
+                .add_filter(kind, &[crate::partpack::EXTENSION])
+                .save_file()
+        });
+    }
+
+    /// Tasks → Import → Unfinished download... (#2698): the system's Open dialog; the package is
+    /// read once it is answered, then shown in Import unfinished download.
+    fn import_unfinished(&mut self) {
+        let title = crate::i18n::t("Import unfinished download").to_owned();
+        let kind = crate::i18n::t("Unfinished download").to_owned();
+        let all = crate::i18n::t("All files").to_owned();
+        winui::start_pick(&self.ui_ctx, crate::partpack::PICK_IMPORT, move || {
+            crate::winui::file_dialog(&title)
+                .add_filter(kind, &[crate::partpack::EXTENSION])
+                .add_filter(all, &["*"])
+                .pick_file()
+        });
+    }
+
+    /// A package read and checked beside the window's thread.
+    fn read_unfinished(&mut self, ctx: &egui::Context, path: PathBuf) {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let ctx = ctx.clone();
+        crate::launch::spawn("unfinished download", move || {
+            let out = crate::partpack::read(&path);
+            let _ = tx.send((path, out));
+            ctx.request_repaint();
+        });
+        self.part_reading = Some(rx);
+    }
+
+    /// Each frame: a package read since, and the Export and Import unfinished download windows.
+    fn unfinished_frame(&mut self, ctx: &egui::Context) {
+        use crate::partpack::{Exported, Imported};
+        if let Some(rx) = &self.part_reading
+            && let Ok((path, out)) = rx.try_recv()
+        {
+            self.part_reading = None;
+            match out {
+                Ok(inc) => {
+                    tracing::info!(
+                        "unfinished download read: {} bytes of {}, {} segments",
+                        inc.held(),
+                        inc.state.size,
+                        inc.state.segments.len()
+                    );
+                    let cat = Category::of_site(&inc.file_name, inc.state.url.host_str());
+                    let folder = self.settings.save_dir(cat, &self.downloads);
+                    self.part_import = Some(crate::partpack::ImportWindow::new(inc, folder));
+                }
+                Err(why) => {
+                    tracing::warn!("unfinished download {} not read: {why:?}", path.display());
+                    self.notice =
+                        Some((crate::i18n::mark("Import unfinished download"), why.text()));
+                }
+            }
+        }
+        if let Some(w) = &mut self.part_export {
+            match w.show(ctx) {
+                Outcome::Open => {}
+                Outcome::Closed | Outcome::Done(Exported::Cancel) => self.part_export = None,
+                Outcome::Done(Exported::Pick) => self.pick_unfinished_package(),
+                Outcome::Done(Exported::Saved(path, n)) => {
+                    tracing::info!("unfinished download exported: {n} bytes of data");
+                    let text = crate::partpack::saved_text(&path, &w.src);
+                    let id = w.id;
+                    self.part_export = None;
+                    if let Some(item) = self.item(id) {
+                        item.note(text.clone());
+                    }
+                    self.notice = Some((crate::i18n::mark("Export unfinished download"), text));
+                }
+                Outcome::Done(Exported::Failed(why)) => {
+                    tracing::warn!("unfinished download not exported: {why:?}");
+                    self.part_export = None;
+                    self.notice =
+                        Some((crate::i18n::mark("Export unfinished download"), why.text()));
+                }
+            }
+        }
+        if let Some(w) = &mut self.part_import {
+            match w.show(ctx) {
+                Outcome::Open => {}
+                Outcome::Closed | Outcome::Done(Imported::Cancel) => self.part_import = None,
+                Outcome::Done(Imported::Added(inc, dest)) => {
+                    self.part_import = None;
+                    let id = self.next_id;
+                    self.next_id += 1;
+                    let mut item = crate::partpack::item(&inc, id, dest);
+                    let text = crate::partpack::imported_text(&inc);
+                    item.note(text.clone());
+                    tracing::info!(
+                        "unfinished download imported as download {id}: {} bytes of {}",
+                        item.downloaded,
+                        inc.state.size
+                    );
+                    // Stopped as by the user: a running queue doesn't start it; Resume does.
+                    self.stopped_by_hand.insert(id);
+                    self.items.push(item);
+                    self.selection.set(id);
+                    self.dirty = true;
+                    self.notice = Some((crate::i18n::mark("Import unfinished download"), text));
+                }
+                Outcome::Done(Imported::Failed(why)) => {
+                    tracing::warn!("unfinished download not imported: {why:?}");
+                    self.part_import = None;
+                    self.notice =
+                        Some((crate::i18n::mark("Import unfinished download"), why.text()));
+                }
+            }
+        }
+    }
+
+    /// An imported unfinished download (#2698) whose resume found the file changed on the server
+    /// since it was exported: its data can't be used, so it starts again from the beginning
+    /// (Redownload's own way: its part file and state go first), said in a message and its log.
+    /// True when it did.
+    fn restart_changed_import(&mut self, id: u64) -> bool {
+        let Some(item) = self.items.iter_mut().find(|i| i.id == id) else {
+            return false;
+        };
+        if !item.from_package
+            || !matches!(
+                item.snap.as_ref().and_then(|s| s.failure.as_ref()),
+                Some(mdm_engine::Error::FileChanged)
+            )
+        {
+            return false;
+        }
+        item.from_package = false;
+        let text = crate::partpack::changed_text(&item.file_name);
+        item.note(text.clone());
+        tracing::info!(
+            "download {id}: imported, its file changed on the server; downloading again"
+        );
+        self.notice = Some((crate::i18n::mark("Import unfinished download"), text));
+        self.redownload(id);
+        true
+    }
+
     /// The window's place and size, the Categories pane and the node shown, kept in the
     /// settings as they change (so they come back at the next start).
     fn remember_layout(&mut self, ctx: &egui::Context) {
@@ -18732,6 +18994,14 @@ impl App {
         }
         if let Some(path) = winui::picked(ctx, crate::listbackup::PICK_IMPORT) {
             self.list_backup.open(ctx, path);
+        }
+        if let Some(path) = winui::picked(ctx, crate::partpack::PICK_EXPORT)
+            && let Some(w) = &mut self.part_export
+        {
+            w.save(ctx, path);
+        }
+        if let Some(path) = winui::picked(ctx, crate::partpack::PICK_IMPORT) {
+            self.read_unfinished(ctx, path);
         }
         if let Some(path) = winui::picked(ctx, "app-theme-file") {
             self.add_theme_file(&path, ctx);
@@ -19783,6 +20053,7 @@ impl App {
         if !self.headless {
             self.moved_notices(ctx);
             self.list_backup_frame(ctx);
+            self.unfinished_frame(ctx);
         }
         #[cfg(windows)]
         self.software_renderer_offer(ctx);
@@ -31464,5 +31735,188 @@ mod tracker_remove_tests {
         // A download that isn't a torrent (or is gone) is never asked about.
         app.ask_tracker_remove(9, B.to_owned());
         assert!(app.confirm_tracker_remove.is_none());
+    }
+}
+
+/// Export and Import unfinished download (#2698), end to end against the lab server: a download
+/// stopped near 78 % in one list goes on in another list (another folder, as on another
+/// computer) from where it stopped and finishes with the server's bytes; one whose file changed
+/// on the server since starts again from the beginning, and says so.
+#[cfg(test)]
+mod unfinished_tests {
+    use super::*;
+    use crate::partpack;
+    use mdm_labserver::{Config, Faults, LabServer, content};
+
+    const SIZE: u64 = 4 << 20;
+
+    fn runtime() -> &'static tokio::runtime::Runtime {
+        Box::leak(Box::new(
+            tokio::runtime::Builder::new_multi_thread()
+                .worker_threads(2)
+                .enable_all()
+                .build()
+                .unwrap(),
+        ))
+    }
+
+    fn app_with(rt: &tokio::runtime::Runtime, items: Vec<Item>) -> std::mem::ManuallyDrop<App> {
+        let loaded = store::Loaded {
+            next_id: 100,
+            items,
+            columns: None,
+            settings: Settings {
+                // No windows: the test looks at the rows.
+                show_progress: false,
+                show_complete: false,
+                ..Settings::default()
+            },
+            queues: Vec::new(),
+        };
+        let (_, commands) = std::sync::mpsc::channel();
+        // Never dropped: an App saves its list as it goes.
+        std::mem::ManuallyDrop::new(App::assemble(
+            &egui::Context::default(),
+            rt.handle().clone(),
+            commands,
+            loaded,
+            crate::Start::Shown,
+        ))
+    }
+
+    fn get(app: &App, id: u64) -> &Item {
+        app.items.iter().find(|i| i.id == id).unwrap()
+    }
+
+    /// The window's frames until `done` (at most 60 s).
+    fn until(app: &mut App, done: impl Fn(&Item) -> bool) {
+        let ctx = egui::Context::default();
+        let end = Instant::now() + Duration::from_secs(60);
+        while !done(get(app, 1)) {
+            let i = get(app, 1);
+            assert!(
+                Instant::now() < end,
+                "never came: {:?} {:?} {}",
+                i.status,
+                i.error,
+                i.downloaded
+            );
+            app.poll(&ctx);
+            // sleep-ok: the poll interval of the window's frames.
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    /// A download of the lab's file `seed` stopped where the server stalls it (78 % of it), in
+    /// `here`; its package written to `pkg`. The server's stall is lifted after.
+    fn stopped_and_exported(
+        rt: &tokio::runtime::Runtime,
+        s: &LabServer,
+        here: &std::path::Path,
+        seed: u64,
+        pkg: &std::path::Path,
+    ) {
+        s.set_faults(Faults {
+            stall_at: Some(SIZE * 78 / 100),
+            ..Faults::default()
+        });
+        let port = s.addr().port();
+        let url = format!("http://127.0.0.1:{port}/gen/{SIZE}/movie.bin?seed={seed}");
+        let item = Item::new(
+            1,
+            url.parse().unwrap(),
+            here.join("movie.bin"),
+            Category::General,
+        );
+        let mut a = app_with(rt, vec![item]);
+        a.start(1, false);
+        // Every byte before the stall, then stopped by hand.
+        until(&mut a, |i| i.downloaded >= SIZE * 78 / 100 - (64 << 10));
+        a.stop_by_hand(1);
+        until(&mut a, |i| i.status == Status::Stopped && i.live.is_none());
+        mdm_engine::naming::wait_settled(&here.join("movie.bin"));
+        assert!(crate::partpack::exportable(get(&a, 1)));
+        let src = partpack::Source::of(get(&a, 1));
+        partpack::export(&src, false, pkg, &partpack::Copying::default()).unwrap();
+        s.set_faults(Faults::default());
+    }
+
+    fn served(seed: u64) -> Vec<u8> {
+        let mut want = vec![0; SIZE as usize];
+        content::fill(seed, 0, &mut want);
+        want
+    }
+
+    /// The issue's "done when": stopped near 78 % on one computer, it goes on from there on the
+    /// other, from a package file, and the file is the server's, byte for byte.
+    #[test]
+    fn an_unfinished_download_goes_on_in_another_list_e2e() {
+        let rt = runtime();
+        let s = rt.block_on(LabServer::start(Config::default())).unwrap();
+        let (here, usb, there) = (
+            tempfile::tempdir().unwrap(),
+            tempfile::tempdir().unwrap(),
+            tempfile::tempdir().unwrap(),
+        );
+        let pkg = usb.path().join("movie.bin.mdmpart");
+        stopped_and_exported(rt, &s, here.path(), 81, &pkg);
+        let inc = partpack::read(&pkg).unwrap();
+        assert!(
+            inc.held() >= SIZE * 70 / 100 && inc.held() < SIZE,
+            "{} of {SIZE}",
+            inc.held()
+        );
+        let dest = partpack::take(&inc, there.path(), &partpack::Copying::default()).unwrap();
+        s.clear_log();
+        let mut b = app_with(rt, vec![partpack::item(&inc, 1, dest.clone())]);
+        b.start(1, false);
+        until(&mut b, |i| i.status == Status::Complete && i.live.is_none());
+        assert!(
+            std::fs::read(&dest).unwrap() == served(81),
+            "the server's bytes"
+        );
+        assert!(!get(&b, 1).from_package);
+        // Gone on from where it stopped: every request asks for a part past the data brought
+        // along, under the validator it was exported with.
+        let gets: Vec<_> = s.log().into_iter().filter(|e| e.method == "GET").collect();
+        assert!(!gets.is_empty());
+        for e in &gets {
+            let range = e.range.as_deref().expect("a part, not the whole file");
+            assert!(range != "bytes=0-", "{range}");
+            assert!(e.if_range.is_some(), "{range} without If-Range");
+        }
+    }
+
+    /// The server's file changed since the export (another ETag and date than those the data
+    /// came under): the resume finds it, and the download starts again from the beginning,
+    /// said in a message and its log, instead of mixing two versions or failing.
+    #[test]
+    fn a_changed_file_starts_again_with_a_message_e2e() {
+        let rt = runtime();
+        let s = rt.block_on(LabServer::start(Config::default())).unwrap();
+        let (here, usb, there) = (
+            tempfile::tempdir().unwrap(),
+            tempfile::tempdir().unwrap(),
+            tempfile::tempdir().unwrap(),
+        );
+        let pkg = usb.path().join("movie.bin.mdmpart");
+        stopped_and_exported(rt, &s, here.path(), 82, &pkg);
+        let mut inc = partpack::read(&pkg).unwrap();
+        // As the engine's own test of a changed file pretends it (`resume_detects_changed_file`).
+        inc.state.validators.etag = Some("\"another-version\"".into());
+        inc.state.validators.last_modified = Some("Wed, 21 Oct 2015 07:28:00 GMT".into());
+        let dest = partpack::take(&inc, there.path(), &partpack::Copying::default()).unwrap();
+        let mut b = app_with(rt, vec![partpack::item(&inc, 1, dest.clone())]);
+        b.start(1, false);
+        until(&mut b, |i| i.status == Status::Complete && i.live.is_none());
+        assert!(
+            std::fs::read(&dest).unwrap() == served(82),
+            "the server's bytes"
+        );
+        let i = get(&b, 1);
+        assert!(!i.from_package);
+        let said = partpack::changed_text("movie.bin");
+        assert!(i.log.iter().any(|(_, l)| *l == said), "{:?}", i.log);
+        assert!(b.notice.as_ref().is_some_and(|(_, t)| *t == said));
     }
 }

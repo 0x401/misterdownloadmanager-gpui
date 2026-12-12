@@ -2641,7 +2641,7 @@ msgstr "Brabhsáil"
 msgid "Browse with the built-in browser"
 msgstr "Brabhsáil leis an mbrabhsálaí ionsuite"
 
-#. button in categories.rs; button in the Options window
+#. button in categories.rs; button in the Options window; button in partpack.rs
 #. the trailing ... means it opens a window: keep it
 msgid "Browse..."
 msgstr "Brabhsáil..."
@@ -2778,6 +2778,11 @@ msgstr "Ceanada"
 #. the phone's browser: a button, cancel
 msgid "Cancel"
 msgstr "Cealaigh"
+
+#. text in partpack.rs
+#. Export or Import unfinished download was stopped with Cancel while it copied
+msgid "Cancelled"
+msgstr ""
 
 #. text in errors.rs
 msgid "cancelled"
@@ -4806,7 +4811,14 @@ msgstr "Easpórtáil socruithe"
 msgid "Export to a file..."
 msgstr "Easpórtáil go comhad..."
 
-#. button in the Options window
+#. message or event log entry in the main window; text in partpack.rs
+#. title of the Save dialog of Export unfinished download
+#. title of the window that exports a stopped download (its data so far) to one file, to go on with it on another computer
+msgid "Export unfinished download"
+msgstr ""
+
+#. button in the Options window; text in partpack.rs
+#. button of the Export unfinished download window: asks where to save the file
 #. the trailing ... means it opens a window: keep it
 msgid "Export..."
 msgstr "Easpórtáil..."
@@ -5883,8 +5895,9 @@ msgstr "Má úsáideann tú seachfhreastalaí, socraigh é in Roghanna → {prox
 msgid "Ignore file modification time changes when resuming a download"
 msgstr "Déan neamhaird ar athruithe ama modhnaithe comhaid agus íoslódáil á atosú"
 
-#. message or event log entry in the main window; text in listbackup.rs; text in the Options window
+#. message or event log entry in the main window; text in listbackup.rs; text in the Options window; text in partpack.rs
 #. button of the Import download list window: adds the file's downloads to the list
+#. button of the Import unfinished download window: writes the data into the folder and adds the download to the list
 msgid "Import"
 msgstr "Iompórtáil"
 
@@ -5903,6 +5916,11 @@ msgstr "Iompórtáil ó chomhad..."
 #. window title: the settings an import would change, shown before they are applied
 msgid "Import settings"
 msgstr "Iompórtáil socruithe"
+
+#. message or event log entry in the main window; text in partpack.rs
+#. title of the window that imports an unfinished download exported on another computer, to go on with it here
+msgid "Import unfinished download"
+msgstr ""
 
 #. button in the Options window
 #. the trailing ... means it opens a window: keep it
@@ -5973,6 +5991,11 @@ msgstr "In Slándáil Windows, oscail Balla dóiteáin agus cosaint líonra → 
 #. the network notice's steps (#2545) when an antivirus's HTTPS scanning may break MDM's secure connections; {program} = the antivirus
 msgid "In {program}, add MDM ({program_file}) to the exceptions of its web or HTTPS scanning."
 msgstr "In {program}, cuir MDM ({program_file}) le heisceachtaí scanadh gréasáin nó HTTPS."
+
+#. text in partpack.rs
+#. Export unfinished download: tick to put the download's request headers and cookies in the file too
+msgid "Include request headers and cookies"
+msgstr ""
 
 #. text in settingsnames.rs
 #. Import settings: Torrent settings: accept connections from other peers
@@ -6145,6 +6168,11 @@ msgstr "Eisithe chuig"
 msgid "Issuer: {issuer}"
 msgstr "Eisitheoir: {issuer}"
 
+#. text in partpack.rs
+#. Import unfinished download: what happens after Import
+msgid "It comes into the list stopped: Resume goes on from where it stopped. If the file changed on the server since, it starts again from the beginning."
+msgstr ""
+
 #. text in the Options window
 msgid "It could not be paired."
 msgstr "Níorbh fhéidir é a phéireáil."
@@ -6175,6 +6203,11 @@ msgstr "ní fhreagraíonn sé. Seiceáil go bhfuil MDM ag rith air, ar an líonr
 #. "Keep sharing?" window, a point: no limit is set, sharing goes on until the user stops it
 msgid "It goes on until you stop it."
 msgstr "Leanann sé ar aghaidh go dtí go stopann tú é."
+
+#. text in partpack.rs
+#. Import unfinished download: the file carries request headers or cookies (sign-ins) from the computer it was exported on
+msgid "It holds request headers or cookies (private data, sign-ins) from the computer it was exported on: they are used for this download only."
+msgstr ""
 
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
@@ -6287,6 +6320,11 @@ msgstr "Is féidir grúpa d’ainmneacha comhad seicheamhacha ar nós img001.jpg
 msgid "Italy"
 msgstr "An Iodáil"
 
+#. text in partpack.rs
+#. Import unfinished download refuses the file: its address isn't http, https or ftp (a file: or javascript: address, for example)
+msgid "Its address isn't a web or FTP address (http, https, ftp), so it isn't imported."
+msgstr ""
+
 #. text in rssdlg.rs
 #. RSS feeds window: in the empty list of articles of a feed not read yet
 msgid "Its articles show here once the feed is read."
@@ -6300,6 +6338,11 @@ msgstr "d'athraigh a theastas ó péireáladh é. Péireáil arís é má tá mu
 #. Options → Remote → Send to devices: the device's certificate is not the one expected
 msgid "Its certificate is not the one expected. Pair it again from its own code."
 msgstr "Ní hé an teastas atá ag teastáil. Péireáil arís é óna chód féin."
+
+#. text in partpack.rs
+#. Import unfinished download: the file's data didn't read back as it was written (damaged on the drive or cut short); nothing of it was kept
+msgid "Its data is damaged (it doesn't read back as it was written), so it isn't imported."
+msgstr ""
 
 #. text in phonesystem.rs
 #. the phone's first start: under "Browse with the built-in browser"
@@ -6362,6 +6405,11 @@ msgstr "ní mar a bhíothas ag súil leis atá a chuid faisnéise eisiúna: {det
 #. the phone's Help page: the answer to "Why did a download stop?"
 msgid "Its row says why. Tap Resume to go on from where it stopped. Keep notifications on, so Android lets downloads run when you leave the app."
 msgstr "Deir a ró cén fáth. Tapáil Lean ar aghaidh chun leanúint ar aghaidh ón áit ar stop sé. Coinnigh fógraí ar siúl, ionas go ligfidh Android d’íoslódálacha rith nuair a fhágann tú an aip."
+
+#. text in partpack.rs
+#. Import unfinished download refuses the file: the parts it lists don't match its data (outside the file, overlapping, or more or less data than they say)
+msgid "Its sizes don't add up (the parts it lists don't match the data in it), so it isn't imported."
+msgstr ""
 
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -10279,6 +10327,11 @@ msgstr "Sábháil gach íoslódáil i bhfillteán na catagóire “{category}”
 msgid "Save the .torrent file"
 msgstr "Sábháil an comhad .torrent"
 
+#. text in partpack.rs
+#. title of the folder picker of Import unfinished download
+msgid "Save the unfinished download to"
+msgstr ""
+
 #. text in batchphone.rs; text in a dialog box; text in gallerydlg.rs; text in galleryphone.rs; text in grabberphone.rs; text in the Options window; text in phonesettings.rs; text in a download's Properties window; text in the Add torrent window; text in torrentphone.rs; text in the Download video window; text in videophone.rs
 #. the phone's Add a link sheet: where the file is saved
 #. tab title: where downloads are saved
@@ -10295,9 +10348,10 @@ msgstr "Sábháil Chuig..."
 msgid "Save To:"
 msgstr "Sábháil Chuig:"
 
-#. text in the Batch download window; text in the Link grabber window; text in rssdlg.rs
+#. text in the Batch download window; text in the Link grabber window; text in partpack.rs; text in rssdlg.rs
 #. Batch download: the folder every file goes to (a label before its box)
 #. Link grabber: the folder the package's files go to (a label before its box)
+#. Import unfinished download: the label of the folder the file is saved to
 #. RSS feeds window, Download rules: the folder the rule's torrents go to
 msgid "Save to:"
 msgstr "Sábháil chuig:"
@@ -10317,6 +10371,12 @@ msgstr "Sábháilte i"
 #. title of the window that says a download went to another folder than its own
 msgid "Saved to another folder"
 msgstr "Sábháladh i bhfillteán eile é"
+
+#. text in partpack.rs
+#. Export unfinished download is done; {file} = the package's name; {so_far} = like "1.20 GB of 2.00 GB (60%)"
+#. the trailing ... means it is still going on: keep it
+msgid "Saved to {file}, with {so_far} downloaded. Import it on the other computer with Tasks → Import → Unfinished download..."
+msgstr ""
 
 #. text in settingsio.rs
 #. Options → Export / Import settings: Export to a file saved them; {file} is the file's name
@@ -12328,6 +12388,12 @@ msgstr "Níorbh fhéidir an comhad a bhogadh"
 msgid "The file could not be moved: {error}"
 msgstr "Níorbh fhéidir an comhad a bhogadh: {error}"
 
+#. text in partpack.rs
+#. Export or Import unfinished download couldn't read or write a file; {error} is the system's reason
+#. {error} = an error message (keep the braces as they are)
+msgid "The file could not be read or written: {error}"
+msgstr ""
+
 #. message or event log entry in the main window; text in listbackup.rs; text in the Options window; text in settingsio.rs
 #. Import download list couldn't open or read the file picked; {error} is the system's reason
 #. Options → Export / Import settings: Import from a file couldn't open or read the file picked; {error} is the system's reason
@@ -12340,10 +12406,20 @@ msgstr "Níorbh fhéidir an comhad a léamh: {error}"
 msgid "The file does NOT match ({algorithm})"
 msgstr "Ní mheaitseálann an comhad ({algorithm})"
 
+#. text in partpack.rs
+#. Export unfinished download: what the file holds and how it is used on the other computer (Tasks → Import → Unfinished download...)
+msgid "The file holds the data downloaded so far, its address, referrer and file name. On another computer, Tasks → Import → Unfinished download... goes on from where it stopped."
+msgstr ""
+
 #. text in errors.rs
 #. why a file taken out of a ZIP on its server failed (#1775): its bytes aren't what the ZIP's list of files says (its size or its CRC-32 checksum)
 msgid "the file in the ZIP doesn't match the ZIP's list of files (its size or checksum): download the whole archive"
 msgstr "níl an comhad sa ZIP ag teacht le liosta comhad an ZIP (a mhéid nó a seiceáilsuim): íoslódáil an chartlann iomlán"
+
+#. text in partpack.rs
+#. Import unfinished download: another download of MDM is saving to the same place right now
+msgid "The file is in use"
+msgstr ""
 
 #. text in phonesystem.rs
 #. why a download failed (phone): the server says the file doesn't exist (404)
@@ -12354,6 +12430,11 @@ msgstr "Níl an comhad ar an bhfreastalaí a thuilleadh (404). Seiceáil an seol
 #. {algorithm} = a checksum algorithm such as "SHA-256" (keep the braces as they are)
 msgid "The file matches ({algorithm})"
 msgstr "Meaitseálann an comhad ({algorithm})"
+
+#. text in partpack.rs
+#. Import unfinished download refuses the file: the file name in it has a folder, .. or a device name in it
+msgid "The file name in it isn't a plain file name (it has a folder or .. in it), so it isn't imported."
+msgstr ""
 
 #. text in a dialog box
 #. why Start Download is greyed in Download File Info (and Save As is red): the name typed, with the temporary files saved beside it while it downloads, is longer than the system allows in that folder
@@ -12418,6 +12499,11 @@ msgstr "Coimeádadh na comhaid toisc nach bhfuil aon taifead úinéireachta ag a
 #. {error} = an error message (keep the braces as they are)
 msgid "The folder could not be created: {error}"
 msgstr "Níorbh fhéidir an fillteán a chruthú: {error}"
+
+#. text in partpack.rs
+#. Import unfinished download: the folder typed or picked isn't there
+msgid "The folder isn't there."
+msgstr ""
 
 #. text in errors.rs
 msgid "the folder {path} is not available (drive removed or network share offline?)"
@@ -13026,6 +13112,11 @@ msgstr "Níl na socruithe seo ar fáil nuair atá “Taispeáin dialóg chríoch
 msgid "They come from a newer Mister Download Manager: what this version doesn't know is kept for when it is updated."
 msgstr "Is as leagan níos nuaí de Mister Download Manager iad: coimeádtar an méid nach bhfuil ar eolas ag an leagan seo go dtí go nuashonrófar é."
 
+#. text in partpack.rs
+#. Export unfinished download, under "Include request headers and cookies": why they are left out unless ticked
+msgid "They hold private data: whoever has the file can use your sign-ins on that site."
+msgstr ""
+
 #. text in helpers.rs
 msgid "They keep downloading if you close this window."
 msgstr "Leanann siad ag íoslódáil má dhúnann tú an fhuinneog seo."
@@ -13107,6 +13198,16 @@ msgstr "Tá an dáta seo caite: ní thosóidh an scuaine"
 msgid "This device's name"
 msgstr "Ainm an ghléis seo"
 
+#. text in partpack.rs
+#. Export unfinished download: the download has nothing on the disk to go on from (its server can't resume, or its unfinished file was removed)
+msgid "This download can't go on from where it stopped (its unfinished file isn't there), so there is nothing to export."
+msgstr ""
+
+#. text in partpack.rs
+#. Export unfinished download, under "Include request headers and cookies" when the download has none
+msgid "This download has no request headers or cookies of its own."
+msgstr ""
+
 #. text in phonebrowser.rs
 #. the phone's browser: a page's download MDM can't take (made by the page itself, a blob: or data: address)
 msgid "This download is made by the page itself, and can't be handed to Mister Download Manager."
@@ -13163,9 +13264,20 @@ msgstr "Tá an comhad seo ró-mhór le bheith ina torrent."
 msgid "This file isn't a Mister Download Manager download list. Save one with Tasks → Export → Download list backup... in the other MDM."
 msgstr ""
 
+#. text in partpack.rs
+#. Import unfinished download: the file picked isn't one (not made by Export unfinished download, or cut short while it was copied)
+msgid "This file isn't an unfinished download exported by Mister Download Manager, or it is cut short."
+msgstr ""
+
 #. text in torrent downloads
 #. Rename inside a torrent: the file or folder isn't in it (any more)
 msgid "This file isn't in the torrent"
+msgstr ""
+
+#. text in partpack.rs
+#. Import unfinished download: the file was made by a newer MDM; {version} is its version number (like 0.7.0)
+#. {version} = a version number (keep the braces as they are)
+msgid "This file was exported by a newer Mister Download Manager ({version}): update this one to import it."
 msgstr ""
 
 #. message or event log entry in the main window
@@ -13967,6 +14079,11 @@ msgstr "Cealaigh"
 #. remote control page (on a phone): tab: downloads not finished yet
 msgid "Unfinished"
 msgstr "Neamhchríochnaithe"
+
+#. message or event log entry in the main window
+#. the file type of an unfinished download's package in the Save and Open dialogs
+msgid "Unfinished download"
+msgstr ""
 
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -15197,6 +15314,12 @@ msgstr "Tá {device} péireáilte. Deaschliceáil ar íoslódáil, ansin Seol ch
 msgid "{done} of {size}"
 msgstr "{done} de {size}"
 
+#. text in partpack.rs
+#. how much of an unfinished download is on the disk; {done} and {size} are sizes like 1.20 GB, {percent} like 60%
+#. {size} = a file size such as "4.2 MB" (keep the braces as they are)
+msgid "{done} of {size} ({percent})"
+msgstr ""
+
 #. text in preview.rs
 #. the preview pane: how much of a download has come; {done} and {total} sizes, e.g. "12.5 MB of 40.0 MB"
 msgid "{done} of {total}"
@@ -15217,6 +15340,11 @@ msgstr "Comhad {ext}"
 #. Preview of an unfinished download on a drive (FAT32, exFAT) where it can't be opened under its own name
 msgid "{file} can't be previewed on this drive."
 msgstr "Ní féidir réamhamharc a fháil ar {file} ar an tiomántán seo."
+
+#. text in partpack.rs
+#. an imported unfinished download's file changed on the server since it was exported, so its data can't be used: MDM downloads it again from the start; {file} = its name
+msgid "{file} changed on the server since it was exported, so the data brought with it can't be used: it is downloading again from the beginning."
+msgstr ""
 
 #. text in the main window's messages (deleting downloads' files); text in torrent downloads
 #. a message: a deleted download's file stayed on the disk; {file} = its name
@@ -15243,6 +15371,11 @@ msgstr "Níorbh fhéidir {file} a athsholáthar: seans go bhfuil sé oscailte i 
 #. why a download could not be moved (after "The file could not be moved: "): a file of that name came into the new folder meanwhile; {file} is its name
 msgid "{file} is already there"
 msgstr "tá {file} ann cheana féin"
+
+#. text in partpack.rs
+#. Import unfinished download is done; {file} = the download's name; {percent} = how much of it was downloaded, like 78%
+msgid "{file} is in the list, stopped at {percent}: Resume goes on from there."
+msgstr ""
 
 #. text in a dialog box
 msgid "{file} is no longer where it was saved (moved or deleted). Redownload, in its right-click menu, gets it again."
@@ -15288,6 +15421,17 @@ msgstr "{file}: Meaitseálann an comhad lena sheicseum ({algorithm})"
 #. said after Delete with files when some files stayed on the disk; {file} is the download's name; the files' paths follow it
 msgid "{file}: these files stayed on the disk, because MDM didn't create them or another download uses them:"
 msgstr "{file}: d'fhan na comhaid seo ar an diosca, toisc nár chruthaigh MDM iad nó go n-úsáideann íoslódáil eile iad:"
+
+#. text in partpack.rs
+#. Import unfinished download: what the file holds; {file} = the download's name; {so_far} = like "1.20 GB of 2.00 GB (60%)"; {site} = the site it comes from (like example.com); {version} = the MDM that exported it (like 0.6.0)
+#. {site} = a web site's name such as "example.com"; {version} = a version number (keep the braces as they are)
+msgid "{file}: {so_far} downloaded from {site}, exported by Mister Download Manager {version}."
+msgstr ""
+
+#. text in partpack.rs
+#. Export unfinished download: the download and how much of it is on the disk; {file} = its name; {so_far} = like "1.20 GB of 2.00 GB (60%)"
+msgid "{file}: {so_far} downloaded."
+msgstr ""
 
 #. text in the Link grabber window
 #. Link grabber's Source line: a Google Drive folder ({folder}: its name) in which a folder showed the most items Drive's page lists ({n}: 50), so it may hold more than are listed; what gets them all (Drive's own Download button, which makes a zip)
@@ -17811,6 +17955,15 @@ msgid "&Undo"
 msgstr "&Cealaigh"
 
 #. menu command in the main window
+#. Tasks → Export submenu: save the selected stopped download's data so far to one file, to go on with it on another computer
+#. Tasks → Import submenu: read an unfinished download exported on another computer (Export unfinished download...) and go on with it here
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#. the trailing ... means it opens a window: keep it
+msgctxt "menu"
+msgid "&Unfinished download..."
+msgstr ""
+
+#. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 msgctxt "menu"
 msgid "&Video downloads"
@@ -18147,6 +18300,13 @@ msgstr "Cuir scuaine in eagar"
 msgctxt "menu"
 msgid "Emerald"
 msgstr "Emerald"
+
+#. menu command in the main window
+#. right-click menu: save this stopped download's data so far to one file, to go on with it on another computer (Tasks → Import → Unfinished download... there)
+#. the trailing ... means it opens a window: keep it
+msgctxt "menu"
+msgid "Export unfinished download..."
+msgstr ""
 
 #. menu command in the main window
 #. verb: unpack the downloaded archive (zip, 7z, rar) into its folder

@@ -452,6 +452,11 @@ right-to-left window.
   Import → Download list backup...** adds the downloads the list doesn't have yet, never twice,
   and changes nothing already there. Passwords and sign-ins are never in the file
   ([how](docs/download-list.md#backing-up-the-list)).
+- **Take an unfinished download to another computer**: right-click a stopped download →
+  **Export unfinished download...** saves its data so far in one `.mdmpart` file (on a USB drive,
+  say); **Tasks → Import → Unfinished download...** on the other computer goes on from the same
+  percentage. Request headers and cookies go only if you tick them
+  ([how](docs/download-list.md#moving-an-unfinished-download-to-another-computer)).
 - **No ads, no trial, no account**. Free and open source.
 
 Step by step: [your first download](docs/guide-first-download.md) ·

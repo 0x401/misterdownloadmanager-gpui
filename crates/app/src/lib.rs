@@ -64,6 +64,7 @@ mod netwatch;
 mod options;
 mod pacfetch;
 mod palette;
+mod partpack;
 mod phonefiletree;
 mod phonekit;
 mod phonesel;

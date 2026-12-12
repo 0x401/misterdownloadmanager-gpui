@@ -3556,6 +3556,13 @@ These ship in a later version, when they're ready.
   passwords or sign-ins; nothing imported starts by itself or saves into a system or startup
   folder
   ([#2723](https://github.com/anefzaoui/misterdownloadmanager/issues/2723))
+- ✅ Take an unfinished download to another computer: right-click a stopped download → **Export
+  unfinished download...** saves its data so far, its address, referrer and file name in one
+  `.mdmpart` file, and **Tasks → Import → Unfinished download...** on the other computer goes on
+  from where it stopped; request headers and cookies go only when ticked, a file that changed on
+  the server since starts again from the beginning, and a damaged or wrong file is refused with
+  the reason
+  ([#2698](https://github.com/anefzaoui/misterdownloadmanager/issues/2698))
 
 ### Bugs being looked into
 

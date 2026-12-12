@@ -2392,7 +2392,7 @@ msgstr "Durchsuchen"
 msgid "Browse with the built-in browser"
 msgstr "Mit dem integrierten Browser surfen"
 
-#. button in categories.rs; button in the Options window
+#. button in categories.rs; button in the Options window; button in partpack.rs
 #. the trailing ... means it opens a window: keep it
 msgid "Browse..."
 msgstr "Durchsuchen..."
@@ -2529,6 +2529,11 @@ msgstr "Kanada"
 #. the phone's browser: a button, cancel
 msgid "Cancel"
 msgstr "Abbrechen"
+
+#. text in partpack.rs
+#. Export or Import unfinished download was stopped with Cancel while it copied
+msgid "Cancelled"
+msgstr "Abgebrochen"
 
 #. text in errors.rs
 msgid "cancelled"
@@ -4557,7 +4562,14 @@ msgstr "Einstellungen exportieren"
 msgid "Export to a file..."
 msgstr "In Datei exportieren..."
 
-#. button in the Options window
+#. message or event log entry in the main window; text in partpack.rs
+#. title of the Save dialog of Export unfinished download
+#. title of the window that exports a stopped download (its data so far) to one file, to go on with it on another computer
+msgid "Export unfinished download"
+msgstr "Unfertigen Download exportieren"
+
+#. button in the Options window; text in partpack.rs
+#. button of the Export unfinished download window: asks where to save the file
 #. the trailing ... means it opens a window: keep it
 msgid "Export..."
 msgstr "Exportieren..."
@@ -5634,8 +5646,9 @@ msgstr "Wenn Sie einen Proxy verwenden, legen Sie ihn unter Optionen → {proxy}
 msgid "Ignore file modification time changes when resuming a download"
 msgstr "Änderungen der Dateimodifikationszeit beim Fortsetzen eines Downloads ignorieren"
 
-#. message or event log entry in the main window; text in listbackup.rs; text in the Options window
+#. message or event log entry in the main window; text in listbackup.rs; text in the Options window; text in partpack.rs
 #. button of the Import download list window: adds the file's downloads to the list
+#. button of the Import unfinished download window: writes the data into the folder and adds the download to the list
 msgid "Import"
 msgstr "Importieren"
 
@@ -5654,6 +5667,11 @@ msgstr "Aus Datei importieren..."
 #. window title: the settings an import would change, shown before they are applied
 msgid "Import settings"
 msgstr "Einstellungen importieren"
+
+#. message or event log entry in the main window; text in partpack.rs
+#. title of the window that imports an unfinished download exported on another computer, to go on with it here
+msgid "Import unfinished download"
+msgstr "Unfertigen Download importieren"
 
 #. button in the Options window
 #. the trailing ... means it opens a window: keep it
@@ -5724,6 +5742,11 @@ msgstr "Öffnen Sie in Windows-Sicherheit Firewall- & Netzwerkschutz → Zugriff
 #. the network notice's steps (#2545) when an antivirus's HTTPS scanning may break MDM's secure connections; {program} = the antivirus
 msgid "In {program}, add MDM ({program_file}) to the exceptions of its web or HTTPS scanning."
 msgstr "Fügen Sie in {program} MDM ({program_file}) zu den Ausnahmen seiner Web- oder HTTPS-Prüfung hinzu."
+
+#. text in partpack.rs
+#. Export unfinished download: tick to put the download's request headers and cookies in the file too
+msgid "Include request headers and cookies"
+msgstr "Anfrage-Header und Cookies mitnehmen"
 
 #. text in settingsnames.rs
 #. Import settings: Torrent settings: accept connections from other peers
@@ -5896,6 +5919,11 @@ msgstr "Ausgestellt für"
 msgid "Issuer: {issuer}"
 msgstr "Aussteller: {issuer}"
 
+#. text in partpack.rs
+#. Import unfinished download: what happens after Import
+msgid "It comes into the list stopped: Resume goes on from where it stopped. If the file changed on the server since, it starts again from the beginning."
+msgstr "Er kommt angehalten in die Liste: Fortsetzen macht dort weiter, wo er aufgehört hat. Hat sich die Datei auf dem Server inzwischen geändert, beginnt er von vorn."
+
 #. text in the Options window
 msgid "It could not be paired."
 msgstr "Die Kopplung ist fehlgeschlagen."
@@ -5926,6 +5954,11 @@ msgstr "es antwortet nicht. Prüfen Sie, ob MDM dort läuft, im selben Netzwerk.
 #. "Keep sharing?" window, a point: no limit is set, sharing goes on until the user stops it
 msgid "It goes on until you stop it."
 msgstr "Wird fortgesetzt, bis Sie es anhalten."
+
+#. text in partpack.rs
+#. Import unfinished download: the file carries request headers or cookies (sign-ins) from the computer it was exported on
+msgid "It holds request headers or cookies (private data, sign-ins) from the computer it was exported on: they are used for this download only."
+msgstr "Sie enthält Anfrage-Header oder Cookies (private Daten, Anmeldungen) des Computers, auf dem sie exportiert wurde: Sie werden nur für diesen Download verwendet."
 
 #. text in extracting archives (a download's log, the Archive password window)
 #. why an archive wasn't extracted (after "Couldn't extract {name}: ")
@@ -6038,6 +6071,11 @@ msgstr "Es ist möglich, eine Gruppe fortlaufender Dateinamen wie img001.jpg, im
 msgid "Italy"
 msgstr "Italien"
 
+#. text in partpack.rs
+#. Import unfinished download refuses the file: its address isn't http, https or ftp (a file: or javascript: address, for example)
+msgid "Its address isn't a web or FTP address (http, https, ftp), so it isn't imported."
+msgstr "Ihre Adresse ist keine Web- oder FTP-Adresse (http, https, ftp), daher wird sie nicht importiert."
+
 #. text in rssdlg.rs
 #. RSS feeds window: in the empty list of articles of a feed not read yet
 msgid "Its articles show here once the feed is read."
@@ -6051,6 +6089,11 @@ msgstr "sein Zertifikat hat sich seit der Kopplung geändert. Koppeln Sie es ern
 #. Options → Remote → Send to devices: the device's certificate is not the one expected
 msgid "Its certificate is not the one expected. Pair it again from its own code."
 msgstr "Sein Zertifikat ist nicht das erwartete. Koppeln Sie es erneut mit seinem eigenen Code."
+
+#. text in partpack.rs
+#. Import unfinished download: the file's data didn't read back as it was written (damaged on the drive or cut short); nothing of it was kept
+msgid "Its data is damaged (it doesn't read back as it was written), so it isn't imported."
+msgstr "Ihre Daten sind beschädigt (sie lesen sich nicht so, wie sie geschrieben wurden), daher wird sie nicht importiert."
 
 #. text in phonesystem.rs
 #. the phone's first start: under "Browse with the built-in browser"
@@ -6113,6 +6156,11 @@ msgstr "Die Versionsinformationen entsprechen nicht den Erwartungen: {detail}"
 #. the phone's Help page: the answer to "Why did a download stop?"
 msgid "Its row says why. Tap Resume to go on from where it stopped. Keep notifications on, so Android lets downloads run when you leave the app."
 msgstr "In der Zeile steht der Grund. Tippen Sie auf „Fortsetzen“, um den Download an der Stelle fortzusetzen, an der er unterbrochen wurde. Lassen Sie Benachrichtigungen aktiviert, damit Android Downloads ausführen kann, wenn Sie die App verlassen."
+
+#. text in partpack.rs
+#. Import unfinished download refuses the file: the parts it lists don't match its data (outside the file, overlapping, or more or less data than they say)
+msgid "Its sizes don't add up (the parts it lists don't match the data in it), so it isn't imported."
+msgstr "Ihre Größen passen nicht zusammen (die aufgeführten Teile entsprechen nicht den enthaltenen Daten), daher wird sie nicht importiert."
 
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -10030,6 +10078,11 @@ msgstr "Jeden Download im Ordner der Kategorie „{category}“ speichern"
 msgid "Save the .torrent file"
 msgstr ".torrent-Datei speichern"
 
+#. text in partpack.rs
+#. title of the folder picker of Import unfinished download
+msgid "Save the unfinished download to"
+msgstr "Unfertigen Download speichern in"
+
 #. text in batchphone.rs; text in a dialog box; text in gallerydlg.rs; text in galleryphone.rs; text in grabberphone.rs; text in the Options window; text in phonesettings.rs; text in a download's Properties window; text in the Add torrent window; text in torrentphone.rs; text in the Download video window; text in videophone.rs
 #. the phone's Add a link sheet: where the file is saved
 #. tab title: where downloads are saved
@@ -10046,9 +10099,10 @@ msgstr "Speichern in..."
 msgid "Save To:"
 msgstr "Speichern in:"
 
-#. text in the Batch download window; text in the Link grabber window; text in rssdlg.rs
+#. text in the Batch download window; text in the Link grabber window; text in partpack.rs; text in rssdlg.rs
 #. Batch download: the folder every file goes to (a label before its box)
 #. Link grabber: the folder the package's files go to (a label before its box)
+#. Import unfinished download: the label of the folder the file is saved to
 #. RSS feeds window, Download rules: the folder the rule's torrents go to
 msgid "Save to:"
 msgstr "Speichern in:"
@@ -10068,6 +10122,12 @@ msgstr "Gespeichert in"
 #. title of the window that says a download went to another folder than its own
 msgid "Saved to another folder"
 msgstr "In anderem Ordner gespeichert"
+
+#. text in partpack.rs
+#. Export unfinished download is done; {file} = the package's name; {so_far} = like "1.20 GB of 2.00 GB (60%)"
+#. the trailing ... means it is still going on: keep it
+msgid "Saved to {file}, with {so_far} downloaded. Import it on the other computer with Tasks → Import → Unfinished download..."
+msgstr "In {file} gespeichert, {so_far} heruntergeladen. Auf dem anderen Computer mit Aufgaben → Importieren → Unfertiger Download... importieren."
 
 #. text in settingsio.rs
 #. Options → Export / Import settings: Export to a file saved them; {file} is the file's name
@@ -12079,6 +12139,12 @@ msgstr "Die Datei konnte nicht verschoben werden"
 msgid "The file could not be moved: {error}"
 msgstr "Die Datei konnte nicht verschoben werden: {error}"
 
+#. text in partpack.rs
+#. Export or Import unfinished download couldn't read or write a file; {error} is the system's reason
+#. {error} = an error message (keep the braces as they are)
+msgid "The file could not be read or written: {error}"
+msgstr "Die Datei konnte nicht gelesen oder geschrieben werden: {error}"
+
 #. message or event log entry in the main window; text in listbackup.rs; text in the Options window; text in settingsio.rs
 #. Import download list couldn't open or read the file picked; {error} is the system's reason
 #. Options → Export / Import settings: Import from a file couldn't open or read the file picked; {error} is the system's reason
@@ -12091,10 +12157,20 @@ msgstr "Die Datei konnte nicht gelesen werden: {error}"
 msgid "The file does NOT match ({algorithm})"
 msgstr "Die Datei stimmt NICHT überein ({algorithm})"
 
+#. text in partpack.rs
+#. Export unfinished download: what the file holds and how it is used on the other computer (Tasks → Import → Unfinished download...)
+msgid "The file holds the data downloaded so far, its address, referrer and file name. On another computer, Tasks → Import → Unfinished download... goes on from where it stopped."
+msgstr "Die Datei enthält die bisher heruntergeladenen Daten, die Adresse, den Referrer und den Dateinamen. Auf einem anderen Computer macht Aufgaben → Importieren → Unfertiger Download... dort weiter, wo er aufgehört hat."
+
 #. text in errors.rs
 #. why a file taken out of a ZIP on its server failed (#1775): its bytes aren't what the ZIP's list of files says (its size or its CRC-32 checksum)
 msgid "the file in the ZIP doesn't match the ZIP's list of files (its size or checksum): download the whole archive"
 msgstr "Die Datei im ZIP-Archiv stimmt nicht mit der Dateiliste des ZIP-Archivs überein (Größe oder Prüfsumme): Laden Sie das gesamte Archiv herunter"
+
+#. text in partpack.rs
+#. Import unfinished download: another download of MDM is saving to the same place right now
+msgid "The file is in use"
+msgstr "Die Datei wird verwendet"
 
 #. text in phonesystem.rs
 #. why a download failed (phone): the server says the file doesn't exist (404)
@@ -12105,6 +12181,11 @@ msgstr "Die Datei ist nicht mehr auf dem Server (404). Überprüfen Sie die Adre
 #. {algorithm} = a checksum algorithm such as "SHA-256" (keep the braces as they are)
 msgid "The file matches ({algorithm})"
 msgstr "Die Datei stimmt überein ({algorithm})"
+
+#. text in partpack.rs
+#. Import unfinished download refuses the file: the file name in it has a folder, .. or a device name in it
+msgid "The file name in it isn't a plain file name (it has a folder or .. in it), so it isn't imported."
+msgstr "Der enthaltene Dateiname ist kein einfacher Dateiname (er enthält einen Ordner oder ..), daher wird sie nicht importiert."
 
 #. text in a dialog box
 #. why Start Download is greyed in Download File Info (and Save As is red): the name typed, with the temporary files saved beside it while it downloads, is longer than the system allows in that folder
@@ -12169,6 +12250,11 @@ msgstr "Die Dateien wurden behalten, weil für diesen älteren Download kein Eig
 #. {error} = an error message (keep the braces as they are)
 msgid "The folder could not be created: {error}"
 msgstr "Der Ordner konnte nicht erstellt werden: {error}"
+
+#. text in partpack.rs
+#. Import unfinished download: the folder typed or picked isn't there
+msgid "The folder isn't there."
+msgstr "Den Ordner gibt es nicht."
 
 #. text in errors.rs
 msgid "the folder {path} is not available (drive removed or network share offline?)"
@@ -12777,6 +12863,11 @@ msgstr "Diese Einstellungen sind nicht verfügbar, wenn „Dialog „Download ab
 msgid "They come from a newer Mister Download Manager: what this version doesn't know is kept for when it is updated."
 msgstr "Sie stammen aus einer neueren Version von Mister Download Manager: Unbekannte Einstellungen bleiben für spätere Updates erhalten."
 
+#. text in partpack.rs
+#. Export unfinished download, under "Include request headers and cookies": why they are left out unless ticked
+msgid "They hold private data: whoever has the file can use your sign-ins on that site."
+msgstr "Sie enthalten private Daten: Wer die Datei hat, kann Ihre Anmeldungen auf dieser Website nutzen."
+
 #. text in helpers.rs
 msgid "They keep downloading if you close this window."
 msgstr "Sie werden weiter heruntergeladen, wenn Sie dieses Fenster schließen."
@@ -12858,6 +12949,16 @@ msgstr "Dieses Datum ist abgelaufen: Die Warteschlange wird nicht gestartet"
 msgid "This device's name"
 msgstr "Name dieses Geräts"
 
+#. text in partpack.rs
+#. Export unfinished download: the download has nothing on the disk to go on from (its server can't resume, or its unfinished file was removed)
+msgid "This download can't go on from where it stopped (its unfinished file isn't there), so there is nothing to export."
+msgstr "Dieser Download kann nicht dort weitermachen, wo er aufgehört hat (seine unfertige Datei ist nicht da), daher gibt es nichts zu exportieren."
+
+#. text in partpack.rs
+#. Export unfinished download, under "Include request headers and cookies" when the download has none
+msgid "This download has no request headers or cookies of its own."
+msgstr "Dieser Download hat keine eigenen Anfrage-Header oder Cookies."
+
 #. text in phonebrowser.rs
 #. the phone's browser: a page's download MDM can't take (made by the page itself, a blob: or data: address)
 msgid "This download is made by the page itself, and can't be handed to Mister Download Manager."
@@ -12914,10 +13015,21 @@ msgstr "Diese Datei ist zu groß, um ein Torrent zu sein."
 msgid "This file isn't a Mister Download Manager download list. Save one with Tasks → Export → Download list backup... in the other MDM."
 msgstr ""
 
+#. text in partpack.rs
+#. Import unfinished download: the file picked isn't one (not made by Export unfinished download, or cut short while it was copied)
+msgid "This file isn't an unfinished download exported by Mister Download Manager, or it is cut short."
+msgstr "Diese Datei ist kein von Mister Download Manager exportierter unfertiger Download, oder sie ist unvollständig."
+
 #. text in torrent downloads
 #. Rename inside a torrent: the file or folder isn't in it (any more)
 msgid "This file isn't in the torrent"
 msgstr ""
+
+#. text in partpack.rs
+#. Import unfinished download: the file was made by a newer MDM; {version} is its version number (like 0.7.0)
+#. {version} = a version number (keep the braces as they are)
+msgid "This file was exported by a newer Mister Download Manager ({version}): update this one to import it."
+msgstr "Diese Datei wurde von einem neueren Mister Download Manager ({version}) exportiert: Aktualisieren Sie diesen, um sie zu importieren."
 
 #. message or event log entry in the main window
 #. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
@@ -13718,6 +13830,11 @@ msgstr "Rückgängig"
 #. remote control page (on a phone): tab: downloads not finished yet
 msgid "Unfinished"
 msgstr "Unvollständig"
+
+#. message or event log entry in the main window
+#. the file type of an unfinished download's package in the Save and Open dialogs
+msgid "Unfinished download"
+msgstr "Unfertiger Download"
 
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -14948,6 +15065,12 @@ msgstr "{device} ist gekoppelt. Klicken Sie mit der rechten Maustaste auf einen 
 msgid "{done} of {size}"
 msgstr "{done} von {size}"
 
+#. text in partpack.rs
+#. how much of an unfinished download is on the disk; {done} and {size} are sizes like 1.20 GB, {percent} like 60%
+#. {size} = a file size such as "4.2 MB" (keep the braces as they are)
+msgid "{done} of {size} ({percent})"
+msgstr "{done} von {size} ({percent})"
+
 #. text in preview.rs
 #. the preview pane: how much of a download has come; {done} and {total} sizes, e.g. "12.5 MB of 40.0 MB"
 msgid "{done} of {total}"
@@ -14968,6 +15091,11 @@ msgstr "{ext}-Datei"
 #. Preview of an unfinished download on a drive (FAT32, exFAT) where it can't be opened under its own name
 msgid "{file} can't be previewed on this drive."
 msgstr "Für {file} kann auf diesem Laufwerk keine Vorschau angezeigt werden."
+
+#. text in partpack.rs
+#. an imported unfinished download's file changed on the server since it was exported, so its data can't be used: MDM downloads it again from the start; {file} = its name
+msgid "{file} changed on the server since it was exported, so the data brought with it can't be used: it is downloading again from the beginning."
+msgstr "{file} hat sich seit dem Export auf dem Server geändert, daher können die mitgebrachten Daten nicht verwendet werden: Der Download beginnt von vorn."
 
 #. text in the main window's messages (deleting downloads' files); text in torrent downloads
 #. a message: a deleted download's file stayed on the disk; {file} = its name
@@ -14994,6 +15122,11 @@ msgstr "{file} konnte nicht ersetzt werden: Möglicherweise wird die Datei von e
 #. why a download could not be moved (after "The file could not be moved: "): a file of that name came into the new folder meanwhile; {file} is its name
 msgid "{file} is already there"
 msgstr "{file} ist bereits vorhanden"
+
+#. text in partpack.rs
+#. Import unfinished download is done; {file} = the download's name; {percent} = how much of it was downloaded, like 78%
+msgid "{file} is in the list, stopped at {percent}: Resume goes on from there."
+msgstr "{file} ist in der Liste, angehalten bei {percent}: Fortsetzen macht dort weiter."
 
 #. text in a dialog box
 msgid "{file} is no longer where it was saved (moved or deleted). Redownload, in its right-click menu, gets it again."
@@ -15039,6 +15172,17 @@ msgstr "{file}: Die Datei stimmt mit ihrer Prüfsumme überein ({algorithm})"
 #. said after Delete with files when some files stayed on the disk; {file} is the download's name; the files' paths follow it
 msgid "{file}: these files stayed on the disk, because MDM didn't create them or another download uses them:"
 msgstr "{file}: Diese Dateien sind auf dem Datenträger geblieben, weil MDM sie nicht erstellt hat oder ein anderer Download sie verwendet:"
+
+#. text in partpack.rs
+#. Import unfinished download: what the file holds; {file} = the download's name; {so_far} = like "1.20 GB of 2.00 GB (60%)"; {site} = the site it comes from (like example.com); {version} = the MDM that exported it (like 0.6.0)
+#. {site} = a web site's name such as "example.com"; {version} = a version number (keep the braces as they are)
+msgid "{file}: {so_far} downloaded from {site}, exported by Mister Download Manager {version}."
+msgstr "{file}: {so_far} heruntergeladen von {site}, exportiert von Mister Download Manager {version}."
+
+#. text in partpack.rs
+#. Export unfinished download: the download and how much of it is on the disk; {file} = its name; {so_far} = like "1.20 GB of 2.00 GB (60%)"
+msgid "{file}: {so_far} downloaded."
+msgstr "{file}: {so_far} heruntergeladen."
 
 #. text in the Link grabber window
 #. Link grabber's Source line: a Google Drive folder ({folder}: its name) in which a folder showed the most items Drive's page lists ({n}: 50), so it may hold more than are listed; what gets them all (Drive's own Download button, which makes a zip)
@@ -17562,6 +17706,15 @@ msgid "&Undo"
 msgstr "&Rückgängig"
 
 #. menu command in the main window
+#. Tasks → Export submenu: save the selected stopped download's data so far to one file, to go on with it on another computer
+#. Tasks → Import submenu: read an unfinished download exported on another computer (Export unfinished download...) and go on with it here
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#. the trailing ... means it opens a window: keep it
+msgctxt "menu"
+msgid "&Unfinished download..."
+msgstr "&Unfertiger Download..."
+
+#. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 msgctxt "menu"
 msgid "&Video downloads"
@@ -17898,6 +18051,13 @@ msgstr "Warteschlange bearbeiten"
 msgctxt "menu"
 msgid "Emerald"
 msgstr "Emerald"
+
+#. menu command in the main window
+#. right-click menu: save this stopped download's data so far to one file, to go on with it on another computer (Tasks → Import → Unfinished download... there)
+#. the trailing ... means it opens a window: keep it
+msgctxt "menu"
+msgid "Export unfinished download..."
+msgstr "Unfertigen Download exportieren..."
 
 #. menu command in the main window
 #. verb: unpack the downloaded archive (zip, 7z, rar) into its folder

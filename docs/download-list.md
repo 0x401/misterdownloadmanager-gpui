@@ -321,6 +321,41 @@ Speeds follow your choice of bytes or bits a second. A download that began befor
 time (an older version) shows none rather than a wrong one, even when it is resumed and finished
 now.
 
+## Moving an unfinished download to another computer
+
+A download stopped part-way can go on on another computer, from where it stopped, with the data
+it already has: handy when a big file is half done on a laptop that has to leave, or when another
+computer has the faster connection.
+
+1. Stop the download, then right-click it → **Export unfinished download...** (or **Tasks →
+   Export → Unfinished download...** with it selected).
+2. The **Export unfinished download** window says how much of it is downloaded. **Export...**
+   saves one file, `<file name>.mdmpart`, wherever you choose: a USB drive, a shared folder. It
+   holds the data downloaded so far (only that: a 6 GB file stopped at 1 GB makes a file of about
+   1 GB), its address, referrer and file name.
+3. On the other computer, **Tasks → Import → Unfinished download...** and pick the file. The
+   **Import unfinished download** window says what it holds; choose the folder to save it to
+   (its category's folder at first) and click **Import**. Nothing already there is replaced: a
+   name in use gets a number, as a new download's does.
+4. The download comes into the list stopped, at the same percentage. **Resume** goes on from
+   there.
+
+Request headers and cookies hold your sign-ins on the site, so they stay out of the file unless
+you tick **Include request headers and cookies** in the export window (a sign-in written in an
+address, `user:password@host`, stays out too unless you tick it). A "Use authorization" password
+never goes in the file. Without the cookies, a site that needs you signed in may refuse the
+download on the other computer: download it once from the browser there, or tick the box.
+
+If the file changed on the server since you exported it (a new version under the same address),
+MDM finds it when the download resumes, says so, and downloads it again from the beginning
+instead of mixing two versions.
+
+A file that isn't an unfinished download from MDM, one cut short while it was copied, or one
+whose contents don't add up is refused with the reason, and nothing of it is kept. Only web and
+FTP downloads of MDM's own engine can be moved this way: torrents (copy their folder and add the
+same torrent there: MDM checks what is already downloaded), videos and galleries can't. The file
+system of a USB drive formatted as FAT32 takes files of at most 4 GB; use exFAT or NTFS for more.
+
 ## Statistics
 
 **Downloads → Statistics...** (also in the **Help** menu) shows what MDM has downloaded for you:

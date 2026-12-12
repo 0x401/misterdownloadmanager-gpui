@@ -320,6 +320,12 @@ enum Cmd {
         /// Split each video into multiple files based on its chapters (needs ffmpeg).
         #[arg(long)]
         split_chapters: bool,
+        /// The name each video is saved under (#2653): {number} (its place in the list, with
+        /// leading zeros), {title}, {channel}, {date} (2026-12-06), {id}, with any text between
+        /// them, as "{number} - {title}"; a field the list doesn't give is left out. By default
+        /// its title.
+        #[arg(long, default_value = mdm_tools::playlist::TEMPLATE)]
+        name_template: String,
         /// The first entry (from 1).
         #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u64).range(1..))]
         from: u64,
@@ -1621,6 +1627,7 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
             from,
             count,
             split_chapters,
+            name_template,
             ..
         } => {
             mdm_tools::video::set_split_chapters(split_chapters);
@@ -1655,9 +1662,12 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
             std::fs::create_dir_all(&folder)?;
             let ext = mdm_tools::resolve::mp3_quality(&format).map_or("mp4", |_| "mp3");
             let n = entries.len();
+            let last = entries.iter().map(|e| e.index).max().unwrap_or(0);
+            let width = mdm_tools::playlist::number_width(p.total.unwrap_or(0).max(last));
             let mut failed = 0;
             for (i, e) in entries.iter().enumerate() {
-                let name = format!("{}.{ext}", mdm_engine::naming::sanitize(&e.title));
+                let named = mdm_tools::playlist::fill(&name_template, e, width);
+                let name = format!("{}.{ext}", mdm_engine::naming::sanitize(&named));
                 let free = mdm_engine::naming::stem_destination(&folder, &name, |_| false);
                 let stem = free
                     .file_stem()

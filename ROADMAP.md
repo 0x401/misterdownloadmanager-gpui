@@ -1027,6 +1027,12 @@ Everything below ships together, in version 0.6.0, the next release.
   own cookies; MDM only reads the file, again for each look-up, and the copy yt-dlp gets is
   deleted when it ends ([#2691](https://github.com/anefzaoui/misterdownloadmanager/issues/2691),
   in [#2737](https://github.com/anefzaoui/misterdownloadmanager/issues/2737))
+- ✅ A playlist's file names from a template: **File names** in the playlist window takes the
+  video's number in the list (with leading zeros, so the files sort in order), its title, channel,
+  upload date and id, with any text between them, and shows the first file's name under it; the
+  last template is remembered, and the title alone stays the default
+  ([#2653](https://github.com/anefzaoui/misterdownloadmanager/issues/2653), in
+  [#2737](https://github.com/anefzaoui/misterdownloadmanager/issues/2737))
 - ✅ **Options → Downloads → Exit MDM when all downloads finish**: MDM exits once nothing is left
   to download (torrents only sharing don't count) ([#2487](https://github.com/anefzaoui/misterdownloadmanager/issues/2487), from
   [discussion #1687](https://github.com/anefzaoui/misterdownloadmanager/discussions/1687))

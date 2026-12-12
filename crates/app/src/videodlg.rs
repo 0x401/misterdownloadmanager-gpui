@@ -195,6 +195,9 @@ pub struct VideoDialog {
     split_wraps: bool,
     /// The video's thumbnail as the cover of a sound alone (#1962; settings.video_cover).
     cover: bool,
+    /// The file name template a playlist's videos are named with (#2653;
+    /// settings.playlist_name_template): handed to the list when one is looked up.
+    playlist_template: String,
     /// The languages the looked-up video's sound comes in (#1961; none for one language) and
     /// the one its choices are in.
     sound_langs: Vec<SoundLanguage>,
@@ -311,6 +314,10 @@ const COVER_ROW: f32 = 19.0;
 /// the rows under it go that much lower, and the window grows by it.
 const SOUND_ROW: f32 = 31.0;
 
+/// The line under a playlist's file name template that shows the first file's name (#2653): the
+/// rows under it go that much lower, and the window grows by it.
+const PREVIEW_ROW: f32 = 20.0;
+
 /// What is installed in the tools folder: (folder, yt-dlp, ffmpeg, MDM's own Node.js).
 type Tools = (
     Option<PathBuf>,
@@ -396,6 +403,7 @@ impl VideoDialog {
             split_chapters: false,
             split_wraps: false,
             cover: true,
+            playlist_template: mdm_tools::playlist::TEMPLATE.into(),
             sound_langs: Vec::new(),
             sound_pick: 0,
             pref: Subs::default(),
@@ -433,6 +441,18 @@ impl VideoDialog {
     pub fn with_cover(mut self, on: bool) -> Self {
         self.cover = on;
         self
+    }
+
+    /// A playlist's videos named with `template` (settings.playlist_name_template, #2653).
+    pub fn with_playlist_template(mut self, template: &str) -> Self {
+        self.playlist_template = template.to_owned();
+        self
+    }
+
+    /// The playlist's file name template as the window has it, for the settings (none: no
+    /// playlist).
+    pub fn playlist_template(&self) -> Option<&str> {
+        self.list.as_ref().map(|l| l.template())
     }
 
     /// Offer `pref` (the last video's subtitles, settings.video_subs) for the videos looked up.
@@ -743,6 +763,17 @@ impl VideoDialog {
         }
     }
 
+    /// How much lower the rows under Subtitles (a playlist's File names) are, and how much
+    /// taller the window: the Sound row's, or the line under a playlist's template (#2653).
+    fn lower_rows(&self) -> f32 {
+        let preview = if self.list.is_some() {
+            PREVIEW_ROW
+        } else {
+            0.0
+        };
+        self.sound_row() + preview
+    }
+
     /// The part as typed (#1662): none while Part isn't ticked; why it can't be, else.
     pub fn part(&self) -> Result<Option<mdm_tools::part::Part>, mdm_tools::part::Problem> {
         if !self.part_on || self.list.is_some() {
@@ -869,7 +900,9 @@ impl VideoDialog {
         self.page = "https://video.example/playlist".into();
         self.looked_up = self.page.clone();
         self.auto_look = false;
-        self.list = Some(crate::playlistdlg::PlaylistView::sample(pick));
+        self.list = Some(
+            crate::playlistdlg::PlaylistView::sample(pick).with_template(&self.playlist_template),
+        );
     }
 
     /// The sample's choice whose label starts with `prefix` (any case), chosen and scrolled into
@@ -973,12 +1006,15 @@ impl VideoDialog {
                 }
                 Ok((Looked::List(l), _)) => {
                     if let Some((exe, browser)) = self.looking.take() {
-                        self.list = Some(crate::playlistdlg::PlaylistView::start(
-                            &exe,
-                            &self.looked_up,
-                            browser,
-                            l,
-                        ));
+                        self.list = Some(
+                            crate::playlistdlg::PlaylistView::start(
+                                &exe,
+                                &self.looked_up,
+                                browser,
+                                l,
+                            )
+                            .with_template(&self.playlist_template),
+                        );
                     }
                 }
                 Err(e) => {
@@ -1032,7 +1068,7 @@ impl VideoDialog {
         let height = 422.0
             + PART_ROWS
             + self.split_row()
-            + self.sound_row()
+            + self.lower_rows()
             + COVER_ROW
             + phone_buttons_extra(ctx);
         let out = if self.phone {
@@ -1753,8 +1789,13 @@ impl VideoDialog {
             } else {
                 crate::i18n::t("File name")
             },
-            // i18n: label before the list of a video's subtitle languages
-            crate::i18n::t("Subtitles"),
+            if self.list.is_some() {
+                // i18n: label in Download video before the template a playlist's files are named with ({number} - {title}...)
+                crate::i18n::t("File names")
+            } else {
+                // i18n: label before the list of a video's subtitle languages
+                crate::i18n::t("Subtitles")
+            },
             // i18n: label in Download video before the choice to download only a part of the video or sound (from one time to another)
             crate::i18n::t("Part"),
             // i18n: label in Download video before the list of the languages a video's sound comes in (its original and the dubbed ones)
@@ -1807,12 +1848,20 @@ impl VideoDialog {
         }
         label(ui, 297.0, labels[1], winui::TEXT());
         if let Some(list) = &mut self.list {
-            // One quality for every video; their names are their titles (no subtitles).
+            // One quality for every video (no subtitles); their names from a template (#2653),
+            // the first one's under it.
             list.quality_row(
                 ui,
                 r(o, bx, 284.0, (width(ui.ctx()) - 11.0) - bx, 21.0),
                 ffmpeg.is_some(),
             );
+            list.names_row(
+                ui,
+                pos2(o.x + bx, o.y + 315.0),
+                o.x + (width(ui.ctx()) - 11.0),
+                o.y + 349.0,
+            );
+            label(ui, 328.0, labels[2], winui::TEXT());
         } else {
             let name_rc = r(o, bx, 284.0, (width(ui.ctx()) - 11.0) - bx, 21.0);
             let name_resp = winui::edit(ui, name_rc, &mut self.name, true, false);
@@ -1836,7 +1885,7 @@ impl VideoDialog {
             };
             label(ui, 328.0 + self.sound_row(), labels[2], shade);
         }
-        let dy = self.sound_row();
+        let dy = self.lower_rows();
         let low = pos2(o.x, o.y + dy);
         let part_shade = if self.part_row(ui, low, bx, ffmpeg.is_some()) {
             winui::TEXT()
@@ -2749,7 +2798,7 @@ impl VideoDialog {
     /// The top of the bottom row of buttons as drawn: under Embed chapters and the cover's row,
     /// lower by Split into chapters' row and the Sound row when they are shown.
     fn buttons_y(&self) -> f32 {
-        BUTTONS_Y + self.split_row() + self.sound_row() + COVER_ROW
+        BUTTONS_Y + self.split_row() + self.lower_rows() + COVER_ROW
     }
 
     /// Part (#1662), under Subtitles: only from one time to another of the video or the sound.

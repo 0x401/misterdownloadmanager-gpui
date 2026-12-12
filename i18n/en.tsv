@@ -571,6 +571,9 @@
 	Add a batch download	Add a batch download
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 	Add a download (Add URL)	Add a download (Add URL)
+#. text in playlistdlg.rs
+#. a menu button beside the file name template of a playlist's videos: it adds a field (the number, the title...) to the template
+	Add a field	Add a field
 #. text in a download's Properties window
 #. a download's Connection settings on a phone: the row that adds a request header
 	Add a header	Add a header
@@ -1354,6 +1357,9 @@
 #. text in the Options window
 #. Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
 	Changes to check first	Changes to check first
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's channel or uploader
+	Channel	Channel
 #. text in startcheck.rs
 #. button in the window that says what MDM found missing at its start: look again (after fixing it)
 	Check again	Check again
@@ -2514,6 +2520,9 @@
 #. text in helpers.rs
 #. helper name and what it does (ffmpeg is a program's name)
 	ffmpeg: joins picture and sound	ffmpeg: joins picture and sound
+#. text in playlistdlg.rs
+#. hover text over the file name template of a playlist's videos; keep the fields in braces as they are
+	Fields: {number} {title} {channel} {date} {id}, with any text between them	Fields: {number} {title} {channel} {date} {id}, with any text between them
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Fiji	Fiji
@@ -2537,6 +2546,9 @@
 	File name	File name
 #. checkbox in the Find window
 	File name or part of the name	File name or part of the name
+#. text in the Download video window
+#. label in Download video before the template a playlist's files are named with ({number} - {title}...)
+	File names	File names
 #. window title in a download's Properties window
 	File Properties	File Properties
 #. text in a download's progress window
@@ -2636,6 +2648,10 @@
 	First day of the week:	First day of the week:
 #. text in the Batch download window; text in batchphone.rs
 	First file:	First file:
+#. text in playlistdlg.rs
+#. under a playlist's file name template: the name the first video will be saved under; {name} is a file name
+#. {name} = a file name (keep the braces as they are)
+	First file: {name}	First file: {name}
 #. text in the Download video window; text in videophone.rs
 #. a note in Download video while FLAC is chosen: FLAC keeps the site's (already lossy) sound exactly, it can't make it better, the file is only bigger
 	FLAC keeps the sound exactly, but it can't add quality the site's sound doesn't have: the file is only bigger.	FLAC keeps the sound exactly, but it can't add quality the site's sound doesn't have: the file is only bigger.
@@ -4608,6 +4624,9 @@
 	Now: {value}	Now: {value}
 #. text in the Options window; text in phoneoptions.rs
 	Number	Number
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's number in the list (01, 02...)
+	Number in the list	Number in the list
 #. text in requestedit.rs
 #. Site rule / a download's Connection settings: check box before the number box; unticked, the number set in Options → Connection applies
 	Number of connections:	Number of connections:
@@ -5074,6 +5093,9 @@
 #. button in the Options window
 #. verb: plays the sound
 	Play	Play
+#. text in settingsnames.rs
+#. Import settings: the template a playlist's videos are named with (Download video, File names)
+	Playlist file names	Playlist file names
 #. text in regional.rs; text in the Scheduler window
 #. after noon, after a time of day (12-hour clock). Its pair is "AM": write both the same way (this language's own short marks, or both kept as AM and PM)
 	PM	PM
@@ -7422,6 +7444,9 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Timor-Leste	Timor-Leste
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's title
+	Title	Title
 #. text in videophone.rs
 #. the phone's Download video page, Only a part: where the part ends
 	To	To
@@ -7771,6 +7796,9 @@
 #. text in phone.rs
 #. the phone's Home page: the speed the torrents upload at
 	Upload	Upload
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the day the video was uploaded
+	Upload date	Upload date
 #. text in phonesettings.rs; text in settingsnames.rs
 #. the phone's Settings → Torrents: the speed all torrents upload at, at most
 	Upload limit	Upload limit
@@ -7959,6 +7987,9 @@
 #. text in setup.rs
 #. a step of the first start's setup window: yt-dlp, ffmpeg and Node.js, the programs that download videos
 	Video helpers	Video helpers
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's id on its site
+	Video id	Video id
 #. text in the Download video window
 	Video lookups use yt-dlp (about 23 MB, checked against its signature).	Video lookups use yt-dlp (about 23 MB, checked against its signature).
 #. text in the Download video window

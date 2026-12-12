@@ -1129,6 +1129,11 @@ msgstr "தொகுப்புப் பதிவிறக்கத்தை�
 msgid "Add a download (Add URL)"
 msgstr "பதிவிறக்கத்தைச் சேர் (URL சேர்)"
 
+#. text in playlistdlg.rs
+#. a menu button beside the file name template of a playlist's videos: it adds a field (the number, the title...) to the template
+msgid "Add a field"
+msgstr ""
+
 #. text in a download's Properties window
 #. a download's Connection settings on a phone: the row that adds a request header
 msgid "Add a header"
@@ -2435,6 +2440,11 @@ msgstr "மாற்றங்கள்"
 #. Import settings: what a screen reader calls the list of the changes to check first (programs, folders, connections)
 msgid "Changes to check first"
 msgstr "முதலில் சரிபார்க்க வேண்டிய மாற்றங்கள்"
+
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's channel or uploader
+msgid "Channel"
+msgstr ""
 
 #. text in startcheck.rs
 #. button in the window that says what MDM found missing at its start: look again (after fixing it)
@@ -4376,6 +4386,11 @@ msgstr "ஒரு நாளைக்கு ஒருமுறை பெறப்
 msgid "ffmpeg: joins picture and sound"
 msgstr "ffmpeg: படம் மற்றும் ஒலியை இணைக்கிறது"
 
+#. text in playlistdlg.rs
+#. hover text over the file name template of a playlist's videos; keep the fields in braces as they are
+msgid "Fields: {number} {title} {channel} {date} {id}, with any text between them"
+msgstr ""
+
 #. text in countries.rs
 #. a country's name (where a download's server is)
 msgid "Fiji"
@@ -4414,6 +4429,11 @@ msgstr "கோப்பு பெயர்"
 #. checkbox in the Find window
 msgid "File name or part of the name"
 msgstr "கோப்பு பெயர் அல்லது பெயரின் ஒரு பகுதி"
+
+#. text in the Download video window
+#. label in Download video before the template a playlist's files are named with ({number} - {title}...)
+msgid "File names"
+msgstr ""
 
 #. window title in a download's Properties window
 msgid "File Properties"
@@ -4581,6 +4601,12 @@ msgstr "வாரத்தின் முதல் நாள்:"
 #. text in the Batch download window; text in batchphone.rs
 msgid "First file:"
 msgstr "முதல் கோப்பு:"
+
+#. text in playlistdlg.rs
+#. under a playlist's file name template: the name the first video will be saved under; {name} is a file name
+#. {name} = a file name (keep the braces as they are)
+msgid "First file: {name}"
+msgstr ""
 
 #. text in the Download video window; text in videophone.rs
 #. a note in Download video while FLAC is chosen: FLAC keeps the site's (already lossy) sound exactly, it can't make it better, the file is only bigger
@@ -7886,6 +7912,11 @@ msgstr "தற்போது: {value}"
 msgid "Number"
 msgstr "எண்"
 
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's number in the list (01, 02...)
+msgid "Number in the list"
+msgstr ""
+
 #. text in requestedit.rs
 #. Site rule / a download's Connection settings: check box before the number box; unticked, the number set in Options → Connection applies
 msgid "Number of connections:"
@@ -8663,6 +8694,11 @@ msgstr "வரிசைகளுடன் திட்டமிடவும்"
 #. verb: plays the sound
 msgid "Play"
 msgstr "இயக்கவும்"
+
+#. text in settingsnames.rs
+#. Import settings: the template a playlist's videos are named with (Download video, File names)
+msgid "Playlist file names"
+msgstr ""
 
 #. text in regional.rs; text in the Scheduler window
 #. after noon, after a time of day (12-hour clock). Its pair is "AM": write both the same way (this language's own short marks, or both kept as AM and PM)
@@ -12586,6 +12622,11 @@ msgstr "பதிவேற்றம் செய்யப்படாத நே�
 msgid "Timor-Leste"
 msgstr "திமோர்-லெஸ்டே"
 
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's title
+msgid "Title"
+msgstr ""
+
 #. text in videophone.rs
 #. the phone's Download video page, Only a part: where the part ends
 msgid "To"
@@ -13163,6 +13204,11 @@ msgstr "புதுப்பிக்கிறது…"
 msgid "Upload"
 msgstr "பதிவேற்றம்"
 
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the day the video was uploaded
+msgid "Upload date"
+msgstr ""
+
 #. text in phonesettings.rs; text in settingsnames.rs
 #. the phone's Settings → Torrents: the speed all torrents upload at, at most
 msgid "Upload limit"
@@ -13480,6 +13526,11 @@ msgstr "வீடியோ கண்டறியப்பட்டது"
 #. a step of the first start's setup window: yt-dlp, ffmpeg and Node.js, the programs that download videos
 msgid "Video helpers"
 msgstr "வீடியோ உதவியாளர்கள்"
+
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's id on its site
+msgid "Video id"
+msgstr ""
 
 #. text in the Download video window
 msgid "Video lookups use yt-dlp (about 23 MB, checked against its signature)."

@@ -665,6 +665,10 @@ pub struct Settings {
     /// Download video from a page → the video's thumbnail as an audio file's cover (#1962, with
     /// ffmpeg). On; a settings file from before has none: on.
     pub video_cover: bool,
+    /// Download video from a page → a playlist's File names (#2653): the template its videos
+    /// were last named with. `{title}`, the title alone as before templates; a settings file
+    /// from before has none: that.
+    pub playlist_name_template: String,
     /// Options → Regional → the sound language videos come in when they have several (#1961:
     /// dubbed ones), for every video and playlist: a language's code (`de`, `pt-BR`); empty, the
     /// default, for each video's original.
@@ -961,6 +965,7 @@ impl Default for Settings {
             video_chapters: true,
             video_split_chapters: false,
             video_cover: true,
+            playlist_name_template: mdm_tools::playlist::TEMPLATE.into(),
             video_sound_language: String::new(),
             video_cookies: String::new(),
             video_cookies_profile: String::new(),

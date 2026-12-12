@@ -972,6 +972,12 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Plain,
     ),
     (
+        "playlist_name_template",
+        // i18n: Import settings: the template a playlist's videos are named with (Download video, File names)
+        crate::i18n::mark("Playlist file names"),
+        How::Plain,
+    ),
+    (
         "video_sound_language",
         crate::i18n::mark("Videos' sound"),
         How::With(sound_language),

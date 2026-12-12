@@ -9465,6 +9465,7 @@ impl App {
             .with_chapters(self.settings.video_chapters)
             .with_split_chapters(self.settings.video_split_chapters)
             .with_cover(self.settings.video_cover)
+            .with_playlist_template(&self.settings.playlist_name_template)
             .with_music_folder(music)
             .with_shared_lookup(shared)
     }
@@ -9679,8 +9680,9 @@ impl App {
         let mut stems = mdm_engine::naming::Stems::listed(&folder, in_use);
         self.items.reserve(add.entries.len());
         let mut ids = Vec::with_capacity(add.entries.len());
-        for (page, title) in add.entries {
-            let stem = mdm_engine::naming::sanitize(&title);
+        for (page, name) in add.entries {
+            // The template filled for it (#2653), cleaned as every name a site gave is.
+            let stem = mdm_engine::naming::sanitize(&name);
             let dest = stems.pick(&format!("{stem}.{}", add.ext));
             let id = self.push_item(
                 page,
@@ -19235,6 +19237,13 @@ impl App {
                         crate::settings::share_video_settings(&self.settings);
                         self.dirty = true;
                     }
+                    // And a playlist's file name template (#2653), the last one used.
+                    if let Some(t) = v.playlist_template()
+                        && self.settings.playlist_name_template != t
+                    {
+                        self.settings.playlist_name_template = t.to_owned();
+                        self.dirty = true;
+                    }
                     self.video_dlg = None;
                     match out {
                         crate::videodlg::VideoOut::One(add) => {
@@ -24764,6 +24773,92 @@ mod start_disk_tests {
             Some(dir.path().join("Talk (1).mp4")),
             "numbered past the folder's file as it starts"
         );
+    }
+
+    /// #2653: a playlist named from a template, from the window's list to the rows: each name
+    /// filled (its number with leading zeros to the list's size), cleaned as any name a site gave
+    /// (no `/`, `\`, `..` or device name gets through), fitted to the path limits, and numbered
+    /// when another video takes it.
+    #[test]
+    fn a_playlists_template_names_are_cleaned_fitted_and_numbered() {
+        let dir = tempfile::tempdir().unwrap();
+        let entry = |i: u64, title: &str| mdm_tools::playlist::Entry {
+            index: i,
+            url: format!("https://video.example/watch/{i}"),
+            title: title.into(),
+            channel: Some("Lab/Channel".into()),
+            ..Default::default()
+        };
+        let entries = vec![
+            entry(1, "..\\..\\escape: here?"),
+            entry(2, "Same"),
+            entry(3, "Same"),
+            entry(4, &"long title ".repeat(40)),
+            entry(5, ".."),
+            entry(12, "CON"),
+        ];
+        let mut app = app_with(Vec::new());
+        for template in ["{number} - {channel} - {title}", "{title}"] {
+            let list = crate::playlistdlg::PlaylistView::sample("")
+                .with_template(template)
+                .with_entries(entries.clone());
+            app.add_playlist(list.add(
+                dir.path(),
+                true,
+                false,
+                &Default::default(),
+                Category::Video,
+            ));
+        }
+        let folder = dir.path().join("Download managers, a course");
+        let names: Vec<&str> = app.items.iter().map(|i| i.file_name.as_str()).collect();
+        assert_eq!(names[0], "01 - Lab_Channel - .._.._escape_ here_.mp4");
+        assert_eq!(names[1], "02 - Lab_Channel - Same.mp4");
+        assert_eq!(names[2], "03 - Lab_Channel - Same.mp4");
+        assert_eq!(names[4], "05 - Lab_Channel -.mp4", "no trailing dots");
+        assert_eq!(names[5], "12 - Lab_Channel - CON.mp4");
+        assert_eq!(
+            &names[6..],
+            [
+                ".._.._escape_ here_.mp4",
+                "Same.mp4",
+                "Same (1).mp4",
+                names[9],
+                "download.mp4",
+                "_CON.mp4",
+            ],
+            "the titles alone: a name taken is numbered, `..` and a device name aren't names"
+        );
+        for item in &app.items {
+            assert_eq!(
+                item.dest.parent(),
+                Some(folder.as_path()),
+                "{:?}",
+                item.dest
+            );
+            assert_eq!(
+                item.dest.file_name().unwrap().to_string_lossy(),
+                item.file_name
+            );
+            assert!(
+                !item.file_name.contains(['/', '\\'])
+                    && !matches!(item.file_name.as_str(), "." | ".."),
+                "{}",
+                item.file_name
+            );
+            assert!(mdm_engine::naming::fits(&item.dest), "{}", item.file_name);
+        }
+        for long in [names[3], names[9]] {
+            assert!(
+                long.starts_with("04 - Lab_Channel - long title") || long.starts_with("long title")
+            );
+            assert!(
+                long.len() < 40 * 11,
+                "shortened to fit: {} bytes",
+                long.len()
+            );
+            assert!(long.ends_with(".mp4"), "{long}");
+        }
     }
 
     /// File Properties' new address rewrites the resume state beside the window, after the

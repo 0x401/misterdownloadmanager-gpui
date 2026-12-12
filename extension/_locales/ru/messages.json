@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "Приостановлено: загрузки остаются в браузере"
   },
+  "status_site_paused": {
+    "message": "Приостановлено на этом сайте: его загрузки остаются в браузере"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager не установлен или его интеграция с браузером не настроена"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "Приостановить на $site$",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "Его загрузки уходят в браузер, пока вы не отключите это или не закроете браузер"
   },
   "popup_open": {
     "message": "Открыть Mister Download Manager"

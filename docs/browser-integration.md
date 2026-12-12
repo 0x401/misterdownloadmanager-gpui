@@ -114,7 +114,11 @@ A page with a PDF viewer of its own (its own page numbers, zoom and buttons, whi
 
 ## The toolbar button
 
-The extension's button shows whether the browser reaches MDM. A red **!** means it doesn't; click the button to see why, and **How to fix it** opens the matching section of [The browser and MDM aren't connected](browser-help.md). While MDM downloads, the button shows how many downloads are running, in blue; **II** means taking downloads is paused. Its popup says under MDM's name whether it is connected, and to which version; the gear opens MDM's **Options**. It has three tabs:
+The extension's button shows whether the browser reaches MDM. A red **!** means it doesn't; click the button to see why, and **How to fix it** opens the matching section of [The browser and MDM aren't connected](browser-help.md). While MDM downloads, the button shows how many downloads are running, in blue; **II** means taking downloads is paused (everywhere, or on the site of the tab you're on). Its popup says under MDM's name whether it is connected, and to which version; the gear opens MDM's **Options**.
+
+At the top of the popup, **Pause on** the current site is a switch for a site that doesn't let download managers through (a bot check, a one-time link, a site that only allows browsers): on, that site's downloads go to the browser's own download manager straight away, without reloading the page, and the button shows **II** on that site's tabs. Its subdomains, and files its pages start from another address, are paused with it. Another click resumes. The pause is temporary: it ends when you close the browser, and the site never goes on MDM's excluded sites.
+
+It has three tabs:
 
 - **Downloads**: MDM's newest downloads (see [Recent downloads](#recent-downloads), below).
 - **This page**: **Media on this page**, what the page has loaded that MDM can download (see below), **Images on this page** ([below](#images-on-this-page)), and **Never take downloads from** the current site, a switch: on, the site goes on MDM's excluded sites and the popup says **Downloads from** the site **stay with the browser**, whenever you open it there; off takes it off the list again. A site that a pattern of your own in Options excludes (`*.example.com`) shows the switch on, and greyed: Options holds it.
@@ -278,7 +282,7 @@ The button follows the rest of the integration: it doesn't show when **Use advan
 
 Hold **Alt** (**Option** on a Mac) while clicking a link to let the browser download it instead of MDM. The extension follows the link as a plain click would, in every browser, and the browser keeps what comes of it: the link opens in the tab, so a site's bot check (Cloudflare's "Just a moment...") runs there first. Without the extension in the way, Chromium browsers and Safari would save the link without opening it, which saves the check's page instead of the file; Firefox would do nothing. When the link redirects, or the page it leads to starts the download by script ("your download starts in 5 seconds"), that download stays with the browser too when it starts within ten seconds; the link's own address, and a download its own page starts (a bot check's page once its check is passed), within a minute. **Alt** with **Ctrl**, **Shift** or **Cmd**, and the middle button, keep their meaning (a new tab or window). **Options → General → Keys...** says so, and holds **Also take files the browser would open**.
 
-To keep a site's downloads in the browser for good, use the toolbar button's **Never take downloads from**, or add the site to **Don't start downloading automatically from the following sites**. To keep a file type in the browser, take it off the file types list.
+To keep a site's downloads in the browser for now, use the popup's **Pause on** switch (it ends when the browser closes). To keep them there for good, use the toolbar button's **Never take downloads from**, or add the site to **Don't start downloading automatically from the following sites**. To keep a file type in the browser, take it off the file types list.
 
 ## When MDM isn't running
 

@@ -15763,6 +15763,12 @@ msgid "Its address is in Options → File types, addresses left to the browser."
 msgstr "Su dirección está en Opciones → Tipos de archivo, direcciones que se dejan al navegador."
 
 #. text in the browser extension
+#. under the switch Pause on (site) at the top of the toolbar button's popup: what the switch does and how long it lasts
+msgctxt "extension"
+msgid "Its downloads go to the browser until you turn this off or close the browser"
+msgstr "Sus descargas van al navegador hasta que desactives esto o cierres el navegador"
+
+#. text in the browser extension
 #. said briefly in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when a download's file can't be opened, copied or shared
 msgctxt "extension"
 msgid "Its file is no longer where it was saved (moved or deleted)."
@@ -16155,6 +16161,13 @@ msgid "Pause it first."
 msgstr "Páusalo primero."
 
 #. text in the browser extension
+#. switch at the top of the toolbar button's popup: on, this web site's downloads go to the browser's own download manager for now (until the switch is turned off or the browser is closed); the site name follows
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+msgctxt "extension"
+msgid "Pause on {site}"
+msgstr "Pausar en {site}"
+
+#. text in the browser extension
 #. screen readers' name of a running download's Pause button in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads)
 msgctxt "extension"
 msgid "Pause {file}"
@@ -16166,6 +16179,12 @@ msgstr "Pausar {file}"
 msgctxt "extension"
 msgid "Paused"
 msgstr "Pausada"
+
+#. text in the browser extension
+#. tooltip of the extension's toolbar button on a tab whose site the user paused with the popup's Pause on (site) switch
+msgctxt "extension"
+msgid "Paused on this site: its downloads stay with the browser"
+msgstr "En pausa en este sitio: sus descargas se quedan en el navegador"
 
 #. text in the browser extension
 #. status when the user switched off taking downloads in the toolbar button's popup

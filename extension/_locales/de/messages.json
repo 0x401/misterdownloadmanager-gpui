@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "Angehalten: Downloads verbleiben im Browser"
   },
+  "status_site_paused": {
+    "message": "Auf dieser Website angehalten: ihre Downloads verbleiben im Browser"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager ist nicht installiert oder die Browserintegration ist nicht eingerichtet"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "Auf $site$ anhalten",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "Die Downloads dieser Website gehen an den Browser, bis Sie dies ausschalten oder den Browser schließen"
   },
   "popup_open": {
     "message": "Mister Download Manager öffnen"

@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "થોભાવેલ: ડાઉનલોડ્સ બ્રાઉઝર સાથે રહે છે"
   },
+  "status_site_paused": {
+    "message": "આ સાઇટ પર થોભાવેલ: તેના ડાઉનલોડ્સ બ્રાઉઝર સાથે રહે છે"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager ઇન્સ્ટોલ કરેલ નથી, અથવા તેનું બ્રાઉઝર ઇન્ટિગ્રેશન સેટ અપ કરેલું નથી"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "$site$ પર થોભાવો",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "તમે આ બંધ ન કરો અથવા બ્રાઉઝર બંધ ન કરો ત્યાં સુધી તેના ડાઉનલોડ્સ બ્રાઉઝર પર જાય છે"
   },
   "popup_open": {
     "message": "Mister Download Manager ખોલો"

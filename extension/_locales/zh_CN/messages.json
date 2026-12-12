@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "已暂停：下载任务将由浏览器处理"
   },
+  "status_site_paused": {
+    "message": "已在此网站暂停：其下载将由浏览器处理"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager 未安装，或其浏览器集成未配置"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "在 $site$ 上暂停",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "在你关闭此项或关闭浏览器之前，该网站的下载将交给浏览器"
   },
   "popup_open": {
     "message": "打开 Mister Download Manager"

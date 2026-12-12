@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "Dijeda: unduhan tetap di browser"
   },
+  "status_site_paused": {
+    "message": "Dijeda di situs ini: unduhannya tetap di browser"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager tidak terinstal, atau integrasi browsernya tidak diatur"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "Jeda di $site$",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "Unduhannya masuk ke browser sampai Anda mematikan ini atau menutup browser"
   },
   "popup_open": {
     "message": "Buka Mister Download Manager"

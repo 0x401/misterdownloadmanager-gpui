@@ -355,7 +355,9 @@ right-to-left window.
 - **Catches downloads from Firefox, Chrome, Edge, Brave, Opera, Vivaldi and Helium** (the
   extension is on Firefox Add-ons and the Chrome Web Store; from Chrome and Edge 109 and Firefox
   ESR 115, Windows 7's last browsers, on), and gives them back to the browser when MDM isn't
-  running. Its toolbar button finds **all the images on a page**, at the largest
+  running. **Pause on** a site, at the top of its popup, leaves that site's downloads to the
+  browser until you switch it off or close the browser (the button says **II** there). Its
+  toolbar button finds **all the images on a page**, at the largest
   size the page lists, filtered by size and type, and sends them to the Link grabber; the
   right-click menu's **Download all links** brings the page's pictures too, hidden until you ask.
 - **Downloads videos** from web pages (a button appears just above the video, never over the picture, on many pages before it plays, dark or light as the site is; playlists,

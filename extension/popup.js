@@ -185,9 +185,34 @@ async function show() {
     // Not a web page (the browser's own): nothing to leave.
   }
   $("page-none").hidden = Boolean(site);
+  await showSitePause(site, s.connected && !s.paused);
   await showExcluded(site, s.connected);
   if (site) await showMedia(tab, s.connected);
   showImages(site ? tab : null, s.connected);
+}
+
+// "Pause on <site>" (#2741), a switch at the top: on, the site's downloads stay with the browser
+// until it goes off again or the browser closes; taken at once, no reload. A subdomain of a
+// paused site shows its site's pause. Not shown while the whole browser is paused (Settings).
+async function showSitePause(site, shown) {
+  const row = $("site-pause-row");
+  const sw = $("site-pause");
+  row.hidden = !site || !shown;
+  if (row.hidden) return;
+  const said = (r) => {
+    const name = (r && r.site) || site;
+    $("site-pause-label").textContent = t("popup_site_pause", name);
+    row.title = t("popup_site_pause", name);
+    sw.checked = Boolean(r && r.paused);
+    row.classList.toggle("on", sw.checked);
+  };
+  said(await ask({ type: "site-paused", host: site }));
+  sw.onchange = async () => {
+    sw.disabled = true;
+    await ask({ type: "pause-site", host: site, paused: sw.checked });
+    said(await ask({ type: "site-paused", host: site }));
+    sw.disabled = false;
+  };
 }
 
 // ---- This page --------------------------------------------------------------------------------

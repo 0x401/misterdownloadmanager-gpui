@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "Pauset: nedlastingene blir i nettleseren"
   },
+  "status_site_paused": {
+    "message": "Pauset på dette nettstedet: nedlastingene blir i nettleseren"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager er ikke installert, eller nettleserintegrasjonen er ikke konfigurert"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "Pause på $site$",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "Nedlastingene går til nettleseren til du slår av dette eller lukker nettleseren"
   },
   "popup_open": {
     "message": "Åpne Mister Download Manager"

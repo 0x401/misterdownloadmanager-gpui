@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "Đã tạm dừng: các bản tải xuống vẫn ở trong trình duyệt"
   },
+  "status_site_paused": {
+    "message": "Đã tạm dừng trên trang này: các bản tải xuống của trang vẫn ở trong trình duyệt"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager chưa được cài đặt hoặc tích hợp trình duyệt chưa được thiết lập"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "Tạm dừng trên $site$",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "Các bản tải xuống của trang này sẽ do trình duyệt xử lý cho đến khi bạn tắt tùy chọn này hoặc đóng trình duyệt"
   },
   "popup_open": {
     "message": "Mở Mister Download Manager"

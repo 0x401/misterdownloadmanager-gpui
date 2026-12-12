@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "বিরত আছে: ডাউনলোডগুলো ব্রাউজারের সাথে থাকে"
   },
+  "status_site_paused": {
+    "message": "এই সাইটে বিরতি আছে: এর ডাউনলোডগুলো ব্রাউজারের সাথে থাকে"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager ইনস্টল করা নেই, অথবা এর ব্রাউজার ইন্টিগ্রেশন সেট আপ করা নেই"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "$site$-এ বিরতি দিন",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "এটি বন্ধ না করা বা ব্রাউজার বন্ধ না করা পর্যন্ত এর ডাউনলোডগুলো ব্রাউজারে যায়"
   },
   "popup_open": {
     "message": "Mister Download Manager খুলুন"

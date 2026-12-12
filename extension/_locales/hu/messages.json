@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "Szüneteltetve: a letöltések a böngészőben maradnak"
   },
+  "status_site_paused": {
+    "message": "Ezen a webhelyen szüneteltetve: a letöltései a böngészőben maradnak"
+  },
   "status_not_installed": {
     "message": "Az Mister Download Manager nincs telepítve, vagy a böngészőintegrációja nincs beállítva"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "Szüneteltetés itt: $site$",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "A letöltései a böngészőhöz kerülnek, amíg ki nem kapcsolja ezt, vagy be nem zárja a böngészőt"
   },
   "popup_open": {
     "message": "Megnyitás: Mister Download Manager"

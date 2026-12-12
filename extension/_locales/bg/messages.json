@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "На пауза: изтеглянията остават в браузъра"
   },
+  "status_site_paused": {
+    "message": "На пауза за този сайт: изтеглянията му остават в браузъра"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager не е инсталиран или интеграцията му с браузъра не е настроена"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "Пауза за $site$",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "Изтеглянията му отиват в браузъра, докато не изключите това или не затворите браузъра"
   },
   "popup_open": {
     "message": "Отворете Mister Download Manager"

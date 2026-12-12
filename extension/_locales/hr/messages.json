@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "Pauzirano: preuzimanja ostaju u pregledniku"
   },
+  "status_site_paused": {
+    "message": "Pauzirano na ovoj stranici: njezina preuzimanja ostaju u pregledniku"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager nije instaliran ili njegova integracija preglednika nije postavljena"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "Pauziraj na $site$",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "Njegova preuzimanja idu pregledniku dok ovo ne isključite ili ne zatvorite preglednik"
   },
   "popup_open": {
     "message": "Otvori Mister Download Manager"

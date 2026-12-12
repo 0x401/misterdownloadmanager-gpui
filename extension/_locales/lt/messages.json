@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "Pristabdyta: atsisiuntimai lieka naršyklėje"
   },
+  "status_site_paused": {
+    "message": "Šioje svetainėje pristabdyta: jos atsisiuntimai lieka naršyklėje"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager neįdiegta arba jos naršyklės integracija nenustatyta"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "Pristabdyti svetainėje $site$",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "Jos atsisiuntimai atitenka naršyklei, kol tai išjungsite arba uždarysite naršyklę"
   },
   "popup_open": {
     "message": "Atidaryti Mister Download Manager"

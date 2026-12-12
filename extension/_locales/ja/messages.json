@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "一時停止: ダウンロードはブラウザーに残ります"
   },
+  "status_site_paused": {
+    "message": "このサイトで一時停止中: ダウンロードはブラウザーに残ります"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager がインストールされていないか、ブラウザー統合が設定されていません"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "$site$ で一時停止",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "これをオフにするかブラウザーを閉じるまで、このサイトのダウンロードはブラウザーが行います"
   },
   "popup_open": {
     "message": "Mister Download Manager を開く"

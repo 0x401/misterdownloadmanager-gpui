@@ -11795,6 +11795,10 @@ extension	It's smaller than the minimum size in Options → File types.	Ia lebih
 #, machine
 extension	Its address is in Options → File types, addresses left to the browser.	Alamatnya ada dalam Pilihan → Jenis fail, alamat yang diserahkan kepada penyemak imbas.
 #. text in the browser extension
+#. under the switch Pause on (site) at the top of the toolbar button's popup: what the switch does and how long it lasts
+#, machine
+extension	Its downloads go to the browser until you turn this off or close the browser	Muat turunnya pergi ke penyemak imbas sehingga anda mematikan ini atau menutup penyemak imbas
+#. text in the browser extension
 #. said briefly in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when a download's file can't be opened, copied or shared
 #, machine
 extension	Its file is no longer where it was saved (moved or deleted).	Failnya tiada lagi di tempat ia disimpan (dialihkan atau dipadam).
@@ -12059,6 +12063,11 @@ extension	Pause	Jeda
 #, machine
 extension	Pause it first.	Jeda dahulu.
 #. text in the browser extension
+#. switch at the top of the toolbar button's popup: on, this web site's downloads go to the browser's own download manager for now (until the switch is turned off or the browser is closed); the site name follows
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+#, machine
+extension	Pause on {site}	Jeda di {site}
+#. text in the browser extension
 #. screen readers' name of a running download's Pause button in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads)
 #, machine
 extension	Pause {file}	Jeda {file}
@@ -12067,6 +12076,10 @@ extension	Pause {file}	Jeda {file}
 #. a download's line in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads): stopped by the user, can be resumed; short
 #, machine
 extension	Paused	Dijeda
+#. text in the browser extension
+#. tooltip of the extension's toolbar button on a tab whose site the user paused with the popup's Pause on (site) switch
+#, machine
+extension	Paused on this site: its downloads stay with the browser	Dijeda di laman ini: muat turunnya kekal bersama penyemak imbas
 #. text in the browser extension
 #. status when the user switched off taking downloads in the toolbar button's popup
 #, machine

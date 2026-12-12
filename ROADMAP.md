@@ -3348,6 +3348,10 @@ Everything below ships together, in version 0.6.0, the next release.
   on the player (F on YouTube), as it does after the mouse: a key on the player shows it for a
   moment, the next key brings it back, and Tab still reaches it and keeps it while it has the
   focus ([#3015](https://github.com/anefzaoui/misterdownloadmanager/issues/3015))
+- ✅ Browser add-on: **Pause on** a site, a switch at the top of the toolbar button's popup, leaves
+  that site's downloads to the browser's own download manager at once, without a reload, until it
+  is switched off or the browser closes; the button shows **II** on that site's tabs (idea in
+  [#2741](https://github.com/anefzaoui/misterdownloadmanager/issues/2741))
 
 ## Being worked on
 

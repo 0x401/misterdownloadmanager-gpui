@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "متوقف مؤقتا: تبقى التنزيلات مع المستعرض"
   },
+  "status_site_paused": {
+    "message": "متوقف مؤقتا على هذا الموقع: تبقى تنزيلاته مع المستعرض"
+  },
   "status_not_installed": {
     "message": "لم يتم تثبيت Mister Download Manager، أو لم يتم إعداد الربط بالمستعرض الخاص به"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "إيقاف مؤقت على $site$",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "تذهب تنزيلاته إلى المستعرض حتى توقف هذا الخيار أو تغلق المستعرض"
   },
   "popup_open": {
     "message": "فتح Mister Download Manager"

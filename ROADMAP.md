@@ -1147,6 +1147,11 @@ Everything below ships together, in version 0.6.0, the next release.
   [discussion #2082](https://github.com/anefzaoui/misterdownloadmanager/discussions/2082))
 - ✅ An **Average speed** column beside it: what came in over that active time, hidden by
   default and sortable the same way ([#2433](https://github.com/anefzaoui/misterdownloadmanager/issues/2433), from [discussion #2428](https://github.com/anefzaoui/misterdownloadmanager/discussions/2428))
+- ✅ **Time taken and average speed** of every finished download in **Download complete** and
+  **Properties** (the phone's too): only the time it was downloading counts (pauses, queues,
+  waits to retry and the time MDM was closed don't), kept with the download over restarts, and
+  added up in **Statistics**; a download begun before the time was kept shows none rather than a
+  wrong one ([#2433](https://github.com/anefzaoui/misterdownloadmanager/issues/2433))
 - ✅ Headless / Docker server: configure custom download categories via `MDM_CATEGORIES` or
   `--categories` (comma-separated names, optional file extensions and folders)
 - ✅ Magnet links clicked in the browser reach MDM's **Add torrent** window while Torrent settings take torrents, even without OS protocol association; right-click **Download with Mister Download Manager** sends a magnet link regardless of that setting ([#2025](https://github.com/anefzaoui/misterdownloadmanager/issues/2025))

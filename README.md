@@ -387,7 +387,9 @@ right-to-left window.
 - **A list laid out your way**: show, move, resize and sort its columns (every table in MDM
   resizes its columns and remembers their widths), **Save To** (the folder
   each download is in) and optional **Download duration** (active time per download) and
-  **Average speed** among them,
+  **Average speed** among them; **how long each download took and how fast**, also in
+  **Download complete**, **Properties** and **Statistics**
+  ([how](docs/download-list.md#time-taken-and-average-speed)),
   choose them and their order in the **Columns** window (from the keyboard too), and filter any
   column ([how](docs/download-list.md)). Drag finished downloads out of the list onto a
   folder, the desktop or another app, one or several, on Windows, Linux and macOS

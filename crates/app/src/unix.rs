@@ -1296,6 +1296,11 @@ const SHOW_ITEMS_LIMIT: std::time::Duration = std::time::Duration::from_secs(5);
 /// the window for as long as `gdbus` waited (#222); when it doesn't answer within
 /// [`SHOW_ITEMS_LIMIT`], the folder is opened instead.
 ///
+/// Linux: when the person chose another file manager for folders than the one answering
+/// FileManager1 ([`folder_openers`], #2673), the folder opens in theirs, without the file
+/// selected (no way of asking for that works with every file manager). Open folder
+/// (`launch::open_folder`) already goes to that default through `xdg-open`.
+///
 /// `gdbus` rather than a zbus call: the same tool and call the desktops answered before, ended
 /// at the limit by crate::launch (zbus's blocking calls have no time limit of their own, and a
 /// connection to the session bus would be made for this one call).
@@ -1323,6 +1328,45 @@ pub fn show_in_folder(path: &Path) {
     let Ok(url) = url::Url::from_file_path(path) else {
         return;
     };
+    // Linux: the file manager the person chose for folders, when another one answers
+    // FileManager1 (#2673). Asked on a thread of its own, as it starts `xdg-mime` and `gdbus`.
+    // The BSDs (MDM isn't built for them) ask FileManager1 as before.
+    #[cfg(target_os = "linux")]
+    crate::launch::spawn("show in folder", move || {
+        match folder_openers() {
+            Some(o) if o.chosen_program != o.answering => {
+                // It can't be told which file to select in a way every file manager reads: its
+                // folder, in the program the person chose (`xdg-open` runs their default).
+                tracing::info!(
+                    "show in folder: folders open with {} ({}), not {} (which answers \
+                     FileManager1): the folder opened there",
+                    o.chosen,
+                    o.chosen_program,
+                    o.answering
+                );
+                if let Some(dir) = dir {
+                    let _ = open::that_detached(dir);
+                }
+            }
+            o => {
+                if let Some(o) = o {
+                    tracing::info!(
+                        "show in folder: FileManager1 ({}) is the folders' default ({})",
+                        o.answering,
+                        o.chosen
+                    );
+                }
+                show_items(&url, dir);
+            }
+        }
+    });
+    #[cfg(not(target_os = "linux"))]
+    show_items(&url, dir);
+}
+
+/// Ask the program answering `org.freedesktop.FileManager1` to show the file at `url` selected,
+/// and open its folder `dir` instead when it doesn't answer within [`SHOW_ITEMS_LIMIT`].
+fn show_items(url: &url::Url, dir: Option<PathBuf>) {
     let mut gdbus = Command::new("gdbus");
     gdbus.args([
         "call",
@@ -1341,6 +1385,122 @@ pub fn show_in_folder(path: &Path) {
             let _ = open::that_detached(dir);
         }
     });
+}
+
+/// The two programs that may show a folder ([`folder_openers`]).
+#[cfg(target_os = "linux")]
+struct FolderOpeners {
+    /// The `.desktop` file the person chose to open folders with (`inode/directory`).
+    chosen: String,
+    /// The program it runs, as `xdgapps::program_key` names it (`nautilus`, `dolphin`).
+    chosen_program: String,
+    /// The program answering `org.freedesktop.FileManager1`, named the same way.
+    answering: String,
+}
+
+/// Which program opens folders and which one answers FileManager1 (#2673), or None when either
+/// can't be told (Show in folder then asks FileManager1, as before). Starts `xdg-mime` and
+/// `gdbus`, each bounded in time: never on the window's thread.
+///
+/// The default is the desktop's own answer (`xdg-mime query default inode/directory`, what
+/// `xdg-open` follows), else the `mimeapps.list` files read as the specification orders them.
+/// The program answering FileManager1 is the one running under that name (its process), else
+/// the one its D-Bus service file would start.
+///
+/// In a Flatpak, MDM sees neither the computer's `mimeapps.list` files nor its processes, and
+/// its folders open through the desktop's portal: FileManager1 as before. An AppImage runs
+/// outside any sandbox and reads them as an installed MDM does.
+#[cfg(target_os = "linux")]
+fn folder_openers() -> Option<FolderOpeners> {
+    use crate::xdgapps::{
+        config_dirs, default_for, desktop_file, mimeapps_lists, program_key, service_exec,
+        usable_entry,
+    };
+    use crate::xdgicons::{Dirs, ini_value};
+    if Path::new("/.flatpak-info").exists() {
+        return None;
+    }
+    let var = |n: &str| std::env::var(n).ok().filter(|v| !v.is_empty());
+    let home = var("HOME");
+    let dirs = Dirs::new(
+        home.as_deref(),
+        var("XDG_DATA_HOME").as_deref(),
+        var("XDG_DATA_DIRS").as_deref(),
+    );
+    let entry = |id: &str| {
+        desktop_file(&dirs.data, id)
+            .and_then(|f| std::fs::read_to_string(f).ok())
+            .filter(|t| usable_entry(t))
+    };
+    let asked = printed_within(
+        Command::new("xdg-mime").args(["query", "default", "inode/directory"]),
+        3,
+    )
+    .and_then(|o| o.lines().next().map(|l| l.trim().to_owned()))
+    .filter(|d| d.ends_with(".desktop") && entry(d).is_some());
+    let chosen = asked.or_else(|| {
+        let config_home = var("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+            .or_else(|| home.as_ref().map(|h| PathBuf::from(h).join(".config")));
+        let lists = mimeapps_lists(
+            config_home.as_deref(),
+            &config_dirs(var("XDG_CONFIG_DIRS").as_deref()),
+            &dirs.data,
+            &var("XDG_CURRENT_DESKTOP").unwrap_or_default(),
+        );
+        default_for(
+            lists.iter().filter_map(|l| std::fs::read_to_string(l).ok()),
+            "inode/directory",
+            |d| entry(d).is_some(),
+        )
+    })?;
+    let chosen_program = entry(&chosen)
+        .and_then(|t| ini_value(&t, "Desktop Entry", "Exec"))
+        .and_then(|e| program_key(&e))?;
+    let answering = file_manager_running().or_else(|| {
+        service_exec(&dirs.data, "org.freedesktop.FileManager1").and_then(|e| program_key(&e))
+    })?;
+    Some(FolderOpeners {
+        chosen,
+        chosen_program,
+        answering,
+    })
+}
+
+/// The program running under `org.freedesktop.FileManager1` (its process's file, named as
+/// `xdgapps::program_key` names programs), or None when none is (or the bus doesn't say).
+#[cfg(target_os = "linux")]
+fn file_manager_running() -> Option<String> {
+    let said = printed_within(
+        Command::new("gdbus").args([
+            "call",
+            "--session",
+            "--dest",
+            "org.freedesktop.DBus",
+            "--object-path",
+            "/org/freedesktop/DBus",
+            "--method",
+            "org.freedesktop.DBus.GetConnectionUnixProcessID",
+            "org.freedesktop.FileManager1",
+        ]),
+        2,
+    )?;
+    // `(uint32 4242,)`
+    let pid: u32 = said
+        .trim_start_matches('(')
+        .strip_prefix("uint32")?
+        .split(',')
+        .next()?
+        .trim()
+        .parse()
+        .ok()?;
+    let exe = std::fs::read_link(format!("/proc/{pid}/exe")).ok()?;
+    let exe = exe.to_string_lossy();
+    let exe = exe.strip_suffix(DELETED).unwrap_or(&exe);
+    Path::new(exe)
+        .file_name()
+        .map(|b| b.to_string_lossy().to_lowercase())
 }
 
 /// Torrent settings → open magnet links and .torrent files with Mister Download Manager: Linux
@@ -4627,6 +4787,63 @@ fn icon_lookup() -> &'static (crate::xdgicons::MimeDb, crate::xdgicons::Icons) {
     })
 }
 
+/// MDM's one-colour tray icon, by its name in the icon themes (#2665): MDM's artwork in one
+/// colour (`crates/app/assets/icons/app/mdm-symbolic.svg`), which the packages install as
+/// hicolor's `scalable/apps/misterdownloadmanager-symbolic.svg` (tools/installer/build-linux.sh).
+/// Linux only: macOS's menu bar draws its own template image, not a themed icon by name.
+#[cfg(target_os = "linux")]
+pub const TRAY_SYMBOLIC: &str = "misterdownloadmanager-symbolic";
+
+/// The icon name the tray icon is given instead of MDM's colour picture (#2665): [`TRAY_SYMBOLIC`],
+/// which the desktop's tray draws in the panel's own colour, light or dark, as it draws the
+/// other programs' icons there; or None, and the tray shows MDM's colour icon as before:
+/// - on a desktop whose tray isn't known to draw such an icon in the panel's colour
+///   ([`tray_recolours`]): it would stay grey there;
+/// - in a Flatpak, whose icons the desktop finds only under the application's own id;
+/// - when no icon theme folder has it (an AppImage, the tar.gz: their files aren't where the
+///   desktop's tray looks), as the tray would then draw no icon at all.
+///
+/// Reads the icon themes ([`icon_lookup`], which may ask `gsettings`): on the tray's own thread.
+#[cfg(target_os = "linux")]
+pub fn tray_icon_name() -> Option<&'static str> {
+    let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+    let why_not = if Path::new("/.flatpak-info").exists() {
+        Some("in a Flatpak")
+    } else if !tray_recolours(&desktop) {
+        Some("this desktop's tray may not draw it in the panel's colour")
+    } else if icon_lookup()
+        .1
+        .find(&[TRAY_SYMBOLIC.to_owned()], 22)
+        .is_none()
+    {
+        Some("not in an icon theme folder")
+    } else {
+        None
+    };
+    match why_not {
+        None => {
+            tracing::info!("tray icon: {TRAY_SYMBOLIC}, in the panel's colour ({desktop})");
+            Some(TRAY_SYMBOLIC)
+        }
+        Some(why) => {
+            tracing::info!("tray icon: MDM's colour icon, not {TRAY_SYMBOLIC}: {why} ({desktop})");
+            None
+        }
+    }
+}
+
+/// Whether the trays of the desktop `desktops` (`XDG_CURRENT_DESKTOP`, a `:`-separated list) draw
+/// a one-colour (symbolic) icon in the panel's text colour: KDE Plasma (its colour scheme's
+/// text colour, `ColorScheme-Text`) and GNOME's AppIndicator extension (a `-symbolic` name,
+/// seen on the lab's Ubuntu). Other trays may draw it grey on any panel, so they keep
+/// MDM's colour icon until one is seen to.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub fn tray_recolours(desktops: &str) -> bool {
+    desktops
+        .split(':')
+        .any(|d| matches!(d.trim().to_lowercase().as_str(), "kde" | "gnome"))
+}
+
 /// Read the file icons' themes while the window opens ([`icon_lookup`]); the list's first
 /// icons only wait for what is still being read.
 #[cfg(target_os = "linux")]
@@ -7553,6 +7770,8 @@ ID_LIKE=arch
         };
         tool("gdbus", "exec sleep 30".into());
         tool("xdg-open", format!("echo \"$1\" > '{}'", opened.display()));
+        // No default file manager for folders (#2673): FileManager1, as before.
+        tool("xdg-mime", "exit 1".into());
         // Only these tools and the system's (no Windows programs under WSL, no real opener).
         let path = format!("{}:/usr/bin:/bin", bin.display());
         let start = Instant::now();
@@ -7588,6 +7807,133 @@ ID_LIKE=arch
         // The folder opened after the limit, not after gdbus's 30 s.
         assert!(took < Duration::from_secs(20), "took {took:?}");
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// The child of [`show_in_folder_follows_the_chosen_file_manager`]: the file it shows.
+    const CHOSEN_CHILD: &str = "MDM_TEST_SHOW_IN_CHOSEN_CHILD";
+
+    /// #2673: with Nemo chosen for folders (`xdg-mime`) while Nautilus answers FileManager1 (its
+    /// D-Bus service file; nothing runs under the name), Show in folder opens the folder through
+    /// `xdg-open` and never asks FileManager1; with Nautilus chosen, FileManager1 is asked. Here
+    /// `gdbus` notes each call, `xdg-open` what it opened, in a made-up home and data folder.
+    #[test]
+    fn show_in_folder_follows_the_chosen_file_manager() {
+        use std::time::{Duration, Instant};
+        if let Some(file) = std::env::var_os(CHOSEN_CHILD) {
+            let file = std::path::PathBuf::from(file);
+            super::show_in_folder(&file);
+            // Its threads: wait for either program to be run before the child ends.
+            let (opened, asked) = (
+                file.with_file_name("opened.txt"),
+                file.with_file_name("asked.txt"),
+            );
+            let until = Instant::now() + Duration::from_secs(15);
+            while !opened.exists() && !asked.exists() && Instant::now() < until {
+                // sleep-ok: the poll interval while waiting for either program to run.
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            // sleep-ok: the point: a second program (ShowItems after it) runs in this time.
+            std::thread::sleep(Duration::from_millis(300));
+            return;
+        }
+        let root = std::env::temp_dir().join(format!("mdm-show-2673-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (bin, folder, share) = (root.join("bin"), root.join("Downloads"), root.join("share"));
+        for d in [
+            &bin,
+            &folder,
+            &share.join("dbus-1/services"),
+            &share.join("applications"),
+        ] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        let file = folder.join("done.zip");
+        std::fs::write(&file, b"test").unwrap();
+        let (opened, asked) = (folder.join("opened.txt"), folder.join("asked.txt"));
+        let tool = |name: &str, body: String| {
+            super::write_program(&bin.join(name), format!("#!/bin/sh\n{body}\n").as_bytes());
+        };
+        // Nothing owns the name (the bus's question fails); ShowItems is noted.
+        tool(
+            "gdbus",
+            format!(
+                "case \"$*\" in *GetConnectionUnixProcessID*) exit 1;; esac\necho \"$*\" >> '{}'",
+                asked.display()
+            ),
+        );
+        tool("xdg-open", format!("echo \"$1\" > '{}'", opened.display()));
+        std::fs::write(
+            share.join("dbus-1/services/org.freedesktop.FileManager1.service"),
+            "[D-BUS Service]\nName=org.freedesktop.FileManager1\nExec=/usr/bin/nautilus --gapplication-service\n",
+        )
+        .unwrap();
+        std::fs::write(
+            share.join("applications/nemo.desktop"),
+            "[Desktop Entry]\nType=Application\nExec=nemo %U\n",
+        )
+        .unwrap();
+        std::fs::write(
+            share.join("applications/org.gnome.Nautilus.desktop"),
+            "[Desktop Entry]\nType=Application\nExec=nautilus --new-window %U\n",
+        )
+        .unwrap();
+        let path = format!("{}:/usr/bin:/bin", bin.display());
+        let run = |chosen: &str| {
+            let _ = std::fs::remove_file(&opened);
+            let _ = std::fs::remove_file(&asked);
+            tool("xdg-mime", format!("echo {chosen}"));
+            let out = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "unix::tests::show_in_folder_follows_the_chosen_file_manager",
+                    "--exact",
+                    "--nocapture",
+                    "--test-threads=1",
+                ])
+                .env(CHOSEN_CHILD, &file)
+                .env("PATH", &path)
+                .env("HOME", root.join("home"))
+                .env("XDG_DATA_HOME", root.join("home/.local/share"))
+                .env("XDG_DATA_DIRS", &share)
+                .env("XDG_CONFIG_HOME", root.join("home/.config"))
+                .env_remove("XDG_CONFIG_DIRS")
+                .output()
+                .unwrap();
+            assert!(
+                out.status.success(),
+                "{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            (
+                std::fs::read_to_string(&opened).unwrap_or_default(),
+                std::fs::read_to_string(&asked).unwrap_or_default(),
+            )
+        };
+        let (shown, called) = run("nemo.desktop");
+        assert_eq!(
+            shown.trim(),
+            folder.display().to_string(),
+            "Nemo's folder wasn't opened"
+        );
+        assert_eq!(called, "", "FileManager1 was asked with Nemo chosen");
+        let (shown, called) = run("org.gnome.Nautilus.desktop");
+        assert!(
+            called.contains("ShowItems"),
+            "FileManager1 wasn't asked: {called:?}"
+        );
+        assert_eq!(shown, "", "the folder was opened beside ShowItems");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// #2665: the one-colour tray icon only where the desktop's tray draws it in the panel's
+    /// colour; the colour icon elsewhere.
+    #[test]
+    fn the_tray_icon_is_one_colour_where_the_tray_recolours_it() {
+        for d in ["KDE", "GNOME", "ubuntu:GNOME", "GNOME-Classic:GNOME"] {
+            assert!(super::tray_recolours(d), "{d}");
+        }
+        for d in ["", "LXQt", "MATE", "sway", "Hyprland"] {
+            assert!(!super::tray_recolours(d), "{d}");
+        }
     }
 }
 

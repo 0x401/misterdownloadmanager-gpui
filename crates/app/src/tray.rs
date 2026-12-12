@@ -578,6 +578,13 @@ impl Native {
         // Not on macOS, where a title is text beside the icon in the menu bar; Windows has none.
         #[cfg(not(any(windows, target_os = "macos")))]
         let builder = builder.with_title(crate::MAIN_TITLE);
+        // Linux: MDM's one-colour icon by its name where the desktop's tray draws it in the
+        // panel's colour, as the other icons there (#2665); the colour picture elsewhere.
+        #[cfg(target_os = "linux")]
+        let builder = match crate::unix::tray_icon_name() {
+            Some(name) => builder.with_native_icon(tray_icon::NativeIcon::from_name(name)),
+            None => builder,
+        };
         let tray = match builder.build() {
             Ok(tray) => tray,
             Err(e) => {

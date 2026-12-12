@@ -168,6 +168,8 @@ Snap Firefox included) and the packages' installs. Not there yet: screen readers
 read its windows, and Flatpak browsers can't reach it ([more](docs/getting-started.md#on-linux)).
 Running downloads show their progress on MDM's icon in the dock (Ubuntu Dock, KDE Plasma and
 other docks that can show it), as they do on the Windows taskbar and in the macOS Dock.
+On KDE Plasma and GNOME the tray icon takes the panel's colour, light or dark, like the icons
+beside it, and **Show in folder** opens the file manager you chose for folders.
 Up to version 0.2.4, the files' names end in `-experimental`.
 
 | File | For |

@@ -2858,6 +2858,12 @@ Everything below ships together, in version 0.6.0, the next release.
   (part of [#493](https://github.com/anefzaoui/misterdownloadmanager/issues/493))
 - ✅ Windows: **Open folder** uses the file manager set up to open folders, not always Explorer
   ([#446](https://github.com/anefzaoui/misterdownloadmanager/issues/446))
+- ✅ Linux: **Show in folder** opens the file manager you chose for folders, also when another one
+  answers the desktop's "show this file" request; the folder opens there, without the file
+  selected ([#2673](https://github.com/anefzaoui/misterdownloadmanager/issues/2673))
+- ✅ Linux: the tray icon follows the panel's theme on KDE Plasma and GNOME: one colour, light or
+  dark like the other icons there, from the .deb and .rpm (MDM's colour icon elsewhere)
+  ([#2665](https://github.com/anefzaoui/misterdownloadmanager/issues/2665))
 - ✅ Linux: downloads to an NTFS drive (`ntfs3`) start at once instead of filling the file with
   zeros first, which held the download at 0% and slowed the whole computer
 - ✅ Linux on Wayland (XWayland) with NVIDIA's driver: typing and clicking no longer lag by 1 to 2

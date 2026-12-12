@@ -84,6 +84,32 @@ pub(crate) fn torrent_start_failure(hub: Option<&mdm_core::torrent::TorrentHub>)
     )
 }
 
+/// The type a video's file gets here (#2667): the choice's own, or `mkv`
+/// when the MKV is chosen and can be one (a video, with the ffmpeg that moves
+/// its streams).
+pub(crate) fn saved_ext_for(
+    q: &mdm_core::video::Quality,
+    container: mdm_core::video::VideoContainer,
+) -> String {
+    let ffmpeg = mdm_core::helpers::status(mdm_core::helpers::HelperKind::Ffmpeg).is_some();
+    mdm_core::video::saved_ext(q, mdm_core::video::container_for(q, container, ffmpeg))
+}
+
+/// Whether an MKV can be chosen for `q` right now, and, when not, the
+/// original's reason for offering it greyed.
+pub(crate) fn mkv_refusal(q: &mdm_core::video::Quality) -> Option<String> {
+    if mdm_core::helpers::status(mdm_core::helpers::HelperKind::Ffmpeg).is_none() {
+        return Some(tr("This needs ffmpeg").to_owned());
+    }
+    if !mdm_core::video::takes_container(q) {
+        return Some(tr(
+            "Only a video can be saved as MKV: a sound alone and subtitles keep their own files",
+        )
+        .to_owned());
+    }
+    None
+}
+
 /// The Add sheet: the link, editable, and where it will land.
 pub(crate) struct AddSheet {
     pub(crate) input: Entity<InputState>,
@@ -102,6 +128,9 @@ pub(crate) struct AddSheet {
     pub(crate) subtitle_index: usize,
     /// Put the subtitles into the video file rather than beside it.
     pub(crate) embed_subs: bool,
+    /// The file a video is saved in (#2667): MP4, or MKV (every stream copied
+    /// as it comes, needs ffmpeg). The last choice is offered again.
+    pub(crate) container: mdm_core::video::VideoContainer,
     /// The link is an image gallery's page ([`is_gallery_link`]): gallery-dl
     /// downloads its pictures into a folder of their own, as the original's
     /// "Download a gallery" window does. Recognised, never asked for.
@@ -376,6 +405,7 @@ impl Shell {
             quality_index: None,
             subtitle_index: 0,
             embed_subs: false,
+            container: self.settings.video_container,
             gallery: is_gallery_link(&url),
             torrent: is_torrent_link(&url),
             torrent_probe: None,
@@ -793,10 +823,19 @@ impl Shell {
                 .unwrap_or(0)
                 .min(lookup.qualities.len() - 1);
             let quality = &lookup.qualities[ix];
+            // The file it is saved in (#2667): an MKV only for a video, and
+            // only with the ffmpeg that moves its streams.
+            let ffmpeg = mdm_core::helpers::status(mdm_core::helpers::HelperKind::Ffmpeg)
+                .is_some();
+            let container = mdm_core::video::container_for(quality, sheet.container, ffmpeg);
+            let ext = mdm_core::video::saved_ext(quality, container);
             let name = if sheet.filename.trim().is_empty() {
-                suggested_filename(&lookup.title, &quality.ext)
+                suggested_filename(&lookup.title, &ext)
             } else {
-                sheet.filename.trim().to_string()
+                let typed = sheet.filename.trim();
+                // A name whose type still says what the choice's own is
+                // follows it into the MKV; one typed otherwise stays.
+                mdm_core::video::with_type(typed, &quality.ext, &ext)
             };
             self.start_video(
                 lookup.url.clone(),
@@ -810,6 +849,7 @@ impl Shell {
                     sheet.subtitle_index,
                     sheet.embed_subs,
                 ),
+                container,
                 cx,
             );
         } else {
@@ -1115,7 +1155,8 @@ impl Shell {
                                 } else {
                                     file_stem(&sheet.filename)
                                 };
-                                sheet.filename = format!("{stem}.{}", q.ext);
+                                let ext = saved_ext_for(q, sheet.container);
+                                sheet.filename = format!("{stem}.{ext}");
                                 let input = sheet.filename_input.clone();
                                 input.update(cx, |state, cx| {
                                     state.set_value(sheet.filename.clone(), window, cx)
@@ -1133,8 +1174,8 @@ impl Shell {
                     continue;
                 }
                 let label = quality.text();
-                let ext = quality.ext.clone();
                 let selected = sheet.quality_index.unwrap_or(0) == index;
+                let ext = saved_ext_for(quality, sheet.container);
                 list = list.child(
                     div()
                         .px_2()
@@ -1182,6 +1223,111 @@ impl Shell {
                 );
             }
             column = column.child(list);
+
+            // The file a video is saved in (#2667): MP4 as before, or an MKV,
+            // which keeps every sound and subtitle track as it comes. Only a
+            // video with ffmpeg can be one: the choice is offered greyed then,
+            // with the original's reason under it.
+            if let Some(quality) = lookup
+                .qualities
+                .get(sheet.quality_index.unwrap_or(0).min(lookup.qualities.len() - 1))
+            {
+                let refusal = mkv_refusal(quality);
+                let blocked = refusal.is_some();
+                let mut row = h_flex().gap_1();
+                for (ix, (kind, label)) in [
+                    (mdm_core::video::VideoContainer::Mp4, "MP4"),
+                    (mdm_core::video::VideoContainer::Mkv, "MKV"),
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    let selected = sheet.container == kind;
+                    let usable = kind == mdm_core::video::VideoContainer::Mp4 || !blocked;
+                    row = row.child(
+                        div()
+                            .px_2()
+                            .h(rems(1.5))
+                            .flex()
+                            .items_center()
+                            .rounded(layout::RADIUS_SM)
+                            .border_1()
+                            .when(selected, |this| {
+                                this.border_color(t.accent).bg(t.accent_soft)
+                            })
+                            .when(!selected && usable, |this| {
+                                this.border_color(t.border)
+                                    .hover(|s| s.bg(t.surface_sunken))
+                            })
+                            .when(!selected && !usable, |this| this.border_color(t.border))
+                            .id(("video-container", ix as u32))
+                            .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                                if blocked && kind != mdm_core::video::VideoContainer::Mp4
+                                {
+                                    return;
+                                }
+                                let Some(sheet) = &mut this.surfaces.add else {
+                                    return;
+                                };
+                                if sheet.container == kind {
+                                    return;
+                                }
+                                let Some(quality) = this.video_lookup.as_ref().and_then(|l| {
+                                    let ix = sheet.quality_index.unwrap_or(0);
+                                    l.qualities.get(ix.min(l.qualities.len() - 1)).cloned()
+                                }) else {
+                                    return;
+                                };
+                                let was = saved_ext_for(&quality, sheet.container);
+                                let now = saved_ext_for(&quality, kind);
+                                sheet.container = kind;
+                                // A name whose type followed the choice follows
+                                // it into the new file; one typed otherwise stays.
+                                sheet.filename = mdm_core::video::with_type(
+                                    &sheet.filename,
+                                    &was,
+                                    &now,
+                                );
+                                let input = sheet.filename_input.clone();
+                                let value = sheet.filename.clone();
+                                input.update(cx, |state, cx| {
+                                    state.set_value(value.clone(), window, cx)
+                                });
+                                this.settings.video_container = kind;
+                                this.persist_settings();
+                                cx.notify();
+                            }))
+                            .child(div().text_xs().when(!usable, |this| {
+                                this.text_color(t.text_tertiary)
+                            }).child(label)),
+                    );
+                }
+                column = column
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child(tr("Video file type")),
+                    )
+                    .child(row);
+                if let Some(why) = refusal {
+                    column = column.child(
+                        div()
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child(why),
+                    );
+                } else if sheet.container == mdm_core::video::VideoContainer::Mkv {
+                    column = column.child(
+                        div()
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child(tr(
+                                "MKV keeps every sound and subtitle track as it comes, without converting; MP4 plays on more devices",
+                            )),
+                    );
+                }
+            }
 
             // Subtitles: the languages this page actually offers, and whether
             // to put them into the file (ffmpeg is needed for that).
@@ -1263,12 +1409,23 @@ impl Shell {
         // streams; otherwise a single stream yt-dlp can save as-is.
         let merge = mdm_core::helpers::status(mdm_core::helpers::HelperKind::Ffmpeg).is_some();
         let selector = if merge { "bv*+ba/b" } else { "b" };
+        // The file a playlist's videos go into (#2667): the picker's choice,
+        // an MKV only with ffmpeg (they are videos all the way).
+        let container = if merge {
+            sheet.container
+        } else {
+            mdm_core::video::VideoContainer::Mp4
+        };
+        let ext = match container {
+            mdm_core::video::VideoContainer::Mkv => "mkv",
+            mdm_core::video::VideoContainer::Mp4 => "mp4",
+        };
         let mut added = 0usize;
         for (entry, on) in list.entries.iter().zip(&list.checked) {
             if !*on || entry.unavailable {
                 continue;
             }
-            let name = suggested_filename(&entry.title, "mp4");
+            let name = suggested_filename(&entry.title, ext);
             self.start_video(
                 entry.url.clone(),
                 selector.to_owned(),
@@ -1277,6 +1434,7 @@ impl Shell {
                 list.context.clone(),
                 None,
                 mdm_core::video::LookupSubs::default(),
+                container,
                 cx,
             );
             added += 1;

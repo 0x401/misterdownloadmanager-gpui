@@ -93,3 +93,8 @@ column	Average speed	平均速度
 	Normal	普通
 	Priority	优先级
 	Skip	跳过
+	Video file type	视频文件类型
+	This needs ffmpeg	这需要 ffmpeg
+	Only a video can be saved as MKV: a sound alone and subtitles keep their own files	只有视频能保存为 MKV：纯音频和字幕各自保留自己的文件
+	MKV keeps every sound and subtitle track as it comes, without converting; MP4 plays on more devices	MKV 原样保留每条音轨和字幕轨，不做转码；MP4 能在更多设备上播放
+	Show download speeds in bits per second (Mbit/s)	以比特每秒（Mbit/s）显示下载速度

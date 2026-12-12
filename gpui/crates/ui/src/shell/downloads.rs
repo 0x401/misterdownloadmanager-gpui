@@ -670,6 +670,7 @@ impl Shell {
         context: mdm_core::video::VideoContext,
         info: Option<mdm_core::video::LookupInfo>,
         subs: mdm_core::video::LookupSubs,
+        container: mdm_core::video::VideoContainer,
         cx: &mut Context<Self>,
     ) {
         let started = self.video.as_ref().and_then(|hub| {
@@ -681,6 +682,7 @@ impl Shell {
                 context.clone(),
                 info,
                 subs,
+                container,
                 &self.settings,
             )
         });

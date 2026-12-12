@@ -131,6 +131,10 @@ pub struct Settings {
     pub max_active: u32,
     /// Bytes per second for the whole program; 0 is no limit.
     pub speed_limit: u64,
+    /// Show speeds in bits per second (Kbit/s, Mbit/s, Gbit/s) instead of
+    /// KB/s and MB/s (#2674). Speed limits stay in KBytes/s.
+    #[serde(default)]
+    pub speed_bits: bool,
     /// The original's Options → Downloads, in its own order: whether a
     /// download's progress window opens, and starts minimized. This build has
     /// no separate progress window; both are kept so the original's saved
@@ -307,6 +311,11 @@ pub struct Settings {
     /// Split a video into one file per chapter instead of one file with them.
     #[serde(default)]
     pub video_split_chapters: bool,
+    /// The file a video is saved in (#2667): the last one chosen in the
+    /// picker, offered again for the next video and a playlist, and used by
+    /// the browser's quality menu. MP4 when never chosen.
+    #[serde(default)]
+    pub video_container: mdm_tools::video::Container,
     /// The user's own trackers, added to every new public torrent (#1959).
     #[serde(default)]
     pub torrent_extra_trackers: Vec<String>,
@@ -675,8 +684,10 @@ impl Default for Settings {
             window: None,
             confirm_delete: true,
             launch_on_startup: false,
+            speed_bits: false,
             video_chapters: false,
             video_split_chapters: false,
+            video_container: mdm_tools::video::Container::Mp4,
             torrent_extra_trackers: Vec::new(),
             torrent_keep_sharing: true,
             torrent_incoming: true,
@@ -959,8 +970,10 @@ impl Settings {
             "change_folder_on_last" => self.change_folder_on_last,
             "set_creation_date" => self.set_creation_date,
             "mark_downloads" => self.mark_downloads,
+            "speed_bits" => self.speed_bits,
             "video_chapters" => self.video_chapters,
             "video_split_chapters" => self.video_split_chapters,
+            "video_container" => self.video_container,
             "debrid_on" => self.debrid_on,
             "auto_types" => &self.auto_types,
             "excluded_sites" => &self.excluded_sites,
@@ -1097,8 +1110,10 @@ impl Settings {
             "change_folder_on_last" => change_folder_on_last,
             "set_creation_date" => set_creation_date,
             "mark_downloads" => mark_downloads,
+            "speed_bits" => speed_bits,
             "video_chapters" => video_chapters,
             "video_split_chapters" => video_split_chapters,
+            "video_container" => video_container,
             "debrid_on" => debrid_on,
             "auto_types" => auto_types,
             "excluded_sites" => excluded_sites,
@@ -1289,6 +1304,7 @@ pub fn share_helpers(settings: &Settings) {
     // the tools folder (#2559): without this, a look-up still tries the
     // built-in list but never remembers what worked, nor refreshes the list.
     mdm_tools::agents::use_tools_folder();
+    crate::task::set_speed_bits(settings.speed_bits);
     mdm_tools::video::set_chapters(settings.video_chapters);
     mdm_tools::video::set_split_chapters(settings.video_split_chapters);
 }
@@ -1372,8 +1388,10 @@ mod tests {
             window: Some((100.0, 80.0, 1180.0, 760.0)),
             confirm_delete: false,
             launch_on_startup: true,
+            speed_bits: true,
             video_chapters: true,
             video_split_chapters: true,
+            video_container: mdm_tools::video::Container::Mkv,
             torrent_extra_trackers: vec!["udp://tracker.example.org:6969/announce".into()],
             torrent_keep_sharing: false,
             torrent_incoming: false,

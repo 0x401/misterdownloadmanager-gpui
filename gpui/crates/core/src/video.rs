@@ -93,6 +93,49 @@ pub type LookupSubs = mdm_tools::video::Subs;
 /// so the UI never needs the engine crate).
 pub type Subtitle = mdm_tools::resolve::SubChoice;
 
+/// The file a video is saved in (#2667): an MP4 as before, or an MKV, which
+/// takes every stream as it comes (any picture or sound codec, the subtitles
+/// as text tracks), copied, never encoded again. Aliased so the UI never
+/// needs the engine crate.
+pub type VideoContainer = mdm_tools::video::Container;
+
+/// Whether the choice `q` can be saved as an MKV: a video, not a sound alone
+/// and not the subtitles alone (those keep their own files).
+pub fn takes_container(q: &Quality) -> bool {
+    !mdm_tools::resolve::sound_only(&q.selector, &q.ext)
+        && !mdm_tools::resolve::subtitles_only(&q.selector)
+}
+
+/// The file the choice `q` is actually saved in: the one asked for, when it
+/// is a video and ffmpeg can join and move its streams; otherwise as before.
+pub fn container_for(q: &Quality, chosen: VideoContainer, ffmpeg: bool) -> VideoContainer {
+    if ffmpeg && takes_container(q) {
+        chosen
+    } else {
+        VideoContainer::Mp4
+    }
+}
+
+/// The type of the file the choice `q` is saved as: `mkv` when it goes into
+/// an MKV, else the choice's own.
+pub fn saved_ext(q: &Quality, container: VideoContainer) -> String {
+    match container {
+        VideoContainer::Mkv => "mkv".to_owned(),
+        VideoContainer::Mp4 => q.ext.clone(),
+    }
+}
+
+/// `name` with its type `was` (`Talk.mp4`, any case) made `now`
+/// (`Talk.mkv`); a name of another type (typed so) stays as it is.
+pub fn with_type(name: &str, was: &str, now: &str) -> String {
+    match name.rsplit_once('.') {
+        Some((stem, ext)) if ext.eq_ignore_ascii_case(was) && !stem.is_empty() => {
+            format!("{stem}.{now}")
+        }
+        _ => name.to_owned(),
+    }
+}
+
 /// One entry of a playlist, in the engine's own form.
 pub type PlaylistEntry = mdm_tools::playlist::Entry;
 
@@ -439,6 +482,7 @@ impl VideoHub {
         context: VideoContext,
         info: Option<LookupInfo>,
         subs: LookupSubs,
+        container: VideoContainer,
         settings: &crate::settings::Settings,
     ) -> Option<u64> {
         let id = self.next_id.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -500,6 +544,7 @@ impl VideoHub {
             Some(engine),
             None,
             None,
+            container,
         ) {
             Ok(job) => job,
             Err(e) => {
@@ -737,5 +782,55 @@ mod tests {
             kbps: Some(128),
         };
         assert_eq!(q.text(), "720p · 128 kbps");
+    }
+
+    fn quality(selector: &str, ext: &str, height: Option<u32>) -> Quality {
+        Quality {
+            label: String::new(),
+            selector: selector.into(),
+            ext: ext.into(),
+            size: None,
+            approx: false,
+            height,
+            fps: None,
+            codec: None,
+            range: None,
+            kbps: None,
+        }
+    }
+
+    /// #2667: only a video goes into an MKV, and only with ffmpeg; a sound
+    /// alone keeps its own file whatever was chosen.
+    #[test]
+    fn mkv_needs_a_video_and_ffmpeg() {
+        let video = quality("bv*+ba/b", "mp4", Some(1080));
+        let sound = quality("ba/b", "m4a", None);
+        assert!(takes_container(&video));
+        assert!(!takes_container(&sound));
+        assert_eq!(
+            container_for(&video, VideoContainer::Mkv, true),
+            VideoContainer::Mkv
+        );
+        assert_eq!(
+            container_for(&video, VideoContainer::Mkv, false),
+            VideoContainer::Mp4
+        );
+        assert_eq!(
+            container_for(&sound, VideoContainer::Mkv, true),
+            VideoContainer::Mp4
+        );
+    }
+
+    /// #2667: an MKV's own type, else the choice's; a name of another type
+    /// (typed so) keeps it.
+    #[test]
+    fn the_saved_type_follows_the_choice() {
+        let video = quality("bv*+ba/b", "webm", Some(1080));
+        assert_eq!(saved_ext(&video, VideoContainer::Mkv), "mkv");
+        assert_eq!(saved_ext(&video, VideoContainer::Mp4), "webm");
+        assert_eq!(with_type("Talk.webm", "webm", "mkv"), "Talk.mkv");
+        assert_eq!(with_type("Talk.MKV", "mkv", "webm"), "Talk.webm");
+        assert_eq!(with_type("Talk.mp4", "webm", "mkv"), "Talk.mp4");
+        assert_eq!(with_type("Talk", "webm", "mkv"), "Talk");
     }
 }

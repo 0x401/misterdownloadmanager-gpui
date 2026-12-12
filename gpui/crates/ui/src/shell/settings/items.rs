@@ -690,6 +690,18 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
     match section {
         Section::Downloads => vec![
             speed_item(entity.clone()),
+            // #2674: every speed in Kbit/s, Mbit/s or Gbit/s, decimal as
+            // lines are sold; the limit stays one typed in KBytes/s.
+            switch_item(
+                entity.clone(),
+                tr("Show download speeds in bits per second (Mbit/s)"),
+                vec![tr("speed"), tr("speed limit"), tr("bits"), tr("Mbit"), tr("Downloads")],
+                |shell| shell.settings.speed_bits,
+                |shell, on| {
+                    shell.settings.speed_bits = on;
+                    mdm_core::task::set_speed_bits(on);
+                },
+            ),
             // The original's own switch: a browser's hand-off waits in the Add
             // sheet instead of joining the list and starting at once.
             switch_item(

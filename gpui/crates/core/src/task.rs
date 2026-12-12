@@ -407,9 +407,45 @@ pub fn duration(ms: u64) -> String {
     }
 }
 
-/// A rate as people read it: 3.2 MB/s.
+/// A rate as people read it: 3.2 MB/s, or 25.6 Mbit/s when Options asks for
+/// speeds in bits (#2674).
 pub fn rate(bytes_per_second: u64) -> String {
+    rate_in(bytes_per_second, speed_bits())
+}
+
+/// [`rate`] with the unit chosen: bits (decimal, as lines are sold) or the
+/// bytes per second a file's size is written in.
+pub fn rate_in(bytes_per_second: u64, bits: bool) -> String {
+    if bits {
+        return bits_rate(bytes_per_second);
+    }
     format!("{}/s", bytes(bytes_per_second))
+}
+
+/// A rate in bits: whole Kbit/s under a megabit, then one decimal, as the
+/// original writes them. Speed limits stay in KBytes/s.
+fn bits_rate(bytes_per_second: u64) -> String {
+    let bits = bytes_per_second as f64 * 8.0;
+    if bits < 1_000_000.0 {
+        format!("{:.0} Kbit/s", bits / 1_000.0)
+    } else if bits < 1_000_000_000.0 {
+        format!("{:.1} Mbit/s", bits / 1_000_000.0)
+    } else {
+        format!("{:.1} Gbit/s", bits / 1_000_000_000.0)
+    }
+}
+
+/// Whether speeds are shown in bits per second. Kept here, as the original
+/// keeps it in its model, because every rate is written through [`rate`] and
+/// the choice is one switch for the whole program.
+static SPEED_BITS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn set_speed_bits(on: bool) {
+    SPEED_BITS.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn speed_bits() -> bool {
+    SPEED_BITS.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// `bytes` over `ms` milliseconds, bytes/s (#2782): what came in over the time
@@ -500,6 +536,18 @@ mod tests {
         task.active_ms = 2_000;
         assert_eq!(task.average_rate(), Some(1000.0));
         assert_eq!(rate(1000), "1.0 KB/s");
+    }
+
+    /// #2674: bits are decimal, as lines are sold; whole Kbit/s under a
+    /// megabit, one decimal after. A file's size keeps its bytes.
+    #[test]
+    fn speeds_read_in_bits_when_asked() {
+        assert_eq!(rate_in(1000, false), "1.0 KB/s");
+        assert_eq!(rate_in(0, true), "0 Kbit/s");
+        assert_eq!(rate_in(25_000, true), "200 Kbit/s");
+        assert_eq!(rate_in(1_250_000, true), "10.0 Mbit/s");
+        assert_eq!(rate_in(125_000_000, true), "1.0 Gbit/s");
+        assert_eq!(rate_in(1_250_000, false), "1.2 MB/s");
     }
 
     #[test]

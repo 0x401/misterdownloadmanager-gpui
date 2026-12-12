@@ -496,7 +496,13 @@ impl Shell {
             };
         };
         let dir = self.settings.save_to.clone();
-        let name = suggested_filename(&lookup.title, &quality.ext);
+        // The file it is saved in (#2667): the one the picker remembered, an
+        // MKV only for a video and only with ffmpeg.
+        let ffmpeg =
+            mdm_core::helpers::status(mdm_core::helpers::HelperKind::Ffmpeg).is_some();
+        let container = mdm_core::video::container_for(quality, self.settings.video_container, ffmpeg);
+        let ext = mdm_core::video::saved_ext(quality, container);
+        let name = suggested_filename(&lookup.title, &ext);
         self.start_video(
             lookup.url.clone(),
             quality.selector.clone(),
@@ -505,6 +511,7 @@ impl Shell {
             lookup.context.clone(),
             lookup.info.clone(),
             mdm_core::video::LookupSubs::default(),
+            container,
             cx,
         );
         mdm_core::browser_reply::VideoLookupAnswer {

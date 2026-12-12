@@ -8096,6 +8096,26 @@ pub fn combo_light(
     combo_light_icons(ui, rc, items, &[], selected, enabled, id)
 }
 
+/// [`combo_light`] named `name` (English, translated here) for screen readers: one with no
+/// caption of its own before it, beside another control on that control's row (Download video's
+/// file type, after File name).
+pub fn combo_light_named(
+    ui: &mut Ui,
+    rc: Rect,
+    items: &[&str],
+    selected: usize,
+    enabled: bool,
+    id: &str,
+    name: &str,
+) -> Option<usize> {
+    let chosen = combo_light(ui, rc, items, selected, enabled, id);
+    let button = widget_id(ui, ("combo-light", id)).with("button");
+    let name = crate::i18n::t(name).to_owned();
+    ui.ctx()
+        .accesskit_node_builder(button, |node| node.set_label(name));
+    chosen
+}
+
 /// [`combo_light`] whose items start with `icons` (one per item, by index; none past its end),
 /// on its face and in its list (#2008): Options' category, Download Later's queue, Sites Logins'
 /// browser. The same icon each thing has elsewhere in MDM.

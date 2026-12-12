@@ -35,6 +35,8 @@ pub struct PlaylistAdd {
     pub start_now: bool,
     /// What the browser's request for the page carried, for each look-up.
     pub context: mdm_ipc::Command,
+    /// The file each video is saved in (#2667): MKV only for a video quality with ffmpeg.
+    pub container: mdm_tools::video::Container,
 }
 
 /// One of the qualities offered for a whole list (its videos aren't looked up one by one).
@@ -150,6 +152,9 @@ pub struct PlaylistView {
     confirm: Option<(Confirm, bool)>,
     /// The file name template each video is named with (#2653): `{title}` at first.
     template: String,
+    /// The videos go into MKVs (#2667): the window's file type, for a video quality with
+    /// ffmpeg ([`Self::set_container`]); the preview and the rows' icons say `.mkv` then.
+    mkv: bool,
 }
 
 // The phone's rows for a playlist (Download video's page, videophone.rs).
@@ -184,6 +189,7 @@ impl PlaylistView {
             error: None,
             confirm: None,
             template: mdm_tools::playlist::TEMPLATE.into(),
+            mkv: false,
         };
         v.list_from(1);
         v
@@ -244,6 +250,7 @@ impl PlaylistView {
             error: None,
             confirm: None,
             template: mdm_tools::playlist::TEMPLATE.into(),
+            mkv: false,
         }
     }
 
@@ -294,7 +301,18 @@ impl PlaylistView {
             .map(|(e, _)| e)
             .or(self.entries.first())?;
         let stem = mdm_engine::naming::sanitize(&self.name_of(e, self.number_width()));
-        Some(format!("{stem}.{}", self.ext))
+        Some(format!("{stem}.{}", self.saved_ext()))
+    }
+
+    /// The window's file type (#2667), `chosen` with ffmpeg there (`merge`) or not: set each
+    /// frame once the quality is (a sound alone keeps its own file).
+    pub fn set_container(&mut self, chosen: mdm_tools::video::Container, merge: bool) {
+        self.mkv = self.container_for(merge, chosen) == mdm_tools::video::Container::Mkv;
+    }
+
+    /// The type the chosen videos are saved as: `mkv` in an MKV, else the quality's own.
+    fn saved_ext(&self) -> &'static str {
+        if self.mkv { "mkv" } else { self.ext }
     }
 
     /// The file name template's box, and a menu that adds a field to it, on a row from `at` to
@@ -581,7 +599,7 @@ impl PlaylistView {
         self.rows.name = crate::i18n::t("Videos");
         let (entries, checked) = (&self.entries, &self.checked);
         // Each video after the icon of the file it will give (the quality chosen's type).
-        let file = format!("video.{}", self.ext);
+        let file = format!("video.{}", self.saved_ext());
         let mut toggle = None;
         let ev = winui::row_list(
             ui,
@@ -801,9 +819,11 @@ impl PlaylistView {
         start_now: bool,
         context: &mdm_ipc::Command,
         category: crate::model::Category,
+        container: mdm_tools::video::Container,
     ) -> PlaylistAdd {
         let picks = picks(merge);
         let pick = &picks[self.pick.min(picks.len() - 1)];
+        let container = self.container_for(merge, container);
         let width = self.number_width();
         let entries = self
             .entries
@@ -822,11 +842,29 @@ impl PlaylistView {
         PlaylistAdd {
             entries,
             selector,
-            ext: pick.ext,
+            ext: match container {
+                mdm_tools::video::Container::Mkv => "mkv",
+                mdm_tools::video::Container::Mp4 => pick.ext,
+            },
             folder: folder.join(mdm_engine::naming::sanitize(&self.title)),
             category,
             start_now,
             context: context.clone(),
+            container,
+        }
+    }
+
+    /// The file the chosen quality's videos go into when `chosen` is asked for (#2667): an MKV
+    /// for a video quality with ffmpeg (`merge`), else as before.
+    pub fn container_for(
+        &self,
+        merge: bool,
+        chosen: mdm_tools::video::Container,
+    ) -> mdm_tools::video::Container {
+        if merge && !self.sound {
+            chosen
+        } else {
+            mdm_tools::video::Container::Mp4
         }
     }
 }
@@ -876,6 +914,7 @@ mod tests {
             false,
             &Default::default(),
             crate::model::Category::Video,
+            Default::default(),
         );
         let names: Vec<&str> = add.entries.iter().map(|(_, n)| n.as_str()).collect();
         assert_eq!(

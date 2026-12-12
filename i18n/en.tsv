@@ -2613,6 +2613,9 @@
 	File Properties	File Properties
 #. text in a download's progress window
 	File size	File size
+#. text in the Download video window
+#. the name screen readers give the drop-down after File name in Download video: the file type the video is saved in (MP4 or MKV)
+	File type	File type
 #. text in the Options window; text in settingsnames.rs
 #. tab title
 	File types	File types
@@ -4074,6 +4077,9 @@
 #. text in phonefiletree.rs
 #. a torrent folder's download priority when its files have different ones
 	Mixed	Mixed
+#. text in the Download video window
+#. tooltip of the file type drop-down in Download video (MP4 or MKV); keep MKV and MP4 as they are
+	MKV keeps every sound and subtitle track as it comes, without converting; MP4 plays on more devices	MKV keeps every sound and subtitle track as it comes, without converting; MP4 plays on more devices
 #. text in the Scheduler window
 #. Monday, as short as a calendar's column head (two letters in English)
 	Mo	Mo
@@ -4824,6 +4830,9 @@
 #. text in the Download video window; text in videophone.rs
 #. checkbox in Download video: download only a part of the video or sound; the From and To boxes follow it
 	Only a part	Only a part
+#. text in the Download video window
+#. why the file type (MP4 or MKV) is greyed in Download video: the choice is a sound alone or the subtitles alone, which keep their own file types
+	Only a video can be saved as MKV: a sound alone and subtitles keep their own files	Only a video can be saved as MKV: a sound alone and subtitles keep their own files
 #. text in the Scheduler window
 #. the Scheduler, under "Wake the computer to run this queue" (Linux): the computer's wake alarm can be set by an administrator only
 	Only an administrator can allow this	Only an administrator can allow this
@@ -7432,6 +7441,7 @@
 #. why "Split into chapters" is greyed: ffmpeg (a helper program) is not installed
 #. why Part is greyed in Download video: ffmpeg (a helper program) is not installed
 #. why the thumbnail-as-cover checkbox is greyed: ffmpeg (a helper program) is not installed
+#. why the file type (MP4 or MKV) is greyed in Download video: ffmpeg (a helper program) is not installed
 #. why "Put them into the video" is greyed: ffmpeg (a helper program) is not installed
 	This needs ffmpeg	This needs ffmpeg
 #. text in the Add torrent window; text in torrentphone.rs
@@ -8106,6 +8116,9 @@
 #. category name: video files
 #. the phone's torrent files: a filter chip that shows only video files
 	Video	Video
+#. text in settingsnames.rs
+#. Import settings: the file type videos are saved in (Download video: MP4 or MKV)
+	Video file type	Video file type
 #. text in phonebrowser.rs
 #. the phone's browser: a chip over the page: a video was found
 	Video found	Video found

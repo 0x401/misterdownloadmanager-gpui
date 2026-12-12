@@ -224,6 +224,59 @@ pub struct Subs {
     pub embed: bool,
 }
 
+/// The file a video is saved in (#2667): an MP4 (as before: the streams joined into one, a
+/// single file kept as the site has it), or an MKV, which takes every stream as it comes (any
+/// picture or sound codec, the subtitles as text tracks), copied, never encoded again. Only with
+/// ffmpeg, which joins and moves the streams; a sound alone and the subtitles alone keep their
+/// own files.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Container {
+    #[default]
+    Mp4,
+    Mkv,
+}
+
+impl Container {
+    /// Its file's extension.
+    pub fn ext(self) -> &'static str {
+        match self {
+            Container::Mp4 => "mp4",
+            Container::Mkv => "mkv",
+        }
+    }
+
+    /// As people write it on the command line (`mp4`, `MKV`); none for anything else.
+    pub fn parse(s: &str) -> Option<Container> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "mp4" => Some(Container::Mp4),
+            "mkv" => Some(Container::Mkv),
+            _ => None,
+        }
+    }
+
+    /// Whether it is the MP4, as before containers could be chosen (left out of a saved list).
+    pub fn is_default(&self) -> bool {
+        *self == Container::Mp4
+    }
+}
+
+/// yt-dlp's arguments for a video saved in `container` with ffmpeg: the streams merged into it
+/// (`--merge-output-format`), and, for an MKV, a choice of a single file moved into one too
+/// (`--remux-video`: the streams copied as they are, a WebM's or an HLS stream's alike). An MP4
+/// for a sound alone or the subtitles alone (`video`: false), which keep their own files.
+fn container_args(container: Container, video: bool) -> Vec<String> {
+    let container = if video { container } else { Container::Mp4 };
+    let mut out = vec![
+        "--merge-output-format".to_owned(),
+        container.ext().to_owned(),
+    ];
+    if container == Container::Mkv {
+        out.extend(["--remux-video".to_owned(), "mkv".to_owned()]);
+    }
+    out
+}
+
 /// `Subs::langs` for all of the uploader's subtitles.
 pub const ALL_UPLOADERS: &str = "all";
 
@@ -4519,6 +4572,7 @@ impl VideoJob {
             engine,
             None,
             None,
+            Container::Mp4,
         )
     }
 
@@ -4547,6 +4601,7 @@ impl VideoJob {
         engine: Option<crate::streams::Engine>,
         saved: Option<mdm_engine::FileHook>,
         part: Option<crate::part::Part>,
+        container: Container,
     ) -> Result<VideoJob, ProcError> {
         proc::safe(url)?;
         let preloaded = preloaded.filter(|p| p.selector == selector);
@@ -4677,12 +4732,14 @@ impl VideoJob {
         ours.extend(theirs.iter().cloned());
         choose.extend(theirs.iter().cloned());
         if let Some(dir) = ffmpeg.and_then(Path::parent) {
-            let merge = [
-                "--ffmpeg-location".into(),
+            // The file the video goes into (#2667): an MP4, or an MKV that copies every stream
+            // as it is; a sound alone and the subtitles alone keep their own.
+            let mut merge = vec![
+                "--ffmpeg-location".to_owned(),
                 dir.to_string_lossy().into_owned(),
-                "--merge-output-format".into(),
-                "mp4".into(),
             ];
+            let video = !converted && !subs_only && !crate::resolve::sound_only(selector, "");
+            merge.extend(container_args(container, video));
             ours.extend(merge.clone());
             choose.extend(merge);
             retry_base.extend([
@@ -4930,6 +4987,35 @@ impl VideoJob {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #2667: an MKV video is merged into one and a single file moved into one; a sound alone
+    /// or the subtitles alone keep their files (an MP4 merge, as before); a saved list without
+    /// the field reads as MP4.
+    #[test]
+    fn a_container_is_asked_of_yt_dlp_for_a_video_only() {
+        let s = |v: Vec<String>| v.join(" ");
+        assert_eq!(
+            s(container_args(Container::Mkv, true)),
+            "--merge-output-format mkv --remux-video mkv"
+        );
+        assert_eq!(
+            s(container_args(Container::Mp4, true)),
+            "--merge-output-format mp4"
+        );
+        assert_eq!(
+            s(container_args(Container::Mkv, false)),
+            "--merge-output-format mp4"
+        );
+        assert_eq!(Container::parse(" MKV "), Some(Container::Mkv));
+        assert_eq!(Container::parse("mp4"), Some(Container::Mp4));
+        assert_eq!(Container::parse("webm"), None);
+        assert_eq!(serde_json::to_string(&Container::Mkv).unwrap(), "\"mkv\"");
+        assert_eq!(
+            serde_json::from_str::<Container>("\"mp4\"").unwrap(),
+            Container::Mp4
+        );
+        assert!(Container::default().is_default());
+    }
 
     /// #2201: the stages a status line names, from what a run said.
     #[test]

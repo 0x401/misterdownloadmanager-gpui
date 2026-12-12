@@ -9552,6 +9552,7 @@ impl App {
             .with_chapters(self.settings.video_chapters)
             .with_split_chapters(self.settings.video_split_chapters)
             .with_cover(self.settings.video_cover)
+            .with_container(self.settings.video_container)
             .with_playlist_template(&self.settings.playlist_name_template)
             .with_music_folder(music)
             .with_shared_lookup(shared)
@@ -9599,6 +9600,7 @@ impl App {
                 chapter_files: Vec::new(),
                 duration: add.duration,
                 part: add.part,
+                container: add.container,
             });
             // The quality menu's look-up goes with this new download only, started now and while
             // fresh: one queued for later, or added on a duplicate question answered late,
@@ -9717,6 +9719,7 @@ impl App {
                 music.as_deref(),
                 start_now,
                 &self.settings.video_subs,
+                self.settings.video_container,
             )
             .map(|add| (add, video))
         });
@@ -9793,6 +9796,7 @@ impl App {
                     chapter_files: Vec::new(),
                     duration: None,
                     part: None,
+                    container: add.container,
                 });
                 item.number_at_start = true;
             }
@@ -9916,6 +9920,7 @@ impl App {
             engine,
             Some(mark_hook(&item.url, item.context.referer.as_deref())),
             spec.part,
+            spec.container,
         );
         match started {
             Ok(job) => {
@@ -19711,6 +19716,11 @@ impl App {
                         crate::settings::share_video_settings(&self.settings);
                         self.dirty = true;
                     }
+                    // So is the video's file type (#2667).
+                    if self.settings.video_container != v.container() {
+                        self.settings.video_container = v.container();
+                        self.dirty = true;
+                    }
                     // So is the cover box (#1962).
                     if self.settings.video_cover != v.cover() {
                         self.settings.video_cover = v.cover();
@@ -21727,6 +21737,7 @@ mod same_name_tests {
             chapter_files: Vec::new(),
             duration: None,
             part: None,
+            container: Default::default(),
         });
         let items = [row(1, &d.join("Master.webm"), Status::Stopped, 9), video];
         assert_eq!(
@@ -22018,6 +22029,7 @@ mod duplicate_tests {
             named: false,
             duration: None,
             part: None,
+            container: Default::default(),
         }
     }
 
@@ -22069,6 +22081,7 @@ mod duplicate_tests {
             chapter_files: Vec::new(),
             duration: None,
             part: None,
+            container: Default::default(),
         });
         assert!(is_same(&item, &page(), None, None, SELECTOR));
         assert!(!is_same(
@@ -22100,6 +22113,7 @@ mod duplicate_tests {
             chapter_files: Vec::new(),
             duration: None,
             part: None,
+            container: Default::default(),
         });
         item.page = Some(TAB.into());
         let again = stream("https://cdn-7.videos.test/hls/123/master.m3u8?hash=b&expires=2");
@@ -22220,6 +22234,7 @@ mod duplicate_tests {
             chapter_files: Vec::new(),
             duration: Some(754),
             part: None,
+            container: Default::default(),
         });
         item.page = Some(TAB.into());
         let again = stream("z9y8x7");
@@ -22393,6 +22408,7 @@ mod duplicate_tests {
             chapter_files: Vec::new(),
             duration: Some(30),
             part: None,
+            container: Default::default(),
         });
         item.page = Some(FEED.into());
         let likely =
@@ -22565,6 +22581,7 @@ mod duplicate_tests {
             chapter_files: Vec::new(),
             duration: None,
             part: None,
+            container: Default::default(),
         });
         i
     }
@@ -24732,6 +24749,7 @@ mod start_disk_tests {
             chapter_files: Vec::new(),
             duration: None,
             part: None,
+            container: Default::default(),
         });
         let mut app = app_with(vec![
             row(1, dir.path().join("a.bin"), Status::Queued),
@@ -24821,6 +24839,7 @@ mod start_disk_tests {
             named: false,
             duration: None,
             part: None,
+            container: Default::default(),
         }
     }
 
@@ -24849,6 +24868,7 @@ mod start_disk_tests {
             chapter_files: Vec::new(),
             duration: Some(754),
             part: None,
+            container: Default::default(),
         });
         let mut app = app_with(vec![gone]);
         app.settings.duplicate_action = 0;
@@ -25333,6 +25353,7 @@ mod start_disk_tests {
             category: Category::Video,
             start_now: false,
             context: Default::default(),
+            container: Default::default(),
         });
         let names: Vec<&str> = app.items.iter().map(|i| i.file_name.as_str()).collect();
         assert_eq!(names, ["Talk.mp4", "Talk (1).mp4"]);
@@ -25378,6 +25399,7 @@ mod start_disk_tests {
                 false,
                 &Default::default(),
                 Category::Video,
+                Default::default(),
             ));
         }
         let folder = dir.path().join("Download managers, a course");
@@ -27135,6 +27157,7 @@ mod delete_tests {
             chapter_files: vec![chapter_1.clone()],
             duration: None,
             part: None,
+            container: Default::default(),
         });
 
         let mut app = app_from_052(vec![item], false);
@@ -27804,6 +27827,7 @@ mod move_unfinished_tests {
             chapter_files: Vec::new(),
             duration: None,
             part: None,
+            container: Default::default(),
         });
         assert!(
             video

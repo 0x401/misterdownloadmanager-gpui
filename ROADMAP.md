@@ -1056,6 +1056,12 @@ Everything below ships together, in version 0.6.0, the next release.
   last template is remembered, and the title alone stays the default
   ([#2653](https://github.com/anefzaoui/misterdownloadmanager/issues/2653), in
   [#2737](https://github.com/anefzaoui/misterdownloadmanager/issues/2737))
+- ✅ MP4 or MKV in Download video: the box after File name (a playlist's Quality) saves a video
+  as an MKV, every stream copied as it comes (each sound and subtitle track, any codec), never
+  encoded again; the last choice is kept for the next video, a playlist and the browser's video
+  button, and the command line has `--container mkv`
+  ([#2667](https://github.com/anefzaoui/misterdownloadmanager/issues/2667), in
+  [#2737](https://github.com/anefzaoui/misterdownloadmanager/issues/2737))
 - ✅ **Options → Downloads → Exit MDM when all downloads finish**: MDM exits once nothing is left
   to download (torrents only sharing don't count) ([#2487](https://github.com/anefzaoui/misterdownloadmanager/issues/2487), from
   [discussion #1687](https://github.com/anefzaoui/misterdownloadmanager/discussions/1687))

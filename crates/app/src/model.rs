@@ -1477,6 +1477,13 @@ pub struct VideoSpec {
     /// list saved before parts).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub part: Option<mdm_tools::part::Part>,
+    /// The file it is saved in (#2667): MP4, or MKV (every stream copied as it comes). MP4 in a
+    /// list saved before the choice, and not written for it.
+    #[serde(
+        default,
+        skip_serializing_if = "mdm_tools::video::Container::is_default"
+    )]
+    pub container: mdm_tools::video::Container,
 }
 
 /// Monotonic awake time in microseconds (pauses while the computer sleeps on every OS).
@@ -3245,6 +3252,7 @@ mod file_address_tests {
             chapter_files: Vec::new(),
             duration: None,
             part: None,
+            container: Default::default(),
         });
         i
     }
@@ -3522,6 +3530,7 @@ mod tests {
             chapter_files: Vec::new(),
             duration: None,
             part: None,
+            container: Default::default(),
         });
         it
     }

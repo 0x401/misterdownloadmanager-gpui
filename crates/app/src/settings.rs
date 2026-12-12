@@ -677,6 +677,10 @@ pub struct Settings {
     /// Download video from a page → the video's thumbnail as an audio file's cover (#1962, with
     /// ffmpeg). On; a settings file from before has none: on.
     pub video_cover: bool,
+    /// Download video from a page → the file a video is saved in (#2667): the last one chosen,
+    /// MP4 or MKV, offered again for the next video and a playlist, and used by the browser's
+    /// quality menu. MP4; a settings file from before has none: MP4.
+    pub video_container: mdm_tools::video::Container,
     /// Download video from a page → a playlist's File names (#2653): the template its videos
     /// were last named with. `{title}`, the title alone as before templates; a settings file
     /// from before has none: that.
@@ -985,6 +989,7 @@ impl Default for Settings {
             video_chapters: true,
             video_split_chapters: false,
             video_cover: true,
+            video_container: Default::default(),
             playlist_name_template: mdm_tools::playlist::TEMPLATE.into(),
             video_sound_language: String::new(),
             video_cookies: String::new(),

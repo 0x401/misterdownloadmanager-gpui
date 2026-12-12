@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use egui::{Pos2, Ui, pos2};
 use mdm_tools::declared::Declared;
 use mdm_tools::resolve::{Choice, Looked, SoundLanguage, SubChoice, Video};
-use mdm_tools::video::{ALL_UPLOADERS, InfoSlot, Preloaded, Subs};
+use mdm_tools::video::{ALL_UPLOADERS, Container, InfoSlot, Preloaded, Subs};
 
 use crate::dialogs::Outcome;
 use crate::model::Category;
@@ -52,6 +52,8 @@ pub struct VideoAdd {
     pub duration: Option<u32>,
     /// Only this part of it (#1662); none for the whole video.
     pub part: Option<mdm_tools::part::Part>,
+    /// The file it is saved in (#2667): MKV only for a video with ffmpeg ([`container_for`]).
+    pub container: Container,
 }
 
 /// A looked-up length (`resolve::Video::duration`, seconds) as a video download keeps it: whole
@@ -195,6 +197,9 @@ pub struct VideoDialog {
     split_wraps: bool,
     /// The video's thumbnail as the cover of a sound alone (#1962; settings.video_cover).
     cover: bool,
+    /// The file a video goes into (#2667; settings.video_container): MP4 or MKV, beside File
+    /// name (a playlist's Quality).
+    container: Container,
     /// The file name template a playlist's videos are named with (#2653;
     /// settings.playlist_name_template): handed to the list when one is looked up.
     playlist_template: String,
@@ -403,6 +408,7 @@ impl VideoDialog {
             split_chapters: false,
             split_wraps: false,
             cover: true,
+            container: Container::Mp4,
             playlist_template: mdm_tools::playlist::TEMPLATE.into(),
             sound_langs: Vec::new(),
             sound_pick: 0,
@@ -441,6 +447,17 @@ impl VideoDialog {
     pub fn with_cover(mut self, on: bool) -> Self {
         self.cover = on;
         self
+    }
+
+    /// The file videos go into (settings.video_container, #2667).
+    pub fn with_container(mut self, container: Container) -> Self {
+        self.container = container;
+        self
+    }
+
+    /// The file type chosen for a video, for the settings (`video_container`, #2667).
+    pub fn container(&self) -> Container {
+        self.container
     }
 
     /// A playlist's videos named with `template` (settings.playlist_name_template, #2653).
@@ -779,6 +796,16 @@ impl VideoDialog {
             0.0
         };
         self.sound_row() + preview
+    }
+
+    /// ffmpeg is there, as the helpers were last read: it merges, converts, cuts and moves.
+    fn has_ffmpeg(&self) -> bool {
+        self.tools.as_ref().is_some_and(|t| t.2.is_some())
+    }
+
+    /// The file choice `c` goes into (#2667): the one chosen, for a video with ffmpeg.
+    fn container_of(&self, c: &Choice) -> Container {
+        container_for(c, self.container, self.has_ffmpeg())
     }
 
     /// Subtitles only is chosen (#2542): the subtitles saved as files, no video.
@@ -1149,6 +1176,7 @@ impl VideoDialog {
                 start_now,
                 &self.context(),
                 self.category(),
+                self.container,
             ))));
         }
         let (Some((_, choices)), Ok(page)) = (&self.video, url::Url::parse(self.page.trim()))
@@ -1160,7 +1188,7 @@ impl VideoDialog {
         let part = self.part().ok()?;
         // Not the name the choice gave it (the page's title, with the part's words): the user's
         // (#1102).
-        let given = file_name(&self.video.as_ref()?.0.title, c);
+        let given = file_name_in(&self.video.as_ref()?.0.title, c, self.container_of(c));
         let given = match &part {
             Some(p) => mdm_tools::part::named(&given, p),
             None => given,
@@ -1193,7 +1221,12 @@ impl VideoDialog {
             subs: if part.is_some() {
                 Subs::default()
             } else {
-                subs_for_choice(c, &chosen)
+                let mut subs = subs_for_choice(c, &chosen);
+                // An MKV holds them whatever the choice's own file is (#2667).
+                if self.container_of(c) == Container::Mkv {
+                    subs.embed = chosen.embed;
+                }
+                subs
             },
             remember: (!self.subs.is_empty()).then_some(chosen),
             // The browser's look-up for this choice (#1114), else the window's own (#2201).
@@ -1225,6 +1258,7 @@ impl VideoDialog {
             named,
             duration: whole_seconds(duration),
             part,
+            container: self.container_of(c),
         })))
     }
 
@@ -1289,7 +1323,7 @@ impl VideoDialog {
         if let Some((v, choices)) = &self.video
             && let Some(c) = choices.get(self.chosen)
         {
-            let given = file_name(&v.title, c);
+            let given = file_name_in(&v.title, c, self.container_of(c));
             let given = match self.part() {
                 Ok(Some(p)) => mdm_tools::part::named(&given, &p),
                 _ => given,
@@ -1326,7 +1360,7 @@ impl VideoDialog {
         if let Some((v, choices)) = &self.video
             && let Some(c) = choices.get(self.chosen)
         {
-            self.name = file_name(&v.title, c);
+            self.name = file_name_in(&v.title, c, self.container_of(c));
             if self.error.as_deref()
                 == Some(crate::i18n::t(
                     "The selected quality is no longer available. Choose another quality.",
@@ -1872,14 +1906,19 @@ impl VideoDialog {
             self.folder = d.display().to_string();
         }
         label(ui, 297.0, labels[1], winui::TEXT());
+        // The file type after File name or a playlist's Quality (#2667), as wide as its widest.
+        let cw = Self::container_width(&p);
+        let type_rc = r(o, width(ui.ctx()) - 11.0 - cw, 284.0, cw, 21.0);
+        let chosen_type = self.container;
         if let Some(list) = &mut self.list {
             // One quality for every video (no subtitles); their names from a template (#2653),
             // the first one's under it.
             list.quality_row(
                 ui,
-                r(o, bx, 284.0, (width(ui.ctx()) - 11.0) - bx, 21.0),
+                r(o, bx, 284.0, (width(ui.ctx()) - 11.0) - bx - 6.0 - cw, 21.0),
                 ffmpeg.is_some(),
             );
+            list.set_container(chosen_type, ffmpeg.is_some());
             list.names_row(
                 ui,
                 pos2(o.x + bx, o.y + 315.0),
@@ -1887,13 +1926,34 @@ impl VideoDialog {
                 o.y + 349.0,
             );
             label(ui, 328.0, labels[2], winui::TEXT());
+            let (own, sound) = (list.sound_ext(), list.sound_only());
+            self.container_box(ui, type_rc, own, !sound, ffmpeg.is_some());
         } else {
-            let name_rc = r(o, bx, 284.0, (width(ui.ctx()) - 11.0) - bx, 21.0);
+            let name_rc = r(o, bx, 284.0, (width(ui.ctx()) - 11.0) - bx - 6.0 - cw, 21.0);
             let name_resp = winui::edit(ui, name_rc, &mut self.name, true, false);
             // Checked as it is typed: a name too long is red and says why, before Download Now.
             if let Some(problem) = self.name_problem() {
                 winui::error_frame(ui.painter(), name_rc);
                 name_resp.on_hover_text(problem);
+            }
+            // The file type (#2667): File name's type follows it while it still has the one it
+            // was given (a name typed with another type keeps it).
+            let choice = self
+                .video
+                .as_ref()
+                .and_then(|(_, c)| c.get(self.chosen))
+                .cloned();
+            let (own, video) = choice.as_ref().map_or(("mp4".to_owned(), true), |c| {
+                (c.ext.clone(), takes_container(c))
+            });
+            let was = choice.as_ref().map(|c| saved_ext(c, self.container_of(c)));
+            if self.container_box(ui, type_rc, &own, video, ffmpeg.is_some())
+                && let (Some(c), Some(was)) = (&choice, was)
+            {
+                let now = saved_ext(c, self.container_of(c));
+                self.name = with_type(&self.name, &was, &now);
+                self.auto_name.clear();
+                self.name_for_part();
             }
             // The Sound row (#1961), for a video whose sound comes in several languages; the
             // rows under it go lower.
@@ -3103,6 +3163,72 @@ impl VideoDialog {
         }
     }
 
+    /// The file type a video goes into (#2667), in `rc` after File name (a playlist's Quality):
+    /// the choice's own (`own`: an MP4 for a merge) or MKV, which takes every stream as it comes
+    /// (each sound and subtitle track, any codec), copied, never encoded again. Greyed without
+    /// ffmpeg, and for a sound alone or the subtitles alone (`video` false), which keep their own
+    /// files and show their type; the choice stays as it was. True when it changed.
+    fn container_box(
+        &mut self,
+        ui: &mut Ui,
+        rc: egui::Rect,
+        own: &str,
+        video: bool,
+        ffmpeg: bool,
+    ) -> bool {
+        let can = ffmpeg && video;
+        let own = own.to_ascii_uppercase();
+        let items = [own.as_str(), "MKV"];
+        let pick = usize::from(can && self.container == Container::Mkv);
+        let picked = winui::combo_light_named(
+            ui,
+            rc,
+            &items,
+            pick,
+            can,
+            "video-container",
+            // i18n: the name screen readers give the drop-down after File name in Download video: the file type the video is saved in (MP4 or MKV)
+            "File type",
+        );
+        let tip = ui.interact(
+            rc,
+            egui::Id::unique("video-container-tip"),
+            egui::Sense::hover(),
+        );
+        let tip = winui::why_disabled(
+            tip,
+            !ffmpeg,
+            // i18n: why the file type (MP4 or MKV) is greyed in Download video: ffmpeg (a helper program) is not installed
+            "This needs ffmpeg",
+        );
+        let tip = winui::why_disabled(
+            tip,
+            ffmpeg && !video,
+            // i18n: why the file type (MP4 or MKV) is greyed in Download video: the choice is a sound alone or the subtitles alone, which keep their own file types
+            "Only a video can be saved as MKV: a sound alone and subtitles keep their own files",
+        );
+        if can {
+            tip.on_hover_text(crate::i18n::t(
+                // i18n: tooltip of the file type drop-down in Download video (MP4 or MKV); keep MKV and MP4 as they are
+                "MKV keeps every sound and subtitle track as it comes, without converting; MP4 plays on more devices",
+            ));
+        }
+        let chosen = match picked {
+            Some(1) => Container::Mkv,
+            Some(_) => Container::Mp4,
+            None => return false,
+        };
+        let changed = chosen != self.container;
+        self.container = chosen;
+        changed
+    }
+
+    /// The file type drop-down's width (#2667): the same for every choice, as wide as its
+    /// widest type.
+    fn container_width(p: &egui::Painter) -> f32 {
+        winui::combo_fit_width(p, &["WEBM", "OPUS", "FLAC", "MKV", "MP4"], 58.0, 90.0)
+    }
+
     /// The cover's tick, for the settings (`video_cover`, #1962).
     pub fn cover(&self) -> bool {
         self.cover
@@ -3147,9 +3273,10 @@ impl VideoDialog {
             self.sub_pick = i;
         }
         let chosen = on && self.sub_pick > 0;
-        let holds = choice
-            .as_ref()
-            .is_some_and(mdm_tools::resolve::holds_subtitles);
+        // An MKV holds them whatever the choice's own file is (#2667).
+        let holds = choice.as_ref().is_some_and(|c| {
+            mdm_tools::resolve::holds_subtitles(c) || self.container_of(c) == Container::Mkv
+        });
         let mut embed = self.embed && chosen && ffmpeg && holds;
         let resp = winui::checkbox_until(
             ui,
@@ -3366,10 +3493,53 @@ fn without_media_extension(title: &str) -> &str {
 }
 
 /// The file name a choice of type `c` gets for a video titled `title`: made safe, with the
-/// choice's type.
+/// choice's type (as an MP4 is asked for).
+#[cfg(test)]
 pub(crate) fn file_name(title: &str, c: &Choice) -> String {
+    file_name_in(title, c, Container::Mp4)
+}
+
+/// [`file_name`] for a video saved in `container` (#2667, as [`container_for`] gives it): an MKV's
+/// `.mkv`, else the choice's own type.
+pub(crate) fn file_name_in(title: &str, c: &Choice, container: Container) -> String {
     let stem = mdm_engine::naming::sanitize(title);
-    format!("{stem}.{}", c.ext)
+    format!("{stem}.{}", saved_ext(c, container))
+}
+
+/// The type of the file choice `c` is saved as in `container` (#2667): `mkv`, else its own.
+fn saved_ext(c: &Choice, container: Container) -> String {
+    match container {
+        Container::Mkv => "mkv".to_owned(),
+        Container::Mp4 => c.ext.clone(),
+    }
+}
+
+/// `name` with its type `was` (`Talk.mp4`, any case) made `now` (`Talk.mkv`); a name of another
+/// type (typed so) stays as it is.
+fn with_type(name: &str, was: &str, now: &str) -> String {
+    match name.rsplit_once('.') {
+        Some((stem, ext)) if ext.eq_ignore_ascii_case(was) && !stem.is_empty() => {
+            format!("{stem}.{now}")
+        }
+        _ => name.to_owned(),
+    }
+}
+
+/// A choice that is a video, which can go into an MKV (#2667): not a sound alone, not the
+/// subtitles alone (they keep their own files).
+pub(crate) fn takes_container(c: &Choice) -> bool {
+    !mdm_tools::resolve::is_audio(c) && !mdm_tools::resolve::subtitles_only(&c.selector)
+}
+
+/// The file choice `c` is saved in when `chosen` is the one asked for (#2667): an MKV for a video
+/// with ffmpeg (`ffmpeg`: it joins and moves the streams), else as before (an MP4 for a merge,
+/// the choice's own file for one).
+pub(crate) fn container_for(c: &Choice, chosen: Container, ffmpeg: bool) -> Container {
+    if ffmpeg && takes_container(c) {
+        chosen
+    } else {
+        Container::Mp4
+    }
 }
 
 /// The Download video window's look-up of `page` with the browser's context: yt-dlp's, or, when
@@ -3981,6 +4151,7 @@ mod tests {
                 chapter_files: vec![],
                 duration: None,
                 part: None,
+                container: Default::default(),
             });
             item.private_window = private;
             item.context.private = private;
@@ -4462,6 +4633,7 @@ mod tests {
                 named: true,
                 duration: None,
                 part: None,
+                container: Default::default(),
             };
             let (video_dir, music_dir) = dirs();
             let saved = Subs {
@@ -4780,6 +4952,7 @@ mod tests {
             named: false,
             duration: None,
             part: None,
+            container: Default::default(),
         };
         assert!(
             VideoDialog::blank(PathBuf::from("."))
@@ -5404,6 +5577,54 @@ mod tests {
         );
     }
 
+    /// #2667: MKV chosen, a video's File name ends in `.mkv` and it is added as one, its
+    /// subtitles put into it even from a WebM; a sound alone keeps its own file; without ffmpeg
+    /// the choice is kept but the video stays as before; the type follows a switch back.
+    #[test]
+    fn mkv_is_asked_for_a_video_only() {
+        let mut d = looked_up(false);
+        d.tools = Some((
+            None,
+            None,
+            Some(mdm_tools::Installed {
+                version: "test".into(),
+                exe: PathBuf::from("ffmpeg"),
+            }),
+            None,
+        ));
+        d = d.with_container(Container::Mkv);
+        d.show_sample();
+        let title = "A conference talk about download managers, recorded in Lisbon";
+        assert_eq!(d.name, format!("{title}.mkv"));
+        d.sub_pick = 2;
+        d.embed = true;
+        let Some(VideoOut::One(add)) = d.added() else {
+            panic!("one download")
+        };
+        assert_eq!(add.container, Container::Mkv);
+        assert_eq!(
+            add.dest.file_name().unwrap().to_string_lossy(),
+            format!("{title}.mkv")
+        );
+        assert!(!add.named, "the name MDM gave");
+        assert!(add.subs.embed, "an MKV holds them");
+        // A sound alone: its own file, the choice kept for the next video.
+        d.pick("audio only original m4a");
+        assert!(d.name.ends_with(".m4a"), "{}", d.name);
+        let Some(VideoOut::One(add)) = d.added() else {
+            panic!("one download")
+        };
+        assert_eq!(add.container, Container::Mp4);
+        assert_eq!(d.container(), Container::Mkv);
+        // Without ffmpeg nothing is moved into an MKV.
+        d.tools = Some((None, None, None, None));
+        let c = d.video.as_ref().unwrap().1[0].clone();
+        assert_eq!(d.container_of(&c), Container::Mp4);
+        assert_eq!(with_type("Talk.MP4", "mp4", "mkv"), "Talk.mkv");
+        assert_eq!(with_type("Talk.webm", "mp4", "mkv"), "Talk.webm");
+        assert_eq!(with_type(".mp4", "mp4", "mkv"), ".mp4");
+    }
+
     /// #1439: the most compatible choice is said in the user's language, its height as data.
     #[test]
     fn the_most_compatible_choice_is_labelled() {
@@ -5464,6 +5685,7 @@ mod tests {
             named: false,
             duration: None,
             part: None,
+            container: Default::default(),
         };
         let ffmpeg = mdm_tools::Installed {
             version: "test".into(),

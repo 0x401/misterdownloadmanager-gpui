@@ -714,6 +714,7 @@ mod tests {
                     chapter_files: Vec::new(),
                     duration: None,
                     part: None,
+                    container: Default::default(),
                 });
                 i
             })

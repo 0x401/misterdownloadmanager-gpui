@@ -4641,6 +4641,11 @@ msgstr "Svojstva datoteke"
 msgid "File size"
 msgstr "Veličina datoteke"
 
+#. text in the Download video window
+#. the name screen readers give the drop-down after File name in Download video: the file type the video is saved in (MP4 or MKV)
+msgid "File type"
+msgstr ""
+
 #. text in the Options window; text in settingsnames.rs
 #. tab title
 msgid "File types"
@@ -7078,6 +7083,11 @@ msgstr "X11 prozoru aplikacije Mister Download Manager nedostaje {libraries}, ko
 msgid "Mixed"
 msgstr ""
 
+#. text in the Download video window
+#. tooltip of the file type drop-down in Download video (MP4 or MKV); keep MKV and MP4 as they are
+msgid "MKV keeps every sound and subtitle track as it comes, without converting; MP4 plays on more devices"
+msgstr ""
+
 #. text in the Scheduler window
 #. Monday, as short as a calendar's column head (two letters in English)
 msgid "Mo"
@@ -8349,6 +8359,11 @@ msgstr "Samo datoteke fascikle ovih tipova, napisane kao na stranici Tipovi dato
 #. checkbox in Download video: download only a part of the video or sound; the From and To boxes follow it
 msgid "Only a part"
 msgstr "Samo deo"
+
+#. text in the Download video window
+#. why the file type (MP4 or MKV) is greyed in Download video: the choice is a sound alone or the subtitles alone, which keep their own file types
+msgid "Only a video can be saved as MKV: a sound alone and subtitles keep their own files"
+msgstr ""
 
 #. text in the Scheduler window
 #. the Scheduler, under "Wake the computer to run this queue" (Linux): the computer's wake alarm can be set by an administrator only
@@ -12696,6 +12711,7 @@ msgstr "Ovaj naziv je rezervisao Windows"
 #. why "Split into chapters" is greyed: ffmpeg (a helper program) is not installed
 #. why Part is greyed in Download video: ffmpeg (a helper program) is not installed
 #. why the thumbnail-as-cover checkbox is greyed: ffmpeg (a helper program) is not installed
+#. why the file type (MP4 or MKV) is greyed in Download video: ffmpeg (a helper program) is not installed
 #. why "Put them into the video" is greyed: ffmpeg (a helper program) is not installed
 msgid "This needs ffmpeg"
 msgstr "Za ovo je potreban ffmpeg"
@@ -13819,6 +13835,11 @@ msgstr "Verzija {version} je spremna: koristiće se kada se preuzimanja završe"
 #. the phone's torrent files: a filter chip that shows only video files
 msgid "Video"
 msgstr "Video"
+
+#. text in settingsnames.rs
+#. Import settings: the file type videos are saved in (Download video: MP4 or MKV)
+msgid "Video file type"
+msgstr ""
 
 #. text in phonebrowser.rs
 #. the phone's browser: a chip over the page: a video was found

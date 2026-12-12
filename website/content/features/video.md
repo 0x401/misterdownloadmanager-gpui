@@ -86,6 +86,11 @@ Not sure? Choose **Most compatible (H.264 + AAC)**. It makes an MP4 that video e
 TVs and most phones open as it is. It says its resolution, and YouTube's usually goes up to
 1080p there.
 
+**MP4 or MKV**: the box after the file name chooses the file. MP4 plays on the most devices.
+MKV keeps every stream as it comes, whatever its codec, with the sound and the subtitles as
+tracks of their own: copied, never encoded again, so nothing is lost. A whole playlist can go
+into MKV too, and the command line has `--container mkv`.
+
 <!-- slot video/F16: shot video-qualities.webp, light and dark (Download video, the quality list). Alt: "Download video from a page: every quality with its file type, codec, frame rate, HDR and size" -->
 
 ## The sound's language

@@ -45,6 +45,7 @@ fn main() -> ExitCode {
         subs_only_checks(&me);
         job_checks(&me);
         merge_checks(&me);
+        container_checks(&me);
         list_checks(&me);
         preloaded_checks(&me);
         engine_checks(&me);
@@ -928,6 +929,7 @@ fn part_checks(me: &Path) {
             engine,
             None,
             Some(part),
+            mdm_tools::video::Container::Mp4,
         )
         .expect("started")
     };
@@ -1735,6 +1737,7 @@ fn saved_checks(me: &Path) {
         None,
         Some(hook),
         None,
+        mdm_tools::video::Container::Mp4,
     )
     .expect("started");
     let end = Instant::now() + Duration::from_secs(120);
@@ -1842,6 +1845,103 @@ fn merge_checks(me: &Path) {
         "1",
         "one run"
     );
+}
+
+/// #2667: a video asked for as an MKV is merged into one (`--merge-output-format mkv`) and a
+/// single file moved into one (`--remux-video mkv`), on the choice's run and the download's alike;
+/// a sound alone keeps its own file (an MP4 merge as before, no remux), and so does an MP4 video.
+fn container_checks(me: &Path) {
+    use mdm_tools::video::Container;
+    let runs_of = |selector: &str, container: Container| -> Vec<Vec<String>> {
+        let tools = tempfile::tempdir().unwrap();
+        let out = tempfile::tempdir().unwrap();
+        let exe = fake_in(me, tools.path());
+        let ffmpeg = tools
+            .path()
+            .join(format!("fake-ffmpeg{}", std::env::consts::EXE_SUFFIX));
+        std::fs::copy(me, &ffmpeg).unwrap();
+        std::fs::write(tools.path().join("record-cookie-args"), "").unwrap();
+        let job = VideoJob::start_with(
+            &exe,
+            "https://video.example/talk",
+            selector,
+            out.path(),
+            "Talk",
+            None,
+            Some(&ffmpeg),
+            None,
+            &Default::default(),
+            &Subs::default(),
+            Vec::new(),
+            None,
+            None,
+            None,
+            None,
+            container,
+        )
+        .expect("started");
+        let until = Instant::now() + Duration::from_secs(60);
+        let p = loop {
+            let p = job.progress();
+            if p.state != State::Running {
+                break p;
+            }
+            assert!(Instant::now() < until, "still running: {p:?}");
+            // sleep-ok: the pause between polls of the job, under the deadline above
+            std::thread::sleep(Duration::from_millis(20));
+        };
+        assert!(matches!(p.state, State::Done(_)), "{selector}: {p:?}");
+        std::fs::read_to_string(tools.path().join("cookie-args.jsonl"))
+            .unwrap()
+            .lines()
+            .map(|s| serde_json::from_str(s).unwrap())
+            .collect()
+    };
+    let after = |args: &[String], flag: &str| {
+        args.iter()
+            .position(|a| a == flag)
+            .and_then(|i| args.get(i + 1))
+            .cloned()
+    };
+    let downloads = |runs: &[Vec<String>]| -> Vec<Vec<String>> {
+        runs.iter()
+            .filter(|a| !a.iter().any(|x| x == "-J"))
+            .cloned()
+            .collect()
+    };
+    for selector in ["bv*+ba/b", "b"] {
+        let runs = downloads(&runs_of(selector, Container::Mkv));
+        assert!(!runs.is_empty(), "{selector}: a download ran");
+        for args in &runs {
+            assert_eq!(
+                after(args, "--merge-output-format").as_deref(),
+                Some("mkv"),
+                "{selector}: {args:?}"
+            );
+            assert_eq!(
+                after(args, "--remux-video").as_deref(),
+                Some("mkv"),
+                "{selector}: {args:?}"
+            );
+        }
+        for args in downloads(&runs_of(selector, Container::Mp4)) {
+            assert_eq!(
+                after(&args, "--merge-output-format").as_deref(),
+                Some("mp4"),
+                "{args:?}"
+            );
+            assert!(!args.iter().any(|a| a == "--remux-video"), "{args:?}");
+        }
+    }
+    // The sound alone, as the site has it: never moved into an MKV.
+    for args in downloads(&runs_of("ba", Container::Mkv)) {
+        assert_eq!(
+            after(&args, "--merge-output-format").as_deref(),
+            Some("mp4"),
+            "{args:?}"
+        );
+        assert!(!args.iter().any(|a| a == "--remux-video"), "{args:?}");
+    }
 }
 
 /// #79 and #94: the job never gives up while yt-dlp works, never leaves it running when it does
@@ -2012,6 +2112,7 @@ fn preloaded_checks(me: &Path) {
             None,
             None,
             None,
+            mdm_tools::video::Container::Mp4,
         )
         .expect("started");
         let end = Instant::now() + Duration::from_secs(120);

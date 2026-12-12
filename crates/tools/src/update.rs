@@ -68,6 +68,12 @@ impl Install {
         if std::env::var_os("APPIMAGE").is_some() {
             return Install::AppImage;
         }
+        // A Flatpak: Flatpak updates it (its programs are read-only, in /app), so MDM only says
+        // there's a new version, as for another package manager's copy. Every Flatpak sandbox
+        // has /.flatpak-info at its root.
+        if Path::new("/.flatpak-info").is_file() {
+            return Install::System;
+        }
         linux_package(&exe, &|tool, args| {
             std::process::Command::new(tool)
                 .args(args)

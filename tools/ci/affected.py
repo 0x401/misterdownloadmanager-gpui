@@ -236,6 +236,9 @@ INERT = [
     "tools/comment-guard/**",
     "tools/demo-cli.ps1",
     "tools/ui-click.ps1",
+    # The Linux desktop entry and AppStream metadata for a Flatpak: installed by its manifest,
+    # read by no crate.
+    "data/linux/**",
 ]
 
 # Lines of a diff that change a help link: help.rs' test reads every crate's and the extension's

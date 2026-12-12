@@ -363,7 +363,7 @@ right-to-left window.
   size the page lists, filtered by size and type, and sends them to the Link grabber; the
   right-click menu's **Download all links** brings the page's pictures too, hidden until you ask.
 - **Downloads videos** from web pages (a button appears just above the video, never over the picture, on many pages before it plays, dark or light as the site is; playlists,
-  named from a template such as `01 - Title`; subtitles, also those a page's own player shows, the sound alone or the subtitles alone; MP4 or MKV, which keeps every track as it comes; videos that need you signed in, with your browser's cookies or a
+  named from a template such as `01 - Title`; subtitles, also those a page's own player shows, the sound alone, the picture alone or the subtitles alone; the video's qualities in the extension's popup too, and no button over YouTube's miniplayer unless you want it; MP4 or MKV, which keeps every track as it comes; videos that need you signed in, with your browser's cookies or a
   `cookies.txt` you exported, which never leave your computer), **image galleries** with gallery-dl, and **torrents and magnet links**
   (files picked by search, `*.srt` or a regular expression, each with a priority, renamed inside the torrent while it runs, in a folder of their own or straight into the one you chose; sequential order, RSS feeds, a watched folder for `.torrent` files, your own trackers and an optional public tracker list for more peers, peers added or banned by hand, trackers added, edited or removed, file names such as `*.lnk` never ticked; finished torrents share
   only once you say yes, stop at a share ratio of 1.00, use at most half your upload speed and pause on metered connections).

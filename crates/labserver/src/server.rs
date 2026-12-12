@@ -463,6 +463,7 @@ impl LabServer {
             .route("/page", get(pages::page))
             .route("/feed", get(pages::feed))
             .route("/feed/post/{n}", get(pages::feed_post))
+            .route("/ytmini", get(pages::ytmini))
             .route("/leadon", get(pages::leadon))
             .route("/declared", get(pages::declared))
             .route("/formpage", get(pages::formpage))
@@ -1025,6 +1026,8 @@ GET /feed   a feed whose page names no video (#1092): three posts whose players 
     no video), #feed2 the HLS stream (/hls/master.m3u8, 12 s), #feed3 only the start of
     /gen/3M/feed-b.mp4?movie=33000 (the next video, 33 s); <body data-feed=done> when loaded
 GET /feed/post/N   a post's own page, without its video
+GET /ytmini   a watch page marked up as YouTube's player and its miniplayer (#2652): mini(true)
+              moves the player into the miniplayer, mini(false) back (the lab's clip)
 GET /declared?film=PATH&hidden=PATH&name=TEXT&title=TEXT&how=jsonld|og|twitter|none   a page
     that declares its video (#1076) and plays only another, hidden one: hidden (default
     /gen/1M/welcome.mp4?seed=2&inline=1) in a <video> inside <div hidden>; film (default

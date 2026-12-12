@@ -1682,6 +1682,13 @@ Everything below ships together, in version 0.6.0, the next release.
   **Put the button back in its corner** in its menu and **Reset** in the add-on's popup; its
   menu filters what it lists (all, video, audio only; the file type or the codec where they
   differ), kept for each site ([#1735](https://github.com/anefzaoui/misterdownloadmanager/issues/1735))
+- ✅ The Download video button's menu filters **Video only, no sound** too, the picture alone in
+  its own file type, for sites that serve the picture and the sound apart
+  ([#1735](https://github.com/anefzaoui/misterdownloadmanager/issues/1735)); the add-on's popup
+  lists the video's qualities on **This page**, with the menu's own filters and lines
+  ([#1747](https://github.com/anefzaoui/misterdownloadmanager/issues/1747)); no button over
+  YouTube's miniplayer, with a switch in the popup's Settings to keep it there
+  ([#2652](https://github.com/anefzaoui/misterdownloadmanager/issues/2652))
 - ✅ Tests: the browser add-on's real-browser tests no longer hang on a browser that stops
   answering: each command has a deadline, past which that browser is stopped and its test fails
   with the command's name; stopping a run (Ctrl+C) or an error in the test tool still cleans up

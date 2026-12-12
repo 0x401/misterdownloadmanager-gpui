@@ -16885,6 +16885,12 @@ msgid "Show in folder"
 msgstr "폴더에 표시"
 
 #. text in the browser extension
+#. Option in the toolbar button's popup, off by default: the Download video button also shows over YouTube's miniplayer (the small player in a corner of the page while you browse other videos)
+msgctxt "extension"
+msgid "Show the download button over YouTube's miniplayer"
+msgstr "YouTube 미니 플레이어 위에도 다운로드 버튼 표시"
+
+#. text in the browser extension
 #. screen readers' name of a download's Show in folder button in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads)
 msgctxt "extension"
 msgid "Show {file} in folder"
@@ -17121,6 +17127,18 @@ msgstr "옵션 → 일반에서 고급 브라우저 통합 사용이 꺼져 있�
 msgctxt "extension"
 msgid "Video"
 msgstr "비디오"
+
+#. text in the browser extension
+#. Heading in the toolbar button's popup, This page tab: the page's video with its qualities (1080p, 720p, audio only...) to download, as the Download video button's menu lists them
+msgctxt "extension"
+msgid "Video on this page"
+msgstr "이 페이지의 동영상"
+
+#. text in the browser extension
+#. chip in the menu of the download button over a video, filtering the list of qualities: show only the picture without its sound (a video file with no audio track); also the caption above those lines; short
+msgctxt "extension"
+msgid "Video only, no sound"
+msgstr "영상만, 소리 없음"
 
 #. text in the browser extension
 #. pairing failed: codes tried too fast

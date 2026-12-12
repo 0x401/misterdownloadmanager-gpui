@@ -4643,6 +4643,9 @@ async function videoLookup(m, page, sender) {
       // The lookup is the window's and the container's it was asked from (the app gives its
       // pick to no other).
       ...(tab.cookieStoreId ? { storeId: tab.cookieStoreId } : {}),
+      // The menu's "Video only, no sound" (#1735): the pictures alone too, after the others (an
+      // older app leaves them out, and the menu offers no such filter then).
+      silent: true,
     },
     cookies: v.cookies,
     cookieJar: v.cookieJar,

@@ -363,6 +363,11 @@ pub struct VideoLookup {
     /// The browser's cookie store the page is in (Firefox's containers): a choice is only taken
     /// from the same one.
     pub store_id: Option<String>,
+    /// The asking menu lists the picture without its sound (#1735, "Video only, no sound"): its
+    /// lines follow the others in the answer's `choices` ([`api::VideoChoice::silent`]). An older
+    /// extension doesn't ask, and gets the list it always had.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub silent: bool,
 }
 
 /// An external subtitle track captured from the browser (network request or DOM `<track>`),
@@ -1384,6 +1389,7 @@ mod tests {
                 address: "https://cdn.test/v/master.m3u8".into(),
                 title: Some("A talk".into()),
                 store_id: Some("firefox-container-1".into()),
+                silent: true,
             }),
             referer: Some("https://videos.test/watch".into()),
             private: true,

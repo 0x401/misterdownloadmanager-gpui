@@ -24219,6 +24219,7 @@ mod add_batch_tests {
             address: "https://videos.test/watch?v=1".into(),
             title: Some("A test film".into()),
             store_id: None,
+            silent: false,
         };
         let cmd = ipc::Command {
             page_url: Some("https://videos.test/watch?v=1".into()),

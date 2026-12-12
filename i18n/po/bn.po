@@ -16968,6 +16968,12 @@ msgid "Show in folder"
 msgstr "ফোল্ডারে দেখান"
 
 #. text in the browser extension
+#. Option in the toolbar button's popup, off by default: the Download video button also shows over YouTube's miniplayer (the small player in a corner of the page while you browse other videos)
+msgctxt "extension"
+msgid "Show the download button over YouTube's miniplayer"
+msgstr "YouTube-এর মিনিপ্লেয়ারের উপর ডাউনলোড বাটন দেখান"
+
+#. text in the browser extension
 #. screen readers' name of a download's Show in folder button in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads)
 msgctxt "extension"
 msgid "Show {file} in folder"
@@ -17204,6 +17210,18 @@ msgstr "বিকল্প → সাধারণে উন্নত ব্র�
 msgctxt "extension"
 msgid "Video"
 msgstr "ভিডিও"
+
+#. text in the browser extension
+#. Heading in the toolbar button's popup, This page tab: the page's video with its qualities (1080p, 720p, audio only...) to download, as the Download video button's menu lists them
+msgctxt "extension"
+msgid "Video on this page"
+msgstr "এই পেজের ভিডিও"
+
+#. text in the browser extension
+#. chip in the menu of the download button over a video, filtering the list of qualities: show only the picture without its sound (a video file with no audio track); also the caption above those lines; short
+msgctxt "extension"
+msgid "Video only, no sound"
+msgstr "শুধু ভিডিও, শব্দ ছাড়া"
 
 #. text in the browser extension
 #. pairing failed: codes tried too fast

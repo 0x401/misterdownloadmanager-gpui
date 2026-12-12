@@ -994,7 +994,7 @@ fn place_in(
 /// finished has no file to give yet and stays out (a drag of only those carries nothing, so none
 /// starts), and so does a file a drop took where MDM couldn't follow (#869: it isn't at its
 /// path). Whether each file is still there is the drag's to see, off the window's thread (#743).
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(target_os = "android", allow(dead_code))]
 fn drag_carries(
     items: &[Item],
     rows: &[u64],
@@ -16444,17 +16444,34 @@ impl App {
         // Enter while files are dragged out is the drag's (#561), not the list's.
         #[cfg(windows)]
         let dragging_out = crate::win32::dragging_out();
-        #[cfg(not(windows))]
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        let dragging_out = crate::unix::dragging_out();
+        #[cfg(target_os = "android")]
         let dragging_out = false; // no drag out there (dialogs::drag_downloads_out)
         if let Some(i) = r.enter
             && !dragging_out
         {
             self.open_item(ids[i]);
         }
-        // Rows dragged (#1210): the finished ones' files go out, as Explorer's do. Windows only:
-        // Linux and macOS have no drag of files out of a window yet (dialogs::drag_downloads_out),
-        // so a drag from a row there does nothing.
-        #[cfg(windows)]
+        // Linux (X11): the drag runs beside the window, which keeps the keys: Escape cancels it,
+        // and the pointer says whether the window under it takes the files (unix.rs xdnd).
+        #[cfg(target_os = "linux")]
+        if dragging_out {
+            if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+                crate::unix::cancel_drag_out();
+            }
+            if let Some(taken) = crate::unix::drag_out_taken() {
+                ctx.set_cursor_icon(if taken {
+                    egui::CursorIcon::Copy
+                } else {
+                    egui::CursorIcon::NoDrop
+                });
+            }
+        }
+        // Rows dragged (#1210): the finished ones' files go out, as Explorer's do: Windows,
+        // Linux on X11 and XWayland, macOS (dialogs::drag_downloads_out says how, and why not on
+        // MDM's own Wayland windows). Android has no such drag: a drag from a row does nothing.
+        #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
         if r.drag_out.is_some() {
             let files = drag_carries(&self.items, &ids, |id| self.selection.contains(id));
             if !files.is_empty() {
@@ -20947,6 +20964,75 @@ mod drag_carries_tests {
         assert!(drag_carries(&items, &rows, unfinished).is_empty());
         // Rows of another view (not in `rows`) aren't carried, even selected.
         assert_eq!(drag_carries(&items, &[3], all).len(), 1);
+    }
+
+    /// What a drag out gives the drop target on Linux (`text/uri-list`) and macOS (the
+    /// pasteboard's file URLs): one address for one finished row, one for each of several in the
+    /// list's order (two downloads of the same file: once), nothing for unfinished rows, and
+    /// names that need it escaped.
+    #[test]
+    fn a_drag_gives_file_addresses_for_the_finished_rows_only() {
+        use crate::dialogs::{file_urls, uri_list};
+        // An absolute folder on the system the test runs on.
+        let (folder, root) = if cfg!(windows) {
+            (
+                PathBuf::from(r"C:\Users\me\Downloads"),
+                "file:///C:/Users/me/Downloads",
+            )
+        } else {
+            (
+                PathBuf::from("/home/me/Downloads"),
+                "file:///home/me/Downloads",
+            )
+        };
+        let named = |id: u64, name: &str, status: Status| {
+            let mut i = item(id, status, false);
+            i.dest = folder.join(name);
+            i
+        };
+        let items = [
+            named(1, "report 2026.pdf", Status::Complete),
+            named(2, "song #1 (live).mp3", Status::Complete),
+            named(3, "half.iso", Status::Downloading),
+            named(4, "waiting.zip", Status::Queued),
+            named(5, "report 2026.pdf", Status::Complete),
+        ];
+        let rows = [1, 2, 3, 4, 5];
+        let payload = |selected: &[u64]| {
+            let carried = drag_carries(&items, &rows, |id| selected.contains(&id));
+            // As dialogs::drag_downloads_out does: one file for downloads that share it.
+            let mut paths: Vec<PathBuf> = Vec::new();
+            for (_, f) in carried {
+                if !paths.contains(&f) {
+                    paths.push(f);
+                }
+            }
+            file_urls(&paths)
+        };
+        let one = payload(&[1]);
+        assert_eq!(one, vec![format!("{root}/report%202026.pdf")]);
+        assert_eq!(
+            uri_list(&one),
+            format!("{root}/report%202026.pdf\r\n"),
+            "text/uri-list: CR LF after each"
+        );
+        let several = payload(&[1, 2, 3, 4, 5]);
+        assert_eq!(
+            several,
+            vec![
+                format!("{root}/report%202026.pdf"),
+                format!("{root}/song%20%231%20(live).mp3"),
+            ]
+        );
+        assert_eq!(
+            uri_list(&several).matches("\r\n").count(),
+            2,
+            "one line for each file"
+        );
+        assert!(payload(&[3, 4]).is_empty(), "unfinished rows carry nothing");
+        assert!(uri_list(&payload(&[3, 4])).is_empty());
+        // A path that isn't absolute is no address.
+        assert!(file_urls(&[PathBuf::from("relative/a.zip")]).is_empty());
     }
 }
 

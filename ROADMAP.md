@@ -2036,6 +2036,9 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Windows: finished downloads drag out of the list onto a folder or a program, one or several,
   moved or copied as from Explorer; a moved file is followed, as from Download complete
   ([#1210](https://github.com/anefzaoui/misterdownloadmanager/issues/1210))
+- ✅ Linux and macOS: finished downloads drag out of the list onto the desktop, a folder or
+  another app, one or several, as copies (Linux: X11 and MDM's default XWayland windows; not yet
+  on MDM's own Wayland windows) ([#2742](https://github.com/anefzaoui/misterdownloadmanager/issues/2742))
 - ✅ French: a torrent's **tracker** is a "tracker", as French download managers call it, not a
   "traqueur" (thanks to [@Seyamalam](https://github.com/Seyamalam))
 - ✅ A way of drawing that failed once is tried again: after a graphics driver update, or a

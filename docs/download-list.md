@@ -152,12 +152,20 @@ Right-click the list's blank space for **Add new download**, **Select all**, **A
 
 ## Dragging files out of the list
 
-On Windows, drag a finished download from the list onto a folder in Explorer, a program (a
-player, an archive tool) or a chat to drop its file there. Select several to drag them all;
-downloads that haven't finished stay behind. As when you drag files in Explorer, a folder on the
-same drive gets them moved and another drive gets copies (hold **Shift** to move them, **Ctrl**
-to copy them, **Alt** for shortcuts). A download follows its moved file: the list and **Open**
-find it in its new place. On macOS and Linux, use **Open folder** and drag the file from there.
+Drag a finished download from the list onto a folder, the desktop, a program (a player, an
+archive tool) or a chat to drop its file there. Select several to drag them all; downloads that
+haven't finished stay behind.
+
+- **Windows**: as when you drag files in Explorer, a folder on the same drive gets them moved and
+  another drive gets copies (hold **Shift** to move them, **Ctrl** to copy them, **Alt** for
+  shortcuts). A download follows its moved file: the list and **Open** find it in its new place.
+- **Linux and macOS**: the files are copied where you drop them, and the downloads keep theirs.
+  Press **Escape** before you let go to cancel the drag. On Linux this works in X11 sessions and
+  in Wayland sessions where MDM's windows run through XWayland (MDM's choice on GNOME, KDE Plasma
+  and unscaled screens, see [Getting started](getting-started.md)). Where MDM's windows are
+  Wayland's own (**View → Window system → Wayland**, or a scaled screen on Hyprland, labwc or
+  sway) there is no drag out yet, because the window library MDM uses can't start one there: use
+  **Open folder** and drag the file from your file manager.
 
 The right-click menu has everything you can do with a download: **Open**, **Open with...**, **Preview**, **Open folder**, **Move/Rename**, **Redownload**, **Resume Download**, **Stop Download**, **Refresh download address**, **Verify checksum...**, **Remove**, **Add to queue** and **Properties**.
 

@@ -383,7 +383,9 @@ right-to-left window.
   each download is in) and optional **Download duration** (active time per download) and
   **Average speed** among them,
   choose them and their order in the **Columns** window (from the keyboard too), and filter any
-  column ([how](docs/download-list.md)). Finished downloads whose file is gone are greyed out,
+  column ([how](docs/download-list.md)). Drag finished downloads out of the list onto a
+  folder, the desktop or another app, one or several, on Windows, Linux and macOS
+  ([how](docs/download-list.md#dragging-files-out-of-the-list)). Finished downloads whose file is gone are greyed out,
   and **Delete Missing** clears them from the list after asking
   ([how](docs/download-list.md#downloads-whose-file-is-gone)). A finished file deleted with its
   download goes to the **Recycle Bin** (the Trash on macOS and Linux), so you can restore it

@@ -39,7 +39,8 @@ folder in **Download File Info**. Downloads already in the list stay where they 
 The pane on the left has four branches. **All Downloads** holds everything, **Unfinished** what
 isn't complete yet and **Finished** what is, each by category. **Queues** lists each queue. The
 top branches show how many downloads they hold, and right-click → **Browse** opens a category's
-folder.
+folder. Drag finished downloads out of the list onto a folder, the desktop or another app, one or
+several at once, on Windows, Linux and macOS.
 
 ![The Categories pane: All Downloads with a category per file type, Unfinished, Finished and Queues](images/help/list-categories.webp)
 *All Downloads, Unfinished, Finished and Queues, each by category.*

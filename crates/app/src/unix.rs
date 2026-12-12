@@ -9609,3 +9609,678 @@ mod mac_chrome_tests {
         assert_eq!(mac_double_click(None), DoubleClick::Maximize);
     }
 }
+
+/// A drag of downloads' files out of MDM is under way ([`drag_files_out`]): one at a time, the
+/// mouse holds only one.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+static DRAGGING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// When the last drag out ended.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+static DRAG_ENDED: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+
+/// A drag out is under way, or ended a moment ago (`win32::dragging_out`'s counterpart): Enter
+/// and Escape pressed for the drag aren't the list's or the window's.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub fn dragging_out() -> bool {
+    use std::sync::atomic::Ordering;
+    DRAGGING.load(Ordering::Acquire)
+        || DRAG_ENDED
+            .lock()
+            .ok()
+            .and_then(|t| *t)
+            .is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(500))
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+fn drag_ended() {
+    if let Ok(mut t) = DRAG_ENDED.lock() {
+        *t = Some(std::time::Instant::now());
+    }
+    DRAGGING.store(false, std::sync::atomic::Ordering::Release);
+}
+
+/// Linux: Escape was pressed in the window during a drag out ([`xdnd`] has no keys of its own).
+#[cfg(target_os = "linux")]
+static DRAG_CANCEL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Linux: whether the window under the pointer takes the files: 0 none or not said, 1 refused,
+/// 2 taken.
+#[cfg(target_os = "linux")]
+static DRAG_TAKEN: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+/// Linux: end the drag out under way without dropping (Escape in the window).
+#[cfg(target_os = "linux")]
+pub fn cancel_drag_out() {
+    DRAG_CANCEL.store(true, std::sync::atomic::Ordering::Release);
+}
+
+/// Linux: during a drag out, whether the window under the pointer takes the files, for the
+/// pointer's shape (the window keeps the pointer during the drag, so its shape shows); `None`
+/// with no drag.
+#[cfg(target_os = "linux")]
+pub fn drag_out_taken() -> Option<bool> {
+    use std::sync::atomic::Ordering;
+    DRAGGING
+        .load(Ordering::Acquire)
+        .then(|| DRAG_TAKEN.load(Ordering::Acquire) == 2)
+}
+
+/// Linux: drag `files` out of MDM's window, as a file manager drags files
+/// (`win32::drag_files_out`'s counterpart, #1210): XDND, the drag protocol of X11, offering the
+/// files' addresses (`text/uri-list`) as a copy, to a file manager's folder, the desktop, a mail
+/// or a chat. The download keeps its file: nothing to follow. The drag runs on a thread of its
+/// own, with a connection of its own (none is opened on the window's thread, #1292), and the
+/// files are looked for there (#743): those that aren't there are left out, and with none there
+/// is no drag.
+///
+/// The window keeps the pointer while the button is held (X11 gives it to the window it was
+/// pressed in), so the drag follows the pointer by asking where it is, sees the button let go,
+/// and drops there; the window shows whether the window under the pointer takes the files
+/// ([`drag_out_taken`]) and gives Escape to [`cancel_drag_out`]. A window of MDM's own takes
+/// nothing: a file dropped back isn't added as a download.
+///
+/// MDM's own Wayland windows (`MDM_WAYLAND=1`, View → Window system, or a scaled screen without
+/// XSETTINGS, `choose_window_system`) have no drag out: a Wayland drag starts from the button
+/// press's serial (`wl_data_device.start_drag`), which winit 0.30 keeps to itself and gives no
+/// way to use. XWayland's windows, MDM's default in a Wayland session, have it.
+#[cfg(target_os = "linux")]
+pub fn drag_files_out(ctx: &egui::Context, files: Vec<PathBuf>) {
+    use std::sync::atomic::Ordering;
+    if on_wayland() {
+        tracing::info!("drag out: none on Wayland's windows (winit gives no drag source there)");
+        return;
+    }
+    if DRAGGING.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    DRAG_CANCEL.store(false, Ordering::Release);
+    DRAG_TAKEN.store(0, Ordering::Release);
+    let wake = ctx.clone();
+    let spawned = std::thread::Builder::new()
+        .name("drag out".into())
+        .spawn(move || {
+            let there: Vec<PathBuf> = files.into_iter().filter(|f| f.exists()).collect();
+            let urls = crate::dialogs::file_urls(&there);
+            let changed = || wake.request_repaint();
+            if !urls.is_empty() {
+                match xdnd::drag(&crate::dialogs::uri_list(&urls), &changed) {
+                    Ok(true) => tracing::info!("drag out: {} file(s) dropped", urls.len()),
+                    Ok(false) => tracing::info!("drag out: not dropped"),
+                    Err(e) => tracing::warn!("drag out: {e}"),
+                }
+            }
+            drag_ended();
+            wake.request_repaint();
+        });
+    if let Err(e) = spawned {
+        tracing::warn!("drag out: {e}");
+        DRAGGING.store(false, Ordering::Release);
+    }
+}
+
+/// Linux: the source side of XDND (freedesktop.org's Drag-and-Drop Protocol for the X Window
+/// System, version 5), for [`drag_files_out`].
+#[cfg(target_os = "linux")]
+mod xdnd {
+    use std::error::Error;
+    use std::sync::atomic::Ordering;
+    use std::time::{Duration, Instant};
+
+    use x11rb::connection::Connection;
+    use x11rb::protocol::Event;
+    use x11rb::protocol::xproto::{
+        AtomEnum, ClientMessageEvent, ConnectionExt as _, CreateWindowAux, EventMask, KeyButMask,
+        PropMode, SELECTION_NOTIFY_EVENT, SelectionNotifyEvent, SelectionRequestEvent, WindowClass,
+    };
+    use x11rb::rust_connection::RustConnection;
+    use x11rb::wrapper::ConnectionExt as _;
+
+    x11rb::atom_manager! {
+        Atoms: AtomsCookie {
+            XdndAware,
+            XdndProxy,
+            XdndEnter,
+            XdndPosition,
+            XdndStatus,
+            XdndLeave,
+            XdndDrop,
+            XdndFinished,
+            XdndSelection,
+            XdndActionCopy,
+            TARGETS,
+            _NET_WM_PID,
+            MDM_DRAG_TIME,
+            URI_LIST: b"text/uri-list",
+        }
+    }
+
+    /// The protocol's version MDM speaks; targets of version 3 and later are spoken to in theirs.
+    const VERSION: u32 = 5;
+    /// How often the pointer is asked where it is.
+    const POLL: Duration = Duration::from_millis(10);
+    /// How long a target that was dropped on has to ask for the files and say it's done.
+    const FINISH_WAIT: Duration = Duration::from_secs(10);
+    /// How long the last position's answer is waited for once the button is let go.
+    const STATUS_WAIT: Duration = Duration::from_millis(500);
+
+    /// The window under the pointer that takes drops: `to` gets the messages (its proxy, or
+    /// itself).
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    struct Target {
+        window: u32,
+        to: u32,
+        version: u32,
+    }
+
+    struct Drag<'a> {
+        conn: RustConnection,
+        atoms: Atoms,
+        root: u32,
+        /// Our window: the selection's owner and the messages' source.
+        me: u32,
+        uris: &'a str,
+        over: Option<Target>,
+        /// The target said it takes the files at the last position.
+        taken: bool,
+        /// A position went to the target and its answer hasn't come.
+        waiting: bool,
+        /// The target that was dropped on said it's done (and whether it took them).
+        finished: Option<bool>,
+        /// The server's time at the start, and when that was.
+        time: (u32, Instant),
+    }
+
+    /// Drag the files of `uris` (`text/uri-list`) from where the pointer is until the button is
+    /// let go (or Escape): whether a target took them. `changed`: the target under the pointer
+    /// or its answer changed (the window shows it).
+    pub fn drag(uris: &str, changed: &dyn Fn()) -> Result<bool, Box<dyn Error>> {
+        let (conn, screen) = RustConnection::connect(None)?;
+        let root = conn.setup().roots.get(screen).ok_or("no such screen")?.root;
+        let atoms = Atoms::new(&conn)?.reply()?;
+        let me = conn.generate_id()?;
+        conn.create_window(
+            0,
+            me,
+            root,
+            -10,
+            -10,
+            1,
+            1,
+            0,
+            WindowClass::INPUT_ONLY,
+            0,
+            &CreateWindowAux::new()
+                .override_redirect(1)
+                .event_mask(EventMask::PROPERTY_CHANGE),
+        )?;
+        let started = server_time(&conn, me, atoms.MDM_DRAG_TIME)?;
+        let mut d = Drag {
+            conn,
+            atoms,
+            root,
+            me,
+            uris,
+            over: None,
+            taken: false,
+            waiting: false,
+            finished: None,
+            time: (started, Instant::now()),
+        };
+        d.conn
+            .set_selection_owner(me, d.atoms.XdndSelection, started)?;
+        if d.conn
+            .get_selection_owner(d.atoms.XdndSelection)?
+            .reply()?
+            .owner
+            != me
+        {
+            return Err("the drag's selection couldn't be taken".into());
+        }
+        d.run(changed)
+    }
+
+    /// The server's time now: a property changed on our window says it (ICCCM's way to get one
+    /// without an event from the user).
+    fn server_time(conn: &RustConnection, me: u32, atom: u32) -> Result<u32, Box<dyn Error>> {
+        conn.change_property8(PropMode::APPEND, me, atom, AtomEnum::STRING, &[])?;
+        conn.flush()?;
+        loop {
+            if let Event::PropertyNotify(e) = conn.wait_for_event()?
+                && e.window == me
+            {
+                return Ok(e.time);
+            }
+        }
+    }
+
+    impl Drag<'_> {
+        fn now(&self) -> u32 {
+            let (t, at) = self.time;
+            t.wrapping_add(at.elapsed().as_millis() as u32)
+        }
+
+        fn run(&mut self, changed: &dyn Fn()) -> Result<bool, Box<dyn Error>> {
+            let mut last = None;
+            let mut moved = false;
+            loop {
+                let was = (self.over, self.taken);
+                self.events()?;
+                if super::DRAG_CANCEL.load(Ordering::Acquire) {
+                    self.leave()?;
+                    return Ok(false);
+                }
+                let p = self.conn.query_pointer(self.root)?.reply()?;
+                if !p.mask.contains(KeyButMask::BUTTON1) {
+                    return self.drop_here();
+                }
+                let at = (p.root_x, p.root_y);
+                if last != Some(at) {
+                    last = Some(at);
+                    moved = true;
+                    let found = if p.same_screen {
+                        self.target_at()?
+                    } else {
+                        None
+                    };
+                    if found != self.over {
+                        self.leave()?;
+                        if let Some(t) = found {
+                            let data = [self.me, t.version << 24, self.atoms.URI_LIST, 0, 0];
+                            self.send(t, self.atoms.XdndEnter, data)?;
+                            self.over = Some(t);
+                        }
+                    }
+                }
+                if moved
+                    && !self.waiting
+                    && let Some(t) = self.over
+                {
+                    let xy = ((at.0 as u16 as u32) << 16) | at.1 as u16 as u32;
+                    let data = [self.me, 0, xy, self.now(), self.atoms.XdndActionCopy];
+                    self.send(t, self.atoms.XdndPosition, data)?;
+                    self.waiting = true;
+                    moved = false;
+                }
+                if was != (self.over, self.taken) {
+                    let taken = if self.over.is_some() && self.taken {
+                        2
+                    } else {
+                        1
+                    };
+                    super::DRAG_TAKEN.store(taken, Ordering::Release);
+                    changed();
+                }
+                // sleep-ok: a poll's pause (X11 tells the drag nothing of the pointer)
+                std::thread::sleep(POLL);
+            }
+        }
+
+        /// The button was let go: drop on the target if it takes the files, and serve them
+        /// until it says it's done.
+        fn drop_here(&mut self) -> Result<bool, Box<dyn Error>> {
+            let Some(t) = self.over else {
+                return Ok(false);
+            };
+            let asked = Instant::now();
+            while self.waiting && asked.elapsed() < STATUS_WAIT {
+                // sleep-ok: a poll's pause (X11 tells the drag nothing of the pointer)
+                std::thread::sleep(POLL);
+                self.events()?;
+            }
+            if !self.taken {
+                self.leave()?;
+                return Ok(false);
+            }
+            self.send(t, self.atoms.XdndDrop, [self.me, 0, self.now(), 0, 0])?;
+            let dropped = Instant::now();
+            while self.finished.is_none() && dropped.elapsed() < FINISH_WAIT {
+                // sleep-ok: a poll's pause (X11 tells the drag nothing of the pointer)
+                std::thread::sleep(POLL);
+                self.events()?;
+            }
+            Ok(self.finished.unwrap_or(false))
+        }
+
+        fn leave(&mut self) -> Result<(), Box<dyn Error>> {
+            if let Some(t) = self.over.take() {
+                self.send(t, self.atoms.XdndLeave, [self.me, 0, 0, 0, 0])?;
+            }
+            self.taken = false;
+            self.waiting = false;
+            Ok(())
+        }
+
+        fn send(&self, t: Target, kind: u32, data: [u32; 5]) -> Result<(), Box<dyn Error>> {
+            let message = ClientMessageEvent::new(32, t.window, kind, data);
+            self.conn
+                .send_event(false, t.to, EventMask::NO_EVENT, message)?;
+            self.conn.flush()?;
+            Ok(())
+        }
+
+        /// What came: the target's answers, and its requests for the files.
+        fn events(&mut self) -> Result<(), Box<dyn Error>> {
+            while let Some(event) = self.conn.poll_for_event()? {
+                match event {
+                    Event::ClientMessage(m) if m.format == 32 => {
+                        let d = m.data.as_data32();
+                        let from_target = self.over.is_some_and(|t| t.window == d[0]);
+                        if m.type_ == self.atoms.XdndStatus && from_target {
+                            self.waiting = false;
+                            self.taken = d[1] & 1 != 0;
+                        } else if m.type_ == self.atoms.XdndFinished && from_target {
+                            // Before version 5 a target says nothing of the outcome.
+                            let version = self.over.map_or(VERSION, |t| t.version);
+                            self.finished = Some(version < 5 || d[1] & 1 != 0);
+                        }
+                    }
+                    Event::SelectionRequest(r) => self.give(&r)?,
+                    _ => {}
+                }
+            }
+            Ok(())
+        }
+
+        /// A request for the drag's data: the files' addresses, or the forms they come in.
+        fn give(&self, r: &SelectionRequestEvent) -> Result<(), Box<dyn Error>> {
+            let (atoms, conn) = (&self.atoms, &self.conn);
+            // ICCCM: a requestor of the old kind names no property; the target's name is used.
+            let property = if r.property == x11rb::NONE {
+                r.target
+            } else {
+                r.property
+            };
+            let given = if r.selection != atoms.XdndSelection {
+                false
+            } else if r.target == atoms.TARGETS {
+                let forms = [atoms.TARGETS, atoms.URI_LIST];
+                conn.change_property32(
+                    PropMode::REPLACE,
+                    r.requestor,
+                    property,
+                    AtomEnum::ATOM,
+                    &forms,
+                )?;
+                true
+            } else if r.target == atoms.URI_LIST {
+                conn.change_property8(
+                    PropMode::REPLACE,
+                    r.requestor,
+                    property,
+                    atoms.URI_LIST,
+                    self.uris.as_bytes(),
+                )?;
+                true
+            } else {
+                false
+            };
+            let said = SelectionNotifyEvent {
+                response_type: SELECTION_NOTIFY_EVENT,
+                sequence: 0,
+                time: r.time,
+                requestor: r.requestor,
+                selection: r.selection,
+                target: r.target,
+                property: if given { property } else { x11rb::NONE },
+            };
+            conn.send_event(false, r.requestor, EventMask::NO_EVENT, said)?;
+            conn.flush()?;
+            Ok(())
+        }
+
+        /// The window under the pointer that takes drops: from the root down, the first that
+        /// says so (XdndAware, itself or through its proxy), not one of MDM's own.
+        fn target_at(&self) -> Result<Option<Target>, Box<dyn Error>> {
+            let mut w = self.root;
+            loop {
+                let child = self.conn.query_pointer(w)?.reply()?.child;
+                if child == x11rb::NONE {
+                    return Ok(None);
+                }
+                let to = self.proxy(child)?.unwrap_or(child);
+                if let Some(version) = self.aware(to)? {
+                    if self.ours(child)? {
+                        return Ok(None);
+                    }
+                    return Ok(Some(Target {
+                        window: child,
+                        to,
+                        version: version.min(VERSION),
+                    }));
+                }
+                w = child;
+            }
+        }
+
+        /// The XDND version `w` speaks, if it takes drops in one MDM can speak (3 and later).
+        fn aware(&self, w: u32) -> Result<Option<u32>, Box<dyn Error>> {
+            let r = self
+                .conn
+                .get_property(false, w, self.atoms.XdndAware, AtomEnum::ATOM, 0, 1)?
+                .reply()?;
+            Ok(r.value32().and_then(|mut v| v.next()).filter(|v| *v >= 3))
+        }
+
+        /// The window `w` has its drops go to, if one: a proxy names itself as its own proxy.
+        fn proxy(&self, w: u32) -> Result<Option<u32>, Box<dyn Error>> {
+            let read = |w: u32| -> Result<Option<u32>, Box<dyn Error>> {
+                let r = self
+                    .conn
+                    .get_property(false, w, self.atoms.XdndProxy, AtomEnum::WINDOW, 0, 1)?
+                    .reply()?;
+                Ok(r.value32().and_then(|mut v| v.next()))
+            };
+            Ok(match read(w)? {
+                Some(p) if read(p).ok().flatten() == Some(p) => Some(p),
+                _ => None,
+            })
+        }
+
+        /// `w` is one of MDM's windows.
+        fn ours(&self, w: u32) -> Result<bool, Box<dyn Error>> {
+            if w == super::MAIN_X11_WINDOW.load(Ordering::Relaxed) {
+                return Ok(true);
+            }
+            let r = self
+                .conn
+                .get_property(false, w, self.atoms._NET_WM_PID, AtomEnum::CARDINAL, 0, 1)?
+                .reply()?;
+            Ok(r.value32().and_then(|mut v| v.next()) == Some(std::process::id()))
+        }
+    }
+}
+
+/// macOS: drag `files` out of MDM's window, as Finder drags files (`win32::drag_files_out`'s
+/// counterpart, #1210): an AppKit dragging session whose items are the files' URLs (the
+/// pasteboard's file URLs, [`crate::dialogs::file_urls`]), offered as a copy, to a Finder window,
+/// the desktop, Mail or a chat. The download keeps its file: nothing to follow. AppKit starts it
+/// on the window's thread from the mouse event that moved the pointer, runs it in its own event
+/// tracking, and doesn't wait for it. The files aren't looked for first (no file call on the
+/// window's thread, #1292): a file that's gone is refused where it's dropped.
+#[cfg(target_os = "macos")]
+pub fn drag_files_out(_ctx: &egui::Context, files: Vec<PathBuf>) {
+    use std::sync::atomic::Ordering;
+    let urls = crate::dialogs::file_urls(&files);
+    if urls.is_empty() || DRAGGING.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    if let Err(e) = mac_drag::drag(&urls) {
+        tracing::warn!("drag out: {e}");
+        DRAGGING.store(false, Ordering::Release);
+    }
+}
+
+/// macOS: AppKit's side of [`drag_files_out`].
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+mod mac_drag {
+    use std::cell::OnceCell;
+    use std::sync::atomic::{AtomicIsize, Ordering};
+
+    use objc2::rc::Retained;
+    use objc2::runtime::{AnyObject, NSObjectProtocol, ProtocolObject};
+    use objc2::{AllocAnyThread as _, MainThreadMarker, MainThreadOnly, define_class, msg_send};
+    use objc2_app_kit::{
+        NSApplication, NSDragOperation, NSDraggingContext, NSDraggingItem, NSDraggingSession,
+        NSDraggingSource, NSEvent, NSEventModifierFlags, NSEventType, NSImage,
+    };
+    use objc2_foundation::{NSArray, NSObject, NSPoint, NSRect, NSSize, NSString, NSURL};
+
+    /// The window the drag started from, by its number: it gets the button's release.
+    static FROM: AtomicIsize = AtomicIsize::new(0);
+
+    define_class!(
+        // SAFETY: NSObject has no subclassing requirements, and DragOut doesn't implement Drop.
+        #[unsafe(super(NSObject))]
+        #[thread_kind = MainThreadOnly]
+        #[name = "MDMDragOut"]
+        struct DragOut;
+
+        unsafe impl NSObjectProtocol for DragOut {}
+
+        unsafe impl NSDraggingSource for DragOut {
+            /// A copy, wherever it goes: the download keeps its file.
+            #[unsafe(method(draggingSession:sourceOperationMaskForDraggingContext:))]
+            fn operations(
+                &self,
+                _session: &NSDraggingSession,
+                _context: NSDraggingContext,
+            ) -> NSDragOperation {
+                NSDragOperation::Copy
+            }
+
+            #[unsafe(method(draggingSession:endedAtPoint:operation:))]
+            fn ended(
+                &self,
+                _session: &NSDraggingSession,
+                _at: NSPoint,
+                operation: NSDragOperation,
+            ) {
+                if operation == NSDragOperation::None {
+                    tracing::info!("drag out: not dropped");
+                } else {
+                    tracing::info!("drag out: dropped");
+                }
+                super::drag_ended();
+                release_button(self.mtm());
+            }
+        }
+    );
+
+    thread_local! {
+        /// The drags' source, made once: a session doesn't keep its source.
+        static SOURCE: OnceCell<Retained<DragOut>> = const { OnceCell::new() };
+    }
+
+    /// Start the session for `urls` (file URLs) from the event that moved the pointer.
+    pub fn drag(urls: &[String]) -> Result<(), String> {
+        let mtm = MainThreadMarker::new().ok_or("not on the window's thread")?;
+        let app = NSApplication::sharedApplication(mtm);
+        let current = app.currentEvent().ok_or("no event")?;
+        let window = current
+            .window(mtm)
+            .or_else(|| app.keyWindow())
+            .ok_or("no window")?;
+        let view = window.contentView().ok_or("no view")?;
+        // AppKit starts a drag from the press or a move with the button held; the window's frame
+        // may run on another event (a timer's): a move is made for it, at the pointer.
+        let event = match current.r#type() {
+            NSEventType::LeftMouseDragged | NSEventType::LeftMouseDown => current,
+            _ => mouse_event(
+                &window,
+                NSEventType::LeftMouseDragged,
+                current.timestamp(),
+                1.0,
+            )
+            .ok_or("no event to start from")?,
+        };
+        FROM.store(window.windowNumber(), Ordering::Relaxed);
+        let at = view.convertPoint_fromView(event.locationInWindow(), None);
+        let picture = NSImage::imageNamed(&NSString::from_str(if urls.len() > 1 {
+            "NSMultipleDocuments"
+        } else {
+            "NSGenericDocument"
+        }));
+        let items: Vec<Retained<NSDraggingItem>> = urls
+            .iter()
+            .filter_map(|u| NSURL::URLWithString(&NSString::from_str(u)))
+            .enumerate()
+            .map(|(i, url)| {
+                let item = NSDraggingItem::initWithPasteboardWriter(
+                    NSDraggingItem::alloc(),
+                    ProtocolObject::from_ref(&*url),
+                );
+                // Fanned out a little under the pointer, as Finder shows several.
+                let step = (i.min(4) as f64) * 6.0;
+                let frame = NSRect::new(
+                    NSPoint::new(at.x - 16.0 + step, at.y - 16.0 - step),
+                    NSSize::new(32.0, 32.0),
+                );
+                let contents: Option<&AnyObject> = picture.as_deref().map(|p| {
+                    let p: &AnyObject = p;
+                    p
+                });
+                // SAFETY: an image is what a dragging item's contents may be (or none).
+                unsafe { item.setDraggingFrame_contents(frame, contents) };
+                item
+            })
+            .collect();
+        if items.is_empty() {
+            return Err("no file address".into());
+        }
+        let source = SOURCE.with(|s| {
+            s.get_or_init(|| {
+                let this = DragOut::alloc(mtm).set_ivars(());
+                // SAFETY: NSObject's init, on the object just allocated.
+                unsafe { msg_send![super(this), init] }
+            })
+            .clone()
+        });
+        let session = view.beginDraggingSessionWithItems_event_source(
+            &NSArray::from_retained_slice(&items),
+            &event,
+            ProtocolObject::from_ref(&*source),
+        );
+        session.setAnimatesToStartingPositionsOnCancelOrFail(true);
+        Ok(())
+    }
+
+    /// A mouse event of `kind` in `window`, at the pointer.
+    fn mouse_event(
+        window: &objc2_app_kit::NSWindow,
+        kind: NSEventType,
+        time: f64,
+        pressure: f32,
+    ) -> Option<Retained<NSEvent>> {
+        NSEvent::mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure(
+            kind,
+            window.convertPointFromScreen(NSEvent::mouseLocation()),
+            NSEventModifierFlags::empty(),
+            time,
+            window.windowNumber(),
+            None,
+            0,
+            1,
+            pressure,
+        )
+    }
+
+    /// AppKit's drag took the button's release, so the window never saw it: told now, at the
+    /// pointer, as `win32::release_button` does (without it the window still thought the button
+    /// held, and its next click only ended that).
+    fn release_button(mtm: MainThreadMarker) {
+        if NSEvent::pressedMouseButtons() & 1 != 0 {
+            return;
+        }
+        let app = NSApplication::sharedApplication(mtm);
+        let Some(window) = app
+            .windowWithWindowNumber(FROM.load(Ordering::Relaxed))
+            .or_else(|| app.keyWindow())
+        else {
+            return;
+        };
+        let time = app.currentEvent().map_or(0.0, |e| e.timestamp());
+        if let Some(up) = mouse_event(&window, NSEventType::LeftMouseUp, time, 0.0) {
+            app.postEvent_atStart(&up, false);
+        }
+    }
+}

@@ -7169,9 +7169,14 @@ pub fn dragged_out() -> Vec<Followed> {
 /// interface language), as Explorer drags files: Download complete's grip and the list's rows
 /// share it. The files are looked for beside the window, with the drag (#743): those not there
 /// are left out. Where a move took each one comes back to the app (`dragged_out`), however late.
-/// Windows only: dragging files out to another program goes through OLE there; Linux and macOS
-/// have no such drag yet (their window library has no drag source), so nothing starts one there.
-#[cfg(windows)]
+///
+/// Windows: OLE's drag, which offers a move too ([`crate::win32::drag_files_out`]). Linux (X11
+/// and XWayland: XDND) and macOS (AppKit's dragging session): the files' addresses
+/// ([`file_urls`]) as a copy, so the download keeps its file and nothing is followed
+/// ([`crate::unix::drag_files_out`]); MDM's own Wayland windows have none (winit gives no drag
+/// source there, the function says why). Android has no drag of files between apps from a list:
+/// Share is the way there.
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
 pub fn drag_downloads_out(
     ctx: &egui::Context,
     title: &str,
@@ -7185,6 +7190,25 @@ pub fn drag_downloads_out(
             paths.push(f.clone());
         }
     }
+    #[cfg(not(windows))]
+    {
+        // A copy only: the window isn't looked for by its title, and nothing comes back.
+        let _ = (title, dragged_from);
+        crate::unix::drag_files_out(ctx, paths);
+    }
+    #[cfg(windows)]
+    drag_downloads_out_ole(ctx, title, files, paths, dragged_from);
+}
+
+/// Windows' side of [`drag_downloads_out`]: OLE's drag, and the moves it tells followed.
+#[cfg(windows)]
+fn drag_downloads_out_ole(
+    ctx: &egui::Context,
+    title: &str,
+    files: Vec<(u64, PathBuf)>,
+    paths: Vec<PathBuf>,
+    dragged_from: DraggedFrom,
+) {
     let wake = ctx.clone();
     let followed = move |from: PathBuf, out: DraggedOut| {
         let mut told = DRAGGED_OUT.lock().unwrap_or_else(|e| e.into_inner());
@@ -7201,6 +7225,25 @@ pub fn drag_downloads_out(
     if let Err(e) = crate::win32::drag_files_out(title, paths, followed) {
         tracing::warn!("drag out: {e}");
     }
+}
+
+/// The files of a drag out of MDM as file addresses (`file:///home/me/Downloads/a%20b.zip`), one
+/// for each file, in the order given: what XDND's `text/uri-list` and AppKit's pasteboard carry
+/// (Windows' drag carries the paths themselves). A path that can't be one (not absolute) is left
+/// out.
+#[cfg_attr(windows, allow(dead_code))]
+pub fn file_urls(paths: &[PathBuf]) -> Vec<String> {
+    paths
+        .iter()
+        .filter_map(|p| url::Url::from_file_path(p).ok())
+        .map(String::from)
+        .collect()
+}
+
+/// `text/uri-list` (RFC 2483) for [`file_urls`]: each address on its own line, ended by CR LF.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub fn uri_list(urls: &[String]) -> String {
+    urls.iter().map(|u| format!("{u}\r\n")).collect()
 }
 
 /// Something that failed, to tell the user (the app shows it in its notice): from any window,

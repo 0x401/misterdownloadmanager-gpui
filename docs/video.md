@@ -178,8 +178,18 @@ When the video has subtitles, the **Subtitles** list offers them: the uploader's
 - Saved beside the video, they get its name and the language: `My video.fr.srt`. Players such as VLC and MPV pick them up on their own. With ffmpeg they're always SRT; without it, the site's own format (often WebVTT, `.vtt`).
 - **Put them into the video** puts them inside the file instead, as tracks you switch on in the player. It needs ffmpeg, and an MP4 or MKV video. A live stream's recording keeps them beside it ([Recording a live stream](#recording-a-live-stream)).
 - A sound-only choice (**Audio only**, MP3, Opus, FLAC) has no subtitles.
+- **Subtitles only**, the last line of the qualities when the video has subtitles, saves only the subtitles you choose in **Subtitles**, without the video: `My video.fr.srt`, named as the video would be (see [Only the subtitles](#subtitles-only)).
 
 MDM offers the same choice again for the next video when it has that language.
+
+### Only the subtitles {#subtitles-only}
+
+To keep a video's subtitles without the video (to read them, translate them, or add them to a copy you already have), choose **Subtitles only**, after the **Audio only** lines, then the language in **Subtitles**: the uploader's own, **All the uploader's**, or the site's automatic captions. **Download Now** stays greyed until a language is chosen.
+
+- Only the subtitle files are saved, as they would be beside the video: SRT with ffmpeg, the site's own format (often WebVTT, `.vtt`) without it. The video and its sound aren't downloaded.
+- The download's row is the first subtitle file; the others are saved beside it.
+- **Put them into the video**, **Only a part** and the chapters are greyed: there is no video.
+- If the site refuses them, MDM asks once more after 20 seconds, as for a video; if none comes, the download fails and says so.
 
 ### Subtitles the page's own player shows
 

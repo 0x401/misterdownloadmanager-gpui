@@ -236,7 +236,8 @@ enum Cmd {
         /// the best single file; "ba" the sound alone as the site has it (not converted);
         /// "mp3:320", "mp3:256", "mp3:192" or "mp3:128" the sound as an MP3 at that bitrate,
         /// "mp3:0" at its best variable one; "opus:" as Opus; "flac:" as FLAC (lossless, but it
-        /// can't add quality a lossy source doesn't have). Conversions need ffmpeg. Without it
+        /// can't add quality a lossy source doesn't have). Conversions need ffmpeg. "subs:" the
+        /// subtitles alone, those `--subs` names, without the video (#2542). Without it
         /// (and `--quality`), the best, as the Download video window starts on: the best picture
         /// with the best sound joined to it (with ffmpeg), else the best file with both.
         #[arg(short, long, conflicts_with = "quality")]
@@ -1892,7 +1893,11 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
             };
             // A stem no file in the folder has, whatever the extension: yt-dlp takes any
             // `<stem>.*` there as its own (#32). The extension only sizes the name.
-            let ext = mdm_tools::resolve::audio_conversion(&format).map_or("mp4", |a| a.format);
+            let ext = if mdm_tools::resolve::subtitles_only(&format) {
+                "srt"
+            } else {
+                mdm_tools::resolve::audio_conversion(&format).map_or("mp4", |a| a.format)
+            };
             let name = format!("{}.{ext}", mdm_engine::naming::sanitize(&v.title));
             let free = mdm_engine::naming::stem_destination(&output, &name, |_| false);
             let stem = free

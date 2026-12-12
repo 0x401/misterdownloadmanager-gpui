@@ -2589,6 +2589,11 @@ msgstr "표시할 Mister Download Manager 창의 언어를 선택하세요:"
 msgid "Choose the profile's folder"
 msgstr "프로필 폴더 선택"
 
+#. text in the Download video window
+#. why Download Now is greyed in Download video: "Subtitles only" is chosen, and no subtitles are chosen in the Subtitles list
+msgid "Choose the subtitles to save"
+msgstr ""
+
 #. text in netcheck.rs
 #. the network notice's steps (#2545) for the DNS chosen in MDM's Options that doesn't answer; Connection and DNS are names in MDM's Options
 msgid "Choose the system's DNS, or another one, in Options → Connection → DNS."
@@ -10869,6 +10874,21 @@ msgstr "{language} 자막을 다운로드할 수 없습니다. {reason}"
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 msgid "Subtitles in {language} couldn't be downloaded: {site} refused (too many requests)."
 msgstr "{language} 자막을 다운로드할 수 없습니다. {site}에서 거부했습니다(요청이 너무 많음)."
+
+#. text in the Download video window
+#. a choice in the Download video window, after the "Audio only" ones: only the subtitles chosen in the Subtitles list, saved as files (.srt), without the video
+msgid "Subtitles only"
+msgstr ""
+
+#. text in the Download video window
+#. why Part (and the chapters) are greyed in Download video: "Subtitles only" is chosen, which downloads no video
+msgid "Subtitles only downloads no video"
+msgstr ""
+
+#. text in the Download video window
+#. why "Put them into the video" is greyed in Download video: "Subtitles only" is chosen, which saves them as files without the video
+msgid "Subtitles only saves them as files, without the video"
+msgstr ""
 
 #. text in countries.rs
 #. a country's name (where a download's server is)

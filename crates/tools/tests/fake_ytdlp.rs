@@ -42,6 +42,7 @@ fn main() -> ExitCode {
         proxy_checks(&me);
         held_output_checks(&me);
         checks(&me);
+        subs_only_checks(&me);
         job_checks(&me);
         merge_checks(&me);
         list_checks(&me);
@@ -1845,6 +1846,53 @@ fn merge_checks(me: &Path) {
 
 /// #79 and #94: the job never gives up while yt-dlp works, never leaves it running when it does
 /// give up, and mends what a new look-up or a nearby quality can mend.
+/// #2542: Subtitles only saves the subtitles chosen and nothing else: yt-dlp is asked for no
+/// format and skips the download, the first subtitle file is the download's, the others beside
+/// it; refused ones are asked again as beside a video; none saved fails it, said so.
+fn subs_only_checks(me: &Path) {
+    use mdm_tools::resolve::SUBS_ONLY;
+    let subs = |langs: &[&str]| Subs {
+        langs: langs.iter().map(|l| l.to_string()).collect(),
+        automatic: true,
+        // Asked into the video: there is none, so beside it.
+        embed: true,
+    };
+    let (p, files, out) = download_as(me, "", &subs(&["en", "ru"]), SUBS_ONLY, "Talk");
+    match &p.state {
+        State::Done(f) => assert_eq!(f.file_name().unwrap().to_string_lossy(), "Talk.en.srt"),
+        other => panic!("subtitles only: {other:?}"),
+    }
+    assert_eq!(
+        files,
+        ["Talk.en.srt", "Talk.ru.srt"],
+        "no video, only subtitles"
+    );
+    assert_eq!(
+        std::fs::read_to_string(out.path().join("format.txt")).unwrap(),
+        "",
+        "no format asked for"
+    );
+    let side: Vec<String> = p
+        .side_files
+        .iter()
+        .map(|f| f.file_name().unwrap().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(side, ["Talk.ru.srt"]);
+
+    // Refused once: asked again after the pause, as beside a video.
+    let (p, files, _o) = download_as(me, "refuse-once", &subs(&["en"]), SUBS_ONLY, "Talk");
+    assert!(matches!(p.state, State::Done(_)), "{:?}", p.state);
+    assert_eq!(files, ["Talk.en.srt"]);
+
+    // Refused every time, and nothing else chosen: nothing saved, said so.
+    let (p, files, _o) = download_as(me, "refuse-always", &subs(&["en"]), SUBS_ONLY, "Talk");
+    match &p.state {
+        State::Failed(e) => assert!(e.starts_with("No subtitles were saved"), "{e}"),
+        other => panic!("nothing saved: {other:?}"),
+    }
+    assert!(files.is_empty(), "{files:?}");
+}
+
 fn job_checks(me: &Path) {
     let none = Subs::default();
 

@@ -669,7 +669,11 @@ impl VideoDialog {
             .and_then(|l| langs.iter().position(|n| n.code == l.code));
         self.sound_pick = kept.or(preferred).unwrap_or(0);
         self.sound_langs = langs;
-        let choices = mdm_tools::resolve::choices_in(&v, merge, self.sound_code());
+        // With Subtitles only last when the page has subtitles (#2542).
+        let choices = mdm_tools::resolve::with_subtitles_only(
+            mdm_tools::resolve::choices_in(&v, merge, self.sound_code()),
+            &v,
+        );
         // The best, as `video-get` takes it by default (#1240); on a phone, 1080p or less in
         // H.264 when there is one ([`phone_default`]).
         self.chosen = if self.phone {
@@ -743,7 +747,10 @@ impl VideoDialog {
             return;
         };
         let was = choices.get(self.chosen).map(|c| c.label.clone());
-        let again = mdm_tools::resolve::choices_in(&v, merge, self.sound_code());
+        let again = mdm_tools::resolve::with_subtitles_only(
+            mdm_tools::resolve::choices_in(&v, merge, self.sound_code()),
+            &v,
+        );
         self.chosen = was
             .and_then(|l| again.iter().position(|c| c.label == l))
             .or_else(|| mdm_tools::resolve::pick(&again, None).map(|p| p.index))
@@ -774,9 +781,27 @@ impl VideoDialog {
         self.sound_row() + preview
     }
 
+    /// Subtitles only is chosen (#2542): the subtitles saved as files, no video.
+    fn subtitles_only(&self) -> bool {
+        self.list.is_none()
+            && self
+                .video
+                .as_ref()
+                .and_then(|(_, c)| c.get(self.chosen))
+                .is_some_and(|c| mdm_tools::resolve::subtitles_only(&c.selector))
+    }
+
+    /// Why Download Now is greyed while Subtitles only is chosen without subtitles (#2542), in
+    /// English (`why_disabled` translates it).
+    fn subtitles_problem(&self) -> Option<&'static str> {
+        (self.subtitles_only() && self.chosen_subs().langs.is_empty())
+            // i18n: why Download Now is greyed in Download video: "Subtitles only" is chosen, and no subtitles are chosen in the Subtitles list
+            .then_some(crate::i18n::mark("Choose the subtitles to save"))
+    }
+
     /// The part as typed (#1662): none while Part isn't ticked; why it can't be, else.
     pub fn part(&self) -> Result<Option<mdm_tools::part::Part>, mdm_tools::part::Problem> {
-        if !self.part_on || self.list.is_some() {
+        if !self.part_on || self.list.is_some() || self.subtitles_only() {
             return Ok(None);
         }
         let duration = self.video.as_ref().and_then(|(v, _)| v.duration);
@@ -1914,7 +1939,13 @@ impl VideoDialog {
         // A part whose times can't be (#1662): said on Download Now.
         let part_problem = self.part().err();
         let name_problem = self.name_problem();
-        let ready = chosen && !busy && !stale && part_problem.is_none() && name_problem.is_none();
+        let subs_problem = self.subtitles_problem();
+        let ready = chosen
+            && !busy
+            && !stale
+            && part_problem.is_none()
+            && name_problem.is_none()
+            && subs_problem.is_none();
         let kind = |default: bool| match (ready, default) {
             (false, _) => ButtonKind::Disabled,
             (true, true) => ButtonKind::Default,
@@ -2005,6 +2036,10 @@ impl VideoDialog {
         };
         let now = match &name_problem {
             Some(problem) if chosen && !busy && !stale => now.on_hover_text(problem),
+            _ => now,
+        };
+        let now = match subs_problem {
+            Some(problem) if chosen && !busy && !stale => winui::why_disabled(now, true, problem),
             _ => now,
         };
         let now = now.clicked() || (ready && winui::enter_pressed(ui));
@@ -2408,6 +2443,7 @@ impl VideoDialog {
             && !stale
             && self.part().is_ok()
             && self.name_problem().is_none()
+            && self.subtitles_problem().is_none()
     }
 
     /// On a phone, the qualities as a bottom sheet over the page (its options stay under it,
@@ -2714,7 +2750,9 @@ impl VideoDialog {
                 .is_some_and(|c| mdm_tools::resolve::audio_conversion(&c.selector).is_some()),
         };
         let part = self.part_on && self.list.is_none();
-        let can = ffmpeg && !converts && !part;
+        // Subtitles only (#2542) has no video to put chapters in.
+        let alone = self.subtitles_only();
+        let can = ffmpeg && !converts && !part && !alone;
         let mut on = self.chapters && can;
         let resp = winui::checkbox_until(
             ui,
@@ -2750,7 +2788,7 @@ impl VideoDialog {
         // Split into chapters: after Embed chapters on its row, or on a row of its own under it
         // when the two don't fit side by side in this language (the window grows by that row).
         // Greyed without ffmpeg and for a part, which has no chapters.
-        let can_split = ffmpeg && !part;
+        let can_split = ffmpeg && !part && !alone;
         let mut split_on = self.split_chapters && can_split;
         // i18n: checkbox in Download video: split the video into one file per chapter (the whole video is kept too)
         const SPLIT: &str = crate::i18n::mark("Split into chapters");
@@ -2814,7 +2852,8 @@ impl VideoDialog {
         let length = mdm_tools::part::length(duration);
         let hours = length.is_some_and(|l| l >= 3600);
         let looked = self.video.as_ref().is_some_and(|(_, c)| !c.is_empty());
-        let can = ffmpeg && self.list.is_none() && looked && length.is_some();
+        let alone = self.subtitles_only();
+        let can = ffmpeg && self.list.is_none() && looked && length.is_some() && !alone;
         // i18n: checkbox in Download video: download only a part of the video or sound; the From and To boxes follow it
         const ONLY: &str = crate::i18n::mark("Only a part");
         let mut on = self.part_on && can;
@@ -2838,9 +2877,15 @@ impl VideoDialog {
             // i18n: why Part is greyed in Download video: the page is a playlist, whose videos are downloaded whole
             "A playlist's videos are downloaded whole",
         );
+        let tick = winui::why_disabled(
+            tick,
+            ffmpeg && alone,
+            // i18n: why Part (and the chapters) are greyed in Download video: "Subtitles only" is chosen, which downloads no video
+            "Subtitles only downloads no video",
+        );
         winui::why_disabled(
             tick,
-            ffmpeg && self.list.is_none() && looked && length.is_none(),
+            ffmpeg && self.list.is_none() && looked && length.is_none() && !alone,
             // i18n: why Part is greyed in Download video: the site doesn't say how long the video is (a live stream, for one)
             "The site doesn't say how long this video is",
         );
@@ -3085,7 +3130,9 @@ impl VideoDialog {
             .cloned();
         let audio = choice.as_ref().is_some_and(mdm_tools::resolve::is_audio);
         // A part's would be the whole video's, out of step with it (#1662).
-        let on = !self.subs.is_empty() && !audio && !self.part_on;
+        // Subtitles only (#2542) takes them whatever Part says (it has no part).
+        let alone = self.subtitles_only();
+        let on = !self.subs.is_empty() && !audio && (!self.part_on || alone);
         let items = sub_items(&self.subs, self.video.is_some());
         let shown: Vec<&str> = items.iter().map(String::as_str).collect();
         let pick = if on { self.sub_pick } else { 0 };
@@ -3119,9 +3166,15 @@ impl VideoDialog {
             // i18n: why "Put them into the video" is greyed: ffmpeg (a helper program) is not installed
             "This needs ffmpeg",
         );
+        let resp = winui::why_disabled(
+            resp,
+            chosen && ffmpeg && alone,
+            // i18n: why "Put them into the video" is greyed in Download video: "Subtitles only" is chosen, which saves them as files without the video
+            "Subtitles only saves them as files, without the video",
+        );
         winui::why_disabled(
             resp,
-            chosen && ffmpeg && !holds,
+            chosen && ffmpeg && !holds && !alone,
             // i18n: why "Put them into the video" is greyed: the chosen file type can't hold subtitles
             "Only MP4 and MKV videos can hold subtitles",
         );
@@ -3862,6 +3915,10 @@ pub(crate) fn choice_label(label: &str) -> String {
             crate::i18n::t("Most compatible (H.264 + AAC) · {height}"),
             &[("height", &crate::i18n::ltr(height))],
         );
+    }
+    if label == mdm_tools::resolve::SUBS_ONLY_LABEL {
+        // i18n: a choice in the Download video window, after the "Audio only" ones: only the subtitles chosen in the Subtitles list, saved as files (.srt), without the video
+        return crate::i18n::t("Subtitles only").to_owned();
     }
     if let Some(kind) = label.strip_prefix(mdm_tools::resolve::AUDIO_ORIGINAL) {
         return crate::i18n::fmt(
@@ -5295,6 +5352,56 @@ mod tests {
             assert_eq!(d.save_folder(), folder, "quality {pick}");
             assert_eq!(many(&d), (folder, category), "quality {pick}");
         }
+    }
+
+    /// #2542: Subtitles only is the last choice of a video with subtitles (none without); chosen,
+    /// it waits for subtitles to be chosen, has no part, chapters or subtitles in a video, and
+    /// adds a download of the chosen subtitles alone, named as the video would be.
+    #[test]
+    fn subtitles_only_saves_the_chosen_subtitles_alone() {
+        let d = looked_up(false);
+        let (_, choices) = d.video.as_ref().unwrap();
+        assert!(
+            !choices
+                .iter()
+                .any(|c| mdm_tools::resolve::subtitles_only(&c.selector)),
+            "a video without subtitles has none"
+        );
+        let mut d = looked_up(false);
+        d.tools = Some((
+            None,
+            None,
+            Some(mdm_tools::Installed {
+                version: "test".into(),
+                exe: PathBuf::from("ffmpeg"),
+            }),
+            None,
+        ));
+        d.show_sample();
+        d.pick("subtitles only");
+        let (_, choices) = d.video.as_ref().unwrap();
+        assert_eq!(d.chosen, choices.len() - 1, "the last line");
+        assert_eq!(choice_label(&choices[d.chosen].label), "Subtitles only");
+        assert!(d.subtitles_only());
+        d.part_on = true;
+        d.embed = true;
+        d.sub_pick = 0;
+        assert!(!d.ready(), "no subtitles chosen yet");
+        assert_eq!(d.subtitles_problem(), Some("Choose the subtitles to save"));
+        // The first of the uploader's (after None and All the uploader's).
+        d.sub_pick = 2;
+        assert!(d.ready());
+        assert!(matches!(d.part(), Ok(None)), "no part");
+        let Some(VideoOut::One(add)) = d.added() else {
+            panic!("one download")
+        };
+        assert_eq!(add.selector, mdm_tools::resolve::SUBS_ONLY);
+        assert_eq!(add.subs.langs.len(), 1);
+        assert!(!add.subs.embed, "no video to put them in");
+        assert_eq!(
+            add.dest.file_name().unwrap().to_string_lossy(),
+            "A conference talk about download managers, recorded in Lisbon.srt"
+        );
     }
 
     /// #1439: the most compatible choice is said in the user's language, its height as data.

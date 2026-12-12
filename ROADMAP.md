@@ -1038,6 +1038,10 @@ Everything below ships together, in version 0.6.0, the next release.
   own cookies; MDM only reads the file, again for each look-up, and the copy yt-dlp gets is
   deleted when it ends ([#2691](https://github.com/anefzaoui/misterdownloadmanager/issues/2691),
   in [#2737](https://github.com/anefzaoui/misterdownloadmanager/issues/2737))
+- ✅ **Subtitles only** in Download video: a video's subtitles saved as files (the uploader's own
+  or the site's automatic captions), without the video
+  ([#2542](https://github.com/anefzaoui/misterdownloadmanager/issues/2542), from
+  [discussion #2521](https://github.com/anefzaoui/misterdownloadmanager/discussions/2521), in
 - ✅ A playlist's file names from a template: **File names** in the playlist window takes the
   video's number in the list (with leading zeros, so the files sort in order), its title, channel,
   upload date and id, with any text between them, and shows the first file's name under it; the

@@ -759,6 +759,33 @@ pub fn resolve(exe: &Path, url: &str, browser: &proc::FromBrowser) -> Result<Vid
 
 /// The audio choice's label starts with this (the app translates it).
 pub const AUDIO_ONLY: &str = "Audio only";
+
+/// The selector of Download video's "Subtitles only" choice (#2542): the subtitles chosen are
+/// saved as files (`<name>.<language>.srt`, as beside a video), and no video or sound is
+/// downloaded.
+pub const SUBS_ONLY: &str = "subs:";
+/// That choice's label (the app translates it).
+pub const SUBS_ONLY_LABEL: &str = "Subtitles only";
+
+/// A selector that saves only the subtitles ([`SUBS_ONLY`]).
+pub fn subtitles_only(selector: &str) -> bool {
+    selector == SUBS_ONLY
+}
+
+/// Download video's "Subtitles only" line (#2542), after `choices` when the page has subtitles
+/// or automatic captions (and something to download at all). Not in the browser's quality menu,
+/// whose choice downloads at once, with no subtitles chosen.
+pub fn with_subtitles_only(mut choices: Vec<Choice>, v: &Video) -> Vec<Choice> {
+    if !choices.is_empty() && (!v.subtitles.is_empty() || !v.automatic.is_empty()) {
+        choices.push(Choice {
+            label: SUBS_ONLY_LABEL.into(),
+            selector: SUBS_ONLY.into(),
+            ext: "srt".into(),
+            ..Default::default()
+        });
+    }
+    choices
+}
 /// The sound as the site has it, not converted (#70): its label starts with this.
 pub const AUDIO_ORIGINAL: &str = "Audio only original";
 

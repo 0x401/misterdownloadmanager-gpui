@@ -2661,6 +2661,11 @@ msgstr "Valige keel, milles Mister Download Manager oma aknaid näitab:"
 msgid "Choose the profile's folder"
 msgstr "Valige profiili kaust"
 
+#. text in the Download video window
+#. why Download Now is greyed in Download video: "Subtitles only" is chosen, and no subtitles are chosen in the Subtitles list
+msgid "Choose the subtitles to save"
+msgstr ""
+
 #. text in netcheck.rs
 #. the network notice's steps (#2545) for the DNS chosen in MDM's Options that doesn't answer; Connection and DNS are names in MDM's Options
 msgid "Choose the system's DNS, or another one, in Options → Connection → DNS."
@@ -10941,6 +10946,21 @@ msgstr "Subtiitreid keeles {language} ei saanud alla laadida: {reason}"
 #. {site} = a web site's name such as "example.com" (keep the braces as they are)
 msgid "Subtitles in {language} couldn't be downloaded: {site} refused (too many requests)."
 msgstr "Subtiitreid keeles {language} ei saanud alla laadida: {site} keeldus (liiga palju päringuid)."
+
+#. text in the Download video window
+#. a choice in the Download video window, after the "Audio only" ones: only the subtitles chosen in the Subtitles list, saved as files (.srt), without the video
+msgid "Subtitles only"
+msgstr ""
+
+#. text in the Download video window
+#. why Part (and the chapters) are greyed in Download video: "Subtitles only" is chosen, which downloads no video
+msgid "Subtitles only downloads no video"
+msgstr ""
+
+#. text in the Download video window
+#. why "Put them into the video" is greyed in Download video: "Subtitles only" is chosen, which saves them as files without the video
+msgid "Subtitles only saves them as files, without the video"
+msgstr ""
 
 #. text in countries.rs
 #. a country's name (where a download's server is)

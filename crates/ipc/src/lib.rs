@@ -1140,7 +1140,8 @@ pub const FROM_HOST: &str = "/fromhost";
 /// file system tells `Settings.json` from `settings.json`.
 fn show_name(w: &str) -> String {
     let lower = w.to_ascii_lowercase();
-    for mark in [":import:", ":export:"] {
+    // A path, or a new name (`torrent-files:rename:<name>`), keeps its case.
+    for mark in [":import:", ":export:", ":rename:"] {
         if let Some(at) = lower.find(mark).map(|i| i + mark.len()) {
             // ASCII lowercasing keeps every byte where it was: `at` is in both.
             return format!("{}{}", &lower[..at], &w[at..]);
@@ -1232,6 +1233,13 @@ mod tests {
         assert_eq!(
             c.show.as_deref(),
             Some(r"phone-settings:transfer:import:C:\A\B.json")
+        );
+        // #2738: a new name given to Rename keeps its case.
+        let c =
+            parse_args(&["/show".into(), "Torrent-Files:Rename:Bonus Material".into()]).unwrap();
+        assert_eq!(
+            c.show.as_deref(),
+            Some("torrent-files:rename:Bonus Material")
         );
     }
 

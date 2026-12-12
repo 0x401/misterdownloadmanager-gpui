@@ -363,7 +363,7 @@ right-to-left window.
 - **Downloads videos** from web pages (a button appears just above the video, never over the picture, on many pages before it plays, dark or light as the site is; playlists,
   named from a template such as `01 - Title`; subtitles, also those a page's own player shows, the sound alone or the subtitles alone; MP4 or MKV, which keeps every track as it comes; videos that need you signed in, with your browser's cookies or a
   `cookies.txt` you exported, which never leave your computer), **image galleries** with gallery-dl, and **torrents and magnet links**
-  (files picked by search, `*.srt` or a regular expression, each with a priority; sequential order, RSS feeds, your own trackers and an optional public tracker list for more peers; finished torrents share
+  (files picked by search, `*.srt` or a regular expression, each with a priority, renamed inside the torrent while it runs; sequential order, RSS feeds, your own trackers and an optional public tracker list for more peers; finished torrents share
   only once you say yes, stop at a share ratio of 1.00, use at most half your upload speed and pause on metered connections).
 - **Many links at once**: the Link grabber sorts them into packages and extracts the archives
   (zip, 7z, rar) when they're in. Give it an **FTP folder or a web server's "Index of" page** and it

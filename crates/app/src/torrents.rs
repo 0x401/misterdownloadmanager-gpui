@@ -911,6 +911,14 @@ pub enum Act {
     /// running in the list (stopped, or finished and shared), so it is held paused, not left to
     /// fetch the files out of sight.
     Choose { files: Vec<usize>, pause: bool },
+    /// Rename a file or a folder inside it (#2738): part `depth` (0: the top) of file `index`'s
+    /// path becomes `name` (`mdm_torrent::rename_plugin::plan`), on disk too, while it
+    /// downloads or shares.
+    Rename {
+        index: usize,
+        depth: usize,
+        name: String,
+    },
 }
 
 /// A finished action: on which torrent, what was asked, and what it did or why it couldn't.
@@ -932,6 +940,9 @@ pub enum Done {
     /// is.
     PublicListAdded(Option<usize>),
     Chosen,
+    /// Renamed: its record of what it made, now at the new paths (None: the row has none);
+    /// and why it isn't back in the session, if it isn't (it starts again from Resume).
+    Renamed(Option<crate::torrent_ownership::Ownership>, Option<String>),
 }
 
 impl Host {
@@ -1110,7 +1121,136 @@ impl Host {
                 }
                 Ok(Done::Chosen)
             }
+            Act::Rename { index, depth, name } => {
+                self.rename_inside(spec, dest, protected, index, depth, &name)
+                    .await
+            }
         }
+    }
+
+    /// [`Act::Rename`]: the torrent out of the session for a moment (its files closed; it reads
+    /// as it was meanwhile), the file or folder renamed on disk (never over anything there),
+    /// the new paths kept for the engine (`rename_plugin`) and in its record
+    /// (`Ownership::renamed`), then back in the session as it was, its pieces kept. Anything
+    /// that fails before the end is undone, in reverse.
+    async fn rename_inside(
+        &self,
+        spec: &TorrentSpec,
+        dest: &Path,
+        protected: Vec<PathBuf>,
+        index: usize,
+        depth: usize,
+        name: &str,
+    ) -> Result<Done, String> {
+        use mdm_torrent::rename_plugin;
+        let err = |e: mdm_torrent::TorrentError| crate::errors::torrent(&e);
+        let hash = spec.hash.as_str();
+        let data = state_dir().ok_or_else(|| crate::i18n::t("no data folder").to_owned())?;
+        let session_dir = data.join("session");
+        let bytes = read_kept(hash).await?;
+        let b2 = bytes.clone();
+        let (files, original) = tokio::task::spawn_blocking(move || {
+            crate::torrent_rename::ensure_loaded();
+            (
+                mdm_torrent::files_from_bytes(&b2),
+                rename_plugin::original_files(&b2),
+            )
+        })
+        .await
+        .map_err(|e| e.to_string())?;
+        let files = files.map_err(err)?;
+        let plan = rename_plugin::plan(&files, index, depth, name).map_err(|e| plan_error(&e))?;
+        if plan.moved.is_empty() {
+            return Ok(Done::Renamed(spec.ownership.clone(), None));
+        }
+        let owner = match &spec.ownership {
+            Some(o) => o.clone(),
+            None => crate::torrent_ownership::Ownership::recover(&bytes, hash)
+                .map_err(|e| e.to_string())?,
+        };
+        let session = self.get().filter(|t| t.has(hash));
+        let detached = match &session {
+            Some(t) => t.detach_for_a_moment(hash).await.map_err(err)?,
+            None => None,
+        };
+        let (from, to) = (spec.folder.join(&plan.from), spec.folder.join(&plan.to));
+        // Each step; on a failure, the ones before it undone in reverse, and the torrent back
+        // as it was at its old paths.
+        let done = async {
+            let (f2, t2) = (from.clone(), to.clone());
+            tokio::task::spawn_blocking(move || rename_on_disk(&f2, &t2))
+                .await
+                .map_err(|e| e.to_string())??;
+            let (sd, h2, moved, orig) = (
+                session_dir.clone(),
+                hash.to_owned(),
+                plan.moved.clone(),
+                original.clone(),
+            );
+            let kept = tokio::task::spawn_blocking(move || {
+                rename_plugin::set_renamed_files(&sd, &h2, &moved, &orig)
+            })
+            .await
+            .map_err(|e| e.to_string())
+            .and_then(|r| r.map_err(|e| e.to_string()));
+            if let Err(why) = kept {
+                undo_disk(&from, &to).await;
+                return Err(why);
+            }
+            let (o2, d2, pf, pt) = (
+                owner.clone(),
+                data.clone(),
+                plan.from.clone(),
+                plan.to.clone(),
+            );
+            let now = tokio::task::spawn_blocking(move || o2.renamed(&d2, &pf, &pt))
+                .await
+                .map_err(|e| e.to_string())
+                .and_then(|r| r.map_err(|e| e.to_string()));
+            if now.is_err() {
+                // The engine's paths back too, then the files.
+                let back: Vec<(usize, PathBuf)> = plan
+                    .moved
+                    .iter()
+                    .filter_map(|(i, _)| files.get(*i).map(|f| (*i, f.path.clone())))
+                    .collect();
+                let (sd, h2, orig) = (session_dir.clone(), hash.to_owned(), original.clone());
+                let _ = tokio::task::spawn_blocking(move || {
+                    rename_plugin::set_renamed_files(&sd, &h2, &back, &orig)
+                })
+                .await;
+                undo_disk(&from, &to).await;
+            }
+            now
+        }
+        .await;
+        // Back in the session (at the new paths, or at the old ones when it failed), handed
+        // over as at Start.
+        let (at, result) = match done {
+            Ok(now) => {
+                let mut at = spec.clone();
+                at.ownership = Some(now.clone());
+                let kept = spec.ownership.as_ref().map(|_| now);
+                (at, Ok(kept))
+            }
+            Err(why) => (spec.clone(), Err(why)),
+        };
+        let mut sharing = None;
+        if let Some(t) = &session {
+            revoke_grant(hash);
+            let back = match prepare_storage(self, &at, dest, protected).await {
+                Ok(_) => t
+                    .attach(hash, &bytes, &spec.folder, spec.files.clone(), detached)
+                    .await
+                    .map_err(err),
+                Err(e) => Err(e),
+            };
+            if let Err(e) = back {
+                t.forget_moment(hash);
+                sharing = Some(e);
+            }
+        }
+        result.map(|kept| Done::Renamed(kept, sharing))
     }
 
     /// Whether an action is busy with this torrent.
@@ -1765,6 +1905,82 @@ fn chosen_with_parts(session: Option<&Path>, hash: &str, files: &[usize]) -> boo
     })
 }
 
+/// A rename on disk taken back (a later step failed).
+async fn undo_disk(from: &Path, to: &Path) {
+    let (f2, t2) = (from.to_owned(), to.to_owned());
+    let _ = tokio::task::spawn_blocking(move || {
+        if f2.symlink_metadata().is_err() && t2.symlink_metadata().is_ok() {
+            let _ = crate::deferred_rename::rename_entry_io(&t2, &f2);
+        }
+    })
+    .await;
+}
+
+/// Rename `from` to `to` (one name changed, in the same folder) on disk, never over anything
+/// there; nothing at `from` (a file not made yet): nothing to do, as long as `to` is free. A
+/// file another program holds is tried again for a moment.
+fn rename_on_disk(from: &Path, to: &Path) -> Result<(), String> {
+    let taken = || {
+        crate::i18n::fmt(
+            // i18n: Rename inside a torrent refused: something with the new name is already in its folder on the disk; {name} the new name
+            crate::i18n::t("Something named {name} is already in the torrent's folder"),
+            &[(
+                "name",
+                &crate::i18n::isolate(&to.file_name().unwrap_or_default().to_string_lossy()),
+            )],
+        )
+    };
+    if from.symlink_metadata().is_err() {
+        return if to.symlink_metadata().is_ok() {
+            Err(taken())
+        } else {
+            Ok(())
+        };
+    }
+    let mut res = crate::deferred_rename::rename_entry_io(from, to);
+    for _ in 1..6 {
+        match &res {
+            Err(e) if e.kind() != std::io::ErrorKind::AlreadyExists => {
+                std::thread::sleep(std::time::Duration::from_millis(40));
+                res = crate::deferred_rename::rename_entry_io(from, to);
+            }
+            _ => break,
+        }
+    }
+    res.map_err(|e| {
+        if e.kind() == std::io::ErrorKind::AlreadyExists {
+            taken()
+        } else {
+            crate::i18n::fmt(
+                // i18n: Rename inside a torrent failed on the disk; {error} the system's reason
+                crate::i18n::t("It couldn't be renamed on the disk: {error}"),
+                &[("error", &e.to_string())],
+            )
+        }
+    })
+}
+
+/// Why a rename inside a torrent is refused, in the interface language.
+pub fn plan_error(e: &mdm_torrent::rename_plugin::PlanError) -> String {
+    use mdm_torrent::rename_plugin::PlanError as P;
+    match e {
+        // i18n: tooltip on the disabled Rename box for a single-file torrent
+        P::SingleFile => crate::i18n::t("A single-file torrent keeps its name").to_owned(),
+        // i18n: Rename inside a torrent: the file or folder isn't in it (any more)
+        P::NoSuchEntry => crate::i18n::t("This file isn't in the torrent").to_owned(),
+        P::BadName(_) => crate::i18n::t(
+            // i18n: Rename inside a torrent refused: the name typed can't be a file or folder name
+            "This name can't be used: it is empty, holds a character such as / \\ : * ? \" < > |, or ends with a dot or a space",
+        )
+        .to_owned(),
+        P::Taken(path) => crate::i18n::fmt(
+            // i18n: Rename inside a torrent refused: another of its files or folders has this name already; {name} its path in the torrent
+            crate::i18n::t("Another file or folder of this torrent is already named {name}"),
+            &[("name", &crate::i18n::isolate(path))],
+        ),
+    }
+}
+
 /// The engine may not open a torrent's files on the grant it was given for another folder or
 /// another time: used when MDM itself moves, renames or deletes them.
 pub fn revoke_grant(hash: &str) {
@@ -1806,6 +2022,9 @@ async fn prepare_storage_as(
     if let Some(owner) = &spec.ownership {
         host.ownership_ready(owner).await?;
     }
+    // Files renamed inside it (#2738) are checked at their new paths: the saved renames read
+    // once, off the window's thread.
+    let _ = tokio::task::spawn_blocking(crate::torrent_rename::ensure_loaded).await;
     let data = state_dir().ok_or_else(|| crate::i18n::t("no data folder").to_owned())?;
     let path =
         torrent_file(&spec.hash).ok_or_else(|| crate::i18n::t("no data folder").to_owned())?;

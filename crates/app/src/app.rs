@@ -5270,7 +5270,16 @@ impl App {
             // The first download's Torrent → Share limits... (a torrent).
             "share-limits" if first.is_some() => self.run(Cmd::TorrentShareLimits, first, ctx),
             // The first download's Torrent → Files... (a torrent).
-            "torrent-files" if first.is_some() => self.run(Cmd::TorrentFiles, first, ctx),
+            "torrent-files" if first.is_some() => {
+                self.run(Cmd::TorrentFiles, first, ctx);
+                // `torrent-files:rename[:<new name>]`: Rename's box on its first row (#2738).
+                if let Some(rest) = tab.strip_prefix("rename")
+                    && let Some(w) = &mut self.torrent_files
+                {
+                    let name = rest.strip_prefix(':').filter(|n| !n.is_empty());
+                    w.ask_rename(name.map(str::to_owned));
+                }
+            }
             // The first download's Torrent → Save .torrent file as... (MDM_TEST_SAVE_AS answers).
             "save-torrent" if first.is_some() => self.run(Cmd::TorrentSaveFile, first, ctx),
             // rss:rules opens it on its Download rules tab.
@@ -11128,6 +11137,11 @@ impl App {
             else {
                 continue;
             };
+            // A rename refused was asked for in a window: said there and then, not only in
+            // the log.
+            if let (Act::Rename { .. }, Err(e)) = (&o.act, &o.res) {
+                self.notice = Some((crate::i18n::mark("Rename"), e.clone()));
+            }
             let note = match (&o.act, o.res) {
                 (_, Ok(Done::Rechecking)) => {
                     self.torrent_resync.insert(o.hash.clone(), true);
@@ -11154,6 +11168,28 @@ impl App {
                     self.torrent_resync.insert(o.hash.clone(), false);
                     continue;
                 }
+                (act, Ok(Done::Renamed(owner, sharing))) => {
+                    let name = match act {
+                        Act::Rename { name, .. } => name.as_str(),
+                        _ => "",
+                    };
+                    // Its record follows the files to their new paths (#2738).
+                    if let (Some(spec), Some(owner)) = (item.torrent.as_mut(), owner) {
+                        spec.ownership = Some(owner);
+                    }
+                    // Torrent → Files... lists it again, at the new names.
+                    if let Some(w) = self.torrent_files.as_mut().filter(|w| w.id == item.id) {
+                        w.reload = true;
+                    }
+                    if let Some(why) = sharing {
+                        self.notice = Some((crate::i18n::mark("Rename"), why));
+                    }
+                    crate::i18n::fmt(
+                        // i18n: event log entry: a file or folder inside a torrent was renamed (Torrent → Files..., Rename); {name} its new name
+                        crate::i18n::t("Renamed to {name}"),
+                        &[("name", &crate::i18n::isolate(name.trim()))],
+                    )
+                }
                 (act, Err(e)) => crate::i18n::fmt(
                     match act {
                         // i18n: event log entry: Recheck failed, with the reason
@@ -11168,6 +11204,8 @@ impl App {
                         Act::Choose { .. } => {
                             crate::i18n::t("The files could not be chosen: {error}")
                         }
+                        // i18n: event log entry: a file or folder inside a torrent couldn't be renamed, with the reason
+                        Act::Rename { .. } => crate::i18n::t("It couldn't be renamed: {error}"),
                     },
                     &[("error", &e)],
                 ),
@@ -19609,6 +19647,11 @@ impl App {
             }
         }
         if let Some((id, change)) = torrent_files_selection {
+            // Rename inside the torrent (#2738): on the disk and in the session, off this thread.
+            if let Some((index, depth, name)) = change.rename {
+                tracing::info!("torrent files: rename part {depth} of file {index}");
+                self.torrent_act(id, crate::torrents::Act::Rename { index, depth, name });
+            }
             // The priorities first: a file chosen now goes to the session with its own.
             if let Some(levels) = change.priorities {
                 self.set_file_priorities(id, levels);

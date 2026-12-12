@@ -4278,7 +4278,7 @@ impl OptionsDialog {
             406.0,
         );
         let reg = &mut self.s.regional;
-        group(ui, o, 16.0, 92.0, 392.0, 250.0, "Write dates and times");
+        group(ui, o, 16.0, 92.0, 392.0, 222.0, "Write dates and times");
         let system = winui::radio_light(
             ui,
             o + vec2(30.0, 112.0),
@@ -4372,13 +4372,13 @@ impl OptionsDialog {
         let sample = crate::regional::format_with(crate::regional::effective(reg), now);
         // i18n: label before an example date and time written the chosen way
         let label = crate::i18n::t("Example:");
-        text(&p, o.x + 48.0, o.y + 290.0, label, LIGHT_TEXT());
+        text(&p, o.x + 48.0, o.y + 268.0, label, LIGHT_TEXT());
         let lw = winui::text_width(&p, label);
         winui::text_in_window(
             ui,
             &p,
             o.x + 48.0 + lw + 8.0,
-            o.y + 290.0,
+            o.y + 268.0,
             &crate::i18n::ltr(&sample),
             LIGHT_TEXT(),
         );
@@ -4387,9 +4387,18 @@ impl OptionsDialog {
             ui,
             &p,
             o.x + 30.0,
-            o.y + 320.0,
+            o.y + 294.0,
             crate::i18n::t("Used by the list of downloads and the Scheduler."),
             LIGHT_DISABLED(),
+        );
+        // #2674: speeds as internet lines are sold (Mbit/s), everywhere a speed shows.
+        winui::checkbox_light(
+            ui,
+            o + vec2(24.0, 326.0),
+            &mut self.s.speed_bits,
+            // i18n: checkbox, Options → Regional: every download speed shown (the list, the progress window, the tray) in Kbit/s, Mbit/s or Gbit/s instead of KB/sec and MB/sec; sizes and speed limits stay in bytes
+            "Show download speeds in bits per second (Mbit/s)",
+            true,
         );
         self.sound_language(ui, o);
     }

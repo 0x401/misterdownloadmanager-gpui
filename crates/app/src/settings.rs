@@ -408,6 +408,10 @@ pub struct Settings {
     pub capture_min_kb: u64,
     /// Options → Regional: how dates and times are written.
     pub regional: crate::regional::Regional,
+    /// Options → Regional → "Show download speeds in bits per second" (#2674): every speed in
+    /// Kbit/s, Mbit/s or Gbit/s (as internet lines are sold) instead of KB/sec and MB/sec. Off
+    /// by default; sizes stay in bytes, and the Speed Limiter's limits are kept in KBytes/sec.
+    pub speed_bits: bool,
     /// Save to: a folder per category (category label → folder); missing = the default.
     pub category_dirs: Vec<(String, String)>,
     pub change_folder_on_last: bool,
@@ -860,6 +864,7 @@ impl Default for Settings {
             capture_opened: true,
             capture_min_kb: 0,
             regional: crate::regional::Regional::default(),
+            speed_bits: false,
             category_dirs: Vec::new(),
             change_folder_on_last: true,
             one_folder: false,

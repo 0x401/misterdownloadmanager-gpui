@@ -2902,11 +2902,68 @@ pub fn size3(b: u64) -> String {
     }
 }
 
+/// Options → Regional → "Show download speeds in bits per second" (#2674): every speed MDM
+/// shows (the list, the progress window, the status bar and tray tip, the phone, the remote
+/// page, the import review) in Kbit/s, Mbit/s or Gbit/s instead of bytes. Sizes stay in bytes,
+/// and so do speed limits, shown and typed (the Speed Limiter's boxes take KBytes/sec whatever
+/// this says). Off by default; set from the settings when they load and at Options → OK.
+static SPEED_BITS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Show speeds in bits per second from now on (or bytes, `false`).
+pub fn set_speed_bits(on: bool) {
+    SPEED_BITS.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether speeds show in bits per second (Options → Regional).
+pub fn speed_bits() -> bool {
+    SPEED_BITS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Bits a second in the units internet lines are sold in: decimal, as providers rate them
+/// (1 Mbit/s = 1,000,000 bits a second), so a "100 Mbit/s" line reads 100 Mbit/s here. `bps`
+/// is bytes a second; the unit is the largest whose number, as `decimals` digits show it,
+/// stays under 1000 (999.9996 Kbit/s at three decimals is "1.000 Mbit/s").
+fn bits_text(bps: f64, decimals: usize) -> String {
+    let bits = bps * 8.0;
+    if shown(bits, 1_000_000.0, decimals) >= 1000.0 {
+        bits_in(bits / 1e9, decimals, "{n} Gbit/s")
+    } else if shown(bits, 1000.0, decimals) >= 1000.0 {
+        bits_in(bits / 1e6, decimals, "{n} Mbit/s")
+    } else {
+        bits_in(bits / 1e3, decimals, "{n} Kbit/s")
+    }
+}
+
+/// `n` in a bits unit's `template`, in the interface language's digits and words.
+fn bits_in(n: f64, decimals: usize, template: &str) -> String {
+    if english() {
+        template.replace("{n}", &format!("{n:.decimals$}")) // not translated: English path
+    } else {
+        unit(n, decimals, template)
+    }
+}
+
 /// A speed as the phone writes it everywhere (rows, the card, notifications): `487 KB/s`,
 /// `1.4 MB/s`, no decimals under a megabyte and one above, in the interface language's digits
-/// and unit words ("/sec" shortened to "/s" where the words have it).
+/// and unit words ("/sec" shortened to "/s" where the words have it). In bits: `950 Kbit/s`,
+/// `11.7 Mbit/s`.
 pub fn phone_speed(bps: f64) -> String {
+    phone_speed_in(bps, speed_bits())
+}
+
+fn phone_speed_in(bps: f64, bits: bool) -> String {
     let bps = if bps > 0.0 { bps } else { 0.0 };
+    if bits {
+        // Whole Kbit/s under a megabit (as it shows), then one decimal.
+        let bits = bps * 8.0;
+        return if shown(bits, 1000.0, 0) < 1000.0 {
+            bits_in(bits / 1e3, 0, "{n} Kbit/s")
+        } else if shown(bits, 1_000_000.0, 1) < 1000.0 {
+            bits_in(bits / 1e6, 1, "{n} Mbit/s")
+        } else {
+            bits_in(bits / 1e9, 1, "{n} Gbit/s")
+        };
+    }
     let mb = shown(bps, 1024.0, 0) >= 1024.0;
     let text = if !english() {
         if mb {
@@ -2922,10 +2979,18 @@ pub fn phone_speed(bps: f64) -> String {
     text.replace("/sec", "/s")
 }
 
-/// `11.623 MB/sec`, `512.000 KB/sec` (IDM's progress dialog uses three decimals). No speed
-/// (negative zero, which an empty sum of speeds is, or not a number) is `0.000 KB/sec`.
+/// `11.623 MB/sec`, `512.000 KB/sec` (IDM's progress dialog uses three decimals); in bits
+/// `97.502 Mbit/s`. No speed (negative zero, which an empty sum of speeds is, or not a number)
+/// is `0.000 KB/sec` (`0.000 Kbit/s`).
 pub fn rate(bps: f64) -> String {
+    rate_in(bps, speed_bits())
+}
+
+fn rate_in(bps: f64, bits: bool) -> String {
     let bps = if bps > 0.0 { bps } else { 0.0 };
+    if bits {
+        return bits_text(bps, 3);
+    }
     let mb = shown(bps, 1024.0, 3) >= 1024.0;
     if !english() {
         return if mb {
@@ -2942,7 +3007,8 @@ pub fn rate(bps: f64) -> String {
 }
 
 /// A speed limit as the user typed it, in whole KBytes/sec: `512 KB/sec`, `2048 KB/sec` (the
-/// Speed Limiter's boxes take KBytes/sec).
+/// Speed Limiter's boxes take KBytes/sec). Limits stay in bytes with speeds in bits (#2674):
+/// they read as they were typed.
 pub fn limit_rate(bps: u64) -> String {
     let kb = (bps / 1024).max(1);
     if english() {
@@ -4255,7 +4321,8 @@ mod speed_tests {
 /// Which speed limit a download's Transfer rate names, and how (#1191).
 #[cfg(test)]
 mod limit_tests {
-    use super::{Limit, limit_rate, limiter_hint};
+    use super::{Limit, limit_rate, limiter_hint, phone_speed_in, rate_in};
+    use std::path::Path;
 
     const KB: u64 = 1024;
 
@@ -4307,6 +4374,128 @@ mod limit_tests {
         assert_eq!(limit_rate(2048 * KB), "2048 KB/sec");
         // Below a kilobyte (a share of the limit for all): never "0 KB/sec".
         assert_eq!(limit_rate(100), "1 KB/sec");
+    }
+
+    /// #2674: speeds in bits are decimal, as lines are sold: a 100 Mbit/s line's 12.5 million
+    /// bytes a second read "100.000 Mbit/s", never 95.367 (1024-based).
+    #[test]
+    fn speeds_in_bits_match_the_line() {
+        assert_eq!(rate_in(12_500_000.0, true), "100.000 Mbit/s");
+        assert_eq!(rate_in(125_000_000.0, true), "1.000 Gbit/s");
+        assert_eq!(rate_in(64_000.0, true), "512.000 Kbit/s");
+        assert_eq!(rate_in(12_187_628.0, true), "97.501 Mbit/s");
+        // The same speeds in bytes, as before.
+        assert_eq!(rate_in(12_187_628.0, false), "11.623 MB/sec");
+        assert_eq!(rate_in(64_000.0, false), "62.500 KB/sec");
+        // No speed, in bits too.
+        assert_eq!(rate_in(-0.0, true), "0.000 Kbit/s");
+        assert_eq!(rate_in(f64::NAN, true), "0.000 Kbit/s");
+        // The phone: no decimals under a megabit, one above.
+        assert_eq!(phone_speed_in(64_000.0, true), "512 Kbit/s");
+        assert_eq!(phone_speed_in(1_462_500.0, true), "11.7 Mbit/s");
+        assert_eq!(phone_speed_in(1_462_500.0, false), "1.4 MB/s");
+        assert_eq!(phone_speed_in(250_000_000.0, true), "2.0 Gbit/s");
+    }
+
+    /// A number that would print as 1000 of a unit is written in the next one (as bytes do at
+    /// 1024): 999,999.6 bits a second is "1.000 Mbit/s", never "1000.000 Kbit/s".
+    #[test]
+    fn bits_round_into_the_next_unit() {
+        assert_eq!(rate_in(999_999.6 / 8.0, true), "1.000 Mbit/s");
+        assert_eq!(rate_in(999_999.0 / 8.0, true), "999.999 Kbit/s");
+        assert_eq!(rate_in(999_999_999.6 / 8.0, true), "1.000 Gbit/s");
+        assert_eq!(phone_speed_in(999_600.0 / 8.0, true), "1.0 Mbit/s");
+        assert_eq!(phone_speed_in(999_400.0 / 8.0, true), "999 Kbit/s");
+    }
+
+    /// #2674's guard: every speed MDM shows goes through the formatters above (`rate`,
+    /// `phone_speed`), which follow the bits option. A speed unit written anywhere else in the
+    /// app's code would show bytes with the option on. Speed limits are the exception, by the
+    /// owner's choice: they stay in KBytes/sec, shown (`limit_rate`) and typed (the Speed
+    /// Limiter's boxes, listed below one by one).
+    #[test]
+    fn every_speed_goes_through_the_shared_formatter() {
+        const UNITS: &[&str] = &[
+            "KB/sec",
+            "MB/sec",
+            "GB/sec",
+            "KBytes/sec",
+            "KB/s\"",
+            "MB/s\"",
+            "KB/s ",
+            "MB/s ",
+        ];
+        // Where a byte unit may stand, and why.
+        const ALLOWED: &[(&str, &str)] = &[
+            // The formatters themselves.
+            ("model.rs", ""),
+            // The remote page's unit templates, sent with its bits switch.
+            ("remote.rs", "\"{n} KB/sec\""),
+            ("remote.rs", "\"{n} MB/sec\""),
+            // The Speed Limiter's boxes: limits stay in KBytes/sec, whatever the option says.
+            // Downloads → Speed Limiter → Settings: its sentence and its second box's unit.
+            ("dialogs.rs", "{kb} KBytes/sec"),
+            ("dialogs.rs", "crate::i18n::t(\"KBytes/sec\")"),
+            // A progress window's Speed Limiter tab (download and upload boxes).
+            ("progress.rs", "crate::i18n::t(\"KBytes/sec\")"),
+            // Torrent settings' upload limit.
+            ("torrentdlg.rs", "crate::i18n::t(\"KBytes/sec\")"),
+            // The phone's limit boxes and their rows.
+            ("phonesettings.rs", "crate::i18n::t(\"KB/s\")"),
+            // Import settings' review of the limits.
+            ("settingsnames.rs", "Unit::KbPerSec =>"),
+            // The phone kit's parts gallery: a sample slider, not a speed.
+            ("phonekit.rs", "tr(\"KBytes/sec\")"),
+            // Log lines (not shown to users).
+            ("sharecap.rs", "tracing::"),
+        ];
+        let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut files = Vec::new();
+        let mut dirs = vec![src.clone()];
+        while let Some(d) = dirs.pop() {
+            for e in std::fs::read_dir(&d).unwrap().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    dirs.push(p);
+                } else if p.extension().is_some_and(|x| x == "rs") {
+                    files.push(p);
+                }
+            }
+        }
+        let mut found = Vec::new();
+        for f in &files {
+            let name = f.file_name().unwrap().to_string_lossy().into_owned();
+            let text = std::fs::read_to_string(f).unwrap();
+            let lines: Vec<&str> = text.lines().collect();
+            for (k, line) in lines.iter().enumerate() {
+                let t = line.trim_start();
+                // A test module (they end the files): its strings are expectations.
+                if t.starts_with("#[cfg(test)]")
+                    && lines[k + 1..]
+                        .iter()
+                        .find(|l| !l.trim().is_empty())
+                        .is_some_and(|l| l.trim_start().starts_with("mod "))
+                {
+                    break;
+                }
+                if t.starts_with("//") || !UNITS.iter().any(|u| line.contains(u)) {
+                    continue;
+                }
+                // A log line's format string may run over the lines below `tracing::`.
+                let near = lines[k.saturating_sub(3)..=k].join("\n");
+                let ok = ALLOWED
+                    .iter()
+                    .any(|(file, mark)| *file == name && (mark.is_empty() || near.contains(mark)));
+                if !ok {
+                    found.push(format!("{name}:{}: {}", k + 1, t));
+                }
+            }
+        }
+        assert!(
+            found.is_empty(),
+            "speeds written outside the shared formatter (model.rs) miss the bits option:\n{}",
+            found.join("\n")
+        );
     }
 
     #[test]

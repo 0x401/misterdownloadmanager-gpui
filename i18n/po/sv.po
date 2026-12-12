@@ -10030,6 +10030,11 @@ msgstr "Visa dialogrutan för slutförd nedladdning"
 msgid "Show download progress dialog when a download starts"
 msgstr "Visa dialogrutan för hämtningsförlopp när en hämtning startar"
 
+#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
+#. checkbox, Options → Regional: every download speed shown (the list, the progress window, the tray) in Kbit/s, Mbit/s or Gbit/s instead of KB/sec and MB/sec; sizes and speed limits stay in bytes
+msgid "Show download speeds in bits per second (Mbit/s)"
+msgstr ""
+
 #. text in the Options window; text in settingsnames.rs
 #. checkbox: a click on MDM's icon in the notification area (system tray) shows a small panel over it with the downloads now running, their progress, Pause and Cancel; unticked, the click shows or hides the main window
 msgid "Show downloads when the notification area icon is clicked"
@@ -17803,6 +17808,12 @@ msgstr "{n} GB"
 #. unit after a number in the download list (sizes, speeds, status)
 #. {n} = a number (keep the braces as they are)
 msgctxt "unit"
+msgid "{n} Gbit/s"
+msgstr ""
+
+#. unit after a number in the download list (sizes, speeds, status)
+#. {n} = a number (keep the braces as they are)
+msgctxt "unit"
 msgid "{n} KB"
 msgstr "{n} KB"
 
@@ -17815,6 +17826,12 @@ msgstr "{n} KB/sek"
 #. unit after a number in the download list (sizes, speeds, status)
 #. {n} = a number (keep the braces as they are)
 msgctxt "unit"
+msgid "{n} Kbit/s"
+msgstr ""
+
+#. unit after a number in the download list (sizes, speeds, status)
+#. {n} = a number (keep the braces as they are)
+msgctxt "unit"
 msgid "{n} MB"
 msgstr "{n} MB"
 
@@ -17823,3 +17840,9 @@ msgstr "{n} MB"
 msgctxt "unit"
 msgid "{n} MB/sec"
 msgstr "{n} MB/sek"
+
+#. unit after a number in the download list (sizes, speeds, status)
+#. {n} = a number (keep the braces as they are)
+msgctxt "unit"
+msgid "{n} Mbit/s"
+msgstr ""

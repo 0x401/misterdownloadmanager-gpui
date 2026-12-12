@@ -190,6 +190,14 @@ impl App {
             .summary(&sample)
             .enabled(false);
         kit::row(ui, egui::Id::unique("phone-regional-example"), &r);
+        // #2674: every speed in Kbit/s, Mbit/s or Gbit/s, as on the desktop's Regional page.
+        switch(
+            ui,
+            &mut tap,
+            crate::i18n::t("Show download speeds in bits per second (Mbit/s)"),
+            self.settings.speed_bits,
+            |s| s.speed_bits = !s.speed_bits,
+        );
         tap
     }
 

@@ -542,6 +542,11 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Fields(REGIONAL),
     ),
     (
+        "speed_bits",
+        crate::i18n::mark("Show download speeds in bits per second (Mbit/s)"),
+        How::Plain,
+    ),
+    (
         "category_dirs",
         // i18n: Import settings: a category's folder (Options → Save to)
         crate::i18n::mark("Category folder"),

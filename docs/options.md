@@ -170,6 +170,8 @@ How dates and times are written in the list of downloads and the Scheduler.
 - **As the system's region writes them** (the default) — Windows' region settings (Settings → Time & language → Region); on macOS and Linux, your language's usual way. In English the list keeps IDM's own date text.
 - **My own way** — choose the **date order** (day, month, year; month, day, year; or year, month, day), a **12- or 24-hour clock**, and the **first day of the week** in the Scheduler's calendar. **Example** shows the result.
 
+**Show download speeds in bits per second (Mbit/s)** — every speed shown in Kbit/s, Mbit/s or Gbit/s, the way internet providers sell their lines, instead of KB/sec and MB/sec: the list, the progress window, the status bar and the tray icon's tip, the phone and the remote control page. A megabit here is a million bits, as on your provider's bill, so a 100 Mbit/s line downloading at full speed shows about 100 Mbit/s. Sizes stay in bytes (MB, GB), and so do speed limits: the Speed Limiter's boxes take KBytes/sec either way. Off by default; on the phone it is in Settings → General, under the dates and times.
+
 **Videos' sound** — the language a video's sound comes in when the site has it in several (dubbed videos): **Each video's original** (the default), or a language, which every video looked up and every playlist downloads with when it has it. A video without it comes with its original sound, and **Download video** can choose another for one video ([The sound's language](video.md#sound-language)).
 
 ## Archives

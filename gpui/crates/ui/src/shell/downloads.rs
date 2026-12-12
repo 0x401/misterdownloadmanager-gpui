@@ -1346,6 +1346,12 @@ impl Shell {
                             } else {
                                 None
                             };
+                            // Options → Archives → "Keep the archive file":
+                            // with it off the archive goes to the Trash once
+                            // it is unpacked (#2946), never deleted for good.
+                            if !keep {
+                                let _ = trash(&to_unpack);
+                            }
                             Ok::<_, String>((dir, fault))
                         })
                         .await;
@@ -1367,9 +1373,6 @@ impl Shell {
                                             &[("folder", &data(dir.display()))],
                                         ),
                                     });
-                                    if !keep {
-                                        let _ = std::fs::remove_file(&path);
-                                    }
                                 }
                                 Err(why) => {
                                     task.extract = Some(fmt(

@@ -7681,11 +7681,15 @@ async function run() {
   validateWorkDir(work);
   // IDM's browser integration takes browsers' downloads at the network level (the browser gets
   // "204 No Content"): it would take the test's files and show its own windows. E2E_IDM_OK=1 when
-  // IDM leaves 127.0.0.1 alone (an exception for it in its options).
+  // IDM leaves 127.0.0.1 alone (an exception for it in its options). Its network driver (the
+  // IDMWFP service) runs while IDMan.exe doesn't, and starts IDMan for a file it takes (an inline
+  // PDF, even from 127.0.0.1): IDM counts as there when either runs, and the cases it would take
+  // are left out then.
   if (process.platform === "win32") {
     const idm = spawnSync("tasklist", ["/FI", "IMAGENAME eq IDMan.exe", "/NH"], { encoding: "utf8" }).stdout;
-    idmRunning = /IDMan\.exe/i.test(idm);
-    if (idmRunning && process.env.E2E_IDM_OK !== "1") throw new Error("Internet Download Manager is running: quit it first (it takes the browsers' downloads), or set E2E_IDM_OK=1 if it leaves 127.0.0.1 alone");
+    const driver = spawnSync("sc", ["query", "IDMWFP"], { encoding: "utf8" }).stdout ?? "";
+    idmRunning = /IDMan\.exe/i.test(idm) || /STATE\s*:\s*4\s+RUNNING/i.test(driver);
+    if (idmRunning && process.env.E2E_IDM_OK !== "1") throw new Error("Internet Download Manager (its program or its network driver) is running: quit it first (it takes the browsers' downloads), or set E2E_IDM_OK=1 if it leaves 127.0.0.1 alone");
   }
   for (const p of [appExe, exe("misterdownloadmanager-nmhost"), exe("labserver")]) {
     if (!fs.existsSync(p)) throw new Error(`build it first: ${p}`);

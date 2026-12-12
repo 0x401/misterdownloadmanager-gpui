@@ -997,10 +997,11 @@ pub struct Item {
     /// restarts so a requeued or resumed folder rename still checks for untracked files.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) written_files: Option<Vec<PathBuf>>,
-    /// Whether its resume state is at its place, as read beside the window at start
-    /// (resumeread.rs): the place read and the answer. Until that read comes it is taken as there
-    /// (the safe side: the row keeps its place, and no other row takes it), and it is forgotten as
-    /// the row starts (its run makes or removes the state). Memory only.
+    /// Whether its resume state is at its place, as read beside the window at start, or for a
+    /// start that has to know (resumeread.rs): the place read and the answer. Until that read
+    /// comes it is taken as there (the safe side: the row keeps its place, and no other row takes
+    /// it), and it is forgotten as the row starts (its run makes or removes the state). Memory
+    /// only.
     #[serde(skip)]
     pub(crate) state_here: Option<(PathBuf, bool)>,
     /// A copy ([`Item::place_copy`]) of a row that was running: it holds its place as the row
@@ -2103,16 +2104,30 @@ impl Item {
         })
     }
     /// This row's resume state is at its place. `downloaded` can't say: after a crash the list
-    /// holds what it held at its last save, often nothing. As read beside the window at start
-    /// while that holds (`state_here`), else from the disk.
+    /// holds what it held at its last save, often nothing. As read beside the window while that
+    /// holds (`state_here`), else from the disk: so never on the window's thread, which asks
+    /// [`Item::resume_state_known`] and has it read beside it when that doesn't know.
     pub fn owns_resume_state(&self) -> bool {
-        if let Some((at, here)) = &self.state_here
-            && *at == self.dest
-        {
-            return *here;
+        if let Some(here) = self.resume_state_known() {
+            return here;
         }
+        // The window's thread never waits on the disk (diskwatch.rs); a debug build says so
+        // where it is called from, as its disk watch would.
+        debug_assert!(
+            !crate::diskwatch::on_window_thread(),
+            "a resume state read on the window's thread"
+        );
         let state = mdm_engine::state::state_path(&self.dest);
         mdm_engine::state::ResumeState::load(&state).is_ok_and(|s| s.url == self.url)
+    }
+
+    /// [`Item::owns_resume_state`] as far as it is known without the disk: read beside the window
+    /// for its place now (or taken as its own while that read is under way); None when not.
+    pub fn resume_state_known(&self) -> Option<bool> {
+        match &self.state_here {
+            Some((at, here)) if *at == self.dest => Some(*here),
+            _ => None,
+        }
     }
 
     /// Whether this row has its place on the disk: running, part-way (its pieces and resume

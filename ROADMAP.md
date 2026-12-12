@@ -603,6 +603,9 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ No pause on a slow disk or a network folder as a download starts, or as an internet
+  shortcut or a list of addresses is dropped on MDM: those files are read beside the window,
+  which keeps drawing
 - ✅ The main window follows a resolution or display-scale change: it keeps its place in the
   screen's work area as a share of it instead of its old pixels, so the windows centred on it
   open in the middle of the new screen, not in its top-left area

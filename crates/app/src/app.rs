@@ -2011,6 +2011,9 @@ pub struct App {
     tray_panel_closed: Option<Instant>,
     /// Links and files dropped on the main window.
     drops: crate::droptarget::Drops,
+    /// What was dropped (on the main window, on the drop target), looked at beside the window:
+    /// shortcuts read, lists of addresses found (`dropped`).
+    drop_reads: crate::dropread::DropReads,
     /// The queue selection panel after Download Later / a batch: the downloads waiting for it.
     queue_pick: Option<(Vec<u64>, dialogs::QueuePick)>,
     /// Downloads that started behind Download File Info and were sent to Download later: they
@@ -2044,8 +2047,10 @@ pub struct App {
     /// A look's answer while the adds that waited for it are checked again: (row, place, gone).
     gone_known: Option<(u64, PathBuf, bool)>,
     /// The unfinished downloads' resume states, read beside the window at start
-    /// (`read_resume_states`).
+    /// (`read_resume_states`), and one row's for a start that has to know (`rename_before_start`).
     state_reads: crate::resumeread::StateReads,
+    /// How one row's resume state is read for its start: `resumeread::at_place`, or a test's.
+    state_load: crate::resumeread::Loader,
     /// Videos' places, looked at beside the window; their starts waiting for them.
     video_places: crate::videoplace::VideoPlaces,
     /// Galleries whose start waits for the helpers to be read again beside the window
@@ -2584,6 +2589,7 @@ enum Shortcut {
 /// its first `SHORTCUT_LIMIT` bytes are read, only its address line is looked at (`URL=` in
 /// `[InternetShortcut]`, or in a `.desktop` link's `[Desktop Entry]`), and only an address MDM
 /// downloads is taken (http, https, ftp, a magnet link); nothing in it is run or opened.
+/// A file call: on a thread beside the window only (`look_at_drop`).
 fn read_shortcut(s: &str) -> Shortcut {
     use std::io::Read as _;
     let path = std::path::Path::new(s.trim().trim_matches('"'));
@@ -2661,6 +2667,36 @@ fn read_shortcut(s: &str) -> Shortcut {
             "Not added: the shortcut {item} doesn't point to a web address. MDM downloads only http, https, ftp and magnet links.",
         )),
     }
+}
+
+/// What was dropped, looked at on a thread beside the window (`App::dropped`): a shortcut
+/// dragged off the desktop or out of Favorites names its address inside (#2684), and goes on as
+/// if that address itself had been dropped; one pointing elsewhere (a file on this computer, a
+/// script) is refused, and the notice says why. A list of addresses (.txt, .ef2, .htm, .csv) is
+/// a file there, to import.
+fn look_at_drop(dropped: Vec<String>) -> crate::dropread::Found {
+    let mut found = crate::dropread::Found::default();
+    for s in dropped {
+        let s = match read_shortcut(&s) {
+            Shortcut::NotOne => s,
+            Shortcut::Address(url) => url,
+            Shortcut::Refused(why) => {
+                found.refused.push(why);
+                continue;
+            }
+        };
+        let p = std::path::Path::new(&s);
+        let list = p.extension().is_some_and(|e| {
+            ["txt", "ef2", "htm", "html", "csv"]
+                .contains(&e.to_string_lossy().to_ascii_lowercase().as_str())
+        }) && p.is_file();
+        if list {
+            found.lists.push(s);
+        } else {
+            found.items.push(s);
+        }
+    }
+    found
 }
 
 /// Which kind of shortcut a dropped file is, by its name.
@@ -3315,6 +3351,7 @@ impl App {
             }),
             gone_known: None,
             state_reads: Default::default(),
+            state_load: std::sync::Arc::new(crate::resumeread::at_place),
             // With a video's place, beside the window, the helpers are read again when the
             // shared copy is older than FRESH or they changed since (an install): a start that
             // follows takes the yt-dlp and ffmpeg there now; a playlist's 200 starts read them
@@ -3333,6 +3370,7 @@ impl App {
             mini: None,
             tray_panel_closed: None,
             drops: Default::default(),
+            drop_reads: Default::default(),
             after_stop: Vec::new(),
             confirm_category_delete: None,
             properties: Vec::new(),
@@ -6612,7 +6650,13 @@ impl App {
             .enumerate()
             .map(|(k, i)| (i.id, k))
             .collect();
+        // The starts that waited for their row's read (`rename_before_start`): they go on once
+        // every read is in its row, and look again at what they need.
+        let mut starts = Vec::new();
         for read in reads {
+            if let Some(show) = self.state_reads.take_start(read.id) {
+                starts.push((read.id, show));
+            }
             let Some(item) = at.get(&read.id).and_then(|k| self.items.get_mut(*k)) else {
                 continue;
             };
@@ -6633,6 +6677,9 @@ impl App {
                     self.dirty = true;
                 }
             }
+        }
+        for (id, show) in starts {
+            self.start(id, show);
         }
     }
 
@@ -6743,27 +6790,67 @@ impl App {
     /// the disk yet becomes its name now: there is no file to rename later, and the name it has
     /// may be the reason it can't start (too long for its folder, #1102). A torrent, a gallery
     /// and the files of a ZIP keep theirs (their names are folders or the server's).
-    fn rename_before_start(&mut self, id: u64) {
+    ///
+    /// Whether a resume state at its place is its own is asked only with a rename to take, and
+    /// never of the disk on the window's thread: when it isn't known (`Item::resume_state_known`),
+    /// it is read beside the window (`StateReads::ask`) and the start waits for it (false; it
+    /// goes on in `apply_state_reads`), so it never starts before the answer is there.
+    fn rename_before_start(&mut self, id: u64, show: bool) -> bool {
         let confirmed = self
             .progress
             .iter_mut()
             .find(|p| p.id == id)
             .and_then(Progress::take_confirmed_rename);
-        let Some(item) = self.item(id) else { return };
+        let load: crate::resumeread::Loader = self.state_load.clone();
+        let repaint = self.ui_ctx.clone();
+        let Some(item) = self.item(id) else {
+            return true;
+        };
         if let Some(confirmed) = confirmed {
             item.rename_on_complete = confirmed;
         }
+        // Its state is being read for this start already: it goes on when the state comes.
+        if self.state_reads.waiting(id) {
+            self.state_reads.wait(id, show);
+            return false;
+        }
+        let Some(item) = self.item(id) else {
+            return true;
+        };
         if item.downloaded > 0
             || item.torrent.is_some()
             || item.gallery.is_some()
             || item.zip.is_some()
             || item.remote.is_some()
-            || item.owns_resume_state()
+            || item.rename_on_complete.is_none()
         {
-            return;
+            return true;
         }
+        match item.resume_state_known() {
+            Some(true) => return true,
+            Some(false) => {}
+            None => {
+                let dest = item.dest.clone();
+                // Taken as its own until the read comes, as at start: no other row takes its
+                // place meanwhile.
+                item.state_here = Some((dest.clone(), true));
+                if self
+                    .state_reads
+                    .ask(id, dest, load, move || repaint.request_repaint())
+                {
+                    self.state_reads.wait(id, show);
+                    return false;
+                }
+                // No thread to read it on: it keeps its name for now, as one whose state is
+                // its own does (the rename waits for its completion).
+                return true;
+            }
+        }
+        let Some(item) = self.item(id) else {
+            return true;
+        };
         let Some(desired) = item.rename_on_complete.take() else {
-            return;
+            return true;
         };
         let name =
             crate::deferred_rename::build_renamed_file_name(&item.file_name, &desired, false);
@@ -6777,6 +6864,7 @@ impl App {
             item.error = None;
         }
         self.dirty = true;
+        true
     }
 
     fn start(&mut self, id: u64, show: bool) {
@@ -6824,8 +6912,11 @@ impl App {
             return;
         }
         // A rename typed while it has nothing on the disk yet (one that failed at 0%, its name
-        // too long for its folder, #1102): taken as it starts, not only once it completes.
-        self.rename_before_start(id);
+        // too long for its folder, #1102): taken as it starts, not only once it completes. When
+        // whether it has data of its own there is still to be read, the start waits for it.
+        if !self.rename_before_start(id, show) {
+            return;
+        }
         // A video from a page: yt-dlp, not the engine.
         if self.item(id).is_some_and(|i| i.video.is_some()) {
             self.start_video(id, show);
@@ -7150,8 +7241,10 @@ impl App {
     }
 
     fn stop(&mut self, id: u64) {
-        // A video waiting for its place doesn't start, nor a gallery waiting for its helpers.
+        // A video waiting for its place doesn't start, nor a gallery waiting for its helpers, nor
+        // a download waiting for its resume state to be read (`rename_before_start`).
         self.video_places.unwait(id);
+        self.state_reads.unwait(id);
         self.gallery_waits.retain(|w| w.0 != id);
         self.stop_healing(id);
         if let Some(l) = self.item(id).and_then(|i| i.live.as_ref()) {
@@ -7199,8 +7292,10 @@ impl App {
                 self.dirty = true;
             }
         }
-        // A video waiting for its place doesn't start, nor a gallery waiting for its helpers.
+        // A video waiting for its place doesn't start, nor a gallery waiting for its helpers, nor
+        // a download waiting for its resume state to be read (`rename_before_start`).
         self.video_places.unwait(id);
+        self.state_reads.unwait(id);
         self.gallery_waits.retain(|w| w.0 != id);
         self.stop_healing(id);
         // Every other download stops here as `stop` stops it.
@@ -7240,6 +7335,7 @@ impl App {
         ids.extend(&self.limit_restarts);
         ids.extend(&self.quota.held);
         ids.extend(self.video_places.waiting_ids());
+        ids.extend(self.state_reads.waiting_ids());
         ids.extend(self.gallery_waits.iter().map(|w| w.0));
         ids.extend(
             self.items
@@ -13082,8 +13178,10 @@ impl App {
         let id = i.id;
         // A video waiting for its place to start (videoplace.rs) runs, for its queue, and so does
         // one waiting for a newer helper (#1544).
-        // So does one whose files are being moved (#1739): it starts once they are there.
+        // So does one whose files are being moved (#1739): it starts once they are there, and one
+        // whose resume state is being read for its start (`rename_before_start`).
         if self.video_places.waiting(id)
+            || self.state_reads.waiting(id)
             || i.retry.is_some()
             || self.healing.contains_key(&id)
             || self.relocating.contains_key(&id)
@@ -13395,6 +13493,7 @@ impl App {
                 // Failed, and about to start again by itself (#2694): still running.
                 i.live.is_some()
                     || self.video_places.waiting(i.id)
+                    || self.state_reads.waiting(i.id)
                     || i.move_from.is_some()
                     || i.retry.is_some()
             })
@@ -18783,28 +18882,31 @@ impl App {
         if !got.is_empty() {
             self.dropped(got, ctx);
         }
+        // The drops looked at beside the window since, from either.
+        for found in self.drop_reads.take() {
+            self.take_drop(found, ctx);
+        }
     }
 
     /// Links or files dropped (on the main window, on the drop target): one address, a magnet
     /// link, a .torrent file or an internet shortcut naming one (a Windows .url, a Linux
     /// .desktop link) goes the usual way (Download File Info, Add torrent); several addresses,
-    /// or a list file (.txt, .ef2, .htm, .csv), show in Import to tick first.
+    /// or a list file (.txt, .ef2, .htm, .csv), show in Import to tick first. Shortcuts are read
+    /// and list files looked for beside the window (`look_at_drop`, dropread.rs): what was
+    /// dropped goes on when that is done (`take_drop`), a frame or so later, in the order dropped.
     fn dropped(&mut self, items: Vec<String>, ctx: &egui::Context) {
-        // A shortcut dragged off the desktop or out of Favorites names its address inside
-        // (#2684): go on as if that address itself had been dropped. One pointing elsewhere (a
-        // file on this computer, a script) is refused, and the notice says why.
-        let mut refused = Vec::new();
-        let items: Vec<String> = items
-            .into_iter()
-            .filter_map(|s| match read_shortcut(&s) {
-                Shortcut::NotOne => Some(s),
-                Shortcut::Address(url) => Some(url),
-                Shortcut::Refused(why) => {
-                    refused.push(why);
-                    None
-                }
-            })
-            .collect();
+        let repaint = ctx.clone();
+        self.drop_reads
+            .look(items, look_at_drop, move || repaint.request_repaint());
+    }
+
+    /// A drop looked at beside the window (`dropped`), taken.
+    fn take_drop(&mut self, found: crate::dropread::Found, ctx: &egui::Context) {
+        let crate::dropread::Found {
+            lists,
+            items,
+            refused,
+        } = found;
         if !refused.is_empty() {
             tracing::info!("{} dropped shortcuts refused", refused.len());
             let title = crate::i18n::mark("Mister Download Manager");
@@ -18821,16 +18923,6 @@ impl App {
                 _ => self.notice = Some((title, why)),
             }
         }
-        let list_file = |s: &str| {
-            let p = std::path::Path::new(s);
-            p.is_file()
-                && p.extension().is_some_and(|e| {
-                    ["txt", "ef2", "htm", "html", "csv"]
-                        .contains(&e.to_string_lossy().to_ascii_lowercase().as_str())
-                })
-        };
-        let (lists, items): (Vec<String>, Vec<String>) =
-            items.into_iter().partition(|s| list_file(s));
         for file in lists {
             self.import_file(std::path::Path::new(&file));
         }
@@ -26320,6 +26412,163 @@ mod start_disk_tests {
         assert_eq!(get(&app, 2).downloaded, 7, "the late read is dropped");
     }
 
+    /// A rename typed while a download had nothing on the disk (#1102) is taken as it starts
+    /// only when the resume state at its place isn't its own. When that isn't known, it is read
+    /// beside the window (never on its thread, which the disk watch caught as a new download
+    /// started) and the start waits for it: the window doesn't wait, the download never starts
+    /// before the answer is there, a second start doesn't read it twice, and a stop meanwhile
+    /// keeps it from starting.
+    #[test]
+    fn a_start_with_a_rename_waits_for_its_state_beside_the_window() {
+        let dir = tempfile::tempdir().unwrap();
+        let renamed = |id: u64, name: &str, to: &str| {
+            let mut i = row(id, dir.path().join(name), Status::Stopped);
+            i.rename_on_complete = Some(to.into());
+            i
+        };
+        // a.bin: its own state there (40 of 100 bytes); b.bin: another address's; c.bin: none.
+        let mut app = app_with(vec![
+            renamed(1, "a.bin", "Kept"),
+            renamed(3, "b.bin", "Short"),
+            renamed(4, "c.bin", "Stopped"),
+        ]);
+        let gate = Arc::new(Mutex::new(()));
+        let held = gate.lock().unwrap();
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let (wait, seen) = (gate.clone(), asked.clone());
+        app.state_load = Arc::new(move |dest: &Path| {
+            seen.lock().unwrap().push(dest.to_owned());
+            drop(wait.lock().unwrap());
+            let name = dest.file_name()?.to_string_lossy().into_owned();
+            match name.as_str() {
+                "a.bin" => Some(state_of(address("a.bin"), dest, 40)),
+                "b.bin" => Some(state_of(address("elsewhere/b.bin"), dest, 90)),
+                _ => None,
+            }
+        });
+        let at = Instant::now();
+        for id in [1, 3, 4] {
+            app.start(id, false);
+        }
+        assert!(at.elapsed() < AT_ONCE, "the window doesn't wait");
+        for id in [1, 3, 4] {
+            let item = get(&app, id);
+            assert!(
+                item.live.is_none() && app.state_reads.waiting(id),
+                "download {id} waits for its state: live {}, waiting {}",
+                item.live.is_some(),
+                app.state_reads.waiting(id)
+            );
+            // Meanwhile it is taken as owning its state (asked of no disk): it keeps its place.
+            assert!(item.owns_resume_state(), "download {id} keeps its place");
+            assert_eq!(app.member_of(item, Instant::now()), Member::Running);
+        }
+        // Started again meanwhile (a queue's tick): still waiting, nothing read twice.
+        app.start(1, false);
+        app.stop(4);
+        drop(held);
+        let end = Instant::now() + Duration::from_secs(10);
+        loop {
+            app.apply_state_reads();
+            if get(&app, 1).live.is_some()
+                && get(&app, 3).live.is_some()
+                && !app.state_reads.pending(4)
+            {
+                break;
+            }
+            let rows: Vec<String> = [1, 3, 4]
+                .iter()
+                .map(|&id| {
+                    let i = get(&app, id);
+                    format!(
+                        "{id}: {} live {} {:?} {:?} waiting {} pending {} here {:?}",
+                        i.file_name,
+                        i.live.is_some(),
+                        i.status,
+                        i.error,
+                        app.state_reads.waiting(id),
+                        app.state_reads.pending(id),
+                        i.state_here
+                    )
+                })
+                .collect();
+            assert!(Instant::now() < end, "the starts never went on: {rows:#?}");
+            // sleep-ok: a pause between polls, bounded by the deadline above.
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        app.apply_state_reads();
+        let mut read = asked.lock().unwrap().clone();
+        read.sort();
+        assert_eq!(
+            read,
+            vec![
+                dir.path().join("a.bin"),
+                dir.path().join("b.bin"),
+                dir.path().join("c.bin")
+            ],
+            "one read each"
+        );
+        let a = get(&app, 1);
+        assert_eq!(
+            (a.file_name.as_str(), a.rename_on_complete.as_deref()),
+            ("a.bin", Some("Kept")),
+            "its own state there: it resumes under its name, renamed as it completes"
+        );
+        let b = get(&app, 3);
+        assert_eq!(
+            (b.file_name.as_str(), b.dest.clone()),
+            ("Short.bin", dir.path().join("Short.bin")),
+            "another address's state there: renamed as it starts"
+        );
+        let c = get(&app, 4);
+        assert!(
+            c.live.is_none() && !app.state_reads.waiting(4),
+            "stopped while it waited: it doesn't start"
+        );
+        assert_eq!(c.file_name, "c.bin");
+    }
+
+    /// #2684's shortcuts are read beside the window: a drop returns at once, and what it held
+    /// goes on when it has been read. The refused
+    /// shortcuts of a drop, and of the drops after it while its notice is open (the drop target
+    /// hands files over one by one), are said in one notice.
+    #[test]
+    fn dropped_shortcuts_are_read_beside_the_window() {
+        let dir = tempfile::tempdir().unwrap();
+        let shortcut = |name: &str, url: &str| {
+            let p = dir.path().join(name);
+            std::fs::write(&p, format!("[InternetShortcut]\r\nURL={url}\r\n")).unwrap();
+            p.to_string_lossy().into_owned()
+        };
+        let notes = shortcut("notes.url", "file:///C:/notes.txt");
+        let script = shortcut("script.url", "javascript:alert(1)");
+        let mut app = app_with(Vec::new());
+        let ctx = egui::Context::default();
+        app.dropped(vec![notes], &ctx);
+        app.dropped(vec![script], &ctx);
+        // Read on threads of their own (the disk watch's off-screen run shows the window's
+        // thread makes no file call for them).
+        assert!(
+            app.drop_reads.busy() && app.notice.is_none(),
+            "nothing read here"
+        );
+        until(
+            &mut app,
+            |app| {
+                for found in app.drop_reads.take() {
+                    app.take_drop(found, &egui::Context::default());
+                }
+            },
+            |app| !app.drop_reads.busy(),
+        );
+        let (_, text) = app.notice.clone().expect("a notice");
+        assert!(
+            text.contains("notes.url") && text.contains("script.url") && text.contains("file:"),
+            "both reasons in one notice: {text}"
+        );
+        assert!(app.items.is_empty(), "nothing added");
+    }
+
     fn add(dir: &Path, name: &str) -> crate::videodlg::VideoAdd {
         crate::videodlg::VideoAdd {
             page: address("watch"),
@@ -27249,12 +27498,14 @@ mod start_disk_tests {
         );
         failed.error = Some("the file name is too long".into());
         failed.rename_on_complete = Some("Short".into());
+        // Read beside the window: no resume state there.
+        failed.state_here = Some((failed.dest.clone(), false));
         let mut begun = row(2, dir.join("Begun.pdf"), Status::Stopped);
         begun.downloaded = 10;
         begun.rename_on_complete = Some("Later".into());
         let mut app = app_with(vec![failed, begun]);
-        app.rename_before_start(1);
-        app.rename_before_start(2);
+        assert!(app.rename_before_start(1, false), "it goes on at once");
+        assert!(app.rename_before_start(2, false), "it goes on at once");
         let failed = app.items.iter().find(|i| i.id == 1).unwrap();
         assert_eq!(failed.file_name, "Short.zip");
         assert_eq!(failed.dest, dir.join("Short.zip"));
@@ -29660,7 +29911,53 @@ mod torrent_path_tests {
 
 #[cfg(test)]
 mod internet_shortcut_tests {
-    use super::{Shortcut, read_shortcut, shortcut_key};
+    use super::{Shortcut, look_at_drop, read_shortcut, shortcut_key};
+
+    /// What a drop holds, as looked at beside the window (#2684): a shortcut's address in its
+    /// place, a refused shortcut said and left out, a list of addresses to import (only a file
+    /// that is there), the rest as dropped, in the order dropped.
+    #[test]
+    fn a_drop_is_looked_at_as_the_window_took_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = |name: &str| dir.path().join(name).to_string_lossy().into_owned();
+        std::fs::write(
+            at("pack.url"),
+            "[InternetShortcut]\r\nURL=https://dl.example.org/pack.zip\r\n",
+        )
+        .unwrap();
+        std::fs::write(
+            at("notes.url"),
+            "[InternetShortcut]\nURL=file:///C:/n.txt\n",
+        )
+        .unwrap();
+        std::fs::write(at("list.txt"), "https://dl.example.org/a.zip\n").unwrap();
+        std::fs::write(at("photo.png"), b"png").unwrap();
+        let link = "https://dl.example.org/b.zip".to_owned();
+        let found = look_at_drop(vec![
+            at("pack.url"),
+            link.clone(),
+            at("notes.url"),
+            at("list.txt"),
+            at("gone.txt"),
+            at("photo.png"),
+        ]);
+        assert_eq!(found.lists, vec![at("list.txt")]);
+        assert_eq!(
+            found.items,
+            vec![
+                "https://dl.example.org/pack.zip".to_owned(),
+                link,
+                at("gone.txt"),
+                at("photo.png"),
+            ]
+        );
+        assert_eq!(found.refused.len(), 1, "{:?}", found.refused);
+        assert!(
+            found.refused[0].contains("notes.url"),
+            "{:?}",
+            found.refused
+        );
+    }
 
     fn read(path: &std::path::Path) -> Shortcut {
         read_shortcut(&path.to_string_lossy())

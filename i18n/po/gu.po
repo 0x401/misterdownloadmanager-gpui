@@ -1114,6 +1114,16 @@ msgstr "તેનો એક વોલ્યુમ ખૂટે છે"
 msgid "a volume of it isn't there yet"
 msgstr "તેનો એક વોલ્યુમ હજુ સુધી ત્યાં નથી"
 
+#. text in settingsnames.rs
+#. Import settings: Link grabber: what is done with a web page's files Add URL added by themselves
+msgid "A web page's files, then"
+msgstr ""
+
+#. text in settingsnames.rs
+#. Import settings: Link grabber: which kinds of a web page's files Add URL adds by themselves (a number standing for the ticked kinds)
+msgid "A web page's kinds of files"
+msgstr ""
+
 #. text in the Download video window; text in videophone.rs
 #. why the thumbnail-as-cover checkbox is greyed in Download video: the choice is the site's sound in a WebM file, which can't hold a picture
 msgid "A WebM file can't hold a cover: choose M4A, MP3, Opus or FLAC"
@@ -1370,6 +1380,16 @@ msgstr "આ જાહેર સૂચિના ટ્રેકર્સને �
 msgid "Add them"
 msgstr "તેમને ઉમેરો"
 
+#. text in pagefiles.rs
+#. Options → Link grabber → Web page addresses: a web page's files are added without starting
+msgid "Add them stopped"
+msgstr ""
+
+#. text in pagefiles.rs
+#. Options → Link grabber → Web page addresses: a web page's files join the Main download queue
+msgid "Add them to the Main download queue"
+msgstr ""
+
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: add the torrents to the list without starting them
 msgid "Add them without starting them"
@@ -1409,6 +1429,11 @@ msgstr "ટ્રેકર્સ ઉમેરો આ સૂચિમાંના
 #. the trailing ... means it is still going on: keep it
 msgid "Add trackers..."
 msgstr "ટ્રેકર્સ ઉમેરો..."
+
+#. text in pagefiles.rs
+#. Options → Link grabber → Web page addresses: the check box that turns the feature on
+msgid "Add URL: add a web page's files instead of the page"
+msgstr ""
 
 #. text in playlistdlg.rs; text in playlistphone.rs
 #. asked before a playlist adds many downloads at once; {n} is how many
@@ -1895,9 +1920,10 @@ msgstr "આર્કાઇવ પાસવર્ડ્સ"
 msgid "Archive passwords..."
 msgstr "આર્કાઇવ પાસવર્ડ્સ..."
 
-#. group box title in the Options window; text in the Options window; text in phonefiletree.rs; text in phonesettings.rs
+#. group box title in the Options window; text in the Options window; text in pagefiles.rs; text in phonefiletree.rs; text in phonesettings.rs
 #. Options → Archives: group box title
 #. tab title: extracting downloaded archives, and Link grabber
+#. Options → Link grabber → Web page addresses: a kind of file to add (zip, rar, 7z…)
 #. the phone's torrent files: a filter chip that shows only archives (zip, rar, disc images)
 msgid "Archives"
 msgstr "આર્કાઇવ્સ"
@@ -3578,8 +3604,9 @@ msgstr "ડાઉનલોડ આપમેળે શરૂ ન થાય, ફક
 msgid "Do you want to create it?"
 msgstr "શું તમે તેને બનાવવા માંગો છો?"
 
-#. text in the download list (sizes, speeds, status)
+#. text in the download list (sizes, speeds, status); text in pagefiles.rs
 #. category name: documents (pdf, doc…)
+#. Options → Link grabber → Web page addresses: a kind of file to add (pdf, doc…)
 msgid "Documents"
 msgstr "દસ્તાવેજો"
 
@@ -4605,6 +4632,11 @@ msgstr "કતારમાં ફાઇલો"
 msgid "Files taken out of a ZIP can be moved once they're all out"
 msgstr "ZIP માંથી કાઢેલી ફાઇલો એકવાર બધી બહાર નીકળી જાય પછી ખસેડી શકાય છે"
 
+#. text in the Options window
+#. Options → Link grabber → Web page addresses: the caption above the kinds of files to add
+msgid "Files to add:"
+msgstr ""
+
 #. button in a download's Properties window
 #. File Properties button that opens the selected torrent's file list
 #. the trailing ... means it opens a window: keep it
@@ -4940,6 +4972,11 @@ msgstr "ખાનગી વિન્ડોમાંથી: સૂચિમાં
 #. message or event log entry in the main window
 msgid "from a torrent file"
 msgstr "ટોરેન્ટ ફાઇલમાંથી"
+
+#. message or event log entry in the main window
+#. event log: how a download was added: Add URL was given a web page's address, and this file was on it
+msgid "from a web page's files"
+msgstr ""
 
 #. text in aria2.rs
 #. where a download came from (its Properties): a program that speaks aria2's RPC (AriaNg, a browser add-on, a script)
@@ -7175,8 +7212,9 @@ msgstr "MP3, Opus અને FLAC ફાઇલો પ્રકરણો વિન
 msgid "much slower than the other connections; reconnecting"
 msgstr "અન્ય કનેક્શન્સ કરતાં ઘણું ધીમું; ફરીથી કનેક્ટ થઈ રહ્યું છે"
 
-#. text in the download list (sizes, speeds, status)
+#. text in the download list (sizes, speeds, status); text in pagefiles.rs
 #. category name: audio files
+#. Options → Link grabber → Web page addresses: a kind of file to add (mp3, flac…)
 msgid "Music"
 msgstr "સંગીત"
 
@@ -7778,6 +7816,11 @@ msgstr "Node.js: YouTubeની ગુણવત્તાઓ અનલૉક ક�
 #. in the Subtitles list of Download video: download no subtitles
 msgid "None"
 msgstr "કોઈ નહીં"
+
+#. text in pagefiles.rs
+#. Import settings: no kind of a web page's files is ticked
+msgid "None of them"
+msgstr ""
 
 #. text in the Download video window
 #. in the Subtitles list of Download video: the video has no subtitles
@@ -8547,6 +8590,11 @@ msgstr "અન્ય"
 msgid "Other addresses of the same file, separated by spaces"
 msgstr "તે જ ફાઇલના અન્ય સરનામાંઓ, જગ્યાઓ દ્વારા અલગ કરેલા"
 
+#. text in pagefiles.rs
+#. Options → Link grabber → Web page addresses: a kind of file to add: every other file, pictures among them
+msgid "Other files (pictures and more)"
+msgstr ""
+
 #. text in settingsio.rs
 #. Import settings: heading over the rest of the changes
 msgid "Other settings"
@@ -8964,8 +9012,9 @@ msgstr "ખાનગી વિન્ડોમાંથી થયેલા ડા
 msgid "Profile (optional):"
 msgstr "પ્રોફાઇલ (વૈકલ્પિક):"
 
-#. text in the download list (sizes, speeds, status)
+#. text in the download list (sizes, speeds, status); text in pagefiles.rs
 #. category name: programs and installers (exe, msi)
+#. Options → Link grabber → Web page addresses: a kind of file to add (exe, msi…)
 msgid "Programs"
 msgstr "પ્રોગ્રામ્સ"
 
@@ -10811,6 +10860,11 @@ msgstr "હવે કતાર શરૂ કરો"
 msgid "Start the queue on time?"
 msgstr "શું કતાર નિર્ધારિત સમયે શરૂ કરવી છે?"
 
+#. text in pagefiles.rs
+#. Options → Link grabber → Web page addresses: a web page's files start at once
+msgid "Start them at once"
+msgstr ""
+
 #. text in phonesettings.rs
 #. the phone's Settings → General: what "Add new downloads without starting them" does
 msgid "Start them from the list when you want"
@@ -12335,6 +12389,11 @@ msgstr "પછી આર્કાઇવ્સને ટ્રેશમાં ખ
 msgid "Then resume the downloads that failed."
 msgstr "પછી નિષ્ફળ થયેલા ડાઉનલોડ્સ ફરી શરૂ કરો."
 
+#. text in the Options window
+#. Options → Link grabber → Web page addresses: the caption above what is done with the files
+msgid "Then:"
+msgstr ""
+
 #. text in categories.rs
 msgid "There is already a category with this name"
 msgstr "આ નામ સાથેની શ્રેણી પહેલેથી જ અસ્તિત્વમાં છે"
@@ -13764,7 +13823,8 @@ msgstr "વિડિઓ ટૂલ્સ"
 msgid "Video: {folder}"
 msgstr "વિડિઓ: {folder}"
 
-#. text in phonesettings.rs; text in playlistdlg.rs; text in stats.rs
+#. text in pagefiles.rs; text in phonesettings.rs; text in playlistdlg.rs; text in stats.rs
+#. Options → Link grabber → Web page addresses: a kind of file to add (mp4, mkv…)
 #. what a screen reader calls the list of a playlist's videos
 #. Statistics window: a kind of download: videos from a page (yt-dlp)
 msgid "Videos"
@@ -13908,6 +13968,17 @@ msgstr "બુ"
 #. where a download comes from: Web (web or FTP server) or Torrent (BitTorrent)
 msgid "Web"
 msgstr "વેબ"
+
+#. window title in the Options window
+#. window title: Options → Link grabber: what Add URL does with a web page's address
+msgid "Web page addresses"
+msgstr ""
+
+#. text in the Options window
+#. Options → Archives → Link grabber: button: what Add URL does with a web page's address (add its files by themselves)
+#. the trailing ... means it is still going on: keep it
+msgid "Web page addresses..."
+msgstr ""
 
 #. text in preview.rs
 #. label in the preview pane: the web page the download was found on

@@ -1114,6 +1114,16 @@ msgstr "ein Volume fehlt"
 msgid "a volume of it isn't there yet"
 msgstr "ein Volume fehlt noch"
 
+#. text in settingsnames.rs
+#. Import settings: Link grabber: what is done with a web page's files Add URL added by themselves
+msgid "A web page's files, then"
+msgstr ""
+
+#. text in settingsnames.rs
+#. Import settings: Link grabber: which kinds of a web page's files Add URL adds by themselves (a number standing for the ticked kinds)
+msgid "A web page's kinds of files"
+msgstr ""
+
 #. text in the Download video window; text in videophone.rs
 #. why the thumbnail-as-cover checkbox is greyed in Download video: the choice is the site's sound in a WebM file, which can't hold a picture
 msgid "A WebM file can't hold a cover: choose M4A, MP3, Opus or FLAC"
@@ -1370,6 +1380,16 @@ msgstr "Tracker dieser öffentlichen Liste zu öffentlichen Torrents hinzufügen
 msgid "Add them"
 msgstr "Hinzufügen"
 
+#. text in pagefiles.rs
+#. Options → Link grabber → Web page addresses: a web page's files are added without starting
+msgid "Add them stopped"
+msgstr ""
+
+#. text in pagefiles.rs
+#. Options → Link grabber → Web page addresses: a web page's files join the Main download queue
+msgid "Add them to the Main download queue"
+msgstr ""
+
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: add the torrents to the list without starting them
 msgid "Add them without starting them"
@@ -1409,6 +1429,11 @@ msgstr "„Tracker hinzufügen“ weist dem Torrent in der Liste die neuen Track
 #. the trailing ... means it is still going on: keep it
 msgid "Add trackers..."
 msgstr "Tracker hinzufügen..."
+
+#. text in pagefiles.rs
+#. Options → Link grabber → Web page addresses: the check box that turns the feature on
+msgid "Add URL: add a web page's files instead of the page"
+msgstr ""
 
 #. text in playlistdlg.rs; text in playlistphone.rs
 #. asked before a playlist adds many downloads at once; {n} is how many
@@ -1895,9 +1920,10 @@ msgstr "Archivkennwörter"
 msgid "Archive passwords..."
 msgstr "Archivkennwörter..."
 
-#. group box title in the Options window; text in the Options window; text in phonefiletree.rs; text in phonesettings.rs
+#. group box title in the Options window; text in the Options window; text in pagefiles.rs; text in phonefiletree.rs; text in phonesettings.rs
 #. Options → Archives: group box title
 #. tab title: extracting downloaded archives, and Link grabber
+#. Options → Link grabber → Web page addresses: a kind of file to add (zip, rar, 7z…)
 #. the phone's torrent files: a filter chip that shows only archives (zip, rar, disc images)
 msgid "Archives"
 msgstr "Archive"
@@ -3578,8 +3604,9 @@ msgstr "Download nicht starten, nur Dateien zur Warteschlange hinzufügen"
 msgid "Do you want to create it?"
 msgstr "Möchten Sie ihn erstellen?"
 
-#. text in the download list (sizes, speeds, status)
+#. text in the download list (sizes, speeds, status); text in pagefiles.rs
 #. category name: documents (pdf, doc…)
+#. Options → Link grabber → Web page addresses: a kind of file to add (pdf, doc…)
 msgid "Documents"
 msgstr "Dokumente"
 
@@ -4605,6 +4632,11 @@ msgstr "Dateien in der Warteschlange"
 msgid "Files taken out of a ZIP can be moved once they're all out"
 msgstr "Dateien, die aus einem ZIP-Archiv entpackt wurden, können verschoben werden, sobald alle entpackt sind"
 
+#. text in the Options window
+#. Options → Link grabber → Web page addresses: the caption above the kinds of files to add
+msgid "Files to add:"
+msgstr ""
+
 #. button in a download's Properties window
 #. File Properties button that opens the selected torrent's file list
 #. the trailing ... means it opens a window: keep it
@@ -4940,6 +4972,11 @@ msgstr "Aus einem privaten Fenster: in der Liste behalten"
 #. message or event log entry in the main window
 msgid "from a torrent file"
 msgstr "von einer Torrent-Datei"
+
+#. message or event log entry in the main window
+#. event log: how a download was added: Add URL was given a web page's address, and this file was on it
+msgid "from a web page's files"
+msgstr ""
 
 #. text in aria2.rs
 #. where a download came from (its Properties): a program that speaks aria2's RPC (AriaNg, a browser add-on, a script)
@@ -7175,8 +7212,9 @@ msgstr "MP3-, Opus- und FLAC-Dateien werden ohne Kapitel gespeichert"
 msgid "much slower than the other connections; reconnecting"
 msgstr "viel langsamer als die anderen Verbindungen; erneute Verbindung wird hergestellt"
 
-#. text in the download list (sizes, speeds, status)
+#. text in the download list (sizes, speeds, status); text in pagefiles.rs
 #. category name: audio files
+#. Options → Link grabber → Web page addresses: a kind of file to add (mp3, flac…)
 msgid "Music"
 msgstr "Musik"
 
@@ -7778,6 +7816,11 @@ msgstr "Node.js: schaltet die Qualitätsstufen von YouTube frei"
 #. in the Subtitles list of Download video: download no subtitles
 msgid "None"
 msgstr "Keine"
+
+#. text in pagefiles.rs
+#. Import settings: no kind of a web page's files is ticked
+msgid "None of them"
+msgstr ""
 
 #. text in the Download video window
 #. in the Subtitles list of Download video: the video has no subtitles
@@ -8547,6 +8590,11 @@ msgstr "Andere"
 msgid "Other addresses of the same file, separated by spaces"
 msgstr "Andere Adressen derselben Datei, durch Leerzeichen getrennt"
 
+#. text in pagefiles.rs
+#. Options → Link grabber → Web page addresses: a kind of file to add: every other file, pictures among them
+msgid "Other files (pictures and more)"
+msgstr ""
+
 #. text in settingsio.rs
 #. Import settings: heading over the rest of the changes
 msgid "Other settings"
@@ -8964,8 +9012,9 @@ msgstr "Downloads aus privaten Fenstern verwenden keine Cookies für Videoseiten
 msgid "Profile (optional):"
 msgstr "Profil (optional):"
 
-#. text in the download list (sizes, speeds, status)
+#. text in the download list (sizes, speeds, status); text in pagefiles.rs
 #. category name: programs and installers (exe, msi)
+#. Options → Link grabber → Web page addresses: a kind of file to add (exe, msi…)
 msgid "Programs"
 msgstr "Programme"
 
@@ -10811,6 +10860,11 @@ msgstr "Warteschlange jetzt starten"
 msgid "Start the queue on time?"
 msgstr "Warteschlange pünktlich starten?"
 
+#. text in pagefiles.rs
+#. Options → Link grabber → Web page addresses: a web page's files start at once
+msgid "Start them at once"
+msgstr ""
+
 #. text in phonesettings.rs
 #. the phone's Settings → General: what "Add new downloads without starting them" does
 msgid "Start them from the list when you want"
@@ -12335,6 +12389,11 @@ msgstr "Archive dann in den Papierkorb verschieben"
 msgid "Then resume the downloads that failed."
 msgstr "Setzen Sie danach die fehlgeschlagenen Downloads fort."
 
+#. text in the Options window
+#. Options → Link grabber → Web page addresses: the caption above what is done with the files
+msgid "Then:"
+msgstr ""
+
 #. text in categories.rs
 msgid "There is already a category with this name"
 msgstr "Es existiert bereits eine Kategorie mit diesem Namen"
@@ -13764,7 +13823,8 @@ msgstr "Video-Tools"
 msgid "Video: {folder}"
 msgstr "Video: {folder}"
 
-#. text in phonesettings.rs; text in playlistdlg.rs; text in stats.rs
+#. text in pagefiles.rs; text in phonesettings.rs; text in playlistdlg.rs; text in stats.rs
+#. Options → Link grabber → Web page addresses: a kind of file to add (mp4, mkv…)
 #. what a screen reader calls the list of a playlist's videos
 #. Statistics window: a kind of download: videos from a page (yt-dlp)
 msgid "Videos"
@@ -13908,6 +13968,17 @@ msgstr "Mi"
 #. where a download comes from: Web (web or FTP server) or Torrent (BitTorrent)
 msgid "Web"
 msgstr "Web"
+
+#. window title in the Options window
+#. window title: Options → Link grabber: what Add URL does with a web page's address
+msgid "Web page addresses"
+msgstr ""
+
+#. text in the Options window
+#. Options → Archives → Link grabber: button: what Add URL does with a web page's address (add its files by themselves)
+#. the trailing ... means it is still going on: keep it
+msgid "Web page addresses..."
+msgstr ""
 
 #. text in preview.rs
 #. label in the preview pane: the web page the download was found on

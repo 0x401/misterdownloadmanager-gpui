@@ -3300,6 +3300,10 @@ Everything below ships together, in version 0.6.0, the next release.
   together into CHANGELOG.md by `tools/release/changelog.py` where it is read and moved into the
   version's section at the release, so pull requests no longer collide on the changelog; CI
   checks every entry
+- ✅ Contributing: a pull request that changes what people see (a window, the interface text, the add-on's popup,
+  the website, the Android screens) must show it in a screenshot in its description, or say why there is
+  nothing to see, and a new feature from a contributor links the issue where its design was
+  agreed first; CI checks both and the messages say how to put them right
 - ✅ macOS: when macOS asks whether MDM may use the local network (the first torrent asks, as it
   looks for peers nearby), the question says why MDM wants it and that downloads from the
   internet work without it, instead of macOS's generic text

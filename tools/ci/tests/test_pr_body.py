@@ -1,5 +1,5 @@
 """tools/ci/pr_body.py: a pull request's Verified / Not verified lines, ROADMAP.md and a
-changelog entry (a file in changes/) for a change users see; strict for the repository's own
+changelog entry (a file in changes/) for a change users see, and screenshots for one they see on screen; strict for the repository's own
 branches, warnings for a fork, nothing for a bot.
 Run: python3 -m unittest discover -s tools/ci/tests -v
 """
@@ -19,7 +19,7 @@ import pr_body  # noqa: E402
 
 REPO = "owner/project"
 GOOD = "What it does.\n\nVerified: real window, light and dark\nNot verified: macOS\n"
-APP = ["crates/app/src/dialogs.rs"]
+APP = ["crates/engine/src/http.rs"]  # users see it, but not on screen (pr-screenshots)
 
 
 def event(body: str | None, *, fork: bool = False, login: str = "someone", kind: str = "User") -> dict:
@@ -139,11 +139,152 @@ class Refs(unittest.TestCase):
         self.assertEqual(pr_body.check(event(f"{GOOD}\nFixes #12\n"), []), [])
 
 
+SHOT_MD = "![the dialog](https://raw.githubusercontent.com/anefzaoui/misterdownloadmanager/pr-shots/7/a.png)"
+SHOT_IMG = '<img width="300" alt="x" src="https://github.com/user-attachments/assets/1234-abcd">'
+SHOW = ["crates/app/src/dialogs.rs"]
+
+
+class Screenshots(unittest.TestCase):
+    def test_what_people_see_triggers(self):
+        for f in ("i18n/en.tsv", "crates/app/src/dialogs.rs", "crates/app/src/options.rs",
+                  "crates/app/src/winui.rs", "crates/app/src/app.rs", "crates/app/src/gallerydlg.rs",
+                  "crates/app/src/videophone.rs", "crates/app/src/tray/picture.rs",
+                  "crates/app/src/store.rs", "crates/app/src/pagefiles.rs",
+                  "extension/popup.html", "extension/popup.css", "extension/options.html",
+                  "website/index.html", "website/styles.css", "website/vitrine/vitrine.css",
+                  "android/app/src/main/res/layout/startup_failed.xml",
+                  "android/app/src/main/res/values/strings.xml",
+                  "android/app/src/main/java/com/misterdownloadmanager/android/BrowserUi.kt"):
+            with self.subTest(file=f):
+                self.assertEqual(pr_body.visible([f]), [f])
+                self.assertEqual(rules(pr_body.check(event(GOOD), [f, "ROADMAP.md", "changes/x.md"])),
+                                 {"pr-screenshots": "error"})
+
+    def test_everything_else_does_not(self):
+        for f in ("docs/ARCHITECTURE.md", "README.md", "ROADMAP.md", "changes/x.md",
+                  "crates/app/tests/dialogs.rs", "crates/app/src/tests.rs",
+                  "crates/engine/src/lib.rs", "crates/app/Cargo.toml",
+                  "i18n/de.tsv", "i18n/po/de.po", "extension/_locales/de/messages.json",
+                  "extension/background.js", "extension/test.mjs", "tools/ci/pr_body.py",
+                  ".github/workflows/ci.yml", "website/content/faq.md", "website/vendor/fonts/jp.css",
+                  "website/build.py", "android/app/src/main/res/xml/file_paths.xml",
+                  "android/app/src/test/java/com/misterdownloadmanager/android/AlarmsTest.kt"):
+            with self.subTest(file=f):
+                self.assertEqual(pr_body.visible([f]), [])
+
+    def test_docs_only_pull_request_is_not_triggered(self):
+        files = ["README.md", "docs/ARCHITECTURE.md", "CONTRIBUTING.md", "i18n/po/de.po"]
+        self.assertEqual(pr_body.check(event(GOOD), files), [])
+
+    def test_images_pass(self):
+        for shot in (SHOT_MD, SHOT_IMG, "![](https://user-images.githubusercontent.com/1/2.png)",
+                     "![x]( <https://github.com/user-attachments/assets/1-2>)",
+                     "<img src='https://raw.githubusercontent.com/anefzaoui/misterdownloadmanager/"
+                     "pr-shots/7/b.png' width=200>"):
+            with self.subTest(shot=shot):
+                self.assertEqual(pr_body.check(event(f"{GOOD}\n{shot}\n"), SHOW + ["ROADMAP.md", "changes/x.md"]), [])
+
+    def test_other_images_and_plain_links_do_not_count(self):
+        for shot in ("![x](https://example.com/a.png)", "![x](https://raw.githubusercontent.com/"
+                     "someone/else/pr-shots/1/a.png)", "https://github.com/user-attachments/assets/1-2",
+                     "pr-shots/7/a.png", "<a href='https://github.com/user-attachments/x'>x</a>"):
+            with self.subTest(shot=shot):
+                got = rules(pr_body.check(event(f"{GOOD}\n{shot}\n"), SHOW + ["ROADMAP.md", "changes/x.md"]))
+                self.assertEqual(got, {"pr-screenshots": "error"})
+
+    def test_escape_line_needs_a_real_reason(self):
+        files = SHOW + ["ROADMAP.md", "changes/x.md"]
+        ok = GOOD + "Screenshots: none (CI check only; proof table below)\n"
+        self.assertEqual(pr_body.check(event(ok), files), [])
+        for line in ("Screenshots: none", "Screenshots: none ()", "Screenshots: none (n/a)",
+                     "Screenshots: none (none)", "Screenshots: none (todo)", "Screenshots: none (-)",
+                     "Screenshots: none (hidden)", "We have Screenshots: none (a good reason)"):
+            with self.subTest(line=line):
+                self.assertEqual(rules(pr_body.check(event(GOOD + line + "\n"), files)),
+                                 {"pr-screenshots": "error"})
+
+    def test_message_tells_how(self):
+        msg = pr_body.check(event(GOOD), SHOW + ["ROADMAP.md", "changes/x.md"])[0].message
+        for hint in ("dialogs.rs", "tools/shots/README.md", "pr-shots", "<pr number>/<name>.png",
+                     "light", "dark", "(de)", "(ar)", "Screenshots: none (<why>)"):
+            self.assertIn(hint, msg)
+
+    def test_fork_fails_too(self):
+        got = rules(pr_body.check(event(GOOD, fork=True), SHOW + ["ROADMAP.md", "changes/x.md"]))
+        self.assertEqual(got, {"pr-screenshots": "error"})
+
+    def test_our_own_agents_are_checked_others_bots_not(self):
+        for login in ("mdm-fixer[bot]", "mdm-reviewer[bot]"):
+            got = pr_body.check(event(GOOD, login=login, kind="Bot"), SHOW + ["ROADMAP.md", "changes/x.md"])
+            self.assertEqual(rules(got), {"pr-screenshots": "error"})
+        got = pr_body.check(event("", login="mdm-fixer[bot]", kind="Bot"), [])
+        self.assertEqual(rules(got), {"pr-verified": "error"})
+        got = pr_body.check(event(GOOD, login="dependabot[bot]", kind="Bot"), SHOW)
+        self.assertEqual([r.level for r in got], ["notice"])
+
+
+ADDED_ENTRY = "### Added\n\n- A new thing people can do.\n"
+LINKED_ENTRY = ADDED_ENTRY + "  ([#9](https://github.com/anefzaoui/misterdownloadmanager/issues/9))\n"
+FIXED_ENTRY = "### Fixed\n\n- A crash.\n"
+FRAG = ["changes/new-thing.md", "ROADMAP.md"]
+
+
+def reader(text: str):
+    return lambda path: text if path.startswith("changes/") else ""
+
+
+class FeatureIssue(unittest.TestCase):
+    def run_check(self, text, *, login="someone", body=GOOD, fork=False, files=None):
+        kind = "Bot" if login.endswith("[bot]") else "User"
+        ev = event(body, login=login, kind=kind, fork=fork)
+        return pr_body.check(ev, files or FRAG, reader(text))
+
+    def test_outside_author_added_without_link_fails(self):
+        got = self.run_check(ADDED_ENTRY)
+        self.assertEqual(rules(got), {"pr-feature-issue": "error"})
+        for hint in ("an issue where its design was agreed first", "/issues/<N>", "`#N`"):
+            self.assertIn(hint, got[0].message)
+
+    def test_link_in_the_entry_or_the_description_passes(self):
+        self.assertEqual(self.run_check(LINKED_ENTRY), [])
+        link = "https://github.com/anefzaoui/misterdownloadmanager/issues/9"
+        self.assertEqual(self.run_check(ADDED_ENTRY, body=GOOD + f"Design agreed in {link}\n"), [])
+
+    def test_short_reference_does_not_count(self):
+        self.assertEqual(rules(self.run_check(ADDED_ENTRY, body=GOOD + "Refs #9\n")),
+                         {"pr-feature-issue": "error"})
+        other = "https://github.com/someone/else/issues/9"
+        self.assertEqual(rules(self.run_check(ADDED_ENTRY, body=GOOD + other + "\n")),
+                         {"pr-feature-issue": "error"})
+
+    def test_maintainer_and_bots_pass(self):
+        for login in ("anefzaoui", "mdm-fixer[bot]", "mdm-reviewer[bot]", "mdm-triager[bot]",
+                      "dependabot[bot]"):
+            with self.subTest(login=login):
+                self.assertNotIn("pr-feature-issue", rules(self.run_check(ADDED_ENTRY, login=login)))
+
+    def test_other_sections_and_no_entry_pass(self):
+        self.assertEqual(self.run_check(FIXED_ENTRY), [])
+        self.assertEqual(self.run_check(ADDED_ENTRY, files=["ROADMAP.md"]), [])
+        # A removed or unreadable entry reads as empty.
+        self.assertEqual(self.run_check(""), [])
+
+    def test_fork_fails_too(self):
+        self.assertEqual(rules(self.run_check(ADDED_ENTRY, fork=True)), {"pr-feature-issue": "error"})
+
+    def test_reads_the_checkout(self):
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "changes").mkdir()
+            Path(d, "changes", "new-thing.md").write_text(ADDED_ENTRY, encoding="utf-8")
+            self.assertEqual(pr_body.read_fragment(d, "changes/new-thing.md"), ADDED_ENTRY)
+            self.assertEqual(pr_body.read_fragment(d, "changes/gone.md"), "")
+
+
 class Main(unittest.TestCase):
     def test_exit_codes(self):
         with tempfile.TemporaryDirectory() as d:
             ev, files = Path(d, "event.json"), Path(d, "files.txt")
-            files.write_text("crates/app/src/a.rs\nROADMAP.md\n", encoding="utf-8")
+            files.write_text("crates/engine/src/a.rs\nROADMAP.md\n", encoding="utf-8")
             ev.write_text(json.dumps(event(GOOD)), encoding="utf-8")
             self.assertEqual(pr_body.main(["--event", str(ev), "--files-from", str(files)]), 0)
             ev.write_text(json.dumps(event("no lines")), encoding="utf-8")

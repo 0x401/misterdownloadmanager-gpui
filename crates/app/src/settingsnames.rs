@@ -1064,6 +1064,11 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Plain,
     ),
     (
+        "add_url_page_files",
+        crate::pagefiles::TICK_LABEL,
+        How::Plain,
+    ),
+    (
         "grabber_depth",
         // i18n: Import settings: Link grabber: how many levels of subfolders a folder given to it is read into
         crate::i18n::mark("Subfolder levels read"),

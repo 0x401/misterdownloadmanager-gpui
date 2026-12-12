@@ -1360,6 +1360,11 @@ msgstr "{name} ಗೆ ವಿಸ್ತರಣೆಯನ್ನು ಸೇರಿಸಿ
 msgid "Add the free extension: files you download in your browser come here, and videos get a Download button."
 msgstr "ಉಚಿತ ವಿಸ್ತರಣೆಯನ್ನು ಸೇರಿಸಿ: ನಿಮ್ಮ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ನೀವು ಡೌನ್‌ಲೋಡ್ ಮಾಡುವ ಫೈಲ್‌ಗಳು ಇಲ್ಲಿಗೆ ಬರುತ್ತವೆ, ಮತ್ತು ವೀಡಿಯೊಗಳಿಗೆ ಡೌನ್‌ಲೋಡ್ ಬಟನ್ ಸಿಗುತ್ತದೆ."
 
+#. text in pagefiles.rs
+#. Add URL window: the check box under the address; when ticked, OK reads the web page at the address and lists the files linked from it to pick from, instead of downloading the page itself
+msgid "Add the page's files instead of the page"
+msgstr ""
+
 #. text in settingsnames.rs; text in the Add torrent window
 #. Torrent settings: add the trackers of a public tracker list (its address in the box below) to torrents that aren't private, so they find more peers
 msgid "Add the trackers of this public list to public torrents:"
@@ -7602,6 +7607,11 @@ msgstr "ಈ ಕ್ಯೂನಲ್ಲಿ ಯಾವುದೇ ಫೈಲ್‌ಗಳ
 #. the phone's torrent files: the search and the kind filter show no file
 msgid "No files match"
 msgstr "ಯಾವುದೇ ಫೈಲ್‌ಗಳು ಹೊಂದಿಕೆಯಾಗುತ್ತಿಲ್ಲ"
+
+#. message or event log entry in the main window
+#. message after Add URL was given a web page's address with "Add the page's files instead of the page" ticked, when no file was found (or the address wasn't a web page): the address is then added as a download as usual
+msgid "No files were found on this page, or the address isn't a web page. The address itself is added instead."
+msgstr ""
 
 #. text in a dialog box
 msgid "No folders yet"

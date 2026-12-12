@@ -1709,7 +1709,7 @@ pub fn dialog_size(b: u64) -> String {
     model::size(b).replacen(' ', "  ", 1)
 }
 
-// ---- Enter new address to download (client 560 × 93) ---------------------------------------
+// ---- Enter new address to download (client 560 × 115) --------------------------------------
 
 #[derive(Default)]
 pub struct AddUrl {
@@ -1730,6 +1730,9 @@ pub struct AddUrl {
     /// A phone: the address box was given the keys once, as the sheet opened (the keyboard
     /// comes up for it); a tap elsewhere afterwards keeps it down.
     focused: bool,
+    /// "Add the page's files instead of the page" (`crate::pagefiles`): OK reads a web page's
+    /// address for its files, to pick from in Link grabber. As it was last left.
+    pub page_files: bool,
 }
 
 pub struct NewUrl {
@@ -1741,10 +1744,12 @@ impl AddUrl {
     /// Opens like IDM's: pre-filled with the clipboard's text when it is an http(s) URL (or a
     /// magnet link: OK then opens Add torrent). The clipboard is read off the window's thread,
     /// and the address put in the box on the frame it comes ([`AddUrl::fill_from_clipboard`]).
-    pub fn from_clipboard(history: &[String]) -> Self {
+    /// `page_files`: "Add the page's files instead of the page" as it was last left.
+    pub fn from_clipboard(history: &[String], page_files: bool) -> Self {
         AddUrl {
             history: history.to_vec(),
             clip: crate::clipboard::Prefill::ask(),
+            page_files,
             ..AddUrl::default()
         }
     }
@@ -1935,6 +1940,14 @@ impl AddUrl {
                     at.password.translate(o.to_vec2()),
                     &mut self.password,
                     self.auth,
+                    true,
+                );
+                // A web page's files to pick from, instead of the page (`crate::pagefiles`).
+                winui::checkbox(
+                    ui,
+                    o + at.page_files,
+                    &mut self.page_files,
+                    crate::pagefiles::TICK_LABEL,
                     true,
                 );
 
@@ -2328,6 +2341,8 @@ struct AddUrlLayout {
     login: egui::Rect,
     password_label: Pos2,
     password: egui::Rect,
+    /// "Add the page's files instead of the page", under the sign-in.
+    page_files: egui::Vec2,
     ok: egui::Rect,
     cancel: egui::Rect,
     /// The error's baseline start and where it must end.
@@ -2338,7 +2353,7 @@ impl AddUrlLayout {
     fn for_window() -> Self {
         let o = Pos2::ZERO;
         AddUrlLayout {
-            client: [560.0, 93.0],
+            client: [560.0, 115.0],
             address_label: egui::pos2(12.0, 25.0),
             address: r(o, 68.0, 11.0, 396.0, 21.0),
             group: Some(r(o, 11.0, 45.0, 453.0, 40.0)),
@@ -2347,6 +2362,7 @@ impl AddUrlLayout {
             login: r(o, 116.0, 55.0, 117.0, 23.0),
             password_label: egui::pos2(289.0, 69.0),
             password: r(o, 342.0, 55.0, 113.0, 23.0),
+            page_files: vec2(20.0, 94.0),
             ok: r(o, 475.0, 12.0, 79.0, 19.0),
             cancel: r(o, 475.0, 40.0, 79.0, 21.0),
             error: (140.0, 49.0, 465.0),

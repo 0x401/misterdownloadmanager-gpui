@@ -367,7 +367,9 @@ right-to-left window.
   only once you say yes, stop at a share ratio of 1.00, use at most half your upload speed and pause on metered connections).
 - **Many links at once**: the Link grabber sorts them into packages and extracts the archives
   (zip, 7z, rar) when they're in. Give it an **FTP folder or a web server's "Index of" page** and it
-  lists every file in it and its subfolders, keeping the folder tree when they download; paste a
+  lists every file in it and its subfolders, keeping the folder tree when they download; tick
+  **Add the page's files instead of the page** in Add URL and a web page's linked files are listed
+  to pick from, Shift and Ctrl included, before any becomes a download; paste a
   **Hugging Face model or dataset** or a **GitHub release** and it lists their files, each checked
   against the digest the site publishes. For a big
   `.zip` on a server, **Preview** lists the files inside and downloads only the ones you tick. It takes

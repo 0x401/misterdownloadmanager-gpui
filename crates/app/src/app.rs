@@ -108,6 +108,10 @@ fn duplicate_step(action: u8, found: Option<(u64, bool)>) -> DupStep {
     }
 }
 
+/// Where a web page Add URL gave comes back read (`crate::pagefiles`): the address it came
+/// from and its links, or `None` when it couldn't be read.
+type PageFilesSlot = std::sync::Arc<std::sync::Mutex<Option<Option<(url::Url, Vec<url::Url>)>>>>;
+
 /// How a listed video is the one a choice would download ([`same_video`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SameVideo {
@@ -1959,6 +1963,9 @@ pub struct App {
     /// Link grabber (#37): links from the browser, Tasks → Import, drops and pastes, in
     /// packages to tick before adding.
     grabber: Option<crate::grabber::Grabber>,
+    /// Add URL's web pages being read for their files (`crate::pagefiles`), each with what
+    /// Add URL gave.
+    page_files: Vec<(dialogs::NewUrl, PageFilesSlot)>,
     /// A page's links from the browser that came in parts, until the last one is in.
     link_parts: crate::linkparts::LinkParts,
     /// When `follow_assistive_technology` last asked (#131).
@@ -3100,6 +3107,7 @@ impl App {
             category_dlg: None,
             category_for_file_info: None,
             grabber: None,
+            page_files: Vec::new(),
             link_parts: Default::default(),
             assistive_checked: None,
             extracts,
@@ -12832,7 +12840,12 @@ impl App {
             .and_then(|id| self.items.iter().find(|i| i.id == id))
             .is_some_and(|i| i.moved_away);
         match cmd {
-            Cmd::AddUrl => self.add_url = Some(AddUrl::from_clipboard(&self.settings.url_history)),
+            Cmd::AddUrl => {
+                self.add_url = Some(AddUrl::from_clipboard(
+                    &self.settings.url_history,
+                    self.settings.add_url_page_files,
+                ))
+            }
             Cmd::Exit => self.quit(ctx),
             Cmd::Stop => {
                 // A finished torrent being shared: its sharing stops (#2577).
@@ -17991,11 +18004,86 @@ impl App {
     /// folder's (#2032, with the browser's sign-in when it sent it), into Link grabber, which
     /// lists its files through the site's API or pages, and the window to the front.
     fn grab_package(&mut self, found: crate::transfer::Imported, ctx: &egui::Context) {
-        let found = vec![found];
+        self.grab_typed(vec![found], ctx);
+    }
+
+    /// Links that came from an address given on its own (a package's, a web page's files from
+    /// Add URL) into Link grabber, and the window to the front.
+    fn grab_typed(&mut self, found: Vec<crate::transfer::Imported>, ctx: &egui::Context) {
         // i18n: Link grabber: where the links came from: an address given on its own (typed or pasted in Add URL, given on the command line)
         let source = crate::i18n::t("Address typed").to_owned();
         self.show_import(found, source);
         dialogs::raise(ctx, dialogs::dialog_viewport("grabber"));
+    }
+
+    /// An address Add URL gave, as any download: the duplicate check, then Download File Info.
+    fn open_added_url(&mut self, new: dialogs::NewUrl, ctx: &egui::Context) {
+        let url = new.url.clone();
+        if self.duplicate_gate(&url, None, || {
+            Pending::Url(dialogs::NewUrl {
+                url: new.url.clone(),
+                login: new.login.clone(),
+            })
+        }) {
+            self.open_file_info(new, Default::default(), ctx);
+        }
+    }
+
+    /// Add URL's address read as a web page for its files ("Add the page's files instead of the
+    /// page"), off the window's thread; [`Self::poll_page_files`] takes the answer.
+    fn read_page_files(&mut self, new: dialogs::NewUrl, ctx: &egui::Context) {
+        let RequestParts { headers, opts } =
+            self.request_parts(&new.url, new.login.as_ref(), &Default::default(), false);
+        let slot: PageFilesSlot = Default::default();
+        let (out, wake, url) = (slot.clone(), ctx.clone(), new.url.clone());
+        self.rt.spawn(async move {
+            let read = match mdm_engine::page_links(url, headers, &opts).await {
+                Ok(read) => Some(read),
+                Err(e) => {
+                    tracing::info!("add url: the web page couldn't be read for its files: {e}");
+                    None
+                }
+            };
+            *out.lock().unwrap_or_else(|e| e.into_inner()) = Some(read);
+            wake.request_repaint();
+        });
+        self.page_files.push((new, slot));
+    }
+
+    /// The web pages Add URL gave that were read: their files in Link grabber's list, ticked,
+    /// to pick from before any becomes a download. A page without files, or an address that
+    /// isn't a page, says so and is added as any address is.
+    fn poll_page_files(&mut self, ctx: &egui::Context) {
+        if self.page_files.is_empty() {
+            return;
+        }
+        for (new, slot) in std::mem::take(&mut self.page_files) {
+            let read = slot.lock().unwrap_or_else(|e| e.into_inner()).take();
+            let Some(read) = read else {
+                self.page_files.push((new, slot));
+                continue;
+            };
+            let files = read
+                .map(|(at, links)| crate::pagefiles::files(&links, &at, &new.url))
+                .unwrap_or_default();
+            tracing::info!(
+                "add url: a web page read for its files: {} found",
+                files.len()
+            );
+            if files.is_empty() {
+                self.notice = Some((
+                    crate::pagefiles::TICK_LABEL,
+                    // i18n: message after Add URL was given a web page's address with "Add the page's files instead of the page" ticked, when no file was found (or the address wasn't a web page): the address is then added as a download as usual
+                    crate::i18n::t(
+                        "No files were found on this page, or the address isn't a web page. The address itself is added instead.",
+                    )
+                    .to_owned(),
+                ));
+                self.open_added_url(new, ctx);
+                continue;
+            }
+            self.grab_typed(files, ctx);
+        }
     }
 
     /// Link grabber's ticked links: each package's to its folder, tagged with the package (its
@@ -19081,9 +19169,16 @@ impl App {
         }
         if let Some(d) = &mut self.add_url {
             let out = d.show(ctx, |url| self.settings.site_login(url));
-            // Every address that goes on is remembered for the Address drop list.
+            // "Add the page's files instead of the page" (`crate::pagefiles`). Not on a phone:
+            // its sheet has no such box (a pasted link goes on at once, with no OK to press).
+            let page_files = d.page_files && !phone::active(ctx);
+            // Every address that goes on is remembered for the Address drop list, and the box
+            // as it was left.
             if let Outcome::Done(new) = &out {
                 crate::settings::remember(&mut self.settings.url_history, new.url.as_str());
+                if !phone::active(ctx) {
+                    self.settings.add_url_page_files = d.page_files;
+                }
                 self.dirty = true;
             }
             match out {
@@ -19137,17 +19232,15 @@ impl App {
                     self.gallery_dlg =
                         Some(crate::gallerydlg::GalleryDialog::new(dir, new.url.as_str()));
                 }
+                // A web page's files to pick from, instead of the page (`crate::pagefiles`):
+                // the page is read first, beside the window.
+                Outcome::Done(new) if page_files && crate::pagefiles::worth_reading(&new.url) => {
+                    self.add_url = None;
+                    self.read_page_files(new, ctx);
+                }
                 Outcome::Done(new) => {
                     self.add_url = None;
-                    let url = new.url.clone();
-                    if self.duplicate_gate(&url, None, || {
-                        Pending::Url(dialogs::NewUrl {
-                            url: new.url.clone(),
-                            login: new.login.clone(),
-                        })
-                    }) {
-                        self.open_file_info(new, Default::default(), ctx);
-                    }
+                    self.open_added_url(new, ctx);
                 }
             }
         }
@@ -20299,6 +20392,8 @@ impl eframe::App for App {
         // MDM's own work: not counted as the graphics API's time to its first frame (#280).
         crate::renderer::own_work_begin();
         self.tick(ctx);
+        // Add URL's web pages read for their files (`crate::pagefiles`).
+        self.poll_page_files(ctx);
         // The windows asked to the front that show now (dialogs::focus).
         #[cfg(windows)]
         crate::dialogs::focus_pending(ctx);

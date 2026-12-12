@@ -342,9 +342,10 @@ Everything below ships together, in version 0.5.0.
 - ✅ Link grabber: Click'n'Load from link sites, in their packages with their archive passwords;
   off by default, asked once per site, the links not looked up before they are added
   ([#37](https://github.com/anefzaoui/misterdownloadmanager/issues/37))
-- 🔧 Add URL: a web page's files instead of the page, chosen in a list before they become downloads
-  (all, none, Shift and Ctrl to pick); a first version that added them unseen was taken back
-  ([#3044](https://github.com/anefzaoui/misterdownloadmanager/pull/3044))
+- ✅ Add URL: a web page's files instead of the page, chosen in Link grabber's list before they
+  become downloads (all, none, Shift and Ctrl to pick); a first version that added them unseen was
+  taken back ([#3079](https://github.com/anefzaoui/misterdownloadmanager/issues/3079),
+  [#3044](https://github.com/anefzaoui/misterdownloadmanager/pull/3044))
 - ✅ Archives: saved archive passwords, tried before the password is asked, the one that fits
   first ([#37](https://github.com/anefzaoui/misterdownloadmanager/issues/37))
 - ✅ Image galleries with gallery-dl: Wikimedia Commons, Flickr, DeviantArt and many more,

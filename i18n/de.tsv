@@ -817,6 +817,10 @@
 #. text in extension.rs
 #, machine
 	Add the free extension: files you download in your browser come here, and videos get a Download button.	Fügen Sie die kostenlose Erweiterung hinzu: Dateien, die Sie in Ihrem Browser herunterladen, kommen hierher, und Videos erhalten eine Schaltfläche zum Herunterladen.
+#. text in pagefiles.rs
+#. Add URL window: the check box under the address; when ticked, OK reads the web page at the address and lists the files linked from it to pick from, instead of downloading the page itself
+#, machine
+	Add the page's files instead of the page	Die Dateien der Seite statt der Seite hinzufügen
 #. text in settingsnames.rs; text in the Add torrent window
 #. Torrent settings: add the trackers of a public tracker list (its address in the box below) to torrents that aren't private, so they find more peers
 #, machine
@@ -5588,6 +5592,10 @@
 #. the phone's torrent files: the search and the kind filter show no file
 #, machine
 	No files match	Keine übereinstimmenden Dateien
+#. message or event log entry in the main window
+#. message after Add URL was given a web page's address with "Add the page's files instead of the page" ticked, when no file was found (or the address wasn't a web page): the address is then added as a download as usual
+#, machine
+	No files were found on this page, or the address isn't a web page. The address itself is added instead.	Auf dieser Seite wurden keine Dateien gefunden, oder die Adresse ist keine Webseite. Stattdessen wird die Adresse selbst hinzugefügt.
 #. text in a dialog box
 #, machine
 	No folders yet	Noch keine Ordner

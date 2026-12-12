@@ -8487,6 +8487,21 @@ pub fn close_button(ui: &mut Ui, rc: Rect, id: &str, tip: &str) -> Response {
     resp
 }
 
+/// The flat icon button with three dots drawn in the text ink: opens a borderless window's own
+/// menu (mini mode's, #2689), as its right-click does. `tip` is English, translated here.
+pub fn menu_dots_button(ui: &mut Ui, rc: Rect, id: &str, tip: &str) -> Response {
+    let resp = icon_button_light(ui, rc, id, true, tip);
+    let c = rc.center().round();
+    for dx in [-4.0, 0.0, 4.0] {
+        ui.painter().rect_filled(
+            Rect::from_min_size(c + vec2(dx - 1.0, -1.0), vec2(2.0, 2.0)),
+            0.0,
+            LIGHT_TEXT(),
+        );
+    }
+    resp
+}
+
 /// Our "minimize it away to the notification area" glyph (#63; our own drawing): Minimize's dash
 /// at its height, shortened to 6 of its 10 px on the start side, and from its end a 45° arrow
 /// (shaft about 5.7 px, open head) down towards the screen's corner where the tray is. No

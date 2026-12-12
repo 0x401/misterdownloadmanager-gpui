@@ -390,6 +390,9 @@ right-to-left window.
   ([how](docs/download-list.md#downloads-whose-file-is-gone)). A finished file deleted with its
   download goes to the **Recycle Bin** (the Trash on macOS and Linux), so you can restore it
   ([how](docs/download-list.md#deleting-downloads)).
+- **Mini mode**: a small window of the running downloads (progress, speed, time left, Pause and
+  Resume) that stays on top while the main window waits in the notification area, where you
+  left it ([how](docs/getting-started.md#mini-mode)).
 - **Downloads overnight** with queues and a scheduler that can wake the computer, then shuts it
   down if you like. Drag files into the order you want on the Scheduler's **Files in the queue** tab, or select several with a box.
 - **Through your VPN only**, if you want: hold every download to one network adapter, with a kill

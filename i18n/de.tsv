@@ -372,6 +372,11 @@
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
 	&Help	&Hilfe
+#. message or event log entry in the main window
+#. View menu: a check item; mini mode, a small window of the running downloads that can stay while the main window is hidden
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+	&Mini mode	&Minimodus
 #. button in the Scheduler window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
@@ -5007,6 +5012,10 @@
 #. a country's name (where a download's server is)
 #, machine
 	Micronesia	Mikronesien
+#. text in minimode.rs; text in the tray icon's menu
+#. mini mode (#2689): a small window of the running downloads, its title (also the View menu's and the tray menu's item)
+#, machine
+	Mini mode	Minimodus
 #. text in standard windows
 #. a window's title-bar button: minimizes the window
 #, machine
@@ -12541,6 +12550,11 @@ menu	&Automatic	Automa&tisch
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
 menu	&Classic	&Klassisch
+#. menu command in minimode.rs
+#. mini mode's menu (#2689): closes the small window of downloads (MDM keeps running)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	&Close mini mode	Minimodus &schließen
 #. menu command in the main window
 #. header menu: opens the dialog that chooses the list's columns
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -13175,6 +13189,11 @@ menu	Start &queue	Warteschlange &starten
 #. menu command in the main window
 #, machine
 menu	Start now	Jetzt starten
+#. menu command in minimode.rs
+#. mini mode's menu (#2689): a check item; its window stays over other windows
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	Stay on &top	Immer im &Vordergrund
 #. menu command in the main window
 #. verb: stops the queue
 #, machine

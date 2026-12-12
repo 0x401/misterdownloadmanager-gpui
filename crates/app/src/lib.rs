@@ -124,6 +124,8 @@ mod tray;
 #[path = "tray/none.rs"]
 mod tray;
 mod traypanel;
+// Mini mode (#2689): a small window of the running downloads, beside the hidden main window.
+mod minimode;
 // Android's platform calls (re-exported by unix.rs), also built here for their tests.
 #[cfg(any(target_os = "android", feature = "android-core"))]
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]

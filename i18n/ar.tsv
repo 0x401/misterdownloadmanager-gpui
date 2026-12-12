@@ -345,6 +345,11 @@
 #. noun: button that opens the help
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 	&Help	&تعليمات
+#. message or event log entry in the main window
+#. View menu: a check item; mini mode, a small window of the running downloads that can stay while the main window is hidden
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+	&Mini mode	الوضع ال&مصغر
 #. button in the Scheduler window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 	&New queue	قائمة انتظار &جديدة
@@ -4398,6 +4403,10 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Micronesia	ميكرونيزيا
+#. text in minimode.rs; text in the tray icon's menu
+#. mini mode (#2689): a small window of the running downloads, its title (also the View menu's and the tray menu's item)
+#, machine
+	Mini mode	الوضع المصغر
 #. text in standard windows
 #. a window's title-bar button: minimizes the window
 	Minimize	تصغير
@@ -11141,6 +11150,11 @@ menu	&Automatic	تلقا&ئي
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
 menu	&Classic	كلا&سيكي
+#. menu command in minimode.rs
+#. mini mode's menu (#2689): closes the small window of downloads (MDM keeps running)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	&Close mini mode	إ&غلاق الوضع المصغر
 #. menu command in the main window
 #. header menu: opens the dialog that chooses the list's columns
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -11666,6 +11680,11 @@ menu	Speed &Limiter	محدد ال&سرعة
 menu	Start &queue	بدء قا&ئمة الانتظار
 #. menu command in the main window
 menu	Start now	بدء الآن
+#. menu command in minimode.rs
+#. mini mode's menu (#2689): a check item; its window stays over other windows
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	Stay on &top	البقاء في الأ&على
 #. menu command in the main window
 #. verb: stops the queue
 menu	Stop	إيقاف

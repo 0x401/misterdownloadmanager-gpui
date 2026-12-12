@@ -992,6 +992,12 @@ msgstr "&تعليمات"
 msgid "&High"
 msgstr ""
 
+#. message or event log entry in the main window
+#. View menu: a check item; mini mode, a small window of the running downloads that can stay while the main window is hidden
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgid "&Mini mode"
+msgstr "الوضع ال&مصغر"
+
 #. button in the Scheduler window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 msgid "&New queue"
@@ -3031,7 +3037,7 @@ msgstr "الحافظة"
 msgid "Clock:"
 msgstr "الساعة:"
 
-#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; button in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; button in rssdlg.rs; button in setup.rs; button in statswin.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
+#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; text in minimode.rs; button in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; button in rssdlg.rs; button in setup.rs; button in statswin.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
 #. both verbs: Verify = check the file now; Close = close the window
 #. tooltip of the × that closes the Categories pane
 #. verb: closes this window
@@ -6967,7 +6973,7 @@ msgstr "السرعة المقاسة: {speed}. ترفع ملفات التورنت
 msgid "medium"
 msgstr "متوسط"
 
-#. text in phonebrowser.rs
+#. text in minimode.rs; text in phonebrowser.rs
 #. the phone's browser: a button, its menu
 msgid "Menu"
 msgstr "القائمة"
@@ -7013,6 +7019,11 @@ msgstr "المكسيك"
 #. a country's name (where a download's server is)
 msgid "Micronesia"
 msgstr "ميكرونيزيا"
+
+#. text in minimode.rs; text in the tray icon's menu
+#. mini mode (#2689): a small window of the running downloads, its title (also the View menu's and the tray menu's item)
+msgid "Mini mode"
+msgstr "الوضع المصغر"
 
 #. text in standard windows
 #. a window's title-bar button: minimizes the window
@@ -8534,7 +8545,7 @@ msgstr "فتح روابط مغناطيسية وملفات .torrent باستخد�
 msgid "Open McAfee → Firewall → Settings → Internet Connections for Programs, and give Mister Download Manager full access (or Add {program})."
 msgstr "افتح McAfee ← Firewall ← Settings ← Internet Connections for Programs، وامنح Mister Download Manager وصولا كاملا (أو Add {program})."
 
-#. text in the tray icon's menu; text in traypanel.rs
+#. text in minimode.rs; text in the tray icon's menu; text in traypanel.rs
 #. the notification-area icon's panel (#1365): its button that opens the main window (also the tray menu's first item)
 msgid "Open Mister Download Manager"
 msgstr "فتح Mister Download Manager"
@@ -16934,6 +16945,13 @@ msgctxt "menu"
 msgid "&Close"
 msgstr ""
 
+#. menu command in minimode.rs
+#. mini mode's menu (#2689): closes the small window of downloads (MDM keeps running)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgctxt "menu"
+msgid "&Close mini mode"
+msgstr "إ&غلاق الوضع المصغر"
+
 #. menu command in the main window
 #. header menu: opens the dialog that chooses the list's columns
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -17901,6 +17919,13 @@ msgstr "بدء الآن"
 msgctxt "menu"
 msgid "Stat&istics..."
 msgstr ""
+
+#. menu command in minimode.rs
+#. mini mode's menu (#2689): a check item; its window stays over other windows
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgctxt "menu"
+msgid "Stay on &top"
+msgstr "البقاء في الأ&على"
 
 #. menu command in the main window
 #. verb: stops the queue

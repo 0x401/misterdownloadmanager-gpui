@@ -22,6 +22,7 @@ pub enum TrayCmd {
     StopQueue,
     Options,
     Exit,
+    MiniMode,
     ShowDownload(u64),
 }
 

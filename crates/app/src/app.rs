@@ -572,6 +572,8 @@ enum Cmd {
     /// Queue right-click → Edit queue (its files) / Schedule; Delete; Create new queue.
     /// Tasks → Show drop target (shown / hidden); the drop target's Show main window.
     ToggleDropTarget,
+    /// View → Mini mode (#2689): shown / closed.
+    ToggleMiniMode,
     ShowMain,
     /// MDM's window menu ([`Popup::Window`]): the main window minimized, maximized, restored or
     /// closed (as its title bar's buttons).
@@ -1934,6 +1936,8 @@ pub struct App {
     drop_target: Option<crate::droptarget::DropTarget>,
     /// The tray icon's downloads panel while it shows (#1365).
     tray_panel: Option<crate::traypanel::Panel>,
+    /// Mini mode while it shows (#2689; `Settings::mini_mode`).
+    mini: Option<crate::minimode::Mini>,
     /// When the panel last closed by losing the focus: a click on the icon then is the click
     /// that took the focus from it, and closes it rather than opening it again.
     tray_panel_closed: Option<Instant>,
@@ -3118,6 +3122,7 @@ impl App {
             queue_pick_stops: Vec::new(),
             drop_target: None,
             tray_panel: None,
+            mini: None,
             tray_panel_closed: None,
             drops: Default::default(),
             after_stop: Vec::new(),
@@ -5104,6 +5109,26 @@ impl App {
                 }
                 self.tray_panel = Some(panel);
                 ctx.request_ui_pass(egui::ViewportId::ROOT);
+            }
+            // Mini mode (#2689's shots and checks), as View → Mini mode opens it; `mini-mode:menu`
+            // with its menu open (off-screen copies only: a menu is a window of its own), and
+            // `mini-mode:paused` with its first download paused from it.
+            "mini-mode" => {
+                self.set_mini_mode(true, ctx);
+                let first = self.items.iter().find(|i| i.live.is_some()).map(|i| i.id);
+                let menu = tab == "menu" && crate::offscreen();
+                let paused = first.filter(|_| tab == "paused");
+                if let Some(mini) = self.ensure_mini(ctx) {
+                    if menu {
+                        mini.open_menu();
+                    }
+                    if let Some(id) = paused {
+                        mini.paused(id);
+                    }
+                }
+                if let Some(id) = paused {
+                    self.stop_by_hand(id);
+                }
             }
             // The main window minimized, not to the tray (tests of #162).
             "minimized" => ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true)),
@@ -7627,6 +7652,10 @@ impl App {
         if self.tray_panel.as_ref().is_some_and(|p| !p.up(ctx)) {
             ctx.request_ui_pass(egui::ViewportId::ROOT);
         }
+        // Mini mode (#2689) the same way, until its window is on the screen.
+        if self.settings.mini_mode && !self.mini.as_ref().is_some_and(|m| m.up(ctx)) {
+            ctx.request_ui_pass(egui::ViewportId::ROOT);
+        }
         if let Some(t) = &self.tray {
             #[cfg(target_os = "macos")]
             t.set_panel(self.settings.tray_panel);
@@ -7763,6 +7792,15 @@ impl App {
                 TrayCmd::StopQueue => Cmd::StopQueue(0),
                 TrayCmd::Options => Cmd::Options,
                 TrayCmd::Exit => Cmd::Exit,
+                // Mini mode (#2689): opened, or brought to the front when it is open already.
+                TrayCmd::MiniMode => {
+                    if self.settings.mini_mode && self.mini.is_some() {
+                        crate::minimode::bring_forward(ctx);
+                    } else {
+                        self.set_mini_mode(true, ctx);
+                    }
+                    continue;
+                }
                 TrayCmd::ShowDownload(id) => {
                     if self.item(id).is_some_and(|i| i.live.is_some()) {
                         #[cfg(target_os = "macos")]
@@ -13404,6 +13442,7 @@ impl App {
                 self.settings.drop_target = !self.settings.drop_target;
                 self.dirty = true;
             }
+            Cmd::ToggleMiniMode => self.set_mini_mode(!self.settings.mini_mode, ctx),
             Cmd::ShowMain => self.show_window(ctx),
             Cmd::Window(act) => {
                 let cmd = match act {
@@ -14538,6 +14577,14 @@ impl App {
                     Cmd::TogglePreview,
                     true,
                     false,
+                ),
+                // MDM's (#2689): a small window of the running downloads, ticked while it shows.
+                I(
+                    // i18n: View menu: a check item; mini mode, a small window of the running downloads that can stay while the main window is hidden
+                    "&Mini mode",
+                    Cmd::ToggleMiniMode,
+                    true,
+                    self.settings.mini_mode,
                 ),
                 self.arrange_menu(),
                 // i18n: noun: the toolbar (submenu of View with its settings)
@@ -17025,21 +17072,13 @@ impl App {
                     if let Some(p) = &mut self.tray_panel {
                         p.paused(id);
                     }
-                    self.stop_by_hand(id);
+                    self.panel_download(event);
                 }
-                // Its progress window isn't opened ("Show download progress dialog" or not): it
-                // would take the focus and close the panel under the pointer.
-                Event::Resume(id) => {
+                Event::Resume(id) | Event::Cancel(id) => {
                     if let Some(p) = &mut self.tray_panel {
                         p.forget(id);
                     }
-                    self.start(id, false);
-                }
-                Event::Cancel(id) => {
-                    if let Some(p) = &mut self.tray_panel {
-                        p.forget(id);
-                    }
-                    self.cancel_download(id);
+                    self.panel_download(event);
                 }
                 Event::OpenMain => {
                     self.tray_panel = None;
@@ -17057,6 +17096,134 @@ impl App {
                 }
             }
         }
+    }
+
+    /// A download's Pause, Resume or Cancel pressed in the tray icon's panel or in mini mode
+    /// (#1365, #2689): the progress window's. Its progress window isn't opened on Resume ("Show
+    /// download progress dialog" or not): it would take the focus, and close the tray icon's
+    /// panel under the pointer.
+    fn panel_download(&mut self, event: crate::traypanel::Event) {
+        use crate::traypanel::Event;
+        match event {
+            Event::Pause(id) => self.stop_by_hand(id),
+            Event::Resume(id) => self.start(id, false),
+            Event::Cancel(id) => self.cancel_download(id),
+            Event::OpenMain | Event::Close => {}
+        }
+    }
+
+    /// Mini mode (#2689) shown or closed (View → Mini mode, the tray icon's menu, its own ×).
+    fn set_mini_mode(&mut self, on: bool, ctx: &egui::Context) {
+        if self.settings.mini_mode != on {
+            self.settings.mini_mode = on;
+            self.dirty = true;
+        }
+        if !on {
+            self.mini = None;
+            return;
+        }
+        // macOS: hidden from the menu bar icon, the whole app is hidden and draws no window:
+        // unhidden for it, as for the tray icon's panel. The main window stays hidden.
+        #[cfg(target_os = "macos")]
+        if !crate::offscreen() {
+            crate::unix::macos_unhide_app();
+        }
+        ctx.request_ui_pass(egui::ViewportId::ROOT);
+    }
+
+    /// Mini mode while it's on (#2689): the small window of the running downloads, where it was
+    /// left; what was asked in it.
+    fn mini_mode(&mut self, ctx: &egui::Context) {
+        // A phone has no desktop to keep it on (phone.rs; nor is it offered there).
+        if !self.settings.mini_mode || phone::active(ctx) {
+            self.mini = None;
+            return;
+        }
+        self.ensure_mini(ctx);
+        let Some(mini) = &mut self.mini else {
+            return;
+        };
+        let events = mini.show(ctx, &self.items);
+        use crate::minimode::Event;
+        use crate::traypanel::Event as Asked;
+        for event in events {
+            match event {
+                Event::Panel(asked) => {
+                    tracing::info!("mini mode: {asked:?}");
+                    match asked {
+                        Asked::Pause(id) => {
+                            if let Some(m) = &mut self.mini {
+                                m.paused(id);
+                            }
+                        }
+                        Asked::Resume(id) | Asked::Cancel(id) => {
+                            if let Some(m) = &mut self.mini {
+                                m.forget(id);
+                            }
+                        }
+                        // The main window opens; mini mode stays (it doesn't replace it).
+                        Asked::OpenMain => {
+                            self.show_window(ctx);
+                            #[cfg(target_os = "macos")]
+                            if !crate::offscreen() {
+                                crate::unix::macos_activate_and_show();
+                            }
+                        }
+                        // Closed: MDM stays where it was (in the notification area, hidden).
+                        Asked::Close => {
+                            self.set_mini_mode(false, ctx);
+                            return;
+                        }
+                    }
+                    self.panel_download(asked);
+                }
+                Event::OnTop(on) => {
+                    tracing::info!("mini mode: stay on top {on}");
+                    self.settings.mini_mode_on_top = on;
+                    self.dirty = true;
+                }
+                Event::Placed(rect) => {
+                    self.settings.mini_mode_rect = Some(crate::minimode::saved(rect));
+                    self.dirty = true;
+                }
+            }
+        }
+    }
+
+    /// Mini mode's window state, made the first time it shows (#2689): where it was left, or
+    /// where it first opens.
+    fn ensure_mini(&mut self, ctx: &egui::Context) -> Option<&mut crate::minimode::Mini> {
+        if self.mini.is_none() {
+            let main = ctx.input(|i| i.viewport().outer_rect);
+            // The first time: at the work area's corner by the notification area, where the
+            // tray icon's panel opens with no place for its click. An off-screen test copy keeps
+            // it beside its main window, off the screens too.
+            let first = if crate::offscreen() {
+                let at = main.map_or(pos2(600.0, 400.0), |r| r.min + egui::vec2(600.0, 400.0));
+                egui::Rect::from_min_size(at, crate::minimode::FIRST)
+            } else {
+                let near = main.map_or(Pos2::ZERO, |r| r.center());
+                let at = crate::traypanel::place(
+                    None,
+                    crate::minimode::FIRST,
+                    crate::scale::work_area(ctx, near),
+                    ctx.input(|i| i.viewport().monitor_size),
+                );
+                egui::Rect::from_min_size(at, crate::minimode::FIRST)
+            };
+            let saved = self.settings.mini_mode_rect;
+            let near = saved.map_or(first.center(), |[x, y, w, h]| {
+                pos2((x + w / 2) as f32, (y + h / 2) as f32)
+            });
+            let rect =
+                crate::minimode::opening_rect(saved, first, crate::scale::work_area(ctx, near));
+            tracing::info!("mini mode: shown at {rect:?}");
+            self.mini = Some(crate::minimode::Mini::new(
+                rect,
+                self.settings.mini_mode_on_top,
+            ));
+        }
+        self.mini.as_mut()
     }
 
     /// Tasks → Show drop target: the box while it's on; what is dropped on it is added as if
@@ -17282,6 +17449,14 @@ impl App {
         }
         if let Some(d) = &mut self.drop_target {
             d.rescale(ctx, ratio);
+        }
+        // Mini mode's place, in points, as the drop target's (#2689).
+        if let Some([x, y, w, h]) = self.settings.mini_mode_rect {
+            let at = |v: i32| (v as f32 * ratio).round() as i32;
+            self.settings.mini_mode_rect = Some([at(x), at(y), w, h]);
+        }
+        if let Some(m) = &mut self.mini {
+            m.rescale(ratio);
         }
         false
     }
@@ -20215,6 +20390,7 @@ impl App {
         self.poll_imports();
         self.drop_target(&ctx);
         self.show_tray_panel(&ctx);
+        self.mini_mode(&ctx);
         self.main_drops(&ctx);
         self.remember_layout(&ctx);
         // Light or dark: IDM follows Windows' app mode (checked every 2 s) unless View → Dark

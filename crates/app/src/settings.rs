@@ -653,6 +653,12 @@ pub struct Settings {
     /// Tasks → Show drop target: shown, and where (screen, logical points).
     pub drop_target: bool,
     pub drop_target_pos: Option<(i32, i32)>,
+    /// Mini mode (#2689, View → Mini mode, the tray icon's menu): shown (again at the next start),
+    /// where and how big (x, y, width, height: screen, logical points), and on top of other
+    /// windows (its menu's Stay on top; on at first).
+    pub mini_mode: bool,
+    pub mini_mode_rect: Option<[i32; 4]>,
+    pub mini_mode_on_top: bool,
     /// Download video from a page: the subtitles last chosen (#68), offered again for the
     /// next video when it has that language (none at first).
     pub video_subs: mdm_tools::video::Subs,
@@ -961,6 +967,9 @@ impl Default for Settings {
             builtin_categories: Vec::new(),
             drop_target: false,
             drop_target_pos: None,
+            mini_mode: false,
+            mini_mode_rect: None,
+            mini_mode_on_top: true,
             video_subs: Default::default(),
             video_chapters: true,
             video_split_chapters: false,

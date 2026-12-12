@@ -1187,16 +1187,6 @@ msgstr "отсутствует один из томов"
 msgid "a volume of it isn't there yet"
 msgstr "один из его томов ещё не загружен"
 
-#. text in settingsnames.rs
-#. Import settings: Link grabber: what is done with a web page's files Add URL added by themselves
-msgid "A web page's files, then"
-msgstr ""
-
-#. text in settingsnames.rs
-#. Import settings: Link grabber: which kinds of a web page's files Add URL adds by themselves (a number standing for the ticked kinds)
-msgid "A web page's kinds of files"
-msgstr ""
-
 #. text in the Download video window; text in videophone.rs
 #. why the thumbnail-as-cover checkbox is greyed in Download video: the choice is the site's sound in a WebM file, which can't hold a picture
 msgid "A WebM file can't hold a cover: choose M4A, MP3, Opus or FLAC"
@@ -1453,16 +1443,6 @@ msgstr "Добавлять трекеры из этого публичного �
 msgid "Add them"
 msgstr "Добавить их"
 
-#. text in pagefiles.rs
-#. Options → Link grabber → Web page addresses: a web page's files are added without starting
-msgid "Add them stopped"
-msgstr ""
-
-#. text in pagefiles.rs
-#. Options → Link grabber → Web page addresses: a web page's files join the Main download queue
-msgid "Add them to the Main download queue"
-msgstr ""
-
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: add the torrents to the list without starting them
 msgid "Add them without starting them"
@@ -1502,11 +1482,6 @@ msgstr "Кнопка «Добавить трекеры» добавит новы
 #. the trailing ... means it is still going on: keep it
 msgid "Add trackers..."
 msgstr "Добавить трекеры..."
-
-#. text in pagefiles.rs
-#. Options → Link grabber → Web page addresses: the check box that turns the feature on
-msgid "Add URL: add a web page's files instead of the page"
-msgstr ""
 
 #. text in playlistdlg.rs; text in playlistphone.rs
 #. asked before a playlist adds many downloads at once; {n} is how many
@@ -1993,10 +1968,9 @@ msgstr "пароли архивов"
 msgid "Archive passwords..."
 msgstr "Пароли архивов..."
 
-#. group box title in the Options window; text in the Options window; text in pagefiles.rs; text in phonefiletree.rs; text in phonesettings.rs
+#. group box title in the Options window; text in the Options window; text in phonefiletree.rs; text in phonesettings.rs
 #. Options → Archives: group box title
 #. tab title: extracting downloaded archives, and Link grabber
-#. Options → Link grabber → Web page addresses: a kind of file to add (zip, rar, 7z…)
 #. the phone's torrent files: a filter chip that shows only archives (zip, rar, disc images)
 msgid "Archives"
 msgstr "Архивы"
@@ -3677,9 +3651,8 @@ msgstr "Не начинать загрузку, только добавлять 
 msgid "Do you want to create it?"
 msgstr "Создать её?"
 
-#. text in the download list (sizes, speeds, status); text in pagefiles.rs
+#. text in the download list (sizes, speeds, status)
 #. category name: documents (pdf, doc…)
-#. Options → Link grabber → Web page addresses: a kind of file to add (pdf, doc…)
 msgid "Documents"
 msgstr "Документы"
 
@@ -4705,11 +4678,6 @@ msgstr "Файлы в очереди"
 msgid "Files taken out of a ZIP can be moved once they're all out"
 msgstr "Файлы, извлечённые из ZIP-архива, можно переместить только после полного извлечения"
 
-#. text in the Options window
-#. Options → Link grabber → Web page addresses: the caption above the kinds of files to add
-msgid "Files to add:"
-msgstr ""
-
 #. button in a download's Properties window
 #. File Properties button that opens the selected torrent's file list
 #. the trailing ... means it opens a window: keep it
@@ -5045,11 +5013,6 @@ msgstr "Из приватного окна: сохранено в списке"
 #. message or event log entry in the main window
 msgid "from a torrent file"
 msgstr "из .torrent-файла"
-
-#. message or event log entry in the main window
-#. event log: how a download was added: Add URL was given a web page's address, and this file was on it
-msgid "from a web page's files"
-msgstr ""
 
 #. text in aria2.rs
 #. where a download came from (its Properties): a program that speaks aria2's RPC (AriaNg, a browser add-on, a script)
@@ -7285,9 +7248,8 @@ msgstr "Файлы MP3, Opus и FLAC сохраняются без глав"
 msgid "much slower than the other connections; reconnecting"
 msgstr "гораздо медленнее других подключений; переподключение"
 
-#. text in the download list (sizes, speeds, status); text in pagefiles.rs
+#. text in the download list (sizes, speeds, status)
 #. category name: audio files
-#. Options → Link grabber → Web page addresses: a kind of file to add (mp3, flac…)
 msgid "Music"
 msgstr "Музыка"
 
@@ -7889,11 +7851,6 @@ msgstr "Node.js: открывает доступ к вариантам каче�
 #. in the Subtitles list of Download video: download no subtitles
 msgid "None"
 msgstr "Нет"
-
-#. text in pagefiles.rs
-#. Import settings: no kind of a web page's files is ticked
-msgid "None of them"
-msgstr ""
 
 #. text in the Download video window
 #. in the Subtitles list of Download video: the video has no subtitles
@@ -8663,11 +8620,6 @@ msgstr "Другое"
 msgid "Other addresses of the same file, separated by spaces"
 msgstr "Другие адреса того же файла, через пробел"
 
-#. text in pagefiles.rs
-#. Options → Link grabber → Web page addresses: a kind of file to add: every other file, pictures among them
-msgid "Other files (pictures and more)"
-msgstr ""
-
 #. text in settingsio.rs
 #. Import settings: heading over the rest of the changes
 msgid "Other settings"
@@ -9085,9 +9037,8 @@ msgstr "Загрузки из приватного окна не использ�
 msgid "Profile (optional):"
 msgstr "Профиль (необязательно):"
 
-#. text in the download list (sizes, speeds, status); text in pagefiles.rs
+#. text in the download list (sizes, speeds, status)
 #. category name: programs and installers (exe, msi)
-#. Options → Link grabber → Web page addresses: a kind of file to add (exe, msi…)
 msgid "Programs"
 msgstr "Программы"
 
@@ -10933,11 +10884,6 @@ msgstr "Запустить очередь сейчас"
 msgid "Start the queue on time?"
 msgstr "Запустить очередь по расписанию?"
 
-#. text in pagefiles.rs
-#. Options → Link grabber → Web page addresses: a web page's files start at once
-msgid "Start them at once"
-msgstr ""
-
 #. text in phonesettings.rs
 #. the phone's Settings → General: what "Add new downloads without starting them" does
 msgid "Start them from the list when you want"
@@ -12462,11 +12408,6 @@ msgstr "Затем переместить архивы в корзину"
 msgid "Then resume the downloads that failed."
 msgstr "Затем возобновите загрузки, завершившиеся сбоем."
 
-#. text in the Options window
-#. Options → Link grabber → Web page addresses: the caption above what is done with the files
-msgid "Then:"
-msgstr ""
-
 #. text in categories.rs
 msgid "There is already a category with this name"
 msgstr "Категория с таким именем уже существует"
@@ -13896,8 +13837,7 @@ msgstr "Инструменты для видео"
 msgid "Video: {folder}"
 msgstr "Видео: {folder}"
 
-#. text in pagefiles.rs; text in phonesettings.rs; text in playlistdlg.rs; text in stats.rs
-#. Options → Link grabber → Web page addresses: a kind of file to add (mp4, mkv…)
+#. text in phonesettings.rs; text in playlistdlg.rs; text in stats.rs
 #. what a screen reader calls the list of a playlist's videos
 #. Statistics window: a kind of download: videos from a page (yt-dlp)
 msgid "Videos"
@@ -14041,17 +13981,6 @@ msgstr "Ср"
 #. where a download comes from: Web (web or FTP server) or Torrent (BitTorrent)
 msgid "Web"
 msgstr "Интернет"
-
-#. window title in the Options window
-#. window title: Options → Link grabber: what Add URL does with a web page's address
-msgid "Web page addresses"
-msgstr ""
-
-#. text in the Options window
-#. Options → Archives → Link grabber: button: what Add URL does with a web page's address (add its files by themselves)
-#. the trailing ... means it is still going on: keep it
-msgid "Web page addresses..."
-msgstr ""
 
 #. text in preview.rs
 #. label in the preview pane: the web page the download was found on

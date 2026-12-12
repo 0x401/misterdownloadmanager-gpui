@@ -1034,16 +1034,6 @@ msgstr "缺少其中一個磁碟區"
 msgid "a volume of it isn't there yet"
 msgstr "其中一個磁碟區尚未下載"
 
-#. text in settingsnames.rs
-#. Import settings: Link grabber: what is done with a web page's files Add URL added by themselves
-msgid "A web page's files, then"
-msgstr ""
-
-#. text in settingsnames.rs
-#. Import settings: Link grabber: which kinds of a web page's files Add URL adds by themselves (a number standing for the ticked kinds)
-msgid "A web page's kinds of files"
-msgstr ""
-
 #. text in the Download video window; text in videophone.rs
 #. why the thumbnail-as-cover checkbox is greyed in Download video: the choice is the site's sound in a WebM file, which can't hold a picture
 msgid "A WebM file can't hold a cover: choose M4A, MP3, Opus or FLAC"
@@ -1300,16 +1290,6 @@ msgstr "將此公開清單的追蹤器新增至公開 torrent："
 msgid "Add them"
 msgstr "新增它們"
 
-#. text in pagefiles.rs
-#. Options → Link grabber → Web page addresses: a web page's files are added without starting
-msgid "Add them stopped"
-msgstr ""
-
-#. text in pagefiles.rs
-#. Options → Link grabber → Web page addresses: a web page's files join the Main download queue
-msgid "Add them to the Main download queue"
-msgstr ""
-
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: add the torrents to the list without starting them
 msgid "Add them without starting them"
@@ -1349,11 +1329,6 @@ msgstr "「新增 Tracker」會將新的 Tracker 加入清單中的 Torrent。"
 #. the trailing ... means it is still going on: keep it
 msgid "Add trackers..."
 msgstr "新增追蹤器..."
-
-#. text in pagefiles.rs
-#. Options → Link grabber → Web page addresses: the check box that turns the feature on
-msgid "Add URL: add a web page's files instead of the page"
-msgstr ""
 
 #. text in playlistdlg.rs; text in playlistphone.rs
 #. asked before a playlist adds many downloads at once; {n} is how many
@@ -1840,10 +1815,9 @@ msgstr "封存檔密碼"
 msgid "Archive passwords..."
 msgstr "封存檔密碼..."
 
-#. group box title in the Options window; text in the Options window; text in pagefiles.rs; text in phonefiletree.rs; text in phonesettings.rs
+#. group box title in the Options window; text in the Options window; text in phonefiletree.rs; text in phonesettings.rs
 #. Options → Archives: group box title
 #. tab title: extracting downloaded archives, and Link grabber
-#. Options → Link grabber → Web page addresses: a kind of file to add (zip, rar, 7z…)
 #. the phone's torrent files: a filter chip that shows only archives (zip, rar, disc images)
 msgid "Archives"
 msgstr "封存"
@@ -3524,9 +3498,8 @@ msgstr "不要開始下載，只將檔案新增至佇列"
 msgid "Do you want to create it?"
 msgstr "您要建立它嗎？"
 
-#. text in the download list (sizes, speeds, status); text in pagefiles.rs
+#. text in the download list (sizes, speeds, status)
 #. category name: documents (pdf, doc…)
-#. Options → Link grabber → Web page addresses: a kind of file to add (pdf, doc…)
 msgid "Documents"
 msgstr "文件"
 
@@ -4552,11 +4525,6 @@ msgstr "佇列中的檔案"
 msgid "Files taken out of a ZIP can be moved once they're all out"
 msgstr "從 ZIP 取出的檔案全部取出後才能移動"
 
-#. text in the Options window
-#. Options → Link grabber → Web page addresses: the caption above the kinds of files to add
-msgid "Files to add:"
-msgstr ""
-
 #. button in a download's Properties window
 #. File Properties button that opens the selected torrent's file list
 #. the trailing ... means it opens a window: keep it
@@ -4892,11 +4860,6 @@ msgstr "來自私密視窗：保留在清單中"
 #. message or event log entry in the main window
 msgid "from a torrent file"
 msgstr "來自 torrent 檔案"
-
-#. message or event log entry in the main window
-#. event log: how a download was added: Add URL was given a web page's address, and this file was on it
-msgid "from a web page's files"
-msgstr ""
 
 #. text in aria2.rs
 #. where a download came from (its Properties): a program that speaks aria2's RPC (AriaNg, a browser add-on, a script)
@@ -7132,9 +7095,8 @@ msgstr "MP3、Opus 和 FLAC 檔案不會儲存章節"
 msgid "much slower than the other connections; reconnecting"
 msgstr "比其他連線慢很多；正在重新連線"
 
-#. text in the download list (sizes, speeds, status); text in pagefiles.rs
+#. text in the download list (sizes, speeds, status)
 #. category name: audio files
-#. Options → Link grabber → Web page addresses: a kind of file to add (mp3, flac…)
 msgid "Music"
 msgstr "音樂"
 
@@ -7736,11 +7698,6 @@ msgstr "Node.js：解鎖 YouTube 影片畫質"
 #. in the Subtitles list of Download video: download no subtitles
 msgid "None"
 msgstr "無"
-
-#. text in pagefiles.rs
-#. Import settings: no kind of a web page's files is ticked
-msgid "None of them"
-msgstr ""
 
 #. text in the Download video window
 #. in the Subtitles list of Download video: the video has no subtitles
@@ -8510,11 +8467,6 @@ msgstr "其他"
 msgid "Other addresses of the same file, separated by spaces"
 msgstr "同一個檔案的其他位址，以空格分隔"
 
-#. text in pagefiles.rs
-#. Options → Link grabber → Web page addresses: a kind of file to add: every other file, pictures among them
-msgid "Other files (pictures and more)"
-msgstr ""
-
 #. text in settingsio.rs
 #. Import settings: heading over the rest of the changes
 msgid "Other settings"
@@ -8932,9 +8884,8 @@ msgstr "私密視窗下載項目不使用「選項」中的影片網站 Cookie�
 msgid "Profile (optional):"
 msgstr "設定檔 (選用)："
 
-#. text in the download list (sizes, speeds, status); text in pagefiles.rs
+#. text in the download list (sizes, speeds, status)
 #. category name: programs and installers (exe, msi)
-#. Options → Link grabber → Web page addresses: a kind of file to add (exe, msi…)
 msgid "Programs"
 msgstr "程式"
 
@@ -10780,11 +10731,6 @@ msgstr "立即開始佇列"
 msgid "Start the queue on time?"
 msgstr "要準時啟動佇列嗎？"
 
-#. text in pagefiles.rs
-#. Options → Link grabber → Web page addresses: a web page's files start at once
-msgid "Start them at once"
-msgstr ""
-
 #. text in phonesettings.rs
 #. the phone's Settings → General: what "Add new downloads without starting them" does
 msgid "Start them from the list when you want"
@@ -12309,11 +12255,6 @@ msgstr "然後將封存檔移至垃圾桶"
 msgid "Then resume the downloads that failed."
 msgstr "然後繼續下載失敗的項目。"
 
-#. text in the Options window
-#. Options → Link grabber → Web page addresses: the caption above what is done with the files
-msgid "Then:"
-msgstr ""
-
 #. text in categories.rs
 msgid "There is already a category with this name"
 msgstr "已有同名的類別"
@@ -13743,8 +13684,7 @@ msgstr "影片工具"
 msgid "Video: {folder}"
 msgstr "影片：{folder}"
 
-#. text in pagefiles.rs; text in phonesettings.rs; text in playlistdlg.rs; text in stats.rs
-#. Options → Link grabber → Web page addresses: a kind of file to add (mp4, mkv…)
+#. text in phonesettings.rs; text in playlistdlg.rs; text in stats.rs
 #. what a screen reader calls the list of a playlist's videos
 #. Statistics window: a kind of download: videos from a page (yt-dlp)
 msgid "Videos"
@@ -13888,17 +13828,6 @@ msgstr "週三"
 #. where a download comes from: Web (web or FTP server) or Torrent (BitTorrent)
 msgid "Web"
 msgstr "網路"
-
-#. window title in the Options window
-#. window title: Options → Link grabber: what Add URL does with a web page's address
-msgid "Web page addresses"
-msgstr ""
-
-#. text in the Options window
-#. Options → Archives → Link grabber: button: what Add URL does with a web page's address (add its files by themselves)
-#. the trailing ... means it is still going on: keep it
-msgid "Web page addresses..."
-msgstr ""
 
 #. text in preview.rs
 #. label in the preview pane: the web page the download was found on

@@ -196,19 +196,69 @@ pub fn append(path: &Path, entries: &[Entry]) -> std::io::Result<()> {
     f.write_all(text.as_bytes())
 }
 
-/// Adds `entries` to the record off the window's thread (a disk can be slow to answer).
-pub fn record(rt: &tokio::runtime::Handle, entries: Vec<Entry>) {
-    if entries.is_empty() {
+/// The record's writes and resets, one at a time, and how many resets there have been: a line
+/// for a download that ended before a reset, written after it, would bring the emptied record
+/// back, so it is dropped instead.
+static RESETS: std::sync::Mutex<u64> = std::sync::Mutex::new(0);
+
+/// Adds `entries` to the record off the window's thread (a disk can be slow to answer), when
+/// the record is `on` (Options → General → Keep statistics of downloads): off, nothing is
+/// written.
+pub fn record(rt: &tokio::runtime::Handle, on: bool, entries: Vec<Entry>) {
+    let Some(path) = path() else {
+        return;
+    };
+    record_at(rt, on, path, entries);
+}
+
+/// [`record`] into the record at `path`.
+fn record_at(rt: &tokio::runtime::Handle, on: bool, path: PathBuf, entries: Vec<Entry>) {
+    if !on || entries.is_empty() {
         return;
     }
+    let resets = *RESETS.lock().unwrap_or_else(|e| e.into_inner());
     rt.spawn_blocking(move || {
-        let Some(path) = path() else {
-            return;
-        };
-        if let Err(e) = append(&path, &entries) {
+        if let Err(e) = append_unless_reset(&path, resets, &entries) {
             tracing::warn!("statistics: {} line(s) not recorded: {e}", entries.len());
         }
     });
+}
+
+/// [`append`], unless the record was reset since `resets` was read: those lines belong to
+/// the statistics the user deleted.
+fn append_unless_reset(path: &Path, resets: u64, entries: &[Entry]) -> std::io::Result<()> {
+    let now = RESETS.lock().unwrap_or_else(|e| e.into_inner());
+    if *now != resets {
+        return Ok(());
+    }
+    append(path, entries)
+}
+
+/// Empties the record at `path` (Statistics → Reset statistics..., and turning the record off
+/// with its statistics deleted): its file, by that one path, is deleted. None there already
+/// is an empty record. Lines on their way to it when it is reset aren't written.
+pub fn clear(path: &Path) -> std::io::Result<()> {
+    let mut resets = RESETS.lock().unwrap_or_else(|e| e.into_inner());
+    *resets += 1;
+    match std::fs::remove_file(path) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}
+
+/// Whether the record's statistics are deleted after Options was closed with OK: the record
+/// was `was_on`, is `on` now, and the question that came when it was turned off was answered
+/// `delete`. Turned off and kept, or not turned off at all: nothing is deleted.
+pub fn delete_after_options(was_on: bool, on: bool, delete: bool) -> bool {
+    was_on && !on && delete
+}
+
+/// Empties MDM's record ([`clear`] at [`path`]).
+pub fn reset() -> std::io::Result<()> {
+    match path() {
+        Some(p) => clear(&p),
+        None => Ok(()),
+    }
 }
 
 /// The record as read: its lines, and how many couldn't be read.
@@ -504,6 +554,102 @@ mod tests {
         assert_eq!(text.lines().count(), 2, "one line each");
         assert!(text.ends_with('\n'));
         assert!(!text.contains("active_ms\":null"), "unknown time left out");
+    }
+
+    /// The tests that reset a record, one at a time: resets are counted for every record.
+    static RESETTING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    /// Reset statistics... empties the record: its file is gone, it reads empty (the window
+    /// shows nothing), resetting it again is fine, and the next download starts a new one.
+    #[test]
+    fn reset_empties_the_record() {
+        let _one = RESETTING.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join(FILE);
+        let a = entry(1_700_000_000, Outcome::Finished, 1000, None, "example.org");
+        append(&p, &[a.clone(), a.clone()]).unwrap();
+        assert_eq!(read(&p).unwrap().entries.len(), 2);
+        clear(&p).unwrap();
+        assert!(!p.exists(), "the file is deleted");
+        assert_eq!(read(&p).unwrap(), Record::default(), "nothing to show");
+        let now = chrono::Utc::now();
+        let s = Summary::of(&read(&p).unwrap().entries, Period::All, &now);
+        assert_eq!((s.files, s.failed, s.cancelled, s.bytes), (0, 0, 0, 0));
+        clear(&p).unwrap();
+        // A file of the same name beside it (another folder) isn't touched.
+        let other = tempfile::tempdir().unwrap();
+        let q = other.path().join(FILE);
+        append(&q, std::slice::from_ref(&a)).unwrap();
+        clear(&p).unwrap();
+        assert!(q.exists(), "only the record's own path is deleted");
+        let resets = *RESETS.lock().unwrap();
+        append_unless_reset(&p, resets, std::slice::from_ref(&a)).unwrap();
+        assert_eq!(read(&p).unwrap().entries, vec![a]);
+    }
+
+    /// A line for a download that ended before a reset, written after it, is dropped: the
+    /// emptied record stays empty.
+    #[test]
+    fn a_line_from_before_a_reset_is_dropped() {
+        let _one = RESETTING.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join(FILE);
+        let a = entry(1_700_000_000, Outcome::Failed, 5, None, "example.org");
+        let before = *RESETS.lock().unwrap();
+        clear(&p).unwrap();
+        append_unless_reset(&p, before, std::slice::from_ref(&a)).unwrap();
+        assert!(!p.exists(), "nothing written after the reset");
+    }
+
+    /// Off (Options → General), nothing is written; on, the lines are.
+    #[test]
+    fn off_writes_nothing() {
+        let _one = RESETTING.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join(FILE);
+        let a = entry(
+            1_700_000_000,
+            Outcome::Finished,
+            1000,
+            Some(10),
+            "example.org",
+        );
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        record_at(rt.handle(), false, p.clone(), vec![a.clone()]);
+        // The blocking pool's work is done when the runtime shuts down.
+        rt.shutdown_timeout(std::time::Duration::from_secs(30));
+        assert!(!p.exists(), "off: no record at all");
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        record_at(rt.handle(), true, p.clone(), vec![a.clone()]);
+        rt.shutdown_timeout(std::time::Duration::from_secs(30));
+        assert_eq!(read(&p).unwrap().entries, vec![a], "on: written");
+    }
+
+    /// Turning the record off in Options and answering Yes (delete) deletes the file; No keeps
+    /// it; leaving it on, or turning it on, deletes nothing.
+    #[test]
+    fn turning_off_deletes_only_when_asked() {
+        let _one = RESETTING.lock().unwrap_or_else(|e| e.into_inner());
+        let a = entry(1_700_000_000, Outcome::Finished, 1000, None, "example.org");
+        for (was_on, on, delete, gone) in [
+            (true, false, true, true),
+            (true, false, false, false),
+            (true, true, true, false),
+            (false, true, true, false),
+            (false, false, true, false),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let p = dir.path().join(FILE);
+            append(&p, std::slice::from_ref(&a)).unwrap();
+            if delete_after_options(was_on, on, delete) {
+                clear(&p).unwrap();
+            }
+            assert_eq!(!p.exists(), gone, "{was_on} -> {on}, delete: {delete}");
+        }
     }
 
     /// A line cut short (a crash mid-write), a line edited into nonsense and a line of an

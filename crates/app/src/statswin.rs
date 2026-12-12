@@ -1,13 +1,15 @@
 //! Downloads → Statistics... and Help → Statistics... (#2434): how much, how fast, from where
 //! and how reliably MDM downloaded, from its own statistics record (stats.rs), for a period:
 //! today, the last 7 or 30 days, this year or all time. The record is read off the window's
-//! thread as the window opens; nothing in it leaves the computer.
+//! thread as the window opens; nothing in it leaves the computer. Reset statistics... empties
+//! the record (after a question); with the record off (Options → General → Keep download
+//! statistics), the window says so and offers to turn it on.
 
 use std::sync::{Arc, Mutex};
 
 use egui::{Pos2, Rect, Ui, pos2};
 
-use crate::dialogs::{Outcome, window};
+use crate::dialogs::{Confirm, Outcome, window};
 use crate::model;
 use crate::stats::{Period, Record, Summary};
 use crate::winui::{self, ButtonKind, r};
@@ -17,8 +19,15 @@ const SIZE: [f32; 2] = [560.0, 424.0];
 /// Rows a list shows at most (By category, By kind).
 const ROWS: usize = 7;
 
-/// The record as read, once it is (an error's text when it couldn't be).
-type Loaded = Arc<Mutex<Option<Result<Record, String>>>>;
+/// The record as read, once it is (an error's text when it couldn't be), and how a reset
+/// before the read went, when there was one.
+#[derive(Clone)]
+struct Read {
+    record: Result<Record, String>,
+    reset: Option<Result<(), String>>,
+}
+
+type Loaded = Arc<Mutex<Option<Read>>>;
 
 pub struct StatsWindow {
     period: Period,
@@ -26,33 +35,45 @@ pub struct StatsWindow {
     loaded: Loaded,
     /// The summary shown, and the period it is for.
     summary: Option<(Period, Summary)>,
+    /// Reset statistics...'s question, while it is asked.
+    asking: Option<Confirm>,
+}
+
+/// Reads the record off the window's thread, after emptying it with `reset`.
+fn load(rt: &tokio::runtime::Handle, reset: bool) -> Loaded {
+    let loaded: Loaded = Arc::default();
+    let into = loaded.clone();
+    rt.spawn_blocking(move || {
+        let reset = reset.then(|| crate::stats::reset().map_err(|e| e.to_string()));
+        if let Some(Err(e)) = &reset {
+            tracing::warn!("statistics: the record couldn't be reset: {e}");
+        }
+        let record = match crate::stats::path() {
+            Some(p) => crate::stats::read(&p).map_err(|e| e.to_string()),
+            None => Ok(Record::default()),
+        };
+        if let Ok(r) = &record
+            && r.skipped > 0
+        {
+            tracing::warn!(
+                "statistics: {} line(s) of the record couldn't be read",
+                r.skipped
+            );
+        }
+        *into.lock().unwrap() = Some(Read { record, reset });
+    });
+    loaded
 }
 
 impl StatsWindow {
     /// Opens on the last 30 days and starts reading the record.
     pub fn open(rt: &tokio::runtime::Handle) -> Self {
-        let loaded: Loaded = Arc::default();
-        let into = loaded.clone();
-        rt.spawn_blocking(move || {
-            let read = match crate::stats::path() {
-                Some(p) => crate::stats::read(&p).map_err(|e| e.to_string()),
-                None => Ok(Record::default()),
-            };
-            if let Ok(r) = &read
-                && r.skipped > 0
-            {
-                tracing::warn!(
-                    "statistics: {} line(s) of the record couldn't be read",
-                    r.skipped
-                );
-            }
-            *into.lock().unwrap() = Some(read);
-        });
         StatsWindow {
             period: Period::Month,
             tab: 0,
-            loaded,
+            loaded: load(rt, false),
             summary: None,
+            asking: None,
         }
     }
 
@@ -61,7 +82,44 @@ impl StatsWindow {
         self.tab = k.min(2);
     }
 
-    pub fn show(&mut self, ctx: &egui::Context) -> Outcome<()> {
+    /// Reset statistics...'s question (`/show statistics:reset`, for the pictures).
+    pub fn ask_reset(&mut self) {
+        self.asking = Some(Confirm::new(
+            // i18n: the title of the question Statistics → Reset statistics... asks
+            crate::i18n::mark("Reset statistics"),
+            // i18n: Statistics → Reset statistics...: the question before the statistics record is deleted
+            crate::i18n::t(
+                "Delete every download counted in the statistics, for all periods? This can't be undone. The downloads in the list and their files stay as they are.",
+            )
+            .to_owned(),
+        ));
+    }
+
+    /// Empties the record and reads it again (Reset statistics..., or the record turned off
+    /// in Options with its statistics deleted): the window then says it was reset.
+    pub fn reset(&mut self, rt: &tokio::runtime::Handle) {
+        self.loaded = load(rt, true);
+        self.summary = None;
+    }
+
+    /// `on` is Options → General → Keep download statistics, which Turn on sets.
+    pub fn show(
+        &mut self,
+        ctx: &egui::Context,
+        rt: &tokio::runtime::Handle,
+        on: &mut bool,
+    ) -> Outcome<()> {
+        if let Some(d) = &mut self.asking {
+            match d.show(ctx) {
+                Outcome::Open => {}
+                Outcome::Closed => self.asking = None,
+                Outcome::Done(()) => {
+                    self.asking = None;
+                    self.reset(rt);
+                }
+            }
+        }
+        let asking = self.asking.is_some();
         // i18n: the Statistics window's title (Downloads → Statistics...)
         let title = crate::i18n::t("Statistics");
         window(
@@ -92,6 +150,44 @@ impl StatsWindow {
                 ) {
                     self.period = Period::ALL[i];
                 }
+                // The record off: said at the right of the period's row, with Turn on.
+                if !*on {
+                    let [(on_x, on_w)] = winui::buttons_to_right(
+                        &p,
+                        548.0,
+                        0.0,
+                        // i18n: Statistics window: a button: turns the statistics record back on (Options → General → Keep download statistics)
+                        &[(crate::i18n::mark("Turn on"), 73.0)],
+                        160.0,
+                    )[..] else {
+                        unreachable!("one button")
+                    };
+                    // i18n: Statistics window, at the right of the period: the statistics record is turned off (Options → General → Keep download statistics), so downloads that end now aren't counted
+                    let off = crate::i18n::t("Statistics are off: new downloads aren't counted.");
+                    let (rc, cut) = winui::text_right_within(
+                        &p,
+                        o.x + on_x - 8.0,
+                        o.y + 21.0,
+                        off,
+                        winui::TEXT(),
+                        o.x + x + 172.0,
+                    );
+                    if cut {
+                        winui::full_on_hover(ui, rc, "stats-off", off);
+                    }
+                    if winui::button(
+                        ui,
+                        r(o, on_x, 8.0, on_w, 21.0),
+                        "Turn on",
+                        ButtonKind::Normal,
+                        false,
+                        None,
+                    )
+                    .clicked()
+                    {
+                        *on = true;
+                    }
+                }
                 let tabs = [
                     // i18n: Statistics window: the tab with the totals and the chart of data per day
                     crate::i18n::mark("Summary"),
@@ -115,7 +211,9 @@ impl StatsWindow {
                     self.tab = i;
                 }
                 let state = self.loaded.lock().unwrap().clone();
-                match state {
+                let reset = state.as_ref().and_then(|r| r.reset.clone());
+                let mut any = false;
+                match state.map(|r| r.record) {
                     None => {
                         // i18n: Statistics window: while the record is being read
                         let text = crate::i18n::t("Reading the statistics...");
@@ -140,6 +238,7 @@ impl StatsWindow {
                         );
                     }
                     Some(Ok(record)) => {
+                        any = !record.entries.is_empty() || record.skipped > 0;
                         if self.summary.as_ref().is_none_or(|(p, _)| *p != self.period) {
                             let now = crate::clock::now();
                             self.summary = Some((
@@ -166,19 +265,70 @@ impl StatsWindow {
                         }
                     }
                 }
-                // i18n: Statistics window: a note at its foot: the statistics are kept and shown on this computer only
-                let note = crate::i18n::t("Kept on this computer only.");
-                winui::text(&p, o.x + 12.0, o.y + 406.0, note, winui::MUTED());
+                // Reset statistics... and Close at the foot's right, as wide as their labels.
+                let [(reset_x, reset_w), (close_x, close_w)] = winui::buttons_to_right(
+                    &p,
+                    550.0,
+                    8.0,
+                    &[
+                        // i18n: Statistics window: a button: deletes the statistics record, after a question
+                        (crate::i18n::mark("Reset statistics..."), 87.0),
+                        ("Close", 87.0),
+                    ],
+                    220.0,
+                )[..] else {
+                    unreachable!("two buttons")
+                };
+                // After a reset: whether it worked, in the note's place.
+                let note = match &reset {
+                    // i18n: Statistics window: a note at its foot after Reset statistics...: the record was emptied
+                    Some(Ok(())) => crate::i18n::t("The statistics were reset.").to_owned(),
+                    Some(Err(e)) => crate::i18n::fmt(
+                        // i18n: Statistics window: a note at its foot: Reset statistics... failed; {error} is the system's reason
+                        crate::i18n::t("The statistics couldn't be reset: {error}"),
+                        &[("error", e)],
+                    ),
+                    // i18n: Statistics window: a note at its foot: the statistics are kept and shown on this computer only
+                    None => crate::i18n::t("Kept on this computer only.").to_owned(),
+                };
+                let ink = if matches!(reset, Some(Err(_))) {
+                    winui::ERROR()
+                } else {
+                    winui::MUTED()
+                };
+                let (rc, cut) =
+                    winui::text_fit(&p, o.x + 12.0, o.y + 406.0, &note, ink, o.x + reset_x - 8.0);
+                if cut {
+                    winui::full_on_hover(ui, rc, "stats-note", &note);
+                }
+                let can_reset = any && !asking;
+                if winui::button(
+                    ui,
+                    r(o, reset_x, 393.0, reset_w, 21.0),
+                    "Reset statistics...",
+                    if can_reset {
+                        ButtonKind::Normal
+                    } else {
+                        ButtonKind::Disabled
+                    },
+                    false,
+                    None,
+                )
+                .clicked()
+                    && can_reset
+                {
+                    self.ask_reset();
+                }
                 let close = winui::button(
                     ui,
-                    r(o, 463.0, 393.0, 87.0, 21.0),
+                    r(o, close_x, 393.0, close_w, 21.0),
                     "Close",
                     ButtonKind::Normal,
                     false,
                     None,
                 )
                 .clicked();
-                if close || winui::escape_pressed(ui) {
+                if close || (!asking && winui::escape_pressed(ui)) {
                     Outcome::Closed
                 } else {
                     Outcome::Open

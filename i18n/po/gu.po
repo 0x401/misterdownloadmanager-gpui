@@ -2599,6 +2599,11 @@ msgstr "ચેક કરેલું હોય ત્યારે વિન્�
 msgid "Checked, downloads from a browser's private window are saved in the list and are still there when MDM restarts; unchecked, they are kept in memory only and are gone when MDM closes. Their cookies are never saved"
 msgstr "ચેક કરેલ, બ્રાઉઝરની ખાનગી વિન્ડોમાંથી ડાઉનલોડ્સ સૂચિમાં સાચવવામાં આવે છે અને જ્યારે MDM ફરી શરૂ થાય ત્યારે પણ ત્યાં જ રહે છે; અનચેક કરેલ, તેઓ ફક્ત મેમરીમાં રાખવામાં આવે છે અને જ્યારે MDM બંધ થાય ત્યારે તે જતા રહે છે. તેમની કૂકીઝ ક્યારેય સાચવવામાં આવતી નથી"
 
+#. text in the Options window
+#. tooltip of "Keep download statistics": what the statistics record keeps and what happens when it is unticked
+msgid "Checked, each download that finishes, fails or is removed before finishing is counted in Downloads → Statistics: its size, time, site name and outcome, kept on this computer only. Unchecked, nothing is counted"
+msgstr ""
+
 #. message or event log entry in the main window
 #. event log entry after Recheck: {have} and {total} are sizes ("1.2 GB of 4 GB there")
 msgid "Checked: {have} of {total} there"
@@ -3396,6 +3401,11 @@ msgstr "એક્સટ્રેક્ટ કર્યા પછી આર્ક
 msgid "Delete category"
 msgstr "શ્રેણી કાઢી નાંખો"
 
+#. text in statswin.rs
+#. Statistics → Reset statistics...: the question before the statistics record is deleted
+msgid "Delete every download counted in the statistics, for all periods? This can't be undone. The downloads in the list and their files stay as they are."
+msgstr ""
+
 #. message or event log entry in the main window
 #. title of the notice when Delete Missing finds no finished download whose file is gone
 msgid "Delete Missing"
@@ -3803,6 +3813,11 @@ msgstr "ડાઉનલોડ પ્રગતિ: મિનિમાઇઝ ક�
 #. RSS feeds window: the tab of the rules that add articles by themselves
 msgid "Download rules"
 msgstr "ડાઉનલોડ નિયમો"
+
+#. text in the Options window
+#. the title of the question that comes when "Keep download statistics" is unticked in Options → General
+msgid "Download statistics"
+msgstr ""
 
 #. text in a download's progress window
 #. tab title: how the download is going
@@ -5934,6 +5949,11 @@ msgstr "KB/s"
 msgid "KBytes/sec"
 msgstr "KBytes/સેકન્ડ"
 
+#. text in the Options window; text in settingsnames.rs
+#. checkbox, Options → General: MDM keeps its statistics record (one line for each download that finishes, fails or is removed before finishing, read by Downloads → Statistics...); unticked, nothing is recorded
+msgid "Keep download statistics"
+msgstr ""
+
 #. text in helpers.rs
 #. Helpers: checkbox: MDM checks for and installs newer versions of its own yt-dlp, ffmpeg, gallery-dl and Node.js by itself
 msgid "Keep MDM's helpers up to date automatically"
@@ -7346,6 +7366,11 @@ msgstr "નવો કોડ"
 #. tooltip of Options → Save to → "Save every download in "General" category's folder"
 msgid "New downloads of every category go to this one folder; their categories still sort the list. A download's folder can still be changed in the window that starts it, and the downloads already in the list stay where they are."
 msgstr "દરેક કેટેગરીના નવા ડાઉનલોડ્સ આ એક ફોલ્ડરમાં જાય છે; તેમની કેટેગરી પ્રમાણે સૂચિ ગોઠવાય છે. ડાઉનલોડ શરૂ કરતી વિન્ડોમાં તેનું ફોલ્ડર હજી પણ બદલી શકાય છે, અને સૂચિમાં પહેલેથી જ રહેલા ડાઉનલોડ્સ તેમના હાલના ફોલ્ડરમાં જ રહે છે."
+
+#. text in the Options window
+#. the question when "Keep download statistics" is unticked: Yes deletes the statistics record now kept (when OK closes Options), No keeps it
+msgid "New downloads won't be counted any more. Delete the statistics kept so far as well? Yes deletes them when you press OK; No keeps them."
+msgstr ""
 
 #. text in the Options window
 msgid "New exception"
@@ -9434,6 +9459,17 @@ msgstr "આ પૃષ્ઠ પરની વિનંતીઓ: {n}"
 msgid "Reset"
 msgstr "રીસેટ કરો"
 
+#. text in statswin.rs
+#. the title of the question Statistics → Reset statistics... asks
+msgid "Reset statistics"
+msgstr ""
+
+#. text in statswin.rs; button in statswin.rs
+#. Statistics window: a button: deletes the statistics record, after a question
+#. the trailing ... means it opens a window: keep it
+msgid "Reset statistics..."
+msgstr ""
+
 #. text in crashui.rs
 #. crash report window button: start MDM again
 msgid "Restart MDM"
@@ -10859,6 +10895,11 @@ msgstr "સ્થિતિ"
 msgid "Statistics"
 msgstr ""
 
+#. text in statswin.rs
+#. Statistics window, at the right of the period: the statistics record is turned off (Options → General → Keep download statistics), so downloads that end now aren't counted
+msgid "Statistics are off: new downloads aren't counted."
+msgstr ""
+
 #. text in the Link grabber window; group box title in the Options window; text in phonedl.rs; text in a download's progress window; text in the Scheduler window; text in torrentfiles.rs
 #. the phone's sort dialog: grouped by status (downloading, paused, finished...)
 #. noun: label before the download's state
@@ -12150,6 +12191,17 @@ msgstr "સાઇટનું સુરક્ષા પ્રમાણપત્�
 msgid "The statistics couldn't be read: {error}"
 msgstr ""
 
+#. text in statswin.rs
+#. Statistics window: a note at its foot: Reset statistics... failed; {error} is the system's reason
+#. {error} = an error message (keep the braces as they are)
+msgid "The statistics couldn't be reset: {error}"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window: a note at its foot after Reset statistics...: the record was emptied
+msgid "The statistics were reset."
+msgstr ""
+
 #. text in crashui.rs
 #. crash report window: the symbols couldn't be downloaded; the report still works
 msgid "The symbols couldn't be fetched: some lines of the report show addresses instead of names (the developers can still read them)."
@@ -13046,7 +13098,8 @@ msgstr "પૂર્ણ થયા પછી કમ્પ્યુટર બં�
 msgid "Turn off now"
 msgstr "હવે બંધ કરો"
 
-#. text in the tray icon's menu
+#. text in statswin.rs; button in statswin.rs; text in the tray icon's menu
+#. Statistics window: a button: turns the statistics record back on (Options → General → Keep download statistics)
 #. verb: turn the Speed Limiter on
 msgid "Turn on"
 msgstr "ચાલુ કરો"

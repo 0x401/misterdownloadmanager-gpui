@@ -461,6 +461,11 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Plain,
     ),
     (
+        "stats_record",
+        crate::i18n::mark("Keep download statistics"),
+        How::Plain,
+    ),
+    (
         "show_hide_hotkey",
         crate::i18n::mark("Shortcut to show or hide window:"),
         How::Text(crate::i18n::mark("(none)")),

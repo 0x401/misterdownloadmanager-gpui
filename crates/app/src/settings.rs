@@ -374,6 +374,12 @@ pub struct Settings {
     /// The first private-window download has come (#1581): the notice that says they are kept,
     /// and where to turn that off, was shown, once (`App::private_added`).
     pub private_notice_shown: bool,
+    /// General (#2434): "Keep statistics of downloads": each download that finishes, fails or is
+    /// removed before finishing adds a line to the statistics record (stats.rs), which the
+    /// Statistics window reads. On by default, and for a list saved before the option (the
+    /// record was always kept then); off, nothing is written, and what is kept stays until it is
+    /// deleted (the question that comes when it's turned off, or Reset statistics...).
+    pub stats_record: bool,
     /// General (#558): global keyboard shortcut to show or hide the main window (e.g. `Cmd+U`,
     /// `Shift+Cmd+M`, `Ctrl+Alt+D`); empty when none is set.
     #[serde(default)]
@@ -859,6 +865,7 @@ impl Default for Settings {
             hide_dock_on_close: false,
             keep_private_downloads: true,
             private_notice_shown: false,
+            stats_record: true,
             show_hide_hotkey: String::new(),
             mv2_extensions: true,
             advanced_integration: true,
@@ -2243,6 +2250,25 @@ mod tests {
             let again: Settings =
                 serde_json::from_value(serde_json::to_value(&s).unwrap()).unwrap();
             assert_eq!(again.tray_panel, on);
+        }
+    }
+
+    /// #2434: the statistics record is on in a new list and in one saved before the option;
+    /// turned off, it stays off after a restart (a save and a read).
+    #[test]
+    fn the_statistics_record_option_survives_a_restart() {
+        use super::Settings;
+        assert!(Settings::default().stats_record, "a new list: on");
+        let old: Settings = serde_json::from_value(serde_json::json!({})).unwrap();
+        assert!(old.stats_record, "a list saved before it: on, as it was");
+        for on in [true, false] {
+            let s = Settings {
+                stats_record: on,
+                ..Settings::default()
+            };
+            let again: Settings =
+                serde_json::from_value(serde_json::to_value(&s).unwrap()).unwrap();
+            assert_eq!(again.stats_record, on);
         }
     }
 

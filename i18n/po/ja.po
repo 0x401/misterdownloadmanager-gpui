@@ -2519,6 +2519,11 @@ msgstr "オンにすると、ウィンドウを閉じても MDM は実行を継�
 msgid "Checked, downloads from a browser's private window are saved in the list and are still there when MDM restarts; unchecked, they are kept in memory only and are gone when MDM closes. Their cookies are never saved"
 msgstr "オンにすると、ブラウザーのプライベート ウィンドウからのダウンロードがリストに保存され、MDM を再起動しても残ります。オフにすると、メモリにのみ保持され、MDM を閉じると消去されます。これらの Cookie は保存されません"
 
+#. text in the Options window
+#. tooltip of "Keep download statistics": what the statistics record keeps and what happens when it is unticked
+msgid "Checked, each download that finishes, fails or is removed before finishing is counted in Downloads → Statistics: its size, time, site name and outcome, kept on this computer only. Unchecked, nothing is counted"
+msgstr ""
+
 #. message or event log entry in the main window
 #. event log entry after Recheck: {have} and {total} are sizes ("1.2 GB of 4 GB there")
 msgid "Checked: {have} of {total} there"
@@ -3316,6 +3321,11 @@ msgstr "抽出後にアーカイブを削除する"
 msgid "Delete category"
 msgstr "カテゴリを削除"
 
+#. text in statswin.rs
+#. Statistics → Reset statistics...: the question before the statistics record is deleted
+msgid "Delete every download counted in the statistics, for all periods? This can't be undone. The downloads in the list and their files stay as they are."
+msgstr ""
+
 #. message or event log entry in the main window
 #. title of the notice when Delete Missing finds no finished download whose file is gone
 msgid "Delete Missing"
@@ -3723,6 +3733,11 @@ msgstr "ダウンロードの進行状況: 最小化して開始"
 #. RSS feeds window: the tab of the rules that add articles by themselves
 msgid "Download rules"
 msgstr "ダウンロード ルール"
+
+#. text in the Options window
+#. the title of the question that comes when "Keep download statistics" is unticked in Options → General
+msgid "Download statistics"
+msgstr ""
 
 #. text in a download's progress window
 #. tab title: how the download is going
@@ -5854,6 +5869,11 @@ msgstr "KB/秒"
 msgid "KBytes/sec"
 msgstr "KB/秒"
 
+#. text in the Options window; text in settingsnames.rs
+#. checkbox, Options → General: MDM keeps its statistics record (one line for each download that finishes, fails or is removed before finishing, read by Downloads → Statistics...); unticked, nothing is recorded
+msgid "Keep download statistics"
+msgstr ""
+
 #. text in helpers.rs
 #. Helpers: checkbox: MDM checks for and installs newer versions of its own yt-dlp, ffmpeg, gallery-dl and Node.js by itself
 msgid "Keep MDM's helpers up to date automatically"
@@ -7266,6 +7286,11 @@ msgstr "新しいコード"
 #. tooltip of Options → Save to → "Save every download in "General" category's folder"
 msgid "New downloads of every category go to this one folder; their categories still sort the list. A download's folder can still be changed in the window that starts it, and the downloads already in the list stay where they are."
 msgstr "すべてのカテゴリの新規ダウンロードは、この 1 つのフォルダーに保存されます。カテゴリはリストの並べ替えに引き続き使用されます。ダウンロードのフォルダーは、開始ウィンドウで変更できます。リストに既に存在するダウンロードは、元の場所に残ります。"
+
+#. text in the Options window
+#. the question when "Keep download statistics" is unticked: Yes deletes the statistics record now kept (when OK closes Options), No keeps it
+msgid "New downloads won't be counted any more. Delete the statistics kept so far as well? Yes deletes them when you press OK; No keeps them."
+msgstr ""
 
 #. text in the Options window
 msgid "New exception"
@@ -9354,6 +9379,17 @@ msgstr "このページの要求: {n} 件"
 msgid "Reset"
 msgstr "リセット"
 
+#. text in statswin.rs
+#. the title of the question Statistics → Reset statistics... asks
+msgid "Reset statistics"
+msgstr ""
+
+#. text in statswin.rs; button in statswin.rs
+#. Statistics window: a button: deletes the statistics record, after a question
+#. the trailing ... means it opens a window: keep it
+msgid "Reset statistics..."
+msgstr ""
+
 #. text in crashui.rs
 #. crash report window button: start MDM again
 msgid "Restart MDM"
@@ -10779,6 +10815,11 @@ msgstr "状態"
 msgid "Statistics"
 msgstr ""
 
+#. text in statswin.rs
+#. Statistics window, at the right of the period: the statistics record is turned off (Options → General → Keep download statistics), so downloads that end now aren't counted
+msgid "Statistics are off: new downloads aren't counted."
+msgstr ""
+
 #. text in the Link grabber window; group box title in the Options window; text in phonedl.rs; text in a download's progress window; text in the Scheduler window; text in torrentfiles.rs
 #. the phone's sort dialog: grouped by status (downloading, paused, finished...)
 #. noun: label before the download's state
@@ -12070,6 +12111,17 @@ msgstr "サイトのセキュリティ証明書は発行元によって取り消
 msgid "The statistics couldn't be read: {error}"
 msgstr ""
 
+#. text in statswin.rs
+#. Statistics window: a note at its foot: Reset statistics... failed; {error} is the system's reason
+#. {error} = an error message (keep the braces as they are)
+msgid "The statistics couldn't be reset: {error}"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window: a note at its foot after Reset statistics...: the record was emptied
+msgid "The statistics were reset."
+msgstr ""
+
 #. text in crashui.rs
 #. crash report window: the symbols couldn't be downloaded; the report still works
 msgid "The symbols couldn't be fetched: some lines of the report show addresses instead of names (the developers can still read them)."
@@ -12966,7 +13018,8 @@ msgstr "完了時にコンピューターの電源を切る"
 msgid "Turn off now"
 msgstr "今すぐ電源を切る"
 
-#. text in the tray icon's menu
+#. text in statswin.rs; button in statswin.rs; text in the tray icon's menu
+#. Statistics window: a button: turns the statistics record back on (Options → General → Keep download statistics)
 #. verb: turn the Speed Limiter on
 msgid "Turn on"
 msgstr "オンにする"

@@ -2519,6 +2519,11 @@ msgstr "选中后，关闭窗口时 MDM 继续运行：可用时隐藏到通知�
 msgid "Checked, downloads from a browser's private window are saved in the list and are still there when MDM restarts; unchecked, they are kept in memory only and are gone when MDM closes. Their cookies are never saved"
 msgstr "选中后，来自浏览器隐私窗口的下载会保存到列表中，并在 MDM 重启后仍然存在；未选中时，它们仅保留在内存中，并在 MDM 关闭时消失。其 Cookie 永不保存"
 
+#. text in the Options window
+#. tooltip of "Keep download statistics": what the statistics record keeps and what happens when it is unticked
+msgid "Checked, each download that finishes, fails or is removed before finishing is counted in Downloads → Statistics: its size, time, site name and outcome, kept on this computer only. Unchecked, nothing is counted"
+msgstr ""
+
 #. message or event log entry in the main window
 #. event log entry after Recheck: {have} and {total} are sizes ("1.2 GB of 4 GB there")
 msgid "Checked: {have} of {total} there"
@@ -3316,6 +3321,11 @@ msgstr "解压后删除压缩包"
 msgid "Delete category"
 msgstr "删除类别"
 
+#. text in statswin.rs
+#. Statistics → Reset statistics...: the question before the statistics record is deleted
+msgid "Delete every download counted in the statistics, for all periods? This can't be undone. The downloads in the list and their files stay as they are."
+msgstr ""
+
 #. message or event log entry in the main window
 #. title of the notice when Delete Missing finds no finished download whose file is gone
 msgid "Delete Missing"
@@ -3723,6 +3733,11 @@ msgstr "下载进度：启动时最小化"
 #. RSS feeds window: the tab of the rules that add articles by themselves
 msgid "Download rules"
 msgstr "下载规则"
+
+#. text in the Options window
+#. the title of the question that comes when "Keep download statistics" is unticked in Options → General
+msgid "Download statistics"
+msgstr ""
 
 #. text in a download's progress window
 #. tab title: how the download is going
@@ -5854,6 +5869,11 @@ msgstr "KB/秒"
 msgid "KBytes/sec"
 msgstr "KB/秒"
 
+#. text in the Options window; text in settingsnames.rs
+#. checkbox, Options → General: MDM keeps its statistics record (one line for each download that finishes, fails or is removed before finishing, read by Downloads → Statistics...); unticked, nothing is recorded
+msgid "Keep download statistics"
+msgstr ""
+
 #. text in helpers.rs
 #. Helpers: checkbox: MDM checks for and installs newer versions of its own yt-dlp, ffmpeg, gallery-dl and Node.js by itself
 msgid "Keep MDM's helpers up to date automatically"
@@ -7266,6 +7286,11 @@ msgstr "新配对码"
 #. tooltip of Options → Save to → "Save every download in "General" category's folder"
 msgid "New downloads of every category go to this one folder; their categories still sort the list. A download's folder can still be changed in the window that starts it, and the downloads already in the list stay where they are."
 msgstr "所有类别的新下载都将保存到此文件夹；列表仍按类别排序。下载任务的保存文件夹仍可在启动下载的窗口中更改，列表中已有的下载任务将保留在原位置。"
+
+#. text in the Options window
+#. the question when "Keep download statistics" is unticked: Yes deletes the statistics record now kept (when OK closes Options), No keeps it
+msgid "New downloads won't be counted any more. Delete the statistics kept so far as well? Yes deletes them when you press OK; No keeps them."
+msgstr ""
 
 #. text in the Options window
 msgid "New exception"
@@ -9354,6 +9379,17 @@ msgstr "此页面上的请求：{n}"
 msgid "Reset"
 msgstr "重置"
 
+#. text in statswin.rs
+#. the title of the question Statistics → Reset statistics... asks
+msgid "Reset statistics"
+msgstr ""
+
+#. text in statswin.rs; button in statswin.rs
+#. Statistics window: a button: deletes the statistics record, after a question
+#. the trailing ... means it opens a window: keep it
+msgid "Reset statistics..."
+msgstr ""
+
 #. text in crashui.rs
 #. crash report window button: start MDM again
 msgid "Restart MDM"
@@ -10779,6 +10815,11 @@ msgstr "状态"
 msgid "Statistics"
 msgstr ""
 
+#. text in statswin.rs
+#. Statistics window, at the right of the period: the statistics record is turned off (Options → General → Keep download statistics), so downloads that end now aren't counted
+msgid "Statistics are off: new downloads aren't counted."
+msgstr ""
+
 #. text in the Link grabber window; group box title in the Options window; text in phonedl.rs; text in a download's progress window; text in the Scheduler window; text in torrentfiles.rs
 #. the phone's sort dialog: grouped by status (downloading, paused, finished...)
 #. noun: label before the download's state
@@ -12070,6 +12111,17 @@ msgstr "网站的安全证书已被颁发者撤销，MDM 不会信任该证书"
 msgid "The statistics couldn't be read: {error}"
 msgstr ""
 
+#. text in statswin.rs
+#. Statistics window: a note at its foot: Reset statistics... failed; {error} is the system's reason
+#. {error} = an error message (keep the braces as they are)
+msgid "The statistics couldn't be reset: {error}"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window: a note at its foot after Reset statistics...: the record was emptied
+msgid "The statistics were reset."
+msgstr ""
+
 #. text in crashui.rs
 #. crash report window: the symbols couldn't be downloaded; the report still works
 msgid "The symbols couldn't be fetched: some lines of the report show addresses instead of names (the developers can still read them)."
@@ -12966,7 +13018,8 @@ msgstr "完成后关闭计算机"
 msgid "Turn off now"
 msgstr "立即关闭"
 
-#. text in the tray icon's menu
+#. text in statswin.rs; button in statswin.rs; text in the tray icon's menu
+#. Statistics window: a button: turns the statistics record back on (Options → General → Keep download statistics)
 #. verb: turn the Speed Limiter on
 msgid "Turn on"
 msgstr "开启"

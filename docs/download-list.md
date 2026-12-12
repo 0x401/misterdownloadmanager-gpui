@@ -318,6 +318,15 @@ its address), and none for a torrent or a download from a private browser window
 your computer: MDM never sends it anywhere. Downloads that ended before this version aren't in
 it.
 
+To empty it, press **Reset statistics...** at the foot of the Statistics window and answer
+**Yes**: every download counted so far is deleted from the statistics, for all periods. The
+downloads in the list and their files stay as they are.
+
+To stop the record, untick **Keep download statistics** in **Options → General**. MDM asks
+whether to delete the statistics kept so far as well (**Yes** deletes them when you press
+**OK**; **No** keeps them). While it is off, nothing is added to the record, and the Statistics
+window says so, with a **Turn on** button.
+
 ## Next steps
 
 - [Watch a download's connections →](connections-and-speed.md)

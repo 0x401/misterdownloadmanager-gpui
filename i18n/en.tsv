@@ -1441,6 +1441,9 @@
 #. text in the Options window
 #. tooltip of "Keep private-window downloads in the list": checked, downloads from a browser's private (incognito) window are saved in the list and survive MDM closing or restarting; unchecked, they are kept in memory only and are gone when MDM closes. Their cookies are never saved.
 	Checked, downloads from a browser's private window are saved in the list and are still there when MDM restarts; unchecked, they are kept in memory only and are gone when MDM closes. Their cookies are never saved	Checked, downloads from a browser's private window are saved in the list and are still there when MDM restarts; unchecked, they are kept in memory only and are gone when MDM closes. Their cookies are never saved
+#. text in the Options window
+#. tooltip of "Keep download statistics": what the statistics record keeps and what happens when it is unticked
+	Checked, each download that finishes, fails or is removed before finishing is counted in Downloads → Statistics: its size, time, site name and outcome, kept on this computer only. Unchecked, nothing is counted	Checked, each download that finishes, fails or is removed before finishing is counted in Downloads → Statistics: its size, time, site name and outcome, kept on this computer only. Unchecked, nothing is counted
 #. message or event log entry in the main window
 #. event log entry after Recheck: {have} and {total} are sizes ("1.2 GB of 4 GB there")
 	Checked: {have} of {total} there	Checked: {have} of {total} there
@@ -1922,6 +1925,9 @@
 	Delete archives after extracting	Delete archives after extracting
 #. text in a dialog box; window title in a dialog box
 	Delete category	Delete category
+#. text in statswin.rs
+#. Statistics → Reset statistics...: the question before the statistics record is deleted
+	Delete every download counted in the statistics, for all periods? This can't be undone. The downloads in the list and their files stay as they are.	Delete every download counted in the statistics, for all periods? This can't be undone. The downloads in the list and their files stay as they are.
 #. message or event log entry in the main window
 #. title of the notice when Delete Missing finds no finished download whose file is gone
 	Delete Missing	Delete Missing
@@ -2160,6 +2166,9 @@
 #. text in rssdlg.rs
 #. RSS feeds window: the tab of the rules that add articles by themselves
 	Download rules	Download rules
+#. text in the Options window
+#. the title of the question that comes when "Keep download statistics" is unticked in Options → General
+	Download statistics	Download statistics
 #. text in a download's progress window
 #. tab title: how the download is going
 	Download status	Download status
@@ -3432,6 +3441,9 @@
 	KB/s	KB/s
 #. text in a dialog box; text in a download's progress window; text in the Add torrent window
 	KBytes/sec	KBytes/sec
+#. text in the Options window; text in settingsnames.rs
+#. checkbox, Options → General: MDM keeps its statistics record (one line for each download that finishes, fails or is removed before finishing, read by Downloads → Statistics...); unticked, nothing is recorded
+	Keep download statistics	Keep download statistics
 #. text in helpers.rs
 #. Helpers: checkbox: MDM checks for and installs newer versions of its own yt-dlp, ffmpeg, gallery-dl and Node.js by itself
 	Keep MDM's helpers up to date automatically	Keep MDM's helpers up to date automatically
@@ -4281,6 +4293,9 @@
 #. text in the Options window
 #. tooltip of Options → Save to → "Save every download in "General" category's folder"
 	New downloads of every category go to this one folder; their categories still sort the list. A download's folder can still be changed in the window that starts it, and the downloads already in the list stay where they are.	New downloads of every category go to this one folder; their categories still sort the list. A download's folder can still be changed in the window that starts it, and the downloads already in the list stay where they are.
+#. text in the Options window
+#. the question when "Keep download statistics" is unticked: Yes deletes the statistics record now kept (when OK closes Options), No keeps it
+	New downloads won't be counted any more. Delete the statistics kept so far as well? Yes deletes them when you press OK; No keeps them.	New downloads won't be counted any more. Delete the statistics kept so far as well? Yes deletes them when you press OK; No keeps them.
 #. text in the Options window
 	New exception	New exception
 #. text in the Options window; text in phoneoptions.rs
@@ -5530,6 +5545,13 @@
 #. text in a dialog box
 #. button in the Columns dialog: put the columns back as they first were (order, widths, all shown)
 	Reset	Reset
+#. text in statswin.rs
+#. the title of the question Statistics → Reset statistics... asks
+	Reset statistics	Reset statistics
+#. text in statswin.rs; button in statswin.rs
+#. Statistics window: a button: deletes the statistics record, after a question
+#. the trailing ... means it opens a window: keep it
+	Reset statistics...	Reset statistics...
 #. text in crashui.rs
 #. crash report window button: start MDM again
 	Restart MDM	Restart MDM
@@ -6385,6 +6407,9 @@
 #. text in statswin.rs
 #. the Statistics window's title (Downloads → Statistics...)
 	Statistics	Statistics
+#. text in statswin.rs
+#. Statistics window, at the right of the period: the statistics record is turned off (Options → General → Keep download statistics), so downloads that end now aren't counted
+	Statistics are off: new downloads aren't counted.	Statistics are off: new downloads aren't counted.
 #. text in the Link grabber window; group box title in the Options window; text in phonedl.rs; text in a download's progress window; text in the Scheduler window; text in torrentfiles.rs
 #. the phone's sort dialog: grouped by status (downloading, paused, finished...)
 #. noun: label before the download's state
@@ -7154,6 +7179,13 @@
 #. Statistics window: the record couldn't be read; {error} is the system's reason
 #. {error} = an error message (keep the braces as they are)
 	The statistics couldn't be read: {error}	The statistics couldn't be read: {error}
+#. text in statswin.rs
+#. Statistics window: a note at its foot: Reset statistics... failed; {error} is the system's reason
+#. {error} = an error message (keep the braces as they are)
+	The statistics couldn't be reset: {error}	The statistics couldn't be reset: {error}
+#. text in statswin.rs
+#. Statistics window: a note at its foot after Reset statistics...: the record was emptied
+	The statistics were reset.	The statistics were reset.
 #. text in crashui.rs
 #. crash report window: the symbols couldn't be downloaded; the report still works
 	The symbols couldn't be fetched: some lines of the report show addresses instead of names (the developers can still read them).	The symbols couldn't be fetched: some lines of the report show addresses instead of names (the developers can still read them).
@@ -7688,7 +7720,8 @@
 	Turn off computer when done	Turn off computer when done
 #. button in a dialog box
 	Turn off now	Turn off now
-#. text in the tray icon's menu
+#. text in statswin.rs; button in statswin.rs; text in the tray icon's menu
+#. Statistics window: a button: turns the statistics record back on (Options → General → Keep download statistics)
 #. verb: turn the Speed Limiter on
 	Turn on	Turn on
 #. text in extension.rs

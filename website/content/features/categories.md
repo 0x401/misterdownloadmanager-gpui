@@ -93,4 +93,5 @@ it came from. More file types are sorted for you too.
 **Downloads → Statistics...** sums up how much you downloaded, how fast, from which sites and
 categories, and how reliably, for today, the last 7 or 30 days, this year or all time, with a
 chart of the data per day. Removing downloads from the list keeps their statistics, and they stay
-on your computer: MDM never sends them anywhere.
+on your computer: MDM never sends them anywhere. **Reset statistics...** empties them, and
+unticking **Options → General → Keep download statistics** stops MDM from keeping them.

@@ -617,6 +617,10 @@ Everything below ships together, in version 0.6.0, the next release.
   for today, the last 7 or 30 days, this year or all time, from MDM's own record of finished,
   failed and removed downloads, kept on the computer only; the phone's page comes later
   ([#2434](https://github.com/anefzaoui/misterdownloadmanager/issues/2434))
+- ✅ Statistics: **Reset statistics...** empties MDM's statistics record (after a question), and
+  **Options → General → Keep download statistics** turns it off: nothing is recorded while it is
+  off, and turning it off asks whether to delete what is kept
+  ([#2434](https://github.com/anefzaoui/misterdownloadmanager/issues/2434))
 - ✅ Bilibili videos download again: its video servers send a file only in pieces of limited size and
   turned away MDM's whole-file request as a bot check; MDM now asks such a server for its file in
   pieces, on several connections, and goes on so after a pause

@@ -191,6 +191,20 @@ const TRANSFER: &str = crate::i18n::mark("Export / Import...");
 
 /// Options → Remote's page number (the tabs' numbers).
 const REMOTE_PAGE: usize = 11;
+
+/// Where General's checkboxes start, and how far apart they are (#2434: 15, were 16; on
+/// macOS, a row more, 14 from y 90, were 15 from y 94): Send crash reports automatically, the
+/// last, still ends before the shortcut's row.
+const GENERAL_TOP: f32 = if cfg!(target_os = "macos") {
+    90.0
+} else {
+    94.0
+};
+const GENERAL_STEP: f32 = if cfg!(target_os = "macos") {
+    14.0
+} else {
+    15.0
+};
 /// Test browser integration: from a check's line to the path under it (#818).
 const DETAIL_H: f32 = 18.0;
 /// What the Sites Logins list shows in place of a password: the same for every one; nothing
@@ -411,6 +425,10 @@ pub struct OptionsDialog {
     cat_edit: Option<crate::categories::CategoryDialog>,
     /// Save to → Restore the built-in categories: its question (#93).
     restore_ask: Option<crate::dialogs::Confirm>,
+    /// General → Keep download statistics unticked: whether to delete what is kept (#2434).
+    stats_ask: Option<crate::dialogs::Confirm>,
+    /// Its answer was Yes: the record is deleted when OK closes Options with it off.
+    delete_stats: bool,
     /// Connection caps the engine learned, shown as "(auto)" rows under Exceptions.
     learned: Vec<(String, u32)>,
     /// 7-Zip's program (Archives: RAR goes through it): the one chosen there, else the one
@@ -656,6 +674,8 @@ impl OptionsDialog {
             sub: None,
             cat_edit: None,
             restore_ask: None,
+            stats_ask: None,
+            delete_stats: false,
             learned,
             seven_zip: None,
             checking_7zip: None,
@@ -730,7 +750,10 @@ impl OptionsDialog {
             self.crash_was = was;
             self.crash_send = was.unwrap_or(false);
         }
-        let modal = self.sub.is_some() || self.cat_edit.is_some() || self.restore_ask.is_some();
+        let modal = self.sub.is_some()
+            || self.cat_edit.is_some()
+            || self.restore_ask.is_some()
+            || self.stats_ask.is_some();
         if modal || self.page != 0 {
             self.recording_hotkey = false;
         }
@@ -866,6 +889,20 @@ impl OptionsDialog {
                         self.category = i;
                     }
                     self.cat_dir = display_dir(&self.s.category_dir(cat, downloads));
+                }
+            }
+        }
+        // Keep download statistics unticked: Yes deletes the record on OK, No keeps it.
+        if let Some(d) = &mut self.stats_ask {
+            match d.show(ctx) {
+                Outcome::Open => {}
+                Outcome::Closed => {
+                    self.stats_ask = None;
+                    self.delete_stats = false;
+                }
+                Outcome::Done(()) => {
+                    self.stats_ask = None;
+                    self.delete_stats = true;
                 }
             }
         }
@@ -1473,6 +1510,7 @@ impl OptionsDialog {
             return;
         }
         let portable = mdm_ipc::portable_dir().is_some();
+        let was_on = self.s.stats_record;
         let s = &mut self.s;
         if portable {
             s.launch_on_startup = false;
@@ -1510,6 +1548,15 @@ impl OptionsDialog {
                 // i18n: checkbox: downloads started from a browser's private (incognito) window are saved in MDM's download list like any other, so they are still there after MDM restarts
                 crate::i18n::mark("Keep private-window downloads in the list"),
             ),
+            // MDM's (#2434): the statistics record (stats.rs) kept, or not: beside the private
+            // window's, the other setting about what MDM keeps of past downloads. Turning it
+            // off asks whether to delete what is kept (`stats_ask`). The rows 15 apart since
+            // (were 16; 14 on macOS, were 15) and on macOS from y 90, to end where they did.
+            (
+                &mut s.stats_record,
+                // i18n: checkbox, Options → General: MDM keeps its statistics record (one line for each download that finishes, fails or is removed before finishing, read by Downloads → Statistics...); unticked, nothing is recorded
+                crate::i18n::mark("Keep download statistics"),
+            ),
             // MDM's (#63): Minimize hides the main window and progress windows in the tray too.
             // The browsers' group starts a row lower again, its list a row shorter (it scrolls).
             (
@@ -1541,22 +1588,18 @@ impl OptionsDialog {
         // Greyed where no tray shows MDM's icon (some Linux desktops): nothing could bring the
         // window back from there.
         let tray = crate::tray::available();
-        // One row each, 16 apart (15 on macOS, a row more): the last is Send crash reports
+        // One row each, GENERAL_STEP apart from GENERAL_TOP: the last is Send crash reports
         // automatically (#2707), whose answer has a file of its own.
-        let row_step = if cfg!(target_os = "macos") {
-            15.0
-        } else {
-            16.0
-        };
+        let row_step = GENERAL_STEP;
         let rows = checks.len();
         for (i, (v, label)) in checks.into_iter().enumerate() {
-            let y = 94.0 + row_step * i as f32;
+            let y = GENERAL_TOP + row_step * i as f32;
             // Portable: nothing is written to the registry, so no start with Windows. Manifest 2
             // extensions: an IDM-era Chrome policy with no meaning for MDM's extension (MV3):
             // shown as IDM has it, greyed (D-021).
-            let enabled = !(portable && i == 0) && i != 2 && (i < 6 || tray);
+            let enabled = !(portable && i == 0) && i != 2 && (i < 7 || tray);
             #[cfg(target_os = "macos")]
-            let enabled = enabled && (i != 9 || can_hide_dock);
+            let enabled = enabled && (i != 10 || can_hide_dock);
             let check = winui::checkbox_light(ui, o + vec2(30.0, y), v, label, enabled);
             // Where a start with the session leaves the window (#226).
             if i == 0 && enabled && check.hovered() {
@@ -1574,21 +1617,40 @@ impl OptionsDialog {
                 check.on_hover_text(crate::i18n::t(
                     "Checked, downloads from a browser's private window are saved in the list and are still there when MDM restarts; unchecked, they are kept in memory only and are gone when MDM closes. Their cookies are never saved",
                 ));
-            } else if i == 8 && check.hovered() {
+            } else if i == 6 && check.hovered() {
+                // i18n: tooltip of "Keep download statistics": what the statistics record keeps and what happens when it is unticked
+                check.on_hover_text(crate::i18n::t(
+                    "Checked, each download that finishes, fails or is removed before finishing is counted in Downloads → Statistics: its size, time, site name and outcome, kept on this computer only. Unchecked, nothing is counted",
+                ));
+            } else if i == 9 && check.hovered() {
                 // i18n: tooltip of "Show downloads when the notification area icon is clicked": what the click on MDM's tray icon does when it is ticked and when not
                 check.on_hover_text(crate::i18n::t(
                     "Checked, a click on MDM's icon shows what is downloading, with Pause and Cancel, and a double click opens the window; unchecked, a click shows or hides the window",
                 ));
-            } else if i == 7 && check.hovered() {
+            } else if i == 8 && check.hovered() {
                 // i18n: tooltip of the close-setting: checked keeps MDM running when the window closes, in the notification area when available or else the taskbar; downloads continue; unchecked closing quits
                 check.on_hover_text(crate::i18n::t(
                     "Checked, closing the window keeps MDM running: it hides in the notification area when available, or minimizes to the taskbar otherwise, and downloads continue; unchecked, closing quits MDM",
                 ));
             }
         }
+        // Unticked: whether the statistics kept so far go too (they do on OK, if so).
+        if was_on && !s.stats_record {
+            self.stats_ask = Some(crate::dialogs::Confirm::new(
+                // i18n: the title of the question that comes when "Keep download statistics" is unticked in Options → General
+                crate::i18n::mark("Download statistics"),
+                // i18n: the question when "Keep download statistics" is unticked: Yes deletes the statistics record now kept (when OK closes Options), No keeps it
+                crate::i18n::t(
+                    "New downloads won't be counted any more. Delete the statistics kept so far as well? Yes deletes them when you press OK; No keeps them.",
+                )
+                .to_owned(),
+            ));
+        } else if s.stats_record {
+            self.delete_stats = false;
+        }
         // MDM's (#2707): the answer to the crash report window's "Send crash reports
         // automatically?", changed here; the last report filed, to follow on GitHub.
-        let y = 94.0 + row_step * rows as f32;
+        let y = GENERAL_TOP + row_step * rows as f32;
         let last = crate::crashsend::last_issue()
             .filter(|_| self.crash_read)
             .map(|n| {
@@ -7793,6 +7855,12 @@ const PHONE_ROW: f32 = 52.0;
 const PHONE_PAGE_SHIFT: f32 = 9.0;
 
 impl OptionsDialog {
+    /// Whether Keep download statistics was unticked and its question answered Yes: the
+    /// record is to be deleted, as Options closes with OK (#2434).
+    pub fn take_delete_stats(&mut self) -> bool {
+        std::mem::take(&mut self.delete_stats)
+    }
+
     /// Whether the phone's list asked for the Helpers window since the last call.
     pub fn take_programs_asked(&mut self) -> bool {
         std::mem::take(&mut self.programs_asked)
@@ -9059,9 +9127,10 @@ mod tests {
         let ctx = context();
         let settings = Settings::default();
         let mut dlg = OptionsDialog::new(&settings, std::path::Path::new("."), Vec::new());
-        // The rows are 15 apart on macOS from y 94: the tray panel's is the 9th, the Dock's the
-        // 10th (then Send crash reports automatically, #2707).
-        let (panel, dock) = (94.0 + 15.0 * 8.0 + 6.0, 94.0 + 15.0 * 9.0 + 6.0);
+        // The tray panel's row is the 10th, the Dock's the 11th (then Send crash reports
+        // automatically, #2707).
+        let row = |k: f32| GENERAL_TOP + GENERAL_STEP * k + 6.0;
+        let (panel, dock) = (row(9.0), row(10.0));
         frame(&ctx, Vec::new(), |ui| dlg.general(ui, Pos2::ZERO));
         click(&ctx, pos2(36.0, dock), |ui| dlg.general(ui, Pos2::ZERO));
         assert!(dlg.s.hide_dock_on_close);

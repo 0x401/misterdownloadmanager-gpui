@@ -5063,11 +5063,16 @@ impl App {
                 }
             }
             "about" => self.run(Cmd::About, None, ctx),
-            // statistics:<tab> opens it on that tab (0 Summary, 1 Where from, 2 Reliability).
+            // statistics:<tab> opens it on that tab (0 Summary, 1 Where from, 2 Reliability);
+            // statistics:reset with Reset statistics...'s question.
             "statistics" => {
                 self.run(Cmd::Statistics, None, ctx);
-                if let (Some(w), Ok(k)) = (&mut self.stats_window, tab.parse()) {
-                    w.show_tab(k);
+                if let Some(w) = &mut self.stats_window {
+                    if tab == "reset" {
+                        w.ask_reset();
+                    } else if let Ok(k) = tab.parse() {
+                        w.show_tab(k);
+                    }
                 }
             }
             // Mesa's software renderer's window (#476), as View → Draw with opens it.
@@ -6833,6 +6838,20 @@ impl App {
         self.remove_downloads_to(ids, files, BinChoice::now());
     }
 
+    /// Empties the statistics record (#2434), off the window's thread; an open Statistics
+    /// window shows it empty, and says so.
+    fn reset_stats(&mut self) {
+        if let Some(w) = &mut self.stats_window {
+            w.reset(&self.rt);
+        } else {
+            self.rt.spawn_blocking(|| {
+                if let Err(e) = crate::stats::reset() {
+                    tracing::warn!("statistics: the record couldn't be deleted: {e}");
+                }
+            });
+        }
+    }
+
     /// The statistics record's lines (#2434) for the downloads that just finished or failed.
     fn record_stats(&self, finished: &[u64], failed: &[u64]) {
         use crate::stats::{Entry, Outcome};
@@ -6846,7 +6865,7 @@ impl App {
                 Some(Entry::of(item, o, now))
             })
             .collect();
-        crate::stats::record(&self.rt, lines);
+        crate::stats::record(&self.rt, self.settings.stats_record, lines);
     }
 
     /// [`Self::remove_downloads`], their finished files sent to the bin as `bin` says: as the
@@ -6944,7 +6963,7 @@ impl App {
             && i.downloaded > 0
         {
             let line = crate::stats::Entry::of(i, crate::stats::Outcome::Cancelled, unix_now());
-            crate::stats::record(&self.rt, vec![line]);
+            crate::stats::record(&self.rt, self.settings.stats_record, vec![line]);
         }
         let protected = self.claimed_paths(Some(id));
         self.release_link(id);
@@ -19671,9 +19690,18 @@ impl App {
                 }
                 Outcome::Done(new) => {
                     let new = Settings::merge_changes(&self.settings, &d.from, &new);
+                    let delete_stats = d.take_delete_stats();
                     self.options = None;
                     let before = self.settings.clone();
                     self.apply_options(new);
+                    // Keep download statistics unticked, and the statistics kept asked deleted.
+                    if crate::stats::delete_after_options(
+                        before.stats_record,
+                        self.settings.stats_record,
+                        delete_stats,
+                    ) {
+                        self.reset_stats();
+                    }
                     // Imported settings (#1891) may change the look, which View sets elsewhere,
                     // and the speed limiter's or the torrents' sharing, which their own dialogs
                     // set: what runs follows, as after the phone's pages.
@@ -19710,10 +19738,19 @@ impl App {
             self.settings.column_widths = widths;
             self.dirty = true;
         }
-        if let Some(w) = &mut self.stats_window
-            && !matches!(w.show(ctx), Outcome::Open)
-        {
-            self.stats_window = None;
+        if let Some(w) = &mut self.stats_window {
+            // Its Turn on: Options → General → Keep download statistics, saved.
+            let was_on = self.settings.stats_record;
+            let open = matches!(
+                w.show(ctx, &self.rt, &mut self.settings.stats_record),
+                Outcome::Open
+            );
+            if self.settings.stats_record != was_on {
+                self.dirty = true;
+            }
+            if !open {
+                self.stats_window = None;
+            }
         }
         if let Some(d) = &mut self.speed_settings {
             match d.show(ctx) {

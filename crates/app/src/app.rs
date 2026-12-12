@@ -632,6 +632,9 @@ enum Cmd {
     /// View → Draw with → OpenGL / Direct3D, Vulkan or Metal (#89, #206), from the next start.
     #[cfg(gpu)]
     DrawWith(crate::renderer::Api),
+    /// View → Draw with → Software (#2729): a software renderer, from the next start.
+    #[cfg(gpu)]
+    DrawSoftware,
     /// View → Draw with → Download Mesa's software renderer (Windows, #476): its offer.
     #[cfg(windows)]
     SoftwareRenderer,
@@ -13660,6 +13663,15 @@ impl App {
                 }
                 tracing::info!("draw with {api:?} from the next start");
                 self.settings.renderer = Some(api);
+                self.settings.software_drawing = false;
+                self.dirty = true;
+            }
+            #[cfg(gpu)]
+            Cmd::DrawSoftware => {
+                // Chosen again after a software renderer failed here: tried again.
+                crate::renderer::forget_software_failure();
+                tracing::info!("draw with a software renderer from the next start");
+                self.settings.software_drawing = true;
                 self.dirty = true;
             }
             #[cfg(windows)]
@@ -15490,13 +15502,16 @@ impl App {
         let chosen = renderer::chosen(self.settings.renderer);
         let gpu = renderer::GPU.unwrap_or(Api::OpenGl);
         let on = chosen == gpu;
+        // Software chosen (#2729): its radio is the one checked; the setting's way is kept for
+        // when it's turned off.
+        let soft_chosen = self.settings.software_drawing && renderer::SOFTWARE_HERE;
         let draw = Cmd::DrawWith(gpu);
         // Its choice, the note when it failed here, the one when a software renderer draws it,
         // and the one when that is because the card has no driver for it (Windows' WARP, #847).
         let (choice, failed_note, software_note, no_driver_note) = match gpu {
             Api::Direct3D => (
                 // i18n: View → Draw with: a graphics system's name (Microsoft's), usually kept as is
-                Radio("Direct3D", draw, true, on),
+                Radio("Direct3D", draw, true, on && !soft_chosen),
                 // i18n: View → Draw with: a greyed note; Direct3D failed on this computer, so OpenGL draws the windows
                 off("Direct3D didn't start here: OpenGL draws"),
                 // i18n: View → Draw with: a greyed note; Direct3D draws the windows through Windows' own software renderer (WARP) instead of a graphics card
@@ -15508,7 +15523,7 @@ impl App {
             ),
             Api::Vulkan => (
                 // i18n: View → Draw with: a graphics system's name (Khronos', used on Linux), usually kept as is
-                Radio("Vulkan", draw, true, on),
+                Radio("Vulkan", draw, true, on && !soft_chosen),
                 // i18n: View → Draw with: a greyed note; Vulkan failed on this computer, so OpenGL draws the windows
                 off("Vulkan didn't start here: OpenGL draws"),
                 // i18n: View → Draw with: a greyed note; Vulkan draws the windows through a software renderer instead of a graphics card
@@ -15517,7 +15532,7 @@ impl App {
             ),
             _ => (
                 // i18n: View → Draw with: a graphics system's name (Apple's), usually kept as is
-                Radio("Metal", draw, true, on),
+                Radio("Metal", draw, true, on && !soft_chosen),
                 // i18n: View → Draw with: a greyed note; Metal failed on this computer, so OpenGL draws the windows
                 off("Metal didn't start here: OpenGL draws"),
                 // i18n: View → Draw with: a greyed note; Metal draws the windows through a software renderer instead of a graphics card
@@ -15531,10 +15546,22 @@ impl App {
                 "OpenGL",
                 Cmd::DrawWith(Api::OpenGl),
                 true,
-                chosen == Api::OpenGl,
+                chosen == Api::OpenGl && !soft_chosen,
             ),
             choice,
         ];
+        // Software (#2729): not on macOS (renderer::SOFTWARE_HERE says why); greyed on 32-bit
+        // Windows until Mesa's llvmpipe is downloaded, whose offer follows then.
+        let mut offered = false;
+        if renderer::SOFTWARE_HERE {
+            let possible = renderer::software_possible();
+            // i18n: View → Draw with: a choice; the processor draws MDM's windows (a software renderer) instead of the graphics card, for a graphics driver that draws them wrongly
+            items.push(Radio("Software", Cmd::DrawSoftware, possible, soft_chosen));
+            if !possible {
+                items.extend(Self::software_renderer_items());
+                offered = true;
+            }
+        }
         let failed = renderer::gpu_failed().filter(|_| on);
         let active = renderer::active();
         // The system's API on a software renderer (WARP): said, with why below (no card for
@@ -15547,7 +15574,26 @@ impl App {
         // The software renderer draws because no card here has a driver for the system's API:
         // one line says both (Windows, #847).
         let no_driver = no_driver_note.filter(|_| software && failed == Some(Why::NoAdapter));
-        if llvmpipe {
+        if soft_chosen {
+            // What draws since Software was chosen: a software renderer, none (each failed here:
+            // the card draws), or nothing yet before the next start.
+            items.push(Sep);
+            let asked = renderer::asked_software();
+            items.push(if asked && llvmpipe {
+                // i18n: View → Draw with: a greyed note under Software; Mesa's software renderer, llvmpipe (keep the name), draws MDM's windows now
+                off("Software (llvmpipe) draws")
+            } else if asked && software {
+                software_note
+            } else if asked {
+                // i18n: View → Draw with: a greyed note under Software; no software renderer could start on this computer, so the graphics card draws MDM's windows (the log says why)
+                off("No software renderer started here: the graphics card draws")
+            } else {
+                off("Applies the next time MDM starts")
+            });
+            if software && !offered {
+                items.extend(Self::software_renderer_items());
+            }
+        } else if llvmpipe {
             items.push(Sep);
             // i18n: View → Draw with: a greyed note; what draws the windows: Mesa's software renderer, llvmpipe (keep the name), because no graphics card here has a driver MDM can draw with
             items.push(off(
@@ -15610,7 +15656,7 @@ impl App {
                 notes.extend(again(renderer::gl_again()));
             }
             items.extend(notes);
-            if software {
+            if software && !offered {
                 items.extend(Self::software_renderer_items());
             }
         }

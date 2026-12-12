@@ -412,7 +412,9 @@ right-to-left window.
   download, or its finished file, to another MDM on your network, found without typing an
   address ([how](docs/remote-control.md#send-downloads-to-a-phone-or-another-computer)). On a Windows Server or a
   virtual machine with no graphics card, it offers a lighter software renderer (Mesa's llvmpipe),
-  downloaded only if you say yes ([how](docs/troubleshooting.md#the-window-freezes-or-draws-wrongly)).
+  downloaded only if you say yes; a graphics driver that draws MDM as triangles or black blocks?
+  **View → Draw with → Software** (or `--software-drawing` once) draws with that same software
+  renderer instead ([how](docs/troubleshooting.md#the-window-freezes-or-draws-wrongly)).
 - **Works from scripts too**: IDM's command-line switches, a command-line tool, and a local API for other programs ([how](docs/command-line.md)).
 - **Speaks aria2's RPC**: AriaNg, browser add-ons made for aria2, NAS tools and scripts send their downloads to MDM, unchanged; off by default, with a secret ([how](docs/aria2-rpc.md)).
 - **Works with your AI assistant**: an MCP server lets Claude, Cursor or VS Code list, add, pause and remove your downloads ([set it up](docs/ai-assistants.md)).

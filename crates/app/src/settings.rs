@@ -274,6 +274,11 @@ pub struct Settings {
     /// View → Draw with (#89): OpenGL or Direct3D (Windows only), used from the next start.
     /// None: MDM's default (`renderer::DEFAULT`), which may change.
     pub renderer: Option<crate::renderer::Api>,
+    /// View → Draw with → Software (#2729): a software renderer draws from the next start (Mesa's
+    /// llvmpipe or Direct3D 12 on WARP on Windows, Vulkan on lavapipe on Linux), for a graphics
+    /// driver that draws MDM wrongly. Off by default; `renderer` is kept for when it's turned off.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub software_drawing: bool,
     /// View → Window system (Linux, in a Wayland session that also runs XWayland, #624): X11
     /// (XWayland) or Wayland, used from the next start, however MDM is started (its menu entry,
     /// the browser's helper, the session's autostart). None: MDM decides at each start
@@ -872,6 +877,7 @@ impl Default for Settings {
             always_dark: false,
             theme: "classic".into(),
             renderer: None,
+            software_drawing: false,
             window_system: None,
             interface_size: 100,
             interface_font: None,
@@ -2006,6 +2012,27 @@ pub fn own_net() -> mdm_engine::Options {
 #[cfg(test)]
 mod tests {
     use std::path::Path;
+
+    /// View → Draw with → Software (#2729): off in older settings and by default, written only
+    /// when on (so a settings file without it reads the same in older versions), kept when on.
+    #[test]
+    fn software_drawing_is_off_unless_chosen() {
+        use super::Settings;
+        let old: Settings = serde_json::from_str(r#"{"renderer":"opengl"}"#).unwrap();
+        assert!(!old.software_drawing);
+        assert!(!Settings::default().software_drawing);
+        let json = serde_json::to_string(&Settings::default()).unwrap();
+        assert!(!json.contains("software_drawing"), "{json}");
+        let on = Settings {
+            software_drawing: true,
+            ..Settings::default()
+        };
+        let json = serde_json::to_string(&on).unwrap();
+        assert!(json.contains(r#""software_drawing":true"#), "{json}");
+        let back: Settings = serde_json::from_str(&json).unwrap();
+        assert!(back.software_drawing);
+        assert_eq!(back.renderer, on.renderer);
+    }
 
     #[test]
     fn older_preferences_keep_the_dock_visible() {

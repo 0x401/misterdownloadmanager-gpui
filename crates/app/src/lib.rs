@@ -904,8 +904,10 @@ fn app() -> eframe::Result {
     // WARP before OpenGL, #847).
     // A first frame late in a start with the session is the busy login's first (#1205).
     renderer::started_with_session(at_login);
-    let plan = renderer::plan(
+    // View → Draw with → Software, or `--software-drawing` for this start (#2729).
+    let plan = renderer::plan_for(
         loaded.settings.renderer,
+        renderer::software_asked(loaded.settings.software_drawing, &args),
         renderer::overridden(&args).as_deref(),
         renderer::Known::read(),
     );

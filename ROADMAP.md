@@ -808,6 +808,10 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ A start while other programs keep the processor saturated no longer turns Direct3D 12 (and
   then OpenGL) off for a week: the wait for the first window counts less then, and a late one is
   tried again at the next start ([#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
+- ✅ **View → Draw with → Software** (Windows, Linux) for a graphics driver that draws MDM's windows
+  wrongly without failing, and `--software-drawing` for one start when the window can't be read;
+  a software start that fails is remembered, so it never comes back again and again
+  (part of [#2729](https://github.com/anefzaoui/misterdownloadmanager/issues/2729))
 - ✅ A video from an HLS stream of MP4 pieces is saved as a regular MP4 with its index, so
   players seek in it cleanly ([#2775](https://github.com/anefzaoui/misterdownloadmanager/issues/2775))
 - ✅ Drawn without a graphics card (WARP, llvmpipe), the list redraws once a second while

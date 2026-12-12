@@ -599,6 +599,9 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ A download list that can't be read no longer costs the saved sign-ins: they stay in the system's
+  keychain while a copy of it put aside is there, and no copy that doesn't read is written over
+  ([#3036](https://github.com/anefzaoui/misterdownloadmanager/issues/3036))
 - ✅ **Options → Regional → Show download speeds in bits per second (Mbit/s)**: every speed in
   Kbit/s, Mbit/s or Gbit/s, as internet lines are sold, instead of bytes; off by default
   ([#2674](https://github.com/anefzaoui/misterdownloadmanager/issues/2674))

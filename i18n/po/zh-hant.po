@@ -106,6 +106,14 @@ msgid "Found {n} peer, connecting..."
 msgid_plural "Found {n} peers, connecting..."
 msgstr[0] "已找到 {n} 個點對點，正在連線..."
 
+#. count in listbackup.rs
+#. Import download list: how many downloads Import adds to the list
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "Import adds {n} download to the list."
+msgid_plural "Import adds {n} downloads to the list."
+msgstr[0] ""
+
 #. count in rssdlg.rs
 #. RSS feeds window, Download rules: how many articles the feeds hold now that the rule matches (it adds only new ones)
 #. {n} = a number (keep the braces as they are)
@@ -210,6 +218,14 @@ msgid "{chosen} of {n} file · {size}"
 msgid_plural "{chosen} of {n} files · {size}"
 msgstr[0] "已選取 {chosen} / {n} 個檔案 · {size}"
 
+#. count in listbackup.rs
+#. Import download list: what the file holds; {file} = its name; {version} = the MDM that saved it (like 0.6.0); {n} = how many downloads
+#. {version} = a version number; {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{file} was saved by Mister Download Manager {version} and holds {n} download."
+msgid_plural "{file} was saved by Mister Download Manager {version} and holds {n} downloads."
+msgstr[0] ""
+
 #. count in a download's progress window
 #. a connection closed because the server allows only that many
 #. {host} = a server name such as "example.com"; {n} = a number (keep the braces as they are)
@@ -272,6 +288,14 @@ msgid "{n} download"
 msgid_plural "{n} downloads"
 msgstr[0] "{n} 個下載"
 
+#. count in listbackup.rs
+#. Import download list is done: how many downloads were added to the list
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{n} download added to the list."
+msgid_plural "{n} downloads added to the list."
+msgstr[0] ""
+
 #. count in android.rs
 #. a notification's title over several downloads that completed at once; {n} = how many
 #. {n} = a number (keep the braces as they are)
@@ -288,6 +312,14 @@ msgid "{n} download finished"
 msgid_plural "{n} downloads finished"
 msgstr[0] "{n} 個下載已完成"
 
+#. count in listbackup.rs
+#. Import download list: downloads of the file that are already in the list (same address, same file): not added again
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{n} download is in the list already and stays as it is."
+msgid_plural "{n} downloads are in the list already and stay as they are."
+msgstr[0] ""
+
 #. count in phonekit.rs
 #. {n} = a number (keep the braces as they are)
 msgctxt "@plural"
@@ -295,12 +327,36 @@ msgid "{n} download paused"
 msgid_plural "{n} downloads paused"
 msgstr[0] "已暫停 {n} 個下載項目"
 
+#. count in listbackup.rs
+#. Export download list saved the file; {n} = how many downloads; {file} = the file's name
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{n} download saved to {file}, with the queues, categories and settings (no passwords or sign-ins)."
+msgid_plural "{n} downloads saved to {file}, with the queues, categories and settings (no passwords or sign-ins)."
+msgstr[0] ""
+
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
 msgctxt "@plural"
 msgid "{n} download selected"
 msgid_plural "{n} downloads selected"
 msgstr[0] "{n} 個下載項目已選取"
+
+#. count in listbackup.rs
+#. Import download list: rows of a newer MDM's list this version can't read: left out
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{n} download was saved by a newer MDM in a way this version can't read: it is left out."
+msgid_plural "{n} downloads were saved by a newer MDM in a way this version can't read: they are left out."
+msgstr[0] ""
+
+#. count in listbackup.rs
+#. Import download list: downloads whose folder in the file isn't on this computer or is a system folder or a startup folder: they save to their category's folder on this computer instead
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{n} download will save to its category's folder on this computer instead: its folder in the file isn't here or isn't one downloads may go to."
+msgid_plural "{n} downloads will save to their category's folder on this computer instead: their folders in the file aren't here or aren't ones downloads may go to."
+msgstr[0] ""
 
 #. count in android/notices.rs; count in the main window; count in phone.rs; count in phonesystem.rs
 #. {n} = a number (keep the braces as they are)
@@ -530,6 +586,14 @@ msgctxt "@plural"
 msgid "{n} waiting in a queue"
 msgid_plural "{n} waiting in a queue"
 msgstr[0] "{n} 個正在佇列中等待"
+
+#. count in listbackup.rs
+#. Import download list is done: how many of the file's downloads were in the list already (not added twice)
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{n} was in the list already."
+msgid_plural "{n} were in the list already."
+msgstr[0] ""
 
 #. count in the main window
 #. the tip of MDM's notification area (tray) icon: {n} windows of MDM (Download complete...) wait while a full-screen game, app or presentation is on, and show when the user is back
@@ -1555,6 +1619,11 @@ msgstr "同時從磁碟刪除檔案"
 #. Options → Remote → aria2 RPC check box: also take calls from other devices, on the addresses chosen in Remote's "Listen on"
 msgid "Also from the local network (Remote's Listen on)"
 msgstr "也來自區域網路 (遠端設定的「監聽」)"
+
+#. text in listbackup.rs
+#. Import download list: tick to bring the file's settings too; Options' import review then shows each change before it is made
+msgid "Also import the settings (you see each change before it is made)"
+msgstr ""
 
 #. checkbox in helpers.rs
 #. Helpers: checkbox under "Keep MDM's helpers up to date automatically": also check and update on a connection the system marks as metered (a phone's hotspot, a capped data plan)
@@ -4098,6 +4167,11 @@ msgstr "每個連線都從 {ip} 經過它。"
 msgid "Every day"
 msgstr "每天"
 
+#. text in listbackup.rs
+#. Import download list: every download of the file is in the list already (same address, same file), so there is nothing to add
+msgid "Every download in this file is in your list already."
+msgstr ""
+
 #. text in the Options window; text in settingsnames.rs
 #. Options → Remote → Listen on: the default: each of the computer's private local network addresses (never one the internet reaches)
 msgid "Every local network address"
@@ -4184,6 +4258,11 @@ msgstr "匯出 / 匯入..."
 #. the phone's Settings: the page that exports the settings to a file or as text, and imports them
 msgid "Export and import"
 msgstr "匯出與匯入"
+
+#. message or event log entry in the main window
+#. title of the Save dialog of Tasks → Export → Download list backup...
+msgid "Export download list"
+msgstr ""
 
 #. text in settingsio.rs
 msgid "Export settings"
@@ -5252,9 +5331,15 @@ msgstr "如果您使用代理，請在「選項」→「{proxy}」中設定。�
 msgid "Ignore file modification time changes when resuming a download"
 msgstr "繼續下載時忽略檔案修改時間變更"
 
-#. message or event log entry in the main window; text in the Options window
+#. message or event log entry in the main window; text in listbackup.rs; text in the Options window
+#. button of the Import download list window: adds the file's downloads to the list
 msgid "Import"
 msgstr "匯入"
+
+#. message or event log entry in the main window; text in listbackup.rs
+#. title of the window that shows what a download list file holds before it is imported
+msgid "Import download list"
+msgstr ""
 
 #. text in settingsio.rs
 #. button (and the phone's row): Options → Export / Import settings: reads settings from a file, then shows what they change
@@ -7199,6 +7284,11 @@ msgstr "新增無痕式分頁"
 msgid "New queue"
 msgstr "新增佇列"
 
+#. text in listbackup.rs
+#. Import download list: the queues and categories Import adds; {queues} and {categories} are counts
+msgid "New queues: {queues}. New categories: {categories}."
+msgstr ""
+
 #. text in rssdlg.rs
 #. RSS feeds window: the name a new download rule starts with
 #. RSS feeds window, Download rules: make a new rule
@@ -7808,6 +7898,16 @@ msgstr "沒有回應。請檢查其遠端控制是否已開啟，並在同一網
 #. the phone's empty Finished filter: its title
 msgid "Nothing finished yet"
 msgstr "尚未完成任何項目"
+
+#. text in listbackup.rs
+#. Import download list: imported downloads come in stopped and imported queues with their schedule off; the user turns a schedule on in Scheduler (the queue's settings)
+msgid "Nothing imported starts by itself: unfinished downloads come in stopped and new queues with their schedule off (turn it on in the queue's settings)."
+msgstr ""
+
+#. text in listbackup.rs
+#. Import download list: what an import never does
+msgid "Nothing in your list is changed or removed. Passwords and sign-ins are never in the file."
+msgstr ""
 
 #. message or event log entry in the main window
 #. the phone's empty Downloading filter: its title
@@ -11500,7 +11600,8 @@ msgstr "檔案無法移動"
 msgid "The file could not be moved: {error}"
 msgstr "檔案無法移動：{error}"
 
-#. message or event log entry in the main window; text in the Options window; text in settingsio.rs
+#. message or event log entry in the main window; text in listbackup.rs; text in the Options window; text in settingsio.rs
+#. Import download list couldn't open or read the file picked; {error} is the system's reason
 #. Options → Export / Import settings: Import from a file couldn't open or read the file picked; {error} is the system's reason
 #. {error} = an error message (keep the braces as they are)
 msgid "The file could not be read: {error}"
@@ -12116,6 +12217,11 @@ msgstr "已有同名的佇列"
 msgid "there is not enough free space on it."
 msgstr "其上沒有足夠的可用空間。"
 
+#. text in listbackup.rs
+#. Import download list: the file picked is empty
+msgid "There is nothing to import: the file is empty."
+msgstr ""
+
 #. text in settingsio.rs
 #. Options → Export / Import settings: Paste text or Import from a file found nothing to read
 msgid "There is nothing to import: the text is empty."
@@ -12235,6 +12341,12 @@ msgstr "此裝置的名稱"
 msgid "This download is made by the page itself, and can't be handed to Mister Download Manager."
 msgstr "此下載是由頁面本身建立，無法交給 Mister Download Manager。"
 
+#. text in listbackup.rs
+#. Import download list: the file was saved by a newer version of MDM whose list this one can't read; {version} = that version, like 0.9.0
+#. {version} = a version number (keep the braces as they are)
+msgid "This download list was saved by a newer Mister Download Manager ({version}), and this version can't read its downloads. Update MDM, then import it again."
+msgstr ""
+
 #. text in rssdlg.rs
 #. RSS feeds window: in the empty list of articles of a feed that has none
 msgid "This feed has no articles right now."
@@ -12266,10 +12378,19 @@ msgstr "此檔案已不在伺服器上的 ZIP 中"
 msgid "this file is packed in a way MDM can't unpack from the server ({method}): download the whole archive"
 msgstr "此檔案以 MDM 無法從伺服器解壓縮的方式封裝 ({method})：請下載整個封存檔"
 
+#. text in listbackup.rs
+msgid "This file is too large to be a download list."
+msgstr ""
+
 #. text in remote.rs
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
 msgid "This file is too large to be a torrent."
 msgstr "此檔案太大，無法作為 torrent 檔案。"
+
+#. text in listbackup.rs
+#. Import download list: the file picked is something else than a download list saved with Tasks → Export → Download list backup...
+msgid "This file isn't a Mister Download Manager download list. Save one with Tasks → Export → Download list backup... in the other MDM."
+msgstr ""
 
 #. message or event log entry in the main window
 #. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
@@ -16637,6 +16758,15 @@ msgstr "刪除(&D)"
 msgctxt "menu"
 msgid "&Delete All Completed"
 msgstr "刪除所有已完成(&E)"
+
+#. menu command in the main window
+#. Tasks → Export submenu: save the whole download list (downloads, queues, categories, settings) to one file, to restore it here or on another computer
+#. Tasks → Import submenu: read a download list backup (saved with Tasks → Export → Download list backup...) and add its downloads to the list
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#. the trailing ... means it opens a window: keep it
+msgctxt "menu"
+msgid "&Download list backup..."
+msgstr ""
 
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation

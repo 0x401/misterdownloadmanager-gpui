@@ -3472,6 +3472,12 @@ These ship in a later version, when they're ready.
   on top of each other; windows you move stay put, and the next one takes a closed one's place;
   a box in Options turns it off
   ([#2741](https://github.com/anefzaoui/misterdownloadmanager/issues/2741), [idea](https://github.com/anefzaoui/misterdownloadmanager/discussions/3020))
+- ✅ Download list backup: **Tasks → Export → Download list backup...** saves every download, the
+  queues, categories and settings in one file, and **Tasks → Import → Download list backup...**
+  adds what the list doesn't have yet, here or on another computer, never twice and without
+  passwords or sign-ins; nothing imported starts by itself or saves into a system or startup
+  folder
+  ([#2723](https://github.com/anefzaoui/misterdownloadmanager/issues/2723))
 
 ### Bugs being looked into
 

@@ -432,6 +432,12 @@ right-to-left window.
   in MDM on another computer or phone; you see each change before it's made and tick the ones you
   want (one site rule from a file, not the rest), and passwords never leave the computer
   ([how](docs/options.md#export-and-import-settings)).
+- **Back up your download list**: **Tasks → Export → Download list backup...** saves every
+  download, with its address, folder, file name, category, queue and state, your queues and
+  categories and your settings in one file; on another computer, or after a reinstall, **Tasks →
+  Import → Download list backup...** adds the downloads the list doesn't have yet, never twice,
+  and changes nothing already there. Passwords and sign-ins are never in the file
+  ([how](docs/download-list.md#backing-up-the-list)).
 - **No ads, no trial, no account**. Free and open source.
 
 Step by step: [your first download](docs/guide-first-download.md) ·

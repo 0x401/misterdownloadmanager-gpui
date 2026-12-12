@@ -982,6 +982,20 @@ impl OptionsDialog {
         self
     }
 
+    /// Export / Import settings with `text` (settings as Export writes them) being read, as an
+    /// import of its file would be: a download list backup's settings, "Also import the
+    /// settings" ticked in Import download list (#2723). Its review comes up when it is read.
+    pub fn with_import_text(mut self, ctx: &egui::Context, text: String) -> Self {
+        self.sub = Some(Sub::Transfer);
+        self.transfer.pending = Some(crate::settingsio::start_review(
+            ctx,
+            &self.resolved(),
+            Some(text),
+            None,
+        ));
+        self
+    }
+
     /// Export / Import settings (#1891): save them to a file or copy them as text, and bring
     /// them in from either, each import reviewed before it is applied.
     fn transfer_window(&mut self, ctx: &egui::Context) -> bool {

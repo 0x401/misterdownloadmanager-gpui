@@ -657,6 +657,14 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ A Windows Internet Shortcut (`.url`) dropped on the window or the drop target downloads the
   address it holds, as a dropped link does
   ([#2684](https://github.com/anefzaoui/misterdownloadmanager/issues/2684))
+- ✅ Drag downloads from the list onto a queue in the categories pane to move them there, one or
+  several, as **Move to queue** does: the queue under the pointer is highlighted with a tip saying
+  how many move, a closed **Queues** opens when held over, and a running download keeps running
+  ([#2692](https://github.com/anefzaoui/misterdownloadmanager/issues/2692))
+- ✅ A Linux desktop's link (a `.desktop` file of the Link type) dropped on the window or the drop
+  target downloads the address it holds, and a dropped shortcut that points to a file on the
+  computer, a script or nothing is refused with the reason
+  ([#2684](https://github.com/anefzaoui/misterdownloadmanager/issues/2684))
 - ✅ Linux (X11, XWayland): a maximized window brought back from the tray is maximized again, a start keeps it maximized on GNOME and KDE Plasma too, and a restart keeps the window where it was ([#2418](https://github.com/anefzaoui/misterdownloadmanager/issues/2418))
 - ✅ Tests: the aria2 RPC tests give the app a port no other connection can take before it
   listens, wait until the app says it listens instead of polling, and always end the MDM they

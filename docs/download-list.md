@@ -127,8 +127,10 @@ nothing changes.
 
 Drag a link from a browser (or a page's text with links in it) onto the list to add it: one
 link opens **Download File Info**, several open **Link grabber** to choose which to add. Drop a
-`.torrent` file to add the torrent, a Windows Internet Shortcut (`.url`) to add the address it
-holds, or a list of addresses (`.txt`, `.ef2`) to import it. The list is outlined while
+`.torrent` file to add the torrent, an internet shortcut to add the address it holds (a Windows
+`.url` file, or a Linux desktop's link, a `.desktop` file of the Link type), or a list of addresses
+(`.txt`, `.ef2`) to import it. A shortcut that points somewhere MDM doesn't download (a file on
+your computer, a script) is not added, and MDM says why. The list is outlined while
 something you can drop is over it. On macOS and Linux, files can be dropped (links from a
 browser only on Windows).
 
@@ -152,7 +154,9 @@ Right-click the list's blank space for **Add new download**, **Select all**, **A
 
 ## Dragging files out of the list
 
-Drag a finished download from the list onto a folder, the desktop, a program (a player, an
+To put downloads in a queue, drag them onto the queue in the categories pane
+([how](queues-and-scheduler.md#put-downloads-in-a-queue)). Drag them out of MDM's window to drop
+their files elsewhere: drag a finished download from the list onto a folder, the desktop, a program (a player, an
 archive tool) or a chat to drop its file there. Select several to drag them all; downloads that
 haven't finished stay behind.
 

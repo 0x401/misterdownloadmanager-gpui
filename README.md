@@ -402,6 +402,8 @@ right-to-left window.
   Resume) that stays on top while the main window waits in the notification area, where you
   left it ([how](docs/getting-started.md#mini-mode)).
 - **Downloads overnight** with queues and a scheduler that can wake the computer, then shuts it
+  down if you like. Drag downloads from the list onto a queue in the categories pane to move them there
+  ([how](docs/queues-and-scheduler.md#put-downloads-in-a-queue)), and into the order you want on the Scheduler's **Files in the queue** tab, or select several with a box.
   down (or exits MDM, after a countdown you can cancel) if you like. Drag files into the order you want on the Scheduler's **Files in the queue** tab, or select several with a box.
 - **Through your VPN only**, if you want: hold every download to one network adapter, with a kill
   switch, and choose an encrypted DNS. Each download shows its server's country.

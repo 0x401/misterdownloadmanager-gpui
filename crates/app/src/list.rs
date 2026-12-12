@@ -557,9 +557,10 @@ pub struct ListResponse {
     pub pick: Option<Pick>,
     /// Double-click on this row.
     pub double_clicked: Option<usize>,
-    /// The selected rows were dragged, from this one (#1210): their files go out, as Explorer's
-    /// do (the app decides what they carry). A row not selected is selected first.
-    pub drag_out: Option<usize>,
+    /// The selected rows were dragged, from this one: onto a queue in the Categories pane while
+    /// the pointer stays in the window (#2692), their files out of it as Explorer's go once it
+    /// leaves (#1210). The app follows the drag from here. A row not selected is selected first.
+    pub drag_rows: Option<usize>,
     /// Enter on the focused row (Open, as its menu says, whatever a double-click does).
     pub enter: Option<usize>,
     /// Alt+Enter: the focused row's Properties.
@@ -1490,9 +1491,9 @@ pub fn show(
         out.context = Some((focus, pos2(winui::mx(at.x), at.y)));
     }
 
-    // A drag from a row carries the selected rows' files out of the window, as from Explorer's
-    // list (#1210): from a row not selected, that row is selected first (Ctrl adds it), as a list
-    // view selects on the press. It goes once the pointer has moved a few pixels with the button
+    // A drag from a row takes the selected rows onto a queue (#2692), or their files out of the
+    // window as from Explorer's list (#1210): from a row not selected, that row is selected first
+    // (Ctrl adds it), as a list view selects on the press. It goes once the pointer has moved a few pixels with the button
     // held, so a click still selects and a double-click opens.
     if resp.drag_started()
         && let Some(origin) = ui.input(|i| i.pointer.press_origin()).map(english)
@@ -1513,7 +1514,7 @@ pub fn show(
             st.row_press = None;
         } else if pointer.is_some_and(|pp| pp.distance(origin) >= DRAG_START) {
             st.row_press = None;
-            out.drag_out = Some(row);
+            out.drag_rows = Some(row);
         }
     }
 

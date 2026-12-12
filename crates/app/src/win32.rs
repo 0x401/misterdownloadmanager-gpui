@@ -10096,9 +10096,23 @@ pub mod ole {
                 tracing::warn!("test drop: the window holds no drop target of ours");
                 return false;
             }
-            let data = Box::into_raw(Box::new(TestData {
-                vtbl: &TEST_DATA_VTBL,
-                text: text.encode_utf16().chain(Some(0)).collect(),
+            // `files:<path>|<path>`: those files, as Explorer drags them (CF_HDROP: a
+            // DROPFILES header, then each path, a second NUL at the end).
+            let data = Box::into_raw(Box::new(match text.strip_prefix("files:") {
+                Some(paths) => TestData {
+                    vtbl: &TEST_DATA_VTBL,
+                    text: paths
+                        .split('|')
+                        .flat_map(|p| p.encode_utf16().chain(Some(0)))
+                        .chain(Some(0))
+                        .collect(),
+                    files: true,
+                },
+                None => TestData {
+                    vtbl: &TEST_DATA_VTBL,
+                    text: text.encode_utf16().chain(Some(0)).collect(),
+                    files: false,
+                },
             }));
             let target = registered as *mut Target;
             let mut effect = DROPEFFECT_COPY;
@@ -10116,12 +10130,14 @@ pub mod ole {
         }
     }
 
-    /// The data object of [`Registration::test_drop`]: its text as a link (or plain text), in
-    /// memory the receiver frees (ReleaseStgMedium).
+    /// The data object of [`Registration::test_drop`]: its text as a link (or plain text), or
+    /// files, in memory the receiver frees (ReleaseStgMedium).
     #[repr(C)]
     struct TestData {
         vtbl: &'static TestDataVtbl,
+        /// The link, or (`files`) the files' paths, each ending in a NUL, then one more.
         text: Vec<u16>,
+        files: bool,
     }
 
     /// IDataObject's vtable up to GetData, all the receiver calls.
@@ -10173,16 +10189,29 @@ pub mod ole {
         unsafe {
             let name: Vec<u16> = "UniformResourceLocatorW\0".encode_utf16().collect();
             let url_format = RegisterClipboardFormatW(name.as_ptr()) as u16;
-            if (*fmt).cf != url_format && (*fmt).cf != CF_UNICODETEXT {
+            let files = (*this).files;
+            let asked = (*fmt).cf;
+            if files != (asked == CF_HDROP)
+                || (!files && asked != url_format && asked != CF_UNICODETEXT)
+            {
                 return DV_E_FORMATETC;
             }
+            // DROPFILES: where the paths start (after its 20 bytes), a point, "non-client",
+            // and that they are UTF-16.
+            let head: [u32; 5] = if files { [20, 0, 0, 0, 1] } else { [0; 5] };
+            let head_len = if files { 20 } else { 0 };
             let text = &(*this).text;
-            let h = GlobalAlloc(GMEM_MOVEABLE, text.len() * 2);
-            let p = GlobalLock(h) as *mut u16;
+            let h = GlobalAlloc(GMEM_MOVEABLE, head_len + text.len() * 2);
+            let p = GlobalLock(h) as *mut u8;
             if p.is_null() {
                 return DV_E_FORMATETC;
             }
-            std::ptr::copy_nonoverlapping(text.as_ptr(), p, text.len());
+            std::ptr::copy_nonoverlapping(head.as_ptr().cast::<u8>(), p, head_len);
+            std::ptr::copy_nonoverlapping(
+                text.as_ptr().cast::<u8>(),
+                p.add(head_len),
+                text.len() * 2,
+            );
             GlobalUnlock(h);
             *out = StgMedium {
                 tymed: TYMED_HGLOBAL,

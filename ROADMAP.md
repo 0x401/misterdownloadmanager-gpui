@@ -603,6 +603,9 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ The main window follows a resolution or display-scale change: it keeps its place in the
+  screen's work area as a share of it instead of its old pixels, so the windows centred on it
+  open in the middle of the new screen, not in its top-left area
 - ✅ A download list of thousands stays fast: only the rows on the screen are made at each frame, so
   a list of 10,000 downloads scrolls, sorts and filters without a pause
   ([#2726](https://github.com/anefzaoui/misterdownloadmanager/issues/2726))

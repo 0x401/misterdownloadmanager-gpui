@@ -2343,6 +2343,10 @@ pub struct App {
     zoom: f32,
     /// The main window was brought inside the screen after the start (scale::fit_window).
     fitted: bool,
+    /// The work area the main window was last seen on, in points (`follow_screen`): a
+    /// resolution or display-scale change is a new size against it, and the window is
+    /// remapped into it (scale::remapped) instead of keeping its pixels.
+    screen_work: Option<egui::Rect>,
     /// Linux, X11 and XWayland: the window manager's frame around the main window (left and
     /// top, in points) as it said it for these inner and outer rects ([`main_frame`],
     /// `remember_layout`): read again when they change, or when it hadn't said.
@@ -3473,6 +3477,7 @@ impl App {
             theme_checked: None,
             zoom: 1.0,
             fitted: false,
+            screen_work: None,
             #[cfg(target_os = "linux")]
             frame_read: None,
             // The built-ins until the watcher's first look at the themes folder (#719).
@@ -18597,6 +18602,39 @@ impl App {
         }
     }
 
+    /// The screen changed size under the main window (a resolution or display-scale change):
+    /// no window manager moves a window for it, so the window keeps its pixels and ends up
+    /// in a corner of the new screen (and every dialog centred on it opens there too). The
+    /// work area the window is on is compared with the last one seen (`screen_work`): a new
+    /// size remaps the window into it at the same share of it (scale::remapped), which the
+    /// saved place then follows (`remember_layout`). A maximized window already fills the
+    /// new screen, and a minimized one's rect is its taskbar icon's: neither is moved, and
+    /// a minimized one's last area is kept, so a change made while it was minimized is
+    /// followed when it comes back. Where the work area isn't known (macOS, native
+    /// Wayland) nothing is done, as in `fit_window`.
+    fn follow_screen(&mut self, ctx: &egui::Context) {
+        let (outer, maximized, minimized) = ctx.input(|i| {
+            let v = i.viewport();
+            (v.outer_rect, v.maximized, v.minimized)
+        });
+        let Some(outer) = outer else { return };
+        if minimized == Some(true) {
+            return;
+        }
+        let Some(area) = crate::scale::work_area(ctx, outer.center()) else {
+            return;
+        };
+        if maximized != Some(true)
+            && let Some(old) = self.screen_work
+            && let Some(p) = crate::scale::remapped(old, area, outer)
+            && (p - outer.min).length() > 0.5
+        {
+            tracing::info!("screen changed size: main window from {outer:?} remapped to {p:?}");
+            ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(p));
+        }
+        self.screen_work = Some(area);
+    }
+
     /// View → Interface size (#262): its keys in the main window (the dialogs take them too), and
     /// a new size, from the menu or the keys in any window, saved; the windows that don't follow
     /// it by themselves are made to: the main window's minimum size, the drop target (kept where
@@ -18620,6 +18658,7 @@ impl App {
             self.dirty = true;
         }
         if settled {
+            self.follow_screen(ctx);
             return true;
         }
         let ratio = self.zoom / zoom;

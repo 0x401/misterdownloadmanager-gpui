@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "Naka-pause: mananatili ang mga download sa browser"
   },
+  "status_site_paused": {
+    "message": "Naka-pause sa site na ito: mananatili sa browser ang mga download nito"
+  },
   "status_not_installed": {
     "message": "Hindi naka-install ang Mister Download Manager, o hindi naka-set up ang integrasyon nito sa browser"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "I-pause sa $site$",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "Mapupunta sa browser ang mga download nito hanggang i-off mo ito o isara ang browser"
   },
   "popup_open": {
     "message": "Buksan ang Mister Download Manager"

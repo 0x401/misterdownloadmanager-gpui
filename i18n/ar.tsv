@@ -345,6 +345,11 @@
 #. noun: button that opens the help
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 	&Help	&تعليمات
+#. message or event log entry in the main window
+#. View menu: a check item; mini mode, a small window of the running downloads that can stay while the main window is hidden
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+	&Mini mode	الوضع ال&مصغر
 #. button in the Scheduler window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 	&New queue	قائمة انتظار &جديدة
@@ -746,6 +751,10 @@
 	Add the extension to {name}	أضف الملحق إلى {name}
 #. text in extension.rs
 	Add the free extension: files you download in your browser come here, and videos get a Download button.	أضف الملحق المجاني: الملفات التي تجلبها في مستعرضك تأتي إلى هنا، وتحصل مقاطع الفيديو على زر تنزيل.
+#. text in pagefiles.rs
+#. Add URL window: the check box under the address; when ticked, OK reads the web page at the address and lists the files linked from it to pick from, instead of downloading the page itself
+#, machine
+	Add the page's files instead of the page	إضافة ملفات الصفحة بدلاً من الصفحة نفسها
 #. text in settingsnames.rs; text in the Add torrent window
 #. Torrent settings: add the trackers of a public tracker list (its address in the box below) to torrents that aren't private, so they find more peers
 #, machine
@@ -4398,6 +4407,10 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Micronesia	ميكرونيزيا
+#. text in minimode.rs; text in the tray icon's menu
+#. mini mode (#2689): a small window of the running downloads, its title (also the View menu's and the tray menu's item)
+#, machine
+	Mini mode	الوضع المصغر
 #. text in standard windows
 #. a window's title-bar button: minimizes the window
 	Minimize	تصغير
@@ -4896,6 +4909,10 @@
 #. the phone's torrent files: the search and the kind filter show no file
 #, machine
 	No files match	لا توجد ملفات مطابقة
+#. message or event log entry in the main window
+#. message after Add URL was given a web page's address with "Add the page's files instead of the page" ticked, when no file was found (or the address wasn't a web page): the address is then added as a download as usual
+#, machine
+	No files were found on this page, or the address isn't a web page. The address itself is added instead.	لم يُعثر على ملفات في هذه الصفحة، أو أن العنوان ليس صفحة ويب. سيُضاف العنوان نفسه بدلاً من ذلك.
 #. text in a dialog box
 	No folders yet	لا توجد مجلدات بعد
 #. text in a dialog box
@@ -10460,6 +10477,10 @@ extension	It's smaller than the minimum size in Options → File types.	إنه �
 #, machine
 extension	Its address is in Options → File types, addresses left to the browser.	عنوانه موجود في خيارات ← أنواع الملفات، العناوين المتروكة للمتصفح.
 #. text in the browser extension
+#. under the switch Pause on (site) at the top of the toolbar button's popup: what the switch does and how long it lasts
+#, machine
+extension	Its downloads go to the browser until you turn this off or close the browser	تذهب تنزيلاته إلى المستعرض حتى توقف هذا الخيار أو تغلق المستعرض
+#. text in the browser extension
 #. said briefly in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when a download's file can't be opened, copied or shared
 #, machine
 extension	Its file is no longer where it was saved (moved or deleted).	لم يعد ملف التنزيل في مكانه المحفوظ (نقل أو حذف).
@@ -10709,6 +10730,11 @@ extension	Pause	إيقاف مؤقت
 #, machine
 extension	Pause it first.	أوقفه مؤقتا أولا.
 #. text in the browser extension
+#. switch at the top of the toolbar button's popup: on, this web site's downloads go to the browser's own download manager for now (until the switch is turned off or the browser is closed); the site name follows
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+#, machine
+extension	Pause on {site}	إيقاف مؤقت على {site}
+#. text in the browser extension
 #. screen readers' name of a running download's Pause button in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads)
 #, machine
 extension	Pause {file}	إيقاف {file} مؤقتا
@@ -10717,6 +10743,10 @@ extension	Pause {file}	إيقاف {file} مؤقتا
 #. a download's line in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads): stopped by the user, can be resumed; short
 #, machine
 extension	Paused	متوقف مؤقتا
+#. text in the browser extension
+#. tooltip of the extension's toolbar button on a tab whose site the user paused with the popup's Pause on (site) switch
+#, machine
+extension	Paused on this site: its downloads stay with the browser	متوقف مؤقتا على هذا الموقع: تبقى تنزيلاته مع المستعرض
 #. text in the browser extension
 #. status when the user switched off taking downloads in the toolbar button's popup
 extension	Paused: downloads stay with the browser	متوقف مؤقتا: تبقى التنزيلات مع المستعرض
@@ -11141,6 +11171,11 @@ menu	&Automatic	تلقا&ئي
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #, machine
 menu	&Classic	كلا&سيكي
+#. menu command in minimode.rs
+#. mini mode's menu (#2689): closes the small window of downloads (MDM keeps running)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	&Close mini mode	إ&غلاق الوضع المصغر
 #. menu command in the main window
 #. header menu: opens the dialog that chooses the list's columns
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -11666,6 +11701,11 @@ menu	Speed &Limiter	محدد ال&سرعة
 menu	Start &queue	بدء قا&ئمة الانتظار
 #. menu command in the main window
 menu	Start now	بدء الآن
+#. menu command in minimode.rs
+#. mini mode's menu (#2689): a check item; its window stays over other windows
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#, machine
+menu	Stay on &top	البقاء في الأ&على
 #. menu command in the main window
 #. verb: stops the queue
 menu	Stop	إيقاف

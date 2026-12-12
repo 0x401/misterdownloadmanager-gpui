@@ -219,7 +219,7 @@ From top to bottom:
   - **Tasks** — add downloads, torrents, magnet links, batch downloads and videos from a page; **Torrent settings**; **Link grabber**; **RSS feeds**; show the drop target; import and export the list; exit.
   - **File** — the selected download: **Stop Download**, **Remove**, **Download Now**, **Redownload**.
   - **Downloads** — **Pause All**, **Stop All**, **Delete All Completed**, **Delete Missing**, **Find**, the **Scheduler**, queues, the **Speed Limiter** and **Options**.
-  - **View** — show or hide the categories, sort the list (**Arrange files**), **Dark Mode support**, **Always dark**, **Theme**, **Interface size** (every window larger, 100 % to 200 %; **Ctrl +**, **Ctrl −** and **Ctrl 0** too), **Font** (the interface's own font file and text size, apart from **Interface size**), **Text** (Windows: smooth or classic letters), **Draw with** (OpenGL, or Direct3D on Windows, Vulkan on Linux, Metal on macOS) and **Language**.
+  - **View** — show or hide the categories, **Mini mode** ([a small window of the running downloads](#mini-mode)), sort the list (**Arrange files**), **Dark Mode support**, **Always dark**, **Theme**, **Interface size** (every window larger, 100 % to 200 %; **Ctrl +**, **Ctrl −** and **Ctrl 0** too), **Font** (the interface's own font file and text size, apart from **Interface size**), **Text** (Windows: smooth or classic letters), **Draw with** (OpenGL, or Direct3D on Windows, Vulkan on Linux, Metal on macOS) and **Language**.
   - **Help** — help pages and tutorials (on the website, in your language when it has it), **Keyboard shortcuts**, **Report a problem**, **Check for updates**, **About**, **Tell a friend** and **Support MDM** (its creator's GitHub Sponsors page: optional, nothing in MDM changes).
 - **Toolbar.** **Add URL**, **Add Torrent**, **Resume**, **Stop**, **Stop All**, **Delete**, **Delete Completed**, **Delete Missing**, **Options**, **Scheduler**, **Start Queue**, **Stop Queue**. The small arrow next to **Add Torrent**, **Start Queue** and **Stop Queue** opens more choices.
 - **Categories** (left). Choose what the list shows: **All Downloads**, **Unfinished**, **Finished** and **Queues**, each with its categories. Drag the gap between the pane and the list to make it wider.
@@ -299,9 +299,9 @@ On Linux this needs a tray, which most desktops have (KDE Plasma, Xfce, Cinnamon
 ![MDM's icon in the top bar of Ubuntu's GNOME, its menu open: Open Mister Download Manager, Add new download, Add batch download, Downloads in progress, Speed Limiter, Scheduler, the main queue, Options and Exit](images/tray-linux.webp)
 *The tray icon's menu on Ubuntu's GNOME.*
 
-- Click the tray icon to see what is downloading: a small panel over the icon lists each running download with its progress bar, how much has come of how much, its speed and the time left, and the progress window's **Pause** (then **Resume**; **Stop and save** for a live stream being recorded) and **Cancel** beside it. **Open Mister Download Manager** at its bottom brings the window back. Its **×**, **Esc**, a click elsewhere or another click on the icon closes it.
+- Click the tray icon to see what is downloading: a small panel over the icon lists each running download with its progress bar, how far it is (its share, how much has come of how much), its speed and the time left, and the progress window's **Pause** (then **Resume**; **Stop and save** for a live stream being recorded) and **Cancel** beside it. **Open Mister Download Manager** at its bottom brings the window back. Its **×**, **Esc**, a click elsewhere or another click on the icon closes it.
 - Double-click the tray icon to bring the window back straight away (Windows).
-- Right-click it for **Add new download**, **Add batch download**, **Downloads in progress**, **Speed Limiter**, **Scheduler**, the main download queue, **Options** and **Exit**.
+- Right-click it for **Mini mode** (below), **Add new download**, **Add batch download**, **Downloads in progress**, **Speed Limiter**, **Scheduler**, the main download queue, **Options** and **Exit**.
 - On Windows and Linux, **Downloads in progress** lists the running downloads. On macOS they are at the top of the menu. Choose one to see its progress window.
 - **Options → General → Show downloads when the notification area icon is clicked** is ticked in a new copy of MDM. Untick it and a click on the icon brings the window back (or hides it there while it is in front), as it did before the panel. An MDM that was set up before the panel keeps that click: tick it to have the panel.
 - On Linux the panel depends on the desktop's tray. KDE Plasma and Xfce send MDM the click, so the panel opens beside the icon. GNOME's AppIndicator extension may open the icon's menu on a left click instead, or send no place for the click: the panel then opens at the top right of the screen, under GNOME's top bar. In a native Wayland session the compositor decides where the panel goes and may not give it the focus, so a click elsewhere doesn't close it there: use its **×** or click the icon again. If the panel doesn't suit your desktop, untick the option above.
@@ -315,6 +315,20 @@ On Windows that button is in the window's title bar, left of Minimize, and in th
 To bring the window back, double-click the download in the list, choose its name in the macOS menu bar, or choose it under **Downloads in progress** on Windows and Linux.
 
 To quit, choose **Tasks → Exit**, press **Cmd+Q** on macOS, or choose **Exit** in the tray menu.
+
+## Mini mode
+
+Mini mode is a small window of the running downloads that stays open while the main window is hidden in the notification area. Open it with **View → Mini mode** or **Mini mode** in the tray icon's menu (the menu bar icon's on macOS). It doesn't replace the main window: both can be open, and mini mode stays when you hide the main window.
+
+- Each running download has a row with its name, its progress bar, how far it is (its share, how much has come of how much), its speed and the time left, with **Pause** (then **Resume**) and **Cancel** beside it. A download paused there stays in the list, with **Resume**, until it is resumed, cancelled or finished. Rows are added and removed as downloads start and stop; when more run than the window has room for, the line under them says how many more.
+- **Open Mister Download Manager** at its bottom brings the main window back. Mini mode stays open.
+- Drag its title to move it, and its bottom-right corner to make it larger or smaller. MDM remembers where it was, its size and whether it was open, for the next start.
+- It stays on top of other windows. To let other windows cover it, untick **Stay on top** in its menu: right-click it, or click its **⋯** button. **Mini mode** in the tray icon's menu then brings it to the front.
+- Its **×**, or **Close mini mode** in its menu, closes it. MDM keeps running where it was (in the notification area while the main window is hidden there). **View → Mini mode** closes it too.
+
+The tray icon's panel (a click on the icon) and mini mode list the same rows. The panel opens over the icon and closes again as soon as you click elsewhere; mini mode is a window that stays until you close it.
+
+On Linux in a native Wayland session the compositor decides where windows go, so mini mode opens where the compositor puts it rather than where you left it (its size is remembered). Mini mode isn't part of the Android app.
 
 ## Where MDM keeps its data
 

@@ -55,8 +55,12 @@ newest one.
 - **Playlists and channels**: paste a playlist's or a channel's address and the window lists its
   videos, all ticked. One quality applies to all of them, and they go into a folder named after
   the list. A channel is listed 50 videos at a time, with **Load more**.
+- **A playlist's file names**: name every video from a template, its number in the list (with
+  leading zeros, so the files sort in order), title, channel, upload date and id, such as
+  `01 - Title`. The window shows the first file's name as you type.
 - **Subtitles**: the uploader's languages first, then the site's automatic captions. They are
-  saved beside the video, or put inside an MP4 or MKV file with ffmpeg.
+  saved beside the video, or put inside an MP4 or MKV file with ffmpeg. **Subtitles only** saves
+  just the subtitle files, without the video.
 - **The sound alone**: **Audio only MP3** at its best variable bitrate or at 320, 256, 192 or
   128 kbps, **Audio only OPUS**, and **Audio only FLAC**, with an honest note that FLAC can't
   add quality the site's sound doesn't have.
@@ -64,7 +68,9 @@ newest one.
   cookies, so you're signed in as in the browser. For pasted links and playlists, **Options →
   Sites Logins → Cookies for video sites** lets yt-dlp read a browser's cookies, from the
   profile you choose: a separate one with a spare account works well. Chrome, Edge and Brave
-  lock theirs on Windows, and the window says so; Firefox works.
+  lock theirs on Windows, and the window says so; Firefox works. Or choose **From a file**: a
+  `cookies.txt` you exported, read only, each site given its own cookies alone, never sent
+  anywhere else.
   [The help](video.md#sites-that-want-you-signed-in) says more.
 - **Your own yt-dlp and ffmpeg**: **Helpers...** takes a copy you already have.
 
@@ -79,6 +85,11 @@ smallest file. H.264 plays on the most devices.
 Not sure? Choose **Most compatible (H.264 + AAC)**. It makes an MP4 that video editors, older
 TVs and most phones open as it is. It says its resolution, and YouTube's usually goes up to
 1080p there.
+
+**MP4 or MKV**: the box after the file name chooses the file. MP4 plays on the most devices.
+MKV keeps every stream as it comes, whatever its codec, with the sound and the subtitles as
+tracks of their own: copied, never encoded again, so nothing is lost. A whole playlist can go
+into MKV too, and the command line has `--container mkv`.
 
 <!-- slot video/F16: shot video-qualities.webp, light and dark (Download video, the quality list). Alt: "Download video from a page: every quality with its file type, codec, frame rate, HDR and size" -->
 

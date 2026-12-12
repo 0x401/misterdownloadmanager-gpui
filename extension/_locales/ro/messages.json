@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "Întrerupt: descărcările rămân în browser"
   },
+  "status_site_paused": {
+    "message": "Întrerupt pe acest site: descărcările sale rămân în browser"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager nu este instalat sau integrarea browserului nu este configurată"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "Întrerupe pe $site$",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "Descărcările sale merg în browser până când dezactivați aceasta sau închideți browserul"
   },
   "popup_open": {
     "message": "Deschideți Mister Download Manager"

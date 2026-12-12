@@ -20,7 +20,7 @@ fix. Exceptions are a `<rule>-ok: <reason>` comment on the line or the line abov
   says `Roadmap: none (<why>)`; a changelog entry (a file in `changes/`) likewise, as a warning;
   the description holds no local private path (`pr-private-path`); an agent's PR (Claude Code's
   footer) names issues with `Refs #N`, never `Fixes/Closes/Resolves #N` (`pr-refs`). A fork's PR
-  is warned only.
+  is warned only, except for `pr-screenshots` and `pr-feature-issue`, which fail for forks too.
 - `tools/ci/lint_rules.py` (the `checks` job): a fixed sleep added to test code (`sleep`); a
   Windows API call outside `win32.rs` or a libc call outside `unix.rs` in the app
   (`platform-calls`); `allow(unsafe_code)` outside the files that own it (`unsafe-code`); a test
@@ -60,7 +60,11 @@ What is left to judge:
       `Not verified:` lines say truly what was and wasn't.
 - [ ] Its ROADMAP.md line and its changelog entry (`changes/<branch>.md`) say what changed for
       users, in public-safe words, and a `Roadmap: none` or `Changelog: none` reason holds.
-- [ ] Every visible change has screenshots (light, dark, de, ar).
+- [ ] Every visible change has screenshots (light, dark, de, ar). CI enforces the floor (`pr-screenshots`
+      in `tools/ci/pr_body.py`: a changed window, page, add-on popup, Android screen or `i18n/en.tsv`
+      needs an embedded image or `Screenshots: none (<why>)`; an outside author's new feature links
+      its issue, `pr-feature-issue`); the review checks the pictures show
+      each changed state and the reason holds.
 - [ ] The review and the merge are for the same commit (merge with that commit's SHA).
 - **Triggered by:** a new feature or a new thing users can do.
   - [ ] It has its own issue (an existing one reused, never a duplicate), linked from the PR.

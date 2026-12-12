@@ -11818,6 +11818,10 @@ extension	It's smaller than the minimum size in Options → File types.	옵션 �
 #, machine
 extension	Its address is in Options → File types, addresses left to the browser.	옵션 → 파일 형식, 브라우저에 남겨진 주소에 해당 주소가 있습니다.
 #. text in the browser extension
+#. under the switch Pause on (site) at the top of the toolbar button's popup: what the switch does and how long it lasts
+#, machine
+extension	Its downloads go to the browser until you turn this off or close the browser	이 옵션을 끄거나 브라우저를 닫을 때까지 이 사이트의 다운로드는 브라우저로 갑니다
+#. text in the browser extension
 #. said briefly in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when a download's file can't be opened, copied or shared
 #, machine
 extension	Its file is no longer where it was saved (moved or deleted).	파일이 저장된 위치에 더 이상 없습니다(이동되었거나 삭제됨).
@@ -12082,6 +12086,11 @@ extension	Pause	일시 중지
 #, machine
 extension	Pause it first.	먼저 일시 중지하세요.
 #. text in the browser extension
+#. switch at the top of the toolbar button's popup: on, this web site's downloads go to the browser's own download manager for now (until the switch is turned off or the browser is closed); the site name follows
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+#, machine
+extension	Pause on {site}	{site}에서 일시 중지
+#. text in the browser extension
 #. screen readers' name of a running download's Pause button in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads)
 #, machine
 extension	Pause {file}	{file} 일시 중지
@@ -12090,6 +12099,10 @@ extension	Pause {file}	{file} 일시 중지
 #. a download's line in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads): stopped by the user, can be resumed; short
 #, machine
 extension	Paused	일시 중지됨
+#. text in the browser extension
+#. tooltip of the extension's toolbar button on a tab whose site the user paused with the popup's Pause on (site) switch
+#, machine
+extension	Paused on this site: its downloads stay with the browser	이 사이트에서 일시 중지됨: 다운로드는 브라우저에 남아 있습니다
 #. text in the browser extension
 #. status when the user switched off taking downloads in the toolbar button's popup
 #, machine

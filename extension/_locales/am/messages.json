@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "ባለበት ቆሟል፦ ውርዶች በአሳሹ ይቀራሉ"
   },
+  "status_site_paused": {
+    "message": "በዚህ ጣቢያ ላይ ባለበት ቆሟል፦ ውርዶቹ በአሳሹ ይቀራሉ"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager አልተጫነም፣ ወይም የአሳሽ ውህደቱ አልተዘጋጀም"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "በ$site$ ላይ ባለበት አቁም",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "ይህን እስኪያጠፉት ወይም አሳሹን እስኪዘጉት ድረስ ውርዶቹ ወደ አሳሹ ይሄዳሉ"
   },
   "popup_open": {
     "message": "Mister Download Managerን ይክፈቱ"

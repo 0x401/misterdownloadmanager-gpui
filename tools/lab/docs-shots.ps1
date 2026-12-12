@@ -146,8 +146,11 @@ function Blank([string]$file) {
 }
 function Shot([int]$procId, [string]$title, [string]$name, [switch]$All) {
   # A progress window's title starts with its percentage, which changes as it downloads: match
-  # what follows it. Wildcard characters in a title are taken literally.
-  $title = [WildcardPattern]::Escape($title) -replace '^\d+(\.\d+)?% ', '*'
+  # what follows it. Wildcard characters in a title are taken literally. In a right-to-left
+  # language the title carries direction marks (U+200E, U+200F, U+061C, U+202A-202E) around the
+  # number and may write it in that language's digits and percent sign (U+066A), so those count.
+  $marks = '[\u200E\u200F\u061C\u202A-\u202E]*'
+  $title = [WildcardPattern]::Escape($title) -replace "^${marks}\d+([.,\u066B\u066C]\d+)?${marks}[%\u066A]${marks}\s+", '*'
   # -All: every window of ours composed (a menu over the main window), not one by its title.
   $by = if ($All) { @{} } else { @{ Title = $title } }
   # A window off the screens can take a moment to paint: shot again until its client area isn't

@@ -86,7 +86,8 @@
 // the host couldn't start gets the button once it can, no reload; then MDM started by a click, and
 // reached after it quits and starts again, #474), start (MDM not running: the host starts it),
 // exclude (the toolbar button's "Never take downloads from <site>" says it worked, and is switched
-// off again, #404), recent (the popup's Downloads tab: MDM's downloads with their icons, states and
+// off again, #404), sitepause (the popup's "Pause on this site": II on the site's tab, a link
+// clicked there the browser's without a reload, MDM's again once switched off, #2741), recent (the popup's Downloads tab: MDM's downloads with their icons, states and
 // actions, the toolbar button's count, #1496),
 // remote (Send downloads to → Another MDM, #157: paired from the popup, a link downloaded by a
 // headless MDM; E2E_REMOTE_URL for one running elsewhere, such as the Docker image: remoteServer),
@@ -750,7 +751,7 @@ async function chromium(bin, profile, dl, page, ready, name = "Chromium") {
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, Buffer.from(data, "base64"));
     };
-    const KEYS = { ArrowDown: 40, ArrowUp: 38, Enter: 13, Tab: 9, End: 35, Home: 36 };
+    const KEYS = { ArrowDown: 40, ArrowUp: 38, Enter: 13, Tab: 9, End: 35, Home: 36, f: 70 };
     const key = async (k) => {
       for (const type of ["keyDown", "keyUp"]) {
         // Enter carries its text, as a real key press does.
@@ -1057,7 +1058,7 @@ async function firefox(bin, profile, dl, page, ready, name = "Firefox") {
       await bidi.send("input.performActions", { context, actions: sources });
     };
     // WebDriver key codes.
-    const KEYS = { ArrowDown: "\uE015", ArrowUp: "\uE013", Enter: "\uE007", Tab: "\uE004", End: "\uE010", Home: "\uE011" };
+    const KEYS = { ArrowDown: "\uE015", ArrowUp: "\uE013", Enter: "\uE007", Tab: "\uE004", End: "\uE010", Home: "\uE011", f: "f" };
     const key = (k) =>
       bidi.send("input.performActions", {
         context,
@@ -1743,8 +1744,11 @@ const whole = async (session) => {
   return p && p.faint ? null : b;
 };
 
-// #480: a mouse-focused player must still fade, including after entering fullscreen. Run
-// against a local player so YouTube's network, sign-in and changing layout aren't involved.
+// #480: a mouse-focused player must still fade, including after entering fullscreen. #3015: so
+// must a player with the keyboard's focus, once the last key is a moment old (a page that focuses
+// its player as a key is pressed, as YouTube's F does); the next key brings it back, and the
+// button itself, reached with Tab, stays whole. Run against a local player so YouTube's network,
+// sign-in and changing layout aren't involved.
 export async function videoFocus(session) {
   await session.navigate(`${LAB}/page?video=${encodeURIComponent("/gen/1M/clip.mp4")}`);
   await session.evaluate(`(() => {
@@ -1783,6 +1787,28 @@ export async function videoFocus(session) {
   if (!(await session.evaluate('document.querySelector("mdm-video-button").parentNode === document.fullscreenElement'))) throw new Error("button is outside fullscreen player");
   await idle();
   if (await shown()) throw new Error("#480: mouse focus keeps the fullscreen video button visible after idle");
+
+  // #3015: in full screen, the page focuses its player as F is pressed (focus elsewhere first),
+  // which gives the player the keyboard's focus; the pointer rests over the video.
+  await session.evaluate(`(() => {
+    const player = document.querySelector("#focus-player");
+    globalThis.focusOnF = (e) => { if (e.key === "f") player.focus(); };
+    addEventListener("keydown", globalThis.focusOnF);
+    player.blur();
+  })()`);
+  await session.key("f");
+  if (!(await focused("focus-player")) || !(await keyboard())) throw new Error(`F did not give the player keyboard focus: ${await session.evaluate('document.activeElement?.id || document.activeElement?.localName')}`);
+  await until("the video button after F", 5000, shown);
+  await idle();
+  if (await shown()) throw new Error("#3015: a player focused by F keeps the fullscreen video button whole after idle");
+  await until("the video button gone after F", 5000, async () => !(await rect(session, "mdm-video-button")));
+  await session.key("f");
+  await until("the video button back on the next key", 5000, shown);
+  await session.key("Tab");
+  if (!(await session.evaluate('document.activeElement?.localName === "mdm-video-button"'))) throw new Error("Tab from the player focused by F skipped the video button");
+  await idle();
+  if (!(await shown())) throw new Error("keyboard-focused video button faded in full screen");
+  await session.evaluate('removeEventListener("keydown", globalThis.focusOnF)');
   await session.evaluate("document.exitFullscreen()");
 
   // Tab into the player from a preceding control, without a pointer over the video.
@@ -1796,8 +1822,10 @@ export async function videoFocus(session) {
   await session.key("Tab");
   if (!(await focused("focus-player")) || !(await keyboard())) throw new Error("Tab did not give the player keyboard focus");
   await until("the keyboard video button", 5000, shown);
+  // Faint as the last key gets old (#3015), and gone: Tab still reaches it, shown again.
   await idle();
-  if (!(await shown())) throw new Error("keyboard-focused player lost its video button");
+  if (await shown()) throw new Error("#3015: keyboard focus on the player keeps the video button whole after idle");
+  await until("the video button gone after Tab", 5000, async () => !(await rect(session, "mdm-video-button")));
   await session.key("Tab");
   if (!(await session.evaluate('document.activeElement?.localName === "mdm-video-button"'))) throw new Error("Tab skipped the video button");
   await idle();
@@ -1817,7 +1845,7 @@ export async function videoFocus(session) {
   await until("the hovered video button", 5000, shown);
   await session.key("Tab");
   if (!(await session.evaluate('document.activeElement?.localName === "mdm-video-button"'))) throw new Error("Tab from a mouse-focused player skipped the video button");
-  return "mouse focus fades in normal view and fullscreen; keyboard focus stays, Tab enters and leaves, switching to the mouse fades again";
+  return "mouse focus fades in normal view and fullscreen; so does the player's keyboard focus once the last key is old (F in fullscreen, Tab), the next key brings it back, Tab reaches it even gone and it stays while focused, switching to the mouse fades again";
 }
 
 // Point at the video (rectangle `v`) until the button shows; its rectangle, or null.
@@ -4357,6 +4385,72 @@ const CASES = {
       await panelSettings({ excluded_sites: was });
     }
     return "a file on 127.0.0.1 linked from a listed site's page (localhost): the browser's, MDM untouched";
+  },
+
+  // #2741: the popup's "Pause on this site" switch, in a real popup beside the site's tab: on, the
+  // tab's toolbar button says II and a link clicked there (no reload) is the browser's download,
+  // MDM untouched; off again, the next one is MDM's. All on 127.0.0.1 (IDM, when it runs, leaves
+  // that address alone). E2E_SHOTS: <lang>-<scheme>-site-pause-off.png, -site-pause-on.png.
+  // E2E_SITEPAUSE_BEFORE=1: only <lang>-<scheme>-site-pause-before.png, the popup as it opens on
+  // that page, for an older popup put in the packed extension.
+  async sitepause(t) {
+    if (!t.session.tab || !t.session.base) throw new Skip("the popup in a tab of its own");
+    const shots = process.env.E2E_SHOTS ? path.resolve(process.env.E2E_SHOTS) : "";
+    const tag = `${process.env.E2E_LANG || "en"}-${process.env.E2E_COLOR_SCHEME || "system"}`;
+    const paused = `e2e-sitepause-${t.name}.zip`;
+    const taken = `e2e-siteresume-${t.name}.zip`;
+    const page = `${LAB}/page?link=${encodeURIComponent(`/gen/1M/${paused}`)}&title=${encodeURIComponent("Lab downloads")}`;
+    await t.session.navigate(page);
+    const popup = await t.session.tab(`${t.session.base}popup.html?page=${encodeURIComponent(page)}`);
+    const api = "(globalThis.browser ?? chrome)";
+    // The page's tab's own button text, read where the popup runs.
+    const badge = () => popup.evaluate(`${api}.tabs.query({}).then((all) => { const tab = all.find((x) => x.url === ${JSON.stringify(page)}); return tab ? ${api}.action.getBadgeText({ tabId: tab.id }) : "no tab"; })`);
+    const state = () => popup.evaluate(`(() => { const row = document.getElementById("site-pause-row"); const sw = document.getElementById("site-pause");
+      return { shown: Boolean(row && !row.hidden && row.offsetParent !== null), on: Boolean(sw && sw.checked), label: (document.getElementById("site-pause-label") || {}).textContent || "" }; })()`);
+    try {
+      if (process.env.E2E_SITEPAUSE_BEFORE === "1") {
+        await until("the popup", 10000, () => popup.evaluate(`document.readyState === "complete" && Boolean(document.getElementById("status-text").textContent.trim())`).catch(() => false));
+        await sleep(1500); // sleep-ok: the popup's paint settles before the picture
+        if (shots && popup.shot) await popup.shot(path.join(shots, `${tag}-site-pause-before.png`));
+        return "the popup as it was (E2E_SITEPAUSE_BEFORE)";
+      }
+      const off = await until("the popup's Pause on this site", 10000, async () => {
+        const s = await state().catch(() => ({}));
+        return s.shown && s;
+      });
+      if (off.on || !off.label.includes("127.0.0.1")) throw new Error(`before: ${JSON.stringify(off)}`);
+      await sleep(300); // sleep-ok: the popup's paint settles before the picture
+      if (shots && popup.shot) await popup.shot(path.join(shots, `${tag}-site-pause-off.png`));
+      await popup.evaluate(`document.getElementById("site-pause").click(), true`);
+      await until("the switch on", 5000, async () => (await state()).on);
+      const ii = await until("II on the site's tab", 5000, async () => ((await badge()) === "II" ? "II" : false));
+      await sleep(300); // sleep-ok: the popup's paint settles before the picture
+      if (shots && popup.shot) await popup.shot(path.join(shots, `${tag}-site-pause-on.png`));
+      // No reload: the link on the page that was already open.
+      await t.session.evaluate("document.getElementById('link').click()");
+      const at = path.join(t.dl, paused);
+      await until(`${paused} in the browser's folder`, 20000, () => fs.existsSync(at) && fs.statSync(at).size === 1 << 20);
+      await sleep(1500); // sleep-ok: the point of the test, MDM doesn't get the file in that time
+      if ((await mdmList()).some((d) => d.file === paused)) throw new Error("MDM got the paused site's download too");
+      const own = await requests(`/gen/1M/${paused}`);
+      if (own.length !== 1) throw new Error(`${own.length} requests for it (only the browser's expected): ${own.map(brief).join("; ")}`);
+      fs.rmSync(at);
+      // Off again: MDM's at once.
+      await popup.evaluate(`document.getElementById("site-pause").click(), true`);
+      await until("the switch off", 5000, async () => !(await state()).on);
+      const after = await until("the tab's button without II", 5000, async () => {
+        const b = await badge();
+        return b !== "II" && { b };
+      });
+      await clickLink(t, `/gen/1M/${taken}`);
+      await arrived(taken, 1 << 20);
+      await keptNothing(t.dl);
+      return `paused: button "${ii}", the link's file the browser's (1 request, MDM untouched); resumed: button "${after.b}", the next link MDM's`;
+    } finally {
+      // Never left paused for the next case.
+      await popup.evaluate(`${api}.runtime.sendMessage({ type: "pause-site", host: "127.0.0.1", paused: false }).then(() => true)`).catch(() => {});
+      await popup.close();
+    }
   },
 
   // Download all links on a page of 20,000 links with long paths (E2E_MANY_LINKS: another

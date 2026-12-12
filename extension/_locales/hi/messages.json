@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "रोका गया: डाउनलोड ब्राउज़र के साथ रहते हैं"
   },
+  "status_site_paused": {
+    "message": "इस साइट पर रोका गया: इसके डाउनलोड ब्राउज़र के साथ रहते हैं"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager स्थापित नहीं है, या इसका ब्राउज़र एकीकरण सेट अप नहीं है"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "$site$ पर रोकें",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "जब तक आप इसे बंद नहीं करते या ब्राउज़र बंद नहीं करते, इसके डाउनलोड ब्राउज़र में जाते हैं"
   },
   "popup_open": {
     "message": "Mister Download Manager खोलें"

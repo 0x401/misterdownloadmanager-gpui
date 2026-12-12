@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "Ei käytössä: lataukset jäävät selaimeen"
   },
+  "status_site_paused": {
+    "message": "Keskeytetty tällä sivustolla: sen lataukset jäävät selaimeen"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager ei ole asennettu, tai sen selainintegrointia ei ole määritetty"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "Keskeytä sivustolla $site$",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "Sen lataukset menevät selaimelle, kunnes poistat tämän käytöstä tai suljet selaimen"
   },
   "popup_open": {
     "message": "Avaa Mister Download Manager"

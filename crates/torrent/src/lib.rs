@@ -909,6 +909,9 @@ pub struct DetachedTorrent {
     limits: Option<(Option<u64>, Option<u64>)>,
     order: PieceOrder,
     piece_map: Option<Vec<u8>>,
+    /// The peers it was talking to, asked again first when it comes back (none for a plain
+    /// [`Torrents::detach`]).
+    peers: Vec<SocketAddr>,
 }
 
 /// The DHT's first nodes on the internet (#650): the public routers BitTorrent clients use. Any
@@ -1912,6 +1915,25 @@ impl Torrents {
     /// saved piece bitmap, chosen files, pause state, rate limits and piece order so [`Self::attach`]
     /// can restore sharing at the new folder (or back at the old folder if the rename fails).
     pub async fn detach(&self, hash: &str) -> Result<Option<DetachedTorrent>, TorrentError> {
+        self.detach_as(hash, false).await
+    }
+
+    /// [`Self::detach`] for a torrent that comes back at once ([`Self::attach`]): meanwhile it
+    /// reads as it was (paused, its pieces), as a re-add does, so the download it is in the list
+    /// waits instead of failing; and the peers it was talking to are asked again first. Renaming
+    /// a file inside it on disk (#2738) needs its files closed.
+    pub async fn detach_for_a_moment(
+        &self,
+        hash: &str,
+    ) -> Result<Option<DetachedTorrent>, TorrentError> {
+        self.detach_as(hash, true).await
+    }
+
+    async fn detach_as(
+        &self,
+        hash: &str,
+        bridge: bool,
+    ) -> Result<Option<DetachedTorrent>, TorrentError> {
         let lock = self.op_lock(hash);
         let _guard = lock.lock().await;
         let tid = id(hash)?;
@@ -1921,16 +1943,53 @@ impl Torrents {
         let (files, paused) = (h.only_files(), h.is_paused());
         let limits = self.torrent_limits(hash);
         let order = h.piece_order();
+        let peers: Vec<SocketAddr> = if bridge {
+            peers_of(&self.api, tid)
+                .iter()
+                .filter_map(|p| p.addr.parse().ok())
+                .collect()
+        } else {
+            Vec::new()
+        };
+        if bridge {
+            let before = Before {
+                stats: stats_of(&h, hash, &self.checks),
+                chosen: files.clone(),
+                handle: h.clone(),
+                swarm: self.watch.get(hash).and_then(|s| s.swarm.clone()),
+            };
+            self.readding
+                .lock()
+                .unwrap()
+                .insert(hash.to_ascii_lowercase(), before);
+        }
         let piece_map = self.piece_map_now(hash, &h).await;
         drop(h);
-        self.session.delete(tid, false).await.map_err(engine)?;
+        if let Err(e) = self.session.delete(tid, false).await {
+            self.readding
+                .lock()
+                .unwrap()
+                .remove(&hash.to_ascii_lowercase());
+            return Err(engine(e));
+        }
         Ok(Some(DetachedTorrent {
             files,
             paused,
             limits,
             order,
             piece_map,
+            peers,
         }))
+    }
+
+    /// A torrent taken out by [`Self::detach_for_a_moment`] that isn't coming back: it no longer
+    /// reads as it was.
+    pub fn forget_moment(&self, hash: &str) {
+        self.readding
+            .lock()
+            .unwrap()
+            .remove(&hash.to_ascii_lowercase());
+        self.refresh(hash);
     }
 
     /// Re-attach a torrent detached by [`Self::detach`] at `folder`, restoring its saved piece
@@ -1945,15 +2004,33 @@ impl Torrents {
     ) -> Result<(), TorrentError> {
         let lock = self.op_lock(hash);
         let _guard = lock.lock().await;
-        let (files, paused, limits, order, piece_map) = match detached {
-            Some(d) => (d.files, d.paused, d.limits, Some(d.order), d.piece_map),
-            None => (fallback_files, false, None, None, None),
+        let (files, paused, limits, order, piece_map, peers) = match detached {
+            Some(d) => (
+                d.files,
+                d.paused,
+                d.limits,
+                Some(d.order),
+                d.piece_map,
+                d.peers,
+            ),
+            None => (fallback_files, false, None, None, None, Vec::new()),
         };
         if let Some(bits) = piece_map {
             put_piece_map(&self.piece_map_path(hash), &bits).await;
         }
-        self.add_unlocked(torrent, folder, files, Vec::new(), paused)
-            .await?;
+        if let Err(e) = self
+            .add_unlocked(torrent, folder, files, peers, paused)
+            .await
+        {
+            // Not back: it reads as librqbit says (absent), not as it was.
+            self.readding
+                .lock()
+                .unwrap()
+                .remove(&hash.to_ascii_lowercase());
+            self.refresh(hash);
+            return Err(e);
+        }
+        self.refresh(hash);
         if let Some((down, up)) = limits {
             let _ = self.set_torrent_limits(hash, down, up);
         }
@@ -4896,6 +4973,143 @@ mod tests {
 
         seeder.stop().await;
         leecher.stop().await;
+    }
+
+    /// #2738: a folder inside a torrent renamed while it downloads (taken out for a moment,
+    /// renamed on disk, put back) keeps every piece it had, goes on at the new paths, lists its
+    /// files there, and is checked there after a restart; nothing is left at the old ones.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_folder_renamed_while_it_downloads_goes_on_under_its_new_name() {
+        let tmp = tempfile::tempdir().unwrap();
+        let src = tmp.path().join("seed").join("set");
+        std::fs::create_dir_all(src.join("Season 1")).unwrap();
+        let x: Vec<u8> = (0..700_001u32).map(|i| (i % 251) as u8).collect();
+        let y: Vec<u8> = (0..300_007u32).map(|i| (i % 17) as u8).collect();
+        let z: Vec<u8> = (0..200_003u32).map(|i| (i % 13) as u8).collect();
+        std::fs::write(src.join("Season 1").join("e01.bin"), &x).unwrap();
+        std::fs::write(src.join("Season 1").join("e02.bin"), &y).unwrap();
+        std::fs::write(src.join("notes.bin"), &z).unwrap();
+        let torrent = make_torrent(&src).await;
+        let total = (x.len() + y.len() + z.len()) as u64;
+
+        let seeder = Torrents::start(offline(&tmp.path().join("s1")))
+            .await
+            .unwrap();
+        let meta = seeder
+            .metadata(
+                &Source::File(torrent.clone()),
+                Duration::from_secs(10),
+                None,
+            )
+            .await
+            .unwrap();
+        let hash = seeder
+            .add(&torrent, &src, None, Vec::new(), false)
+            .await
+            .unwrap();
+        until("the seeder checked", 20, || {
+            seeder.stats(&hash).unwrap().phase == Phase::Finished
+        })
+        .await;
+        let addr = seeder.listen_addr().expect("seeder listens");
+
+        let state = tmp.path().join("s2");
+        let session_dir = state.join("session");
+        let leecher = Torrents::start(offline(&state)).await.unwrap();
+        let out = meta.folder_in(&tmp.path().join("got"));
+        std::fs::create_dir_all(&out).unwrap();
+        leecher.set_download_limit(Some(64 * 1024));
+        leecher
+            .add(&torrent, &out, None, vec![addr], false)
+            .await
+            .unwrap();
+        let deadline = std::time::Instant::now() + Duration::from_secs(60);
+        let before = loop {
+            let s = leecher.stats(&hash).unwrap();
+            assert_ne!(s.phase, Phase::Finished, "never seen halfway: {s:?}");
+            if s.phase == Phase::Downloading && s.done >= total / 4 {
+                break s.done;
+            }
+            assert!(std::time::Instant::now() < deadline, "too slow: {s:?}");
+            // sleep-ok: a pause between polls, under the deadline above
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        };
+
+        let (files, _, _) = leecher.files(&hash).unwrap();
+        let e01 = files
+            .iter()
+            .position(|f| f.path.ends_with("e01.bin"))
+            .unwrap();
+        let plan = rename_plugin::plan(&files, e01, 0, "Season One").unwrap();
+        assert_eq!(plan.moved.len(), 2, "both files of the folder move");
+        let original: Vec<PathBuf> = files.iter().map(|f| f.path.clone()).collect();
+
+        let detached = leecher.detach_for_a_moment(&hash).await.unwrap();
+        // Meanwhile what the window reads is it as it was: never gone, never fewer bytes.
+        until("it read as it was while out", 5, || {
+            leecher
+                .seen(&hash)
+                .is_some_and(|s| s.phase == Phase::Checking && s.done >= before)
+        })
+        .await;
+        std::fs::rename(out.join(&plan.from), out.join(&plan.to)).unwrap();
+        rename_plugin::set_renamed_files(&session_dir, &hash, &plan.moved, &original).unwrap();
+        leecher
+            .attach(&hash, &torrent, &out, None, detached)
+            .await
+            .unwrap();
+
+        let deadline = std::time::Instant::now() + Duration::from_secs(30);
+        let after = loop {
+            let s = leecher.stats(&hash).unwrap();
+            if matches!(s.phase, Phase::Downloading | Phase::Finished) {
+                break s;
+            }
+            assert!(std::time::Instant::now() < deadline, "never resumed: {s:?}");
+            // sleep-ok: a pause between polls, under the deadline above
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        };
+        assert!(
+            after.done >= before,
+            "pieces lost by the rename: {before} before, {after:?}"
+        );
+        leecher.set_download_limit(None);
+        until("it finished after the rename", 30, || {
+            leecher.stats(&hash).unwrap().phase == Phase::Finished
+        })
+        .await;
+        let end = leecher.stats(&hash).unwrap();
+        assert!(
+            end.fetched <= total - before + 8 * 16 * 1024,
+            "fetched again: {before} before, {end:?}"
+        );
+        let season = out.join("Season One");
+        assert_eq!(std::fs::read(season.join("e01.bin")).unwrap(), x);
+        assert_eq!(std::fs::read(season.join("e02.bin")).unwrap(), y);
+        assert_eq!(std::fs::read(out.join("notes.bin")).unwrap(), z);
+        assert!(!out.join("Season 1").exists(), "nothing at the old name");
+        let (listed, _, _) = leecher.files(&hash).unwrap();
+        assert_eq!(
+            listed[e01].path,
+            PathBuf::from("Season One").join("e01.bin")
+        );
+        leecher.stop().await;
+
+        // A restart with nothing in memory reads the renames back and checks the files there.
+        rename_plugin::clear_memory_for_test();
+        let again = Torrents::start(offline(&state)).await.unwrap();
+        until("it was checked at the new paths", 30, || {
+            again
+                .stats(&hash)
+                .is_ok_and(|s| s.phase == Phase::Finished && s.done == total)
+        })
+        .await;
+        assert!(
+            !out.join("Season 1").exists(),
+            "nothing made at the old name"
+        );
+        again.stop().await;
+        seeder.stop().await;
     }
 
     /// #1648: while it is added again with its pieces kept (a file ticked while it downloads),

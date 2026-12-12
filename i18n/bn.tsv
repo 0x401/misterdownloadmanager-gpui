@@ -11401,6 +11401,10 @@ extension	It's smaller than the minimum size in Options → File types.	এট�
 #. why a download stayed with the browser: its address matches the app's list of addresses not to take
 extension	Its address is in Options → File types, addresses left to the browser.	এর ঠিকানা বিকল্প → ফাইলের ধরনে, ব্রাউজারে ছেড়ে দেওয়া ঠিকানাগুলোতে রয়েছে৷
 #. text in the browser extension
+#. under the switch Pause on (site) at the top of the toolbar button's popup: what the switch does and how long it lasts
+#, machine
+extension	Its downloads go to the browser until you turn this off or close the browser	এটি বন্ধ না করা বা ব্রাউজার বন্ধ না করা পর্যন্ত এর ডাউনলোডগুলো ব্রাউজারে যায়
+#. text in the browser extension
 #. said briefly in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when a download's file can't be opened, copied or shared
 #, machine
 extension	Its file is no longer where it was saved (moved or deleted).	ফাইলটি যেখানে সংরক্ষণ করা হয়েছিল সেখানে আর নেই (সরানো বা মুছে ফেলা হয়েছে)।
@@ -11659,6 +11663,11 @@ extension	Pause	বিরতি দিন
 #, machine
 extension	Pause it first.	প্রথমে এটি বিরতি দিন।
 #. text in the browser extension
+#. switch at the top of the toolbar button's popup: on, this web site's downloads go to the browser's own download manager for now (until the switch is turned off or the browser is closed); the site name follows
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+#, machine
+extension	Pause on {site}	{site}-এ বিরতি দিন
+#. text in the browser extension
 #. screen readers' name of a running download's Pause button in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads)
 #, machine
 extension	Pause {file}	{file}-এ বিরতি দিন
@@ -11667,6 +11676,10 @@ extension	Pause {file}	{file}-এ বিরতি দিন
 #. a download's line in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads): stopped by the user, can be resumed; short
 #, machine
 extension	Paused	বিরতি দেওয়া হয়েছে
+#. text in the browser extension
+#. tooltip of the extension's toolbar button on a tab whose site the user paused with the popup's Pause on (site) switch
+#, machine
+extension	Paused on this site: its downloads stay with the browser	এই সাইটে বিরতি আছে: এর ডাউনলোডগুলো ব্রাউজারের সাথে থাকে
 #. text in the browser extension
 #. status when the user switched off taking downloads in the toolbar button's popup
 extension	Paused: downloads stay with the browser	বিরত আছে: ডাউনলোডগুলো ব্রাউজারের সাথে থাকে

@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "In pausa: i download restano al browser"
   },
+  "status_site_paused": {
+    "message": "In pausa su questo sito: i suoi download restano al browser"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager non è installato oppure la sua integrazione con i browser non è configurata"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "Metti in pausa su $site$",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "I suoi download vanno al browser finché non disattivi questa opzione o chiudi il browser"
   },
   "popup_open": {
     "message": "Apri Mister Download Manager"

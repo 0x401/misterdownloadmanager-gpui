@@ -69,6 +69,14 @@ Change a priority any time: while the torrent downloads (the next pieces asked f
 
 On a phone, each row of a torrent's files (in **Add torrent**'s **Choose files** and on **Torrent files**) has a **⋮** button that opens its priorities; a folder's sets every file in it. A file's or folder's line says its priority when it isn't **Normal**.
 
+### Renaming a file or folder inside a torrent
+
+In **Torrent → Files...**, right-click a file or a folder and choose **Rename...** (or pick it and press **F2**), type its new name and press **OK**. MDM renames it on the disk too, at once, and the torrent goes on under the new name: a torrent that is downloading keeps every piece it has and carries on, a finished one goes on sharing the file (other people still get it under the torrent's own name; only your copy is renamed). A folder's new name applies to every file in it. MDM remembers the new names through restarts, a **Recheck** checks the files there, and **Delete with files** removes them there.
+
+The new name is one plain name: no `/`, `\`, `:`, `*`, `?`, `"`, `<`, `>` or `|`, not ending with a dot or a space, and not the name of another file or folder of the torrent (or of something already on the disk beside it). A torrent of one file keeps its name, as it does in **Move/Rename**.
+
+On a phone, a row's **⋮** button has **Rename** under the priorities.
+
 ### Choosing files on a phone
 
 On a phone, **Add torrent** shows what the torrent holds; for a torrent of several files, **Choose files** says how many are chosen and opens them on a page of their own. A torrent's **Torrent files** page (in its **Properties**, or in the menu of a download you picked with a long press) shows the same list, with **Open folder** above it.

@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "Gepauzeerd: downloads blijven bij de browser"
   },
+  "status_site_paused": {
+    "message": "Gepauzeerd op deze site: de downloads blijven bij de browser"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager is niet geïnstalleerd, of de browserintegratie is niet ingesteld"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "Pauzeren op $site$",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "De downloads gaan naar de browser tot je dit uitzet of de browser sluit"
   },
   "popup_open": {
     "message": "Mister Download Manager openen"

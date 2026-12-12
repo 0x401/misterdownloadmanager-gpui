@@ -11817,6 +11817,10 @@ extension	It's smaller than the minimum size in Options → File types.	檔案�
 #, machine
 extension	Its address is in Options → File types, addresses left to the browser.	其位址位於「選項 → 檔案類型」中，已留給瀏覽器的位址。
 #. text in the browser extension
+#. under the switch Pause on (site) at the top of the toolbar button's popup: what the switch does and how long it lasts
+#, machine
+extension	Its downloads go to the browser until you turn this off or close the browser	在你關閉此項或關閉瀏覽器之前，該網站的下載將交給瀏覽器
+#. text in the browser extension
 #. said briefly in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when a download's file can't be opened, copied or shared
 #, machine
 extension	Its file is no longer where it was saved (moved or deleted).	其檔案已不在儲存位置 (已移動或刪除)。
@@ -12081,6 +12085,11 @@ extension	Pause	暫停
 #, machine
 extension	Pause it first.	請先暫停。
 #. text in the browser extension
+#. switch at the top of the toolbar button's popup: on, this web site's downloads go to the browser's own download manager for now (until the switch is turned off or the browser is closed); the site name follows
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+#, machine
+extension	Pause on {site}	在 {site} 上暫停
+#. text in the browser extension
 #. screen readers' name of a running download's Pause button in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads)
 #, machine
 extension	Pause {file}	暫停 {file}
@@ -12089,6 +12098,10 @@ extension	Pause {file}	暫停 {file}
 #. a download's line in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads): stopped by the user, can be resumed; short
 #, machine
 extension	Paused	已暫停
+#. text in the browser extension
+#. tooltip of the extension's toolbar button on a tab whose site the user paused with the popup's Pause on (site) switch
+#, machine
+extension	Paused on this site: its downloads stay with the browser	已在此網站暫停：其下載仍由瀏覽器處理
 #. text in the browser extension
 #. status when the user switched off taking downloads in the toolbar button's popup
 #, machine

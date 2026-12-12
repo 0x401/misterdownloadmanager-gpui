@@ -48,6 +48,13 @@ pub enum How {
     With(fn(&Value) -> Option<String>),
 }
 
+/// Cookies for video sites: off, a cookie file, else a browser's name, shown as it is.
+const VIDEO_COOKIES: &[(&str, &str)] = &[
+    ("", crate::i18n::mark("Off")),
+    // i18n: Import settings: Cookies for video sites: the cookies come from a file the person chose
+    ("file", crate::i18n::mark("From a file")),
+];
+
 const ON_OFF_ALLOWED: &[(&str, &str)] = &[
     // i18n: Import settings: a site Click'n'Load may send links from
     ("true", crate::i18n::mark("Allowed")),
@@ -454,6 +461,11 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Plain,
     ),
     (
+        "stats_record",
+        crate::i18n::mark("Keep download statistics"),
+        How::Plain,
+    ),
+    (
         "show_hide_hotkey",
         crate::i18n::mark("Shortcut to show or hide window:"),
         How::Text(crate::i18n::mark("(none)")),
@@ -533,6 +545,11 @@ pub const NAMES: &[(&str, &str, How)] = &[
         "regional",
         crate::i18n::mark("Dates and times"),
         How::Fields(REGIONAL),
+    ),
+    (
+        "speed_bits",
+        crate::i18n::mark("Show download speeds in bits per second (Mbit/s)"),
+        How::Plain,
     ),
     (
         "category_dirs",
@@ -960,6 +977,18 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Plain,
     ),
     (
+        "video_container",
+        // i18n: Import settings: the file type videos are saved in (Download video: MP4 or MKV)
+        crate::i18n::mark("Video file type"),
+        How::Plain,
+    ),
+    (
+        "playlist_name_template",
+        // i18n: Import settings: the template a playlist's videos are named with (Download video, File names)
+        crate::i18n::mark("Playlist file names"),
+        How::Plain,
+    ),
+    (
         "video_sound_language",
         crate::i18n::mark("Videos' sound"),
         How::With(sound_language),
@@ -967,7 +996,7 @@ pub const NAMES: &[(&str, &str, How)] = &[
     (
         "video_cookies",
         crate::i18n::mark("Cookies for video sites"),
-        How::Text(crate::i18n::mark("Off")),
+        How::Words(VIDEO_COOKIES, true),
     ),
     (
         "video_cookies_profile",
@@ -975,6 +1004,12 @@ pub const NAMES: &[(&str, &str, How)] = &[
         crate::i18n::mark("Browser profile for cookies"),
         // i18n: Import settings: no profile chosen: the browser's last used one
         How::Text(crate::i18n::mark("The browser's last used")),
+    ),
+    (
+        "video_cookies_file",
+        // i18n: Import settings: Options → Sites Logins → Cookies for video sites: the cookie file chosen
+        crate::i18n::mark("Cookie file for video sites"),
+        How::Text(crate::i18n::mark("(none)")),
     ),
     (
         "ytdlp_config",
@@ -1032,6 +1067,11 @@ pub const NAMES: &[(&str, &str, How)] = &[
     (
         "grabber_hide_pages",
         crate::i18n::mark("Hide web pages"),
+        How::Plain,
+    ),
+    (
+        "add_url_page_files",
+        crate::pagefiles::TICK_LABEL,
         How::Plain,
     ),
     (

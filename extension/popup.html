@@ -26,6 +26,13 @@
          limited it): the browser keeps their downloads until it is allowed. -->
     <p id="access" class="note-bar by-hand" hidden><span data-icon="alert"></span><span><span data-i18n="popup_access"></span> <button id="access-allow" type="button" class="link-btn" data-i18n="popup_access_allow"></button></span></p>
 
+    <!-- "Pause on this site" (#2741): this site's downloads stay with the browser for now (until the
+         switch goes off again or the browser closes), on every tab of the popup. -->
+    <label class="toggle-row site-pause" id="site-pause-row" hidden>
+      <span class="toggle-text"><span id="site-pause-label"></span><span class="sub" data-i18n="popup_site_pause_sub"></span></span>
+      <input id="site-pause" type="checkbox" class="toggle" role="switch">
+    </label>
+
     <nav class="tabs" role="tablist" data-i18n-label="popup_tabs">
       <button id="tab-downloads" class="tab" role="tab" type="button" aria-controls="panel-downloads" aria-selected="true">
         <span data-i18n="popup_tab_downloads"></span><span id="tab-running" class="pill" hidden></span>

@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "متوقف شد: بارگیری‌ها در مرورگر می‌مانند"
   },
+  "status_site_paused": {
+    "message": "در این سایت متوقف شد: بارگیری‌های آن در مرورگر می‌مانند"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager نصب نشده است یا یکپارچه‌سازی آن با مرورگر تنظیم نشده است"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "توقف در $site$",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "بارگیری‌های آن تا وقتی این را خاموش کنید یا مرورگر را ببندید به مرورگر می‌روند"
   },
   "popup_open": {
     "message": "باز کردن Mister Download Manager"

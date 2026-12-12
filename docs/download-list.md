@@ -152,12 +152,20 @@ Right-click the list's blank space for **Add new download**, **Select all**, **A
 
 ## Dragging files out of the list
 
-On Windows, drag a finished download from the list onto a folder in Explorer, a program (a
-player, an archive tool) or a chat to drop its file there. Select several to drag them all;
-downloads that haven't finished stay behind. As when you drag files in Explorer, a folder on the
-same drive gets them moved and another drive gets copies (hold **Shift** to move them, **Ctrl**
-to copy them, **Alt** for shortcuts). A download follows its moved file: the list and **Open**
-find it in its new place. On macOS and Linux, use **Open folder** and drag the file from there.
+Drag a finished download from the list onto a folder, the desktop, a program (a player, an
+archive tool) or a chat to drop its file there. Select several to drag them all; downloads that
+haven't finished stay behind.
+
+- **Windows**: as when you drag files in Explorer, a folder on the same drive gets them moved and
+  another drive gets copies (hold **Shift** to move them, **Ctrl** to copy them, **Alt** for
+  shortcuts). A download follows its moved file: the list and **Open** find it in its new place.
+- **Linux and macOS**: the files are copied where you drop them, and the downloads keep theirs.
+  Press **Escape** before you let go to cancel the drag. On Linux this works in X11 sessions and
+  in Wayland sessions where MDM's windows run through XWayland (MDM's choice on GNOME, KDE Plasma
+  and unscaled screens, see [Getting started](getting-started.md)). Where MDM's windows are
+  Wayland's own (**View → Window system → Wayland**, or a scaled screen on Hyprland, labwc or
+  sway) there is no drag out yet, because the window library MDM uses can't start one there: use
+  **Open folder** and drag the file from your file manager.
 
 The right-click menu has everything you can do with a download: **Open**, **Open with...**, **Preview**, **Open folder**, **Move/Rename**, **Redownload**, **Resume Download**, **Stop Download**, **Refresh download address**, **Verify checksum...**, **Remove**, **Add to queue** and **Properties**.
 
@@ -220,6 +228,8 @@ Select one or more downloads and press **Delete**, click **Delete** on the toolb
 
 Click **Yes** to delete, or **No** to keep everything.
 
+A finished file deleted this way goes to the **Recycle Bin** on Windows (the **Trash** on macOS and Linux), so you can restore it from there. A drive with no bin (a network share, a USB stick on Windows, a Linux drive other than your home folder's, a network volume on macOS) deletes it for good, and so does a Recycle Bin turned off for that drive or too small for the file (its **Properties** on Windows; a file near the bin's size counts as too big, to be safe); the question says so: it counts the files that go to the bin and the ones deleted for good. What the question says is what happens: a file it said goes to the bin that the bin turns down after all stays where it is and MDM tells you, so nothing promised to the bin is ever deleted for good by MDM; if Windows does, MDM says so. What an unfinished download had downloaded so far is always deleted for good, and a torrent's files are deleted by the torrent itself, as before.
+
 **Shift+Delete** (or **Remove with files**) opens the same question with **Also delete the file from disk** already ticked, for that time only. It always asks, even after **Don't show this dialog again**: MDM never deletes a file from the disk without asking. The shortcut leaves the ordinary **Delete** preference for unfinished downloads alone.
 
 After deleting, the next download in the list is selected, so you can press **Delete** again.
@@ -245,6 +255,77 @@ menu. It always asks first, saying how many entries will be removed; **No** is t
 pressing Enter keeps everything. On **Yes**, MDM looks at the files once more and removes only
 the entries whose file is still gone. Only the list entries go: Delete Missing never deletes a
 file.
+
+## Backing up the list
+
+**Tasks → Export → Download list backup...** saves the whole list in one file
+(`mdm-download-list.json`): every download with its address, folder, file name, category, queue,
+state and sizes, your queues and their schedules, your own categories, and your settings. Keep it
+as a backup, or take it to another computer.
+
+**Tasks → Import → Download list backup...** reads such a file. Before anything changes, the
+**Import download list** window says how many downloads the file holds, how many it adds, and how
+many are in your list already (the same address saved to the same file): those are never added
+twice. **Import** adds the others at the end of the list. Queues and categories your list
+doesn't have yet are added by name, and the downloads join their queues. Nothing already in your
+list is changed or removed, a running download least of all.
+
+Nothing imported starts by itself, since a backup may come from someone else: unfinished
+downloads come in stopped, and new queues come with their schedule off (and nothing set to happen
+when they finish). Start a download or a queue yourself, or turn its schedule on again in
+**Scheduler**. Imported downloads don't join a queue of yours that starts on a schedule.
+
+Each download keeps its file name, and its folder when that folder is on this computer: finished
+downloads point at their files there. A download whose folder isn't on this computer saves to its
+category's folder here instead (put finished files there to find them again). So does one whose
+folder in the file isn't one downloads may go to: a system folder, a startup folder, a network
+share, a name Windows keeps for devices such as `CON`, or a path with `..` in it. The import
+window says how many go to their category's folder. The backup holds the list, not the downloaded
+data.
+
+Settings come in only if you tick **Also import the settings**. Then **Options → Export /
+Import** opens with the [import review](options.md#export-and-import-settings): you see each
+change and choose what to apply.
+
+Passwords and sign-ins are never in the file: the proxy's, the sites' logins and the debrid
+accounts stay in the system's keychain, and a sign-in written in an address
+(`user:password@host`) or a download's own Cookie or Authorization header is left out. A file
+saved by a newer MDM is read as far as this version understands it; if it can't read the
+downloads at all, it says so and names the version to update to.
+
+To save only the addresses, use **Tasks → Export → To text file** or **To IDM export file**
+([A list of links](adding-downloads.md#a-list-of-links)).
+
+## Statistics
+
+**Downloads → Statistics...** (also in the **Help** menu) shows what MDM has downloaded for you:
+how much, how fast, from where and how reliably. Choose a period at the top: **Today**, **Last 7
+days**, **Last 30 days**, **This year** or **All time**.
+
+- **Summary**: the data downloaded, the files finished, the time spent downloading (only while
+  data came in: paused, queued or waiting doesn't count) and the average speed, with a chart of
+  the data per day (per month for a year or all time). Point at a bar for its day and size.
+- **Where from**: data and files by category and by kind of download (files, videos, torrents,
+  FTP, galleries), and the five sites you downloaded the most from, with their average speed.
+- **Reliability**: how many downloads finished, failed or were removed before finishing, the most
+  common reasons downloads failed, and the records: the largest file, the fastest download and
+  the busiest day.
+
+MDM keeps its own record for this, one line for each download that finishes, fails or is removed
+before finishing, in `statistics.jsonl` in its data folder. Removing downloads from the list
+doesn't remove them from the statistics. The record keeps only a download's site name (never
+its address), and none for a torrent or a download from a private browser window. It stays on
+your computer: MDM never sends it anywhere. Downloads that ended before this version aren't in
+it.
+
+To empty it, press **Reset statistics...** at the foot of the Statistics window and answer
+**Yes**: every download counted so far is deleted from the statistics, for all periods. The
+downloads in the list and their files stay as they are.
+
+To stop the record, untick **Keep download statistics** in **Options → General**. MDM asks
+whether to delete the statistics kept so far as well (**Yes** deletes them when you press
+**OK**; **No** keeps them). While it is off, nothing is added to the record, and the Statistics
+window says so, with a **Turn on** button.
 
 ## Next steps
 

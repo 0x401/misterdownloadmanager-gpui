@@ -70,6 +70,8 @@ function fakeApi({
   pageImages,
   // tabs.query's answer for the active tab of the window last used (#607).
   activeTab,
+  // tabs.query's answer for every tab (#2741: a site's pause shown on each of its tabs).
+  allTabs = [],
   // runtime.connectNative (#1496): a port to the host, answered as sendNativeMessage answers.
   nativePort = false,
   // The browser's cookies (#1540): cookies.getAll answers from them as a browser does (by
@@ -215,7 +217,7 @@ function fakeApi({
       onUpdated: event("tabUpdated"),
       get: async (id) => tabs[id] || { id, url: "about:blank", status: "complete" },
       remove: async (id) => calls.push(["closeTab", id]),
-      query: async (q) => (q && q.active && activeTab ? [activeTab] : []),
+      query: async (q) => (q && q.active ? (activeTab ? [activeTab] : []) : allTabs),
       create: async (t) => calls.push(["openTab", t.url]),
       sendMessage: async (id, m, opts) => calls.push(["tabMessage", id, m, opts]),
     },
@@ -248,9 +250,10 @@ function fakeApi({
       },
     },
     action: {
-      setBadgeText: async (b) => calls.push(["badge", b.text]),
-      setBadgeBackgroundColor: async () => {},
-      setTitle: async (t) => calls.push(["title", t.title]),
+      // A tab's own values (#2741) apart from the button's.
+      setBadgeText: async (b) => calls.push(b.tabId === undefined ? ["badge", b.text] : ["tab-badge", b.tabId, b.text]),
+      setBadgeBackgroundColor: async (b) => (b.tabId === undefined ? undefined : calls.push(["tab-color", b.tabId, b.color])),
+      setTitle: async (t) => calls.push(t.tabId === undefined ? ["title", t.title] : ["tab-title", t.tabId, t.title]),
     },
     contextMenus: {
       create: (item, done) => {
@@ -4588,6 +4591,10 @@ function videoButton({ stored = {}, location, iframes, videos, audios = [], answ
     assert.ok(/const IDLE_MS = 1500;\s*const LEAVE_MS = 400;\s*const FAINT_MS = 3000;/.test(source), "its times");
     const tick = fn("tick");
     assert.ok(tick.includes("const wanted = onButton || menuOpen || Boolean(dragging) || keyboardOn();"), "tick: wanted while on it, its menu, a drag, the keyboard");
+    // #3015: the keyboard's focus on the player keeps it whole only IDLE_MS after the last key, as
+    // the pointer's move does (the e2e's videoFocus runs it); the button's own focus keeps it.
+    assert.ok(/playerFocused\(\) && Date\.now\(\) - lastKey < IDLE_MS\)/.test(source), "keyboardOn: the player's focus only IDLE_MS after a key (#3015)");
+    assert.ok(tick.includes("const sinceMove = now - Math.max(over ? lastMove : 0, keyed ? lastKey : 0);"), "tick: a key on the player counts as the pointer's move (#3015)");
     assert.ok(/if \(!over && !wanted && lookingFor\) \{\s*clearTimeout\(lookTimer\);\s*lookingFor = null;/.test(tick), "tick: off the video, the early look-up waits no more (#1053's pass asks nothing)");
     assert.ok(tick.includes('if (fade === "gone") return hide();') && tick.includes('pill.classList.toggle("faint", fade === "faint");'), "tick: faint, then gone");
     assert.ok(fn("show").includes('pill.classList.remove("faint");'), "show: whole again as the pointer moves over the video");
@@ -5630,6 +5637,92 @@ const ask = (listeners) => (m, sender) => new Promise((r) => listeners.message(m
   assert.deepEqual(await held(listeners, answer("https://x.test/paused.zip", zip)), {});
   assert.deepEqual(natives(calls), []);
   ok("#208 Firefox: Alt, excluded sites, small files, file uploads and pause stay the browser's");
+}
+// #2741: "Pause on this site", the popup's switch. Its downloads (from the site, a subdomain, or
+// a page of it on another host) stay with the browser at once; other sites' don't. It lasts the
+// browser's session (storage.session: kept while the browser stops and starts the script, gone
+// with the browser), shows "II" on the site's tabs only, and another click takes it back.
+{
+  const popup = { id: "ours", url: "chrome-extension://ours/popup.html" };
+  // Answers as plain objects (they are made in the sandbox).
+  const askPlain = (listeners) => async (m, sender) => JSON.parse(JSON.stringify(await ask(listeners)(m, sender)));
+  const session = {};
+  const allTabs = [
+    { id: 21, url: "https://files.test/list" },
+    { id: 22, url: "https://www.files.test/other" },
+    { id: 23, url: "https://elsewhere.test/" },
+  ];
+  const chrome = fakeApi({ firefox: false, session, allTabs, types: "PDF ZIP" });
+  load(chrome.api, false);
+  await settle();
+  const send = askPlain(chrome.listeners);
+  assert.deepEqual(await send({ type: "site-paused", host: "files.test" }, popup), { paused: false, site: "" });
+  assert.deepEqual(await send({ type: "pause-site", host: "files.test", paused: true }, popup), { ok: true });
+  assert.deepEqual(session.pausedSites, ["files.test"], "kept for the session only");
+  assert.deepEqual(await send({ type: "site-paused", host: "www.files.test" }, popup), { paused: true, site: "files.test" });
+  const tabBadges = (calls) => calls.filter((c) => c[0] === "tab-badge").map((c) => [c[1], c[2]]);
+  assert.deepEqual(tabBadges(chrome.calls), [[21, "II"], [22, "II"]], "its tabs say II, the others nothing of their own");
+  assert.ok(chrome.calls.some((c) => c[0] === "tab-title" && c[1] === 21 && /Paused on this site/.test(c[2])));
+  // A file the browser would open isn't made a download on the paused site.
+  const rule = chrome.calls.filter((c) => c[0] === "dnr").pop()[1].addRules[0];
+  assert.ok(rule.condition.excludedRequestDomains.includes("files.test"));
+  assert.ok(rule.condition.excludedInitiatorDomains.includes("files.test"));
+  // Downloads: the site's own, a subdomain's, and a CDN's started from its page stay the browser's.
+  let suggested = 0;
+  const dl = (id, url, referrer = "") => chrome.listeners.determining({ id, url, filename: url.split("/").pop(), referrer }, () => suggested++);
+  dl(31, "https://files.test/a.zip");
+  dl(32, "https://dl.files.test/b.zip");
+  dl(33, "https://cdn.test/c.zip", "https://www.files.test/page");
+  await settle();
+  assert.equal(suggested, 3);
+  assert.deepEqual(natives(chrome.calls), [], "nothing offered to MDM");
+  dl(34, "https://elsewhere.test/d.zip", "https://elsewhere.test/");
+  await settle();
+  assert.deepEqual(natives(chrome.calls).map((m) => m.url), ["https://elsewhere.test/d.zip"], "another site's still taken");
+  // A page of the site navigated: the browser dropped the tab's values; given again.
+  chrome.listeners.tabUpdated(21, { status: "complete" }, { id: 21, url: "https://files.test/next" });
+  chrome.listeners.tabUpdated(23, { url: "https://elsewhere.test/2" }, { id: 23, url: "https://elsewhere.test/2" });
+  await settle();
+  assert.deepEqual(tabBadges(chrome.calls).slice(2), [[21, "II"]]);
+  // The browser stopped the script and started it again: still paused, from the session.
+  const again = fakeApi({ firefox: false, session, allTabs });
+  load(again.api, false);
+  await settle();
+  again.listeners.determining({ id: 35, url: "https://files.test/e.zip", filename: "e.zip" }, () => {});
+  await settle();
+  assert.deepEqual(natives(again.calls), [], "still paused after the script's restart");
+  // Another click: taken again at once, and the tabs show what the button shows everywhere.
+  const send2 = askPlain(again.listeners);
+  assert.deepEqual(await send2({ type: "pause-site", host: "www.files.test", paused: false }, popup), { ok: true });
+  assert.deepEqual(session.pausedSites, []);
+  // (Its tabs, known from the session, kept "II" meanwhile; now the button's values again.)
+  const last = new Map(tabBadges(again.calls));
+  assert.deepEqual([...last.keys()].sort(), [21, 22], "only the site's tabs have values of their own");
+  assert.ok([...last.values()].every((text) => text !== "II"), "the site's tabs given the button's values again");
+  again.listeners.determining({ id: 36, url: "https://files.test/f.zip", filename: "f.zip" }, () => {});
+  await settle();
+  assert.deepEqual(natives(again.calls).map((m) => m.url), ["https://files.test/f.zip"]);
+  // The browser closed: a new session holds nothing, so nothing is paused.
+  const fresh = fakeApi({ firefox: false, session: {}, allTabs });
+  load(fresh.api, false);
+  await settle();
+  assert.deepEqual(await askPlain(fresh.listeners)({ type: "site-paused", host: "files.test" }, popup), { paused: false, site: "" });
+  // A page's script can't pause a site.
+  const page = { id: "ours", url: "https://files.test/", tab: { id: 21, url: "https://files.test/" } };
+  await askPlain(fresh.listeners)({ type: "pause-site", host: "files.test", paused: true }, page);
+  assert.deepEqual(await askPlain(fresh.listeners)({ type: "site-paused", host: "files.test" }, popup), { paused: false, site: "" });
+  // Firefox: the answer to a page load, and a magnet link clicked on the paused site, too.
+  const ff = fakeApi({ firefox: true, session: {} });
+  load(ff.api, true);
+  await settle();
+  const sendFf = askPlain(ff.listeners);
+  await sendFf({ type: "pause-site", host: "files.test", paused: true }, popup);
+  assert.deepEqual(await held(ff.listeners, answer("https://files.test/g.zip", { "Content-Type": "application/zip" })), {});
+  const magnetFrom = { id: "ours", frameId: 0, url: "https://files.test/", tab: { id: 4, url: "https://files.test/list", incognito: false } };
+  assert.deepEqual(await sendFf({ type: "magnet", url: "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567" }, magnetFrom), { taken: false });
+  assert.deepEqual(natives(ff.calls), []);
+  assert.deepEqual(JSON.parse(JSON.stringify(await held(ff.listeners, answer("https://other.test/h.zip", { "Content-Type": "application/zip" }, { requestId: "r2" })))), { cancel: true });
+  ok("#2741 Pause on this site: its downloads stay the browser's at once, II on its tabs, for the session only, undone by another click");
 }
 // #332: Alt (Option on a Mac) held on a link, in the order each browser's events come. page.js
 // says it as the button goes down (pointerdown) and again at the click; the download may come

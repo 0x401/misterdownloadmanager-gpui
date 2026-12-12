@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "หยุดชั่วคราว: การดาวน์โหลดจะยังคงอยู่ในเบราว์เซอร์"
   },
+  "status_site_paused": {
+    "message": "หยุดชั่วคราวบนไซต์นี้: การดาวน์โหลดของไซต์นี้จะยังคงอยู่ในเบราว์เซอร์"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager ไม่ได้ติดตั้ง หรือไม่ได้ตั้งค่าการรวมเบราว์เซอร์"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "หยุดชั่วคราวบน $site$",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "การดาวน์โหลดของไซต์นี้จะไปที่เบราว์เซอร์จนกว่าคุณจะปิดตัวเลือกนี้หรือปิดเบราว์เซอร์"
   },
   "popup_open": {
     "message": "เปิด Mister Download Manager"

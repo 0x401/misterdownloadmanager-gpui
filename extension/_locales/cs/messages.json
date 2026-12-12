@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "Pozastaveno: stahování zůstává v prohlížeči"
   },
+  "status_site_paused": {
+    "message": "Na tomto webu pozastaveno: jeho stahování zůstává v prohlížeči"
+  },
   "status_not_installed": {
     "message": "Aplikace Mister Download Manager není nainstalovaná nebo není nastavená její integrace s prohlížečem"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "Pozastavit na webu $site$",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "Jeho stahování převezme prohlížeč, dokud toto nevypnete nebo prohlížeč nezavřete"
   },
   "popup_open": {
     "message": "Otevřít Mister Download Manager"

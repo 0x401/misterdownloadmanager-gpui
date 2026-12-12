@@ -1033,13 +1033,10 @@ impl Grabber {
             ],
         );
         if picks[0].clicked() {
-            let (pages, images) = (self.hide_pages, self.hide_images);
-            for l in &mut self.links {
-                l.on = !l.hidden(pages, images);
-            }
+            self.check_all(true);
         }
         if picks[1].clicked() {
-            self.links.iter_mut().for_each(|l| l.on = false);
+            self.check_all(false);
         }
 
         self.package_box(ui, o, w);
@@ -1390,22 +1387,7 @@ impl Grabber {
         // As the click had them, even in a slow frame (#1734).
         let mods = crate::list::click_modifiers(ui);
         if let Some(k) = ev.clicked.or(ev.picked.filter(|_| ev.context.is_none())) {
-            let at = rows[k];
-            if mods.shift {
-                let a = self
-                    .anchor
-                    .and_then(|a| rows.iter().position(|r| *r == a))
-                    .unwrap_or(k);
-                self.marked = rows[a.min(k)..=a.max(k)].iter().copied().collect();
-            } else if mods.command && ev.clicked.is_some() {
-                if !self.marked.remove(&at) {
-                    self.marked.insert(at);
-                }
-                self.anchor = Some(at);
-            } else {
-                self.marked = [at].into();
-                self.anchor = Some(at);
-            }
+            self.pick(rows, k, mods.shift, mods.command && ev.clicked.is_some());
         }
         if ev.focused && ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::A)) {
             self.marked = rows.iter().copied().collect();
@@ -1519,6 +1501,36 @@ impl Grabber {
         }
         if let Some(on) = group {
             self.tick_marked(on);
+        }
+    }
+
+    /// Row `k` of `rows` (the list as shown) picked by a click or the arrows (#715): with Shift
+    /// the run from the row the last pick counted from, with Ctrl (`toggle`, a click) that row
+    /// added or dropped, else that row alone.
+    fn pick(&mut self, rows: &[Row], k: usize, shift: bool, toggle: bool) {
+        let at = rows[k];
+        if shift {
+            let a = self
+                .anchor
+                .and_then(|a| rows.iter().position(|r| *r == a))
+                .unwrap_or(k);
+            self.marked = rows[a.min(k)..=a.max(k)].iter().copied().collect();
+        } else if toggle {
+            if !self.marked.remove(&at) {
+                self.marked.insert(at);
+            }
+            self.anchor = Some(at);
+        } else {
+            self.marked = [at].into();
+            self.anchor = Some(at);
+        }
+    }
+
+    /// Check all (`true`: every link that shows, the hidden ones left out) or Uncheck all.
+    fn check_all(&mut self, on: bool) {
+        let (pages, images) = (self.hide_pages, self.hide_images);
+        for l in &mut self.links {
+            l.on = on && !l.hidden(pages, images);
         }
     }
 
@@ -2104,6 +2116,73 @@ mod tests {
             .map(|l| l.name.as_str())
             .collect();
         assert_eq!(off, ["c.bin"], "only the highlighted rows changed");
+    }
+
+    /// Add URL's "Add the page's files instead of the page": the page's files are one package
+    /// named after the page, all ticked; Uncheck all, a click, Shift+click for a run, Ctrl+click
+    /// to add or drop one, then Space (the picked rows ticked together) leave only those
+    /// picked to add; Check all ticks them all again.
+    #[test]
+    fn a_pages_files_are_picked_with_shift_and_ctrl() {
+        let page = Url::parse("https://site.test/downloads/").unwrap();
+        let links: Vec<Url> = [
+            "https://site.test/downloads/",
+            "https://site.test/about.html",
+            "https://site.test/files/one.zip",
+            "https://site.test/files/two.pdf",
+            "https://site.test/files/three.mp3",
+            "https://site.test/files/four.exe",
+            "https://site.test/files/five%20b.mp4",
+        ]
+        .iter()
+        .map(|u| Url::parse(u).unwrap())
+        .collect();
+        let mut g = grabber();
+        g.add(
+            crate::pagefiles::files(&links, &page, &page),
+            String::new(),
+            |_| false,
+        );
+        assert_eq!(g.packages.len(), 1, "one package, the page's");
+        assert_eq!(g.packages[0].name, "site.test/downloads");
+        assert_eq!(g.links.len(), 5);
+        assert!(g.links.iter().all(|l| l.on), "all come ticked");
+        g.packages[0].open = true;
+        let rows = g.view().rows;
+        // The package's row, then its five files.
+        assert_eq!(rows.len(), 6);
+        let row = |name: &str| {
+            let i = g.links.iter().position(|l| l.name == name).unwrap();
+            rows.iter().position(|r| *r == Row::Link(i)).unwrap()
+        };
+        let (two, three, four, five, one) = (
+            row("two.pdf"),
+            row("three.mp3"),
+            row("four.exe"),
+            row("five b.mp4"),
+            row("one.zip"),
+        );
+        g.check_all(false);
+        assert!(g.links.iter().all(|l| !l.on), "Uncheck all");
+        // two.pdf, then Shift to four.exe: a run of three.
+        g.pick(&rows, two, false, false);
+        g.pick(&rows, four, true, false);
+        assert_eq!(g.marked.len(), 3);
+        // Ctrl adds five b.mp4 and drops three.mp3.
+        g.pick(&rows, five, false, true);
+        g.pick(&rows, three, false, true);
+        g.tick_marked(true);
+        let picked: Vec<String> = g
+            .picked()
+            .into_iter()
+            .flat_map(|p| p.links.into_iter().map(|(_, name, _)| name))
+            .collect();
+        assert_eq!(picked, ["two.pdf", "four.exe", "five b.mp4"]);
+        // A plain click picks one alone again; Check all ticks every file.
+        g.pick(&rows, one, false, false);
+        assert_eq!(g.marked.len(), 1);
+        g.check_all(true);
+        assert_eq!(g.picked()[0].links.len(), 5);
     }
 
     #[test]

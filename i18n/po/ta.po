@@ -117,6 +117,15 @@ msgid_plural "Found {n} peers, connecting..."
 msgstr[0] "{n} பியர் கண்டறியப்பட்டது, இணைக்கிறது..."
 msgstr[1] "{n} பியர்கள் கண்டறியப்பட்டன, இணைக்கிறது..."
 
+#. count in listbackup.rs
+#. Import download list: how many downloads Import adds to the list
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "Import adds {n} download to the list."
+msgid_plural "Import adds {n} downloads to the list."
+msgstr[0] ""
+msgstr[1] ""
+
 #. count in rssdlg.rs
 #. RSS feeds window, Download rules: how many articles the feeds hold now that the rule matches (it adds only new ones)
 #. {n} = a number (keep the braces as they are)
@@ -154,13 +163,40 @@ msgstr[0] "இன்னும் {n} பதிவிறக்கம் காத
 msgstr[1] "இன்னும் {n} பதிவிறக்கங்கள் காத்திருக்கின்றன. அவற்றையும் ரத்து செய்ய வேண்டுமா?"
 
 #. count in a dialog box
-#. under "Also delete the files from disk", while it is ticked: how many of the downloads being deleted are finished, whose complete files are deleted from the disk too
+#. under "Also delete the files from disk", after the line saying how many files go to the Recycle Bin or Trash: how many other finished files are deleted for good, with no way to restore them (their drive has no bin, or the bin is off or too small)
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "This also deletes {n} finished file for good."
+msgid_plural "This also deletes {n} finished files for good."
+msgstr[0] ""
+msgstr[1] ""
+
+#. count in a dialog box
+#. under "Also delete the files from disk", while it is ticked: how many of the downloads being deleted are finished, whose complete files are deleted from the disk too (for good: their drive has no Recycle Bin or Trash)
 #. {n} = a number (keep the braces as they are)
 msgctxt "@plural"
 msgid "This also deletes {n} finished file."
 msgid_plural "This also deletes {n} finished files."
 msgstr[0] "இந்த {n} முடிந்த கோப்பையும் நீக்குகிறது."
 msgstr[1] "இந்த {n} முடிந்த கோப்புகளையும் நீக்குகிறது."
+
+#. count in a dialog box
+#. under "Also delete the files from disk", while it is ticked (Windows): how many finished files go to the Recycle Bin, where they can be restored from
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "This also moves {n} finished file to the Recycle Bin."
+msgid_plural "This also moves {n} finished files to the Recycle Bin."
+msgstr[0] ""
+msgstr[1] ""
+
+#. count in a dialog box
+#. under "Also delete the files from disk", while it is ticked (macOS, Linux): how many finished files go to the Trash, where they can be restored from
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "This also moves {n} finished file to the Trash."
+msgid_plural "This also moves {n} finished files to the Trash."
+msgstr[0] ""
+msgstr[1] ""
 
 #. count in the Options window; count in phonesettings.rs
 #. Import settings: above the list of changes; {n} is how many settings Apply changes
@@ -206,6 +242,15 @@ msgid "{chosen} of {n} file · {size}"
 msgid_plural "{chosen} of {n} files · {size}"
 msgstr[0] "{n} கோப்பில் {chosen} தேர்ந்தெடுக்கப்பட்டது · {size}"
 msgstr[1] "{n} கோப்புகளில் {chosen} தேர்ந்தெடுக்கப்பட்டன · {size}"
+
+#. count in listbackup.rs
+#. Import download list: what the file holds; {file} = its name; {version} = the MDM that saved it (like 0.6.0); {n} = how many downloads
+#. {version} = a version number; {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{file} was saved by Mister Download Manager {version} and holds {n} download."
+msgid_plural "{file} was saved by Mister Download Manager {version} and holds {n} downloads."
+msgstr[0] ""
+msgstr[1] ""
 
 #. count in a download's progress window
 #. a connection closed because the server allows only that many
@@ -277,6 +322,15 @@ msgid_plural "{n} downloads"
 msgstr[0] "{n} பதிவிறக்கம்"
 msgstr[1] "{n} பதிவிறக்கங்கள்"
 
+#. count in listbackup.rs
+#. Import download list is done: how many downloads were added to the list
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{n} download added to the list."
+msgid_plural "{n} downloads added to the list."
+msgstr[0] ""
+msgstr[1] ""
+
 #. count in android.rs
 #. a notification's title over several downloads that completed at once; {n} = how many
 #. {n} = a number (keep the braces as they are)
@@ -295,6 +349,15 @@ msgid_plural "{n} downloads finished"
 msgstr[0] "{n} பதிவிறக்கம் நிறைவடைந்தது"
 msgstr[1] "{n} பதிவிறக்கங்கள் நிறைவடைந்தன"
 
+#. count in listbackup.rs
+#. Import download list: downloads of the file that are already in the list (same address, same file): not added again
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{n} download is in the list already and stays as it is."
+msgid_plural "{n} downloads are in the list already and stay as they are."
+msgstr[0] ""
+msgstr[1] ""
+
 #. count in phonekit.rs
 #. {n} = a number (keep the braces as they are)
 msgctxt "@plural"
@@ -303,6 +366,15 @@ msgid_plural "{n} downloads paused"
 msgstr[0] "{n} பதிவிறக்கம் இடைநிறுத்தப்பட்டது"
 msgstr[1] "{n} பதிவிறக்கங்கள் இடைநிறுத்தப்பட்டன"
 
+#. count in listbackup.rs
+#. Export download list saved the file; {n} = how many downloads; {file} = the file's name
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{n} download saved to {file}, with the queues, categories and settings (no passwords or sign-ins)."
+msgid_plural "{n} downloads saved to {file}, with the queues, categories and settings (no passwords or sign-ins)."
+msgstr[0] ""
+msgstr[1] ""
+
 #. count in preview.rs
 #. {n} = a number (keep the braces as they are)
 msgctxt "@plural"
@@ -310,6 +382,24 @@ msgid "{n} download selected"
 msgid_plural "{n} downloads selected"
 msgstr[0] "{n} பதிவிறக்கம் தேர்ந்தெடுக்கப்பட்டது"
 msgstr[1] "{n} பதிவிறக்கங்கள் தேர்ந்தெடுக்கப்பட்டன"
+
+#. count in listbackup.rs
+#. Import download list: rows of a newer MDM's list this version can't read: left out
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{n} download was saved by a newer MDM in a way this version can't read: it is left out."
+msgid_plural "{n} downloads were saved by a newer MDM in a way this version can't read: they are left out."
+msgstr[0] ""
+msgstr[1] ""
+
+#. count in listbackup.rs
+#. Import download list: downloads whose folder in the file isn't on this computer or is a system folder or a startup folder: they save to their category's folder on this computer instead
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{n} download will save to its category's folder on this computer instead: its folder in the file isn't here or isn't one downloads may go to."
+msgid_plural "{n} downloads will save to their category's folder on this computer instead: their folders in the file aren't here or aren't ones downloads may go to."
+msgstr[0] ""
+msgstr[1] ""
 
 #. count in android/notices.rs; count in the main window; count in phone.rs; count in phonesystem.rs
 #. {n} = a number (keep the braces as they are)
@@ -338,9 +428,10 @@ msgid_plural "{n} failed"
 msgstr[0] "{n} தோல்வியடைந்தது"
 msgstr[1] "{n} தோல்வியடைந்தன"
 
-#. count in the main window; count in the Batch download window; count in batchphone.rs; count in a dialog box; count in the Link grabber window; count in the Add torrent window; count in torrentfiles.rs; count in torrentphone.rs; count in zipphone.rs; count in zippreview.rs
+#. count in the main window; count in the Batch download window; count in batchphone.rs; count in a dialog box; count in the Link grabber window; count in statswin.rs; count in the Add torrent window; count in torrentfiles.rs; count in torrentphone.rs; count in zipphone.rs; count in zippreview.rs
 #. how many files the pattern gives in all
 #. Link grabber: a package's row: {n} is its number of links
+#. Statistics window: how many downloads finished, in a list's row
 #. {n} = a number (keep the braces as they are)
 msgctxt "@plural"
 msgid "{n} file"
@@ -568,6 +659,15 @@ msgid_plural "{n} waiting in a queue"
 msgstr[0] "{n} பதிவிறக்கம் வரிசையில் காத்திருக்கிறது"
 msgstr[1] "{n} பதிவிறக்கங்கள் வரிசையில் காத்திருக்கின்றன"
 
+#. count in listbackup.rs
+#. Import download list is done: how many of the file's downloads were in the list already (not added twice)
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "{n} was in the list already."
+msgid_plural "{n} were in the list already."
+msgstr[0] ""
+msgstr[1] ""
+
 #. count in the main window
 #. the tip of MDM's notification area (tray) icon: {n} windows of MDM (Download complete...) wait while a full-screen game, app or presentation is on, and show when the user is back
 #. {n} = a number (keep the braces as they are)
@@ -676,6 +776,12 @@ msgstr "&உதவி"
 msgid "&High"
 msgstr ""
 
+#. message or event log entry in the main window
+#. View menu: a check item; mini mode, a small window of the running downloads that can stay while the main window is hidden
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgid "&Mini mode"
+msgstr ""
+
 #. button in the Scheduler window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 msgid "&New queue"
@@ -685,6 +791,13 @@ msgstr "&புதிய வரிசை"
 #. a torrent's files, right-click menu: give the highlighted files (and folders) the usual download priority
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 msgid "&Normal"
+msgstr ""
+
+#. text in filetreeview.rs
+#. a torrent's files, right-click menu: rename the highlighted file or folder (on the disk too); F2
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#. the trailing ... means it is still going on: keep it
+msgid "&Rename..."
 msgstr ""
 
 #. text in phonesystem.rs
@@ -813,6 +926,11 @@ msgid "<< Hide details"
 msgstr "<< விவரங்களை மறை"
 
 #. text in the Options window
+#. Options → Sites Logins → Cookies for video sites → From a file: the tooltip of the choice and of its box
+msgid "A cookie file you exported from your browser (cookies.txt, or a JSON export). MDM only reads it, again each time, and gives each video's site only that site's cookies. Used when the browser's extension didn't pass the page's own."
+msgstr ""
+
+#. text in the Options window
 #. Options → Accounts: what these accounts are, and the services' rule against sharing
 msgid "A debrid service downloads a file host's link with your own paid account and gives MDM a direct link. Use only your own account: sharing an account or its links breaks the services' terms and can get it suspended. Downloads the browser already started stay as they are."
 msgstr "டீப்ரிட் சேவை, உங்கள் சொந்தக் கட்டணக் கணக்கைப் பயன்படுத்தி கோப்பு ஹோஸ்டின் இணைப்பிலிருந்து கோப்பைப் பதிவிறக்கி, MDM-க்கு நேரடி இணைப்பை வழங்குகிறது. உங்கள் சொந்தக் கணக்கை மட்டுமே பயன்படுத்தவும்: கணக்கையோ அதன் இணைப்புகளையோ பகிர்வது சேவைகளின் விதிமுறைகளை மீறும், மேலும் உங்கள் கணக்கு இடைநிறுத்தப்படலாம். உலாவி ஏற்கனவே தொடங்கிய பதிவிறக்கங்கள் அப்படியே இருக்கும்."
@@ -892,6 +1010,11 @@ msgstr "ஒரு தனிப்பட்ட டோரண்ட்: பொத�
 msgid "A private torrent: your own trackers aren't added"
 msgstr "தனிப்பட்ட டோரண்ட்: சொந்த டிராக்கர்கள் சேர்க்கப்படவில்லை"
 
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the disk (full, gone, a path too long, the file in use)
+msgid "A problem with the disk"
+msgstr ""
+
 #. text in the Options window
 #. Options → Sites Logins → Cookies for video sites: the tooltip of the profile box
 msgid "A profile's name or its folder. Empty: the profile used last. For a browser built on Chromium that isn't listed (Helium, Thorium...), choose Chromium and its profile's folder."
@@ -953,7 +1076,7 @@ msgstr "இந்தக் கணினியில் உள்ள ஒரு �
 msgid "A setting that runs a program is not ticked: tick it only if you trust where the file comes from."
 msgstr "ஒரு நிரலை இயக்கும் அமைப்பு தேர்வு செய்யப்படவில்லை: இக்கோப்பு எங்கிருந்து வருகிறது என்பதில் உங்களுக்கு நம்பிக்கை இருந்தால் மட்டுமே தேர்வு செய்யவும்."
 
-#. message or event log entry in the main window
+#. message or event log entry in the main window; text in torrent downloads
 #. tooltip on the disabled Rename box for a single-file torrent
 msgid "A single-file torrent keeps its name"
 msgstr "ஒற்றைக் கோப்பு டொரண்ட் தன் பெயரைத் தக்கவைத்துக் கொள்ளும்"
@@ -1090,6 +1213,11 @@ msgstr "தொகுப்புப் பதிவிறக்கத்தை�
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 msgid "Add a download (Add URL)"
 msgstr "பதிவிறக்கத்தைச் சேர் (URL சேர்)"
+
+#. text in playlistdlg.rs
+#. a menu button beside the file name template of a playlist's videos: it adds a field (the number, the title...) to the template
+msgid "Add a field"
+msgstr ""
 
 #. text in a download's Properties window
 #. a download's Connection settings on a phone: the row that adds a request header
@@ -1238,6 +1366,11 @@ msgstr "{name} இல் நீட்டிப்பைச் சேர்க்
 #. text in extension.rs
 msgid "Add the free extension: files you download in your browser come here, and videos get a Download button."
 msgstr "இலவச நீட்டிப்பைச் சேர்க்கவும்: உங்கள் உலாவியில் பதிவிறக்கும் கோப்புகள் இங்கே வரும், மேலும் வீடியோக்களுக்கு பதிவிறக்கப் பொத்தான் கிடைக்கும்."
+
+#. text in pagefiles.rs
+#. Add URL window: the check box under the address; when ticked, OK reads the web page at the address and lists the files linked from it to pick from, instead of downloading the page itself
+msgid "Add the page's files instead of the page"
+msgstr ""
 
 #. text in settingsnames.rs; text in the Add torrent window
 #. Torrent settings: add the trackers of a public tracker list (its address in the box below) to torrents that aren't private, so they find more peers
@@ -1457,7 +1590,7 @@ msgstr "அனைத்து பதிவிறக்கங்களும்"
 msgid "All file types"
 msgstr "அனைத்து கோப்பு வகைகளும்"
 
-#. message or event log entry in the main window; text in settingsio.rs; text in standard windows
+#. message or event log entry in the main window; text in the Options window; text in settingsio.rs; text in standard windows
 msgid "All files"
 msgstr "அனைத்து கோப்புகள்"
 
@@ -1488,6 +1621,11 @@ msgstr "பதிவேற்றியவர் அனைத்தையும�
 #. text in helpers.rs
 msgid "All three are open source. MDM gets them from their official releases with its own downloader and checks each file's signature before it runs. About 140 MB, once."
 msgstr "மூன்றும் திறந்த மூலமாகும். MDM தனது பதிவிறக்கியைப் பயன்படுத்தி அவற்றின் அதிகாரப்பூர்வ வெளியீடுகளிலிருந்து பதிவிறக்கி, இயக்குவதற்கு முன் ஒவ்வொரு கோப்பின் கையொப்பத்தையும் சரிபார்க்கிறது. ஒருமுறை மட்டும் சுமார் 140 MB."
+
+#. text in stats.rs
+#. Statistics window: period picker: everything recorded
+msgid "All time"
+msgstr ""
 
 #. text in cnl.rs; text in phonesystem.rs
 #. button in the Click'n'Load window: let this site send links (remembered)
@@ -1573,6 +1711,11 @@ msgstr "வட்டில் இருந்து கோப்பையும�
 #. Options → Remote → aria2 RPC check box: also take calls from other devices, on the addresses chosen in Remote's "Listen on"
 msgid "Also from the local network (Remote's Listen on)"
 msgstr "உள்ளூர் நெட்வொர்க்கிலிருந்தும் (ரிமோட்டின் “கேட்கும் முகவரி”)"
+
+#. text in listbackup.rs
+#. Import download list: tick to bring the file's settings too; Options' import review then shows each change before it is made
+msgid "Also import the settings (you see each change before it is made)"
+msgstr ""
 
 #. checkbox in helpers.rs
 #. Helpers: checkbox under "Keep MDM's helpers up to date automatically": also check and update on a connection the system marks as metered (a phone's hotspot, a capped data plan)
@@ -1670,6 +1813,12 @@ msgstr "இந்த டொரண்டின் இலக்கை மற்ற
 #. said when a torrent would write a file another download in the list already uses; {file} is its path
 msgid "Another download already claims {file}. Choose a different destination."
 msgstr "{file} கோப்பை மற்றொரு பதிவிறக்கம் ஏற்கனவே பயன்படுத்துகிறது. வேறு இலக்கைத் தேர்ந்தெடுக்கவும்."
+
+#. text in torrent downloads
+#. Rename inside a torrent refused: another of its files or folders has this name already; {name} its path in the torrent
+#. {name} = a file name (keep the braces as they are)
+msgid "Another file or folder of this torrent is already named {name}"
+msgstr ""
 
 #. text in batchphone.rs; text in videophone.rs
 #. the phone's Download video page, Save to: another folder, chosen in Android's folder picker
@@ -1937,6 +2086,16 @@ msgstr "பின்வரும் கோப்பு வகைகளை தா
 msgid "Automation API"
 msgstr "தானியங்கு API"
 
+#. text in statswin.rs
+#. Statistics window, Where from: the column of a site's average speed
+msgid "Average speed"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window, Summary: the data over the time spent downloading
+msgid "Average speed:"
+msgstr ""
+
 #. text in countries.rs
 #. a country's name (where a download's server is)
 msgid "Azerbaijan"
@@ -2164,6 +2323,11 @@ msgstr "புர்கினா பாசோ"
 msgid "Burundi"
 msgstr "புருண்டி"
 
+#. text in statswin.rs
+#. Statistics window, Reliability → Records: the day with the most data finished
+msgid "Busiest day:"
+msgstr ""
+
 #. text in the Link grabber window
 #. Link grabber, a link's status: the server asked to try later (429, 503)
 msgid "Busy, try later"
@@ -2177,6 +2341,16 @@ msgstr "பொத்தான் அளவு:"
 #. message or event log entry in the main window
 msgid "by batch download"
 msgstr "மொத்தப் பதிவிறக்கம் மூலம்"
+
+#. text in statswin.rs
+#. Statistics window, Where from: the list of categories (Video, Music...) with their data and files
+msgid "By category"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window, Where from: the list of kinds of download (files, videos, torrents...) with their data and files
+msgid "By kind"
+msgstr ""
 
 #. message or event log entry in the main window
 msgid "by Link grabber"
@@ -2217,7 +2391,7 @@ msgstr "மீண்டும் தொடங்க முடியாது: �
 msgid "Canada"
 msgstr "கனடா"
 
-#. text in android/notices.rs; button in the Batch download window; text in batchphone.rs; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phonesettings.rs; text in a download's progress window; button in the Refresh download address window; text in remote.rs; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; text in torrentphone.rs; button in traypanel.rs; text in the Download video window; text in zipphone.rs; text in zippreview.rs
+#. text in android/notices.rs; button in the Batch download window; text in batchphone.rs; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; button in extracting archives (a download's log, the Archive password window); text in extracting archives (a download's log, the Archive password window); button in the Find window; button in gallerydlg.rs; text in the Link grabber window; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; button in the Options window; text in phonebrowser.rs; text in phonedl.rs; text in phonekit.rs; text in phonesettings.rs; text in a download's progress window; button in the Refresh download address window; text in remote.rs; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; button in torrentfiles.rs; text in torrentphone.rs; button in traypanel.rs; text in the Download video window; text in zipphone.rs; text in zippreview.rs
 #. button: stop downloading the update
 #. the phone's browser: a button, cancel
 msgid "Cancel"
@@ -2368,6 +2542,11 @@ msgstr "மாற்றங்கள்"
 msgid "Changes to check first"
 msgstr "முதலில் சரிபார்க்க வேண்டிய மாற்றங்கள்"
 
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's channel or uploader
+msgid "Channel"
+msgstr ""
+
 #. text in startcheck.rs
 #. button in the window that says what MDM found missing at its start: look again (after fixing it)
 msgid "Check again"
@@ -2437,6 +2616,11 @@ msgstr "தேர்வு செய்யப்பட்டால், சாள
 #. tooltip of "Keep private-window downloads in the list": checked, downloads from a browser's private (incognito) window are saved in the list and survive MDM closing or restarting; unchecked, they are kept in memory only and are gone when MDM closes. Their cookies are never saved.
 msgid "Checked, downloads from a browser's private window are saved in the list and are still there when MDM restarts; unchecked, they are kept in memory only and are gone when MDM closes. Their cookies are never saved"
 msgstr "தேர்ந்தெடுக்கப்பட்டால், உலாவியின் தனிப்பட்ட சாளரத்திலிருந்து பதிவிறக்கங்கள் பட்டியலில் சேமிக்கப்படும், மேலும் MDM மறுதொடக்கம் செய்யப்பட்ட பிறகும் அவை பட்டியலில் இருக்கும்; தேர்ந்தெடுக்கப்படாவிட்டால், அவை நினைவகத்தில் மட்டுமே வைக்கப்பட்டு MDM மூடப்படும்போது நீக்கப்படும். அவற்றின் குக்கீகள் ஒருபோதும் சேமிக்கப்படாது."
+
+#. text in the Options window
+#. tooltip of "Keep download statistics": what the statistics record keeps and what happens when it is unticked
+msgid "Checked, each download that finishes, fails or is removed before finishing is counted in Downloads → Statistics: its size, time, site name and outcome, kept on this computer only. Unchecked, nothing is counted"
+msgstr ""
 
 #. message or event log entry in the main window
 #. event log entry after Recheck: {have} and {total} are sizes ("1.2 GB of 4 GB there")
@@ -2558,6 +2742,16 @@ msgstr "காட்ட வேண்டிய நெடுவரிசைகள�
 msgid "Choose files"
 msgstr "கோப்புகளைத் தேர்வுசெய்க"
 
+#. text in the Options window
+#. Options → Sites Logins → Cookies for video sites → From a file: the title of the window, and the tooltip of the button, that pick the cookie file
+msgid "Choose the cookie file"
+msgstr ""
+
+#. text in the Options window
+#. Options → Sites Logins → Cookies for video sites: From a file chosen, no file named yet
+msgid "Choose the cookie file: until then, no cookies are used."
+msgstr ""
+
 #. text in langpick.rs
 msgid "Choose the language Mister Download Manager shows its windows in:"
 msgstr "Mister Download Manager சாளரங்களைக் காட்டும் மொழியைத் தேர்ந்தெடுக்கவும்:"
@@ -2566,6 +2760,11 @@ msgstr "Mister Download Manager சாளரங்களைக் காட்�
 #. Options → Sites Logins → Cookies for video sites: the title of the window, and the tooltip of the button, that pick a browser profile's folder
 msgid "Choose the profile's folder"
 msgstr "சுயவிவரத்தின் கோப்புறையைத் தேர்ந்தெடுக்கவும்"
+
+#. text in the Download video window
+#. why Download Now is greyed in Download video: "Subtitles only" is chosen, and no subtitles are chosen in the Subtitles list
+msgid "Choose the subtitles to save"
+msgstr ""
 
 #. text in netcheck.rs
 #. the network notice's steps (#2545) for the DNS chosen in MDM's Options that doesn't answer; Connection and DNS are names in MDM's Options
@@ -2655,7 +2854,7 @@ msgstr "கிளிப்போர்டு"
 msgid "Clock:"
 msgstr "கடிகாரம்:"
 
-#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; button in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; button in rssdlg.rs; button in setup.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
+#. text in archtest.rs; text in the Checksum window; text in the main window (menus, toolbar, Categories pane); text in crashui.rs; button in a dialog box; text in a dialog box; button in extension.rs; button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in helpers.rs; button in the download list; text in minimode.rs; button in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonekit.rs; button in rssdlg.rs; button in setup.rs; button in statswin.rs; button in torrentfiles.rs; text in traypanel.rs; text in standard windows
 #. both verbs: Verify = check the file now; Close = close the window
 #. tooltip of the × that closes the Categories pane
 #. verb: closes this window
@@ -2891,6 +3090,16 @@ msgstr "பங்களிப்பாளர்கள்"
 #. a country's name (where a download's server is)
 msgid "Cook Islands"
 msgstr "குக் தீவுகள்"
+
+#. text in settingsnames.rs
+#. Import settings: Options → Sites Logins → Cookies for video sites: the cookie file chosen
+msgid "Cookie file for video sites"
+msgstr ""
+
+#. text in the Options window
+#. Options → Sites Logins → Cookies for video sites → From a file: the file type in its window
+msgid "Cookie files"
+msgstr ""
 
 #. group box title in the Options window; text in settingsnames.rs
 #. Options → Sites Logins: group box title: yt-dlp signs in to video sites with a browser's cookies
@@ -3130,6 +3339,21 @@ msgstr "இருண்ட"
 msgid "Dark Mode support"
 msgstr "டார்க் பயன்முறை ஆதரவு"
 
+#. text in statswin.rs
+#. Statistics window, Summary: the data in the downloads finished in the period
+msgid "Data downloaded:"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window, Summary: the chart's title: data finished each day
+msgid "Data per day"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window, Summary: the chart's title: data finished each month
+msgid "Data per month"
+msgstr ""
+
 #. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
 msgid "Date order:"
 msgstr "தேதி வரிசை:"
@@ -3194,6 +3418,11 @@ msgstr "பிரித்தெடுத்த பிறகு காப்ப�
 #. text in a dialog box; window title in a dialog box
 msgid "Delete category"
 msgstr "வகையை நீக்கவும்"
+
+#. text in statswin.rs
+#. Statistics → Reset statistics...: the question before the statistics record is deleted
+msgid "Delete every download counted in the statistics, for all periods? This can't be undone. The downloads in the list and their files stay as they are."
+msgstr ""
 
 #. message or event log entry in the main window
 #. title of the notice when Delete Missing finds no finished download whose file is gone
@@ -3602,6 +3831,11 @@ msgstr "பதிவிறக்க முன்னேற்றம்: சிற
 #. RSS feeds window: the tab of the rules that add articles by themselves
 msgid "Download rules"
 msgstr "பதிவிறக்க விதிகள்"
+
+#. text in the Options window
+#. the title of the question that comes when "Keep download statistics" is unticked in Options → General
+msgid "Download statistics"
+msgstr ""
 
 #. text in a download's progress window
 #. tab title: how the download is going
@@ -4046,6 +4280,11 @@ msgstr "ஒவ்வொரு இணைப்பும் {ip} இலிரு�
 msgid "Every day"
 msgstr "ஒவ்வொரு நாளும்"
 
+#. text in listbackup.rs
+#. Import download list: every download of the file is in the list already (same address, same file), so there is nothing to add
+msgid "Every download in this file is in your list already."
+msgstr ""
+
 #. text in the Options window; text in settingsnames.rs
 #. Options → Remote → Listen on: the default: each of the computer's private local network addresses (never one the internet reaches)
 msgid "Every local network address"
@@ -4133,6 +4372,11 @@ msgstr "ஏற்றுமதி / இறக்குமதி..."
 msgid "Export and import"
 msgstr "ஏற்றுமதி மற்றும் இறக்குமதி"
 
+#. message or event log entry in the main window
+#. title of the Save dialog of Tasks → Export → Download list backup...
+msgid "Export download list"
+msgstr ""
+
 #. text in settingsio.rs
 msgid "Export settings"
 msgstr "அமைப்புகளை ஏற்றுமதி செய்க"
@@ -4198,8 +4442,9 @@ msgstr "பிரித்தெடுக்கிறது..."
 msgid "Failed"
 msgstr "தோல்வியடைந்தவை"
 
-#. text in a dialog box
+#. text in a dialog box; text in statswin.rs
 #. label over the list of the downloads of the group that failed
+#. Statistics window, Reliability: downloads that failed in the period (each failure counts)
 msgid "Failed:"
 msgstr "தோல்வியடைந்தது:"
 
@@ -4227,6 +4472,11 @@ msgstr "எந்தவொரு பயன்பாட்டிலிருந�
 #. tooltip of "Quick cut, at keyframes" in Download video: what it does
 msgid "Fast: the streams are copied as they are, so the part may start a little before From"
 msgstr "வேகமானது: ஸ்ட்ரீம்கள் அப்படியே நகலெடுக்கப்படுகின்றன, எனவே பகுதி தொடக்க நேரத்திற்கு சற்று முன்னதாகத் தொடங்கலாம்"
+
+#. text in statswin.rs
+#. Statistics window, Reliability → Records: the highest average speed of one download
+msgid "Fastest download:"
+msgstr ""
 
 #. text in phonedl.rs
 #. the phone's sort dialog: the fastest downloads at the top
@@ -4267,6 +4517,11 @@ msgstr "ஒரு நாளைக்கு ஒருமுறை பெறப்
 msgid "ffmpeg: joins picture and sound"
 msgstr "ffmpeg: படம் மற்றும் ஒலியை இணைக்கிறது"
 
+#. text in playlistdlg.rs
+#. hover text over the file name template of a playlist's videos; keep the fields in braces as they are
+msgid "Fields: {number} {title} {channel} {date} {id}, with any text between them"
+msgstr ""
+
 #. text in countries.rs
 #. a country's name (where a download's server is)
 msgid "Fiji"
@@ -4306,6 +4561,11 @@ msgstr "கோப்பு பெயர்"
 msgid "File name or part of the name"
 msgstr "கோப்பு பெயர் அல்லது பெயரின் ஒரு பகுதி"
 
+#. text in the Download video window
+#. label in Download video before the template a playlist's files are named with ({number} - {title}...)
+msgid "File names"
+msgstr ""
+
 #. window title in a download's Properties window
 msgid "File Properties"
 msgstr "கோப்பு பண்புகள்"
@@ -4313,6 +4573,11 @@ msgstr "கோப்பு பண்புகள்"
 #. text in a download's progress window
 msgid "File size"
 msgstr "கோப்பு அளவு"
+
+#. text in the Download video window
+#. the name screen readers give the drop-down after File name in Download video: the file type the video is saved in (MP4 or MKV)
+msgid "File type"
+msgstr ""
 
 #. text in the Options window; text in settingsnames.rs
 #. tab title
@@ -4328,9 +4593,10 @@ msgstr "கோப்பு வகைகள்:"
 msgid "File:"
 msgstr "கோப்பு:"
 
-#. text in batchphone.rs; text in filetreeview.rs; text in phonefiletree.rs; text in phonetorrent.rs; text in a download's progress window; text in torrentphone.rs
+#. text in batchphone.rs; text in filetreeview.rs; text in phonefiletree.rs; text in phonetorrent.rs; text in a download's progress window; text in stats.rs; text in torrentphone.rs
 #. the phone's Batch download: the heading over the files the pattern makes
 #. tab title: the torrent's files
+#. Statistics window: a kind of download: an ordinary file from a web address
 msgid "Files"
 msgstr "கோப்புகள்"
 
@@ -4342,6 +4608,11 @@ msgstr "கோப்புகள் ஏற்கனவே உள்ளன"
 #. label before the box for how many of a gallery's files to download at most
 msgid "Files at most"
 msgstr "அதிகபட்ச கோப்புகள்"
+
+#. text in statswin.rs
+#. Statistics window, Summary: how many downloads finished in the period
+msgid "Files finished:"
+msgstr ""
 
 #. text in the Add torrent window; text in torrentphone.rs
 #. {folder} = the folder the torrent's files are saved in
@@ -4431,8 +4702,9 @@ msgstr "முடிந்த பதிவிறக்கங்கள் இங�
 msgid "Finished files stay; unfinished parts are deleted"
 msgstr "முடிந்த கோப்புகள் இருக்கும்; முடிக்கப்படாத பகுதிகள் நீக்கப்படும்"
 
-#. text in preview.rs
+#. text in preview.rs; text in statswin.rs
 #. label in the preview pane: when the download finished
+#. Statistics window, Reliability: downloads that finished in the period
 msgid "Finished:"
 msgstr "முடிந்தது:"
 
@@ -4465,6 +4737,12 @@ msgstr "வாரத்தின் முதல் நாள்:"
 #. text in the Batch download window; text in batchphone.rs
 msgid "First file:"
 msgstr "முதல் கோப்பு:"
+
+#. text in playlistdlg.rs
+#. under a playlist's file name template: the name the first video will be saved under; {name} is a file name
+#. {name} = a file name (keep the braces as they are)
+msgid "First file: {name}"
+msgstr ""
 
 #. text in the Download video window; text in videophone.rs
 #. a note in Download video while FLAC is chosen: FLAC keeps the site's (already lossy) sound exactly, it can't make it better, the file is only bigger
@@ -4633,6 +4911,16 @@ msgstr "இருந்து"
 msgid "From 1 to 65535; empty for any free port"
 msgstr "1 முதல் 65535 வரை; காலியாக இருந்தால் ஏதேனும் இலவச போர்ட்"
 
+#. text in settingsnames.rs
+#. Import settings: Cookies for video sites: the cookies come from a file the person chose
+msgid "From a file"
+msgstr ""
+
+#. option (radio button) in the Options window
+#. Options → Sites Logins → Cookies for video sites: read the cookies of the file named in the box after it
+msgid "From a file:"
+msgstr ""
+
 #. message or event log entry in the main window
 #. where a download came from, in its log: an image gallery, by gallery-dl
 msgid "from a gallery (gallery-dl)"
@@ -4718,6 +5006,11 @@ msgstr "{low} முதல் {high} வரை"
 msgid "From:"
 msgstr "தொடக்கம்:"
 
+#. text in stats.rs
+#. Statistics window: a kind of download: from an FTP server
+msgid "FTP"
+msgstr ""
+
 #. checkbox in the Options window
 msgid "ftp"
 msgstr "ftp"
@@ -4736,6 +5029,11 @@ msgstr "முழு அளவு"
 #. a country's name (where a download's server is)
 msgid "Gabon"
 msgstr "காபோன்"
+
+#. text in stats.rs
+#. Statistics window: a kind of download: image galleries (gallery-dl)
+msgid "Galleries"
+msgstr ""
 
 #. text in galleryphone.rs
 #. the phone's Download a gallery: gallery-dl has no copy for Android that MDM can install
@@ -5151,9 +5449,15 @@ msgstr "நீங்கள் ப்ராக்ஸியைப் பயன்�
 msgid "Ignore file modification time changes when resuming a download"
 msgstr "பதிவிறக்கத்தை மீண்டும் தொடரும்போது கோப்பு மாற்ற நேர மாற்றங்களைப் புறக்கணி"
 
-#. message or event log entry in the main window; text in the Options window
+#. message or event log entry in the main window; text in listbackup.rs; text in the Options window
+#. button of the Import download list window: adds the file's downloads to the list
 msgid "Import"
 msgstr "இறக்குமதி"
+
+#. message or event log entry in the main window; text in listbackup.rs
+#. title of the window that shows what a download list file holds before it is imported
+msgid "Import download list"
+msgstr ""
 
 #. text in settingsio.rs
 #. button (and the phone's row): Options → Export / Import settings: reads settings from a file, then shows what they change
@@ -5417,6 +5721,18 @@ msgstr "இணைக்க முடியவில்லை."
 msgid "It could not start: {error}"
 msgstr "அது தொடங்க முடியவில்லை: {error}"
 
+#. text in torrent downloads
+#. Rename inside a torrent failed on the disk; {error} the system's reason
+#. {error} = an error message (keep the braces as they are)
+msgid "It couldn't be renamed on the disk: {error}"
+msgstr ""
+
+#. message or event log entry in the main window
+#. event log entry: a file or folder inside a torrent couldn't be renamed, with the reason
+#. {error} = an error message (keep the braces as they are)
+msgid "It couldn't be renamed: {error}"
+msgstr ""
+
 #. message or event log entry in the main window
 msgid "it does not answer. Check that MDM runs there, on the same network."
 msgstr "அது பதிலளிக்கவில்லை. MDM அதே நெட்வொர்க்கில் இயங்குகிறதா எனச் சரிபார்க்கவும்."
@@ -5668,6 +5984,11 @@ msgstr "KB/வி"
 msgid "KBytes/sec"
 msgstr "KB/வி"
 
+#. text in the Options window; text in settingsnames.rs
+#. checkbox, Options → General: MDM keeps its statistics record (one line for each download that finishes, fails or is removed before finishing, read by Downloads → Statistics...); unticked, nothing is recorded
+msgid "Keep download statistics"
+msgstr ""
+
 #. text in helpers.rs
 #. Helpers: checkbox: MDM checks for and installs newer versions of its own yt-dlp, ffmpeg, gallery-dl and Node.js by itself
 msgid "Keep MDM's helpers up to date automatically"
@@ -5696,6 +6017,11 @@ msgstr "பட்டியலில் உள்ளதை வைத்திர�
 #. a country's name (where a download's server is)
 msgid "Kenya"
 msgstr "கென்யா"
+
+#. text in statswin.rs
+#. Statistics window: a note at its foot: the statistics are kept and shown on this computer only
+msgid "Kept on this computer only."
+msgstr ""
 
 #. text in the Add torrent window
 #. Add trackers: under the box
@@ -5761,10 +6087,25 @@ msgstr "லாவோஸ்"
 msgid "larger than a feed can be"
 msgstr "ஊட்டமாக இருக்கக்கூடியதை விட பெரியது"
 
+#. text in statswin.rs
+#. Statistics window, Reliability → Records: the largest file finished
+msgid "Largest file:"
+msgstr ""
+
 #. text in phonedl.rs
 #. the phone's sort dialog: the biggest files at the top
 msgid "Largest first"
 msgstr "பெரியது முதலில்"
+
+#. text in stats.rs
+#. Statistics window: period picker: today and the 29 days before
+msgid "Last 30 days"
+msgstr ""
+
+#. text in stats.rs
+#. Statistics window: period picker: today and the 6 days before
+msgid "Last 7 days"
+msgstr ""
 
 #. text in the Batch download window; text in batchphone.rs
 msgid "Last file:"
@@ -6497,7 +6838,7 @@ msgstr "அளவிடப்பட்டது: {speed}. டாரண்டு�
 msgid "medium"
 msgstr "நடுத்தரம்"
 
-#. text in phonebrowser.rs
+#. text in minimode.rs; text in phonebrowser.rs
 #. the phone's browser: a button, its menu
 msgid "Menu"
 msgstr "மெனு"
@@ -6543,6 +6884,11 @@ msgstr "மெக்சிகோ"
 #. a country's name (where a download's server is)
 msgid "Micronesia"
 msgstr "மைக்ரோனேஷியா"
+
+#. text in minimode.rs; text in the tray icon's menu
+#. mini mode (#2689): a small window of the running downloads, its title (also the View menu's and the tray menu's item)
+msgid "Mini mode"
+msgstr ""
 
 #. text in standard windows
 #. a window's title-bar button: minimizes the window
@@ -6682,6 +7028,11 @@ msgstr "Mister Download Manager இன் X11 சாளரத்திற்க�
 msgid "Mixed"
 msgstr ""
 
+#. text in the Download video window
+#. tooltip of the file type drop-down in Download video (MP4 or MKV); keep MKV and MP4 as they are
+msgid "MKV keeps every sound and subtitle track as it comes, without converting; MP4 plays on more devices"
+msgstr ""
+
 #. text in the Scheduler window
 #. Monday, as short as a calendar's column head (two letters in English)
 msgid "Mo"
@@ -6750,6 +7101,10 @@ msgstr "மேலும் தரங்கள் மற்றும் வடி
 msgid "Morocco"
 msgstr "மொராக்கோ"
 
+#. text in statswin.rs
+msgid "Most common failure reasons"
+msgstr ""
+
 #. text in playlistdlg.rs
 #. a quality in Download video for a whole playlist: each video's best H.264 video with AAC sound, an MP4 that every video editor, TV and phone plays; keep "(H.264 + AAC)" as it is
 msgid "Most compatible (H.264 + AAC)"
@@ -6759,6 +7114,12 @@ msgstr "அதிக இணக்கமானது (H.264 + AAC)"
 #. a choice in the Download video window: the best H.264 video with AAC sound, an MP4 that every video editor, TV and phone plays; keep "(H.264 + AAC)" as it is; {height} is the resolution (1080p)
 msgid "Most compatible (H.264 + AAC) · {height}"
 msgstr "அதிக இணக்கமானது (H.264 + AAC) · {height}"
+
+#. text in statswin.rs
+#. Statistics window, Summary: beside the chart: its tallest bar's data; {size} is e.g. 1.2 GB
+#. {size} = a file size such as "4.2 MB" (keep the braces as they are)
+msgid "Most: {size}"
+msgstr ""
 
 #. text in phoneforms.rs; button in a download's Properties window
 #. verb: move the file to another folder
@@ -6893,7 +7254,7 @@ msgstr "மியான்மர்"
 msgid "N."
 msgstr "எண்."
 
-#. message or event log entry in the main window; text in filetreeview.rs; text in the Link grabber window; text in phonesystem.rs; text in a download's Properties window; text in settingsnames.rs
+#. message or event log entry in the main window; text in filetreeview.rs; text in the Link grabber window; text in phonesystem.rs; text in a download's Properties window; text in settingsnames.rs; text in torrentfiles.rs
 #. the phone's dialog: a queue's name
 #. a request header's name (X-Token), in its form on a phone
 msgid "Name"
@@ -7047,12 +7408,23 @@ msgid "New downloads of every category go to this one folder; their categories s
 msgstr "ஒவ்வொரு வகையின் புதிய பதிவிறக்கங்களும் இந்த ஒரு கோப்புறைக்குச் செல்லும்; அவற்றின் வகைகள் பட்டியலை வரிசைப்படுத்தும். பதிவிறக்கத்தின் கோப்புறையை அதைத் தொடங்கும் சாளரத்தில் மாற்றலாம், மேலும் பட்டியலில் உள்ள பதிவிறக்கங்கள் அவை இருக்கும் இடத்திலேயே இருக்கும்."
 
 #. text in the Options window
+#. the question when "Keep download statistics" is unticked: Yes deletes the statistics record now kept (when OK closes Options), No keeps it
+msgid "New downloads won't be counted any more. Delete the statistics kept so far as well? Yes deletes them when you press OK; No keeps them."
+msgstr ""
+
+#. text in the Options window
 msgid "New exception"
 msgstr "புதிய விதிவிலக்கு"
 
 #. text in the Options window; text in phoneoptions.rs
 msgid "New login"
 msgstr "புதிய உள்நுழைவு"
+
+#. text in torrentfiles.rs
+#. Rename inside a torrent: above the box; {name} the file's or folder's name now. On the disk too, while it downloads or shares
+#. {name} = a file name (keep the braces as they are)
+msgid "New name for {name}:"
+msgstr ""
 
 #. text in phonebrowser.rs
 #. the phone's browser: a command, a new private tab (no history, its own cookies)
@@ -7062,6 +7434,11 @@ msgstr "புதிய தனிப்பட்ட தாவலைத் தி
 #. message or event log entry in the main window; text in phonesystem.rs
 msgid "New queue"
 msgstr "புதிய வரிசை"
+
+#. text in listbackup.rs
+#. Import download list: the queues and categories Import adds; {queues} and {categories} are counts
+msgid "New queues: {queues}. New categories: {categories}."
+msgstr ""
 
 #. text in rssdlg.rs
 #. RSS feeds window: the name a new download rule starts with
@@ -7272,6 +7649,11 @@ msgstr "இந்த வரிசையில் கோப்புகள் இ
 msgid "No files match"
 msgstr "கோப்புகள் எதுவும் பொருந்தவில்லை"
 
+#. message or event log entry in the main window
+#. message after Add URL was given a web page's address with "Add the page's files instead of the page" ticked, when no file was found (or the address wasn't a web page): the address is then added as a download as usual
+msgid "No files were found on this page, or the address isn't a web page. The address itself is added instead."
+msgstr ""
+
 #. text in a dialog box
 msgid "No folders yet"
 msgstr "இதுவரை கோப்புறைகள் இல்லை"
@@ -7457,6 +7839,11 @@ msgstr "இந்தப் பக்கத்தில் ஏதுமில்�
 #. RSS feeds window, Download rules: no feed ticked means the rule watches all of them
 msgid "None ticked: every feed."
 msgstr "எதுவும் டிக் செய்யப்படவில்லை: ஒவ்வொரு ஊட்டமும்."
+
+#. text in statswin.rs
+#. Statistics window: no speed to show (nothing timed in the period)
+msgid "None yet"
+msgstr ""
 
 #. text in phonetorrent.rs; text in a download's progress window
 msgid "None: peers come from the DHT and other peers"
@@ -7668,10 +8055,25 @@ msgstr "அங்கு எதுவும் பதிலளிக்கவி�
 msgid "Nothing finished yet"
 msgstr "இன்னும் எதுவும் முடியவில்லை"
 
+#. text in listbackup.rs
+#. Import download list: imported downloads come in stopped and imported queues with their schedule off; the user turns a schedule on in Scheduler (the queue's settings)
+msgid "Nothing imported starts by itself: unfinished downloads come in stopped and new queues with their schedule off (turn it on in the queue's settings)."
+msgstr ""
+
+#. text in listbackup.rs
+#. Import download list: what an import never does
+msgid "Nothing in your list is changed or removed. Passwords and sign-ins are never in the file."
+msgstr ""
+
 #. message or event log entry in the main window
 #. the phone's empty Downloading filter: its title
 msgid "Nothing is downloading"
 msgstr "எதுவும் பதிவிறக்கப்படவில்லை"
+
+#. text in statswin.rs
+#. Statistics window: nothing recorded in the period
+msgid "Nothing recorded in this period yet. Downloads count here once they finish, fail or are removed before finishing."
+msgstr ""
 
 #. message or event log entry in the main window
 msgid "Nothing to download in {item}: drop links, a .torrent file, or a list of addresses (.txt, .ef2)."
@@ -7710,6 +8112,11 @@ msgstr "தற்போது: {value}"
 msgid "Number"
 msgstr "எண்"
 
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's number in the list (01, 02...)
+msgid "Number in the list"
+msgstr ""
+
 #. text in requestedit.rs
 #. Site rule / a download's Connection settings: check box before the number box; unticked, the number set in Options → Connection applies
 msgid "Number of connections:"
@@ -7729,6 +8136,7 @@ msgid "October"
 msgstr "அக்டோபர்"
 
 #. option (radio button) in the Options window; text in settingsnames.rs
+#. Options → Sites Logins → Cookies for video sites: don't read any browser's cookies (the default)
 #. Import settings: an on/off setting's value: off
 msgid "Off"
 msgstr "ஆஃப்"
@@ -7781,7 +8189,7 @@ msgstr "இணைய இணைப்பு இல்லை"
 msgid "Offline ({status})"
 msgstr "இணைப்பில் இல்லை ({status})"
 
-#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; text in moved.rs; button in the Options window; text in phonebrowser.rs; text in phonekit.rs; button in a download's Properties window; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; text in zipphone.rs; text in zippreview.rs
+#. button in the Batch download window; button in categories.rs; text in the Checksum window; button in a dialog box; text in a dialog box; text in extracting archives (a download's log, the Archive password window); text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in langpick.rs; text in moved.rs; button in the Options window; text in phonebrowser.rs; text in phonekit.rs; button in a download's Properties window; button in the Scheduler window; button in sharelimits.rs; text in sharelimits.rs; button in softgl.rs; button in the Add torrent window; button in torrentfiles.rs; text in zipphone.rs; text in zippreview.rs
 #. the phone's browser: OK
 msgid "OK"
 msgstr "சரி"
@@ -7902,6 +8310,11 @@ msgstr "கோப்பு வகைகள் பக்கத்தில் எ
 #. checkbox in Download video: download only a part of the video or sound; the From and To boxes follow it
 msgid "Only a part"
 msgstr "ஒரு பகுதி மட்டும்"
+
+#. text in the Download video window
+#. why the file type (MP4 or MKV) is greyed in Download video: the choice is a sound alone or the subtitles alone, which keep their own file types
+msgid "Only a video can be saved as MKV: a sound alone and subtitles keep their own files"
+msgstr ""
 
 #. text in the Scheduler window
 #. the Scheduler, under "Wake the computer to run this queue" (Linux): the computer's wake alarm can be set by an administrator only
@@ -8038,7 +8451,7 @@ msgstr "Mister Download Manager உடன் மேக்னட் இணைப�
 msgid "Open McAfee → Firewall → Settings → Internet Connections for Programs, and give Mister Download Manager full access (or Add {program})."
 msgstr "McAfee → Firewall → Settings → Internet Connections for Programs என்பதைத் திறந்து, Mister Download Manager க்கு முழு அணுகலை வழங்கவும் (அல்லது {program} ஐ Add செய்யவும்)."
 
-#. text in the tray icon's menu; text in traypanel.rs
+#. text in minimode.rs; text in the tray icon's menu; text in traypanel.rs
 #. the notification-area icon's panel (#1365): its button that opens the main window (also the tray menu's first item)
 msgid "Open Mister Download Manager"
 msgstr "Mister Download Manager ஐத் திற"
@@ -8428,6 +8841,11 @@ msgstr "பியர்கள்"
 msgid "Peers were found, but none answered yet. A firewall or a VPN may be blocking the connections."
 msgstr "பியர்கள் கண்டறியப்பட்டன, ஆனால் இன்னும் யாரும் பதிலளிக்கவில்லை. ஃபயர்வால் அல்லது VPN இணைப்புகளைத் தடுக்கலாம்."
 
+#. text in statswin.rs
+#. Statistics window: label before the period picker
+msgid "Period:"
+msgstr ""
+
 #. option (radio button) in the Scheduler window
 msgid "Periodic synchronization"
 msgstr "காலமுறை ஒத்திசைவு"
@@ -8481,6 +8899,11 @@ msgstr "வரிசைகளுடன் திட்டமிடவும்"
 #. verb: plays the sound
 msgid "Play"
 msgstr "இயக்கவும்"
+
+#. text in settingsnames.rs
+#. Import settings: the template a playlist's videos are named with (Download video, File names)
+msgid "Playlist file names"
+msgstr ""
 
 #. text in regional.rs; text in the Scheduler window
 #. after noon, after a time of day (12-hour clock). Its pair is "AM": write both the same way (this language's own short marks, or both kept as AM and PM)
@@ -8804,6 +9227,12 @@ msgstr "கிராஷ் தரவைப் படிக்கிறது…"
 msgid "Reading the file list..."
 msgstr "கோப்புப் பட்டியலைப் படிக்கிறது..."
 
+#. text in statswin.rs
+#. Statistics window: while the record is being read
+#. the trailing ... means it is still going on: keep it
+msgid "Reading the statistics..."
+msgstr ""
+
 #. text in the Add torrent window; text in torrentphone.rs
 #. the trailing ... means it is still going on: keep it
 msgid "Reading the torrent..."
@@ -8876,6 +9305,11 @@ msgstr "மீண்டும் சரிபார்த்தல் தோல�
 msgid "Recording..."
 msgstr "பதிவுசெய்கிறது..."
 
+#. text in statswin.rs
+#. Statistics window, Reliability: the period's records (largest file, fastest download, busiest day)
+msgid "Records"
+msgstr ""
+
 #. message or event log entry in the main window; text in archtest.rs
 #. window title, verb: download the file again from the start
 msgid "Redownload"
@@ -8919,6 +9353,11 @@ msgstr "பிராந்திய"
 #. RSS feeds window, Download rules: the two boxes above hold regular expressions
 msgid "Regular expressions"
 msgstr "சாதாரண வெளிப்பாடுகள்"
+
+#. text in statswin.rs
+#. Statistics window: the tab with finished, failed and cancelled downloads, failure reasons and records
+msgid "Reliability"
+msgstr ""
 
 #. text in phonebrowser.rs
 #. the phone's browser: a button, load the page again
@@ -9013,15 +9452,21 @@ msgstr "{name} ஐப் பட்டியலிலிருந்து அக
 msgid "Removed \"{name}\""
 msgstr "“{name}” நீக்கப்பட்டது"
 
+#. text in statswin.rs
+#. Statistics window, Reliability: downloads removed from the list before they finished, in the period
+msgid "Removed before finishing:"
+msgstr ""
+
 #. text in phonesystem.rs
 #. the phone's message after a download left a queue
 msgid "Removed from the queue"
 msgstr "வரிசையிலிருந்து நீக்கப்பட்டது"
 
-#. text in phonesystem.rs; text in a download's progress window; text in torrent_rename.rs
+#. message or event log entry in the main window; text in phonefiletree.rs; text in phonesystem.rs; text in a download's progress window; text in torrent_rename.rs; window title in torrentfiles.rs; text in torrentfiles.rs
 #. the phone's queue page: the top bar's button that renames the queue
 #. noun: label before the deferred new file or folder name in the progress window
 #. noun: label before the new file or folder name in Add torrent
+#. title of the box that renames a file or folder inside a torrent (Torrent → Files..., right-click → Rename...)
 msgid "Rename"
 msgstr "பெயர் மாற்று"
 
@@ -9029,6 +9474,17 @@ msgstr "பெயர் மாற்று"
 #. a button on the phone's Add a link sheet: renames the file to download
 msgid "Rename the file"
 msgstr "கோப்பை மறுபெயரிடவும்"
+
+#. text in torrentfiles.rs
+#. Rename inside a torrent: under the box
+msgid "Renamed on the disk too; the torrent goes on sharing it under the new name."
+msgstr ""
+
+#. message or event log entry in the main window
+#. event log entry: a file or folder inside a torrent was renamed (Torrent → Files..., Rename); {name} its new name
+#. {name} = a file name (keep the braces as they are)
+msgid "Renamed to {name}"
+msgstr ""
 
 #. text in the Batch download window
 #. group box title: what the * in the address is replaced with (numbers or letters)
@@ -9070,6 +9526,17 @@ msgstr "இந்தப் பக்கத்தில் கோரிக்க�
 #. button in the Columns dialog: put the columns back as they first were (order, widths, all shown)
 msgid "Reset"
 msgstr "மீட்டமை"
+
+#. text in statswin.rs
+#. the title of the question Statistics → Reset statistics... asks
+msgid "Reset statistics"
+msgstr ""
+
+#. text in statswin.rs; button in statswin.rs
+#. Statistics window: a button: deletes the statistics record, after a question
+#. the trailing ... means it opens a window: keep it
+msgid "Reset statistics..."
+msgstr ""
 
 #. text in crashui.rs
 #. crash report window button: start MDM again
@@ -9834,6 +10301,11 @@ msgstr "பதிவிறக்கம் முடிந்த உரையா�
 msgid "Show download progress dialog when a download starts"
 msgstr "பதிவிறக்கம் தொடங்கும் போது பதிவிறக்க முன்னேற்ற உரையாடலைக் காட்டு"
 
+#. text in the Options window; text in phoneoptions.rs; text in settingsnames.rs
+#. checkbox, Options → Regional: every download speed shown (the list, the progress window, the tray) in Kbit/s, Mbit/s or Gbit/s instead of KB/sec and MB/sec; sizes and speed limits stay in bytes
+msgid "Show download speeds in bits per second (Mbit/s)"
+msgstr ""
+
 #. text in the Options window; text in settingsnames.rs
 #. checkbox: a click on MDM's icon in the notification area (system tray) shows a small panel over it with the downloads now running, their progress, Pause and Cancel; unticked, the click shows or hides the main window
 msgid "Show downloads when the notification area icon is clicked"
@@ -10194,6 +10666,17 @@ msgstr "அதன் சில தொகுதிகள் இன்னும்
 msgid "Some of the torrent's files are already in this folder:"
 msgstr "டொரண்டின் சில கோப்புகள் ஏற்கனவே இந்தக் கோப்புறையில் உள்ளன:"
 
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason none of the others
+msgid "Something else"
+msgstr ""
+
+#. text in torrent downloads
+#. Rename inside a torrent refused: something with the new name is already in its folder on the disk; {name} the new name
+#. {name} = a file name (keep the braces as they are)
+msgid "Something named {name} is already in the torrent's folder"
+msgstr ""
+
 #. text in phonedl.rs
 msgid "Sort"
 msgstr "வரிசைப்படுத்து"
@@ -10481,6 +10964,16 @@ msgstr "பயன்பாட்டுடன் தொடங்குகிற�
 msgid "State"
 msgstr "நிலை"
 
+#. text in statswin.rs
+#. the Statistics window's title (Downloads → Statistics...)
+msgid "Statistics"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window, at the right of the period: the statistics record is turned off (Options → General → Keep download statistics), so downloads that end now aren't counted
+msgid "Statistics are off: new downloads aren't counted."
+msgstr ""
+
 #. text in the Link grabber window; group box title in the Options window; text in phonedl.rs; text in a download's progress window; text in the Scheduler window; text in torrentfiles.rs
 #. the phone's sort dialog: grouped by status (downloading, paused, finished...)
 #. noun: label before the download's state
@@ -10677,10 +11170,30 @@ msgstr "{language} மொழியில் உள்ள வசனங்கள�
 msgid "Subtitles in {language} couldn't be downloaded: {site} refused (too many requests)."
 msgstr "{language} மொழிக்கான வசனங்களைப் பதிவிறக்க முடியவில்லை: {site} மறுத்துவிட்டது (அதிகமான கோரிக்கைகள்)."
 
+#. text in the Download video window
+#. a choice in the Download video window, after the "Audio only" ones: only the subtitles chosen in the Subtitles list, saved as files (.srt), without the video
+msgid "Subtitles only"
+msgstr ""
+
+#. text in the Download video window
+#. why Part (and the chapters) are greyed in Download video: "Subtitles only" is chosen, which downloads no video
+msgid "Subtitles only downloads no video"
+msgstr ""
+
+#. text in the Download video window
+#. why "Put them into the video" is greyed in Download video: "Subtitles only" is chosen, which saves them as files without the video
+msgid "Subtitles only saves them as files, without the video"
+msgstr ""
+
 #. text in countries.rs
 #. a country's name (where a download's server is)
 msgid "Sudan"
 msgstr "சூடான்"
+
+#. text in statswin.rs
+#. Statistics window: the tab with the totals and the chart of data per day
+msgid "Summary"
+msgstr ""
 
 #. text in the Options window; text in phoneoptions.rs; text in the Scheduler window; text in settingsnames.rs
 msgid "Sunday"
@@ -11124,6 +11637,11 @@ msgstr "{n} வினாடிகளில் கணினி அணைக்க
 msgid "the connection closed before the part was complete"
 msgstr "பகுதி நிறைவடைவதற்கு முன்பே இணைப்பு மூடப்பட்டது"
 
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the connection failed (no network, a timeout, a refused connection)
+msgid "The connection failed"
+msgstr ""
+
 #. text in the Download video window
 #. the phone's Download video page: the connection to the site broke off while the page was read (a network filter, a weak connection)
 msgid "The connection to the site broke off. Check the phone's internet connection, then look it up again."
@@ -11259,6 +11777,11 @@ msgstr "கோப்பு சேதமடைந்து வந்துள்�
 msgid "The file at that address has changed on the server."
 msgstr "அந்த முகவரியில் உள்ள கோப்பு சேவையகத்தில் மாற்றப்பட்டுள்ளது."
 
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the file on the server changed, or the server couldn't resume it
+msgid "The file changed on the server"
+msgstr ""
+
 #. text in errors.rs
 msgid "the file changed on the server"
 msgstr "சேவையகத்தில் கோப்பு மாறிவிட்டது"
@@ -11272,7 +11795,8 @@ msgstr "கோப்பை நகர்த்த முடியவில்ல�
 msgid "The file could not be moved: {error}"
 msgstr "கோப்பை நகர்த்த முடியவில்லை: {error}"
 
-#. message or event log entry in the main window; text in the Options window; text in settingsio.rs
+#. message or event log entry in the main window; text in listbackup.rs; text in the Options window; text in settingsio.rs
+#. Import download list couldn't open or read the file picked; {error} is the system's reason
 #. Options → Export / Import settings: Import from a file couldn't open or read the file picked; {error} is the system's reason
 #. {error} = an error message (keep the braces as they are)
 msgid "The file could not be read: {error}"
@@ -11456,6 +11980,16 @@ msgstr "ப்ராக்ஸியின் பயனர் பெயர் ம
 msgid "The queue \"{queue}\" is due to start"
 msgstr "\"{queue}\" வரிசை தொடங்க வேண்டிய நேரம் வந்துவிட்டது"
 
+#. text in trash.rs
+#. after "{file} could not be deleted from the disk: ": the Recycle Bin wouldn't take the file, so it stayed (Windows would have deleted it for good)
+msgid "the Recycle Bin can't take it (it is turned off for that drive, or the file is too big for it)"
+msgstr ""
+
+#. text in win32.rs
+#. after "{file} could not be deleted from the disk: ": the Recycle Bin didn't take the file, which is still in its folder
+msgid "the Recycle Bin didn't take it"
+msgstr ""
+
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #. why updates could not be checked: the newest release on the site has no number
 msgid "the release has no version"
@@ -11570,6 +12104,11 @@ msgstr "சேவையகத்தில் ஒரு சிக்கல் உ
 msgid "the server is busy ({status}); try again later"
 msgstr "சேவையகம் பிஸியாக உள்ளது ({status}); பின்னர் மீண்டும் முயற்சிக்கவும்"
 
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the server answered with an error code; {code} is its number (404, 503)
+msgid "The server refused (HTTP {code})"
+msgstr ""
+
 #. text in phonesystem.rs
 #. why a download failed (phone): the server refused access (403); the link may have expired
 msgid "The server refused access. The link may have expired: get a new one."
@@ -11621,6 +12160,11 @@ msgstr "தளத்தை அணுக முடியவில்லை: ம�
 msgid "The site doesn't say how long this video is"
 msgstr "இந்த வீடியோ எவ்வளவு நேரம் நீடிக்கும் என்று தளம் கூறவில்லை"
 
+#. text in stats.rs
+#. Statistics window, Reliability: a failure reason: the site sent a web page, a bot check or asked to wait
+msgid "The site held it back"
+msgstr ""
+
 #. text in errors.rs
 #. why a download failed (#701): a file host answered with its own web page (a countdown before the link, a captcha, a sign-in) where the file was expected. The browser gets past it; MDM's browser extension then hands the real file back to MDM
 msgid "the site sent a web page instead of the file (a waiting page, a captcha or a sign-in): open the link in your browser, finish there, and the download comes back to MDM"
@@ -11630,6 +12174,11 @@ msgstr "தளம் கோப்பிற்குப் பதிலாக ஒ
 #. the Download video window: the site's page came cut short or the connection dropped while yt-dlp read it (asked twice already)
 msgid "The site stopped sending the page partway through. Check the connection and look the page up again in a moment."
 msgstr "தளம் பக்கத்தை பாதியிலேயே அனுப்புவதை நிறுத்திவிட்டது. இணைப்பைச் சரிபார்த்து, சிறிது நேரத்தில் பக்கத்தை மீண்டும் பார்க்கவும்."
+
+#. text in the Download video window
+#. the Download video window: the site asked for a sign-in; Options → Sites Logins → Cookies for video sites is From a file, and that file gave no working sign-in for the site
+msgid "The site wants you signed in, and your cookie file has no working sign-in for it. Sign in to the site in your browser, export its cookies to that file again, then try again."
+msgstr ""
 
 #. text in the Download video window
 #. the Download video window: the site asked for a sign-in although the browser's extension passed the page's cookies
@@ -11710,6 +12259,23 @@ msgstr "தளத்தின் பாதுகாப்புச் சான�
 msgid "the site's security certificate was revoked by its issuer, so MDM won't trust it"
 msgstr "தளத்தின் பாதுகாப்புச் சான்றிதழ் அதன் வழங்குநரால் ரத்து செய்யப்பட்டது, எனவே MDM அதை நம்பாது"
 
+#. text in statswin.rs
+#. Statistics window: the record couldn't be read; {error} is the system's reason
+#. {error} = an error message (keep the braces as they are)
+msgid "The statistics couldn't be read: {error}"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window: a note at its foot: Reset statistics... failed; {error} is the system's reason
+#. {error} = an error message (keep the braces as they are)
+msgid "The statistics couldn't be reset: {error}"
+msgstr ""
+
+#. text in statswin.rs
+#. Statistics window: a note at its foot after Reset statistics...: the record was emptied
+msgid "The statistics were reset."
+msgstr ""
+
 #. text in crashui.rs
 #. crash report window: the symbols couldn't be downloaded; the report still works
 msgid "The symbols couldn't be fetched: some lines of the report show addresses instead of names (the developers can still read them)."
@@ -11781,6 +12347,11 @@ msgstr "ஏற்கனவே உள்ள கோப்புகளைப் ப
 msgid "The trackers could not be added: {error}"
 msgstr "டிராக்கர்களைச் சேர்க்க முடியவில்லை: {error}"
 
+#. text in trash.rs
+#. after "{file} could not be deleted from the disk: ": the Trash (macOS, Linux) wouldn't take the file, so it stayed
+msgid "the Trash can't take it"
+msgstr ""
+
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend)
 #. {error} = an error message (keep the braces as they are)
 msgid "The update couldn't be installed: {error}"
@@ -11851,6 +12422,11 @@ msgstr "இந்தப் பெயரில் ஏற்கனவே ஒரு
 #. Send to device: why it was not sent: not enough free space on the device
 msgid "there is not enough free space on it."
 msgstr "அதில் போதுமான இலவச இடம் இல்லை."
+
+#. text in listbackup.rs
+#. Import download list: the file picked is empty
+msgid "There is nothing to import: the file is empty."
+msgstr ""
 
 #. text in settingsio.rs
 #. Options → Export / Import settings: Paste text or Import from a file found nothing to read
@@ -11971,6 +12547,12 @@ msgstr "இந்தச் சாதனத்தின் பெயர்"
 msgid "This download is made by the page itself, and can't be handed to Mister Download Manager."
 msgstr "இந்த பதிவிறக்கம் பக்கத்தால் உருவாக்கப்பட்டது, மேலும் Mister Download Manager க்கு வழங்க முடியாது."
 
+#. text in listbackup.rs
+#. Import download list: the file was saved by a newer version of MDM whose list this one can't read; {version} = that version, like 0.9.0
+#. {version} = a version number (keep the braces as they are)
+msgid "This download list was saved by a newer Mister Download Manager ({version}), and this version can't read its downloads. Update MDM, then import it again."
+msgstr ""
+
 #. text in rssdlg.rs
 #. RSS feeds window: in the empty list of articles of a feed that has none
 msgid "This feed has no articles right now."
@@ -12002,10 +12584,24 @@ msgstr "இந்தக் கோப்பு சர்வரில் உள்
 msgid "this file is packed in a way MDM can't unpack from the server ({method}): download the whole archive"
 msgstr "இந்தக் கோப்பு MDM சர்வரிலிருந்து அன் பேக் செய்ய முடியாத வகையில் பேக் செய்யப்பட்டுள்ளது ({method}): முழு காப்பகத்தையும் பதிவிறக்கவும்"
 
+#. text in listbackup.rs
+msgid "This file is too large to be a download list."
+msgstr ""
+
 #. text in remote.rs
 #. remote control page (on a phone): the file chosen is too large for a .torrent file
 msgid "This file is too large to be a torrent."
 msgstr "இந்தக் கோப்பு ஒரு டோரண்டாக இருக்க முடியாத அளவுக்குப் பெரியது."
+
+#. text in listbackup.rs
+#. Import download list: the file picked is something else than a download list saved with Tasks → Export → Download list backup...
+msgid "This file isn't a Mister Download Manager download list. Save one with Tasks → Export → Download list backup... in the other MDM."
+msgstr ""
+
+#. text in torrent downloads
+#. Rename inside a torrent: the file or folder isn't in it (any more)
+msgid "This file isn't in the torrent"
+msgstr ""
 
 #. message or event log entry in the main window
 #. a download's log: its folder can't be written, so it goes on in another folder; {folder} = that folder
@@ -12079,6 +12675,11 @@ msgstr "இந்த பட்டியலில் வீடியோக்க�
 msgid "This magnet link names no trackers and the DHT is off, so no peer can be found."
 msgstr "இந்த மேக்னட் இணைப்பில் டிராக்கர்கள் குறிப்பிடப்படவில்லை, மேலும் DHT முடக்கப்பட்டுள்ளது, எனவே பியர்களைக் கண்டறிய முடியாது."
 
+#. text in torrent downloads
+#. Rename inside a torrent refused: the name typed can't be a file or folder name
+msgid "This name can't be used: it is empty, holds a character such as / \\ : * ? \" < > |, or ends with a dot or a space"
+msgstr ""
+
 #. text in a download's progress window
 #. reason shown on the Rename box when the entered name is a reserved device name on Windows (CON, NUL, COM1…)
 msgid "This name is reserved by Windows"
@@ -12089,6 +12690,7 @@ msgstr "இந்தப் பெயர் Windows ஆல் ஒதுக்க�
 #. why "Split into chapters" is greyed: ffmpeg (a helper program) is not installed
 #. why Part is greyed in Download video: ffmpeg (a helper program) is not installed
 #. why the thumbnail-as-cover checkbox is greyed: ffmpeg (a helper program) is not installed
+#. why the file type (MP4 or MKV) is greyed in Download video: ffmpeg (a helper program) is not installed
 #. why "Put them into the video" is greyed: ffmpeg (a helper program) is not installed
 msgid "This needs ffmpeg"
 msgstr "இதற்கு ffmpeg தேவை"
@@ -12227,6 +12829,11 @@ msgstr "இந்த வீடியோ பாதுகாக்கப்பட�
 msgid "This video needs you to be signed in. Use the Download video button over it in your browser, which passes your sign-in on, or choose your browser in Options → Sites Logins → Cookies for video sites."
 msgstr "இந்த வீடியோவைப் பார்க்க நீங்கள் உள்நுழைந்திருக்க வேண்டும். உங்கள் உள்நுழைவு விவரங்களை அனுப்பும், உங்கள் உலாவியில் வீடியோவின் மேலே உள்ள பதிவிறக்க வீடியோ பொத்தானைப் பயன்படுத்தவும் அல்லது விருப்பங்கள் → தள உள்நுழைவுகள் → வீடியோ தளங்களுக்கான குக்கீகள் என்பதில் உங்கள் உலாவியைத் தேர்ந்தெடுக்கவும்."
 
+#. text in stats.rs
+#. Statistics window: period picker: since January 1
+msgid "This year"
+msgstr ""
+
 #. text in errors.rs
 #. Zip preview (#1775): a ZIP split over several files (volumes): its files can't be fetched one by one
 msgid "this ZIP is split over several files, so its files can't be downloaded one by one: download every part"
@@ -12297,6 +12904,11 @@ msgstr "தேர்ந்தெடுக்கப்பட்டது: {files}
 msgid "Time left"
 msgstr "மீதமுள்ள நேரம்"
 
+#. text in statswin.rs
+#. Statistics window, Summary: the time downloads were receiving data (paused, queued or waiting doesn't count)
+msgid "Time spent downloading:"
+msgstr ""
+
 #. text in sharelimits.rs
 #. the phone's Share limits page: how long a finished torrent may share without sending anything to anyone
 msgid "Time without uploading"
@@ -12306,6 +12918,11 @@ msgstr "பதிவேற்றம் செய்யப்படாத நே�
 #. a country's name (where a download's server is)
 msgid "Timor-Leste"
 msgstr "திமோர்-லெஸ்டே"
+
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's title
+msgid "Title"
+msgstr ""
 
 #. text in videophone.rs
 #. the phone's Download video page, Only a part: where the part ends
@@ -12335,6 +12952,11 @@ msgstr "Mister Download Manager மூடப்பட்டிருக்கு
 #. text in the Batch download window; text in batchphone.rs
 msgid "To:"
 msgstr "க்கு:"
+
+#. text in stats.rs
+#. Statistics window: period picker: since midnight
+msgid "Today"
+msgstr ""
 
 #. text in phone.rs
 #. the phone's download row: when it finished, today; {time} = 10:42 or 10:42 AM
@@ -12371,6 +12993,11 @@ msgstr "டோங்கா"
 #. text in errors.rs
 msgid "too many redirects"
 msgstr "அதிகமான வழிமாற்றுகள்"
+
+#. text in statswin.rs
+#. Statistics window, Where from: the sites MDM downloaded the most data from (host names only)
+msgid "Top sites"
+msgstr ""
 
 #. text in settingsnames.rs
 #. Import settings: Speed Limiter: the top speed of all downloads together
@@ -12425,8 +13052,9 @@ msgstr "டோரண்ட் அமைப்புகள்"
 msgid "Torrent settings say to use the proxy, but Proxy / Socks has no SOCKS5 proxy"
 msgstr "டோரண்ட் அமைப்புகள் ப்ராக்ஸியைப் பயன்படுத்தச் சொல்கின்றன, ஆனால் ப்ராக்ஸி / சாக்ஸ் என்பதில் SOCKS5 ப்ராக்ஸி இல்லை"
 
-#. text in the download list (sizes, speeds, status); text in phonesettings.rs
+#. text in the download list (sizes, speeds, status); text in phonesettings.rs; text in stats.rs
 #. category name: torrent downloads (BitTorrent)
+#. Statistics window: a kind of download: torrents and magnet links
 msgid "Torrents"
 msgstr "டோரண்ட்கள்"
 
@@ -12555,7 +13183,8 @@ msgstr "முடிந்ததும் கணினியை அணைக்�
 msgid "Turn off now"
 msgstr "இப்போது அணைக்கவும்"
 
-#. text in the tray icon's menu
+#. text in statswin.rs; button in statswin.rs; text in the tray icon's menu
+#. Statistics window: a button: turns the statistics record back on (Options → General → Keep download statistics)
 #. verb: turn the Speed Limiter on
 msgid "Turn on"
 msgstr "இயக்கவும்"
@@ -12873,6 +13502,11 @@ msgstr "புதுப்பிக்கிறது…"
 msgid "Upload"
 msgstr "பதிவேற்றம்"
 
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the day the video was uploaded
+msgid "Upload date"
+msgstr ""
+
 #. text in phonesettings.rs; text in settingsnames.rs
 #. the phone's Settings → Torrents: the speed all torrents upload at, at most
 msgid "Upload limit"
@@ -13181,6 +13815,11 @@ msgstr "{version} பதிப்பு தயாராக உள்ளது: �
 msgid "Video"
 msgstr "வீடியோ"
 
+#. text in settingsnames.rs
+#. Import settings: the file type videos are saved in (Download video: MP4 or MKV)
+msgid "Video file type"
+msgstr ""
+
 #. text in phonebrowser.rs
 #. the phone's browser: a chip over the page: a video was found
 msgid "Video found"
@@ -13190,6 +13829,11 @@ msgstr "வீடியோ கண்டறியப்பட்டது"
 #. a step of the first start's setup window: yt-dlp, ffmpeg and Node.js, the programs that download videos
 msgid "Video helpers"
 msgstr "வீடியோ உதவியாளர்கள்"
+
+#. text in playlistdlg.rs
+#. a field of a playlist's file name template: the video's id on its site
+msgid "Video id"
+msgstr ""
 
 #. text in the Download video window
 msgid "Video lookups use yt-dlp (about 23 MB, checked against its signature)."
@@ -13210,8 +13854,9 @@ msgstr "வீடியோ கருவிகள்"
 msgid "Video: {folder}"
 msgstr "வீடியோ: {folder}"
 
-#. text in phonesettings.rs; text in playlistdlg.rs
+#. text in phonesettings.rs; text in playlistdlg.rs; text in stats.rs
 #. what a screen reader calls the list of a playlist's videos
+#. Statistics window: a kind of download: videos from a page (yt-dlp)
 msgid "Videos"
 msgstr "வீடியோக்கள்"
 
@@ -13473,6 +14118,11 @@ msgstr "முடிந்ததும் {name} பகிரப்படுவ�
 msgid "Where downloads are saved"
 msgstr "பதிவிறக்கங்கள் சேமிக்கப்படும் இடம்"
 
+#. text in statswin.rs
+#. Statistics window: the tab with data by category, by kind of download and by site
+msgid "Where from"
+msgstr ""
+
 #. text in settingsio.rs
 #. Import settings: what a changed setting does (the proxy, DNS, site rules)
 msgid "Where MDM's connections go"
@@ -13531,6 +14181,11 @@ msgstr "Windows இந்த வழியில் குறிக்கப்�
 #. Options → Accounts: Windows Credential Manager didn't answer, so the sign-ins stay in MDM's settings, encrypted so that only this Windows account can read them
 msgid "Windows Credential Manager didn't answer, so sign-ins and passwords are kept in MDM's settings, encrypted for your Windows account."
 msgstr "Windows நற்சான்றிதழ் மேலாளர் பதிலளிக்கவில்லை, எனவே உள்நுழைவு விவரங்களும் கடவுச்சொற்களும் MDM அமைப்புகளில் வைக்கப்பட்டுள்ளன; உங்கள் Windows கணக்கால் மட்டுமே படிக்கக்கூடிய வகையில் குறியாக்கம் செய்யப்பட்டுள்ளன."
+
+#. text in win32.rs
+#. after "{file} could not be deleted from the disk: ": the file was meant for the Recycle Bin, but Windows erased it instead (it can't be restored)
+msgid "Windows deleted it for good instead of moving it to the Recycle Bin"
+msgstr ""
 
 #. text in winupdate.rs
 #. Windows 7: Windows' own installer is installing the update (its window and the administrator prompt are Windows'); {kb} = its number
@@ -14313,6 +14968,12 @@ msgstr "{n} பதிவிறக்கம் இடைநிறுத்தப�
 #. {n} = a number (keep the braces as they are)
 msgid "{n} download removed"
 msgstr "{n} பதிவிறக்கம் நீக்கப்பட்டது"
+
+#. text in statswin.rs
+#. Statistics window: lines of the record that couldn't be read (cut short, edited); {n} is how many
+#. {n} = a number (keep the braces as they are)
+msgid "{n} lines of the record couldn't be read and are left out."
+msgstr ""
 
 #. text in zipphone.rs; text in zippreview.rs
 #. Zip preview, under the list: {n} files of the ZIP aren't listed because MDM can't take them out on their own: encrypted ones, ones packed in a way MDM can't unpack from the server, links, or names that would leave their folder; the whole archive still downloads
@@ -15192,6 +15853,12 @@ msgid "Its address is in Options → File types, addresses left to the browser."
 msgstr "அதன் முகவரி விருப்பத்தேர்வுகள் → கோப்பு வகைகள், உலாவியில் விடப்பட்ட முகவரிகளில் உள்ளது."
 
 #. text in the browser extension
+#. under the switch Pause on (site) at the top of the toolbar button's popup: what the switch does and how long it lasts
+msgctxt "extension"
+msgid "Its downloads go to the browser until you turn this off or close the browser"
+msgstr "இதை அணைக்கும் வரை அல்லது உலாவியை மூடும் வரை அதன் பதிவிறக்கங்கள் உலாவிக்குச் செல்லும்"
+
+#. text in the browser extension
 #. said briefly in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads) when a download's file can't be opened, copied or shared
 msgctxt "extension"
 msgid "Its file is no longer where it was saved (moved or deleted)."
@@ -15584,6 +16251,13 @@ msgid "Pause it first."
 msgstr "முதலில் இடைநிறுத்தவும்."
 
 #. text in the browser extension
+#. switch at the top of the toolbar button's popup: on, this web site's downloads go to the browser's own download manager for now (until the switch is turned off or the browser is closed); the site name follows
+#. {site} = a web site's name such as "example.com" (keep the braces as they are)
+msgctxt "extension"
+msgid "Pause on {site}"
+msgstr "{site} இல் இடைநிறுத்து"
+
+#. text in the browser extension
 #. screen readers' name of a running download's Pause button in the Downloads tab of the toolbar button's popup (the list of Mister Download Manager's newest downloads)
 msgctxt "extension"
 msgid "Pause {file}"
@@ -15595,6 +16269,12 @@ msgstr "{file}ஐ இடைநிறுத்து"
 msgctxt "extension"
 msgid "Paused"
 msgstr "இடைநிறுத்தப்பட்டது"
+
+#. text in the browser extension
+#. tooltip of the extension's toolbar button on a tab whose site the user paused with the popup's Pause on (site) switch
+msgctxt "extension"
+msgid "Paused on this site: its downloads stay with the browser"
+msgstr "இந்தத் தளத்தில் இடைநிறுத்தப்பட்டது: அதன் பதிவிறக்கங்கள் உலாவியிலேயே இருக்கும்"
 
 #. text in the browser extension
 #. status when the user switched off taking downloads in the toolbar button's popup
@@ -16282,6 +16962,20 @@ msgid "&Classic"
 msgstr "கிளாசிக்(&C)"
 
 #. menu command in the main window
+#. the window menu (a right-click on the title bar)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgctxt "menu"
+msgid "&Close"
+msgstr ""
+
+#. menu command in minimode.rs
+#. mini mode's menu (#2689): closes the small window of downloads (MDM keeps running)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgctxt "menu"
+msgid "&Close mini mode"
+msgstr ""
+
+#. menu command in the main window
 #. header menu: opens the dialog that chooses the list's columns
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
 #. the trailing ... means it opens a window: keep it
@@ -16306,6 +17000,15 @@ msgstr "&நீக்கு"
 msgctxt "menu"
 msgid "&Delete All Completed"
 msgstr "முடிந்த அனைத்தையும் நீக்கு(&D)"
+
+#. menu command in the main window
+#. Tasks → Export submenu: save the whole download list (downloads, queues, categories, settings) to one file, to restore it here or on another computer
+#. Tasks → Import submenu: read a download list backup (saved with Tasks → Export → Download list backup...) and add its downloads to the list
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#. the trailing ... means it opens a window: keep it
+msgctxt "menu"
+msgid "&Download list backup..."
+msgstr ""
 
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -16398,6 +17101,13 @@ msgstr "சிக்கலைப் புகாரளி(&R)"
 msgctxt "menu"
 msgid "&Reset columns"
 msgstr "நெடுவரிசைகளை &மீட்டமை"
+
+#. menu command in the main window
+#. the window menu (a right-click on the title bar): the window back to its size before it was maximized
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgctxt "menu"
+msgid "&Restore"
+msgstr ""
 
 #. menu command in the main window
 #. Tasks menu: the RSS feeds window (feeds of torrents, and rules that add them)
@@ -16911,6 +17621,13 @@ msgid "Luna"
 msgstr "Luna"
 
 #. menu command in the main window
+#. the window menu (a right-click on the title bar)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgctxt "menu"
+msgid "Ma&ximize"
+msgstr ""
+
+#. menu command in the main window
 #. View → Draw with: a graphics system's name (Apple's), usually kept as is
 msgctxt "menu"
 msgid "Metal"
@@ -16933,6 +17650,13 @@ msgstr "Metal ஆனது மென்பொருள் ரெண்டரர�
 msgctxt "menu"
 msgid "Metro"
 msgstr "Metro"
+
+#. menu command in the main window
+#. the window menu (a right-click on the title bar)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgctxt "menu"
+msgid "Mi&nimize"
+msgstr ""
 
 #. menu command in the main window
 #. & marks the keyboard shortcut letter: keep one & before a letter of the translation
@@ -17221,6 +17945,21 @@ msgid "Start now"
 msgstr "இப்போது தொடங்கு"
 
 #. menu command in the main window
+#. menu item: opens the Statistics window (how much, how fast and from where MDM downloaded)
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+#. the trailing ... means it opens a window: keep it
+msgctxt "menu"
+msgid "Stat&istics..."
+msgstr ""
+
+#. menu command in minimode.rs
+#. mini mode's menu (#2689): a check item; its window stays over other windows
+#. & marks the keyboard shortcut letter: keep one & before a letter of the translation
+msgctxt "menu"
+msgid "Stay on &top"
+msgstr ""
+
+#. menu command in the main window
 #. verb: stops the queue
 msgctxt "menu"
 msgid "Stop"
@@ -17472,6 +18211,12 @@ msgstr "{n} GB"
 #. unit after a number in the download list (sizes, speeds, status)
 #. {n} = a number (keep the braces as they are)
 msgctxt "unit"
+msgid "{n} Gbit/s"
+msgstr ""
+
+#. unit after a number in the download list (sizes, speeds, status)
+#. {n} = a number (keep the braces as they are)
+msgctxt "unit"
 msgid "{n} KB"
 msgstr "{n} KB"
 
@@ -17484,6 +18229,12 @@ msgstr "{n} KB/வி"
 #. unit after a number in the download list (sizes, speeds, status)
 #. {n} = a number (keep the braces as they are)
 msgctxt "unit"
+msgid "{n} Kbit/s"
+msgstr ""
+
+#. unit after a number in the download list (sizes, speeds, status)
+#. {n} = a number (keep the braces as they are)
+msgctxt "unit"
 msgid "{n} MB"
 msgstr "{n} MB"
 
@@ -17492,3 +18243,9 @@ msgstr "{n} MB"
 msgctxt "unit"
 msgid "{n} MB/sec"
 msgstr "{n} MB/வி"
+
+#. unit after a number in the download list (sizes, speeds, status)
+#. {n} = a number (keep the braces as they are)
+msgctxt "unit"
+msgid "{n} Mbit/s"
+msgstr ""

@@ -201,6 +201,23 @@ INERT = [
     "art/**",
     ".well-known/**",
     ".claude/**",
+    # Rules files AI coding agents read (tools/dev/ai_rules.py writes them): read by no build.
+    ".aider.conf.yml",
+    ".augment-guidelines",
+    ".clinerules",
+    ".cursorrules",
+    ".windsurfrules",
+    ".rules",
+    ".amazonq/**",
+    ".continue/**",
+    ".cursor/**",
+    ".grok/**",
+    ".junie/**",
+    ".kiro/**",
+    ".openhands/**",
+    ".roo/**",
+    ".trae/**",
+    ".windsurf/**",
     ".impeccable/**",
     ".github/FUNDING.yml",
     ".github/dependabot.yml",
@@ -231,8 +248,14 @@ INERT = [
     # The crash relay (a Cloudflare Worker): tested by its own workflow, crash-relay.yml, on every
     # pull request that touches it; read by no crate.
     "services/crash-relay/**",
+    # The comment guard (hides "paste this" lures in issues and discussions): tested by its own
+    # workflow, comment-guard.yml, on every pull request that touches it; read by no crate.
+    "tools/comment-guard/**",
     "tools/demo-cli.ps1",
     "tools/ui-click.ps1",
+    # The Linux desktop entry and AppStream metadata for a Flatpak: installed by its manifest,
+    # read by no crate.
+    "data/linux/**",
 ]
 
 # Lines of a diff that change a help link: help.rs' test reads every crate's and the extension's

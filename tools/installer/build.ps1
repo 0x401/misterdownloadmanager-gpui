@@ -95,7 +95,7 @@ if (-not $NoBuild) {
       # (crates/engine/src/browserlike.rs AVAILABLE).
       & (Join-Path $root "tools\win7\cargo.ps1") -Arch $Arch build --release --no-default-features -p mdm-app -p mdm-nmhost -p mdm-cli -p mdm-mcp
     } else {
-      & cargo build --release --target $target -p mdm-app -p mdm-nmhost -p mdm-cli -p mdm-mcp
+      & cargo build --locked --release --target $target -p mdm-app -p mdm-nmhost -p mdm-cli -p mdm-mcp
     }
     if ($LASTEXITCODE) { throw "cargo build failed" }
   } finally {

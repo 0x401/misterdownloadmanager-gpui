@@ -8096,6 +8096,26 @@ pub fn combo_light(
     combo_light_icons(ui, rc, items, &[], selected, enabled, id)
 }
 
+/// [`combo_light`] named `name` (English, translated here) for screen readers: one with no
+/// caption of its own before it, beside another control on that control's row (Download video's
+/// file type, after File name).
+pub fn combo_light_named(
+    ui: &mut Ui,
+    rc: Rect,
+    items: &[&str],
+    selected: usize,
+    enabled: bool,
+    id: &str,
+    name: &str,
+) -> Option<usize> {
+    let chosen = combo_light(ui, rc, items, selected, enabled, id);
+    let button = widget_id(ui, ("combo-light", id)).with("button");
+    let name = crate::i18n::t(name).to_owned();
+    ui.ctx()
+        .accesskit_node_builder(button, |node| node.set_label(name));
+    chosen
+}
+
 /// [`combo_light`] whose items start with `icons` (one per item, by index; none past its end),
 /// on its face and in its list (#2008): Options' category, Download Later's queue, Sites Logins'
 /// browser. The same icon each thing has elsewhere in MDM.
@@ -8484,6 +8504,21 @@ pub fn close_button(ui: &mut Ui, rc: Rect, id: &str, tip: &str) -> Response {
     ui.painter().line_segment([a, b], ink);
     ui.painter()
         .line_segment([pos2(a.x, b.y), pos2(b.x, a.y)], ink);
+    resp
+}
+
+/// The flat icon button with three dots drawn in the text ink: opens a borderless window's own
+/// menu (mini mode's, #2689), as its right-click does. `tip` is English, translated here.
+pub fn menu_dots_button(ui: &mut Ui, rc: Rect, id: &str, tip: &str) -> Response {
+    let resp = icon_button_light(ui, rc, id, true, tip);
+    let c = rc.center().round();
+    for dx in [-4.0, 0.0, 4.0] {
+        ui.painter().rect_filled(
+            Rect::from_min_size(c + vec2(dx - 1.0, -1.0), vec2(2.0, 2.0)),
+            0.0,
+            LIGHT_TEXT(),
+        );
+    }
     resp
 }
 
@@ -9788,56 +9823,71 @@ pub mod caption {
             cv.rows(at, shade);
             return;
         };
-        // Opaque: nothing behind the window shows there.
-        let outside = crate::pixels::over(shade(0.0), outside);
         let r = (radius * cv.ppp())
             .round()
             .min(at.width() as f32 / 2.0)
             .max(0.0);
         let n = r as i32;
-        for x0 in [at.x0, at.x1 - n] {
-            let corner = crate::pixels::Px {
-                x0,
-                y0: at.y0,
-                x1: x0 + n,
-                y1: at.y0 + n,
-            };
-            cv.fill_px(corner, outside);
+        // Opaque: nothing behind the window shows there. A transparent outside stays so (a
+        // transparent window, chromeapply's Shape::Alpha: what is behind the window shows).
+        if outside != Color32::TRANSPARENT {
+            let outside = crate::pixels::over(shade(0.0), outside);
+            for x0 in [at.x0, at.x1 - n] {
+                let corner = crate::pixels::Px {
+                    x0,
+                    y0: at.y0,
+                    x1: x0 + n,
+                    y1: at.y0 + n,
+                };
+                cv.fill_px(corner, outside);
+            }
         }
         cv.rounded_rows(at, [r, r, 0.0, 0.0], shade);
     }
 
-    /// The window's top corners as its bar paints them: None (square, nothing painted outside
-    /// the window) where the system rounds them itself ([`system_rounds_corners`]), where the
-    /// theme's are square, or where its `corners.fallback` says `square`; with `paint`, their
-    /// radius and the frame's outer ring, painted outside them (none without a ring).
+    /// The window's top corners as its bar paints them ([`crate::chromeapply::bar_paints_corners`]
+    /// over the window's capabilities, [`frame_capabilities`]): None (square, nothing painted
+    /// outside the window) where the system shapes them itself (Windows 11's preference, Windows
+    /// 7's region), where the theme's are square, or where its `corners.fallback` says `square`;
+    /// with `paint`, their radius and the frame's outer ring, painted outside them (none without
+    /// a ring).
     fn bar_corners(
         ch: &crate::chromespec::Chrome,
         pal: &crate::palette::Palette,
         active: bool,
     ) -> Option<(f32, Color32)> {
-        use crate::chromespec::Fallback;
-        let c = &ch.corners;
-        if c.top <= 0.0 || c.fallback == Fallback::Square || system_rounds_corners() {
+        let caps = FRAME_CAPS.with(|c| c.get());
+        if !crate::chromeapply::bar_paints_corners(&caps, ch) {
             return None;
         }
-        ch.rings(pal, active).first().map(|ring| (c.top, *ring))
+        ch.rings(pal, active)
+            .first()
+            .map(|ring| (ch.corners.top, *ring))
     }
 
-    /// Whether the system rounds a drawn window's corners itself: Windows 11 (asked for by
-    /// win32::caption_less). Windows 10 and 7 don't, so a theme's corners follow its
-    /// `corners.fallback` there.
-    fn system_rounds_corners() -> bool {
-        #[cfg(windows)]
-        {
-            crate::win32::windows_11()
-        }
-        // Linux and macOS keep the system's title bar until their platform steps (theme API
-        // steps 8 and 9), which say what their window managers can shape.
-        #[cfg(not(windows))]
-        {
-            false
-        }
+    thread_local! {
+        /// The next title bar's window's capabilities ([`frame_capabilities`]).
+        static FRAME_CAPS: std::cell::Cell<crate::chromeapply::Capabilities> =
+            const { std::cell::Cell::new(DEFAULT_CAPS) };
+    }
+
+    /// Until a window says otherwise: the system rounds the corners where it can (Windows 11),
+    /// else they follow the theme's `corners.fallback`.
+    const DEFAULT_CAPS: crate::chromeapply::Capabilities = crate::chromeapply::Capabilities {
+        shape: if cfg!(windows) {
+            crate::chromeapply::Shape::Preference
+        } else {
+            crate::chromeapply::Shape::None
+        },
+        ..crate::chromeapply::Capabilities::NATIVE
+    };
+
+    /// Tell the next [`title_bar`] what its window's system can do with its frame
+    /// (`crate::chromeapply::capabilities`): which of its corners the bar paints. Each system's
+    /// window calls it from its own step of the theme API (7 Windows, 8 Linux, 9 macOS).
+    #[allow(dead_code)]
+    pub fn frame_capabilities(caps: crate::chromeapply::Capabilities) {
+        FRAME_CAPS.with(|c| c.set(caps));
     }
 
     /// What a drawn title bar did: the button pressed, and where its buttons and its icon are (in
@@ -10015,10 +10065,15 @@ pub mod caption {
             Some(cv) => cv.text(ui.ctx(), &galley, drawn.min, ink),
             None => p.galley(drawn.min, galley, ink),
         }
-        if let Some(cv) = canvas {
+        if let Some(mut cv) = canvas {
+            // A transparent window's rounded corners cut the bar too ([`frame_clip`]).
+            if let Some((window, radii)) = FRAME_CLIP.with(|c| c.take()) {
+                cv.clip(cv.to_px(window), radii.map(|r| r * ppp));
+            }
             let id = widget_id(ui, "caption-canvas");
             p.set(slot, cv.shape(ui.ctx(), id));
         }
+        FRAME_CLIP.with(|c| c.set(None));
         let label = ui.interact(drawn, widget_id(ui, "caption-title"), Sense::hover());
         // The window's own name says the title to screen readers (where the system speaks for
         // the title bar); elsewhere the label does.
@@ -10044,6 +10099,116 @@ pub mod caption {
             buttons: rects,
             icon,
             top,
+        }
+    }
+
+    thread_local! {
+        /// The next title bar's window outline on a transparent window: the window's box (points)
+        /// and its corners' radii (nw, ne, sw, se, points), outside which nothing is painted.
+        static FRAME_CLIP: std::cell::Cell<Option<(Rect, [f32; 4])>> = const { std::cell::Cell::new(None) };
+    }
+
+    /// Tell the next [`title_bar`] that its window is transparent with its corners rounded
+    /// (client-side decorations where a compositor runs, `chromeapply::Shape::Alpha`): `window`
+    /// the window's box inside its shadow's margin, `radii` its corners (top, bottom) in points.
+    /// The bar is cut along the window's outline, as [`window_frame`] cuts the frame, the way a
+    /// window region cuts both on Windows 7.
+    #[cfg_attr(windows, allow(dead_code))]
+    pub fn frame_clip(window: Rect, radii: [f32; 2]) {
+        let [t, b] = radii;
+        FRAME_CLIP.with(|c| c.set(Some((window, [t, t, b, b]))));
+    }
+
+    /// The frame MDM draws round a window where no system frame is (client-side decorations,
+    /// theme API step 8; docs/themes.md): `f`'s rings round `window` (points, the window inside
+    /// its shadow's margin) from the frame's own boxes (`FrameApply::strips`, as every system
+    /// paints them), and its painted shadow in the margin between `window` and `outer` (the whole
+    /// window). With `alpha` (a transparent window) the frame is cut along the window's rounded
+    /// corners. Composed on the processor in four bands, so a window's size changes only the
+    /// bands' pixels.
+    #[cfg_attr(windows, allow(dead_code))]
+    pub fn window_frame(
+        ui: &Ui,
+        outer: Rect,
+        window: Rect,
+        f: &crate::chromeapply::FrameApply,
+        active: bool,
+        alpha: bool,
+    ) {
+        use egui::emath::GuiRounding;
+        let p = ui.painter();
+        let ppp = ui.ctx().pixels_per_point();
+        let window = window.round_to_pixels(ppp);
+        let [l, t, r, b] = f.widths.map(|w| f32::from(w) / ppp);
+        let [rt, rb] = if alpha { f.corners } else { [0.0; 2] };
+        // The shadow: a soft dark glow under the window, a little lower than it, in the margin
+        // only (the window covers the rest; its margin takes no input: unix::csd).
+        if f.shadow_margin > 0 && window != outer {
+            let shade = Color32::from_black_alpha(if active { 70 } else { 40 });
+            let blur = f32::from(f.shadow_margin) / ppp * 1.5;
+            let under = window.translate(vec2(0.0, 2.0));
+            let bands = [
+                Rect::from_min_max(outer.min, pos2(outer.max.x, window.min.y)),
+                Rect::from_min_max(pos2(outer.min.x, window.max.y), outer.max),
+                Rect::from_min_max(
+                    pos2(outer.min.x, window.min.y),
+                    pos2(window.min.x, window.max.y),
+                ),
+                Rect::from_min_max(
+                    pos2(window.max.x, window.min.y),
+                    pos2(outer.max.x, window.max.y),
+                ),
+            ];
+            for (i, band) in bands.into_iter().enumerate() {
+                if band.width() <= 0.0 || band.height() <= 0.0 {
+                    continue;
+                }
+                let mut cv = crate::pixels::Canvas::new(band, ppp);
+                cv.glow(under, rt, blur, shade);
+                p.add(cv.shape(ui.ctx(), widget_id(ui, ("frame-shadow", i))));
+            }
+        }
+        if l + t + r + b <= 0.0 {
+            return;
+        }
+        let whole = crate::pixels::Canvas::new(window, ppp);
+        let at = whole.to_px(window);
+        let strips = f.strips(at.width(), at.height(), active);
+        // The bands as tall as the corners reach, so their cut is in them.
+        let (top, bottom) = (t.max(rt), b.max(rb));
+        let bands = [
+            Rect::from_min_max(window.min, pos2(window.max.x, window.min.y + top)),
+            Rect::from_min_max(pos2(window.min.x, window.max.y - bottom), window.max),
+            Rect::from_min_max(
+                pos2(window.min.x, window.min.y + top),
+                pos2(window.min.x + l, window.max.y - bottom),
+            ),
+            Rect::from_min_max(
+                pos2(window.max.x - r, window.min.y + top),
+                pos2(window.max.x, window.max.y - bottom),
+            ),
+        ];
+        for (i, band) in bands.into_iter().enumerate() {
+            if band.width() <= 0.0 || band.height() <= 0.0 {
+                continue;
+            }
+            let mut cv = crate::pixels::Canvas::new(band, ppp);
+            let o = cv.to_px(window);
+            for ([x0, y0, x1, y1], colour) in &strips {
+                cv.fill_px(
+                    crate::pixels::Px {
+                        x0: o.x0 + x0,
+                        y0: o.y0 + y0,
+                        x1: o.x0 + x1,
+                        y1: o.y0 + y1,
+                    },
+                    *colour,
+                );
+            }
+            if alpha && (rt > 0.0 || rb > 0.0) {
+                cv.clip(o, [rt, rt, rb, rb].map(|v| v * ppp));
+            }
+            p.add(cv.shape(ui.ctx(), widget_id(ui, ("frame-band", i))));
         }
     }
 
@@ -13509,4 +13674,49 @@ example.org"; // values typed in, not texts to translate
         assert_eq!(b, (second.to_owned(), Some(Toggled::False)));
         assert_eq!(focus, ids[0].accesskit_id());
     }
+}
+
+/// A bar chart of `values` in `rc` (the Statistics window's data per day, #2434): one bar each,
+/// as tall as its share of the largest, in the meters' fill, on a baseline; each bar's `tips`
+/// shows on hover, and the whole chart reads as its tips to a screen reader.
+pub fn bar_chart(ui: &Ui, rc: Rect, values: &[u64], tips: &[String], id: &str) {
+    let p = ui.painter();
+    let c = crate::theme::colors();
+    let most = values.iter().copied().max().unwrap_or(0).max(1) as f32;
+    let n = values.len().max(1) as f32;
+    let step = rc.width() / n;
+    let gap = if step >= 6.0 {
+        (step / 4.0).floor().max(1.0)
+    } else {
+        0.0
+    };
+    for (k, v) in values.iter().enumerate() {
+        let x0 = mx(rc.left() + step * k as f32 + gap / 2.0);
+        let x1 = mx(rc.left() + step * (k + 1) as f32 - gap / 2.0).max(x0 + 1.0);
+        let h = (rc.height() - 1.0) * (*v as f32 / most);
+        let top = (rc.bottom() - 1.0 - h).round();
+        if *v > 0 {
+            p.rect_filled(
+                Rect::from_min_max(
+                    pos2(x0, top.min(rc.bottom() - 2.0)),
+                    pos2(x1, rc.bottom() - 1.0),
+                ),
+                0.0,
+                c.meter_fill,
+            );
+        }
+        if let Some(tip) = tips.get(k) {
+            let column = Rect::from_min_max(pos2(x0, rc.top()), pos2(x1, rc.bottom()));
+            ui.interact(column, widget_id(ui, (id, k)), Sense::hover())
+                .on_hover_text(tip);
+        }
+    }
+    hline(
+        p,
+        rc.left(),
+        rc.right() - 1.0,
+        rc.bottom() - 1.0,
+        GROUP_LINE(),
+    );
+    readable(ui, rc, (id, "all"), &tips.join(", "));
 }

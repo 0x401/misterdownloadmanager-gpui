@@ -7,6 +7,7 @@ mod browsericons;
 mod categories;
 mod checksum;
 mod chrome;
+mod chromeapply;
 mod chromespec;
 mod clipbatch;
 mod clipboard;
@@ -51,6 +52,7 @@ mod langpick;
 mod launch;
 mod linkparts;
 mod list;
+mod listbackup;
 mod lookwatch;
 mod metered;
 mod model;
@@ -97,11 +99,14 @@ mod sharelimits;
 // The offer of Mesa's software renderer (#476): Windows only, where WARP draws without a card;
 // Linux and macOS have their own software OpenGL.
 mod moved;
+mod pagefiles;
 mod setup;
 mod sitewait;
 #[cfg(windows)]
 mod softgl;
 mod startcheck;
+mod stats;
+mod statswin;
 mod store;
 mod sysprogress;
 mod theme;
@@ -113,6 +118,7 @@ mod torrentdlg;
 mod torrentfiles;
 mod torrents;
 mod transfer;
+mod trash;
 #[cfg(not(target_os = "android"))]
 mod tray;
 // Android has no notification-area icon: the app's ongoing notification stands for it there.
@@ -120,6 +126,8 @@ mod tray;
 #[path = "tray/none.rs"]
 mod tray;
 mod traypanel;
+// Mini mode (#2689): a small window of the running downloads, beside the hidden main window.
+mod minimode;
 // Android's platform calls (re-exported by unix.rs), also built here for their tests.
 #[cfg(any(target_os = "android", feature = "android-core"))]
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
@@ -696,7 +704,7 @@ fn app() -> eframe::Result {
     #[cfg(target_os = "linux")]
     unix::prepare_file_icons();
     // What an earlier update set aside (old programs, a Mac's old app, downloaded files).
-    update::tidy();
+    update::tidy(after_update);
     // The command channel opens now, before the window: the browser's host that started MDM
     // waits for it, and what arrives meanwhile is handled at the first frame. Without it the
     // app still works; it just can't receive commands.
@@ -853,6 +861,30 @@ fn app() -> eframe::Result {
     }
     if offscreen() {
         viewport = viewport.with_position(offscreen_at());
+    }
+    // Linux: transparent where a compositor composes it, for a drawn look's corners and shadow
+    // (unix::csd, theme API step 8); its visual can't change once it exists.
+    #[cfg(target_os = "linux")]
+    if unix::csd::transparent_main() {
+        viewport = viewport.with_transparent(true);
+    }
+    // Linux: built without the window manager's decorations when it starts in a drawn look, so
+    // the window manager places the window itself where it was saved, not its frame there
+    // (stripped at the first frame instead, xfwm4 kept the window where its frame had put it:
+    // a few pixels further at each start).
+    #[cfg(target_os = "linux")]
+    if unix::csd::undecorated_main(theme::draws_caption(&theme::startup_id(
+        &loaded.settings.theme,
+    ))) {
+        viewport = viewport.with_decorations(false);
+    }
+    // macOS: a window that can be transparent, for a drawn look's title bar (theme API step 9,
+    // unix::frame_apply): the outside of its rounded corners is left so. Only a window made so
+    // gets a surface with an alpha channel; the System look paints the whole window, and
+    // frame_apply makes it opaque again.
+    #[cfg(target_os = "macos")]
+    {
+        viewport = viewport.with_transparent(true);
     }
     // Hidden from its first frame on (eframe keeps a root window built hidden so), until the
     // app knows whether its tray icon is shown (app.rs at_login).
@@ -1022,6 +1054,24 @@ impl eframe::App for Shared {
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         eframe::App::ui(&mut *self.0.borrow_mut(), ui, frame);
+    }
+
+    /// Linux, a transparent main window (a theme's drawn chrome where a compositor runs, theme
+    /// API step 8), and macOS's while a theme draws its title bar (step 9): cleared to nothing, so its corners' outside and its shadow's margin show what
+    /// is under the window; MDM paints the rest. Elsewhere eframe's own.
+    fn clear_color(&self, visuals: &egui::Visuals) -> [f32; 4] {
+        #[cfg(target_os = "linux")]
+        if unix::csd::transparent() {
+            return [0.0; 4];
+        }
+        // macOS: the main window while its title bar is a drawn look's (theme API step 9): the
+        // same, the outside of its top corners left to what is under the window.
+        #[cfg(target_os = "macos")]
+        if unix::macos_main_transparent() {
+            return [0.0; 4];
+        }
+        let _ = visuals;
+        egui::Color32::from_rgba_unmultiplied(12, 12, 12, 180).to_normalized_gamma_f32()
     }
 }
 

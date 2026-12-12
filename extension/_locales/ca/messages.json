@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "En pausa: les baixades es queden al navegador"
   },
+  "status_site_paused": {
+    "message": "En pausa en aquest lloc: les seves baixades es queden al navegador"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager no està instal·lat o la seva integració amb el navegador no està configurada"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "Posa en pausa a $site$",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "Les seves baixades van al navegador fins que ho desactiveu o tanqueu el navegador"
   },
   "popup_open": {
     "message": "Obre Mister Download Manager"

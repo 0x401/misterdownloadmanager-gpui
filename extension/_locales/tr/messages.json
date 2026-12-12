@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "Duraklatıldı: indirmeler tarayıcıda kalır"
   },
+  "status_site_paused": {
+    "message": "Bu sitede duraklatıldı: indirmeleri tarayıcıda kalır"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager yüklü değil veya tarayıcı entegrasyonu ayarlanmadı"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "$site$ sitesinde duraklat",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "Bunu kapatana veya tarayıcıyı kapatana kadar indirmeleri tarayıcıya gider"
   },
   "popup_open": {
     "message": "Mister Download Manager uygulamasını aç"

@@ -374,6 +374,12 @@ pub struct Settings {
     /// The first private-window download has come (#1581): the notice that says they are kept,
     /// and where to turn that off, was shown, once (`App::private_added`).
     pub private_notice_shown: bool,
+    /// General (#2434): "Keep statistics of downloads": each download that finishes, fails or is
+    /// removed before finishing adds a line to the statistics record (stats.rs), which the
+    /// Statistics window reads. On by default, and for a list saved before the option (the
+    /// record was always kept then); off, nothing is written, and what is kept stays until it is
+    /// deleted (the question that comes when it's turned off, or Reset statistics...).
+    pub stats_record: bool,
     /// General (#558): global keyboard shortcut to show or hide the main window (e.g. `Cmd+U`,
     /// `Shift+Cmd+M`, `Ctrl+Alt+D`); empty when none is set.
     #[serde(default)]
@@ -408,6 +414,10 @@ pub struct Settings {
     pub capture_min_kb: u64,
     /// Options → Regional: how dates and times are written.
     pub regional: crate::regional::Regional,
+    /// Options → Regional → "Show download speeds in bits per second" (#2674): every speed in
+    /// Kbit/s, Mbit/s or Gbit/s (as internet lines are sold) instead of KB/sec and MB/sec. Off
+    /// by default; sizes stay in bytes, and the Speed Limiter's limits are kept in KBytes/sec.
+    pub speed_bits: bool,
     /// Save to: a folder per category (category label → folder); missing = the default.
     pub category_dirs: Vec<(String, String)>,
     pub change_folder_on_last: bool,
@@ -649,6 +659,12 @@ pub struct Settings {
     /// Tasks → Show drop target: shown, and where (screen, logical points).
     pub drop_target: bool,
     pub drop_target_pos: Option<(i32, i32)>,
+    /// Mini mode (#2689, View → Mini mode, the tray icon's menu): shown (again at the next start),
+    /// where and how big (x, y, width, height: screen, logical points), and on top of other
+    /// windows (its menu's Stay on top; on at first).
+    pub mini_mode: bool,
+    pub mini_mode_rect: Option<[i32; 4]>,
+    pub mini_mode_on_top: bool,
     /// Download video from a page: the subtitles last chosen (#68), offered again for the
     /// next video when it has that language (none at first).
     pub video_subs: mdm_tools::video::Subs,
@@ -661,6 +677,14 @@ pub struct Settings {
     /// Download video from a page → the video's thumbnail as an audio file's cover (#1962, with
     /// ffmpeg). On; a settings file from before has none: on.
     pub video_cover: bool,
+    /// Download video from a page → the file a video is saved in (#2667): the last one chosen,
+    /// MP4 or MKV, offered again for the next video and a playlist, and used by the browser's
+    /// quality menu. MP4; a settings file from before has none: MP4.
+    pub video_container: mdm_tools::video::Container,
+    /// Download video from a page → a playlist's File names (#2653): the template its videos
+    /// were last named with. `{title}`, the title alone as before templates; a settings file
+    /// from before has none: that.
+    pub playlist_name_template: String,
     /// Options → Regional → the sound language videos come in when they have several (#1961:
     /// dubbed ones), for every video and playlist: a language's code (`de`, `pt-BR`); empty, the
     /// default, for each video's original.
@@ -668,9 +692,13 @@ pub struct Settings {
     /// Options → Sites Logins → Cookies for video sites (#229): the browser whose cookies
     /// yt-dlp reads on this computer when the extension passed none (yt-dlp's name: `firefox`,
     /// `chrome`...; empty: off, the default), and its profile (a name or a folder; empty: the
-    /// browser's last used). A settings file from before has neither: off.
+    /// browser's last used). A settings file from before has neither: off. `file` (#2691): the
+    /// cookie file `video_cookies_file` names instead (an older MDM reads it as off).
     pub video_cookies: String,
     pub video_cookies_profile: String,
+    /// Options → Sites Logins → Cookies for video sites → From a file (#2691): the person's own
+    /// cookie file (Netscape `cookies.txt` or a JSON export), only ever read. Empty: none.
+    pub video_cookies_file: String,
     /// Options → Sites Logins → Use my yt-dlp config file: yt-dlp also reads its own config
     /// file, and MDM's arguments still win over it. Off; a settings file from before has none:
     /// off.
@@ -704,6 +732,10 @@ pub struct Settings {
     pub grabber_check: bool,
     /// Link grabber: web pages hidden (IDM's "Hide HTML files"). On.
     pub grabber_hide_pages: bool,
+    /// Add URL's "Add the page's files instead of the page" (`crate::pagefiles`), as it was
+    /// last left: a web page's address is read and its files listed in Link grabber to pick
+    /// from. Off.
+    pub add_url_page_files: bool,
     /// Link grabber's window as the user last sized it (#714): its client, width and height in
     /// the layout's points (the same at any interface size). None: its least size.
     pub grabber_size: Option<[u32; 2]>,
@@ -841,6 +873,7 @@ impl Default for Settings {
             hide_dock_on_close: false,
             keep_private_downloads: true,
             private_notice_shown: false,
+            stats_record: true,
             show_hide_hotkey: String::new(),
             mv2_extensions: true,
             advanced_integration: true,
@@ -856,6 +889,7 @@ impl Default for Settings {
             capture_opened: true,
             capture_min_kb: 0,
             regional: crate::regional::Regional::default(),
+            speed_bits: false,
             category_dirs: Vec::new(),
             change_folder_on_last: true,
             one_folder: false,
@@ -948,13 +982,19 @@ impl Default for Settings {
             builtin_categories: Vec::new(),
             drop_target: false,
             drop_target_pos: None,
+            mini_mode: false,
+            mini_mode_rect: None,
+            mini_mode_on_top: true,
             video_subs: Default::default(),
             video_chapters: true,
             video_split_chapters: false,
             video_cover: true,
+            video_container: Default::default(),
+            playlist_name_template: mdm_tools::playlist::TEMPLATE.into(),
             video_sound_language: String::new(),
             video_cookies: String::new(),
             video_cookies_profile: String::new(),
+            video_cookies_file: String::new(),
             ytdlp_config: false,
             extract_auto: false,
             hide_auto_7zip_notice: false,
@@ -966,6 +1006,7 @@ impl Default for Settings {
             test_archives_gb: 4,
             grabber_check: true,
             grabber_hide_pages: true,
+            add_url_page_files: false,
             grabber_size: None,
             scheduler_size: None,
             column_widths: Vec::new(),
@@ -1156,6 +1197,9 @@ pub(crate) fn fnv(s: &str) -> u64 {
 
 /// The most entries a drop list keeps.
 pub const HISTORY: usize = 20;
+
+/// [`Settings::video_cookies`]' value for Cookies for video sites → From a file (#2691).
+pub const VIDEO_COOKIES_FILE: &str = "file";
 
 /// Put `value` first in a drop list's history: once, newest first, at most `HISTORY`.
 pub fn remember(list: &mut Vec<String>, value: &str) {
@@ -1772,6 +1816,14 @@ impl Settings {
     pub fn video_cookies(&self) -> Option<mdm_tools::proc::BrowserCookies> {
         mdm_tools::proc::BrowserCookies::new(&self.video_cookies, &self.video_cookies_profile)
     }
+
+    /// Options → Sites Logins → Cookies for video sites → From a file (#2691): the file, when
+    /// that is the choice and one is named.
+    pub fn video_cookies_file(&self) -> Option<std::path::PathBuf> {
+        let file = self.video_cookies_file.trim();
+        (self.video_cookies == VIDEO_COOKIES_FILE && !file.is_empty())
+            .then(|| std::path::PathBuf::from(file))
+    }
 }
 
 /// Keep every yt-dlp run on Options' cookies for video sites (cheap when they didn't change)
@@ -1779,6 +1831,7 @@ impl Settings {
 /// sound on its cover (#1962), and the sound language chosen in Options (#1961).
 pub fn share_video_settings(s: &Settings) {
     mdm_tools::proc::set_browser_cookies(s.video_cookies());
+    mdm_tools::cookiefile::set_chosen(s.video_cookies_file());
     mdm_tools::proc::set_user_config(s.ytdlp_config);
     // The browsers' User-Agent list and the sites' own, kept in the tools folder (#2559).
     mdm_tools::agents::use_tools_folder();
@@ -2207,6 +2260,25 @@ mod tests {
             let again: Settings =
                 serde_json::from_value(serde_json::to_value(&s).unwrap()).unwrap();
             assert_eq!(again.tray_panel, on);
+        }
+    }
+
+    /// #2434: the statistics record is on in a new list and in one saved before the option;
+    /// turned off, it stays off after a restart (a save and a read).
+    #[test]
+    fn the_statistics_record_option_survives_a_restart() {
+        use super::Settings;
+        assert!(Settings::default().stats_record, "a new list: on");
+        let old: Settings = serde_json::from_value(serde_json::json!({})).unwrap();
+        assert!(old.stats_record, "a list saved before it: on, as it was");
+        for on in [true, false] {
+            let s = Settings {
+                stats_record: on,
+                ..Settings::default()
+            };
+            let again: Settings =
+                serde_json::from_value(serde_json::to_value(&s).unwrap()).unwrap();
+            assert_eq!(again.stats_record, on);
         }
     }
 

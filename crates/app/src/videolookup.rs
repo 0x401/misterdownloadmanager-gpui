@@ -842,19 +842,26 @@ fn answer(token: &str, s: &Search, sub_pref: &Subs) -> VideoLookupAnswer {
 /// as the Download video window does (#611): MDM's own selector for it, the file named as the
 /// Download video window names it, the subtitles that window would preselect from `pref`
 /// (settings.video_subs, not changed by it), started now unless `start_now` is false (Options:
-/// only add to the queue), from the look-up's own yt-dlp answer (its first run). None for an
-/// address MDM can't take.
+/// only add to the queue), from the look-up's own yt-dlp answer (its first run), in the file
+/// the window last chose (`container`, settings.video_container, #2667: an MKV for a video when
+/// the look-up had ffmpeg). None for an address MDM can't take.
 pub fn video_add(
     p: Picked,
     folder: &Path,
     music: Option<&Path>,
     start_now: bool,
     pref: &Subs,
+    container: mdm_tools::video::Container,
 ) -> Option<VideoAdd> {
     let page = url::Url::parse(&p.address)
         .ok()
         .filter(|u| matches!(u.scheme(), "http" | "https"))?;
-    let name = crate::videodlg::file_name(title_of(&p.video, &p.address, &p.context), &p.choice);
+    let container = crate::videodlg::container_for(&p.choice, container, p.merge);
+    let name = crate::videodlg::file_name_in(
+        title_of(&p.video, &p.address, &p.context),
+        &p.choice,
+        container,
+    );
     let (category, folder) = match music {
         Some(m) if mdm_tools::resolve::is_audio(&p.choice) => (crate::model::Category::Music, m),
         _ => (crate::model::Category::Video, folder),
@@ -902,6 +909,7 @@ pub fn video_add(
         named: false,
         duration: crate::videodlg::whole_seconds(p.video.duration),
         part: None,
+        container,
     })
 }
 
@@ -1815,7 +1823,7 @@ mod tests {
         answered(&job, STREAM);
         let p = l.pick(&pick(&job.token, 0, None), false, now).unwrap();
         drop(job);
-        let add = video_add(p, &folder, None, true, &de).unwrap();
+        let add = video_add(p, &folder, None, true, &de, Default::default()).unwrap();
         assert_eq!(add.page.as_str(), SRC);
         assert_eq!(
             add.selector, "hls-2500/b[height=720][vcodec^=avc1]/b[height=720]",
@@ -1853,7 +1861,7 @@ mod tests {
             langs: vec!["ja".into()],
             ..Default::default()
         };
-        let add = video_add(p, &folder, None, false, &ja).unwrap();
+        let add = video_add(p, &folder, None, false, &ja, Default::default()).unwrap();
         assert_eq!(add.dest, folder.join("master.mp4"));
         assert_eq!(
             add.selector,
@@ -1877,7 +1885,7 @@ mod tests {
         );
         let p = l.pick(&pick(&job.token, 0, None), false, now).unwrap();
         drop(job);
-        let add = video_add(p, &folder, None, true, &Subs::default()).unwrap();
+        let add = video_add(p, &folder, None, true, &Subs::default(), Default::default()).unwrap();
         assert_eq!(add.dest, folder.join("Its own title.mp4"));
         // Never an address that isn't on the web.
         let job = l
@@ -1890,7 +1898,7 @@ mod tests {
             .unwrap();
         answered(&job, STREAM);
         let p = l.pick(&pick(&job.token, 0, None), false, now).unwrap();
-        assert!(video_add(p, &folder, None, true, &Subs::default()).is_none());
+        assert!(video_add(p, &folder, None, true, &Subs::default(), Default::default()).is_none());
     }
 
     /// What the browser's menu is told of each choice (#755, #801): the height, frame rate,
@@ -2258,7 +2266,15 @@ mod tests {
                         now,
                     )
                     .unwrap();
-                video_add(picked, &PathBuf::from("Downloads"), None, true, pref).unwrap()
+                video_add(
+                    picked,
+                    &PathBuf::from("Downloads"),
+                    None,
+                    true,
+                    pref,
+                    Default::default(),
+                )
+                .unwrap()
             };
 
         let add = pick_sub(Some("ext:0"), Some(false), &Subs::default(), 1);

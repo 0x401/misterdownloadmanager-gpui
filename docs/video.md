@@ -102,11 +102,22 @@ A distribution's yt-dlp can also be too old for YouTube: if the list stays short
    - **Audio only OPUS**: an `.opus` file. When the site's sound is Opus already (YouTube's usually is), it's only moved into that file, not converted, so nothing is lost.
    - **Audio only FLAC**: a lossless `.flac` file, for a library or a program that wants FLAC. It can't add quality: the site's sound is already compressed with losses, and FLAC keeps it exactly as it came, in a file several times bigger. The window says so when you choose it.
 2. Pick one. Without ffmpeg, only the qualities that come with their sound are listed, and no MP3, Opus or FLAC (ffmpeg makes them).
-3. Check **Save to** (the Video category's folder by default) and **File name**, which comes from the video's title. A long title is shortened, at the end of a word, so that the files saved beside the video while it downloads fit the system's limit on a path's length; a name you type is kept as you typed it.
+3. Check **Save to** (the Video category's folder by default) and **File name**, which comes from the video's title. A long title is shortened, at the end of a word, so that the files saved beside the video while it downloads fit the system's limit on a path's length; a name you type is kept as you typed it. The box after it is the file type: the quality's own (MP4), or **MKV** (see [MP4 or MKV](#container)).
 4. When the video's sound comes in several languages, choose one in **Sound** (see [The sound's language](#sound-language)). Choose **Subtitles** if you want them (see below). **Embed chapters** is ticked: see [Chapters](#chapters). To keep only a stretch of it, tick **Only a part**: see [Download only a part](#part). For a sound alone, **Put the video's thumbnail in the audio file as its cover** is ticked: see [A cover for the sound](#cover).
 5. Click **Download Now**, or **Later** to add it to the list without starting.
 
 The video then downloads like any other file, with its own row in the list and its progress window.
+
+## MP4 or MKV {#container}
+
+The box after **File name** chooses the file a video is saved in:
+
+- **MP4**, the default: the picture and the sound joined into an MP4, which plays on the most devices, editors and TVs. A quality that comes as one file (a WebM, say) is kept as the site has it.
+- **MKV**: every stream copied into an MKV as it comes, whatever its codec: the picture, the sound, and the subtitles you put into the video as text tracks of their own. Nothing is encoded again, so nothing is lost, and a quality that comes as one file goes into an MKV too. VLC, MPV, MPC-HC, Kodi and most TVs and media servers play MKV.
+
+It needs ffmpeg, which moves the streams into the file; without it the box is greyed. A sound alone (**Audio only**) and **Subtitles only** keep their own files, and the box shows their type, greyed. The last choice is kept for the next video, a playlist's videos, and the qualities the browser's video button downloads. On the command line it is `video-get --container mkv` ([Command line](command-line.md)).
+
+A live stream recorded until you stop it is still saved as an MP4.
 
 ## How a video comes down
 
@@ -178,8 +189,18 @@ When the video has subtitles, the **Subtitles** list offers them: the uploader's
 - Saved beside the video, they get its name and the language: `My video.fr.srt`. Players such as VLC and MPV pick them up on their own. With ffmpeg they're always SRT; without it, the site's own format (often WebVTT, `.vtt`).
 - **Put them into the video** puts them inside the file instead, as tracks you switch on in the player. It needs ffmpeg, and an MP4 or MKV video. A live stream's recording keeps them beside it ([Recording a live stream](#recording-a-live-stream)).
 - A sound-only choice (**Audio only**, MP3, Opus, FLAC) has no subtitles.
+- **Subtitles only**, the last line of the qualities when the video has subtitles, saves only the subtitles you choose in **Subtitles**, without the video: `My video.fr.srt`, named as the video would be (see [Only the subtitles](#subtitles-only)).
 
 MDM offers the same choice again for the next video when it has that language.
+
+### Only the subtitles {#subtitles-only}
+
+To keep a video's subtitles without the video (to read them, translate them, or add them to a copy you already have), choose **Subtitles only**, after the **Audio only** lines, then the language in **Subtitles**: the uploader's own, **All the uploader's**, or the site's automatic captions. **Download Now** stays greyed until a language is chosen.
+
+- Only the subtitle files are saved, as they would be beside the video: SRT with ffmpeg, the site's own format (often WebVTT, `.vtt`) without it. The video and its sound aren't downloaded.
+- The download's row is the first subtitle file; the others are saved beside it.
+- **Put them into the video**, **Only a part** and the chapters are greyed: there is no video.
+- If the site refuses them, MDM asks once more after 20 seconds, as for a video; if none comes, the download fails and says so.
 
 ### Subtitles the page's own player shows
 
@@ -235,12 +256,29 @@ Paste the address of a playlist (`youtube.com/playlist?list=…`) or a channel's
 - A channel is listed 50 videos at a time, newest first. **Load more** lists the next 50.
 - Every video starts ticked. Untick the ones you don't want, or use **Select all** and **Select none**. Private and deleted videos are greyed out and can't be ticked.
 - **The sound's language**: every video of the list downloads with **Options → Regional → Videos' sound**'s language when it has it, else its original ([The sound's language](#sound-language)).
-- **Quality** applies to every video: **Best quality**, **Most compatible (H.264 + AAC)** (each video's best H.264 picture with AAC sound; a video that has none isn't downloaded), **Up to** a height (each video at that height, or the nearest below it), **Audio only, original**, **Audio only MP3**, **Audio only OPUS** or **Audio only FLAC**. Without ffmpeg, only the qualities that come with their sound are offered, and no MP3, Opus or FLAC.
-- The videos go into a folder named after the list, inside **Save to**, each under its own title.
+- **Quality** applies to every video: **Best quality**, **Most compatible (H.264 + AAC)** (each video's best H.264 picture with AAC sound; a video that has none isn't downloaded), **Up to** a height (each video at that height, or the nearest below it), **Audio only, original**, **Audio only MP3**, **Audio only OPUS** or **Audio only FLAC**. Without ffmpeg, only the qualities that come with their sound are offered, and no MP3, Opus or FLAC. The box after it saves every video as an MP4 or an **MKV** ([MP4 or MKV](#container)).
+- The videos go into a folder named after the list, inside **Save to**, each under its own title, or under the name **File names** makes for it (see [A playlist's file names](#playlist-file-names)).
 
 **Download Now** adds each video as its own download and starts the main queue, which runs as many at once as you set in the [Scheduler](queues-and-scheduler.md) (**Download N files at the same time**). **Later** adds them without starting. Adding more than 500 at once asks first.
 
 MDM lists at most 20,000 videos of one list.
+
+### A playlist's file names {#playlist-file-names}
+
+**File names**, under **Quality**, is the template each video's file is named with. It starts as `{title}`, the video's title alone, and stays as you last used it. Type any text between these fields, or add one with **Add a field**:
+
+| Field | Gives |
+|---|---|
+| `{number}` | The video's number in the list, with leading zeros so the files sort in order: `01`…`12` for a list of 12, `001`…`120` for 120 |
+| `{title}` | Its title |
+| `{channel}` | Its channel or uploader |
+| `{date}` | The day it was uploaded, `2026-12-06` |
+| `{id}` | Its id on the site |
+
+The line under the box shows the first ticked video's file name. For example, `{number} - {title}` gives `01 - Segmented downloads, explained.mp4`, and `{channel} - {date} - {title}` gives `Video Lab - 2026-11-02 - Segmented downloads, explained.mp4`.
+
+- The fields are what the site lists with the playlist, without looking each video up. A field it doesn't list for a video is left out with the text that joins it: `{channel} - {date} - {title}` without a date gives `Video Lab - Segmented downloads, explained.mp4`. YouTube's playlists and channels don't list upload dates.
+- Names are cleaned as every name a site gives is: characters Windows doesn't allow become `_`, a name too long for its folder is shortened, and a name already taken gets a number, `(1)`.
 
 A page address that points at one video inside a playlist or a mix (for example `watch?v=…&list=…`) downloads that one video, never the whole list.
 
@@ -275,6 +313,10 @@ cookies, the small files that keep you signed in.
   account, and put that profile in **Profile** (its name, or its folder with **...**). yt-dlp
   reads that profile's cookies only. yt-dlp's developers advise this too: a site may limit an
   account it sees used by a program.
+- **A cookie file** (no browser signed in on this computer, or a browser yt-dlp can't read):
+  export your cookies with a browser add-on that saves a `cookies.txt` (the Netscape format) or a
+  JSON list, then choose **From a file** in **Options → Sites Logins → Cookies for video sites**
+  and pick that file with **...**. See [A cookie file](#a-cookie-file).
 
 Signed in, YouTube sometimes refuses what it gives a visitor: its servers answer the video with
 *HTTP Error 403: Forbidden*, or the look-up with its bot check, where a private window plays it.
@@ -283,10 +325,29 @@ cookies, as a private window would, and the download's log says so. A private, m
 age-restricted video keeps them.
 
 ![Options, Sites Logins: Cookies for video sites, From browser: Firefox](images/help/options-logins.webp)
-*Cookies for video sites: off, or a browser and its profile.*
+*Cookies for video sites: off, a browser and its profile, or a cookie file.*
 
 Sign in to the site in that browser first. MDM never logs or shows the cookies; the download's
 log names only the browser they came from.
+
+### A cookie file
+
+**From a file** uses a cookie file you exported yourself, for every video MDM looks up or
+downloads without the page's own cookies from the extension (a pasted address, a playlist):
+
+- It reads the Netscape `cookies.txt` format (curl's and yt-dlp's, with its `#HttpOnly_` lines)
+  and the JSON lists cookie add-ons export (a list of cookies with `domain`, `name` and `value`).
+  Expired cookies are left out.
+- Each video's site gets that site's cookies only (a YouTube video, those of youtube.com and
+  its hosts), never another site's.
+- MDM only reads the file: it never changes, moves or uploads it. It reads it again for each
+  look-up and download, so a newer export is used from the next one on, without restarting.
+- yt-dlp gets a copy of the site's cookies in MDM's own data folder, readable by you only, and
+  the copy is deleted when the look-up or the download ends.
+- A video from a browser's private window never uses it, as with **From browser**.
+
+Cookies never leave your computer: MDM sends them only to the video's own site, as your browser
+would.
 
 ### Which browsers
 

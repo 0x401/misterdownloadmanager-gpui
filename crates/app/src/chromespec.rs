@@ -1600,9 +1600,10 @@ mod tests {
         }
     }
 
-    /// Only Windows XP's preset has a frame and corners of its own so far, and only it and Mac OS
-    /// X's a bar: the others are as their code paints them (a flat bar or their era's, no frame of
-    /// MDM's, square).
+    /// Windows XP's and Mac OS X's presets have a bar of their own so far (the others are as
+    /// their code paints them: a flat bar or their era's). Frames and corners (theme API step 7):
+    /// XP's blue frame, Windows 7 Basic's pale one, Windows 8's one ring in the bar's colour; each
+    /// look's corners as its system rounds them, Windows 8 square.
     #[test]
     fn luna_has_its_bar_frame_and_corners() {
         for (name, look) in PRESETS {
@@ -1612,10 +1613,17 @@ mod tests {
             let bar = luna || look == CaptionLook::Aqua;
             assert_eq!(!c.bar.stops[0].is_empty(), bar, "{name}");
             assert_eq!(!c.bar.stops[1].is_empty(), bar, "{name}");
-            assert_eq!(c.frame.width, if luna { 4.0 } else { 0.0 }, "{name}");
-            assert_eq!(c.frame.rings.iter().all(|r| r.len() == 2), luna, "{name}");
-            assert_eq!(c.corners.top, if luna { 8.0 } else { 0.0 }, "{name}");
-            assert_eq!(c.corners.bottom, 0.0, "{name}");
+            let (width, rings, top, bottom) = match look {
+                CaptionLook::Luna => (4.0, 2, 8.0, 0.0),
+                CaptionLook::Aero => (4.0, 4, 6.0, 0.0),
+                CaptionLook::Metro => (1.0, 1, 0.0, 0.0),
+                CaptionLook::System | CaptionLook::Adwaita => (0.0, 0, 8.0, 8.0),
+                CaptionLook::Breeze => (0.0, 0, 3.0, 0.0),
+                CaptionLook::Aqua => (0.0, 0, 5.0, 0.0),
+            };
+            assert_eq!(c.frame.width, width, "{name}");
+            assert!(c.frame.rings.iter().all(|r| r.len() == rings), "{name}");
+            assert_eq!((c.corners.top, c.corners.bottom), (top, bottom), "{name}");
             assert_eq!(c.corners.fallback, Fallback::Square, "{name}");
         }
         let pal = &crate::palette::CLASSIC.light;

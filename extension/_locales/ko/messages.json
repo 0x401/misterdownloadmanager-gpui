@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "일시 중지됨: 다운로드는 브라우저에 남아 있습니다."
   },
+  "status_site_paused": {
+    "message": "이 사이트에서 일시 중지됨: 다운로드는 브라우저에 남아 있습니다"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager이(가) 설치되지 않았거나 브라우저 통합이 설정되지 않았습니다."
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "$site$에서 일시 중지",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "이 옵션을 끄거나 브라우저를 닫을 때까지 이 사이트의 다운로드는 브라우저로 갑니다"
   },
   "popup_open": {
     "message": "Mister Download Manager 열기"

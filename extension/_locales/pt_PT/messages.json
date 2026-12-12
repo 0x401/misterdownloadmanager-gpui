@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "Em pausa: os downloads permanecem no navegador"
   },
+  "status_site_paused": {
+    "message": "Em pausa neste site: as transferências permanecem no navegador"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager não está instalado ou a sua integração com o navegador não está configurada"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "Pausar em $site$",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "As transferências vão para o navegador até desativar isto ou fechar o navegador"
   },
   "popup_open": {
     "message": "Abrir Mister Download Manager"

@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "විරාම කර ඇත: බාගැනීම් බ්‍රවුසරය සමඟ පවතී"
   },
+  "status_site_paused": {
+    "message": "මෙම අඩවියේ විරාම කර ඇත: එහි බාගැනීම් බ්‍රවුසරය සමඟ පවතී"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager ස්ථාපනය කර නැත, නැතහොත් එහි බ්‍රවුසර ඒකාබද්ධතාවය සකසා නැත"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "$site$ මත විරාම කරන්න",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "ඔබ මෙය අක්‍රිය කරන තුරු හෝ බ්‍රවුසරය වසන තුරු එහි බාගැනීම් බ්‍රවුසරයට යයි"
   },
   "popup_open": {
     "message": "Mister Download Manager විවෘත කරන්න"

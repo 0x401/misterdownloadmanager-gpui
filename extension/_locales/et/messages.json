@@ -53,6 +53,9 @@
   "status_paused": {
     "message": "Peatatud: allalaadimised jäävad brauserisse"
   },
+  "status_site_paused": {
+    "message": "Sellel saidil peatatud: selle allalaadimised jäävad brauserisse"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager pole installitud või selle brauseri integreerimine pole seadistatud"
   },
@@ -100,6 +103,18 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "Peata saidil $site$",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "Selle allalaadimised lähevad brauserisse, kuni lülitate selle välja või sulgete brauseri"
   },
   "popup_open": {
     "message": "Ava Mister Download Manager"

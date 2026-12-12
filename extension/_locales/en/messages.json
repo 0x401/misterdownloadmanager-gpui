@@ -67,6 +67,10 @@
     "message": "Paused: downloads stay with the browser",
     "description": "status when the user switched off taking downloads in the toolbar button's popup"
   },
+  "status_site_paused": {
+    "message": "Paused on this site: its downloads stay with the browser",
+    "description": "tooltip of the extension's toolbar button on a tab whose site the user paused with the popup's Pause on (site) switch"
+  },
   "status_not_installed": {
     "message": "Mister Download Manager isn't installed, or its browser integration isn't set up",
     "description": "status when the browser can't find the app's connection; keep the name Mister Download Manager as it is"
@@ -126,6 +130,20 @@
         "example": "example.com"
       }
     }
+  },
+  "popup_site_pause": {
+    "message": "Pause on $site$",
+    "description": "switch at the top of the toolbar button's popup: on, this web site's downloads go to the browser's own download manager for now (until the switch is turned off or the browser is closed); the site name follows",
+    "placeholders": {
+      "site": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "popup_site_pause_sub": {
+    "message": "Its downloads go to the browser until you turn this off or close the browser",
+    "description": "under the switch Pause on (site) at the top of the toolbar button's popup: what the switch does and how long it lasts"
   },
   "popup_open": {
     "message": "Open Mister Download Manager",

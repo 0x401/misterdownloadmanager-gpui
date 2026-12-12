@@ -26,7 +26,12 @@ const MAIN_RECT_PX: &str = "mdm-main-rect-px";
 /// measured at the old one then, scale::settled); and in screen pixels, which mean the same on
 /// every screen whatever its scale (#1311).
 pub fn publish_main_rect(ctx: &egui::Context) {
-    if let Some(rc) = ctx.input(|i| i.viewport().outer_rect) {
+    let outer = ctx.input(|i| i.viewport().outer_rect);
+    // Linux, X11: the outline the window shows, as MDM knows it (winit's frame around the
+    // window can lag a change of decorations, and a drawn frame's shadow isn't the window).
+    #[cfg(target_os = "linux")]
+    let outer = crate::unix::csd::main_outline(ctx).or(outer);
+    if let Some(rc) = outer {
         let zoom = ctx.zoom_factor();
         let px = rc * ctx.pixels_per_point();
         ctx.data_mut(|d| {
@@ -1438,6 +1443,23 @@ pub fn drawn_title(
     #[cfg(windows)]
     if let Some(h) = hwnd {
         crate::winui::caption::frame_border(crate::win32::border_over_client(h));
+        // The theme's frame and corners, as far as the system can (crate::chromeapply): a
+        // dialog with Maximize is one the user sizes.
+        let window = crate::chromeapply::Window {
+            handle: h,
+            ctx: ui.ctx(),
+        };
+        let caps = crate::chromeapply::capabilities(window);
+        let frame = crate::chromeapply::FrameApply::new(
+            crate::chromespec::current(),
+            crate::theme::colors(),
+            &caps,
+            ui.ctx().pixels_per_point(),
+            true,
+            max_at.is_some(),
+        );
+        crate::chromeapply::apply(window, &frame);
+        crate::winui::caption::frame_capabilities(caps);
     }
     let bar = crate::winui::caption::title_bar(ui, rect, title, buttons);
     #[cfg(windows)]
@@ -1478,6 +1500,137 @@ fn toggle_maximized(ctx: &egui::Context, hwnd: Option<isize>) {
     let _ = hwnd;
     let max = ctx.input(|i| i.viewport().maximized) == Some(true);
     ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!max));
+}
+
+/// What a press on a drawn window's frame (client-side decorations) leaves to its window:
+/// [`csd_input`]'s answer.
+#[cfg_attr(windows, allow(dead_code))]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum FrameInput {
+    /// A right-click on the title bar: the window menu, at the pointer (`unix::csd` asks the
+    /// window manager for its own; else MDM shows one).
+    Menu(Pos2),
+}
+
+/// Whether the window is maximized or full screen: no frame, corners or shadow then.
+#[cfg_attr(windows, allow(dead_code))]
+pub fn window_filled(ctx: &egui::Context) -> bool {
+    ctx.input(|i| i.viewport().maximized == Some(true) || i.viewport().fullscreen == Some(true))
+}
+
+/// A window whose title bar and frame MDM draws where the window manager doesn't frame it
+/// (client-side decorations: Linux; theme API step 8). On Windows the frame's hit test does all
+/// of this (win32::set_caption_hits). Through egui's portable viewport commands, so the window
+/// manager moves and sizes the window (its snapping and tiling keep working):
+/// - a drag on the bar `bar` moves the window (`StartDrag`: `_NET_WM_MOVERESIZE` on X11,
+///   `xdg_toplevel.move` on Wayland);
+/// - a double-click does what the platform says (`double_click`, `chromeapply::Capabilities`:
+///   maximize or restore it on Linux, as GTK does; Wayland's setting for it can't be read);
+/// - a press on an edge or a corner of `window` (the window inside its shadow's margin, which
+///   the edges reach into) resizes it (`BeginResize`), each edge `edge` points wide but at least
+///   6 pixels, the corners along twice that, the pointer's shape saying which ([`edge_at`]);
+///   none while it is maximized, or when it isn't `resizable`;
+/// - a right-click on the bar asks for the window menu.
+///
+/// Call it before the bar's buttons are made: they lie over the bar and keep their clicks.
+#[cfg_attr(windows, allow(dead_code))]
+pub fn csd_input(
+    ui: &mut Ui,
+    window: egui::Rect,
+    bar: egui::Rect,
+    edge: f32,
+    resizable: bool,
+    double_click: crate::chromeapply::DoubleClick,
+) -> Option<FrameInput> {
+    use egui::{PointerButton, Sense, ViewportCommand};
+    let ctx = ui.ctx().clone();
+    let filled = window_filled(&ctx);
+    let mut out = None;
+    let moved = ui.interact(bar, ui.scope_id().with("csd-bar"), Sense::click_and_drag());
+    if moved.drag_started_by(PointerButton::Primary) {
+        ctx.send_viewport_cmd(ViewportCommand::StartDrag);
+    }
+    if moved.double_clicked() {
+        use crate::chromeapply::DoubleClick;
+        match double_click {
+            DoubleClick::Maximize => ctx.send_viewport_cmd(ViewportCommand::Maximized(!filled)),
+            DoubleClick::Minimize => ctx.send_viewport_cmd(ViewportCommand::Minimized(true)),
+            DoubleClick::Nothing => {}
+        }
+    }
+    if moved.secondary_clicked() {
+        let at = moved.interact_pointer_pos().unwrap_or(bar.left_center());
+        out = Some(FrameInput::Menu(at));
+    }
+    if !resizable || filled {
+        return out;
+    }
+    let ppp = ctx.pixels_per_point().max(0.1);
+    let e = edge.max(6.0 / ppp);
+    let c = 2.0 * e;
+    // Where a shadow's margin is round the window (the area beyond `window`), the band in it
+    // sizes the window and inside only the frame does, as GTK's windows have it: the list,
+    // the panels and the status bar keep their presses up to the frame. Without one, the band
+    // lies inside the window.
+    let margin = (window.left() - ui.max_rect().left()).max(0.0);
+    let inside = if margin > 0.0 { edge.max(1.0 / ppp) } else { e };
+    let full = ui.max_rect().intersect(window.expand(e.min(margin)));
+    // Read from the pointer itself, before any widget: the window's panels, lists and the status
+    // bar's grip reach its edges, and egui's hit test gave them the press at some edges and not
+    // at others (a widget under the pointer that takes clicks wins over a thin drag area). A
+    // press on an edge sizes the window at once, as GTK's frames do; a menu or a popup open
+    // over the edge keeps its clicks.
+    let (hover, pressed) = ctx.input(|i| {
+        (
+            i.pointer.hover_pos(),
+            i.pointer.button_pressed(PointerButton::Primary),
+        )
+    });
+    let Some(at) = hover.filter(|p| full.contains(*p)) else {
+        return out;
+    };
+    if ctx
+        .layer_id_at(at)
+        .is_some_and(|l| l.order > egui::Order::Middle)
+    {
+        return out;
+    }
+    if let Some((dir, cursor)) = edge_at(window, at, inside, c) {
+        ctx.set_cursor_icon(cursor);
+        if pressed {
+            ctx.send_viewport_cmd(ViewportCommand::BeginResize(dir));
+        }
+    }
+    out
+}
+
+/// Which edge or corner of `window` sizes it from `at` ([`csd_input`]): within `e` of an edge
+/// (inside or out), a corner where that is within `c` of the next edge too, as GTK's frames
+/// and Windows' sizing borders do.
+#[cfg_attr(windows, allow(dead_code))]
+fn edge_at(
+    window: egui::Rect,
+    at: egui::Pos2,
+    e: f32,
+    c: f32,
+) -> Option<(egui::ResizeDirection, egui::CursorIcon)> {
+    use egui::{CursorIcon as C, ResizeDirection as D};
+    let (l, t, r, b) = (window.left(), window.top(), window.right(), window.bottom());
+    let (near_l, near_r) = (at.x < l + e, at.x > r - e);
+    let (near_t, near_b) = (at.y < t + e, at.y > b - e);
+    let (by_l, by_r) = (at.x < l + c, at.x > r - c);
+    let (by_t, by_b) = (at.y < t + c, at.y > b - c);
+    Some(match () {
+        _ if (near_t && by_l) || (near_l && by_t) => (D::NorthWest, C::ResizeNorthWest),
+        _ if (near_t && by_r) || (near_r && by_t) => (D::NorthEast, C::ResizeNorthEast),
+        _ if (near_b && by_l) || (near_l && by_b) => (D::SouthWest, C::ResizeSouthWest),
+        _ if (near_b && by_r) || (near_r && by_b) => (D::SouthEast, C::ResizeSouthEast),
+        _ if near_t => (D::North, C::ResizeNorth),
+        _ if near_b => (D::South, C::ResizeSouth),
+        _ if near_l => (D::West, C::ResizeWest),
+        _ if near_r => (D::East, C::ResizeEast),
+        _ => return None,
+    })
 }
 
 /// Whether the window manager asked this window to close (its title bar's ×, Alt+F4, a
@@ -1556,7 +1709,7 @@ pub fn dialog_size(b: u64) -> String {
     model::size(b).replacen(' ', "  ", 1)
 }
 
-// ---- Enter new address to download (client 560 × 93) ---------------------------------------
+// ---- Enter new address to download (client 560 × 115) --------------------------------------
 
 #[derive(Default)]
 pub struct AddUrl {
@@ -1577,6 +1730,9 @@ pub struct AddUrl {
     /// A phone: the address box was given the keys once, as the sheet opened (the keyboard
     /// comes up for it); a tap elsewhere afterwards keeps it down.
     focused: bool,
+    /// "Add the page's files instead of the page" (`crate::pagefiles`): OK reads a web page's
+    /// address for its files, to pick from in Link grabber. As it was last left.
+    pub page_files: bool,
 }
 
 pub struct NewUrl {
@@ -1588,10 +1744,12 @@ impl AddUrl {
     /// Opens like IDM's: pre-filled with the clipboard's text when it is an http(s) URL (or a
     /// magnet link: OK then opens Add torrent). The clipboard is read off the window's thread,
     /// and the address put in the box on the frame it comes ([`AddUrl::fill_from_clipboard`]).
-    pub fn from_clipboard(history: &[String]) -> Self {
+    /// `page_files`: "Add the page's files instead of the page" as it was last left.
+    pub fn from_clipboard(history: &[String], page_files: bool) -> Self {
         AddUrl {
             history: history.to_vec(),
             clip: crate::clipboard::Prefill::ask(),
+            page_files,
             ..AddUrl::default()
         }
     }
@@ -1782,6 +1940,14 @@ impl AddUrl {
                     at.password.translate(o.to_vec2()),
                     &mut self.password,
                     self.auth,
+                    true,
+                );
+                // A web page's files to pick from, instead of the page (`crate::pagefiles`).
+                winui::checkbox(
+                    ui,
+                    o + at.page_files,
+                    &mut self.page_files,
+                    crate::pagefiles::TICK_LABEL,
                     true,
                 );
 
@@ -2175,6 +2341,8 @@ struct AddUrlLayout {
     login: egui::Rect,
     password_label: Pos2,
     password: egui::Rect,
+    /// "Add the page's files instead of the page", under the sign-in.
+    page_files: egui::Vec2,
     ok: egui::Rect,
     cancel: egui::Rect,
     /// The error's baseline start and where it must end.
@@ -2185,7 +2353,7 @@ impl AddUrlLayout {
     fn for_window() -> Self {
         let o = Pos2::ZERO;
         AddUrlLayout {
-            client: [560.0, 93.0],
+            client: [560.0, 115.0],
             address_label: egui::pos2(12.0, 25.0),
             address: r(o, 68.0, 11.0, 396.0, 21.0),
             group: Some(r(o, 11.0, 45.0, 453.0, 40.0)),
@@ -2194,6 +2362,7 @@ impl AddUrlLayout {
             login: r(o, 116.0, 55.0, 117.0, 23.0),
             password_label: egui::pos2(289.0, 69.0),
             password: r(o, 342.0, 55.0, 113.0, 23.0),
+            page_files: vec2(20.0, 94.0),
             ok: r(o, 475.0, 12.0, 79.0, 19.0),
             cancel: r(o, 475.0, 40.0, 79.0, 21.0),
             error: (140.0, 49.0, 465.0),
@@ -6223,6 +6392,13 @@ pub struct ConfirmDelete {
     pub files: bool,
     /// How many of the downloads are finished: their files go too when `files` is ticked.
     pub finished: u64,
+    /// Of those, how many go to the system's bin (#2661, `crate::trash`); the rest for good.
+    pub binned: u64,
+    /// The downloads whose finished files the question promises to the bin: the delete sends
+    /// exactly these there, and deletes no other for good instead (#2946).
+    pub to_bin: std::collections::HashSet<u64>,
+    /// The finished downloads it weighed for that (one that finishes while it is open isn't).
+    pub weighed: std::collections::HashSet<u64>,
     dont_show: bool,
 }
 
@@ -6241,6 +6417,9 @@ impl ConfirmDelete {
             remember_unfinished: unfinished_choice.is_some() && !with_files,
             files: with_files || unfinished_choice.unwrap_or(false),
             finished,
+            binned: 0,
+            to_bin: Default::default(),
+            weighed: Default::default(),
             dont_show: false,
         }
     }
@@ -6322,15 +6501,7 @@ it from Mister Download Manager list of downloads?",
                 // Ticked, the finished downloads' files go too: said, so none is lost by
                 // surprise (#1563); under the box, beside its caption.
                 let warn = if self.files && self.finished > 0 {
-                    let text = crate::i18n::fmt(
-                        // i18n: under "Also delete the files from disk", while it is ticked: how many of the downloads being deleted are finished, whose complete files are deleted from the disk too
-                        &crate::i18n::tn(
-                            self.finished,
-                            "This also deletes {n} finished file.",
-                            "This also deletes {n} finished files.",
-                        ),
-                        &[("n", &crate::i18n::integer(self.finished))],
-                    );
+                    let text = delete_warning(self.finished, self.binned);
                     let lines = winui::paragraph(
                         &p,
                         o.x + 40.0,
@@ -6381,6 +6552,59 @@ it from Mister Download Manager list of downloads?",
             },
         )
     }
+}
+
+/// What the delete question says of the finished files going with their downloads (#1563): how
+/// many go to the system's bin (#2661: the Recycle Bin, the Trash), and how many for good (a
+/// drive with no bin, a Recycle Bin turned off or too small for the file).
+fn delete_warning(finished: u64, binned: u64) -> String {
+    let binned = binned.min(finished);
+    let good = finished - binned;
+    let mut lines = Vec::new();
+    if binned > 0 {
+        let text = if cfg!(windows) {
+            // i18n: under "Also delete the files from disk", while it is ticked (Windows): how many finished files go to the Recycle Bin, where they can be restored from
+            crate::i18n::tn(
+                binned,
+                "This also moves {n} finished file to the Recycle Bin.",
+                "This also moves {n} finished files to the Recycle Bin.",
+            )
+        } else {
+            // i18n: under "Also delete the files from disk", while it is ticked (macOS, Linux): how many finished files go to the Trash, where they can be restored from
+            crate::i18n::tn(
+                binned,
+                "This also moves {n} finished file to the Trash.",
+                "This also moves {n} finished files to the Trash.",
+            )
+        };
+        lines.push(crate::i18n::fmt(
+            &text,
+            &[("n", &crate::i18n::integer(binned))],
+        ));
+    }
+    if good > 0 {
+        // Beside a line about the bin, this one says the difference: these can't be restored.
+        let text = if binned > 0 {
+            // i18n: under "Also delete the files from disk", after the line saying how many files go to the Recycle Bin or Trash: how many other finished files are deleted for good, with no way to restore them (their drive has no bin, or the bin is off or too small)
+            crate::i18n::tn(
+                good,
+                "This also deletes {n} finished file for good.",
+                "This also deletes {n} finished files for good.",
+            )
+        } else {
+            // i18n: under "Also delete the files from disk", while it is ticked: how many of the downloads being deleted are finished, whose complete files are deleted from the disk too (for good: their drive has no Recycle Bin or Trash)
+            crate::i18n::tn(
+                good,
+                "This also deletes {n} finished file.",
+                "This also deletes {n} finished files.",
+            )
+        };
+        lines.push(crate::i18n::fmt(
+            &text,
+            &[("n", &crate::i18n::integer(good))],
+        ));
+    }
+    lines.join(" ")
 }
 
 // ---- Confirm deletion of missing downloads (light) ---------------------------------------------
@@ -6961,9 +7185,14 @@ pub fn dragged_out() -> Vec<Followed> {
 /// interface language), as Explorer drags files: Download complete's grip and the list's rows
 /// share it. The files are looked for beside the window, with the drag (#743): those not there
 /// are left out. Where a move took each one comes back to the app (`dragged_out`), however late.
-/// Windows only: dragging files out to another program goes through OLE there; Linux and macOS
-/// have no such drag yet (their window library has no drag source), so nothing starts one there.
-#[cfg(windows)]
+///
+/// Windows: OLE's drag, which offers a move too ([`crate::win32::drag_files_out`]). Linux (X11
+/// and XWayland: XDND) and macOS (AppKit's dragging session): the files' addresses
+/// ([`file_urls`]) as a copy, so the download keeps its file and nothing is followed
+/// ([`crate::unix::drag_files_out`]); MDM's own Wayland windows have none (winit gives no drag
+/// source there, the function says why). Android has no drag of files between apps from a list:
+/// Share is the way there.
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
 pub fn drag_downloads_out(
     ctx: &egui::Context,
     title: &str,
@@ -6977,6 +7206,25 @@ pub fn drag_downloads_out(
             paths.push(f.clone());
         }
     }
+    #[cfg(not(windows))]
+    {
+        // A copy only: the window isn't looked for by its title, and nothing comes back.
+        let _ = (title, dragged_from);
+        crate::unix::drag_files_out(ctx, paths);
+    }
+    #[cfg(windows)]
+    drag_downloads_out_ole(ctx, title, files, paths, dragged_from);
+}
+
+/// Windows' side of [`drag_downloads_out`]: OLE's drag, and the moves it tells followed.
+#[cfg(windows)]
+fn drag_downloads_out_ole(
+    ctx: &egui::Context,
+    title: &str,
+    files: Vec<(u64, PathBuf)>,
+    paths: Vec<PathBuf>,
+    dragged_from: DraggedFrom,
+) {
     let wake = ctx.clone();
     let followed = move |from: PathBuf, out: DraggedOut| {
         let mut told = DRAGGED_OUT.lock().unwrap_or_else(|e| e.into_inner());
@@ -6993,6 +7241,25 @@ pub fn drag_downloads_out(
     if let Err(e) = crate::win32::drag_files_out(title, paths, followed) {
         tracing::warn!("drag out: {e}");
     }
+}
+
+/// The files of a drag out of MDM as file addresses (`file:///home/me/Downloads/a%20b.zip`), one
+/// for each file, in the order given: what XDND's `text/uri-list` and AppKit's pasteboard carry
+/// (Windows' drag carries the paths themselves). A path that can't be one (not absolute) is left
+/// out.
+#[cfg_attr(windows, allow(dead_code))]
+pub fn file_urls(paths: &[PathBuf]) -> Vec<String> {
+    paths
+        .iter()
+        .filter_map(|p| url::Url::from_file_path(p).ok())
+        .map(String::from)
+        .collect()
+}
+
+/// `text/uri-list` (RFC 2483) for [`file_urls`]: each address on its own line, ended by CR LF.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub fn uri_list(urls: &[String]) -> String {
+    urls.iter().map(|u| format!("{u}\r\n")).collect()
 }
 
 /// Something that failed, to tell the user (the app shows it in its notice): from any window,
@@ -9180,6 +9447,36 @@ impl GroupDone {
 mod tests {
     use super::*;
 
+    /// A drawn frame's edges and corners (csd_input): within 6 points of an edge, inside or
+    /// out, a corner along twice that; the window's inside and the far outside size nothing.
+    #[test]
+    fn a_drawn_frame_sizes_from_its_edges_and_corners() {
+        use egui::{ResizeDirection as D, pos2};
+        let w = egui::Rect::from_min_max(pos2(100.0, 100.0), pos2(500.0, 400.0));
+        let at = |x: f32, y: f32| edge_at(w, pos2(x, y), 6.0, 12.0).map(|(d, _)| d);
+        assert_eq!(at(300.0, 98.0), Some(D::North));
+        assert_eq!(at(300.0, 103.0), Some(D::North));
+        assert_eq!(at(300.0, 397.0), Some(D::South));
+        assert_eq!(at(102.0, 250.0), Some(D::West));
+        assert_eq!(at(497.0, 250.0), Some(D::East));
+        assert_eq!(at(503.0, 250.0), Some(D::East));
+        assert_eq!(at(98.0, 98.0), Some(D::NorthWest));
+        assert_eq!(at(110.0, 102.0), Some(D::NorthWest));
+        assert_eq!(at(498.0, 108.0), Some(D::NorthEast));
+        assert_eq!(at(497.0, 397.0), Some(D::SouthEast));
+        assert_eq!(at(102.0, 390.0), Some(D::SouthWest));
+        // Inside the window, and an edge's corner beyond twice its width along it.
+        assert_eq!(at(300.0, 250.0), None);
+        assert_eq!(at(120.0, 120.0), None);
+        assert_eq!(at(300.0, 110.0), None);
+        // With a shadow's margin round the window, inside only its frame (1 px here) sizes it.
+        let framed = |x: f32, y: f32| edge_at(w, pos2(x, y), 1.0, 12.0).map(|(d, _)| d);
+        assert_eq!(framed(300.0, 100.5), Some(D::North));
+        assert_eq!(framed(300.0, 98.0), Some(D::North));
+        assert_eq!(framed(300.0, 103.0), None);
+        assert_eq!(framed(497.0, 250.0), None);
+    }
+
     /// #3020: two download windows opened together each get a place of their own (the stack, or
     /// where the screen isn't known a cascade step apart); with the stack turned off in Options,
     /// both open as before, at the same place centred over the main window.
@@ -9319,6 +9616,28 @@ mod tests {
         assert_eq!(wider.right, at.right + 120.0);
         assert_eq!(wider.category, at.category);
         assert_eq!(wider.client, at.client, "its least size stays IDM's");
+    }
+
+    /// #2661: the delete question says how many finished files go to the system's bin and how many
+    /// go for good (a drive with none).
+    #[test]
+    fn the_delete_question_says_where_finished_files_go() {
+        let bin = if cfg!(windows) {
+            "Recycle Bin"
+        } else {
+            "Trash"
+        };
+        assert_eq!(
+            delete_warning(2, 2),
+            format!("This also moves 2 finished files to the {bin}.")
+        );
+        assert_eq!(delete_warning(1, 0), "This also deletes 1 finished file.");
+        assert_eq!(
+            delete_warning(3, 1),
+            format!(
+                "This also moves 1 finished file to the {bin}. This also deletes 2 finished files for good."
+            )
+        );
     }
 
     /// Download File Info's labels sit on their boxes' text baselines (the owner saw Category

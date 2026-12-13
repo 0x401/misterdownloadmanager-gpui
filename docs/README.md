@@ -96,6 +96,15 @@ These pages explain each part of the program. The tutorials walk through the thi
   - [Delete a download and its file](guide-delete-download-and-file.md) — with the file, or only from the list.
   - [Stop MDM starting with Windows](guide-start-with-windows.md) — or start it with Windows.
   - [Close MDM with X](guide-close-or-keep-running.md) — quit, keep running in the tray, or minimize to the taskbar.
+  - [MDM doesn't catch downloads](guide-mdm-not-catching-downloads.md) — what to check, in order.
+  - ["This site lets only browsers through"](guide-site-lets-only-browsers-through.md) — Alt+click, or a site rule.
+  - [A whole playlist or channel](guide-video-playlist.md) — every video, one quality, numbered names.
+  - [Retry failed downloads](guide-retry-failed-downloads.md) — start again by itself, and a download stuck at 99%.
+  - [Extract archives by themselves](guide-extract-archives.md) — ZIP, RAR, 7z, with their passwords.
+  - [Send a download to your phone](guide-send-to-phone.md) — or control MDM from the phone's browser.
+  - [Move MDM to a new computer](guide-move-to-new-computer.md) — the list and the settings, or the settings only.
+  - [Update MDM](guide-update-mdm.md) — Update now, and which version you have.
+  - [Language and dark mode](guide-change-language.md) — the language, dark mode, the theme and the size.
 
 ## Help
 

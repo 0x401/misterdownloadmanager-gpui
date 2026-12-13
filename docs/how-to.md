@@ -9,6 +9,8 @@ Short answers to the questions people ask about Mister Download Manager, each wi
 - [How do I stop MDM from catching downloads from a site?](guide-stop-catching-downloads.md) Also: one file type, one browser, one click, copied links, or the browser integration as a whole.
 - [How do I hide the Download video button over videos?](guide-hide-video-button.md) Everywhere, on one site, or smaller.
 - [How do I start downloads without the Download File Info window?](guide-skip-download-windows.md) Also: the progress window and the Download complete window.
+- [Why doesn't MDM catch my downloads?](guide-mdm-not-catching-downloads.md) The checks, in order.
+- [What does "this site lets only browsers through; Alt+click the link" mean?](guide-site-lets-only-browsers-through.md)
 - [Tutorial: catch downloads from your browser](guide-catch-browser-downloads.md)
 
 ## Torrents and magnet links
@@ -24,12 +26,14 @@ Short answers to the questions people ask about Mister Download Manager, each wi
 - [How do I download a video that needs me signed in?](guide-video-signed-in.md)
 - [How do I choose a video's quality, MKV or only the sound?](guide-video-quality-format.md)
 - [How do I download a video's subtitles?](guide-video-subtitles.md)
+- [How do I download a whole YouTube playlist or channel?](guide-video-playlist.md) Also: numbered file names.
 - [Tutorial: download a video from a page](guide-video-from-page.md)
 
 ## Speed and connections
 
 - [How do I make MDM download faster with more connections?](guide-more-connections.md)
 - [How do I use a proxy or my VPN with MDM?](guide-use-proxy.md)
+- [How do I make MDM retry failed downloads by itself?](guide-retry-failed-downloads.md) Also: a download stuck at 99%.
 - [Tutorial: keep some speed for everything else](guide-keep-speed-for-everything-else.md)
 - [Tutorial: resume a broken download](guide-resume-broken-download.md)
 
@@ -44,13 +48,21 @@ Short answers to the questions people ask about Mister Download Manager, each wi
 - [How do I change where MDM saves downloads?](guide-change-download-folder.md) Also: one folder for everything, and categories of your own.
 - [What does MDM do when I download a file I already have?](guide-duplicate-downloads.md)
 - [How do I delete a download and its file?](guide-delete-download-and-file.md)
+- [How do I make MDM extract ZIP and RAR files by itself?](guide-extract-archives.md) Also: passwords, and testing an archive.
 - [Tutorial: find a download in a long list](guide-find-in-long-list.md)
 - [Tutorial: carry MDM on a USB stick](guide-usb-stick.md)
 
-## Starting and closing MDM
+## Phone and other computers
+
+- [How do I send a download to my phone, or control MDM from it?](guide-send-to-phone.md)
+- [How do I move MDM's settings and download list to a new computer?](guide-move-to-new-computer.md) Also: only the settings.
+
+## Starting, updating and closing MDM
 
 - [How do I stop MDM from starting with Windows?](guide-start-with-windows.md)
 - [Why doesn't MDM close when I click X?](guide-close-or-keep-running.md) Also: the tray, and minimizing to the taskbar.
+- [How do I update MDM to the newest version?](guide-update-mdm.md) Also: which version you have.
+- [How do I change MDM's language, or turn on dark mode?](guide-change-language.md) Also: the theme and the size.
 - [Tutorial: download a file](guide-first-download.md)
 
 ## Something else?

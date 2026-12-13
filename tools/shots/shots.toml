@@ -1525,3 +1525,75 @@ marks = [{ at = "Keep running when closing the window", side = "right" }, { at =
 ring = ["Keep running when closing the window", "Minimize to the notification area"]
 alt = "Options, General, with Keep running when closing the window and Minimize to the notification area ringed"
 caption = "1 untick to make X quit MDM, 2 untick to minimize to the taskbar instead of the tray."
+
+[[shot]]
+id = "howto-notcatching-general"
+page = "guide-mdm-not-catching-downloads.md"
+under = "Check these, in order"
+take = "options:general"
+ring = ["Use advanced browser integration", "List:Capture downloads from the following browsers:"]
+alt = "Options, General, with Use advanced browser integration and the list of browsers ringed"
+caption = "Use advanced browser integration must be ticked, and your browser too."
+
+[[shot]]
+id = "howto-video-playlist"
+page = "guide-video-playlist.md"
+under = "Steps"
+take = "video-playlist:8"
+ring = ["List:Videos", "ComboBox:Quality"]
+alt = "The video window listing a playlist's videos with the quality for all ringed"
+caption = "Every video ticked; one quality for all."
+
+[[shot]]
+id = "howto-retries"
+page = "guide-retry-failed-downloads.md"
+under = "Steps"
+take = "options:connection"
+ring = ["Edit:Retries when a download fails:"]
+alt = "Options, Connection, with Retries when a download fails ringed"
+caption = "Retries when a download fails: how many times it starts again by itself."
+
+[[shot]]
+id = "howto-update"
+page = "guide-update-mdm.md"
+under = "Steps"
+take = "updates"
+ring = ["Check for updates at every start"]
+alt = "Check for updates, here up to date, with Check for updates at every start ringed"
+caption = "Up to date here; when a newer version is out, this window shows Update now."
+
+[[shot]]
+id = "howto-settings-export"
+page = "guide-move-to-new-computer.md"
+under = "Only the settings"
+take = "options:general"
+ring = ["Export / Import..."]
+alt = "Options with the Export / Import... button ringed"
+caption = "Export / Import...: your settings in a file, or as text."
+
+[[shot]]
+id = "howto-language"
+page = "guide-change-language.md"
+under = "Change the language"
+take = "language"
+ring = ["Search", "OK"]
+alt = "The language list with the Search box and OK ringed"
+caption = "Search, pick your language, then OK."
+
+[[shot]]
+id = "howto-remote"
+page = "guide-send-to-phone.md"
+under = "Control MDM from your phone's browser"
+take = "options:remote"
+ring = ["Let phones and computers on the local network control MDM", "Pair a device...", "Send to devices..."]
+alt = "Options, Remote, with the remote control switch, Pair a device and Send to devices ringed"
+caption = "Turn the remote control on, then Pair a device...; Send to devices... lists where downloads can go."
+
+[[shot]]
+id = "howto-extract"
+page = "guide-extract-archives.md"
+under = "Steps"
+take = "options:archives"
+ring = ["Extract archives when their download completes"]
+alt = "Options, Archives, with Extract archives when their download completes ringed"
+caption = "Ticked, every archive is extracted when its download completes."

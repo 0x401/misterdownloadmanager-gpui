@@ -348,7 +348,8 @@ right-to-left window.
   because of the network or a busy server can start again by itself a few times
   ([Options → Connection](docs/options.md#connection)).
 - **Plays a video or song while it downloads**: right-click it → **Preview**, and MDM fetches it
-  from the start first ([how](docs/download-list.md#opening-a-download)).
+  from the start first ([how](docs/download-list.md#opening-a-download)), streamed videos (HLS
+  `.m3u8`, DASH) too: their pieces are joined in order as they arrive.
 - **Site rules**: a User-Agent, extra request headers, a number of connections, "connect the
   way a browser does" and a proxy (none, or one of its own) for every download from a site
   (`*.example.com`): only the sites that need a proxy go through one. A stopped download's

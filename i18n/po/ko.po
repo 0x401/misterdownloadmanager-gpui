@@ -15005,6 +15005,16 @@ msgid "{ext} File"
 msgstr "{ext} 파일"
 
 #. text in a dialog box
+#. Preview of a video whose pieces are of a kind no player opens before they are made into a file
+msgid "{file} can't be played while it downloads: its pieces are of a kind players don't open before they are made into a file."
+msgstr ""
+
+#. text in a dialog box
+#. Preview of a video that comes as one file rather than in pieces (HLS, DASH): only a stream in pieces is put together from its start as it downloads
+msgid "{file} can't be played while it downloads: only a video that comes in pieces (HLS or DASH) is put together from its start as it comes."
+msgstr ""
+
+#. text in a dialog box
 #. Preview of an unfinished download on a drive (FAT32, exFAT) where it can't be opened under its own name
 msgid "{file} can't be previewed on this drive."
 msgstr "이 드라이브에서는 {file} 파일을 미리 볼 수 없습니다."
@@ -15035,10 +15045,25 @@ msgstr "확인할 {file}을 읽을 수 없습니다."
 msgid "{file} could not be replaced: another program may have it open. The new download is saved beside it as {new}, and both files are kept."
 msgstr "{file}을(를) 바꿀 수 없습니다. 다른 프로그램에서 파일을 열었을 수 있습니다. 새 다운로드는 {new}(으)로 옆에 저장되었으며 두 파일 모두 유지됩니다."
 
+#. text in a dialog box
+#. Preview of a live stream being recorded: the video tool records it, and its file can't be opened before the recording ends
+msgid "{file} is a live stream being recorded: it can be played once the recording ends."
+msgstr ""
+
 #. text in relocate.rs
 #. why a download could not be moved (after "The file could not be moved: "): a file of that name came into the new folder meanwhile; {file} is its name
 msgid "{file} is already there"
 msgstr "{file}이(가) 이미 있습니다."
+
+#. text in a dialog box
+#. Preview of a video whose every byte is in, while its file is being made (joined, remade)
+msgid "{file} is being finished: it can be played once it is done."
+msgstr ""
+
+#. text in a dialog box
+#. Preview of a video the video tool (yt-dlp) downloads by itself (a protected stream, another protocol): its file can't be opened before it ends
+msgid "{file} is downloaded by the video tool itself: it can be played once it is done."
+msgstr ""
 
 #. text in partpack.rs
 #. Import unfinished download is done; {file} = the download's name; {percent} = how much of it was downloaded, like 78%

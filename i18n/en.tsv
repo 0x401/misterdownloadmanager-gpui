@@ -8935,6 +8935,12 @@
 #. a kind of file, by its extension: {ext} = "ZIP", "PDF"…
 	{ext} File	{ext} File
 #. text in a dialog box
+#. Preview of a video whose pieces are of a kind no player opens before they are made into a file
+	{file} can't be played while it downloads: its pieces are of a kind players don't open before they are made into a file.	{file} can't be played while it downloads: its pieces are of a kind players don't open before they are made into a file.
+#. text in a dialog box
+#. Preview of a video that comes as one file rather than in pieces (HLS, DASH): only a stream in pieces is put together from its start as it downloads
+	{file} can't be played while it downloads: only a video that comes in pieces (HLS or DASH) is put together from its start as it comes.	{file} can't be played while it downloads: only a video that comes in pieces (HLS or DASH) is put together from its start as it comes.
+#. text in a dialog box
 #. Preview of an unfinished download on a drive (FAT32, exFAT) where it can't be opened under its own name
 	{file} can't be previewed on this drive.	{file} can't be previewed on this drive.
 #. text in partpack.rs
@@ -8953,9 +8959,18 @@
 #. message or event log entry in the main window
 #. a message after a download (Redownload) was to replace the file it had: {file} = that file's name, still there; {new} = the name the new copy was saved under, in the same folder
 	{file} could not be replaced: another program may have it open. The new download is saved beside it as {new}, and both files are kept.	{file} could not be replaced: another program may have it open. The new download is saved beside it as {new}, and both files are kept.
+#. text in a dialog box
+#. Preview of a live stream being recorded: the video tool records it, and its file can't be opened before the recording ends
+	{file} is a live stream being recorded: it can be played once the recording ends.	{file} is a live stream being recorded: it can be played once the recording ends.
 #. text in relocate.rs
 #. why a download could not be moved (after "The file could not be moved: "): a file of that name came into the new folder meanwhile; {file} is its name
 	{file} is already there	{file} is already there
+#. text in a dialog box
+#. Preview of a video whose every byte is in, while its file is being made (joined, remade)
+	{file} is being finished: it can be played once it is done.	{file} is being finished: it can be played once it is done.
+#. text in a dialog box
+#. Preview of a video the video tool (yt-dlp) downloads by itself (a protected stream, another protocol): its file can't be opened before it ends
+	{file} is downloaded by the video tool itself: it can be played once it is done.	{file} is downloaded by the video tool itself: it can be played once it is done.
 #. text in partpack.rs
 #. Import unfinished download is done; {file} = the download's name; {percent} = how much of it was downloaded, like 78%
 	{file} is in the list, stopped at {percent}: Resume goes on from there.	{file} is in the list, stopped at {percent}: Resume goes on from there.

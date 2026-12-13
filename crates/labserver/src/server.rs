@@ -1040,6 +1040,8 @@ STREAMS  3 segments of 4 s per track. HLS: real MPEG-TS, a grey H.264 picture (2
 GET /hls/master.m3u8   two variants (720p: 1280x720, 1280000 b/s; 360p: 640x360, 640000 b/s)
     and an audio rendition (GROUP-ID="aud"): /hls/{720p,360p,audio}/index.m3u8 -> seg0..2.ts
     of 48128, 24064, 6016 bytes (application/vnd.apple.mpegurl, video/mp2t)
+GET /hls/{720p,360p,audio}/long.m3u8  one track five minutes long (seg0..74.ts), to watch with
+    Preview while it downloads under a rate limit (#2541); longenc.m3u8 the same, AES-128
 GET /hls/broken-audio.m3u8  the same, its sound /hls/audio/broken.m3u8 -> broken0..2.ts: seeded
     bytes, no MPEG-TS, so ffmpeg can't join it with a picture (a video's failed merge)
 GET /dash/manifest.mpd  (application/dash+xml) the same tracks as Representations with a

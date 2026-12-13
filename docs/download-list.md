@@ -151,6 +151,15 @@ Right-click the list's blank space for **Add new download**, **Select all**, **A
   `.mdm-preview` folder beside it; MDM removes that, and only that, once the preview is over
   (after a crash, at the next start). On Linux and macOS, Preview needs a drive that can give a
   file a second name (not FAT32 or exFAT).
+- **Preview of a video from a page** ([#2541](https://github.com/anefzaoui/misterdownloadmanager/issues/2541)):
+  a video that comes in pieces (an HLS `.m3u8` stream, or DASH) plays while it downloads too.
+  MDM joins its pieces in order into one file as they arrive, so the start is there first and
+  the disk holds each piece once; encrypted (AES-128) pieces are decrypted as they come. The
+  player opens it by what the pieces hold (`.ts` for MPEG-TS, `.mp4` for fMP4). A video whose
+  sound comes as a stream of its own plays without sound until its download ends, when MDM
+  joins the two. Preview says why when it can't play one: a live stream being recorded, a
+  protected stream, a video that comes as one file rather than in pieces, or nothing of it here
+  yet. The finished file is the same as without Preview.
 
 ## Dragging files out of the list
 

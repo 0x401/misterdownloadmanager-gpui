@@ -7664,11 +7664,71 @@ pub const DUPLICATE_OVERWRITE: usize = 2;
 /// `link`: the preview link's name is Preview's to use for this download (free, or made by it
 /// before: `Item::preview_made`); else the part file opens as it is.
 pub fn preview_download(file: &Path, link: bool) {
+    preview_part(mdm_engine::naming::part_path(file), file, link);
+}
+
+/// "Preview" of a video whose stream comes in pieces (#2541): `part`, its pieces joined so far
+/// from the start, opened as [`preview_download`] opens a part file, as `file` (the video's
+/// name with the extension of what the pieces hold: `.ts` for MPEG-TS).
+pub fn preview_stream(part: &Path, file: &Path, link: bool) {
+    preview_part(part.to_owned(), file, link);
+}
+
+/// Why Preview has nothing to play of running video `file` (#2541), said in a message.
+pub fn cannot_preview_video(file: &str, why: &mdm_tools::video::NoPreview) {
+    use mdm_tools::streams::Helper;
+    use mdm_tools::video::NoPreview;
+    let name = crate::i18n::isolate(file);
+    let reason = match why {
+        NoPreview::NotYet => crate::i18n::fmt(
+            crate::i18n::t("{file} isn't there: nothing of it is on the disk yet."),
+            &[("file", &name)],
+        ),
+        NoPreview::Helper(Helper::Live) => crate::i18n::fmt(
+            // i18n: Preview of a live stream being recorded: the video tool records it, and its file can't be opened before the recording ends
+            crate::i18n::t(
+                "{file} is a live stream being recorded: it can be played once the recording ends.",
+            ),
+            &[("file", &name)],
+        ),
+        NoPreview::Helper(_) => crate::i18n::fmt(
+            // i18n: Preview of a video the video tool (yt-dlp) downloads by itself (a protected stream, another protocol): its file can't be opened before it ends
+            crate::i18n::t(
+                "{file} is downloaded by the video tool itself: it can be played once it is done.",
+            ),
+            &[("file", &name)],
+        ),
+        NoPreview::OneFile => crate::i18n::fmt(
+            // i18n: Preview of a video that comes as one file rather than in pieces (HLS, DASH): only a stream in pieces is put together from its start as it downloads
+            crate::i18n::t(
+                "{file} can't be played while it downloads: only a video that comes in pieces (HLS or DASH) is put together from its start as it comes.",
+            ),
+            &[("file", &name)],
+        ),
+        NoPreview::Unknown => crate::i18n::fmt(
+            // i18n: Preview of a video whose pieces are of a kind no player opens before they are made into a file
+            crate::i18n::t(
+                "{file} can't be played while it downloads: its pieces are of a kind players don't open before they are made into a file.",
+            ),
+            &[("file", &name)],
+        ),
+        NoPreview::Finishing => crate::i18n::fmt(
+            // i18n: Preview of a video whose every byte is in, while its file is being made (joined, remade)
+            crate::i18n::t("{file} is being finished: it can be played once it is done."),
+            &[("file", &name)],
+        ),
+    };
+    crate::launch::spawn("preview", move || {
+        tell(crate::i18n::mark("Preview"), reason);
+    });
+}
+
+/// [`preview_download`] of `part`, opened as `file`.
+fn preview_part(part: PathBuf, file: &Path, link: bool) {
     // Only a video or a sound file is ever opened unfinished (#1682), whatever asked.
     if !previewable_name(file) {
         return;
     }
-    let part = mdm_engine::naming::part_path(file);
     let ext = file
         .extension()
         .map(|e| format!(".{}", e.to_string_lossy()))
@@ -7683,6 +7743,12 @@ pub fn preview_download(file: &Path, link: bool) {
                 &[("file", &name)],
             )
         } else if let Some(link) = link.then(|| preview_link(&part, &file)).flatten() {
+            // An off-screen test run makes the link but starts no player (one would show, and
+            // play, on the screens of whoever runs it): its log says what would have opened.
+            if crate::offscreen() {
+                tracing::info!("preview: off-screen, not opening {}", link.display());
+                return;
+            }
             // The player shows the file's own name, and finds the program by its extension.
             match open_file_platform(&link) {
                 Ok(()) => return,

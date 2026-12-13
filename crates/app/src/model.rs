@@ -1074,6 +1074,19 @@ pub struct PackageTag {
     pub password: Option<String>,
 }
 
+/// Add `kept` (a video's part files a program held as their stream ended, #2541) to what
+/// Preview removes once it is let go (`Item::preview_made`), each once. Whether any was new.
+pub fn keep_leftovers(made: &mut Vec<PathBuf>, kept: Vec<PathBuf>) -> bool {
+    let mut added = false;
+    for part in kept {
+        if !made.contains(&part) {
+            made.push(part);
+            added = true;
+        }
+    }
+    added
+}
+
 /// What runs a download: the engine (a file), yt-dlp (a video from a page), gallery-dl (an
 /// image gallery, #58), or librqbit (a torrent).
 pub enum Job {
@@ -2318,6 +2331,13 @@ impl Item {
                 {
                     v.parts = job.progress().merge_failed.unwrap_or_default();
                 }
+                // The part files a program held as a stream's pieces were all in (#2541: a
+                // player Preview opened, before a Stop or not, or any other program): copied to
+                // the stream's file, they are Preview's leftovers, removed once it lets go. Taken
+                // as the run ends, whatever ended it, so none is missed.
+                if let Some(Job::Video { job, .. }) = self.live.as_ref().map(|l| &*l.dl) {
+                    keep_leftovers(&mut self.preview_made, job.preview_kept());
+                }
                 if status == Status::Complete {
                     self.finished = Some(now_stamp());
                     self.downloaded = self.size.unwrap_or(self.downloaded);
@@ -2465,6 +2485,15 @@ impl Item {
         match self.live.as_ref().map(|l| &*l.dl) {
             Some(Job::Video { job, .. }) => job.helper(),
             _ => None,
+        }
+    }
+
+    /// What Preview plays of this running video now (#2541): its stream under way in pieces,
+    /// joined so far from its start; or why nothing (nothing runs: not yet).
+    pub fn video_preview(&self) -> Result<mdm_tools::pieces::Growing, mdm_tools::video::NoPreview> {
+        match self.live.as_ref().map(|l| &*l.dl) {
+            Some(Job::Video { job, .. }) => job.preview(),
+            _ => Err(mdm_tools::video::NoPreview::NotYet),
         }
     }
 
@@ -4109,6 +4138,24 @@ mod address_tests {
 /// that is more likely a drive that is unplugged, and the file may come back.
 pub fn finished_file_gone(status: Status, dest: &std::path::Path) -> bool {
     status == Status::Complete && !dest.exists() && dest.parent().is_some_and(|d| d.is_dir())
+}
+
+#[cfg(test)]
+mod preview_leftover_tests {
+    use super::*;
+
+    /// #2541: the part files a program held as a video's streams ended are Preview's to remove,
+    /// each once, however many times the run's end reports them.
+    #[test]
+    fn a_held_part_is_kept_once_for_preview_to_remove() {
+        let link = PathBuf::from("Videos/.mdm-preview/Clip.ts");
+        let part = PathBuf::from("Videos/Clip.fhls-720.mp4.mdm.part");
+        let mut made = vec![link.clone()];
+        assert!(keep_leftovers(&mut made, vec![part.clone()]));
+        assert!(!keep_leftovers(&mut made, vec![part.clone()]));
+        assert!(!keep_leftovers(&mut made, Vec::new()));
+        assert_eq!(made, [link, part]);
+    }
 }
 
 #[cfg(test)]

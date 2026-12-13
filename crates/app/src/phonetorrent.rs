@@ -353,7 +353,7 @@ impl App {
                         }
                     }
                     2 => {
-                        if d.peers.is_empty() {
+                        if d.peers.is_empty() && d.web_seeds.is_empty() {
                             let w = ui.available_width();
                             let (r, _) =
                                 ui.allocate_exact_size(egui::vec2(w, 240.0), egui::Sense::hover());
@@ -370,12 +370,24 @@ impl App {
                             let addr = crate::i18n::ltr(&q.addr);
                             let sum = format!(
                                 "{} · ↓ {} · ↑ {}",
-                                q.client.clone().unwrap_or_default(),
+                                crate::torrents::peer_client_text(q),
                                 crate::i18n::ltr(&model::size(q.fetched)),
                                 crate::i18n::ltr(&model::size(q.uploaded))
                             );
                             let r = Row::new(&addr).summary(&sum);
                             let _ = kit::row(ui, egui::Id::unique(("phone-torrent-peer", k)), &r);
+                        }
+                        // Its web seeds (#2155), as the desktop's Peers tab has them.
+                        for (k, w) in d.web_seeds.iter().enumerate() {
+                            let url = crate::i18n::ltr(&w.url);
+                            let sum = format!(
+                                "{} · ↓ {}",
+                                crate::torrents::web_seed_text(w),
+                                crate::i18n::ltr(&model::size(w.fetched)),
+                            );
+                            let r = Row::new(&url).summary(&sum).icon(Ico::Link);
+                            let _ =
+                                kit::row(ui, egui::Id::unique(("phone-torrent-web-seed", k)), &r);
                         }
                         // Add peers... (#2738): the desktop's window, sized for the phone. A
                         // ban is typed in Settings → Torrents → Banned peers here.

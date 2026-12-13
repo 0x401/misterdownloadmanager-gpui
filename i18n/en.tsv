@@ -2500,6 +2500,13 @@
 #. a download's Connection settings on a phone, the connections dialog's label: left empty, Options' number applies
 #. {n} = a number (keep the braces as they are)
 	empty: {n}, as in Options	empty: {n}, as in Options
+#. text in a download's progress window; text in torrent downloads
+#. column title (narrow): whether the connection to the peer is encrypted (#2654); its cells say Yes or nothing
+#. a torrent's Peers tab: the connection to this peer is encrypted (its program unknown)
+	Encrypted	Encrypted
+#. text in phonesettings.rs; text in settingsnames.rs; text in the Add torrent window
+#. Torrent settings: the caption before the encryption choice (connections to peers encrypted or not)
+	Encryption:	Encryption:
 #. text in crashui.rs
 #. crash report window button: end the frozen MDM and start it again
 	End and restart MDM	End and restart MDM
@@ -4950,6 +4957,9 @@
 #. Options → Sites Logins → Cookies for video sites: don't read any browser's cookies (the default)
 #. Import settings: an on/off setting's value: off
 	Off	Off
+#. text in the Add torrent window
+#. Torrent settings → Encryption: never encrypt connections to peers
+	Off (plain connections only)	Off (plain connections only)
 #. tooltip (why a control is greyed) in the Add torrent window
 #. why "Connect over uTP too" is greyed in Torrent settings: the proxy is on
 	Off with the proxy: uTP goes over UDP, which a SOCKS5 proxy doesn't carry	Off with the proxy: uTP goes over UDP, which a SOCKS5 proxy doesn't carry
@@ -5224,6 +5234,10 @@
 #. text in a download's Properties window
 #. a download's Connection settings on a phone: the label of the box of its mirrors, other addresses of the same file
 	Other addresses of the same file, separated by spaces	Other addresses of the same file, separated by spaces
+#. text in phonesettings.rs; text in a download's progress window; text in settingsnames.rs
+#. the phone's Settings → Torrents: a row; the number of other seeds (peers that have the whole torrent) at which sharing stops
+#. a torrent's General tab: how many others have the whole torrent and share it (seeds), as the trackers and peers report
+	Other seeds	Other seeds
 #. text in settingsio.rs
 #. Import settings: heading over the rest of the changes
 	Other settings	Other settings
@@ -5433,6 +5447,9 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Portugal	Portugal
+#. text in the Add torrent window
+#. Torrent settings → Encryption: encrypt connections to peers, but connect to peers without encryption too
+	Prefer encrypted connections	Prefer encrypted connections
 #. text in debrid.rs
 #. Options → Accounts: a debrid account with premium (no end date given)
 	premium	premium
@@ -5793,6 +5810,9 @@
 #. the phone's browser: the shield's sheet: requests the page made; {n} = how many
 #. {n} = a number (keep the braces as they are)
 	Requests on this page: {n}	Requests on this page: {n}
+#. text in the Add torrent window
+#. Torrent settings → Encryption: connect only to peers that encrypt (fewer peers)
+	Require encrypted connections	Require encrypted connections
 #. text in a dialog box
 #. button in the Columns dialog: put the columns back as they first were (order, widths, all shown)
 	Reset	Reset
@@ -6031,6 +6051,9 @@
 #. text in crashui.rs
 #. crash report window link: shows exactly the data an automatic crash report sends
 	See what's sent	See what's sent
+#. text in the Add torrent window
+#. Torrent settings: the hover text of "Stop sharing once other seeds reach"
+	Seeds are peers that have the whole torrent. MDM counts them from what the trackers report and from the peers it meets.	Seeds are peers that have the whole torrent. MDM counts them from what the trackers report and from the peers it meets.
 #. text in preview.rs
 #. the preview pane when no download is selected, under its title
 	Select a download to see its picture and details here.	Select a download to see its picture and details here.
@@ -6232,6 +6255,10 @@
 #. message or event log entry in the main window
 #. event log entry, past tense: a finished torrent stopped being shared to others because its share ratio (sent ÷ received) reached the limit set in Torrent settings; {ratio} = e.g. 2.00
 	Sharing stopped: the share ratio reached {ratio}	Sharing stopped: the share ratio reached {ratio}
+#. message or event log entry in the main window
+#. event log entry, past tense: a finished torrent stopped being shared because enough other people now have the whole torrent (seeds), the number set in Torrent settings; {count} = e.g. 2
+#. {count} = a number (keep the braces as they are)
+	Sharing stopped: {count} other seeds have the whole torrent	Sharing stopped: {count} other seeds have the whole torrent
 #. message or event log entry in the main window
 #. event log entry on a finished torrent when re-attaching it to keep sharing failed; {error} = why
 #. {error} = an error message (keep the braces as they are)
@@ -6734,6 +6761,9 @@
 	Stop listing	Stop listing
 #. text in the tray icon's menu
 	Stop main download queue	Stop main download queue
+#. text in phonesettings.rs; text in settingsnames.rs
+#. the phone's Settings → Torrents: a switch; the number of other seeds (peers with the whole torrent) is under it
+	Stop once enough other seeds share it	Stop once enough other seeds share it
 #. text in phonetorrent.rs; text in sharelimits.rs
 #. the phone's torrent page: a button: stop sharing a finished torrent with other people
 #. Share limits, what happens once a limit is reached: the torrent stops being shared and stays in the list
@@ -6744,6 +6774,9 @@
 #. text in the Add torrent window
 #. Torrent settings, under "Keep sharing": stop sharing a finished torrent once its share ratio (sent ÷ received) reaches the number in the box after it
 	Stop sharing at a share ratio of	Stop sharing at a share ratio of
+#. text in the Add torrent window
+#. Torrent settings, under "Keep sharing": or stop sharing a finished torrent once the number of other seeds (peers that have the whole torrent) reaches the number in the box after it
+	Stop sharing once other seeds reach	Stop sharing once other seeds reach
 #. text in phonesettings.rs; text in settingsnames.rs; checkbox in the Add torrent window
 #. Torrent settings: stop listening when nothing needs the torrent engine
 	Stop the torrent engine when no torrent is running	Stop the torrent engine when no torrent is running
@@ -8585,6 +8618,15 @@
 #. text in preview.rs
 #. label in the preview pane: the web page the download was found on
 	Web page:	Web page:
+#. text in torrent downloads
+#. a torrent's Peers tab: a web seed (a web server with the torrent's files) the torrent uses
+	Web seed	Web seed
+#. text in torrent downloads
+#. a torrent's Peers tab: a web seed (a web server with the torrent's files) a piece is being downloaded from now
+	Web seed, downloading	Web seed, downloading
+#. text in torrent downloads
+#. a torrent's Peers tab: a web seed (a web server with the torrent's files) MDM stopped using: it sent bad data or kept failing
+	Web seed, dropped	Web seed, dropped
 #. text in the Scheduler window
 	Wednesday	Wednesday
 #. text in phonesystem.rs
@@ -8752,7 +8794,8 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Yemen	Yemen
-#. button in a dialog box; text in a dialog box; text in the Options window; text in a download's progress window
+#. button in a dialog box; text in a dialog box; text in the Options window; text in a download's progress window; text in torrent downloads
+#. a torrent's Peers tab, the Encrypted column: the connection to this peer is encrypted
 	Yes	Yes
 #. button in helpers.rs
 #. the first start's helpers: download every missing helper (yt-dlp, ffmpeg, Node.js) at once (the recommended answer)
@@ -8918,6 +8961,9 @@
 #. text in whereis.rs
 #. the tooltip of where a download's server is: {cdn} is a content delivery network's name (Cloudflare…)
 	{cdn} serves this file: the place is its server's, often near you, not the site owner's.	{cdn} serves this file: the place is its server's, often near you, not the site owner's.
+#. text in torrent downloads
+#. a torrent's Peers tab: {client} = the peer's torrent program (e.g. qBittorrent 5.0), and the connection to it is encrypted
+	{client}, encrypted	{client}, encrypted
 #. text in the download list
 #. {column} = a column title (keep the braces as they are)
 	{column} contains	{column} contains

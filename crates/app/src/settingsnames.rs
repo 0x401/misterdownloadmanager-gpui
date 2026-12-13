@@ -102,6 +102,13 @@ const DATE_ORDERS: &[(&str, &str)] = &[
     ("ymd", crate::i18n::mark("Year, month, day")),
 ];
 
+/// Torrent settings → Encryption (#2654), as the file writes it.
+const ENCRYPTION: &[(&str, &str)] = &[
+    ("prefer", crate::torrentdlg::ENCRYPTION[0]),
+    ("require", crate::torrentdlg::ENCRYPTION[1]),
+    ("disabled", crate::torrentdlg::ENCRYPTION[2]),
+];
+
 const CLOCKS: &[(&str, &str)] = &[
     ("false", crate::i18n::mark("12-hour (9:41 PM)")),
     ("true", crate::i18n::mark("24-hour (21:41)")),
@@ -969,6 +976,21 @@ pub const NAMES: &[(&str, &str, How)] = &[
         "torrent_stop_minutes",
         crate::i18n::mark("Sharing time"),
         How::Unit(Unit::Minutes, None),
+    ),
+    (
+        "torrent_stop_seeds_on",
+        crate::i18n::mark("Stop once enough other seeds share it"),
+        How::Plain,
+    ),
+    (
+        "torrent_stop_seeds",
+        crate::i18n::mark("Other seeds"),
+        How::Unit(Unit::Count, None),
+    ),
+    (
+        "torrent_encryption",
+        crate::i18n::mark("Encryption:"),
+        How::Words(ENCRYPTION, false),
     ),
     (
         "torrent_metered_pause",

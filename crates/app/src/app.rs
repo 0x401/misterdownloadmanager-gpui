@@ -4758,6 +4758,13 @@ impl App {
             // it changes as peers come and go, and the next tick brings the list up to date.
             spec.peers = st.peers_live;
             spec.up_speed = st.up_speed;
+            // The other seeds as last counted (#2746), for the "other seeds" limit: saved, so a
+            // torrent stopped by it stays stopped; the latest count, not the most ever seen, so
+            // a reading from when more seeded doesn't hold sharing stopped once they've left.
+            if st.other_seeds != spec.other_seeds {
+                spec.other_seeds = st.other_seeds;
+                changed = true;
+            }
             // No data for a while (#2738): its queue starts the next download (`member_of`),
             // said once in its event log; data again and it holds its place again.
             if i.status == Status::Downloading && st.phase != mdm_torrent::Phase::Checking {
@@ -8727,6 +8734,8 @@ impl App {
         s.torrent_stop_ratio = seeding.ratio;
         s.torrent_stop_minutes_on = seeding.minutes_on;
         s.torrent_stop_minutes = seeding.minutes;
+        s.torrent_stop_seeds_on = seeding.seeds_on;
+        s.torrent_stop_seeds = seeding.seeds;
         if share
             && self.settings.shares_finished()
             && share == self.settings.torrent_keep_sharing
@@ -11280,6 +11289,7 @@ impl App {
                 public_list,
                 share: None,
                 idle_secs: 0,
+                other_seeds: 0,
                 priorities: add.priorities.clone(),
             });
         }
@@ -22744,6 +22754,11 @@ fn sharing_stopped_note(why: crate::torrents::Reached) -> String {
             crate::i18n::t("Sharing stopped after sending nothing for {time}"),
             &[("time", &model::time(s as f64))],
         ),
+        crate::torrents::Reached::Seeds(n) => crate::i18n::fmt(
+            // i18n: event log entry, past tense: a finished torrent stopped being shared because enough other people now have the whole torrent (seeds), the number set in Torrent settings; {count} = e.g. 2
+            crate::i18n::t("Sharing stopped: {count} other seeds have the whole torrent"),
+            &[("count", &n.to_string())],
+        ),
     }
 }
 
@@ -25396,6 +25411,7 @@ mod deferred_rename_guard_tests {
             public_list: 0,
             share: None,
             idle_secs: 0,
+            other_seeds: 0,
             priorities: Vec::new(),
         });
         assert!(
@@ -25457,6 +25473,7 @@ mod deferred_rename_guard_tests {
             public_list: 0,
             share: None,
             idle_secs: 0,
+            other_seeds: 0,
             priorities: Vec::new(),
         });
 
@@ -25479,6 +25496,7 @@ mod deferred_rename_guard_tests {
             public_list: 0,
             share: None,
             idle_secs: 0,
+            other_seeds: 0,
             priorities: Vec::new(),
         });
 
@@ -29853,6 +29871,7 @@ mod move_unfinished_tests {
             public_list: 0,
             share: None,
             idle_secs: 0,
+            other_seeds: 0,
             priorities: Vec::new(),
         });
         assert!(torrent.move_refused().unwrap().starts_with("A torrent"));
@@ -30684,6 +30703,7 @@ mod duration_column_tests {
             public_list: 0,
             share: None,
             idle_secs: 0,
+            other_seeds: 0,
             priorities: Vec::new(),
         });
         let mut app = app_with(rt, vec![item]);
@@ -31394,6 +31414,7 @@ mod finished_torrent_files_tests {
             public_list: 0,
             share: None,
             idle_secs: 0,
+            other_seeds: 0,
             priorities: Vec::new(),
         });
         item
@@ -32215,6 +32236,7 @@ mod tracker_remove_tests {
             public_list: 0,
             share: None,
             idle_secs: 0,
+            other_seeds: 0,
             priorities: Vec::new(),
         });
         let loaded = store::Loaded {

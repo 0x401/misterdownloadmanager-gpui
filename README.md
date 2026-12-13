@@ -369,7 +369,7 @@ right-to-left window.
   named from a template such as `01 - Title`; subtitles, also those a page's own player shows, the sound alone, the picture alone or the subtitles alone; the video's qualities in the extension's popup too, and no button over YouTube's miniplayer unless you want it; MP4 or MKV, which keeps every track as it comes; videos that need you signed in, with your browser's cookies or a
   `cookies.txt` you exported, which never leave your computer), **image galleries** with gallery-dl, and **torrents and magnet links**
   (files picked by search, `*.srt` or a regular expression, each with a priority, renamed inside the torrent while it runs, in a folder of their own or straight into the one you chose; sequential order, RSS feeds, a watched folder for `.torrent` files, your own trackers and an optional public tracker list for more peers, peers added or banned by hand, trackers added, edited or removed, file names such as `*.lnk` never ticked; finished torrents share
-  only once you say yes, stop at a share ratio of 1.00, use at most half your upload speed and pause on metered connections).
+  only once you say yes, stop at a share ratio of 1.00 or once enough other seeds have them, use at most half your upload speed and pause on metered connections; encrypted connections to peers, and web seeds).
 - **Many links at once**: the Link grabber sorts them into packages and extracts the archives
   (zip, 7z, rar) when they're in. Give it an **FTP folder or a web server's "Index of" page** and it
   lists every file in it and its subfolders, keeping the folder tree when they download; tick

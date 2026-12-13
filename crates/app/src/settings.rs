@@ -676,6 +676,13 @@ pub struct Settings {
     pub torrent_stop_ratio: u32,
     pub torrent_stop_minutes_on: bool,
     pub torrent_stop_minutes: u32,
+    /// Torrent settings → stop sharing once so many other peers have the whole torrent (#2746:
+    /// the swarm can live without this computer then; off by default, 2 when turned on).
+    pub torrent_stop_seeds_on: bool,
+    pub torrent_stop_seeds: u32,
+    /// Torrent settings → Encryption (#2654): peer connections encrypted when the peer can
+    /// (Prefer, the default), always (Require: plain peers refused) or never (Off).
+    pub torrent_encryption: mdm_torrent::Encryption,
     /// Help: look for a newer release once a week (D-020; its switch is in Check for updates:
     /// Options → General has no free row in IDM's layout).
     pub update_check: bool,
@@ -1023,6 +1030,9 @@ impl Default for Settings {
             torrent_stop_ratio: 100,
             torrent_stop_minutes_on: false,
             torrent_stop_minutes: 1440,
+            torrent_stop_seeds_on: false,
+            torrent_stop_seeds: 2,
+            torrent_encryption: mdm_torrent::Encryption::Prefer,
             update_check: true,
             update_checked: 0,
             custom_categories: Vec::new(),
@@ -1499,6 +1509,9 @@ impl Settings {
             // a magnet) stays on loopback, without the DHT, local discovery or trackers. On every
             // address, it made Windows Firewall ask about each test build.
             offline: cfg!(test),
+            encryption: self.torrent_encryption,
+            // An off-screen test copy fetches from web seeds on loopback too (its test server).
+            local_web_seeds: crate::offscreen(),
             ..mdm_torrent::Config::new(state_dir)
         })
     }
@@ -1737,6 +1750,9 @@ impl Settings {
                 .torrent_stop_minutes_on
                 .then(|| u64::from(self.torrent_stop_minutes.max(1)) * 60),
             idle_secs: None,
+            seeds: self
+                .torrent_stop_seeds_on
+                .then(|| self.torrent_stop_seeds.max(1)),
         }
     }
 
@@ -1989,6 +2005,7 @@ impl Settings {
                 upnp: self.torrent_upnp,
                 listen: self.torrent_incoming,
                 utp: self.torrent_utp,
+                encryption: self.torrent_encryption,
             },
             // The same switch, address and cache as the app's (#1776).
             public_trackers: self

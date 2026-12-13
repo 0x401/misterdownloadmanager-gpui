@@ -2331,6 +2331,7 @@ impl Progress {
                 }
             }
             TTab::Peers => {
+                // Its web seeds (#2155) after the peers: a row's index stays its peer's.
                 let rows: Vec<Vec<String>> = d
                     .peers
                     .iter()
@@ -2338,10 +2339,20 @@ impl Progress {
                         vec![
                             q.addr.clone(),
                             q.client.clone().unwrap_or_default(),
+                            crate::torrents::encrypted_text(q.encrypted).to_owned(),
                             model::size(q.fetched),
                             model::size(q.uploaded),
                         ]
                     })
+                    .chain(d.web_seeds.iter().map(|w| {
+                        vec![
+                            w.url.clone(),
+                            crate::torrents::web_seed_text(w).to_owned(),
+                            String::new(),
+                            model::size(w.fetched),
+                            String::new(),
+                        ]
+                    }))
                     .collect();
                 let (_, chosen) = table_menu(
                     ui,
@@ -2352,13 +2363,15 @@ impl Progress {
                         // i18n: column title: the web address (URL)
                         (25.0, crate::i18n::mark("Address")),
                         // i18n: column title: the peer's torrent program
-                        (190.0, crate::i18n::mark("Client")),
+                        (170.0, crate::i18n::mark("Client")),
+                        // i18n: column title (narrow): whether the connection to the peer is encrypted (#2654); its cells say Yes or nothing
+                        (300.0, crate::i18n::mark("Encrypted")),
                         // i18n: column title: how much came from the peer
-                        (340.0, crate::i18n::mark("Received")),
+                        (375.0, crate::i18n::mark("Received")),
                         // i18n: column title: how much went to the peer
-                        (425.0, crate::i18n::mark("Sent")),
+                        (450.0, crate::i18n::mark("Sent")),
                     ],
-                    &[185.0, 335.0, 420.0],
+                    &[165.0, 295.0, 370.0, 445.0],
                     &rows,
                     false,
                     None,
@@ -2473,6 +2486,14 @@ impl Progress {
                                 ("size", &model::size(u64::from(d.piece_length))),
                             ],
                         ),
+                    ],
+                    // The seeds sharing stops at (discussion #2746) are these.
+                    vec![
+                        // i18n: a torrent's General tab: how many others have the whole torrent and share it (seeds), as the trackers and peers report
+                        t("Other seeds"),
+                        st.map_or(String::new(), |s| {
+                            crate::i18n::integer(u64::from(s.other_seeds))
+                        }),
                     ],
                     vec![
                         t("Peers"),

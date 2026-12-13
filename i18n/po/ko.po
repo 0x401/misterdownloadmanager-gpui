@@ -4284,6 +4284,17 @@ msgstr "비어 있음: 브라우저의 값 또는 옵션에서 설정한 값"
 msgid "empty: {n}, as in Options"
 msgstr "비어 있음: 옵션에서 {n}개"
 
+#. text in a download's progress window; text in torrent downloads
+#. column title (narrow): whether the connection to the peer is encrypted (#2654); its cells say Yes or nothing
+#. a torrent's Peers tab: the connection to this peer is encrypted (its program unknown)
+msgid "Encrypted"
+msgstr ""
+
+#. text in phonesettings.rs; text in settingsnames.rs; text in the Add torrent window
+#. Torrent settings: the caption before the encryption choice (connections to peers encrypted or not)
+msgid "Encryption:"
+msgstr ""
+
 #. text in crashui.rs
 #. crash report window button: end the frozen MDM and start it again
 msgid "End and restart MDM"
@@ -8382,6 +8393,11 @@ msgstr "10월"
 msgid "Off"
 msgstr "끔"
 
+#. text in the Add torrent window
+#. Torrent settings → Encryption: never encrypt connections to peers
+msgid "Off (plain connections only)"
+msgstr ""
+
 #. tooltip (why a control is greyed) in the Add torrent window
 #. why "Connect over uTP too" is greyed in Torrent settings: the proxy is on
 msgid "Off with the proxy: uTP goes over UDP, which a SOCKS5 proxy doesn't carry"
@@ -8844,6 +8860,12 @@ msgstr "기타"
 msgid "Other addresses of the same file, separated by spaces"
 msgstr "동일한 파일의 다른 주소(공백으로 구분)"
 
+#. text in phonesettings.rs; text in a download's progress window; text in settingsnames.rs
+#. the phone's Settings → Torrents: a row; the number of other seeds (peers that have the whole torrent) at which sharing stops
+#. a torrent's General tab: how many others have the whole torrent and share it (seeds), as the trackers and peers report
+msgid "Other seeds"
+msgstr ""
+
 #. text in settingsio.rs
 #. Import settings: heading over the rest of the changes
 msgid "Other settings"
@@ -9186,6 +9208,11 @@ msgstr "포터블 버전"
 #. a country's name (where a download's server is)
 msgid "Portugal"
 msgstr "포르투갈"
+
+#. text in the Add torrent window
+#. Torrent settings → Encryption: encrypt connections to peers, but connect to peers without encryption too
+msgid "Prefer encrypted connections"
+msgstr ""
 
 #. text in debrid.rs
 #. Options → Accounts: a debrid account with premium (no end date given)
@@ -9779,6 +9806,11 @@ msgstr "요청 헤더(한 줄에 하나씩, 이름: 값):"
 msgid "Requests on this page: {n}"
 msgstr "이 페이지의 요청: {n}개"
 
+#. text in the Add torrent window
+#. Torrent settings → Encryption: connect only to peers that encrypt (fewer peers)
+msgid "Require encrypted connections"
+msgstr ""
+
 #. text in a dialog box
 #. button in the Columns dialog: put the columns back as they first were (order, widths, all shown)
 msgid "Reset"
@@ -10167,6 +10199,11 @@ msgstr "보고서 보기"
 msgid "See what's sent"
 msgstr "전송되는 데이터 보기"
 
+#. text in the Add torrent window
+#. Torrent settings: the hover text of "Stop sharing once other seeds reach"
+msgid "Seeds are peers that have the whole torrent. MDM counts them from what the trackers report and from the peers it meets."
+msgstr ""
+
 #. text in preview.rs
 #. the preview pane when no download is selected, under its title
 msgid "Select a download to see its picture and details here."
@@ -10499,6 +10536,12 @@ msgstr "{time} 동안 공유한 후 공유가 중지되었습니다."
 #. event log entry, past tense: a finished torrent stopped being shared to others because its share ratio (sent ÷ received) reached the limit set in Torrent settings; {ratio} = e.g. 2.00
 msgid "Sharing stopped: the share ratio reached {ratio}"
 msgstr "공유가 중지되었습니다. 공유 비율이 {ratio}에 도달했습니다."
+
+#. message or event log entry in the main window
+#. event log entry, past tense: a finished torrent stopped being shared because enough other people now have the whole torrent (seeds), the number set in Torrent settings; {count} = e.g. 2
+#. {count} = a number (keep the braces as they are)
+msgid "Sharing stopped: {count} other seeds have the whole torrent"
+msgstr ""
 
 #. message or event log entry in the main window
 #. event log entry on a finished torrent when re-attaching it to keep sharing failed; {error} = why
@@ -11342,6 +11385,11 @@ msgstr "나열 중지"
 msgid "Stop main download queue"
 msgstr "기본 다운로드 대기열 중지"
 
+#. text in phonesettings.rs; text in settingsnames.rs
+#. the phone's Settings → Torrents: a switch; the number of other seeds (peers with the whole torrent) is under it
+msgid "Stop once enough other seeds share it"
+msgstr ""
+
 #. text in phonetorrent.rs; text in sharelimits.rs
 #. the phone's torrent page: a button: stop sharing a finished torrent with other people
 #. Share limits, what happens once a limit is reached: the torrent stops being shared and stays in the list
@@ -11357,6 +11405,11 @@ msgstr "다음 시간 동안 공유한 후 공유 중지:"
 #. Torrent settings, under "Keep sharing": stop sharing a finished torrent once its share ratio (sent ÷ received) reaches the number in the box after it
 msgid "Stop sharing at a share ratio of"
 msgstr "공유 비율이 다음 값에 도달하면 공유 중지:"
+
+#. text in the Add torrent window
+#. Torrent settings, under "Keep sharing": or stop sharing a finished torrent once the number of other seeds (peers that have the whole torrent) reaches the number in the box after it
+msgid "Stop sharing once other seeds reach"
+msgstr ""
 
 #. text in phonesettings.rs; text in settingsnames.rs; checkbox in the Add torrent window
 #. Torrent settings: stop listening when nothing needs the torrent engine
@@ -14429,6 +14482,21 @@ msgstr "웹"
 msgid "Web page:"
 msgstr "웹 페이지:"
 
+#. text in torrent downloads
+#. a torrent's Peers tab: a web seed (a web server with the torrent's files) the torrent uses
+msgid "Web seed"
+msgstr ""
+
+#. text in torrent downloads
+#. a torrent's Peers tab: a web seed (a web server with the torrent's files) a piece is being downloaded from now
+msgid "Web seed, downloading"
+msgstr ""
+
+#. text in torrent downloads
+#. a torrent's Peers tab: a web seed (a web server with the torrent's files) MDM stopped using: it sent bad data or kept failing
+msgid "Web seed, dropped"
+msgstr ""
+
 #. text in the Scheduler window
 msgid "Wednesday"
 msgstr "수요일"
@@ -14708,7 +14776,8 @@ msgstr "년, 월, 일"
 msgid "Yemen"
 msgstr "예멘"
 
-#. button in a dialog box; text in a dialog box; text in the Options window; text in a download's progress window
+#. button in a dialog box; text in a dialog box; text in the Options window; text in a download's progress window; text in torrent downloads
+#. a torrent's Peers tab, the Encrypted column: the connection to this peer is encrypted
 msgid "Yes"
 msgstr "예"
 
@@ -14981,6 +15050,11 @@ msgstr "{browser}: 확장 프로그램 {version}이 연결되었습니다"
 #. the tooltip of where a download's server is: {cdn} is a content delivery network's name (Cloudflare…)
 msgid "{cdn} serves this file: the place is its server's, often near you, not the site owner's."
 msgstr "{cdn}에서 이 파일을 제공합니다. 위치는 사이트 소유자의 위치가 아니라 서버의 위치이며, 대개 사용자와 가깝습니다."
+
+#. text in torrent downloads
+#. a torrent's Peers tab: {client} = the peer's torrent program (e.g. qBittorrent 5.0), and the connection to it is encrypted
+msgid "{client}, encrypted"
+msgstr ""
 
 #. text in the download list
 #. {column} = a column title (keep the braces as they are)

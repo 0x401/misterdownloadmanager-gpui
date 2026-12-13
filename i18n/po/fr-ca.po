@@ -4369,6 +4369,17 @@ msgstr "Vide : celui du navigateur ou celui défini dans les options"
 msgid "empty: {n}, as in Options"
 msgstr "vide : {n}, comme dans Options"
 
+#. text in a download's progress window; text in torrent downloads
+#. column title (narrow): whether the connection to the peer is encrypted (#2654); its cells say Yes or nothing
+#. a torrent's Peers tab: the connection to this peer is encrypted (its program unknown)
+msgid "Encrypted"
+msgstr ""
+
+#. text in phonesettings.rs; text in settingsnames.rs; text in the Add torrent window
+#. Torrent settings: the caption before the encryption choice (connections to peers encrypted or not)
+msgid "Encryption:"
+msgstr ""
+
 #. text in crashui.rs
 #. crash report window button: end the frozen MDM and start it again
 msgid "End and restart MDM"
@@ -8467,6 +8478,11 @@ msgstr "Octobre"
 msgid "Off"
 msgstr "Désactivé"
 
+#. text in the Add torrent window
+#. Torrent settings → Encryption: never encrypt connections to peers
+msgid "Off (plain connections only)"
+msgstr ""
+
 #. tooltip (why a control is greyed) in the Add torrent window
 #. why "Connect over uTP too" is greyed in Torrent settings: the proxy is on
 msgid "Off with the proxy: uTP goes over UDP, which a SOCKS5 proxy doesn't carry"
@@ -8929,6 +8945,12 @@ msgstr "Autre"
 msgid "Other addresses of the same file, separated by spaces"
 msgstr "Autres adresses du même fichier, séparées par des espaces"
 
+#. text in phonesettings.rs; text in a download's progress window; text in settingsnames.rs
+#. the phone's Settings → Torrents: a row; the number of other seeds (peers that have the whole torrent) at which sharing stops
+#. a torrent's General tab: how many others have the whole torrent and share it (seeds), as the trackers and peers report
+msgid "Other seeds"
+msgstr ""
+
 #. text in settingsio.rs
 #. Import settings: heading over the rest of the changes
 msgid "Other settings"
@@ -9271,6 +9293,11 @@ msgstr "Version portable"
 #. a country's name (where a download's server is)
 msgid "Portugal"
 msgstr "Portugal"
+
+#. text in the Add torrent window
+#. Torrent settings → Encryption: encrypt connections to peers, but connect to peers without encryption too
+msgid "Prefer encrypted connections"
+msgstr ""
 
 #. text in debrid.rs
 #. Options → Accounts: a debrid account with premium (no end date given)
@@ -9864,6 +9891,11 @@ msgstr "En-têtes de requête, un par ligne (Nom : valeur) :"
 msgid "Requests on this page: {n}"
 msgstr "Requêtes sur cette page : {n}"
 
+#. text in the Add torrent window
+#. Torrent settings → Encryption: connect only to peers that encrypt (fewer peers)
+msgid "Require encrypted connections"
+msgstr ""
+
 #. text in a dialog box
 #. button in the Columns dialog: put the columns back as they first were (order, widths, all shown)
 msgid "Reset"
@@ -10252,6 +10284,11 @@ msgstr "Afficher le rapport"
 msgid "See what's sent"
 msgstr "Afficher les données envoyées"
 
+#. text in the Add torrent window
+#. Torrent settings: the hover text of "Stop sharing once other seeds reach"
+msgid "Seeds are peers that have the whole torrent. MDM counts them from what the trackers report and from the peers it meets."
+msgstr ""
+
 #. text in preview.rs
 #. the preview pane when no download is selected, under its title
 msgid "Select a download to see its picture and details here."
@@ -10584,6 +10621,12 @@ msgstr "Partage arrêté après un partage de {time}"
 #. event log entry, past tense: a finished torrent stopped being shared to others because its share ratio (sent ÷ received) reached the limit set in Torrent settings; {ratio} = e.g. 2.00
 msgid "Sharing stopped: the share ratio reached {ratio}"
 msgstr "Partage arrêté : le ratio de partage a atteint {ratio}"
+
+#. message or event log entry in the main window
+#. event log entry, past tense: a finished torrent stopped being shared because enough other people now have the whole torrent (seeds), the number set in Torrent settings; {count} = e.g. 2
+#. {count} = a number (keep the braces as they are)
+msgid "Sharing stopped: {count} other seeds have the whole torrent"
+msgstr ""
 
 #. message or event log entry in the main window
 #. event log entry on a finished torrent when re-attaching it to keep sharing failed; {error} = why
@@ -11427,6 +11470,11 @@ msgstr "Arrêter la liste"
 msgid "Stop main download queue"
 msgstr "Arrêter la file d’attente de téléchargement principale"
 
+#. text in phonesettings.rs; text in settingsnames.rs
+#. the phone's Settings → Torrents: a switch; the number of other seeds (peers with the whole torrent) is under it
+msgid "Stop once enough other seeds share it"
+msgstr ""
+
 #. text in phonetorrent.rs; text in sharelimits.rs
 #. the phone's torrent page: a button: stop sharing a finished torrent with other people
 #. Share limits, what happens once a limit is reached: the torrent stops being shared and stays in the list
@@ -11442,6 +11490,11 @@ msgstr "Arrêter le partage après un partage de"
 #. Torrent settings, under "Keep sharing": stop sharing a finished torrent once its share ratio (sent ÷ received) reaches the number in the box after it
 msgid "Stop sharing at a share ratio of"
 msgstr "Arrêter le partage lorsque le ratio de partage atteint"
+
+#. text in the Add torrent window
+#. Torrent settings, under "Keep sharing": or stop sharing a finished torrent once the number of other seeds (peers that have the whole torrent) reaches the number in the box after it
+msgid "Stop sharing once other seeds reach"
+msgstr ""
 
 #. text in phonesettings.rs; text in settingsnames.rs; checkbox in the Add torrent window
 #. Torrent settings: stop listening when nothing needs the torrent engine
@@ -14514,6 +14567,21 @@ msgstr "Web"
 msgid "Web page:"
 msgstr "Page web :"
 
+#. text in torrent downloads
+#. a torrent's Peers tab: a web seed (a web server with the torrent's files) the torrent uses
+msgid "Web seed"
+msgstr ""
+
+#. text in torrent downloads
+#. a torrent's Peers tab: a web seed (a web server with the torrent's files) a piece is being downloaded from now
+msgid "Web seed, downloading"
+msgstr ""
+
+#. text in torrent downloads
+#. a torrent's Peers tab: a web seed (a web server with the torrent's files) MDM stopped using: it sent bad data or kept failing
+msgid "Web seed, dropped"
+msgstr ""
+
 #. text in the Scheduler window
 msgid "Wednesday"
 msgstr "Mercredi"
@@ -14793,7 +14861,8 @@ msgstr "Année, mois, jour"
 msgid "Yemen"
 msgstr "Yémen"
 
-#. button in a dialog box; text in a dialog box; text in the Options window; text in a download's progress window
+#. button in a dialog box; text in a dialog box; text in the Options window; text in a download's progress window; text in torrent downloads
+#. a torrent's Peers tab, the Encrypted column: the connection to this peer is encrypted
 msgid "Yes"
 msgstr "Oui"
 
@@ -15066,6 +15135,11 @@ msgstr "{browser} : l’extension {version} est connectée"
 #. the tooltip of where a download's server is: {cdn} is a content delivery network's name (Cloudflare…)
 msgid "{cdn} serves this file: the place is its server's, often near you, not the site owner's."
 msgstr "{cdn} sert ce fichier : l’emplacement est celui de son serveur, souvent près de chez vous, et non celui du propriétaire du site."
+
+#. text in torrent downloads
+#. a torrent's Peers tab: {client} = the peer's torrent program (e.g. qBittorrent 5.0), and the connection to it is encrypted
+msgid "{client}, encrypted"
+msgstr ""
 
 #. text in the download list
 #. {column} = a column title (keep the braces as they are)

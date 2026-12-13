@@ -14,6 +14,8 @@ use std::time::Duration;
 
 /// The library itself, for what this wrapper doesn't cover (making torrents, tests).
 pub use librqbit;
+/// Protocol encryption (MSE/PE) for peer connections (Torrent settings → Encryption, #2654).
+pub use librqbit::EncryptionPolicy as Encryption;
 /// The order a torrent's pieces are downloaded in (#39): in order (the file's start first, for
 /// playing it while it downloads) or the rarest first.
 pub use librqbit::PieceOrder;
@@ -578,6 +580,10 @@ pub struct Stats {
     pub file_done: Vec<u64>,
     pub peers_live: usize,
     pub peers_seen: usize,
+    /// Other peers with the whole torrent (seeds) as far as MDM knows (#2746): the larger of
+    /// the seeds its trackers count (the middle of their recent counts, less this computer
+    /// once finished) and the addresses seen with every piece since it started.
+    pub other_seeds: u32,
     pub error: Option<String>,
 }
 
@@ -590,6 +596,20 @@ pub struct Peer {
     pub uploaded: u64,
     /// "tcp" or "utp".
     pub kind: Option<String>,
+    /// The connection is encrypted (#2654).
+    pub encrypted: bool,
+}
+
+/// A torrent's web seed (#2155) and how it is doing.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WebSeed {
+    pub url: String,
+    /// Bytes fetched from it whose pieces passed their check.
+    pub fetched: u64,
+    /// A piece is being fetched from it now.
+    pub busy: bool,
+    /// Why it was dropped (a piece that failed its check, a server that keeps failing).
+    pub error: Option<String>,
 }
 
 /// A torrent's peers, trackers and pieces (the progress window's tabs), as last read
@@ -597,6 +617,8 @@ pub struct Peer {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Swarm {
     pub peers: Vec<Peer>,
+    /// Its web seeds (#2155), while it runs.
+    pub web_seeds: Vec<WebSeed>,
     pub trackers: Vec<String>,
     /// Which pieces are there (empty while it isn't checked yet).
     pub pieces: Vec<bool>,
@@ -653,6 +675,29 @@ pub struct Config {
     /// session to the adapter. UPnP and local peer discovery are off then: they speak to the
     /// local network, not through the adapter.
     pub bind: Option<Bind>,
+    /// Protocol encryption for peer connections, TCP and uTP, both ways (#2654):
+    /// [`Torrents::set_encryption`] changes it while the session runs.
+    pub encryption: Encryption,
+    /// Tests and off-screen test copies: web seeds on this computer (127.0.0.1, ::1) are used
+    /// too. Off: only those on the internet, as for trackers (#40).
+    pub local_web_seeds: bool,
+}
+
+/// Whether a web seed (a torrent's `url-list`, a magnet's `ws=`, #2155) may be fetched from:
+/// HTTP(S) on the internet, as a tracker a torrent names (`trackers::allowed`), so a torrent
+/// can't make MDM send requests into the network it sits in; with `local`, this computer's
+/// loopback too (tests). The session's HTTP client keeps the same rule for the addresses a
+/// name leads to and for redirects (`tracker_http`).
+fn web_seed_allowed(url: &url::Url, proxied: bool, local: bool) -> bool {
+    if !matches!(url.scheme(), "http" | "https") {
+        return false;
+    }
+    let loopback = match url.host() {
+        Some(url::Host::Ipv4(a)) => a.is_loopback(),
+        Some(url::Host::Ipv6(a)) => a.is_loopback(),
+        _ => false,
+    };
+    (local && loopback) || trackers::allowed(url.as_str(), proxied)
 }
 
 /// The blocklist the session reads: `cfg.blocklist` with the peers banned by hand
@@ -755,6 +800,9 @@ impl Config {
             dht_bootstrap: None,
             local_udp_trackers: false,
             bind: None,
+            // Encrypted when the peer can, plain otherwise, as other clients do by default.
+            encryption: Encryption::Prefer,
+            local_web_seeds: false,
         }
     }
 }
@@ -1305,6 +1353,15 @@ impl Torrents {
             // session is on loopback and is told itself (`Session::network_changed`): the
             // computer running the tests changing networks doesn't reach it.
             disable_network_watch: cfg.offline,
+            encryption: cfg.encryption,
+            // Web seeds (#2155): fetched with the client above (MDM's TLS, its proxy, the
+            // trackers' rule for names and redirects) within the session's limits; only those
+            // on the internet (`web_seed_allowed`).
+            web_seed_filter: Some({
+                let local = cfg.local_web_seeds || cfg.offline;
+                Arc::new(move |u: &url::Url| web_seed_allowed(u, proxied, local))
+                    as librqbit::WebSeedFilter
+            }),
             ..Default::default()
         };
         prepare_saved(&cfg.state_dir.join("session"), proxied);
@@ -2194,6 +2251,14 @@ impl Torrents {
         !self.is_banned(peer.ip()) && (self.offline || trackers::public(peer.ip()))
     }
 
+    /// Protocol encryption for the peer connections made and accepted from now on (#2654);
+    /// those already open stay as they are.
+    pub fn set_encryption(&self, policy: Encryption) {
+        if self.session.encryption() != policy {
+            self.session.set_encryption(policy);
+        }
+    }
+
     /// Whether `ip` is banned by hand ([`Torrents::set_banned`]).
     pub fn is_banned(&self, ip: IpAddr) -> bool {
         self.banned.read().unwrap().contains(&ip)
@@ -2353,6 +2418,11 @@ fn stats_of(h: &librqbit::ManagedTorrent, hash: &str, checks: &Checks) -> Stats 
         file_done: s.file_progress.clone(),
         peers_live: live.map_or(0, |l| l.snapshot.peer_stats.live as usize),
         peers_seen: live.map_or(0, |l| l.snapshot.peer_stats.seen as usize),
+        other_seeds: other_seeds(
+            h.tracker_swarm().and_then(|t| t.seeders),
+            s.finished,
+            live.map_or(0, |l| l.snapshot.peer_stats.seeders_seen),
+        ),
         error: s.error.clone(),
     }
 }
@@ -2393,10 +2463,34 @@ fn peers_of(api: &Api, i: TorrentIdOrHash) -> Vec<Peer> {
             fetched: p.counters.fetched_bytes,
             uploaded: p.counters.uploaded_bytes,
             kind: p.conn_kind.map(|k| format!("{k:?}").to_lowercase()),
+            encrypted: p.encrypted,
         })
         .collect();
     out.sort_by(|a, b| b.fetched.cmp(&a.fetched).then(a.addr.cmp(&b.addr)));
     out
+}
+
+fn web_seeds_of(h: &librqbit::ManagedTorrent) -> Vec<WebSeed> {
+    h.live()
+        .map(|l| {
+            l.web_seed_stats()
+                .into_iter()
+                .map(|w| WebSeed {
+                    url: w.url,
+                    fetched: w.fetched_bytes,
+                    busy: w.busy,
+                    error: w.error,
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// [`Stats::other_seeds`]: the most of what the trackers count (this computer left out once
+/// it has everything: a tracker that heard so counts it) and the peers seen with every piece.
+fn other_seeds(tracker_seeders: Option<u32>, finished: bool, peers_seen_seeding: u32) -> u32 {
+    let from_trackers = tracker_seeders.map_or(0, |n| n.saturating_sub(u32::from(finished)));
+    from_trackers.max(peers_seen_seeding)
 }
 
 fn torrent_hash(torrent: &[u8]) -> Result<String, TorrentError> {
@@ -2491,6 +2585,7 @@ fn read_all(
                 let i = TorrentIdOrHash::Hash(h.info_hash());
                 seen.swarm = Some(Swarm {
                     peers: peers_of(api, i),
+                    web_seeds: web_seeds_of(&h),
                     trackers: trackers_of(&h),
                     pieces: pieces_of(api, i),
                 });
@@ -2526,6 +2621,96 @@ fn read_all(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #2155: web seeds follow the trackers' rule (no address on this computer or the local
+    /// network, HTTP(S) only); a test copy's (`local`) may be on loopback.
+    #[test]
+    fn web_seeds_keep_to_the_trackers_rule() {
+        let u = |s: &str| url::Url::parse(s).unwrap();
+        assert!(web_seed_allowed(
+            &u("https://mirror.example.org/files/"),
+            false,
+            false
+        ));
+        assert!(web_seed_allowed(
+            &u("http://93.184.216.34/a.iso"),
+            false,
+            false
+        ));
+        assert!(!web_seed_allowed(
+            &u("ftp://mirror.example.org/a.iso"),
+            false,
+            false
+        ));
+        assert!(!web_seed_allowed(
+            &u("http://127.0.0.1:8090/files/"),
+            false,
+            false
+        ));
+        assert!(!web_seed_allowed(
+            &u("http://192.168.1.10/a.iso"),
+            false,
+            false
+        ));
+        assert!(!web_seed_allowed(
+            &u("http://[::1]:8090/a.iso"),
+            false,
+            false
+        ));
+        assert!(web_seed_allowed(
+            &u("http://127.0.0.1:8090/files/"),
+            false,
+            true
+        ));
+        assert!(web_seed_allowed(&u("http://[::1]:8090/a.iso"), false, true));
+        assert!(!web_seed_allowed(
+            &u("http://192.168.1.10/a.iso"),
+            false,
+            true
+        ));
+        // This computer and the local network however the address is written, tests or not
+        // (loopback only for tests). A name is judged again by the addresses it resolves to
+        // (`tracker_http`), on every redirect too.
+        for local_too in [false, true] {
+            for refused in [
+                "http://10.0.0.1/a.iso",
+                "http://169.254.169.254/latest/",
+                "http://0.0.0.0:8080/",
+                "http://[::ffff:192.168.1.10]/a.iso",
+                "http://[fe80::1]/a.iso",
+                "http://[fd00::1]/a.iso",
+                "http://localhost:8090/files/",
+                "http://nas.local/files/",
+                "http://router.lan/files/",
+            ] {
+                assert!(
+                    !web_seed_allowed(&u(refused), false, local_too),
+                    "{refused}"
+                );
+            }
+        }
+        for this_computer in [
+            "http://2130706433:8090/files/",
+            "http://0x7f.1:8090/files/",
+            "http://[::ffff:127.0.0.1]:8090/files/",
+        ] {
+            assert!(
+                !web_seed_allowed(&u(this_computer), false, false),
+                "{this_computer}"
+            );
+        }
+    }
+
+    /// Discussion #2746: other seeds are the trackers' count (this computer left out once it
+    /// has everything) or the peers seen with the whole torrent, whichever is more.
+    #[test]
+    fn other_seeds_take_the_larger_count() {
+        assert_eq!(other_seeds(None, false, 0), 0);
+        assert_eq!(other_seeds(Some(5), false, 2), 5);
+        assert_eq!(other_seeds(Some(5), true, 2), 4, "itself left out");
+        assert_eq!(other_seeds(Some(0), true, 0), 0);
+        assert_eq!(other_seeds(Some(1), true, 3), 3);
+    }
 
     /// Where packets and connections to it came from: a UDP socket (`udp`) or a TCP listener
     /// that answers each connection with `reply`, on 127.0.0.1.

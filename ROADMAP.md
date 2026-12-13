@@ -992,6 +992,11 @@ Everything below ships together, in version 0.6.0, the next release.
 
 - ✅ Website: the feature pages, the questions and answers and the text for AI assistants say what version 0.6.0
   brings, with seven new feature pages
+- ✅ Website: ready for search engines at the 0.6.0 launch: the banner says "Version 0.6 is here" on
+  release day, each help page lists its sections at its top, the sitemaps give each page the day it
+  last changed, the structured data lists every system MDM runs on and marks the tutorials' steps,
+  every build checks each page in every language before the site is published, and the site says
+  plainly that MDM runs on macOS ([#3154](https://github.com/anefzaoui/misterdownloadmanager/issues/3154))
 - ✅ Website: the home page shows what MDM does for you in seven blocks, each with a short silent
   clip or a picture of MDM doing it (a still picture when the visitor asks for less motion); a
   searchable "What's new in 0.6" page grouped the same way; MDM's own windows on the feature pages,

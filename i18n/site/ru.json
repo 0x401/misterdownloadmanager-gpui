@@ -38,6 +38,10 @@
    "source": "After a few months the list can hold hundreds of downloads. Here are four ways to get to the one you want.",
    "text": "Через несколько месяцев список может содержать сотни загрузок. Вот четыре способа найти нужную."
   },
+  "0047e9c9d60888a2": {
+   "source": "32-bit Windows",
+   "text": "32-разрядная Windows"
+  },
   "004e6bd330d2ff80": {
    "source": "More peers for old torrents",
    "text": "Больше пиров для старых торрентов"
@@ -414,6 +418,10 @@
    "source": "Mister Download Manager is an interesting option for anyone looking for a modern, free and open-source download manager.",
    "text": "Mister Download Manager — интересный вариант для тех, кто ищет современный, бесплатный менеджер загрузок с открытым исходным кодом."
   },
+  "0447f01e03e916bc": {
+   "source": "As an APK now; Google Play later",
+   "text": "Сейчас в виде APK; Google Play позже"
+  },
   "04530be238b8a35b": {
    "source": "More in The app",
    "text": "Подробнее в разделе «Приложение»"
@@ -461,6 +469,10 @@
   "04d3ecfc7ecd8086": {
    "source": "On many sites the button finds the video and its qualities without you starting it first. When it can't tell which video you mean, it says so instead of guessing.",
    "text": "На многих сайтах кнопка находит видео и доступные качества без предварительного запуска воспроизведения. Если определить видео не удаётся, кнопка сразу сообщает об этом вместо догадок."
+  },
+  "04e4f833812d1075": {
+   "source": "<g1>Download list backup</g1><g2>Save every download, queue, category and setting in one file, and bring them back here or on another computer, never twice.</g2>",
+   "text": "<g1>Резервная копия списка загрузок</g1><g2>Сохраняйте все загрузки, очереди, категории и параметры в один файл и восстанавливайте их на этом или другом компьютере без дубликатов.</g2>"
   },
   "04f5045522e05d98": {
    "source": "A site's own certificate, allowed by you",
@@ -678,6 +690,10 @@
    "source": "Older phones",
    "text": "Более старые телефоны"
   },
+  "06c7e73ded179b07": {
+   "source": "Windows 10 and 11 is the main platform, on 64-bit PCs (x64); from version 0.6.0, on Windows on ARM PCs and 32-bit Windows 10 too, each with files of its own. Linux is supported too, with an AppImage, a .deb, an .rpm and a .tar.gz in every release: since version 0.5.0 it isn't experimental any more, and it is checked on GNOME, KDE Plasma, Xfce and Cinnamon, in Wayland sessions too, and its packages in clean Ubuntu, Debian and Fedora systems. Still to come there: the Flatpak Firefox isn't checked yet, and screen readers (Orca) don't read MDM's windows yet. macOS builds (.dmg) come with every release too. For phones, an Android app comes with version 0.6.0: see \"Is there an Android app?\" below. See <g1>Windows, Mac and Linux</g1> and <g2>Download</g2>.",
+   "text": "Основная платформа — 64-разрядные ПК (x64) с Windows 10 и 11; начиная с версии 0.6.0 поддерживаются также компьютеры с Windows на ARM и 32-разрядная Windows 10, для каждой из них предусмотрены отдельные файлы. Linux также поддерживается: каждый выпуск содержит AppImage, .deb, .rpm и .tar.gz. Начиная с версии 0.5.0 поддержка Linux вышла из экспериментальной стадии; программа тестируется в средах GNOME, KDE Plasma, Xfce и Cinnamon, в том числе в сеансах Wayland, а сборки пакетов проверяются на чистых системах Ubuntu, Debian и Fedora. Что еще предстоит сделать: пока не проверялась работа с Firefox из Flatpak, а программы экранного доступа (Orca) еще не озвучивают окна MDM. Сборки для macOS (.dmg) также выходят с каждым релизом. Для телефонов приложение для Android появится в версии 0.6.0: см. вопрос «Есть ли приложение для Android?» ниже. См. разделы <g1>Windows, Mac and Linux</g1> и <g2>Загрузить</g2>."
+  },
   "06d5df1f0d9ae22b": {
    "source": "From version 0.6.0, yes. Right-click a download, choose <g1>Send to</g1> and pick a paired device on your network: it downloads there, or the finished file is handed over. You pair once with a code, and nothing goes through the internet. See <g2>Send to</g2>. To add downloads from your phone's browser without installing anything, see <g3>Remote control</g3>.",
    "text": "Начиная с версии 0.6.0 — да. Щелкните загрузку правой кнопкой мыши, выберите <g1>Отправить на</g1> и укажите сопряженное устройство в локальной сети: файл начнет скачиваться на нем, либо туда будет передан уже готовый файл. Сопряжение выполняется один раз с помощью кода, и данные не передаются через интернет. См. <g2>Отправить на</g2>. О том, как добавлять загрузки из браузера на телефоне без установки приложений, см. в разделе <g3>Удаленное управление</g3>."
@@ -802,6 +818,10 @@
    "source": "Right-click a category for:",
    "text": "Щелкните правой кнопкой мыши категорию для:"
   },
+  "080d9f96f5789173": {
+   "source": "<g1>Live streams and parts of videos</g1><g2>Stop and keep a live stream, cut a stretch out of a video, and keep its chapters or split them into files.</g2>",
+   "text": "<g1>Прямой эфир и фрагменты видео</g1><g2>Останавливайте и сохраняйте прямые трансляции, вырезайте нужные фрагменты видео, сохраняйте главы или разбивайте по ним видео на отдельные файлы.</g2>"
+  },
   "080e246e0c7ce98d": {
    "source": "Turn it off on one video, or for a site, from its menu. <g1>Options → General</g1> has the rest.",
    "text": "Её можно отключить для отдельного видео или для всего сайта через её меню. Остальные настройки доступны в разделе <g1>Параметры → Главное</g1>."
@@ -925,6 +945,10 @@
   "08f904e3d0a7032e": {
    "source": "<g1>Options → File types → Don't take files smaller than</g1> leaves small files (a receipt, an icon) to the browser. 0 takes any size.",
    "text": "<g1>Параметры → Типы файлов → Не перехватывать файлы размером меньше</g1> оставляет небольшие файлы (квитанции, значки) браузеру. 0 перехватывает файлы любого размера."
+  },
+  "08fcdff14d5715ad": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Acceleration and resume<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux</g1><g2>Ускорение и возобновление<x3/></g2>"
   },
   "0912a71b542fc94b": {
    "source": "On your computer, open <g1>Options → Remote → Send to devices...</g1>. The MDMs on your network are listed under <g2>Found on this network</g2>. Click one, and type the code.",
@@ -1186,6 +1210,10 @@
    "source": "A <x1/> from an issue:",
    "text": "<x1/> из проблемы:"
   },
+  "0b29fefb0063c6e0": {
+   "source": "In MDM, click Add URL (or press Ctrl+N) and click OK. MDM sees that the address is a video's page and opens Download video from a page. (You can also open it with Tasks → Download video from a page..., paste the address and click Look up.)",
+   "text": "В MDM нажмите «Добавить URL» (или нажмите Ctrl+N) и нажмите «ОК». MDM распознает, что адрес ведет на страницу с видео, и откроет окно «Загрузить видео со страницы». (Вы также можете открыть его через «Задачи» → «Загрузить видео со страницы...», вставить адрес и нажать «Проверить».)"
+  },
   "0b3a445e31f8066f": {
    "source": "Extract ZIP, 7z and RAR archives automatically, test them, open passworded ones",
    "text": "Автоматическое извлечение архивов ZIP, 7z и RAR, их проверка и открытие защищённых паролем файлов"
@@ -1277,6 +1305,10 @@
   "0bb5020c2d3a9bc7": {
    "source": "flat, luna",
    "text": "flat, luna"
+  },
+  "0bb8d70e0277b2c5": {
+   "source": "Windows 10/11, Linux and macOS; <g1>Android (APK)</g1>",
+   "text": "Windows 10/11, Linux и macOS; <g1>Android (APK)</g1>"
   },
   "0bc5fc7eb49e15cd": {
    "source": "<g1>Streams served as plain text, from addresses without .m3u8 or .mpd</g1> (<g2>#171</g2>): some players load their stream from such an address, and the extension didn't know it as one. The button over the video, the right-click menu and <g3>Media on this page</g3> then sent the page alone, which yt-dlp answered \"Unsupported URL\". Now, when one of them is used and no stream is known, the extension reads the start of what the player fetched (a few kilobytes, never on sight) and recognises an HLS playlist or a DASH manifest.",
@@ -1482,6 +1514,10 @@
    "source": "Portable: the <x1/> folder next to <x2/>.",
    "text": "Портативная: папка <x1/> рядом с <x2/>."
   },
+  "0d8306faa7edacd7": {
+   "source": "<g1>setup-x86.exe</g1> · <g2>portable-x86.zip</g2> · <g3>x86.zip</g3>",
+   "text": "<g1>setup-x86.exe</g1> · <g2>portable-x86.zip</g2> · <g3>x86.zip</g3>"
+  },
   "0dac0eca06d7747e": {
    "source": "<g1>pywal's <x2/></g1>, or any program's file in pywal's shape (wallust's pywal template).",
    "text": "<g1>Файл <x2/> pywal</g1> или файл любой программы в формате pywal (шаблон pywal от wallust)."
@@ -1545,6 +1581,10 @@
   "0e703708311ea645": {
    "source": "The thin edge around a country's flag",
    "text": "Тонкий край вокруг флага страны"
+  },
+  "0e895746bed9cc28": {
+   "source": "<g1>browser add-on</g1><g2>Browser extension<x3/></g2>",
+   "text": "<g1>расширение для браузера</g1><g2>Расширение браузера<x3/></g2>"
   },
   "0e8cf57250a871ec": {
    "source": "Read the site",
@@ -1681,6 +1721,10 @@
   "0f962bad8ad412ec": {
    "source": "<g1>Paired devices only</g1>: every request but pairing needs the token the device got when it paired. A pairing code works once, for ten minutes, with five tries, and tries are slowed down. The settings keep a fingerprint of each token, not the token.",
    "text": "<g1>Только сопряженные устройства</g1>: каждый запрос, кроме сопряжения, требует токена, который устройство получило при сопряжении. Код сопряжения работает один раз, в течение десяти минут, с пятью попытками, и попытки замедляются. Настройки хранят отпечаток каждого токена, а не сам токен."
+  },
+  "0fa4b3148d5af8f9": {
+   "source": "It builds from source too: <g1>android/README.md</g1> says how.",
+   "text": "Его также можно собрать из исходного кода: инструкции приведены в файле <g1>android/README.md</g1>."
   },
   "0fbcb18ce1d64937": {
    "source": "The browser extension",
@@ -1866,6 +1910,10 @@
    "source": "Fast downloads that leave room for everyone else.",
    "text": "Быстрые загрузки, не мешающие другим задачам."
   },
+  "118eda18a8a035f7": {
+   "source": "<g1>Open source</g1><g2>The code is public (GPL-3.0), and downloads can be checked against the release's checksums.</g2>",
+   "text": "<g1>Открытый исходный код</g1><g2>Код открыт (GPL-3.0), а загруженные файлы можно проверить по контрольным суммам выпуска.</g2>"
+  },
   "118eef5ce1eacd13": {
    "source": "Torrents and magnet links",
    "text": "Торренты и магнитные ссылки"
@@ -2002,6 +2050,10 @@
    "source": "Make it",
    "text": "Создать"
   },
+  "12d19f42f207d2a6": {
+   "source": "Cra, Dia and Helium are recognised, each with its own logo and set-up. Helium's delivery depends on that browser's own services. On macOS, they haven't been tried on a real Mac by me yet.",
+   "text": "Браузеры Cra, Dia и Helium поддерживаются: для каждого предусмотрен отдельный логотип и настройки. Работа Helium зависит от собственных служб этого браузера. На платформе macOS работа этих браузеров на реальном Mac автором ещё не проверялась."
+  },
   "12d5cecab885caa3": {
    "source": "a live stream still being recorded (<g1>Recording a live stream</g1>);",
    "text": "прямая трансляция, которая всё ещё записывается (<g1>Запись прямой трансляции</g1>);"
@@ -2058,9 +2110,17 @@
    "source": "<g1>RSS feeds</g1> that add new torrents by rule, and torrents sent to a <g2>debrid account</g2> instead of to peers.",
    "text": "<g1>Ленты RSS</g1>, которые добавляют новые торренты по правилам, и торренты, отправляемые на <g2>debrid-аккаунт</g2> вместо пиров."
   },
+  "13438e1cd7bcc8e8": {
+   "source": "Want subtitles? Pick a language in Subtitles. They're saved beside the video, or inside it if you tick Put them into the video (see Subtitles).",
+   "text": "Нужны субтитры? Выберите язык в пункте «Субтитры». Они будут сохранены рядом с видео или встроены в него, если отметить «Встроить в видео» (см. раздел «Субтитры»)."
+  },
   "134664e22ec242c0": {
    "source": "<g1>Times</g1> are typed as <x2/> (a minute and a half), <x3/> (an hour, two minutes and three seconds) or in seconds (<x4/>). The boxes start at the whole video, from 0:00 to its end; <g5>Up</g5> and <g6>Down</g6> move a time by a second, <g7>Page Up</g7> and <g8>Page Down</g8> by ten. A box turns red while its time can't be (it isn't a time, the end comes before the start, it's past the video's end, or the part is the whole video), and <g9>Download Now</g9> says why.",
    "text": "<g1>Время</g1> вводится как <x2/> (полторы минуты), <x3/> (один час, две минуты и три секунды) или в секундах (<x4/>). Поля начинаются с всего видео, от 0:00 до его конца; <g5>Вверх</g5> и <g6>Вниз</g6> перемещают время на секунду, <g7>Page Up</g7> и <g8>Page Down</g8> — на десять. Поле становится красным, если его время недопустимо (это не время, конец наступает раньше начала, оно выходит за пределы конца видео, или часть является всем видео), и <g9>Загрузить сейчас</g9> объясняет причину."
+  },
+  "1366ddec54f7ebbd": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Download manager news<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux</g1><g2>Новости менеджера загрузок<x3/></g2>"
   },
   "1369b38b38241a93": {
    "source": "MDM saves each download's progress as it goes, so a Windows crash, a power cut or closing MDM loses at most the last moments.",
@@ -2077,6 +2137,10 @@
   "13840f0f248b44ff": {
    "source": "The sites allow only so many requests without an account (GitHub 60 an hour). MDM says <g1>Try again later</g1> when it is reached.",
    "text": "Сайты ограничивают число запросов без учетной записи (для GitHub — 60 запросов в час). При превышении лимита MDM покажет сообщение <g1>Повторите попытку позже</g1>."
+  },
+  "138e28075d8bf77e": {
+   "source": "<g1>browser add-on</g1><g2>Video downloads<x3/></g2>",
+   "text": "<g1>расширение для браузера</g1><g2>Загрузки видео<x3/></g2>"
   },
   "139c5ab592171b72": {
    "source": "The installer packs tighter, and MDM's own code no longer carries the build machine's folder paths (a bundled C library still keeps a few of its own).",
@@ -2342,6 +2406,10 @@
    "source": "<g1>Base16 and pywal colour schemes as themes</g1>: a Base16 or Base24 scheme (<x2/>, the classic layout and tinted-theming's <x3/> one) or pywal's <x4/> (wallust's pywal-shaped one too), added with <g5>View → Theme → Add a theme file…</g5> or put in the themes folder, is a theme on the classic look: only the colours change. base00 and base01 are the backgrounds, base05 and base04 the text, base0D the focus, the selection and the progress bar (pywal: its background and foreground, color4); text is kept at 4.5:1 or more against every background and the accent at 3:1, moved a little where a scheme falls short. Once <x6/> has run, <g7>View → Theme</g7> lists <g8>pywal</g8>, read from where pywal writes it (<x9/>, <x10/> on Windows), and MDM follows each new wallpaper's colours within two seconds. A theme file can <x11/> a scheme to change more than its colours.",
    "text": "<g1>Цветовые схемы Base16 и pywal в качестве тем</g1>: схема Base16 или Base24 (<x2/>, классический макет и <x3/> для тонированной темы) или <x4/> pywal (также pywal-подобная схема wallust), добавленная через <g5>Вид → Тема → Добавить файл темы…</g5> или помещенная в папку тем, является темой для классического вида: меняются только цвета. base00 и base01 — это фоны, base05 и base04 — текст, base0D — фокус, выделение и полоса прогресса (pywal: его фон и передний план, color4); текст сохраняется с контрастностью 4.5:1 или более по отношению к каждому фону, а акцент — 3:1, немного смещенный там, где схема не соответствует. После запуска <x6/>, <g7>Вид → Тема</g7> отображает <g8>pywal</g8>, прочитанный из места, куда pywal его записывает (<x9/>, <x10/> в Windows), и MDM следует цветам новых обоев в течение двух секунд. Файл темы может <x11/> схему, чтобы изменить больше, чем ее цвета."
   },
+  "160d2c623330e7ff": {
+   "source": "<g1>Android</g1><g2>Android<x3/></g2>",
+   "text": "<g1>Android</g1><g2>Android<x3/></g2>"
+  },
   "1610e7aea9f29651": {
    "source": "a <x1/> file or <x2/> link",
    "text": "файл <x1/> или ссылка <x2/>"
@@ -2457,6 +2525,10 @@
   "16db6f5381d8c541": {
    "source": "Download Mister Download Manager",
    "text": "Загрузить Mister Download Manager"
+  },
+  "16eb2e3593831c87": {
+   "source": "In MDM, click Add URL on the toolbar (or press Ctrl+N). The address is already filled in.",
+   "text": "В MDM нажмите Добавить URL на панели инструментов (или нажмите Ctrl+N). Адрес уже будет вставлен."
   },
   "172730c20b2fdcfc": {
    "source": "One adapter for everything",
@@ -2914,6 +2986,10 @@
    "source": "none",
    "text": "нет"
   },
+  "1bb68a3f42fb572e": {
+   "source": "<g1>The video button</g1><g2>A button beside any video names its best quality; click it, or open its menu and pick another, and the download starts.</g2>",
+   "text": "<g1>Кнопка загрузки видео</g1><g2>Кнопка рядом с видео показывает лучшее доступное качество; нажмите её или выберите другое качество в меню, и загрузка начнётся.</g2>"
+  },
   "1bc816518d6f87cb": {
    "source": "<g1>Save to</g1>: the folder its torrents go to; empty, the Torrents category's folder. <g2>Add them without starting them</g2> adds them as <g3>Download Later</g3> would.",
    "text": "<g1>Сохранить в</g1>: папка, куда сохраняются торренты; если пусто, то папка категории «Торренты». <g2>Добавить без запуска</g2> добавляет их так же, как <g3>Загрузить позже</g3>."
@@ -3018,6 +3094,10 @@
    "source": "Crates",
    "text": "Крейты"
   },
+  "1c7ffadae04c5b14": {
+   "source": "Click Download Now, or Later to add it to the list without starting.",
+   "text": "Нажмите «Загрузить сейчас» или выберите «Позже», чтобы добавить видео в список без немедленного запуска."
+  },
   "1c8ffc40d4f22517": {
    "source": "The fields are what the site lists with the playlist, without looking each video up. A field it doesn't list for a video is left out with the text that joins it: <x1/> without a date gives <x2/>. YouTube's playlists and channels don't list upload dates.",
    "text": "В полях используются данные, которые сайт передает вместе с плейлистом без отдельного запроса по каждому видео. Если поле для видео отсутствует, оно опускается вместе с разделяющим текстом: из <x1/> без даты получается <x2/>. Плейлисты и каналы YouTube не содержат дат загрузки."
@@ -3081,6 +3161,10 @@
   "1d2b4c5972daa383": {
    "source": "It's ticked to begin with, and stays as you leave it for the next video.",
    "text": "Изначально она отмечена и сохраняется так, как вы ее оставили для следующего видео."
+  },
+  "1d3f72dc3fab876b": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Folders, Drive, GitHub and ZIPs<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux</g1><g2>Папки, Диск, GitHub и ZIP<x3/></g2>"
   },
   "1d4ebd9e8ca975bf": {
    "source": "The caption buttons' edge while the window isn't the active one, where the style draws one (transparent: as when active)",
@@ -3326,6 +3410,10 @@
    "source": "Experimental, and said so",
    "text": "Экспериментально и заявлено"
   },
+  "1ffdb53865ad7932": {
+   "source": "Download manager for Windows, Linux and macOS",
+   "text": "Менеджер загрузок для Windows, Linux и macOS"
+  },
   "2003c61514c69a1b": {
    "source": "Download Mister Download Manager 0.5.2 — free for Windows, macOS and Linux",
    "text": "Скачать Mister Download Manager 0.5.2 — бесплатно для Windows, macOS и Linux"
@@ -3513,6 +3601,10 @@
   "219d3a9eddb4a1de": {
    "source": "It downloads like any other file, in its own row and window.",
    "text": "Видео загружается как любой другой файл, в своей строке и окне."
+  },
+  "21b01302084e4d00": {
+   "source": "<g1>Mirrors</g1><g2>Give a download extra addresses for the same file, and MDM takes parts from all of them at once.</g2>",
+   "text": "<g1>Зеркала</g1><g2>Укажите для загрузки дополнительные адреса одного и того же файла, и MDM будет скачивать части со всех адресов одновременно.</g2>"
   },
   "21b4ad12f925276a": {
    "source": "Delete the <x1/> folder (or make it read-only) and the same copy behaves like the plain zip: it keeps its data in <x2/>.",
@@ -3762,6 +3854,10 @@
    "source": "Downloads and videos",
    "text": "Загрузки и видео"
   },
+  "23ffabe4cef6095c": {
+   "source": "Free for Windows, Linux and macOS. Installer, portable zip and the browser extension.",
+   "text": "Бесплатно для Windows, Linux и macOS. Установщик, portable-версия в zip и расширение для браузера."
+  },
   "2404004cd595dc5f": {
    "source": "Installs MDM, connects your browsers, asks your language",
    "text": "Устанавливает MDM, подключает браузеры, запрашивает язык"
@@ -3789,6 +3885,10 @@
   "2445136a70d42365": {
    "source": "MDM runs on Windows 10 and Windows 11 (x64, ARM64 and 32-bit), and on 64-bit Linux (x86-64 and ARM64): see On Linux. Builds for macOS are new and still…",
    "text": "MDM работает на Windows 10 и Windows 11 (x64, ARM64 и 32-бит), а также на 64-битном Linux (x86-64 и ARM64): см. В Linux. Сборки для macOS новые и пока..."
+  },
+  "245b4d4cabc52321": {
+   "source": "Download Mister Download Manager 0.6.0",
+   "text": "Скачать Mister Download Manager 0.6.0"
   },
   "2461ee7efa8da964": {
    "source": "Yes. When a video has subtitles, the Subtitles list in the video window offers them: the uploader's languages and the site's automatic captions. They're…",
@@ -4025,6 +4125,10 @@
   "26e744828e520145": {
    "source": "The main window in the Breeze theme",
    "text": "Главное окно в теме Breeze"
+  },
+  "26ed333856818aa7": {
+   "source": "<g1>setup-arm64.exe</g1> · <g2>portable-arm64.zip</g2> · <g3>arm64.zip</g3>",
+   "text": "<g1>setup-arm64.exe</g1> · <g2>portable-arm64.zip</g2> · <g3>arm64.zip</g3>"
   },
   "26ee23631d3f7d09": {
    "source": "If an error message quotes something you typed, that text is in the report, so read it before sending.",
@@ -4414,6 +4518,10 @@
    "source": "p (Mann-Whitney)",
    "text": "p (Манн-Уитни)"
   },
+  "2ad0b64101fce4d8": {
+   "source": "<g1>Windows, macOS, Linux, command line</g1><g2>Mirrors<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux, командная строка</g1><g2>Зеркала<x3/></g2>"
+  },
   "2ad233ef49378004": {
    "source": "Tooltips' border",
    "text": "Граница всплывающих подсказок"
@@ -4526,9 +4634,17 @@
    "source": "See and pause from the tray",
    "text": "Просмотр и приостановка из трея"
   },
+  "2c039760b77c6b61": {
+   "source": "On macOS, MDM can wait in the Mac's menu bar, where a right-click lists downloads with their percentage, and the Dock shows their progress. Linux docks that can draw progress show it too.",
+   "text": "В macOS программа MDM может оставаться в строке меню: правый клик открывает список загрузок с процентом выполнения, а в Dock отображается общий прогресс. Панели Linux, поддерживающие индикацию прогресса, также отображают его."
+  },
   "2c24761b28d4dd9f": {
    "source": "Open the video in your browser and copy the page's address from the address bar.",
    "text": "Откройте видео в браузере и скопируйте адрес страницы из адресной строки."
+  },
+  "2c2b5d37ee0708c0": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>DNS and proxies<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux</g1><g2>DNS и прокси<x3/></g2>"
   },
   "2c3328d9f1942f86": {
    "source": "When MDM can't write where it wants to, it doesn't stop with an error. It tries a short list of places that are usually writable, in order, checks each one with a real test write, uses the first that works, and tells you where things went:",
@@ -4573,6 +4689,10 @@
   "2c90837acad968bb": {
    "source": "© 2026 Ahmed Nefzaoui and contributors",
    "text": "© 2026 Ahmed Nefzaoui и участники"
+  },
+  "2c95e31f0d1c4e6b": {
+   "source": "<g1>Windows, Linux</g1><g2>Windows, Mac and Linux<x3/></g2>",
+   "text": "<g1>Windows, Linux</g1><g2>Windows, Mac и Linux<x3/></g2>"
   },
   "2ca3a07bea54f235": {
    "source": "Licence",
@@ -4706,6 +4826,10 @@
    "source": "<g1>Options → General → Show downloads when the notification area icon is clicked</g1> is ticked in a new copy of MDM. Untick it and a click on the icon brings the window back (or hides it there while it is in front), as it did before the panel. An MDM that was set up before the panel keeps that click: tick it to have the panel.",
    "text": "В новой копии MDM установлен флажок <g1>Параметры → Общие → Показывать загрузки при щелчке по значку в области уведомлений</g1>. Снимите его, и щелчок по значку вернет окно (или скроет его, если оно было активно), как это было до появления панели. MDM, настроенный до появления панели, сохраняет это поведение: установите флажок, чтобы использовать панель."
   },
+  "2db427aa373914b8": {
+   "source": "Wait while MDM looks the page up. The list of qualities appears, best first, with Audio only at the end: the sound as the site has it, then, with ffmpeg (next step), as an MP3 at its best variable bitrate or at 320, 256, 192 or 128 kbps.",
+   "text": "Подождите, пока MDM проверяет страницу. Появится список вариантов качества (начиная с лучшего), а в конце — «Только аудио»: исходная звуковая дорожка с сайта, а затем, при наличии ffmpeg (следующий шаг), в формате MP3 с наилучшим переменным битрейтом или с битрейтом 320, 256, 192 или 128 кбит/с."
+  },
   "2dc7325f997bacaf": {
    "source": "Or build the image yourself from MDM's source:",
    "text": "Или соберите образ самостоятельно из исходного кода MDM:"
@@ -4753,6 +4877,10 @@
   "2e32741205d76621": {
    "source": "<g1><x2/>Coming with version 0.6.0</g1><g3>Windows, macOS, Linux</g3><g4>Live streams and parts of videos<x5/></g4>",
    "text": "<g1><x2/>Скоро в версии 0.6.0</g1><g3>Windows, macOS, Linux</g3><g4>Прямой эфир и части видео<x5/></g4>"
+  },
+  "2e3a431f26690425": {
+   "source": "x64, ARM64 and 32-bit Windows 10 or 11, about 100 MB",
+   "text": "x64, ARM64 и 32-битная Windows 10 или 11, около 100 МБ"
   },
   "2e5792009bec1e64": {
    "source": "Right-click the list's blank space for <g1>Add new download</g1>, <g2>Select all</g2>, <g3>Arrange files</g3>, <g4>Clear all filters</g4>, <g5>Delete All Completed</g5> and <g6>Delete Missing</g6>.",
@@ -4877,6 +5005,10 @@
   "2f68e4b0dfb1bc04": {
    "source": "Firefox (from <g1>addons.mozilla.org</g1>), Google Chrome, Microsoft Edge, Brave, Opera and Vivaldi (from <g2>the Chrome Web Store</g2>), through the MDM browser extension, and browsers built on them: Zen and LibreWolf, Helium. The extension hands downloads to MDM with their cookies and referrer, so files behind a sign-in still work, and it adds <g3>Download with Mister Download Manager</g3> to the right-click menu and a <g4>Download video</g4> button over videos. See <g5>Browser integration</g5>.",
    "text": "Firefox (с <g1>addons.mozilla.org</g1>), Google Chrome, Microsoft Edge, Brave, Opera и Vivaldi (из <g2>Chrome Web Store</g2>) — через расширение MDM для браузера, а также браузеры, построенные на их основе: Zen, LibreWolf, Helium. Расширение передаёт загрузки в MDM вместе с их файлами cookie и реферером, поэтому файлы, требующие входа в систему, по-прежнему работают. Оно также добавляет <g3>Загрузить с помощью Mister Download Manager</g3> в контекстное меню и кнопку <g4>Скачать видео</g4> над видео. См. <g5>Интеграция с браузером</g5>."
+  },
+  "2f74dd7278876f4f": {
+   "source": "<g1>Mister Download Manager 0.6.0</g1><g2>The free IDM alternative</g2>",
+   "text": "<g1>Mister Download Manager 0.6.0</g1><g2>Бесплатная альтернатива IDM</g2>"
   },
   "2f76de8928af25d6": {
    "source": "A menu's text",
@@ -5133,6 +5265,10 @@
   "3252d1ce7fc8c7ea": {
    "source": "<g1>Allow more than 32 connections</g1> in <g2>Options → Connection</g2> raises the limit to 128 per download, for server exceptions too. The command line's <x3/> takes 1 to 128.",
    "text": "<g1>Разрешить более 32 соединений</g1> в <g2>Параметры → Подключение</g2> увеличивает лимит до 128 на одну загрузку, в том числе для исключений сервера. Параметр командной строки <x3/> принимает значения от 1 до 128."
+  },
+  "32541dbacbca29f9": {
+   "source": "A torrent with its own limits (right-click → <g1>Torrent</g1> → <g2>Share limits...</g2>) follows those instead. A torrent stopped by a limit says so in its event log, and isn't shared again when MDM starts. Raise or turn off the limit to share it again. In the download list a finished torrent being shared says <g3>Sharing · stops at 1.00</g3> in its <g4>Status</g4>, or <g5>Paused (metered)</g5>; <g6>Stop</g6> stops its sharing. - <g7>Limit uploading for all torrents to</g7> — off by default. Caps what all your torrents together send to other peers, while they download and while they share. A torrent's own upload limit, in its progress window, applies on top of it. - <g8>Use at most half of my upload speed (measured automatically)</g8> — on by default. All your torrents together upload at most half of what your connection can send, so browsing, calls and games keep the rest. MDM measures it the first time a torrent shares on a network: for 30 seconds sharing runs without this cap, and the best rate it keeps for 5 seconds is your upload speed. The measure is kept for a day for that network (by a code made from the network's name, never the name itself); another network is measured again. While torrents sit at the cap for a minute because peers want more, MDM measures again, at most once an hour, and keeps the higher result, so the cap can only grow from what it saw. If peers asked for too little to tell, torrents upload at most 32 KB/sec until another try 5 minutes later. The line under the switch shows the last measure and the cap it gives. When your own <g9>Limit uploading for all torrents to</g9> is lower, yours applies. - <g10>Open magnet links and .torrent files with Mister Download Manager</g10> — Windows then opens magnet links in your browser and <x11/> files in Explorer with MDM. This is for your Windows account only. It also lists MDM in Windows' <g12>Settings → Apps → Default apps</g12> for <x13/> and <x14/>. A program already chosen there (or in <g15>Open with</g15>) stays first, because Windows lets only you change that choice: when you turn the setting on and Windows still opens them with another program, MDM says which and opens its own <g16>Default apps</g16> page, where you set <g17>MAGNET</g17> and <g18>.torrent</g18> to Mister Download Manager. Firefox can keep a choice of its own for magnet links: when <g19>magnet</g19> is listed in its <g20>Settings → General → Applications</g20>, set its action to Mister Download Manager (shown as the default once Windows has it) or to <g21>Always ask</g21>. The setup can turn it on for you. It also decides whether the browser add-on hands <x22/> downloads and plain clicks on <x23/> links to MDM: off, they stay with the browser for your own torrent program, even with <x24/> in <g25>Options → File types</g25> (right-click → <g26>Download with Mister Download Manager</g26> still sends them). With <g27>Save .torrent links as a normal download</g27> ticked, a <x28/> download still comes to MDM, saved as a file; magnet links stay with the browser. It starts as you chose in the setup; a portable copy, or an MDM updated from an earlier version, starts with it on when your system already opens <x29/> files with this MDM (or you had ticked it), off otherwise. From then on it stays as you leave it. On Linux it makes MDM your desktop's default app for them; on macOS, their default app (Finder offers MDM in <g30>Open With</g30> for <x31/> files either way, and a double-click opens them in MDM when no other app is their default). - <g32>Save .torrent links as a normal download</g32> — off by default. Turned on, <x33/> and <x34/> links to <x35/> files from the browser (even when <g36>Open magnet links and .torrent files with Mister Download Manager</g36> is off) or pasted in <g37>Add URL</g37> download the <x38/> file itself like any other file, following <g39>Download File Info</g39> (or straight to your category's folder when <g40>Show start download dialog</g40> is off) and the duplicate check. It leaves magnet links as they were (the switch above decides where they go), and <x41/> files opened from your computer or dropped on MDM still open <g42>Add torrent</g42>. - <g43>Leave magnet links to another program</g43> — off by default. For when you use another torrent program for magnet links: ticked, the browser add-on leaves plain clicks on <x44/> links to the browser, which opens them in that program, and MDM stops being what your system opens magnet links with (Windows: MDM's magnet registration for your account and its <g45>MAGNET</g45> line in <g46>Default apps</g46> go; Linux: MDM is taken out of magnet links' apps in your <x47/>). <x48/> files stay as the switch above has them. Untick it and MDM takes magnet links again. A magnet link you paste into <g49>Add URL</g49>, or send with right-click → <g50>Download with Mister Download Manager</g50>, still opens in MDM. On macOS the system can't take a default app away, only give it to another: MDM no longer makes itself the default for magnet links, and the program you chose keeps them. An all-users install's registration (the setup run for every account) needs an administrator to change; your other program, chosen in <g51>Default apps</g51>, still comes first.",
+   "text": "Торрент с собственными ограничениями (правая кнопка мыши → <g1>Торрент</g1> → <g2>Ограничения раздачи...</g2>) использует вместо этого их. Торрент, остановленный по ограничению, сообщает об этом в своем журнале событий и не начинает раздаваться повторно при запуске MDM. Увеличьте или отключите ограничение, чтобы снова раздавать его. В списке загрузок у завершенного раздаваемого торрента в графе <g4>Состояние</g4> отображается <g3>Раздача · остановка при 1.00</g3> или <g5>Пауза (лимит)</g5>; кнопка <g6>Остановить</g6> прекращает его раздачу. - <g7>Ограничить общую скорость отдачи всех торрентов до</g7> — по умолчанию отключено. Ограничивает суммарную скорость отправки данных другим участникам для всех ваших торрентов во время их загрузки и раздачи. Собственное ограничение отдачи торрента в окне процесса применяется поверх этого значения. - <g8>Использовать не более половины скорости отдачи (измеряется автоматически)</g8> — по умолчанию включено. Все ваши торренты вместе отдают не более половины того, что может отправить ваше подключение, оставляя остальную пропускную способность для сайтов, звонков и игр. MDM измеряет ее при первой раздаче торрента в сети: в течение 30 секунд раздача идет без этого ограничения, и максимальная скорость, удерживаемая 5 секунд, принимается за скорость отдачи. Результат сохраняется для этой сети на сутки (по коду на основе имени сети, имя никогда не сохраняется в открытом виде); для другой сети измерение выполняется заново. Если торренты упираются в ограничение в течение минуты из-за высокого спроса участников, MDM выполняет повторное измерение, но не чаще раза в час, и сохраняет наибольший результат, поэтому ограничение может только увеличиваться. Если участники запрашивали слишком мало данных для точной оценки, торренты отдают не более 32 КБ/с до следующей попытки через 5 минут. В строке под переключателем показаны последнее измерение и полученное ограничение. Если заданное вами значение в параметре <g9>Ограничить общую скорость отдачи всех торрентов до</g9> ниже, применяется оно. - <g10>Open magnet links and .torrent files with Mister Download Manager</g10> — в этом случае Windows открывает magnet-ссылки из браузера и файлы <x11/> из Проводника через MDM. Это действует только для вашей учетной записи Windows. MDM также добавляется в список Windows <g12>Параметры → Приложения → Приложения по умолчанию</g12> для <x13/> и <x14/>. Уже выбранная там программа (или в меню <g15>Открыть с помощью</g15>) сохраняет приоритет, так как Windows разрешает менять этот выбор только вам: если вы включите этот параметр, но Windows продолжит открывать их в другой программе, MDM укажет в какой и откроет страницу <g16>Приложения по умолчанию</g16>, где можно назначить Mister Download Manager для протокола <g17>MAGNET</g17> и расширения <g18>.torrent</g18>. В Firefox может быть собственный выбор для magnet-ссылок: если протокол <g19>magnet</g19> указан в разделе <g20>Настройки → Основные → Приложения</g20>, выберите действие Mister Download Manager (отображается по умолчанию, если оно задано в Windows) или <g21>Всегда спрашивать</g21>. Программа установки может включить это автоматически. Этот параметр также определяет, передает ли расширение для браузера загрузки <x22/> и обычные клики по ссылкам <x23/> в MDM: если он отключен, они остаются в браузере для вашего отдельного торрент-клиента, даже если расширение <x24/> указано в <g25>Параметры → Типы файлов</g25> (команда контекстного меню <g26>Загрузить с помощью Mister Download Manager</g26> по-прежнему передает их). Если включен параметр <g27>Скачивать ссылки на .torrent как обычные файлы</g27>, загрузка <x28/> все равно передается в MDM и сохраняется как файл; magnet-ссылки остаются в браузере. Исходное состояние параметра соответствует выбору в установщике; в переносной версии или в MDM, обновленном с более ранней версии, он включен, если система уже открывает файлы <x29/> через этот экземпляр MDM (или если вы отмечали этот флажок), и отключен в остальных случаях. В дальнейшем оно сохраняется таким, как вы его оставили. В Linux это делает MDM приложением по умолчанию для рабочего стола; в macOS — приложением по умолчанию (в обоих случаях Finder предлагает MDM в меню <g30>Открыть в программе</g30> для файлов <x31/>, а двойной щелчок открывает их в MDM, если по умолчанию не назначена другая программа). - <g32>Скачивать ссылки на .torrent как обычные файлы</g32> — по умолчанию отключено. Если включено, ссылки <x33/> и <x34/> на файлы <x35/> из браузера (даже если параметр <g36>Open magnet links and .torrent files with Mister Download Manager</g36> отключен) или вставленные через <g37>Добавить URL</g37> скачивают сам файл <x38/> как обычный файл согласно диалоговому окну <g39>Информация о загружаемом файле</g39> (или сразу в папку категории, если параметр <g40>Показывать диалоговое окно начала загрузки</g40> отключен) и проверке дубликатов. Это не затрагивает magnet-ссылки (куда они передаются, определяет переключатель выше), а при открытии файлов <x41/> с компьютера или их перетаскивании в MDM по-прежнему открывается окно <g42>Добавить торрент</g42>. - <g43>Leave magnet links to another program</g43> — по умолчанию отключено. Предназначено для случаев, когда для magnet-ссылок используется другой торрент-клиент: если флажок включен, расширение браузера оставляет обычные клики по ссылкам <x44/> браузеру, который открывает их в этой программе, а MDM перестает быть приложением по умолчанию для magnet-ссылок в системе (в Windows удаляются регистрация MDM для magnet-ссылок в вашей учетной записи и строка <g45>MAGNET</g45> в разделе <g46>Приложения по умолчанию</g46>; в Linux MDM исключается из списка приложений для magnet-ссылок в файле <x47/>). Поведение для файлов <x48/> определяется переключателем выше. Снимите флажок, и MDM снова будет принимать magnet-ссылки. Magnet-ссылка, вставленная через <g49>Добавить URL</g49> или переданная через контекстное меню → <g50>Загрузить с помощью Mister Download Manager</g50>, по-прежнему открывается в MDM. В macOS система не позволяет отозвать статус приложения по умолчанию в никуда, а только передать его другому: MDM перестает назначать себя по умолчанию для magnet-ссылок, и выбранная вами программа сохраняет приоритет. Регистрацию для всех пользователей (если установщик запускался для всех учетных записей) может изменить только администратор; при этом другая программа, выбранная в <g51>Приложения по умолчанию</g51>, сохраняет приоритет."
   },
   "325642419e793a47": {
    "source": "A video from a browser's private window never uses it, as with <g1>From browser</g1>.",
@@ -5546,6 +5682,10 @@
    "source": ".AppImage",
    "text": ".AppImage"
   },
+  "3783ec5953f2e659": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Download list backup<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux</g1><g2>Резервная копия списка загрузок<x3/></g2>"
+  },
   "37a2e65d00446be5": {
    "source": "<g1><x2/>Coming with version 0.6.0</g1><g3>Windows, macOS, Linux, Android</g3><g4>Settings transfer<x5/></g4>",
    "text": "<g1><x2/>Появится в версии 0.6.0</g1><g3>Windows, macOS, Linux, Android</g3><g4>Перенос настроек<x5/></g4>"
@@ -5581,6 +5721,10 @@
   "37f35696ecb15650": {
    "source": "It looks only at your own computer and sends nothing anywhere. So that one dead server never blames your antivirus, MDM waits until a second server fails too (or its update check does) before it names a likely cause; when the system itself refused the connection, it says so at once.",
    "text": "Проверка выполняется только на вашем компьютере и никуда не отправляет данные. Чтобы не винить антивирус из-за одного недоступного сервера, MDM ждет сбоя второго сервера (или проверки обновлений), прежде чем назвать вероятную причину; если же соединение отклонила сама система, программа сразу сообщит об этом."
+  },
+  "37f4d29e00106ea7": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Options (help)<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux</g1><g2>Параметры (справка)<x3/></g2>"
   },
   "37f5a56ef1a1e067": {
    "source": "A progress bar's fill",
@@ -5790,6 +5934,10 @@
    "source": "Click <g1>OK</g1>.",
    "text": "Нажмите <g1>ОК</g1>."
   },
+  "39d007c214979796": {
+   "source": "If you want <g1>Internet Download Manager (IDM)</g1>'s layout without its price, the free alternative is <g2>Mister Download Manager (MDM)</g2>: a free, open-source download manager for Windows 10 and 11, Linux and macOS. It looks and works like IDM, imports your IDM download list, downloaded a 1 GiB file 5.4 times faster than IDM 6.42 in <g3>our published benchmark</g3> (a loopback test, from a server on the same PC), and downloads torrents, magnet links and videos too.",
+   "text": "Если вам нужен интерфейс <g1>Internet Download Manager (IDM)</g1>, но без лишних трат, бесплатная альтернатива — <g2>Mister Download Manager (MDM)</g2>: бесплатный менеджер загрузок с открытым исходным кодом для Windows 10 и 11, Linux и macOS. Он выглядит и работает как IDM, импортирует ваш список загрузок из IDM, скачал файл размером 1 ГиБ в 5,4 раза быстрее, чем IDM 6.42 в <g3>нашем опубликованном тесте</g3> (локальный тест с сервера на том же ПК), а также скачивает торренты, magnet-ссылки и видео."
+  },
   "3a14e0e8b14737d7": {
    "source": "Choose <g1>Downloads → Speed Limiter → Turn on</g1>.",
    "text": "Выберите <g1>Загрузки → Ограничитель скорости → Включить</g1>."
@@ -5858,6 +6006,10 @@
    "source": "Files for Windows on ARM, 32-bit Windows 10 and Linux on ARM, and MDM starts on the very first Windows 10 and on older graphics cards. Files for these computers; still new.",
    "text": "Файлы для Windows на ARM, 32-разрядной Windows 10 и Linux на ARM; кроме того, MDM запускается на самых ранних версиях Windows 10 и старых видеокартах. Файлы для этих систем пока новые."
   },
+  "3afc43d0df23acd8": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Debrid accounts<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux</g1><g2>Аккаунты Debrid<x3/></g2>"
+  },
   "3aff68cc63b2823a": {
    "source": "<g1>Must contain</g1>: words the title must hold, all of them, in any order. <x2/> takes either, and <x3/> and <x4/> are wildcards.",
    "text": "<g1>Должно содержать</g1>: слова, которые должны быть в заголовке, все из них, в любом порядке. <x2/> означает «или то, или другое», а <x3/> и <x4/> — это подстановочные знаки."
@@ -5909,6 +6061,10 @@
   "3b5f0b78c10132c6": {
    "source": "Mini mode is a small window of the running downloads that stays open while the main window is hidden in the notification area. Open it with <g1>View → Mini mode</g1> or <g2>Mini mode</g2> in the tray icon's menu (the menu bar icon's on macOS). It doesn't replace the main window: both can be open, and mini mode stays when you hide the main window.",
    "text": "Мини-режим — это небольшое окно с активными загрузками, которое остаётся открытым, когда главное окно скрыто в области уведомлений. Открыть его можно через меню <g1>Вид → Мини-режим</g1> или выбрав пункт <g2>Мини-режим</g2> в меню значка области уведомлений (в macOS — в меню значка строки меню). Оно не заменяет главное окно: оба окна могут быть открыты одновременно, а мини-режим остаётся на экране и при скрытии главного окна."
+  },
+  "3b621ad4f951c55d": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Archives<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux</g1><g2>Архивы<x3/></g2>"
   },
   "3b8bc12f35542e6e": {
    "source": "Downloaded, then unpacked. No extra step.",
@@ -6146,6 +6302,10 @@
    "source": "The checked accent pressed",
    "text": "Выбранный акцент при нажатии"
   },
+  "3dd46f24385e3d31": {
+   "source": "Download Mister Download Manager 0.6.0, the free, open-source download manager: Windows installer and portable zip, macOS .dmg and Linux AppImage, .deb and .rpm, plus the browser extension. No ads, no bundled software.",
+   "text": "Скачайте Mister Download Manager 0.6.0 — бесплатный менеджер загрузок с открытым исходным кодом: установщик и portable-версия zip для Windows, .dmg для macOS, AppImage, .deb и .rpm для Linux, а также расширение для браузера. Без рекламы и встроенных программ."
+  },
   "3dfd3b258b972ccc": {
    "source": "Files in the queue",
    "text": "Файлы в очереди"
@@ -6382,6 +6542,10 @@
    "source": "Right-click → <g1>Redownload</g1> (or the <g2>Damaged archive</g2> window's <g3>Redownload</g3>) downloads it again from the start.",
    "text": "Щёлкните правой кнопкой мыши → <g1>Скачать заново</g1> (или <g2>Скачать заново</g2> в окне <g3>Повреждённый архив</g3>), чтобы загрузить файл с самого начала."
   },
+  "40825ed84bcf0f3e": {
+   "source": "What's left: the Flatpak Firefox isn't checked yet; screen readers (Orca) don't read MDM's windows on Linux yet; and native Wayland windows can't place menus, so XWayland stays the default. The macOS builds are made and tested by GitHub Actions, not yet on a Mac of mine.",
+   "text": "Что еще предстоит сделать: версия Firefox из Flatpak пока не проверена; программы чтения с экрана (Orca) пока не читают окна MDM в Linux; а нативные окна Wayland не могут позиционировать меню, поэтому по умолчанию используется XWayland. Сборки для macOS собираются и тестируются через GitHub Actions, а не на личном Mac."
+  },
   "4087eca64b1e9c7f": {
    "source": "More in <g1>Connections and speed</g1>.",
    "text": "Подробнее в <g1>Соединения и скорость</g1>."
@@ -6446,6 +6610,10 @@
    "source": "Yes, built in: open a <x1/> file or paste a magnet link, tick the files you want in the folder tree, and the torrent downloads in the same list as everything else, with its peers, trackers and pieces one tab away. From version 0.6.0 you can also watch a film while it is still downloading (see \"Can I watch a video while it is still downloading?\" below). See <g2>Torrents</g2>.",
    "text": "Да, эта возможность встроена: откройте файл <x1/> или вставьте magnet-ссылку, отметьте нужные файлы в дереве папок, и торрент начнет скачиваться в общем списке загрузок; пиры, трекеры и части будут доступны на соседней вкладке. Начиная с версии 0.6.0 фильм можно смотреть прямо во время загрузки (см. раздел «Можно ли смотреть видео прямо во время загрузки?» ниже). См. <g2>Торренты</g2>."
   },
+  "413262677ba9d7c8": {
+   "source": "<g1>macOS Apple Silicon</g1><g2>.dmg · M1 and later</g2>",
+   "text": "<g1>macOS Apple Silicon</g1><g2>.dmg · M1 и новее</g2>"
+  },
   "41333ec069d15e15": {
    "source": "A magnet link takes a long time",
    "text": "Магнитная ссылка долго загружается"
@@ -6489,6 +6657,10 @@
   "41984d0a048cde74": {
    "source": "The add-on's recent downloads",
    "text": "Недавние загрузки в расширении"
+  },
+  "419e7873fd526f63": {
+   "source": "For the best qualities and MP3, MDM needs ffmpeg, which joins the picture and the sound, and makes the MP3. MDM offers to install its own (about 7 MB, 8 MB on Linux) when your system has none: click Install ffmpeg if you want them. An ffmpeg your system already has is used as it is. Without it, you get the qualities that come with their sound.",
+   "text": "Для наилучшего качества и формата MP3 программе MDM требуется ffmpeg: он объединяет видео со звуком и создает MP3. Если в системе нет ffmpeg, MDM предложит установить собственную версию (около 7 МБ, на Linux — 8 МБ): нажмите «Установить ffmpeg», если вам нужны эти форматы. Если ffmpeg уже установлен в системе, он будет использоваться автоматически. Без него будут доступны только варианты качества, изначально содержащие звук."
   },
   "41a092f1b9418b38": {
    "source": "From version 0.6.0, yes. Paste a folder's address, a shared Google Drive folder, a Hugging Face model or a GitHub release and MDM lists every file with its size. Tick the ones you want. For a ZIP on a web server, MDM can fetch just the files you tick, if the server can send parts of a file. See <g1>Folders, Drive, GitHub and ZIPs</g1>.",
@@ -6549,6 +6721,10 @@
   "42284b459dc526d2": {
    "source": "The download list →",
    "text": "Список загрузок →"
+  },
+  "423ab3fe0c5a81bd": {
+   "source": "<g1>Mister Download Manager 0.6.0</g1><g2>The facts</g2>",
+   "text": "<g1>Mister Download Manager 0.6.0</g1><g2>Факты</g2>"
   },
   "425e59c4faa1e5eb": {
    "source": "<g1>A mirror that fails is dropped.</g1> One that refuses, sends a web page or another file is dropped at once; one that keeps breaking off, after three failures in a row. The parts it had go back to the others, and the download goes on; a mirror never makes it fail.",
@@ -6657,6 +6833,10 @@
   "4385b643963aef5a": {
    "source": "Click it. The download starts, and only its progress window opens.",
    "text": "Нажмите её. Загрузка начнётся, и откроется только окно хода выполнения."
+  },
+  "43873c2cdf301eb1": {
+   "source": "<g1>All files and checksums</g1><g2>Version 0.6.0 on GitHub Releases, with SHA256SUMS.txt</g2>",
+   "text": "<g1>Все файлы и контрольные суммы</g1><g2>Версия 0.6.0 в GitHub Releases с файлом SHA256SUMS.txt</g2>"
   },
   "438a47f34fb3d4b7": {
    "source": "Browser integration — Mister Download Manager help",
@@ -6813,6 +6993,10 @@
   "4521ccf5390656f1": {
    "source": "IDM's switches, unchanged",
    "text": "Параметры командной строки IDM без изменений"
+  },
+  "4521ce09a22ab3b1": {
+   "source": "Linux <g1>x86-64 and ARM64</g1>",
+   "text": "Linux <g1>x86-64 и ARM64</g1>"
   },
   "453c036948f0cacb": {
    "source": "The technical policy, with the code each point refers to, is in <g1>SECURITY.md</g1>.",
@@ -7298,6 +7482,10 @@
    "source": "<g1></g1>87, built in",
    "text": "<g1></g1>87, встроенных"
   },
+  "4a3bf8703b26f83d": {
+   "source": "Cra, Dia and Helium are recognised with their own logo and set-up. On macOS too.",
+   "text": "Cra, Dia и Helium распознаются с собственным логотипом и настройкой. На macOS тоже."
+  },
   "4a483485a914dfa9": {
    "source": "A SOCKS proxy carries every connection: web downloads, FTP, video pages and galleries (yt-dlp and gallery-dl), MDM's own downloads and the update check, and torrents if you ask (below). It has no protocol boxes; instead, <g1>Look up site names through the proxy</g1> (on by default) has the proxy turn the sites' names into addresses, so your own DNS never sees which sites you visit (<x2/>, <x3/>). Untick it only for a proxy that can't look names up; MDM then looks them up with the DNS chosen under <g4>Connection</g4> and hands the proxy the address.",
    "text": "SOCKS прокси передает каждое соединение: веб-загрузки, FTP, видеостраницы и галереи (yt-dlp и gallery-dl), собственные загрузки MDM и проверку обновлений, а также торренты, если вы запросите (ниже). У него нет полей протоколов; вместо этого <g1>Искать имена сайтов через прокси</g1> (включено по умолчанию) заставляет прокси преобразовывать имена сайтов в адреса, так что ваш собственный DNS никогда не видит, какие сайты вы посещаете (<x2/>, <x3/>). Отключите это только для прокси, который не может искать имена; MDM тогда ищет их с помощью DNS, выбранного в разделе <g4>Подключение</g4>, и передает прокси адрес."
@@ -7430,6 +7618,10 @@
    "source": "Can it download from Netflix or other paid streaming services? — Mister Download Manager",
    "text": "Можно ли загружать видео с Netflix или других платных стриминговых сервисов? — Mister Download Manager"
   },
+  "4bc0753175a778da": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Notification area<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux</g1><g2>Область уведомлений<x3/></g2>"
+  },
   "4bc7c6a79cbe0420": {
    "source": "Downloads are slow",
    "text": "Загрузки медленные"
@@ -7457,6 +7649,10 @@
   "4bf6fd27c391a6ee": {
    "source": "The bar at the bottom says what is chosen, for example \"312 files · 4.2 GB of 38 GB chosen\".",
    "text": "В строке внизу показано, что выбрано, например «Выбрано: файлов: 312 · 4,2 ГБ из 38 ГБ»."
+  },
+  "4c0323afd3010aa1": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Crash reports<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux</g1><g2>Отчёты о сбоях<x3/></g2>"
   },
   "4c19d2324f72fc38": {
    "source": "<g1>Copy link</g1>: the download's address.",
@@ -7534,6 +7730,10 @@
    "source": "<g1>DNS</g1> — which DNS turns the servers' names into addresses for MDM's downloads, its own downloads (helpers, updates) and FTP. <g2>The system's DNS</g2> is the default (on Windows 11 it can already be encrypted, in Windows' own network settings). Or pick <g3>Cloudflare</g3>, <g4>Google</g4>, <g5>Quad9</g5>, <g6>AdGuard</g6> or <g7>NextDNS</g7>, or <g8>Another DNS...</g8> to type your own; <g9>Settings...</g9> chooses how it's asked:",
    "text": "<g1>DNS</g1> — какой DNS преобразует имена серверов в адреса для загрузок MDM, его собственных загрузок (помощники, обновления) и FTP. <g2>Системный DNS</g2> используется по умолчанию (в Windows 11 он уже может быть зашифрован в собственных сетевых настройках Windows). Или выберите <g3>Cloudflare</g3>, <g4>Google</g4>, <g5>Quad9</g5>, <g6>AdGuard</g6> или <g7>NextDNS</g7>, либо <g8>Другой DNS...</g8>, чтобы ввести свой собственный; <g9>Настройки...</g9> выбирает способ запроса:"
   },
+  "4cdf13873bc1846e": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Link grabber<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux</g1><g2>Перехват ссылок<x3/></g2>"
+  },
   "4ceca71bcfd7f0a8": {
    "source": "Double-click the torrent in the list to open its progress window. Besides the usual status, a torrent's window has five tabs:",
    "text": "Дважды щелкните торрент в списке, чтобы открыть окно его прогресса. Помимо обычного статуса, окно торрента имеет пять вкладок:"
@@ -7589,6 +7789,10 @@
   "4d49ced2bf264aa2": {
    "source": "<g1>Downloads</g1> lists MDM's newest downloads, newest first, and keeps them up to date while the popup is open: each with your system's own icon for its file type (as Explorer, Finder or your file manager shows it), its size and what it is doing. A running download shows a progress bar, its speed and the time left; a finished one when it finished; a failed one why; a finished one whose file was deleted or moved since says so. The search box finds downloads by any words of their name or address, and <g2>All</g2>, <g3>Running</g3>, <g4>Done</g4> and <g5>Failed</g5> show only those (each with how many there are). The popup shows the newest 60 that match; MDM's own window lists them all.",
    "text": "<g1>Загрузки</g1> перечисляет новейшие загрузки MDM, сначала самые новые, и обновляет их, пока всплывающее окно открыто: каждая со значком вашей системы для ее типа файла (как показывает Проводник, Finder или ваш файловый менеджер), ее размером и тем, что она делает. Выполняющаяся загрузка показывает индикатор выполнения, ее скорость и оставшееся время; завершенная — когда она завершилась; неудачная — почему; завершенная, файл которой был удален или перемещен с тех пор, указывает на это. Поле поиска находит загрузки по любым словам их имени или адреса, а <g2>Все</g2>, <g3>Выполняется</g3>, <g4>Готово</g4> и <g5>Сбой</g5> показывают только их (каждая с указанием количества). Всплывающее окно показывает 60 самых новых, которые соответствуют; собственное окно MDM перечисляет их все."
+  },
+  "4d49f22536306434": {
+   "source": "<g1>Version 0.6</g1> <g2>and later</g2>",
+   "text": "<g1>Версия 0.6</g1> <g2>и более поздние</g2>"
   },
   "4d550058927147d3": {
    "source": "An accent button's bottom edge",
@@ -7693,6 +7897,10 @@
   "4e317224b6b7ddd3": {
    "source": "A greyed icon's ink (its start)",
    "text": "Цвет неактивного значка (начало)"
+  },
+  "4e33939638ecb7d7": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Remote control<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux</g1><g2>Удаленное управление<x3/></g2>"
   },
   "4e46cacda919db98": {
    "source": "An add-on loaded with <g1>Load Temporary Add-on</g1> (from <x2/>) is removed when Firefox closes. Remove it and install the add-on from <g3>its page on addons.mozilla.org</g3> instead: Firefox keeps that one, and updates it.",
@@ -7829,6 +8037,10 @@
   "500ff34a5a18c7f8": {
    "source": "<g1>ffmpeg</g1> (about 7 MB) joins a video and its sound when a site keeps them apart, which most sites do for the higher qualities, and turns the sound into an MP3, Opus or FLAC file. Click <g2>Install ffmpeg</g2> when MDM offers it. MDM installs only a build its maintainers checked: the download must match the SHA-256 in MDM's own list of builds, which carries MDM's signature. When that list can't be downloaded or checked, MDM says so and installs nothing; you can still choose your own ffmpeg in <g3>Helpers...</g3>.",
    "text": "<g1>ffmpeg</g1> (около 7 МБ) объединяет видео и звук, если сайт хранит их раздельно (так делает большинство сайтов для более высокого качества), а также преобразует звук в файл MP3, Opus или FLAC. Нажмите <g2>Установить ffmpeg</g2>, когда MDM предложит это сделать. MDM устанавливает только сборку, проверенную сопровождающими: загрузка должна совпадать с SHA-256 в собственном списке сборок MDM, подписанном цифровой подписью MDM. Если этот список не удается скачать или проверить, MDM сообщит об этом и ничего не установит; вы по-прежнему можете выбрать собственный ffmpeg в разделе <g3>Вспомогательные программы...</g3>."
+  },
+  "501c85e9a033b5fd": {
+   "source": "<g1>Linux, macOS</g1><g2>Windows, Mac and Linux<x3/></g2>",
+   "text": "<g1>Linux, macOS</g1><g2>Windows, Mac и Linux<x3/></g2>"
   },
   "50344e9c00abc1e4": {
    "source": "<g1>Add to queue</g1> adds the ticked links to the <g2>Main download queue</g2>, as the import always did, and <g3>Start</g3> starts the queue as well. An <x4/> file still brings each download's referrer and cookies. See <g5>Link grabber and archives</g5>.",
@@ -7969,6 +8181,10 @@
   "515b8682acc68acc": {
    "source": "<g1>Toolbar buttons</g1> have as much room under their label as above their icon when the pointer is over them.",
    "text": "<g1>Кнопки панели инструментов</g1> имеют столько же места под своей меткой, сколько и над своей иконкой, когда указатель находится над ними."
+  },
+  "515e1035d5bcf607": {
+   "source": "<g1>Version 0.6 is here</g1> <g2>with <g3>the Android app</g3>, videos over every connection, and Windows and Linux on ARM.</g2> <g4>Download it</g4> <g5>·</g5> <g6>Star it on GitHub</g6>",
+   "text": "<g1>Вышла версия 0.6</g1> <g2>с <g3>приложением для Android</g3>, загрузкой видео по всем типам подключений, а также поддержкой Windows и Linux на ARM.</g2> <g4>Загрузить</g4> <g5>·</g5> <g6>Поставить звезду на GitHub</g6>"
   },
   "515e653a272d2d63": {
    "source": "<g1>The toolbar's buttons work again</g1>: Add URL, Add Torrent, Delete Completed, Options, Scheduler, Start Queue and the others did nothing when clicked in 0.2.3; their drop-down arrows did.",
@@ -8190,6 +8406,10 @@
    "source": "The folder the download is saved in (a torrent's or a gallery's own folder is in it).",
    "text": "Папка, в которую сохраняется загрузка (собственная папка торрента или галереи находится внутри неё)."
   },
+  "53c36d3bd5566d3a": {
+   "source": "<g1>Windows, macOS, Linux, browser add-on</g1><g2>Acceleration and resume<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux, расширение для браузера</g1><g2>Ускорение и возобновление<x3/></g2>"
+  },
   "53c390f98ffa8c50": {
    "source": "Next image",
    "text": "Следующее изображение"
@@ -8238,6 +8458,10 @@
    "source": "Away from home",
    "text": "Вне дома"
   },
+  "5436ef759aeea19d": {
+   "source": "Click Start Download.",
+   "text": "Нажмите Начать загрузку."
+  },
   "544baee63275b9ae": {
    "source": "MDM's privacy story is simple, and it is the strongest argument for the program after the price.",
    "text": "Политика конфиденциальности MDM проста, и это самый сильный аргумент в пользу программы после цены."
@@ -8269,6 +8493,10 @@
   "548e835fe163a7dd": {
    "source": "To add a download instead, send <x1/>.",
    "text": "Чтобы вместо этого добавить загрузку, отправьте <x1/>."
+  },
+  "54bc2c2a602f18bd": {
+   "source": "<g1>Linux and Mac too.</g1> Builds with every release, if you use more than Windows. Linux is supported since version 0.5.0, checked on GNOME, KDE Plasma, Xfce and Cinnamon; macOS builds come with every release too.",
+   "text": "<g1>Также для Linux и Mac.</g1> Сборки выходят с каждым релизом, если вы работаете не только в Windows. Linux поддерживается начиная с версии 0.5.0 и протестирован в GNOME, KDE Plasma, Xfce и Cinnamon; сборки для macOS также выпускаются с каждым релизом."
   },
   "54beedf1bc342dca": {
    "source": "<g1>Download the APK</g1><g2>Full version</g2>",
@@ -8510,6 +8738,10 @@
    "source": "Switch in five minutes",
    "text": "Переключитесь за пять минут"
   },
+  "571986a6696d86d1": {
+   "source": "<g1>server</g1><g2>Server mode<x3/></g2>",
+   "text": "<g1>сервер</g1><g2>Режим сервера<x3/></g2>"
+  },
   "5725bb2cdefdf202": {
    "source": "It stays out of the way",
    "text": "Не мешает просмотру"
@@ -8617,6 +8849,10 @@
   "5825a9c27ba24869": {
    "source": "<g1><g2>Keyboard shortcuts</g2></g1> — every key the main window answers, and screen readers.",
    "text": "<g1><g2>Сочетания клавиш</g2></g1> — все клавиши, на которые реагирует главное окно, и программы чтения с экрана."
+  },
+  "582a4deb310d4854": {
+   "source": "<g1>Windows, macOS, Linux, Android</g1><g2>Site rules<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux, Android</g1><g2>Правила для сайтов<x3/></g2>"
   },
   "5845a87a793f1576": {
    "source": "Version 0.6.0 <g1>coming</g1>",
@@ -9106,6 +9342,10 @@
    "source": "<g1>Freeze reports say what kind of freeze it was</g1> (<g2>#57</g2>): MDM measures how much processor time the window got while it didn't answer. The report then says whether it ran all along (a loop), waited (a deadlock, or the disk or the network), or hardly ran at all, which means a computer too busy to run MDM or slow to load it from disk, most likely not a bug in MDM. Those last ones share one signature, so they find one issue instead of many.",
    "text": "<g1>Отчеты о зависаниях указывают тип зависания</g1> (<g2>#57</g2>): MDM измеряет, сколько процессорного времени получило окно, пока оно не отвечало. Затем в отчете указывается, работало ли оно все время (цикл), ожидало (взаимная блокировка, или диск, или сеть), или почти не работало вообще, что означает, что компьютер слишком занят для запуска MDM или медленно загружает его с диска, скорее всего, это не ошибка в MDM. Последние имеют одну сигнатуру, поэтому они находят одну проблему вместо многих."
   },
+  "5d5e6010f8729d6b": {
+   "source": "<g1>Delivery options</g1><g2>Version 0.6.0 · free for everyone</g2>",
+   "text": "<g1>Варианты загрузки</g1><g2>Версия 0.6.0 · бесплатно для всех</g2>"
+  },
   "5d744cf04e967066": {
    "source": "Can I use it without installing it? — Mister Download Manager",
    "text": "Можно ли пользоваться без установки? — Mister Download Manager"
@@ -9426,6 +9666,10 @@
    "source": "Can other programs or scripts control MDM?",
    "text": "Могут ли другие программы или сценарии управлять MDM?"
   },
+  "60757b6ab6241fa1": {
+   "source": "<g1>Windows, macOS, Linux, Android</g1><g2>Licence<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux, Android</g1><g2>Лицензия<x3/></g2>"
+  },
   "607cb93542fb94f9": {
    "source": "<g1>The extension's popup: Open Mister Download Manager shows whole</g1> (<g2>#164</g2>): on Linux, whose fonts are wider, and in longer languages, the button was cut to \"Open Mister Do…\". Each button is now as wide as its text, and Options moves below it when both don't fit on one line.",
    "text": "<g1>Всплывающее окно расширения: «Открыть Mister Download Manager» отображается полностью</g1> (<g2>#164</g2>): в Linux, где шрифты шире, и в более длинных языках кнопка обрезалась до «Открыть Mister Do…». Теперь каждая кнопка имеет ширину своего текста, а «Параметры» перемещаются под нее, если обе не помещаются в одну строку."
@@ -9461,6 +9705,10 @@
   "60bfea57686a0f37": {
    "source": "<g1>Video and sound files</g1> the page played (MP4, WebM, MP3 and the like), with their size and, for a video, its picture size.",
    "text": "<g1>Видео- и аудиофайлы</g1>, которые воспроизводила страница (MP4, WebM, MP3 и другие), с указанием размера и, для видео, разрешения."
+  },
+  "60cfd63b5f99d4b2": {
+   "source": "<g1>Send to</g1><g2>Hand a download to your phone or another computer on your network, from the right-click menu.</g2>",
+   "text": "<g1>Отправить на</g1><g2>Передавайте загрузку на телефон или другой компьютер в вашей сети через контекстное меню.</g2>"
   },
   "60d28e32899eb074": {
    "source": "<g1>GNU GPL 3.0</g1><g2>free software, for good</g2>",
@@ -9622,6 +9870,10 @@
    "source": "4. Decide what happens at the end (optional)",
    "text": "4. Решите, что произойдёт в конце (необязательно)"
   },
+  "61ecd6876ea04e0f": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Preview while downloading<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux</g1><g2>Предварительный просмотр при загрузке<x3/></g2>"
+  },
   "620f5bd531aef60b": {
    "source": "Control MDM from your phone's browser",
    "text": "Управление MDM из браузера на телефоне"
@@ -9733,6 +9985,10 @@
   "6382e11a1d15a992": {
    "source": "The tray icon's panel (a click on the icon) and mini mode list the same rows. The panel opens over the icon and closes again as soon as you click elsewhere; mini mode is a window that stays until you close it.",
    "text": "Панель значка в области уведомлений (по щелчку на значок) и мини-режим отображают одни и те же строки. Панель открывается над значком и сразу закрывается при щелчке в любом другом месте; мини-режим — это полноценное окно, которое остаётся открытым, пока вы его не закроете."
+  },
+  "6385f0305d6b1113": {
+   "source": "<g1>Connection check</g1><g2>An antivirus, a firewall rule, a proxy, a DNS or a VPN in the way, named, with the steps to fix it.</g2>",
+   "text": "<g1>Проверка подключения</g1><g2>Определение помех со стороны антивируса, брандмауэра, прокси-сервера, DNS или VPN с указанием шагов по их устранению.</g2>"
   },
   "63864f0ddcaa9a14": {
    "source": "to download only files you have the right to download, and to respect copyright and the terms of the sites you download from;",
@@ -9850,6 +10106,10 @@
    "source": "the <x1/> file, and its folder of icons if it has one;",
    "text": "файл <x1/> и его папка с иконками, если таковая имеется;"
   },
+  "647ff2bf09fb73e9": {
+   "source": "<g1>Contents</g1><g2>39 features, every one free</g2>",
+   "text": "<g1>Содержание</g1><g2>39 функций, и каждая бесплатна</g2>"
+  },
   "648b3c118f4bb30b": {
    "source": "<g1>The project on GitHub</g1><g2>Code, issues and every release</g2>",
    "text": "<g1>Проект на GitHub</g1><g2>Код, задачи и все выпуски</g2>"
@@ -9941,6 +10201,10 @@
   "6627b3066d11903f": {
    "source": "<g1>The sound's language</g1><g2>A video with several sound languages lets you pick one.</g2>",
    "text": "<g1>Язык озвучки</g1><g2>Если у видео несколько аудиодорожек, можно выбрать подходящую.</g2>"
+  },
+  "662c3c7d40ad9a0e": {
+   "source": "<g1>Windows, macOS, Linux, Android</g1><g2>Settings transfer<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux, Android</g1><g2>Перенос настроек<x3/></g2>"
   },
   "662e8cdda4078826": {
    "source": "32 MiB, one connection in three crawls at 128 KB/s",
@@ -10190,6 +10454,10 @@
    "source": "When a download comes from a form you submitted, it passes <g1>the form's data</g1> too, so MDM can submit it again. It notes the data of forms you submit (in memory, used for two minutes at most, never stored) only for that.",
    "text": "Когда загрузка происходит из отправленной вами формы, расширение также передает <g1>данные формы</g1>, чтобы MDM мог отправить их повторно. Оно запоминает данные отправленных вами форм (в памяти, используется не более двух минут, никогда не сохраняется) только для этой цели."
   },
+  "695b004e6c0105e0": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Windows, Mac and Linux<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux</g1><g2>Windows, Mac и Linux<x3/></g2>"
+  },
   "69662d745c57ca02": {
    "source": "MDM downloads the pictures of a gallery (a Wikimedia Commons category, a Flickr album, a DeviantArt gallery, an Imgur album and many more) with the help of <g1>gallery-dl</g1>, a free program that reads several hundred sites. Like yt-dlp for videos, it's an optional helper: MDM installs it the first time you need it, or uses your own copy.",
    "text": "MDM загружает изображения из галереи (категории Wikimedia Commons, альбома Flickr, галереи DeviantArt, альбома Imgur и многих других) с помощью <g1>gallery-dl</g1> — бесплатной программы, которая работает с сотнями сайтов. Как и yt-dlp для видео, это необязательный помощник: MDM устанавливает его при первом использовании или применяет вашу копию."
@@ -10270,6 +10538,10 @@
    "source": "Looking links up",
    "text": "Поиск ссылок"
   },
+  "6a39dbc5f570f169": {
+   "source": "<g1>macOS Intel</g1><g2>.dmg · Macs with an Intel processor</g2>",
+   "text": "<g1>macOS Intel</g1><g2>.dmg · компьютеры Mac с процессором Intel</g2>"
+  },
   "6a3e3e5c75482fe1": {
    "source": "Contribute — Mister Download Manager",
    "text": "Участие в проекте — Mister Download Manager"
@@ -10277,6 +10549,10 @@
   "6a404128afe84a22": {
    "source": "A freeze whose report shows the window thread inside the graphics driver as it shows a frame (<x1/> or <x2/> for Intel, <x3/> for NVIDIA, <x4/> for AMD, under <x5/>) is the driver's OpenGL stuck, not MDM: on Windows, choose <g6>View → Draw with → Direct3D</g6> (the default) and restart MDM, and update the graphics driver. If <g7>Draw with</g7> says Direct3D didn't start there, the line under it says why; MDM then remembers the freeze and draws with WARP from the next start.",
    "text": "Зависание, отчет о котором показывает поток окна внутри графического драйвера при отображении кадра (<x1/> или <x2/> для Intel, <x3/> для NVIDIA, <x4/> для AMD, в разделе <x5/>), означает, что завис OpenGL драйвера, а не MDM: в Windows выберите <g6>Вид → Отрисовка с помощью → Direct3D</g6> (по умолчанию) и перезапустите MDM, а также обновите графический драйвер. Если в <g7>Отрисовка с помощью</g7> указано, что Direct3D не запустился, строка под ним объясняет причину; MDM затем запоминает зависание и при следующем запуске использует WARP."
+  },
+  "6a5c1d16daf5c036": {
+   "source": "A free, open-source download manager for Android: downloads that keep going and resume, videos in the quality you pick, torrents file by file, queues and a browser that blocks ads. Download the APK; Google Play comes later.",
+   "text": "Бесплатный менеджер загрузок с открытым исходным кодом для Android: непрерывные загрузки с возобновлением, видео в выбранном качестве, торренты с выбором файлов, очереди и браузер с блокировкой рекламы. Скачайте APK; Google Play позже."
   },
   "6a658020a3c19e30": {
    "source": "Other systems and files",
@@ -10393,6 +10669,10 @@
   "6b957cd1180602a0": {
    "source": "How many connections does it use?",
    "text": "Сколько подключений он использует?"
+  },
+  "6b9acc5322aa50dc": {
+   "source": "MDM 0.6.0",
+   "text": "MDM 0.6.0"
   },
   "6ba170458f12182a": {
    "source": "Many link sites have a <g1>Click'n'Load</g1> button that sends their links straight to a download manager on your computer, as JDownloader's documentation for web sites describes. Turn it on in <g2>Options → Archives and Link grabber → Accept Click'n'Load from web pages</g2> (off by default). MDM then listens on port 9666 of this computer only, and the links a page sends open in Link grabber, with the page's package name and archive password.",
@@ -10758,6 +11038,10 @@
    "source": "To control MDM from a phone without installing anything on it, see <g1>Remote control</g1>.",
    "text": "Управление MDM с телефона без установки приложений описано в разделе <g1>Удаленное управление</g1>."
   },
+  "6f007dc461f28363": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Live streams and parts of videos<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux</g1><g2>Прямые трансляции и фрагменты видео<x3/></g2>"
+  },
   "6f082d0aaa31277a": {
    "source": "The dotted keyboard focus rectangle",
    "text": "Пунктирный прямоугольник фокуса клавиатуры"
@@ -10849,6 +11133,10 @@
   "6fa53e140b008679": {
    "source": "yt-dlp, gallery-dl and ffmpeg update themselves in the background, so a page that stopped working is often fixed without you doing anything.",
    "text": "yt-dlp, gallery-dl и ffmpeg обновляются в фоновом режиме, поэтому поддержка переставших работать страниц часто восстанавливается без вашего участия."
+  },
+  "6fb09290f79822c4": {
+   "source": "<g1>Android</g1><g2>Accessibility<x3/></g2>",
+   "text": "<g1>Android</g1><g2>Специальные возможности<x3/></g2>"
   },
   "6fd74c9a6e95ff7a": {
    "source": "The service downloads the torrent on its own servers. The list shows how far it is, such as <g1>45% at Real-Debrid</g1>. A torrent the service already has is ready at once.",
@@ -11066,6 +11354,10 @@
    "source": "Mister Download Manager for Android — free download manager app, the APK with version 0.6, Google Play later",
    "text": "Mister Download Manager для Android — бесплатный менеджер загрузок, APK с версии 0.6, Google Play позже"
   },
+  "71a052911de963c1": {
+   "source": "<g1>macOS, Windows, Linux</g1><g2>Browser extension<x3/></g2>",
+   "text": "<g1>macOS, Windows, Linux</g1><g2>Расширение браузера<x3/></g2>"
+  },
   "71a7e2b9c6e51e05": {
    "source": "For a ZIP on a web server, tick just the files you need and MDM fetches only those. See <g1>Folders, Drive, GitHub and ZIPs</g1>.",
    "text": "Если архив ZIP находится на веб-сервере, отметьте только нужные файлы, и MDM загрузит исключительно их. См. <g1>Папки, Диск, GitHub и архивы ZIP</g1>."
@@ -11097,6 +11389,10 @@
   "71d14444f997862f": {
    "source": "are a handful of colours (<x1/>, <x2/>, <x3/>, <x4/>, <x5/>, <x6/>, <x7/>, <x8/>, <x9/>) that MDM spreads over every control. <x10/> and <x11/> give each side its own.",
    "text": "— это несколько цветов (<x1/>, <x2/>, <x3/>, <x4/>, <x5/>, <x6/>, <x7/>, <x8/>, <x9/>), которые MDM распространяет на все элементы управления. <x10/> и <x11/> задают свой собственный для каждой стороны."
+  },
+  "71e32da7d7937eba": {
+   "source": "<g1>Windows, macOS, Linux, server</g1><g2>aria2 RPC<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux, сервер</g1><g2>aria2 RPC<x3/></g2>"
   },
   "71e8648269f75657": {
    "source": "<g1>A playlist's subtitles</g1>: the same Subtitles row as for one video, applied to every video of the list, saved beside each one or put inside it.",
@@ -11148,7 +11444,7 @@
   },
   "7297ca101de5145e": {
    "source": "The list couldn't be read from GitHub when this page was built. Everyone is on GitHub meanwhile, in the project's <g1>pull requests</g1> and <g2>issues</g2>.",
-   "text": "Не удалось получить список с GitHub при сборке этой страницы. Все участники есть на GitHub — в <g1>пулреквестах</g1> и <g2>issues</g2> проекта."
+   "text": "Не удалось загрузить список с GitHub во время сборки этой страницы. Тем временем всех участников можно найти на GitHub — в <g1>pull request'ах</g1> и <g2>issue</g2> проекта."
   },
   "729a19fc6ce418f9": {
    "source": "Reporting problems",
@@ -11374,6 +11670,10 @@
    "source": "<g1>Download complete's Open with... stayed in English</g1> in every other language (<g2>#80</g2>). The tool that collects MDM's texts for translation now also finds labels given through a window's own helpers, and checks in CI that it keeps finding them.",
    "text": "<g1>«Загрузка завершена» → «Открыть с помощью…» оставалось на английском языке</g1> на всех остальных языках (<g2>#80</g2>). Инструмент, который собирает тексты MDM для перевода, теперь также находит метки, заданные через собственные вспомогательные средства окна, и проверяет в CI, что он продолжает их находить."
   },
+  "74b5b68d2c3679b1": {
+   "source": "Download File Info shows the file's name, its size and where it will be saved. The folder depends on the file's type: a ZIP goes to Downloads\\Compressed, a video to Downloads\\Video, and so on. Change the folder or the category if you like.",
+   "text": "В окне «Информация о загружаемом файле» отображаются имя файла, его размер и место сохранения. Папка зависит от типа файла: ZIP попадает в Загрузки\\Архивы, видео — в Загрузки\\Видео и так далее. При желании вы можете изменить папку или категорию."
+  },
   "74b5f1291fcdbaad": {
    "source": "How it was measured",
    "text": "Как проводились измерения"
@@ -11381,6 +11681,10 @@
   "74bb91fd25c3f448": {
    "source": "<g1>Turn off computer when done</g1> — choose <g2>Shut down</g2>, <g3>Sleep</g3> or <g4>Hibernate</g4>.",
    "text": "<g1>Выключить компьютер по завершении</g1> — выберите <g2>Выключить компьютер</g2>, <g3>Режим сна</g3> или <g4>Гибернация</g4>."
+  },
+  "74c549a0b7735d60": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Scheduler and queues<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux</g1><g2>Планировщик и очереди<x3/></g2>"
   },
   "74ceb53de40e5613": {
    "source": "Why the download manager can't connect, and the fix — Mister Download Manager",
@@ -11601,6 +11905,10 @@
   "777709ef3073912d": {
    "source": "Tasks → Link grabber...",
    "text": "Задачи → Перехват ссылок..."
+  },
+  "777ae2847a510483": {
+   "source": "The first time, MDM needs its video helper. Click Install yt-dlp (about 23 MB). MDM downloads it from its official release and checks it before use.",
+   "text": "При первом запуске MDM потребуется вспомогательный модуль для видео. Нажмите «Установить yt-dlp» (около 23 МБ). MDM скачает его из официального релиза и проверит перед использованием."
   },
   "779087167d42d605": {
    "source": "Tools that keep themselves current",
@@ -11918,9 +12226,17 @@
    "source": "Testing archives",
    "text": "Проверка архивов"
   },
+  "7b67d7ef977f6ff1": {
+   "source": "Check Save to and File name. The name comes from the video's title; change it if you like.",
+   "text": "Проверьте поля «Сохранить в» и «Имя файла». Имя формируется по названию видео; при желании вы можете изменить его."
+  },
   "7b75149d61c4c0ff": {
    "source": "A download that is running isn't deleted. Stop it first.",
    "text": "Загрузка, которая выполняется, не удаляется. Сначала остановите её."
+  },
+  "7b7f358503cb65e8": {
+   "source": "<g1>command line, server</g1><g2>Command line<x3/></g2>",
+   "text": "<g1>командная строка, сервер</g1><g2>Командная строка<x3/></g2>"
   },
   "7b92c2e716b39fbf": {
    "source": "<g1>Alt+Down</g1> or <g2>F4</g2>",
@@ -12130,6 +12446,10 @@
    "source": "MDM checks its own downloads too",
    "text": "MDM также проверяет свои собственные загрузки"
   },
+  "7da919c64c689428": {
+   "source": "Windows on ARM",
+   "text": "Windows для ARM"
+  },
   "7db0ca0300378ca5": {
    "source": "Hang up, Exit and Turn off wait until no download is running or finishing any more, the ones outside the queue too, so nothing is cut off halfway. Finishing counts every step MDM takes after the last byte: the file written and named, its archive tested or extracted, the file moved. Until then MDM shows <g1>Waiting for 2 downloads to finish</g1> (the number goes down as they finish), and <g2>Cancel</g2> stops it all. The 30-second countdown starts once the last one is done; a download that starts during it (a queue's next file) makes MDM wait again. A download that fails or that you stop counts as done, and downloads waiting in a queue that isn't running don't count.",
    "text": "Действия «Разорвать соединение», «Выход» и «Выключить» ожидают момента, когда ни одна загрузка больше не выполняется и не финализируется, включая файлы вне очереди, чтобы ни один процесс не прервался на середине. На этапе «Завершение» учитываются все операции, выполняемые MDM после скачивания последнего байта: запись и переименование файла, проверка или распаковка архива, перемещение файла в папку назначения. До этого момента в MDM отображается сообщение <g1>Ожидание завершения загрузки файлов: 2</g1> (число уменьшается по мере завершения), а кнопка <g2>Отмена</g2> останавливает всю процедуру. 30-секундный обратный отсчет начинается после завершения последнего файла; если во время отсчета стартует новая загрузка (следующий файл в очереди), MDM снова переходит в режим ожидания. Остановленные вручную файлы и загрузки, завершившиеся с ошибкой, считаются выполненными, а файлы, ожидающие в неактивной очереди, в расчет не принимаются."
@@ -12145,6 +12465,10 @@
   "7dcd3c434d13b000": {
    "source": "<x1/><g2>A Nix flake, for NixOS</g2>",
    "text": "<x1/><g2>Nix flake, для NixOS</g2>"
+  },
+  "7ddfe784e5ce9933": {
+   "source": "<g1>Windows, macOS, Linux, command line</g1><g2>Live streams and parts of videos<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux, командная строка</g1><g2>Прямые трансляции и фрагменты видео<x3/></g2>"
   },
   "7de0ee28024da88e": {
    "source": "<g1>Tasks → Torrent settings → Open magnet links and .torrent files with Mister Download Manager</g1> does write to the registry, for your Windows account only. Leave it off to keep the portable copy registry-free.",
@@ -12470,6 +12794,10 @@
    "source": "A download's progress.",
    "text": "Ход загрузки."
   },
+  "808ae6dce49eb8c1": {
+   "source": "<g1>aria2 RPC</g1><g2>AriaNg, browser add-ons made for aria2, NAS tools and scripts send their downloads to MDM, unchanged.</g2>",
+   "text": "<g1>aria2 RPC</g1><g2>AriaNg, расширения браузера для aria2, утилиты для NAS и скрипты могут отправлять загрузки в MDM без каких-либо изменений.</g2>"
+  },
   "808baf7055af563c": {
    "source": "Adding downloads — Mister Download Manager help",
    "text": "Добавление загрузок — Справка Mister Download Manager"
@@ -12654,6 +12982,10 @@
    "source": "Yes. Copy a link to a file and MDM offers to download it at once (<g1>Options → General → Offer to download links copied to the clipboard</g1>, on by default). You can also paste links into <g2>Add URL</g2>, drag them onto the drop target, add a whole batch, or use the command line. See <g3>Adding downloads</g3>.",
    "text": "Да. Скопируйте ссылку на файл, и MDM сразу предложит его загрузить (<g1>Параметры → Общие → Предлагать загрузить ссылки, скопированные в буфер обмена</g1>, включено по умолчанию). Вы также можете вставить ссылки в <g2>Добавить URL</g2>, перетащить их на целевую область, добавить целую партию или использовать командную строку. См. <g3>Добавление загрузок</g3>."
   },
+  "8280bd3bcd5d0a14": {
+   "source": "For Linux on x86-64 (and ARM64 from version 0.6.0): an AppImage for most distributions, a <x1/> for Ubuntu, Debian, Mint and Pop!_OS, an <x2/> for Fedora, openSUSE and RHEL, and a <x3/> of the plain programs. For macOS 11 and later, on Apple Silicon or Intel, <x4/> files. Please <g5>tell me how it went</g5>, good or bad.",
+   "text": "Для Linux на x86-64 (и ARM64 начиная с версии 0.6.0): AppImage для большинства дистрибутивов, <x1/> для Ubuntu, Debian, Mint и Pop!_OS, <x2/> для Fedora, openSUSE и RHEL, а также <x3/> с готовыми исполняемыми файлами. Для macOS 11 и новее на процессорах Apple Silicon или Intel — файлы <x4/>. Пожалуйста, <g5>поделитесь впечатлениями</g5>, хорошими или плохими."
+  },
   "8280e63f080ff09e": {
    "source": "Any video, the quality you pick",
    "text": "Любое видео в выбранном качестве"
@@ -12757,6 +13089,10 @@
   "83b7e1529c1cbdec": {
    "source": "0.00 s",
    "text": "0.00 с"
+  },
+  "83b9bd3a42998d8b": {
+   "source": "Windows 7 SP1, 64-bit",
+   "text": "Windows 7 SP1, 64-разрядная"
   },
   "83bc5f03742ca141": {
    "source": "<g1>Contents</g1><g2>39 features, every one free · 12 coming with version 0.6.0</g2>",
@@ -12969,6 +13305,10 @@
   "85721278f9a51fe0": {
    "source": "A download that fails because of the network or a busy server starts again, as many times as you choose. A server that is down is waited out for up to ten minutes.",
    "text": "Загрузка, прерванная из-за сети или занятого сервера, запустится снова столько раз, сколько вы укажете. Если сервер недоступен, программа ждет до десяти минут."
+  },
+  "85791424e0f85c3d": {
+   "source": "<g1>Windows 7 SP1</g1> with its updates and a graphics driver with OpenGL 2.1: the Windows 7 files above (<g2>what differs there</g2>).",
+   "text": "<g1>Windows 7 SP1</g1> с обновлениями и видеодрайвером с поддержкой OpenGL 2.1: файлы для Windows 7 выше (<g2>в чем отличия</g2>)."
   },
   "857a2c8f99d2b676": {
    "source": "links that go straight to a picture, such as a thumbnail linking to its full size.",
@@ -13330,6 +13670,10 @@
    "source": "Keep <x1/> slots, such as <x2/> or <x3/>, exactly as they are. You can move them within the sentence.",
    "text": "Сохраняйте слоты <x1/>, такие как <x2/> или <x3/>, точно так, как они есть. Вы можете перемещать их в пределах предложения."
   },
+  "88e95b0545faad18": {
+   "source": "<g1>macOS</g1><g2>Windows, Mac and Linux<x3/></g2>",
+   "text": "<g1>macOS</g1><g2>Windows, Mac и Linux<x3/></g2>"
+  },
   "88f10d99f14a2a09": {
    "source": "It works before you press play",
    "text": "Работает ещё до нажатия кнопки воспроизведения"
@@ -13578,6 +13922,10 @@
    "source": "For a ZIP on a web server, tick just the files you need and MDM fetches only those, not the whole archive.",
    "text": "Для ZIP-архива на веб-сервере достаточно отметить нужные файлы, и MDM скачает только их, не загружая весь архив."
   },
+  "8ba66265ed79c726": {
+   "source": "The real app, version 0.6.0 on Windows 11 · every screenshot on this site is unretouched.",
+   "text": "Реальное приложение, версия 0.6.0 в Windows 11 · все снимки экрана на этом сайте без ретуши."
+  },
   "8baa98dc243afbfd": {
    "source": "What a rule can set",
    "text": "Что можно настроить в правиле"
@@ -13621,6 +13969,10 @@
   "8bfc1eb922329fc0": {
    "source": "The browser warns that the connection's certificate isn't trusted. That is expected: MDM made its own certificate, on your computer, and no public authority knows it. To be sure the page is your MDM's, open the warning's details: the certificate's <g1>SHA-256 fingerprint</g1> is the one <g2>Options → Remote</g2> shows. Then continue to the page (<g3>Advanced → Proceed</g3> in Chrome, <g4>Show details → visit this website</g4> in Safari).",
    "text": "Браузер предупредит, что сертификат соединения не является доверенным. Это ожидаемо: MDM создал свой собственный сертификат на вашем компьютере, и ни один публичный центр его не знает. Чтобы убедиться, что страница принадлежит вашему MDM, откройте подробности предупреждения: <g1>отпечаток SHA-256</g1> сертификата совпадает с тем, что показывает <g2>Параметры → Удаленное управление</g2>. Затем перейдите на страницу (<g3>Дополнительно → Продолжить</g3> в Chrome, <g4>Показать подробности → посетить этот веб-сайт</g4> в Safari)."
+  },
+  "8c2c58c14609cb47": {
+   "source": "The free, open-source download manager on your phone: background downloads that resume, video in the quality you pick, torrents, queues and an ad-blocking browser. Download the APK; Google Play comes later.",
+   "text": "Бесплатный менеджер загрузок с открытым исходным кодом на телефоне: фоновые загрузки с возобновлением, видео в выбранном качестве, торренты, очереди и браузер с блокировкой рекламы. Скачайте APK; Google Play позже."
   },
   "8c3034c70156f726": {
    "source": "On Unraid",
@@ -13830,6 +14182,10 @@
    "source": "MDM refused the request",
    "text": "MDM отклонил запрос"
   },
+  "8e26502197fabe13": {
+   "source": "<g1>Windows, Android</g1><g2>Video downloads<x3/></g2>",
+   "text": "<g1>Windows, Android</g1><g2>Загрузки видео<x3/></g2>"
+  },
   "8e3b601ff37588b4": {
    "source": "Which browser a look-up asks as",
    "text": "Под видом какого браузера выполняется запрос"
@@ -13885,6 +14241,10 @@
   "8ee879ffb9084c1f": {
    "source": "A button for each type found (<g1>JPEG</g1>, <g2>PNG</g2>, <g3>WEBP</g3>, <g4>GIF</g4>, <g5>AVIF</g5>, <g6>SVG</g6>, ..., <g7>Other</g7>), with how many of each: click one to leave that type out, again to take it back. The type is what the address says (its file extension, or the format an image service names in it).",
    "text": "Кнопка для каждого найденного типа (<g1>JPEG</g1>, <g2>PNG</g2>, <g3>WEBP</g3>, <g4>GIF</g4>, <g5>AVIF</g5>, <g6>SVG</g6>, ..., <g7>Другие</g7>), с указанием количества каждого: нажмите один раз, чтобы исключить этот тип, ещё раз, чтобы вернуть его. Тип определяется по адресу (расширение файла или формат, указанный службой изображений)."
+  },
+  "8ef6d009167a07ce": {
+   "source": "Windows 10 and 11 is the main platform, on 64-bit PCs (x64); from version 0.6.0, on Windows on ARM PCs and 32-bit Windows 10 too, each with files of its own. Linux is supported too, with an AppImage, a .deb, an .rpm and a .tar.gz in every release: since version 0.5.0 it isn't experimental any more, and it is checked on GNOME, KDE Plasma, Xfce and Cinnamon, in Wayland sessions too, and its packages in clean Ubuntu, Debian and Fedora systems. Still to come there: the Flatpak Firefox isn't checked yet, and screen readers (Orca) don't read MDM's windows yet. macOS builds (.dmg) come with every release too. For phones, an Android app comes with version 0.6.0: see \"Is there an Android app?\" below. See Windows, Mac and Linux and Download.",
+   "text": "Основная платформа — 64-разрядные ПК (x64) с Windows 10 и 11; начиная с версии 0.6.0 поддерживаются также ПК с Windows on ARM и 32-разрядная Windows 10 (для каждой предусмотрены отдельные файлы). Linux также поддерживается: в каждом выпуске есть AppImage, .deb, .rpm и .tar.gz. Начиная с версии 0.5.0 поддержка Linux перестала быть экспериментальной: программа проверяется в GNOME, KDE Plasma, Xfce и Cinnamon, в том числе в сессиях Wayland, а установочные пакеты — на чистых системах Ubuntu, Debian и Fedora. В планах для Linux: поддержка Flatpak-версии Firefox пока не проверялась, а программы экранного доступа (Orca) пока не читают окна MDM. Сборки для macOS (.dmg) также выходят с каждым релизом. Для телефонов приложение для Android появится в версии 0.6.0 — см. раздел «Есть ли приложение для Android?» ниже. См. также разделы Windows, Mac и Linux и Загрузить."
   },
   "8f04ec0bf51d3f52": {
    "source": "A button's bottom edge on the phone",
@@ -14029,6 +14389,10 @@
   "90c8ed13d43705c0": {
    "source": "Works the way you do<x1/>",
    "text": "Работает так, как удобно вам<x1/>"
+  },
+  "90f21fee95d01120": {
+   "source": "<g1>Export and import settings</g1><g2>Save your settings in a file, or copy them as text to paste on another computer or phone, and see every change before it is made.</g2>",
+   "text": "<g1>Экспорт и импорт параметров</g1><g2>Сохраняйте параметры в файл или копируйте их в виде текста для переноса на другой компьютер или телефон с предварительным просмотром изменений.</g2>"
   },
   "90f3bcea2077881f": {
    "source": "To send your changes:",
@@ -14634,6 +14998,10 @@
    "source": "A stopped download goes on with the files not fetched yet; one stopped part-way is fetched again.",
    "text": "Остановленная загрузка продолжается с файлами, которые ещё не были получены; частично остановленный файл загружается снова."
   },
+  "965f9651e32a34c4": {
+   "source": "Get Mister Download Manager 0.6.0",
+   "text": "Скачать Mister Download Manager 0.6.0"
+  },
   "966514931bfcbca7": {
    "source": "the theme's, drawn by MDM",
    "text": "рамка темы, отрисовываемая MDM"
@@ -15070,6 +15438,10 @@
    "source": "The changes apply when you click <g1>OK</g1> in Options.",
    "text": "Изменения применяются после нажатия <g1>ОК</g1> в Параметрах."
   },
+  "9a4838448b7b1d2d": {
+   "source": "With launch at login MDM waits in the Mac's menu bar; a right-click lists downloads with their percentage. On macOS, not yet tried on a real Mac.",
+   "text": "При автозапуске MDM находится в строке меню Mac; щелчок правой кнопкой мыши показывает список загрузок с процентами. Для macOS, еще не проверялось на реальном Mac."
+  },
   "9a73f9f579495b43": {
    "source": "<g1>Add</g1>: a download's address or a magnet link, or a <x2/> file from the phone. Pick a <g3>Category</g3> (or let the file's type pick it), and <g4>When</g4>: <g5>Start now</g5>, or wait in a queue. A torrent is added with all its files, once MDM has read them (a magnet link can take a moment).",
    "text": "<g1>Добавить</g1>: адрес загрузки или magnet-ссылка, или <x2/> файл с телефона. Выберите <g3>Категорию</g3> (или пусть ее выберет тип файла) и <g4>Когда</g4>: <g5>Начать сейчас</g5> или ждать в очереди. Торрент добавляется со всеми его файлами, как только MDM их прочитает (magnet-ссылка может занять некоторое время)."
@@ -15137,6 +15509,10 @@
   "9b191ff0c3c9dbb1": {
    "source": "How MDM knows:",
    "text": "Как MDM узнает:"
+  },
+  "9b196ea50fd857a7": {
+   "source": "<g1>setup-win7-x86.exe</g1> · <g2>portable-win7-x86.zip</g2> · <g3>win7-x86.zip</g3>",
+   "text": "<g1>setup-win7-x86.exe</g1> · <g2>portable-win7-x86.zip</g2> · <g3>win7-x86.zip</g3>"
   },
   "9b3dde1851a80204": {
    "source": "<g1>Match case</g1> tells capitals apart. <g2>Match whole string only</g2> finds only an exact, complete match.",
@@ -15250,6 +15626,10 @@
    "source": "A Home page",
    "text": "Домашняя страница"
   },
+  "9c79bbdfb90749d1": {
+   "source": "<g1>Windows, macOS, Linux, Android</g1><g2>Languages<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux, Android</g1><g2>Языки<x3/></g2>"
+  },
   "9c859c5d00f135b8": {
    "source": "<g1>File name</g1> says the part: <x2/>. A name you type is kept as you typed it.",
    "text": "<g1>Имя файла</g1> указывает на часть: <x2/>. Введённое вами имя сохраняется в том виде, в каком вы его ввели."
@@ -15265,6 +15645,10 @@
   "9c9ab576ca2cdf29": {
    "source": "A file's row is its check box: tap it to take or leave the file. Under its name: its size and, on <g1>Torrent files</g1>, how much of it is here, or <g2>Skipped</g2>; and its priority when it isn't <g3>Normal</g3>. Its <g4>⋮</g4> button sets its priority (see <g5>File priorities</g5>).",
    "text": "Строка файла служит флажком: коснитесь ее, чтобы выбрать или пропустить файл. Под именем указаны его размер, а на вкладке <g1>Торрент-файлы</g1> — объем уже скачанного или статус <g2>Пропущено</g2>, а также приоритет, если он отличается от варианта <g3>Обычный</g3>. Кнопка <g4>⋮</g4> задает приоритет файла (см. раздел <g5>Приоритеты файлов</g5>)."
+  },
+  "9c9bcca34f0a8c37": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Speed limiter<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux</g1><g2>Ограничитель скорости<x3/></g2>"
   },
   "9ca9769a6e58b837": {
    "source": "Adding the links",
@@ -15534,6 +15918,10 @@
    "source": "<g1>This page</g1> in the toolbar button's popup lists the qualities of the video playing in the tab, with the same filters and the same lines as the button's menu: it is the menu's own list, so a filter you pick in one is the filter of the other. Pick a line to download it; the button over the video says how it goes. MDM looks the video up only when you open <g2>This page</g2>, never just because the popup opened.",
    "text": "Вкладка <g1>Эта страница</g1> во всплывающем окне кнопки на панели перечисляет варианты качества видео, воспроизводимого на вкладке, с теми же фильтрами и строками, что и в меню кнопки: это список самого меню, поэтому фильтр, выбранный в одном месте, действует и в другом. Выберите строку, чтобы начать загрузку; кнопка над видео покажет ход выполнения. MDM проверяет видео только при открытии вкладки <g2>Эта страница</g2>, а не просто при открытии всплывающего окна."
   },
+  "9f454a669acb7535": {
+   "source": "<g1>Linux</g1> on x86-64 and ARM64 with a desktop session, X11 or Wayland.",
+   "text": "<g1>Linux</g1> на x86-64 и ARM64 с графическим сеансом, X11 или Wayland."
+  },
   "9f478902968ca400": {
    "source": "Install in three steps",
    "text": "Установка в три шага"
@@ -15601,6 +15989,10 @@
   "9fed4ee943ba5a3f": {
    "source": "Tooltips' background",
    "text": "Фон всплывающих подсказок"
+  },
+  "9ff0eca5f1c78d03": {
+   "source": "Windows 7 SP1, 32-bit",
+   "text": "Windows 7 SP1, 32-разрядная"
   },
   "a005349660165dea": {
    "source": "<g1>Palette roles.</g1> <x2/> declares each role with a stable key (<x3/>, <x4/>, <x5/>…), a description and the classic look's light and dark values, written out (the classic look isn't derived). The shared painters (<x6/>, <x7/>, <x8/>, <x9/>) read them through <x10/> and <x11/> and decide each control's states from them; no painting code holds a colour of its own.",
@@ -15682,6 +16074,10 @@
    "source": "What each one says it offers, on its own website or in its code's README. A dash means it isn't among the features it lists, not that it can't be done.",
    "text": "Что каждый из них предлагает, согласно его собственному веб-сайту или файлу README в его коде. Прочерк означает, что это не указано среди перечисленных функций, а не то, что это невозможно сделать."
   },
+  "a0d98a85e3c215f3": {
+   "source": "<g1>Windows</g1><g2>The download list (help)<x3/></g2>",
+   "text": "<g1>Windows</g1><g2>Список загрузок (справка)<x3/></g2>"
+  },
   "a0e52e7669aece13": {
    "source": "Both apps on the same PC, downloading from a test server on that same PC, in alternating runs. It is a loopback test: it times the programs, not an internet connection. The server's own log says when each request arrived and when the last byte left, so nothing relies on either app's word.",
    "text": "Обе программы на одном ПК загружают файлы с тестового сервера на том же ПК, в чередующихся запусках. Это тест обратной связи: он измеряет время работы программ, а не интернет-соединения. Собственный журнал сервера показывает, когда каждый запрос поступил и когда последний байт был отправлен, поэтому ничто не зависит от данных ни одной из программ."
@@ -15753,6 +16149,10 @@
   "a186c2ecb83c1705": {
    "source": "Keep some speed for everything else",
    "text": "Сохранить часть скорости для других задач"
+  },
+  "a188ffc4794a9aee": {
+   "source": "Yes: every release has builds for Linux and macOS. Linux is supported, checked on four desktops (GNOME, KDE Plasma, Xfce and Cinnamon); macOS builds come with every release too. Windows 10 and 11 are the main platform. <g1>More</g1>",
+   "text": "Да: в каждом релизе есть сборки для Linux и macOS. Linux поддерживается и протестирован в четырёх окружениях (GNOME, KDE Plasma, Xfce и Cinnamon); сборки для macOS также выходят с каждым релизом. Windows 10 и 11 остаются основной платформой. <g1>Ещё</g1>"
   },
   "a1929a4367eebbb2": {
    "source": "Turn it on",
@@ -16126,6 +16526,10 @@
    "source": "The download list and settings are saved atomically to the data folder (<x1/>): <x2/> on Windows, <x3/> on Linux, <x4/> on macOS, a <x5/> folder beside a portable copy, or <x6/> (<x7/>). The browser host reads the same file for the capture rules, so a change in Options applies to the next captured download.",
    "text": "Список загрузок и параметры сохраняются атомарно в папку данных (<x1/>): <x2/> в Windows, <x3/> в Linux, <x4/> в macOS, папка <x5/> рядом с переносимой копией или <x6/> (<x7/>). Хост браузера читает тот же файл для правил захвата, поэтому изменение в Параметрах применяется к следующей захваченной загрузке."
   },
+  "a4f4ee0d942d733a": {
+   "source": "Made for Windows, Linux and the Mac.",
+   "text": "Создан для Windows, Linux и Mac."
+  },
   "a50148252cc8a544": {
    "source": "<g1>Version 0.2.0</g1> <g2>and later</g2>",
    "text": "<g1>Версия 0.2.0</g1> <g2>и выше</g2>"
@@ -16289,6 +16693,10 @@
   "a69373ac180f98a4": {
    "source": "The first build is long (up to an hour on a small server: the whole program is optimised as one). The image is small, about 175 MB: Debian's slim base, MDM's two programs and the certificates downloads are checked against. It needs no desktop libraries: MDM loads those only to open a window, which a server never does.",
    "text": "Первая сборка занимает много времени (до часа на небольшом сервере: вся программа оптимизирована как единое целое). Образ небольшой, около 175 МБ: минимальная база Debian, две программы MDM и сертификаты, по которым проверяются загрузки. Ему не нужны настольные библиотеки: MDM загружает их только для открытия окна, чего сервер никогда не делает."
+  },
+  "a693d9df421c346a": {
+   "source": "When it finishes, Download complete appears. Click Open to open the file, or Open folder to see it in Explorer.",
+   "text": "После завершения появится окно «Загрузка завершена». Нажмите Открыть, чтобы открыть файл, или Открыть папку, чтобы увидеть его в Проводнике."
   },
   "a698082f6963ef15": {
    "source": "Tools you already have are found",
@@ -16662,6 +17070,10 @@
    "source": "Use your own copies of yt-dlp and ffmpeg instead of MDM's.",
    "text": "Используйте свои копии yt-dlp и ffmpeg вместо тех, что в MDM."
   },
+  "aa14870091be3eba": {
+   "source": "<g1>Windows</g1><g2>Windows, Mac and Linux<x3/></g2>",
+   "text": "<g1>Windows</g1><g2>Windows, Mac и Linux<x3/></g2>"
+  },
   "aa1ab6951c7de9ce": {
    "source": "<g1>Windows: a slow start no longer turns Direct3D off</g1> (part of <g2>#280</g2>): MDM gives Direct3D 10 seconds to show its first frame, and goes back to OpenGL when it doesn't. Those 10 seconds counted MDM's own loading too (the list, the fonts, the icons), which can take that long by itself on a busy computer just after it starts, so Direct3D was taken for failing and OpenGL drew from then on. Only Direct3D's own time counts now. Crash and freeze reports say what drew, on which graphics card and driver (OpenGL's too), and why, near their top, where a report cut to fit still has it.",
    "text": "<g1>Windows: медленный запуск больше не отключает Direct3D</g1> (часть <g2>#280</g2>): MDM даёт Direct3D 10 секунд на отображение первого кадра и возвращается к OpenGL, если этого не происходит. Эти 10 секунд также учитывали собственную загрузку MDM (список, шрифты, иконки), что само по себе может занять столько времени на загруженном компьютере сразу после запуска, поэтому Direct3D считался неисправным, и с тех пор рисовался OpenGL. Теперь учитывается только собственное время Direct3D. Отчёты о сбоях и зависаниях указывают, что рисовало, на какой видеокарте и драйвере (также OpenGL), и почему, в верхней части, где в урезанном отчёте это всё ещё присутствует."
@@ -16757,6 +17169,10 @@
   "ab07128daa051fbf": {
    "source": "The glow inside a button under the pointer, where the style draws one (Luna; transparent: none)",
    "text": "Свечение внутри кнопки под указателем, если стиль его предусматривает (Luna; прозрачный: нет)"
+  },
+  "ab0d04852d37c2ca": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Torrents<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux</g1><g2>Торренты<x3/></g2>"
   },
   "ab100241dc57cf32": {
    "source": "Ctrl+F",
@@ -17174,6 +17590,10 @@
    "source": "IDM",
    "text": "IDM"
   },
+  "af312c4d93fdba8b": {
+   "source": "<g1>Windows, macOS, Linux, Android</g1><g2>Send to<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux, Android</g1><g2>Отправить на<x3/></g2>"
+  },
   "af32589cc5d46b71": {
    "source": "MDM 0.5.2",
    "text": "MDM 0.5.2"
@@ -17241,6 +17661,10 @@
   "afb8fb4785d0361e": {
    "source": "Delete the selected downloads from the list (asks first, unless you turned the question off; their files stay unless you tick the box)",
    "text": "Удалить выбранные загрузки из списка (сначала спрашивает, если вы не отключили вопрос; их файлы остаются, если вы не установите флажок)"
+  },
+  "afc2856ca090e5e2": {
+   "source": "<g1></g1>Windows 10/11, Linux and macOS",
+   "text": "<g1></g1>Windows 10/11, Linux и macOS"
   },
   "afc32cfba2a08d06": {
    "source": "Choose a download",
@@ -17342,6 +17766,10 @@
    "source": "Torrents resume fast after Wi-Fi or sleep, unlock their files when paused, skip files you did not tick and read more magnet links.",
    "text": "Торренты быстро возобновляют работу после отключения Wi-Fi или спящего режима, разблокируют файлы при приостановке, пропускают неотмеченные файлы и читают больше magnet-ссылок."
   },
+  "b112875d7c39d21f": {
+   "source": "<g1>Windows, macOS, Linux, Android</g1><g2>Questions and answers<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux, Android</g1><g2>Вопросы и ответы<x3/></g2>"
+  },
   "b11d8dfbcafa5912": {
    "source": "Is it safe to install?",
    "text": "Безопасно ли устанавливать?"
@@ -17369,6 +17797,10 @@
   "b132b005cfa29649": {
    "source": "Can I limit the download speed?",
    "text": "Могу ли я ограничить скорость загрузки?"
+  },
+  "b140724f0bbdb2f3": {
+   "source": "<g1>Windows, macOS, Linux, browser add-on</g1><g2>Browser extension<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux, расширение для браузера</g1><g2>Расширение браузера<x3/></g2>"
   },
   "b14b4a114ab58052": {
    "source": "The line under the menu bar",
@@ -17497,6 +17929,10 @@
   "b25b5595e4410599": {
    "source": "<g1>Help opens the website's help pages, in your language</g1> (<g2>#227</g2>): <g3>Help contents</g3>, <g4>Tutorials</g4>, <g5>Scheduler and queues</g5>, <g6>Video downloads</g6>, the <g7>Help</g7> buttons of Options and the Scheduler, and the browser extension window's tutorial and help links opened the docs on GitHub (the Options and Scheduler buttons a page that wasn't there). They open misterdownloadmanager.com now, at the same section, in the interface language when the website has it (else English), and <g8>Home Page</g8> opens the website too. The command line's and the MCP server's help name the website's guide. Problem reports, releases and the source stay on GitHub.",
    "text": "<g1>Справка открывает страницы справки веб-сайта на вашем языке</g1> (<g2>#227</g2>): <g3>Содержание справки</g3>, <g4>Руководства</g4>, <g5>Планировщик и очереди</g5>, <g6>Загрузка видео</g6>, кнопки <g7>Справка</g7> в «Параметрах» и «Планировщике», а также ссылки на руководство и справку в окне расширения браузера открывали документацию на GitHub (кнопки «Параметры» и «Планировщик» — страницу, которой не было). Теперь они открывают misterdownloadmanager.com в том же разделе, на языке интерфейса, если веб-сайт его поддерживает (иначе на английском), и <g8>Домашняя страница</g8> также открывает веб-сайт. Справка командной строки и сервера MCP ссылаются на руководство веб-сайта. Отчеты о проблемах, выпуски и исходный код остаются на GitHub."
+  },
+  "b2607330c2467330": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Accessibility<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux</g1><g2>Специальные возможности<x3/></g2>"
   },
   "b260dbdaf5dd80a2": {
    "source": "Add Mister Download Manager to your browser: each browser found, with a button to its store page",
@@ -17790,6 +18226,10 @@
    "source": "Save and close the running app (the installer uses it before an upgrade).",
    "text": "Сохранить и закрыть запущенное приложение (установщик использует это перед обновлением)."
   },
+  "b513db582d559d48": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Categories<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux</g1><g2>Категории<x3/></g2>"
+  },
   "b516574775ef6df9": {
    "source": "<g1>A GitHub release</g1> (or <x2/>): every file of the release, unticked.",
    "text": "<g1>Релиз GitHub</g1> (или <x2/>): отображаются все файлы релиза без отметок."
@@ -17878,6 +18318,14 @@
    "source": "What it doesn't hold yet",
    "text": "Что пока не поддерживается"
   },
+  "b605a15966b3e9ec": {
+   "source": "<g1>Preview while downloading</g1><g2>Open a video or a song in your player from the start, while MDM goes on downloading the rest.</g2>",
+   "text": "<g1>Предварительный просмотр при загрузке</g1><g2>Открывайте видео или аудио в своём плеере с самого начала, пока MDM продолжает скачивать остальное.</g2>"
+  },
+  "b60cace4ec7a623c": {
+   "source": "Free, open-source download manager for Windows, Linux and macOS, with an Android APK. The IDM layout you know, 5× faster in our local benchmark: every connection at once, crash-safe resume, torrents, video from web pages, browser integration, 87 languages.",
+   "text": "Бесплатный менеджер загрузок с открытым исходным кодом для Windows, Linux и macOS, а также APK для Android. Знакомый интерфейс в стиле IDM, в 5 раз быстрее в нашем локальном тесте: все соединения одновременно, надежное возобновление после сбоев, торренты, видео с веб-страниц, интеграция с браузерами, 87 языков."
+  },
   "b6149d04af86226a": {
    "source": "The next / previous tab (also <g1>Ctrl+Page Down</g1> / <g2>Page Up</g2>)",
    "text": "Следующая / предыдущая вкладка (также <g1>Ctrl+Page Down</g1> / <g2>Page Up</g2>)"
@@ -17913,6 +18361,10 @@
   "b67c5904156464ca": {
    "source": "its name and type, its size (how much has come while it downloads, with its progress bar) and its status;",
    "text": "её имя и тип, размер (сколько загружено во время скачивания, с индикатором прогресса) и статус;"
+  },
+  "b67c5bdc15379d46": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Video downloads<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux</g1><g2>Загрузки видео<x3/></g2>"
   },
   "b67d5dbfec8472dd": {
    "source": "In <g1>Add URL</g1>'s address and <g2>Download File Info</g2>'s <g3>Save to</g3>, <g4>Up</g4> / <g5>Down</g5> go through the addresses and folders used before.",
@@ -18026,6 +18478,10 @@
    "source": "Every download keeps how long it took: the time it was actually downloading, added up over every run. Paused, queued or stopped time doesn't count, nor the time MDM was closed, the time it waited to retry after a lost connection, or a torrent's seeding. Its average speed is what came in over that time, so a download paused overnight isn't counted slow. Both are saved with the download and stay after a restart.",
    "text": "Для каждой загрузки сохраняется время, ушедшее на неё: только время непосредственного скачивания данных, сложенное за все сеансы. Время на паузе, в очереди или при остановке не учитывается, как и время, пока MDM был закрыт, ожидал повтора после разрыва связи или раздавал торрент. Средняя скорость рассчитывается по скачанным за это время данным, поэтому загрузка, простоявшая ночь на паузе, не считается медленной. Оба показателя сохраняются вместе с загрузкой и остаются после перезапуска."
   },
+  "b75d6f7149487486": {
+   "source": "<g1>browser add-on</g1><g2>Image galleries<x3/></g2>",
+   "text": "<g1>расширение браузера</g1><g2>Галереи изображений<x3/></g2>"
+  },
   "b764b9ffc7008f2e": {
    "source": "The list's <g1>Save To</g1> column shows the folder each download is saved in, so a file you sent somewhere else is easy to spot. Click its title, or choose <g2>View → Arrange files → By Save Path</g2>, to sort the list by folder. An optional <g3>Download duration</g3> column (hidden by default) shows how long each download was actively running (<x4/> or <x5/>, excluding pauses and torrent seeding) and sorts by clicking its title. Like every column, right-click any column title to show or hide it, and drag it where you want it. <g6>Columns...</g6> in that menu (or <g7>View → Customize URL List...</g7>) opens a window to choose them all and their order at once, from the keyboard too.",
    "text": "Столбец <g1>Сохранить в</g1> в списке показывает папку, в которую сохраняется каждая загрузка, поэтому файл, отправленный в другое место, легко найти. Нажмите на заголовок столбца или выберите <g2>Вид → Упорядочить файлы → По пути сохранения</g2>, чтобы отсортировать список по папкам. Дополнительный столбец <g3>Длительность загрузки</g3> (скрыт по умолчанию) показывает, как долго каждая загрузка активно выполнялась (<x4/> или <x5/>, исключая паузы и раздачу торрентов), и сортирует по нажатию на заголовок. Как и для любого столбца, щёлкните правой кнопкой мыши по заголовку любого столбца, чтобы показать или скрыть его, и перетащите его туда, куда вам нужно. <g6>Столбцы...</g6> в этом меню (или <g7>Вид → Настроить список URL-адресов...</g7>) открывает окно для выбора всех столбцов и их порядка сразу, в том числе с клавиатуры."
@@ -18133,6 +18589,10 @@
   "b86face263e9f2af": {
    "source": "We'd rather you knew. IDM has a site grabber that follows a whole website's pages (MDM's link grabber takes the links of one page), and many years of polish and compatibility fixes. MDM is new; if something you rely on is missing, <g1>ask for it</g1>.",
    "text": "Мы предпочитаем, чтобы вы знали. У IDM есть функция захвата сайта, которая отслеживает страницы всего веб-сайта (захватчик ссылок MDM собирает ссылки с одной страницы), а также многолетняя доработка и исправления совместимости. MDM — новая программа; если чего-то, на что вы полагаетесь, не хватает, <g1>попросите об этом</g1>."
+  },
+  "b87c0c375a5e8dd7": {
+   "source": "<g1>Measured, not claimed</g1><g2>A public, repeatable benchmark with the data.</g2>",
+   "text": "<g1>Измерено, а не просто заявлено</g1><g2>Открытый, воспроизводимый тест со всеми данными.</g2>"
   },
   "b886cc5ff82424bc": {
    "source": "<g1>A spare account, in a profile of its own</g1>: you don't have to lend yt-dlp your main account. Make a second profile in your browser, sign in to the site there with a spare account, and put that profile in <g2>Profile</g2> (its name, or its folder with <g3>...</g3>). yt-dlp reads that profile's cookies only. yt-dlp's developers advise this too: a site may limit an account it sees used by a program.",
@@ -18277,6 +18737,10 @@
   "b99a0c0293ff252a": {
    "source": "Windows 10/11 and Linux; macOS to try; <g1>Android (APK, with version 0.6)</g1>",
    "text": "Windows 10/11 и Linux; macOS для ознакомления; <g1>Android (APK, с версии 0.6)</g1>"
+  },
+  "b9a59ab0d01142f8": {
+   "source": "<g1>Free, no catch</g1><g2>No ads, no account, no trial, no sign-up.</g2>",
+   "text": "<g1>Бесплатно и без подвоха</g1><g2>Без рекламы, учетных записей, пробных периодов и регистрации.</g2>"
   },
   "b9afffc1fb9b45f1": {
    "source": "Check that MDM can run here",
@@ -18738,6 +19202,10 @@
    "source": "On a Linux system without CA certificates (a minimal install without the <x1/> package), torrents still work: peers, the DHT and <x2/> trackers. An <x3/> tracker can't be checked there, so MDM skips it; install that package to use those too.",
    "text": "В системе Linux без сертификатов ЦС (минимальная установка без пакета <x1/>) торренты по-прежнему работают: пиры, DHT и <x2/> трекеры. <x3/> трекер не может быть проверен там, поэтому MDM пропускает его; установите этот пакет, чтобы использовать и их."
   },
+  "be8e81de9af40801": {
+   "source": "<g1>macOS 11</g1> or later on Apple Silicon or Intel.",
+   "text": "<g1>macOS 11</g1> или новее на базе Apple Silicon или Intel."
+  },
   "be977a71e686a263": {
    "source": "Questions and answers",
    "text": "Вопросы и ответы"
@@ -18765,6 +19233,10 @@
   "befd7691ab10546c": {
    "source": "All files, extensions and checksums →",
    "text": "Все файлы, расширения и контрольные суммы →"
+  },
+  "befe492db027a088": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Batch downloads<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux</g1><g2>Пакетные загрузки<x3/></g2>"
   },
   "bf124e15a5fd6568": {
    "source": "Open the first menu (<g1>Tasks</g1>); on a Mac <g2>Ctrl+F2</g2>",
@@ -18910,6 +19382,10 @@
    "source": "<g1><g2>Carry MDM on a USB stick</g2></g1> — the portable copy, with downloads saved to the stick.",
    "text": "<g1><g2>Носить MDM на USB-накопителе</g2></g1> — портативная копия с загрузками, сохраненными на накопитель."
   },
+  "c09b0f01409306bb": {
+   "source": "It's the same Mister Download Manager as on Windows, Linux and macOS: the same engine, the same free licence, rebuilt for a phone. On a computer, its browser add-on for Chrome, Edge, Firefox, Brave, Opera and Vivaldi hands it your downloads.",
+   "text": "Это тот же Mister Download Manager, что и на Windows, Linux и macOS: тот же движок, та же свободная лицензия, адаптированные для телефона. На компьютере его расширение для Chrome, Edge, Firefox, Brave, Opera и Vivaldi перехватывает ваши загрузки."
+  },
   "c0b1dbae9f215d5b": {
    "source": "A queue is a list of downloads that run in order, a few at a time. The Scheduler starts and stops queues by the clock, and decides what happens when a queue…",
    "text": "Очередь — это список загрузок, которые выполняются по порядку, по несколько за раз. Планировщик запускает и останавливает очереди по расписанию и определяет, что происходит, когда очередь..."
@@ -18926,6 +19402,10 @@
    "source": "Free, open-source download manager for Windows and Linux, with macOS to try and an Android APK coming with version 0.6. The IDM layout you know, 5× faster in our local benchmark: every connection at once, crash-safe resume, torrents, video from web pages, browser integration, 87 languages.",
    "text": "Бесплатный менеджер загрузок с открытым исходным кодом для Windows и Linux (с тестовыми сборками для macOS и APK для Android в версии 0.6). Привычный интерфейс IDM, в 5 раз быстрее в нашем локальном тесте: все соединения одновременно, устойчивое к сбоям возобновление, торренты, видео с веб-страниц, интеграция с браузерами, 87 языков."
   },
+  "c0d6d6e3a3a3eba9": {
+   "source": "<g1>Windows 10 or 11</g1>, x64, ARM64 and 32-bit; about 100 MB of disk space.",
+   "text": "<g1>Windows 10 или 11</g1>, x64, ARM64 и 32-разрядная; около 100 МБ места на диске."
+  },
   "c0e72bb1ef9bbd74": {
    "source": "<g1>Mister Download Manager</g1> <g2>Open source · GPL-3.0</g2>",
    "text": "<g1>Mister Download Manager</g1> <g2>Открытый исходный код · GPL-3.0</g2>"
@@ -18941,6 +19421,10 @@
   "c123aa98640ee0cd": {
    "source": "<g1>Downloads still go to the computer's Downloads folder</g1> unless you change it. To keep them with MDM, set each category's folder in <g2>Options → Save to</g2>. <g3>Carry MDM on a USB stick</g3> shows how.",
    "text": "<g1>Загрузки по-прежнему сохраняются в папку «Загрузки» компьютера</g1>, если вы не измените это. Чтобы они хранились вместе с MDM, установите папку для каждой категории в <g2>Параметры → Сохранить в</g2>. <g3>Как носить MDM на USB-накопителе</g3> показывает, как это сделать."
+  },
+  "c128fa65d52967e6": {
+   "source": "<g1>Windows, macOS, Linux, browser add-on</g1><g2>Video downloads<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux, расширение для браузера</g1><g2>Загрузки видео<x3/></g2>"
   },
   "c149996bb80b8d95": {
    "source": "Pieces: the torrent's map, filling in.",
@@ -19066,6 +19550,10 @@
    "source": "<g1><x2/>Coming with version 0.6.0</g1><g3>Windows, Linux</g3><g4>Windows, Mac and Linux<x5/></g4>",
    "text": "<g1><x2/>Появится в версии 0.6.0</g1><g3>Windows, Linux</g3><g4>Windows, Mac и Linux<x5/></g4>"
   },
+  "c27c225c710cb53f": {
+   "source": "Windows <g1>10 and 11 · x64, ARM64 and 32-bit</g1>",
+   "text": "Windows <g1>10 и 11 · x64, ARM64 и 32-разрядная</g1>"
+  },
   "c281dc13eb22554f": {
    "source": "Brave",
    "text": "Brave"
@@ -19089,6 +19577,10 @@
   "c29a7b29e51a8cbb": {
    "source": "<g1>Connect over uTP too (UDP)</g1> — on by default. uTP is BitTorrent over UDP. Many peers (qBittorrent's, µTorrent's, Transmission's and others) take uTP, and some take nothing else: without it, MDM can't reach those, and a torrent with few peers may find almost none. MDM tries TCP first and uTP when TCP doesn't answer within a second, on the same port it listens on, so uTP needs <g2>Accept incoming connections</g2> on. A SOCKS5 proxy carries only TCP, so with <g3>Use the proxy</g3> on, uTP is off. A chosen network adapter holds uTP's socket too.",
    "text": "<g1>Подключаться также через uTP (UDP)</g1> — включено по умолчанию. uTP — это BitTorrent через UDP. Многие пиры (qBittorrent, µTorrent, Transmission и другие) используют uTP, а некоторые не используют ничего другого: без него MDM не сможет связаться с ними, и торрент с небольшим количеством пиров может не найти почти ни одного. MDM сначала пробует TCP, а затем uTP, если TCP не отвечает в течение секунды, на том же порту, на котором он прослушивает, поэтому для uTP необходимо включить <g2>Принимать входящие соединения</g2>. Прокси SOCKS5 поддерживает только TCP, поэтому при включённом <g3>Использовать прокси</g3> uTP отключается. Выбранный сетевой адаптер также содержит сокет uTP."
+  },
+  "c2b052d749c0b02f": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Moving from IDM<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux</g1><g2>Переход с IDM<x3/></g2>"
   },
   "c2b17f921c10d685": {
    "source": ", beside the app",
@@ -19141,6 +19633,10 @@
   "c31622b1a542c888": {
    "source": "<g1>.dmg</g1> for Intel Macs",
    "text": "<g1>.dmg</g1> для Mac с Intel"
+  },
+  "c31c23f9de3210ab": {
+   "source": "Nothing here is a promise for every site: sites change.",
+   "text": "Никакие функции здесь не гарантируют работу со всеми сайтами: сайты меняются."
   },
   "c3294ec072d479ee": {
    "source": "Smaller, faster video helpers",
@@ -19362,6 +19858,10 @@
    "source": "The tray icon's menu on Ubuntu's GNOME.",
    "text": "Меню значка в системном лотке в GNOME Ubuntu."
   },
+  "c554cbe9919e2e7f": {
+   "source": "Get the APK. Google Play comes later.",
+   "text": "Скачайте APK. Версия для Google Play выйдет позже"
+  },
   "c555d24ed268bd57": {
    "source": "<g1><g2></g2>Listed on its site or in its code</g1><g3><g4></g4>Its site says so; no public code found</g3><g5><g6></g6>Not among the features it lists</g5><g7><g8>Windows</g8> released, <g9>Linux</g9> in beta or experimental</g7>",
    "text": "<g1><g2></g2>Указано на сайте или в коде</g1><g3><g4></g4>Указано на сайте; публичный код не найден</g3><g5><g6></g6>Нет среди перечисленных функций</g5><g7><g8>Windows</g8> выпущена, <g9>Linux</g9> в бета-версии или экспериментальная</g7>"
@@ -19369,6 +19869,10 @@
   "c55ce66b15a75c6b": {
    "source": "A document's type on its tile",
    "text": "Тип документа на его плитке"
+  },
+  "c563b3992f54db5a": {
+   "source": "<g1>Windows, Mac and Linux</g1><g2>Runs on Windows 10 and 11, installed or portable, on Linux, and on macOS (Apple Silicon and Intel).</g2>",
+   "text": "<g1>Windows, Mac и Linux</g1><g2>Работает на Windows 10 и 11 (установка или portable), на Linux и macOS (Apple Silicon и Intel).</g2>"
   },
   "c56b2e7a486a2cc8": {
    "source": "Found a big file on your computer that you want on your phone? Right-click it, choose Send to, and pick the device. It downloads there, or the finished file is handed over. Nothing goes through the internet.",
@@ -19742,6 +20246,10 @@
    "source": "The plain programs, for any distribution.",
    "text": "Обычные программы для любого дистрибутива."
   },
+  "c9486d3246e508b4": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>The download list (help)<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux</g1><g2>Список загрузок (справка)<x3/></g2>"
+  },
   "c951d2391df70c41": {
    "source": "A live stream is recorded as it plays. The progress window says <g1>Recording...</g1>. Click <g2>Stop and save</g2> when you have enough: MDM makes the recording an MP4 you can keep. The last few seconds before you stopped may be missing. If an MP4 can't be made, you get a <x3/> file that most players open.",
    "text": "Прямой эфир записывается во время трансляции. В окне прогресса отображается <g1>Запись...</g1>. Нажмите <g2>Остановить и сохранить</g2>, когда решите закончить: MDM сохранит запись в формате MP4. Последние несколько секунд перед остановкой могут не сохраниться. Если создать MP4 не удастся, вы получите файл <x3/>, который открывается большинством плееров."
@@ -19994,6 +20502,10 @@
    "source": "That button or control",
    "text": "Эта кнопка или элемент управления"
   },
+  "cbca4ee5183133db": {
+   "source": "For <g1><x2/>Linux</g1> and <g3><x4/>macOS</g3> too.",
+   "text": "Также для <g1><x2/>Linux</g1> и <g3><x4/>macOS</g3>."
+  },
   "cbcab1b56789a1b0": {
    "source": "This is the only part of MDM that waits for connections from outside. Downloads, MDM's DNS choice (Options → Connection → DNS), its updates and its helpers only connect out, so they never need a firewall exception; the browser extension and the automation API reach MDM on this computer only (127.0.0.1).",
    "text": "Это единственная часть MDM, которая ожидает подключений извне. Загрузки, выбор DNS в MDM (Параметры → Подключение → DNS), его обновления и вспомогательные программы подключаются только наружу, поэтому им никогда не требуется исключение в брандмауэре; расширение для браузера и API автоматизации обращаются к MDM только на этом компьютере (127.0.0.1)."
@@ -20061,6 +20573,10 @@
   "cc389dbe3bc8952a": {
    "source": "Yes. The portable download is a zip: unzip it anywhere, a USB stick included, and run it. Your downloads list and settings stay in its own data folder, so…",
    "text": "Да. Портативная версия — это zip-архив: распакуйте его куда угодно, в том числе на USB-накопитель, и запустите. Список загрузок и настройки хранятся в собственной папке данных, поэтому…"
+  },
+  "cc4ad6d19e557b44": {
+   "source": "Progress of all downloads shows on the icon in Linux docks that can draw it and in the macOS Dock. On macOS, and where the Linux dock can show it.",
+   "text": "Общий ход загрузок отображается на значке в macOS Dock и на панелях Linux, поддерживающих такую функцию. В macOS и на тех панелях Linux, где это возможно."
   },
   "cc4ec2722594dc5f": {
    "source": "Smaller and lighter",
@@ -20173,6 +20689,10 @@
   "cd5d07eb9607e523": {
    "source": "The help names Windows' screen readers, Narrator and NVDA. If you use a screen reader on Linux or macOS, please <g1>tell us how it goes</g1>.",
    "text": "В справке упоминаются программы чтения с экрана для Windows: Narrator и NVDA. Если вы используете программу чтения с экрана на Linux или macOS, пожалуйста, <g1>сообщите нам, как она работает</g1>."
+  },
+  "cd62ae40a33da7de": {
+   "source": "<g1>Site rules</g1><g2>Give one site its own proxy, its own name, its own headers or fewer connections, and leave everything else alone.</g2>",
+   "text": "<g1>Правила для сайтов</g1><g2>Задавайте для конкретного сайта отдельный прокси-сервер, имя, заголовки или меньшее число подключений, не меняя общие параметры.</g2>"
   },
   "cd6525d4afc20d70": {
    "source": "<g1>Turn it off, make it smaller, or see the sites it stays off</g1>: <g2>Options → General → Customize MDM Download panels in browsers → Edit...</g2>. <g3>Button size</g3> has a <g4>80%</g4>, <g5>100%</g5> or <g6>120%</g6> scale beside it, and is <g7>Automatic</g7> as installed (round in a feed and over a small player, its words over a big one), <g8>Full</g8> (its words wherever they fit) or <g9>Compact</g9> (only MDM's logo, the arrow and <g10>✕</g10>, on every video, as on a small one); after a click it still says what happened in words. Pages already open follow a change within a few seconds, without a reload.",
@@ -20310,6 +20830,10 @@
    "source": "To load it by hand instead (a browser that can't use the store, or a build of your own): its files are in the <x1/> folder where MDM is installed: <x2/> if you installed it for yourself, or <x3/> if you installed it for everyone. Every release also has them as their own download, <x4/> (unzip it first).",
    "text": "Чтобы загрузить его вручную (браузер, который не может использовать магазин, или ваша собственная сборка): его файлы находятся в папке <x1/>, где установлен MDM: <x2/>, если вы установили его для себя, или <x3/>, если вы установили его для всех. Каждый выпуск также имеет их как отдельную загрузку, <x4/> (сначала распакуйте)."
   },
+  "ce88fb7256bd77af": {
+   "source": "The Android app is out as an APK from GitHub, the full edition. A Google Play edition follows when its listing is public. Star the project on GitHub, and <g1>Watch → Custom → Releases</g1> there tells you when it is.",
+   "text": "Приложение для Android доступно в виде APK на GitHub — это полная версия. Версия для Google Play появится после публикации страницы приложения. Поставьте проекту звезду на GitHub, а пункт <g1>Watch → Custom → Releases</g1> позволит узнать о выходе."
+  },
   "ce9727469527dc7e": {
    "source": "Control your downloads from your phone — Mister Download Manager",
    "text": "Управляйте загрузками с телефона — Mister Download Manager"
@@ -20346,6 +20870,10 @@
    "source": "<g1>Delete</g1> — remove a category, your own or a built-in one (not General or Torrents). MDM asks what happens to its downloads: <g2>Move its downloads to General</g2>, or <g3>Remove its downloads from the list</g3> (a download that is running moves to General instead). Their files stay where they are either way. From then on, files of its types go to another category that has them, or to General.",
    "text": "<g1>Удалить</g1> — удалить категорию, свою или встроенную (кроме «Общие» и «Торренты»). MDM спрашивает, что произойдет с ее загрузками: <g2>Переместить загрузки в «Общие»</g2> или <g3>Удалить загрузки из списка</g3> (загрузка, которая выполняется, перемещается в «Общие»). Их файлы в любом случае остаются на своих местах. С этого момента файлы этих типов переходят в другую категорию, которая их содержит, или в «Общие»."
   },
+  "cf3ac9bcfff3b345": {
+   "source": "Download manager for Windows, Linux and macOS — Mister Download Manager",
+   "text": "Менеджер загрузок для Windows, Linux и macOS — Mister Download Manager"
+  },
   "cf4154e673636944": {
    "source": "Already have yt-dlp or ffmpeg for another program? Use those instead of a second copy: in <g1>Download video from a page</g1>, click <g2>Helpers...</g2>, then <g3>Use another program...</g3> beside yt-dlp or ffmpeg, and choose the program. MDM runs it once to check that it is that program, and uses it from then on, the command line too. MDM doesn't update a program you chose: keep it up to date yourself (yt-dlp: <x4/>, or your package manager). <g5>Use MDM's own copy</g5> goes back to the one MDM downloads and checks.",
    "text": "У вас уже есть yt-dlp или ffmpeg для другой программы? Используйте их вместо второй копии: в разделе <g1>Загрузить видео со страницы</g1> нажмите <g2>Вспомогательные программы...</g2>, затем <g3>Использовать другую программу...</g3> рядом с yt-dlp или ffmpeg и выберите программу. MDM запустит ее один раз, чтобы убедиться, что это та самая программа, и будет использовать ее в дальнейшем, включая командную строку. MDM не обновляет выбранную вами программу: поддерживайте ее в актуальном состоянии самостоятельно (yt-dlp: <x4/> или ваш менеджер пакетов). <g5>Использовать собственную копию MDM</g5> вернет к той, которую MDM загружает и проверяет."
@@ -20357,6 +20885,10 @@
   "cf7fbca474eba4f6": {
    "source": "MDM's folder for new downloads, connections, speed limit for all downloads, and the main queue's downloads at once (the last two can be changed).",
    "text": "Папка MDM для новых загрузок, соединений, ограничение скорости для всех загрузок и количество одновременных загрузок в основной очереди (последние два можно изменить)."
+  },
+  "cf8948bda006b298": {
+   "source": "Version 0.6.0 · free and open source · no ads, no spyware, nothing bundled. <g1>What's new</g1> · <g2>Get it safely</g2>",
+   "text": "Версия 0.6.0 · бесплатная и с открытым исходным кодом · без рекламы, шпионских программ и скрытых модулей. <g1>Что нового</g1> · <g2>Как скачать безопасно</g2>"
   },
   "cf98a5beeacc1f82": {
    "source": "Report what's broken, ask for what's missing, fix a translation or send a pull request. The maintainer reads every issue.",
@@ -20561,6 +21093,10 @@
   "d1ac9b902780bb24": {
    "source": "<g1><x2/>Coming with version 0.6.0</g1><g3>Questions and answers<x4/></g3>",
    "text": "<g1><x2/>Появится в версии 0.6.0</g1><g3>Вопросы и ответы<x4/></g3>"
+  },
+  "d1b60f5f0862f6ba": {
+   "source": "Download Mister Download Manager 0.6.0 — free for Windows, macOS and Linux",
+   "text": "Скачать Mister Download Manager 0.6.0 — бесплатно для Windows, macOS и Linux"
   },
   "d1b623f4013f4673": {
    "source": "A split button's other part while one is under the pointer",
@@ -21190,6 +21726,10 @@
    "source": "Adding and banning peers",
    "text": "Добавление и блокировка пиров"
   },
+  "d73aa32908fb8adf": {
+   "source": "<g1>browser add-on</g1><g2>The video button<x3/></g2>",
+   "text": "<g1>расширение для браузера</g1><g2>Кнопка загрузки видео<x3/></g2>"
+  },
   "d73aa4445d8bbe26": {
    "source": "On the <g1>Download rules</g1> tab, a rule adds the torrents of new articles whose titles match it, without asking:",
    "text": "На вкладке <g1>Правила загрузки</g1> правило добавляет торренты из новых статей, заголовки которых соответствуют ему, без запроса:"
@@ -21293,6 +21833,14 @@
   "d835a1659f05d750": {
    "source": "<g1>Streams</g1>: HLS (<x2/>) and DASH (<x3/>), the way most sites play long videos. Each stream is listed once, however many qualities its player switched between, with its qualities (<x4/>) and its length when the extension can read them. A stream whose address doesn't end in <x5/> or <x6/>, served as plain text, is found too: when you open the list (or press the download button over its player) and the player plays a stream, the extension reads the first few kilobytes of what that player fetched to recognise it. Nothing is read until you ask.",
    "text": "<g1>Потоки</g1>: HLS (<x2/>) и DASH (<x3/>) — так большинство сайтов передают длинные видео. Каждый поток отображается один раз, даже если проигрыватель переключался между разными вариантами качества. Если расширение может определить качество (<x4/>) и длительность, они тоже отображаются. Расширение также находит потоки, передаваемые как обычный текст, адреса которых не заканчиваются на <x5/> или <x6/>: когда вы открываете список (или нажимаете кнопку загрузки над проигрывателем) и проигрыватель воспроизводит поток, расширение считывает первые несколько килобайт полученных им данных, чтобы распознать поток. Данные не считываются, пока вы не попросите об этом."
+  },
+  "d837c6d522b9bbf3": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Connection check<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux</g1><g2>Проверка подключения<x3/></g2>"
+  },
+  "d838b767a970dd16": {
+   "source": "Windows 10/11, Linux and macOS",
+   "text": "Windows 10/11, Linux и macOS"
   },
   "d840a217a694ce9e": {
    "source": "5. No warranty",
@@ -21598,6 +22146,10 @@
    "source": "Your system's accent colour and contrast setting, followed as you change them, on Windows, Linux and macOS.",
    "text": "Цвет акцента и настройки контрастности вашей системы, которые меняются вместе с ними в Windows, Linux и macOS."
   },
+  "dbab8b4481017dcc": {
+   "source": "Mister Download Manager for Android — free download manager app, the APK to download, Google Play later",
+   "text": "Mister Download Manager для Android — бесплатный загрузчик файлов, скачать APK, Google Play позже"
+  },
   "dbb6b970d325294a": {
    "source": "Errors",
    "text": "Ошибки"
@@ -21666,6 +22218,10 @@
    "source": "Backing up the list",
    "text": "Резервное копирование списка"
   },
+  "dc803fb207006a8c": {
+   "source": "In your browser, right-click the link to the file and choose Copy link.",
+   "text": "В браузере щёлкните ссылку на файл правой кнопкой мыши и выберите Копировать ссылку."
+  },
   "dc85ff883b425207": {
    "source": "Type the new name while a download runs and it is applied when it completes.",
    "text": "Введите новое имя во время загрузки, и оно применится после ее завершения."
@@ -21725,6 +22281,10 @@
   "dceb8139f281f922": {
    "source": "Draw all of MDM's text in a font file of your own at a size from 75 to 150 percent, apart from zooming windows.",
    "text": "Отображение всего текста MDM собственным файлом шрифта в масштабе от 75 до 150 %, независимо от масштабирования окон."
+  },
+  "dcf7f6e60040a17f": {
+   "source": "<g1>Windows, macOS, Linux, Android</g1><g2>Archives<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux, Android</g1><g2>Архивы<x3/></g2>"
   },
   "dcfc39a9dd2666ad": {
    "source": "Releases",
@@ -21790,6 +22350,10 @@
    "source": "Command line and automation — Mister Download Manager help",
    "text": "Командная строка и автоматизация — справка Mister Download Manager"
   },
+  "ddc1c313c51d1a43": {
+   "source": "MDM is built for 64-bit Windows 10 and 11, as an installer, a portable copy or a plain zip, and for Linux, checked on four desktops. Builds for macOS come with every release too.",
+   "text": "MDM создан для 64-разрядных Windows 10 и 11 в виде установщика, переносной версии или обычного ZIP-архива, а также для Linux с проверкой в четырех средах рабочего стола. Сборки для macOS также выходят с каждым релизом."
+  },
   "ddccc7b718482a16": {
    "source": "Dropping links and files",
    "text": "Перетаскивание ссылок и файлов"
@@ -21837,6 +22401,10 @@
   "de91aa24c4e3719d": {
    "source": "gallery-dl lists the gallery's pictures: where each one comes from and the name it gets in the folder. MDM's own downloader then brings them in, 4 at a time (fewer when the site answers that it's busy, as Wikimedia's does), under your speed limits (a change applies at once), and the progress window's connections table shows each one. gallery-dl then runs as before: it finds those pictures already there and fetches only what MDM couldn't have, such as a picture from a site that wants a sign-in or headers of its own. The log says how many each saved.",
    "text": "gallery-dl составляет список изображений галереи: откуда каждое из них и какое имя оно получит в папке. Затем собственный загрузчик MDM загружает их по 4 за раз (меньше, если сайт отвечает, что занят, как это делает Wikimedia), с учётом ваших ограничений скорости (изменения применяются сразу), а таблица подключений в окне прогресса показывает каждое изображение. Затем gallery-dl работает как раньше: он находит уже имеющиеся изображения и загружает только то, что MDM не смог, например, изображение с сайта, требующего входа или собственных заголовков. В журнале указывается, сколько каждого было сохранено."
+  },
+  "dea585617a2b1971": {
+   "source": "<g1>Control MDM from your phone's browser</g1><g2>Paste a link on your phone and the computer downloads it.</g2>",
+   "text": "<g1>Управление MDM из браузера на телефоне</g1><g2>Вставьте ссылку на телефоне, и компьютер скачает файл.</g2>"
   },
   "deac95defb338be8": {
    "source": "Sign in once for videos that need it",
@@ -21902,6 +22470,10 @@
    "source": "<g1>Retries when a download fails</g1> — how many times a download that failed because of the network, a busy or unreachable server or a timeout starts again by itself, before it is listed as failed (0, the default: never). The tries are a short wait apart (16 seconds, then 30; a busy server's own \"try again after\" wins), each goes on from where the last one stopped, and the download's status counts the wait down: \"Retrying in 12 s (1 of 3)\". In a queue it keeps its place instead of going to the end. A missing file (404), a refused password, a full disk or a file that changed on the server is never tried again. Stop (or Stop All) during the wait stops it.",
    "text": "<g1>Повторные попытки при ошибке загрузки</g1> — сколько раз загрузка, прерванная из-за сети, занятого или недоступного сервера либо тайм-аута, запускается заново автоматически, прежде чем будет помечена как сбойная (по умолчанию 0: никогда). Между попытками выдерживается небольшая пауза (16 секунд, затем 30; указание занятого сервера «повторить через» имеет приоритет), каждая попытка продолжается с места остановки, а в статусе загрузки идет обратный отсчет: «Повтор через 12 с (1 из 3)». В очереди загрузка сохраняет свое место, а не уходит в конец. При отсутствии файла (404), неверном пароле, переполненном диске или изменении файла на сервере повторные попытки не выполняются. Нажатие кнопки «Остановить» (или «Остановить все») во время ожидания прекращает процесс."
   },
+  "dfe77503dfcb4041": {
+   "source": "<g1>setup-win7-x64.exe</g1> · <g2>portable-win7-x64.zip</g2> · <g3>win7-x64.zip</g3>",
+   "text": "<g1>setup-win7-x64.exe</g1> · <g2>portable-win7-x64.zip</g2> · <g3>win7-x64.zip</g3>"
+  },
   "dfee0dc0637615a0": {
    "source": "The app's command line",
    "text": "Командная строка приложения"
@@ -21961,6 +22533,10 @@
   "e0ce50a03124f3cf": {
    "source": "Before a torrent starts, you choose its files, rename it, and can save it straight into a folder without an extra folder around it. A magnet link you click in a web page reaches MDM and opens <g1>Add torrent</g1>.",
    "text": "Перед началом загрузки торрента можно выбрать файлы, изменить имя и сохранить данные сразу в нужную папку без создания лишней вложенной папки. При нажатии на magnet-ссылку на веб-странице она передается в MDM и открывает окно <g1>Добавить торрент</g1>."
+  },
+  "e0d2b739e40bcfb6": {
+   "source": "<g1>Windows Firewall</g1> (Windows) — the line under <g2>Connect over uTP too</g2> says whether Windows Firewall lets other peers connect to MDM. <g3>Allow...</g3> adds a rule to Windows Firewall for MDM's own program file only (incoming connections, TCP and UDP, named <g4>Mister Download Manager</g4>) after Windows asks for an administrator's permission once; <g5>Remove rule</g5> takes it away again. A portable copy's rule names that copy's own path, so each copy has its own. The first time a torrent starts with <g6>Accept incoming connections</g6> on, MDM asks the same question itself: <g7>Allow</g7>, or <g8>Not now</g8>, which it remembers and doesn't ask again (closing the window without an answer asks again at the next torrent). Without the rule, torrents still download: they reach peers themselves, but peers that try to reach MDM are blocked, so a torrent with few peers may find fewer. Uninstalling MDM removes its rule. Linux and macOS ask no such question per program, so the line is Windows only.",
+   "text": "<g1>Брандмауэр Windows</g1> (Windows) — строка под параметром <g2>Подключаться также через uTP</g2> показывает, разрешает ли брандмауэр Windows входящие подключения пиров к MDM. Кнопка <g3>Разрешить...</g3> создает в брандмауэре Windows правило только для исполняемого файла MDM (входящие подключения, TCP и UDP, с именем <g4>Mister Download Manager</g4>) после подтверждения прав администратора в Windows; кнопка <g5>Удалить правило</g5> удаляет его. Правило для портативной версии указывает путь к этой конкретной копии, поэтому у каждой копии оно свое. При первом запуске торрента с включенным параметром <g6>Принимать входящие соединения</g6> MDM сам покажет запрос: <g7>Разрешить</g7> или <g8>Не сейчас</g8>. Программа запомнит выбор и больше спрашивать не будет (если закрыть окно без ответа, запрос появится при следующем торренте). Без этого правила торренты все равно загружаются: они сами связываются с пирами, но входящие подключения от пиров к MDM блокируются, поэтому при небольшом количестве пиров их удастся найти меньше. Удаление MDM удаляет и правило. В Linux и macOS таких запросов для отдельных программ нет, поэтому строка отображается только в Windows."
   },
   "e0dda6bdd58ed4da": {
    "source": "comma-separated custom categories (<x1/>, <x2/>, or <x3/>)",
@@ -22246,6 +22822,10 @@
    "source": "Press and mentions — Mister Download Manager",
    "text": "Пресса и упоминания — Mister Download Manager"
   },
+  "e38278125f109a31": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Themes<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux</g1><g2>Темы оформления<x3/></g2>"
+  },
   "e3862f2f1e024923": {
    "source": "<g1>Your IP address.</g1> Everyone sharing the same torrent sees it, as do its trackers and the DHT (the network peers use to find each other). That's how BitTorrent works, and no setting in MDM changes it. To hide your address, use a VPN on your whole computer.",
    "text": "<g1>Ваш IP-адрес.</g1> Его видят все, кто раздаёт тот же торрент, а также его трекеры и DHT (сеть, которую пиры используют для поиска друг друга). Так работает BitTorrent, и никакие настройки в MDM это не меняют. Чтобы скрыть свой адрес, используйте VPN на всём компьютере."
@@ -22353,6 +22933,10 @@
   "e491877f58b1d8f3": {
    "source": "the top ones rounded by MDM where a compositor runs, else",
    "text": "верхние скругляются MDM при наличии композитора, иначе"
+  },
+  "e49b0824cf88055b": {
+   "source": "<g1>Folders, Drive, GitHub and ZIPs</g1><g2>A whole folder, a shared Google Drive folder, a Hugging Face model or a GitHub release in one list, and just some files from a ZIP.</g2>",
+   "text": "<g1>Папки, Google Диск, GitHub и ZIP</g1><g2>Скачивайте папки целиком, общие папки Google Диска, модели Hugging Face или релизы GitHub единым списком, а также отдельные файлы из архивов ZIP.</g2>"
   },
   "e49c7399c2758861": {
    "source": "Pick your language. View → Language changes it later.",
@@ -23002,6 +23586,10 @@
    "source": "<g1>RSS feeds</g1><g2>Mister Download Manager</g2>",
    "text": "<g1>Ленты RSS</g1><g2>Mister Download Manager</g2>"
   },
+  "eacf7f3768d4f207": {
+   "source": "<g1>Windows, macOS</g1><g2>Notification area<x3/></g2>",
+   "text": "<g1>Windows, macOS</g1><g2>Область уведомлений<x3/></g2>"
+  },
   "eaee905df121bd52": {
    "source": "Nothing opens a window: a download that would ask a question (a duplicate, files already there) takes the choice set in the settings, or isn't added.",
    "text": "Ничего не открывает окно: загрузка, которая задала бы вопрос (дубликат, уже существующие файлы), принимает выбор, установленный в настройках, или не добавляется."
@@ -23162,6 +23750,10 @@
    "source": "A mirror is used only after MDM has checked it. It asks the mirror and the first address for the same few pieces of the file (its start, its middle and its end), and the mirror must take parts and hold the same bytes. If you give the file's checksum when you add the download, MDM checks the finished file against it too.",
    "text": "Зеркало используется только после проверки программой MDM. Она запрашивает у зеркала и у основного адреса одни и те же фрагменты файла (начало, середину и конец): зеркало должно поддерживать скачивание частями и отдавать те же самые байты. Если при добавлении загрузки вы указали контрольную сумму, MDM также проверит готовый файл по ней."
   },
+  "ec588c9f86b61b6a": {
+   "source": "On this page",
+   "text": "На этой странице"
+  },
   "ec5948db00d533b3": {
    "source": "The address the browser was given is kept along with where its redirects led, so an expired signed link (a GitHub release, a cloud drive) is renewed when resumed, and a site excluded in Options is left alone even when it redirects to another.",
    "text": "Адрес, предоставленный браузеру, сохраняется вместе с тем, куда привели его перенаправления, поэтому срок действия подписанной ссылки (выпуск GitHub, облачное хранилище) продлевается при возобновлении, а сайт, исключенный в Параметрах, остается без изменений, даже если он перенаправляет на другой."
@@ -23205,6 +23797,10 @@
   "eca56f892e43da96": {
    "source": "As the window opens, MDM asks the server for the archive's last bytes, where a ZIP keeps its list of files. Only a server that sends parts of a file can give files one by one, so <g1>Preview</g1> works only there; elsewhere it stays grey, and its tooltip says why (<g2>the server can't send parts of the ZIP...</g2>). The whole archive still downloads as usual.",
    "text": "При открытии окна MDM запрашивает у сервера последние байты архива, где ZIP хранит свой список файлов. Только сервер, который отправляет части файла, может отдавать файлы по одному, поэтому <g1>Предварительный просмотр</g1> работает только там; в других случаях он остаётся серым, а его всплывающая подсказка объясняет причину (<g2>сервер не может отправлять части ZIP-архива...</g2>). Весь архив по-прежнему загружается как обычно."
+  },
+  "ecbced11ef5304fa": {
+   "source": "Click OK.",
+   "text": "Нажмите ОК."
   },
   "ecc0fcc3d03517b0": {
    "source": "Moving an unfinished download to another computer",
@@ -23542,6 +24138,10 @@
    "source": "95% CI of median",
    "text": "95% ДИ медианы"
   },
+  "efa6e594746a3dbe": {
+   "source": "Yes: every release has an AppImage, .deb, .rpm and .tar.gz for Linux and a .dmg for Apple Silicon and Intel Macs. Linux is supported, checked on four desktops (GNOME, KDE Plasma, Xfce and Cinnamon); macOS builds come with every release too. <g1>More</g1>",
+   "text": "Да: в каждом выпуске есть пакеты AppImage, .deb, .rpm и .tar.gz для Linux, а также .dmg для Mac с процессорами Apple Silicon и Intel. Поддержка Linux проверена в четырех окружениях (GNOME, KDE Plasma, Xfce и Cinnamon); сборки для macOS также выходят с каждым релизом. <g1>Подробнее</g1>"
+  },
   "efaf00494efe309f": {
    "source": "The other downloads keep their speed.",
    "text": "Другие загрузки сохранят свою скорость."
@@ -23649,6 +24249,10 @@
   "f09d8a183f62958e": {
    "source": "The computer has to be asleep, not shut down. On Windows the power plan must allow wake timers: the Scheduler says when it doesn't, and <g1>Change</g1> opens the setting. On Linux an administrator allows it once. On macOS only an administrator can schedule a wake, so the option is greyed there. MDM never asks for an administrator's password.",
    "text": "Компьютер должен быть в режиме сна, а не выключен. В Windows план электропитания должен разрешать таймеры пробуждения: Планировщик сообщает, когда это не так, и <g1>Изменить</g1> открывает настройку. В Linux администратор разрешает это один раз. В macOS только администратор может запланировать пробуждение, поэтому опция там неактивна. MDM никогда не запрашивает пароль администратора."
+  },
+  "f0af16f8827248d2": {
+   "source": "<g1>.AppImage</g1> · <g2>.deb</g2> · <g3>.rpm</g3> · <g4>.tar.gz</g4>",
+   "text": "<g1>.AppImage</g1> · <g2>.deb</g2> · <g3>.rpm</g3> · <g4>.tar.gz</g4>"
   },
   "f0b7bb08b8f290d9": {
    "source": "Keep only the files you want.",
@@ -23789,6 +24393,10 @@
   "f232ea1acad0ee9e": {
    "source": "If the video won't download, see <g1>Video downloads</g1>.",
    "text": "Если видео не загружается, см. <g1>Загрузка видео</g1>."
+  },
+  "f24eab831e3ae6ec": {
+   "source": "<g1>Android · APK</g1><g2>Full version · works on any phone</g2>",
+   "text": "<g1>Android · APK</g1><g2>Полная версия · работает на любом телефоне</g2>"
   },
   "f25612dbbaabbb5b": {
    "source": "Videos protected with DRM (most paid streaming services) can't be downloaded, and MDM doesn't try. The browser extension's <g1>Media on this page</g1> shows such a stream as <g2>Protected</g2> and doesn't send it.",
@@ -23950,6 +24558,10 @@
    "source": "<g1>Apply</g1> saves your changes. <g2>Close</g2> closes the window.",
    "text": "<g1>Применить</g1> сохраняет ваши изменения. <g2>Закрыть</g2> закрывает окно."
   },
+  "f3df42ea118aac3c": {
+   "source": "<g1>Windows</g1><g2>Benchmark<x3/></g2>",
+   "text": "<g1>Windows</g1><g2>Тестирование скорости<x3/></g2>"
+  },
   "f3e403574f033888": {
    "source": "<g1>Levels deep</g1>: how many levels of subfolders are read, 3 by default, at most 10. 0 lists the folder's own files only.",
    "text": "<g1>Уровни в глубину</g1>: сколько уровней подпапок считывается, по умолчанию 3, максимум 10. 0 перечисляет только файлы самой папки."
@@ -23966,6 +24578,10 @@
    "source": "Tick <g1>Remember Speed Limiter settings for this file on download stop/resume</g1> to keep this limit for the file: it applies again when you resume it later, even after restarting MDM.",
    "text": "Установите флажок <g1>Запомнить настройки ограничителя скорости для этого файла при остановке/возобновлении загрузки</g1>, чтобы сохранить это ограничение для файла: оно снова применяется при возобновлении загрузки позже, даже после перезапуска MDM."
   },
+  "f3f5587628347ab3": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Connections and speed<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux</g1><g2>Подключения и скорость<x3/></g2>"
+  },
   "f4235ca69ed2208c": {
    "source": "Click the tray icon to see what is downloading: a small panel over the icon lists each running download with its progress bar, how far it is (its share, how much has come of how much), its speed and the time left, and the progress window's <g1>Pause</g1> (then <g2>Resume</g2>; <g3>Stop and save</g3> for a live stream being recorded) and <g4>Cancel</g4> beside it. <g5>Open Mister Download Manager</g5> at its bottom brings the window back. Its <g6>×</g6>, <g7>Esc</g7>, a click elsewhere or another click on the icon closes it.",
    "text": "Нажмите на значок в области уведомлений, чтобы посмотреть список загрузок: на небольшой панели над значком показаны все активные загрузки с индикатором выполнения, степенью готовности (доля, загруженный объём от общего), скоростью и оставшимся временем, а также кнопками окна выполнения <g1>Пауза</g1> (затем <g2>Продолжить</g2>; <g3>Остановить и сохранить</g3> для записываемых прямых трансляций) и <g4>Отмена</g4> рядом. Кнопка <g5>Открыть Mister Download Manager</g5> внизу панели возвращает главное окно. Значок <g6>×</g6>, клавиша <g7>Esc</g7>, щелчок в другом месте или повторное нажатие на значок закрывают панель."
@@ -23981,6 +24597,10 @@
   "f43da3ecba071522": {
    "source": "Both are kept in a <x1/> folder in MDM's data folder. For YouTube, yt-dlp also needs a JavaScript runtime, which MDM can download too: see <g2>A JavaScript runtime for YouTube</g2>.",
    "text": "Оба хранятся в папке <x1/> в папке данных MDM. Для YouTube yt-dlp также требуется среда выполнения JavaScript, которую MDM тоже может загрузить: см. <g2>Среда выполнения JavaScript для YouTube</g2>."
+  },
+  "f44500d2eb836716": {
+   "source": "<g1>Windows, macOS, Linux, Android</g1><g2>Live streams and parts of videos<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux, Android</g1><g2>Прямые трансляции и фрагменты видео<x3/></g2>"
   },
   "f44a8074de6511d9": {
    "source": "<g1>Options → Archives → Archive passwords...</g1> keeps the passwords you use again and again (a site's own, say), one per line. The download's log says <g2>Trying the saved archive passwords...</g2> while MDM tries them. The one that opens an archive moves to the top of the list, so the passwords you need most are tried first. A package's password (one you typed in Link grabber, or one that came with the links) is tried first and never added to the list by itself; when it is one of your saved passwords already, it moves to the top like any other. A password typed in the <g3>Archive password</g3> window is added only with <g4>Remember it for other archives</g4> ticked, and only once it fits. The list is kept in the system's keychain, as the other passwords are (see <g5>Where the sign-in is kept</g5>).",
@@ -24102,6 +24722,10 @@
    "source": "<g1><g2>Adding downloads</g2></g1> — Add URL, the clipboard, the drop target, batch downloads and lists of links, and Start Download versus Download Later.",
    "text": "<g1><g2>Добавление загрузок</g2></g1> — «Добавить URL», буфер обмена, область перетаскивания, пакетные загрузки и списки ссылок, а также «Начать загрузку» против «Загрузить позже»."
   },
+  "f5fee8521fc46bd1": {
+   "source": "<g1>Windows, macOS, Linux, Android</g1><g2>Privacy policy<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux, Android</g1><g2>Политика конфиденциальности<x3/></g2>"
+  },
   "f600415e5d46f031": {
    "source": "Subtitles that a web player loads are offered as choices, and can be put inside the file or saved beside it. Converting to <x1/> and embedding need ffmpeg.",
    "text": "Субтитры, которые загружаются во встроенном плеере, отображаются в виде списка: их можно встроить в файл или сохранить рядом. Для преобразования в <x1/> и вшивания субтитров требуется ffmpeg."
@@ -24170,6 +24794,10 @@
    "source": "Any other page address that turns out to be a web page, not a file, is offered to the video window too. On a site yt-dlp has no reader of its own for, the video is the one the page says it is about, when it names one (in what it tells search engines and link previews: its JSON-LD, <x1/> or <x2/>), rather than the first player written in its HTML, and the file is named as the page names it.",
    "text": "Любой другой адрес страницы, который оказывается веб-страницей, а не файлом, также предлагается для окна видео. На сайте, для которого yt-dlp не имеет собственного средства чтения, видео — это то, о чём говорится на странице, если оно названо (в том, что сообщается поисковым системам и предварительному просмотру ссылок: его JSON-LD, <x1/> или <x2/>), а не первый проигрыватель, написанный в его HTML, и файл называется так, как его называет страница."
   },
+  "f69cee59b0cf3903": {
+   "source": "<g1>Mister Download Manager (MDM)</g1> is a free, open-source download manager for Windows 10 and 11, Linux and macOS (Apple Silicon and Intel). It looks and works like Internet Download Manager (IDM), but it is free (GPL-3.0), downloaded a 1 GiB file 5.4 times faster than IDM 6.42 in our published benchmark (a loopback test, from a server on the same PC), and also downloads torrents, magnet links and videos from web pages. A browser extension for Chrome, Edge, Brave, Opera, Vivaldi and Firefox hands downloads to it.",
+   "text": "<g1>Mister Download Manager (MDM)</g1> — это бесплатный менеджер загрузок с открытым исходным кодом для Windows 10 и 11, Linux и macOS (Apple Silicon и Intel). Он выглядит и работает как Internet Download Manager (IDM), но полностью бесплатен (GPL-3.0), скачал файл размером 1 ГиБ в 5,4 раза быстрее, чем IDM 6.42 в нашем опубликованном тесте (локальный тест loopback с сервером на том же ПК), а также умеет скачивать торренты, magnet-ссылки и видео с веб-страниц. Расширение для браузеров Chrome, Edge, Brave, Opera, Vivaldi и Firefox автоматически перехватывает загрузки."
+  },
   "f6a660460c7cc189": {
    "source": "Downloads from the browser keep the name, size and type the browser saw, so downloads behind a sign-in show correctly right away.",
    "text": "Загрузки из браузера сохраняют имя, размер и тип, которые видел браузер, поэтому загрузки, требующие входа, сразу отображаются корректно."
@@ -24221,6 +24849,10 @@
   "f763bb66cf2403ec": {
    "source": "<g1>Numbers</g1> are typed in one kind of box everywhere: arrows step them, a value out of range is outlined in red and set right when you leave the box (some were changed silently before).",
    "text": "<g1>Числа</g1> вводятся в одном типе поля повсюду: стрелки изменяют их, значение вне диапазона выделяется красным и исправляется при выходе из поля (некоторые ранее изменялись без уведомления)."
+  },
+  "f7664ee708898b63": {
+   "source": "<g1>Android app</g1><g2>Downloads that keep going on your phone: video, torrents, queues and a browser that blocks ads.</g2>",
+   "text": "<g1>Приложение для Android</g1><g2>Надёжная загрузка файлов на телефоне: видео, торренты, очереди и браузер с блокировкой рекламы.</g2>"
   },
   "f77c14a6268fd3a7": {
    "source": "<x1/> <g2>Open source · MIT</g2>",
@@ -24341,6 +24973,10 @@
   "f89a410af1a10630": {
    "source": "The site isn't in <g1>Don't start downloading automatically from the following sites</g1>, nor the address in <g2>Don't start downloading automatically from the following addresses</g2>.",
    "text": "Сайт не находится в списке <g1>Не начинать загрузку автоматически со следующих сайтов</g1>, а адрес не находится в списке <g2>Не начинать загрузку автоматически со следующих адресов</g2>."
+  },
+  "f8a9bb6092c4b993": {
+   "source": "<g1>Windows, macOS, Linux, Android</g1><g2>Download manager news<x3/></g2>",
+   "text": "<g1>Windows, macOS, Linux, Android</g1><g2>Новости менеджера загрузок<x3/></g2>"
   },
   "f8b52274ed125d5f": {
    "source": "Tick <g1>Wake the computer to run this queue</g1> and a sleeping computer is woken a minute before the start time, so the network is back when the queue begins. It stays awake while the queue runs; afterwards its own sleep settings apply again. The line under the option says when the next wake is, or why there can't be one.",
@@ -24669,6 +25305,10 @@
   "fb9a90a68f3b2b05": {
    "source": "Delivery",
    "text": "Доставка"
+  },
+  "fba6d22988eb81c7": {
+   "source": "Everything version 0.6 brought, grouped by what it does for you: 119 things in all.",
+   "text": "Все новшества версии 0.6, сгруппированные по возможностям: всего 119 изменений."
   },
   "fbb161a5ca59215d": {
    "source": "Click <g1>Load unpacked</g1> and choose the <x2/> folder.",

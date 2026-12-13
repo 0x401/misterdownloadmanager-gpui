@@ -9,7 +9,7 @@ since: 0.6
 
 Version 0.6 is in the source code now and not in the download yet. Each item below is marked
 **Coming in 0.6**, and the mark drops by itself on release day. Items that are what MDM already
-is are marked **Already in MDM**. The macOS builds are experimental. Nothing here is a promise
+is are marked **Already in MDM**. Nothing here is a promise
 for every site: sites change.
 
 
@@ -383,7 +383,7 @@ A click on the tray icon shows every running download with speed and time left, 
 
 ### Progress on the dock {#f48}
 
-Progress of all downloads shows on the icon in Linux docks that can draw it and in the macOS Dock. On the experimental macOS builds and where the Linux dock can show it.
+Progress of all downloads shows on the icon in Linux docks that can draw it and in the macOS Dock. On macOS, and where the Linux dock can show it.
 
 *Coming in 0.6* · Linux, macOS · [Windows, Mac and Linux](/features/systems.html)
 
@@ -567,7 +567,7 @@ The add-on's popup lists MDM's newest downloads with progress and a search, and 
 
 ### More browsers {#f75}
 
-Cra, Dia and Helium are recognised with their own logo and set-up. On the experimental macOS builds too.
+Cra, Dia and Helium are recognised with their own logo and set-up. On macOS too.
 
 *Coming in 0.6* · macOS, Windows, Linux · [Browser extension](/features/browser-extension.html)
 
@@ -603,7 +603,7 @@ A headless or Docker MDM can be given custom categories through a setting.
 
 ### The menu bar on the Mac {#f81}
 
-With launch at login MDM waits in the Mac's menu bar; a right-click lists downloads with their percentage. On the experimental macOS builds, not yet tried on a real Mac.
+With launch at login MDM waits in the Mac's menu bar; a right-click lists downloads with their percentage. On macOS, not yet tried on a real Mac.
 
 *Coming in 0.6* · macOS · [Windows, Mac and Linux](/features/systems.html)
 

@@ -38,6 +38,10 @@
    "source": "After a few months the list can hold hundreds of downloads. Here are four ways to get to the one you want.",
    "text": "几个月后，列表可能会包含数百个下载。这里有四种方法可以找到您想要的下载。"
   },
+  "0047e9c9d60888a2": {
+   "source": "32-bit Windows",
+   "text": "32 位 Windows"
+  },
   "004e6bd330d2ff80": {
    "source": "More peers for old torrents",
    "text": "为老旧种子寻找更多节点"
@@ -414,6 +418,10 @@
    "source": "Mister Download Manager is an interesting option for anyone looking for a modern, free and open-source download manager.",
    "text": "对于任何寻求现代、免费和开源下载管理器的人来说，Mister Download Manager 是一个有趣的选择。"
   },
+  "0447f01e03e916bc": {
+   "source": "As an APK now; Google Play later",
+   "text": "现以 APK 提供；后续上线 Google Play"
+  },
   "04530be238b8a35b": {
    "source": "More in The app",
    "text": "应用中的更多内容"
@@ -461,6 +469,10 @@
   "04d3ecfc7ecd8086": {
    "source": "On many sites the button finds the video and its qualities without you starting it first. When it can't tell which video you mean, it says so instead of guessing.",
    "text": "在许多网站上，无需先开始播放，按钮即可找到视频及其可选画质。如果无法确定具体是哪个视频，它会直接提示，而不是胡乱猜测。"
+  },
+  "04e4f833812d1075": {
+   "source": "<g1>Download list backup</g1><g2>Save every download, queue, category and setting in one file, and bring them back here or on another computer, never twice.</g2>",
+   "text": "<g1>下载列表备份</g1><g2>将所有下载任务、队列、分类和设置保存到单个文件中，可随时在此处或另一台电脑上恢复，绝不重复导入。</g2>"
   },
   "04f5045522e05d98": {
    "source": "A site's own certificate, allowed by you",
@@ -678,6 +690,10 @@
    "source": "Older phones",
    "text": "较旧的手机"
   },
+  "06c7e73ded179b07": {
+   "source": "Windows 10 and 11 is the main platform, on 64-bit PCs (x64); from version 0.6.0, on Windows on ARM PCs and 32-bit Windows 10 too, each with files of its own. Linux is supported too, with an AppImage, a .deb, an .rpm and a .tar.gz in every release: since version 0.5.0 it isn't experimental any more, and it is checked on GNOME, KDE Plasma, Xfce and Cinnamon, in Wayland sessions too, and its packages in clean Ubuntu, Debian and Fedora systems. Still to come there: the Flatpak Firefox isn't checked yet, and screen readers (Orca) don't read MDM's windows yet. macOS builds (.dmg) come with every release too. For phones, an Android app comes with version 0.6.0: see \"Is there an Android app?\" below. See <g1>Windows, Mac and Linux</g1> and <g2>Download</g2>.",
+   "text": "主要平台是 64 位（x64）PC 上的 Windows 10 和 11；自 0.6.0 版本起，也支持 Windows on ARM PC 和 32 位 Windows 10，并分别提供专属安装文件。Linux 同样受支持，每次发布均提供 AppImage、.deb、.rpm 以及 .tar.gz：自 0.5.0 版本起它已不再是实验性功能，已在 GNOME、KDE Plasma、Xfce 和 Cinnamon 上完成测试，包括 Wayland 会话，其安装包也已在纯净的 Ubuntu、Debian 和 Fedora 系统中完成检验。后续仍需完善：Flatpak 版 Firefox 尚未完成测试，屏幕阅读器（Orca）目前也无法朗读 MDM 的窗口。macOS 版本（.dmg）同样随每次发布一同提供。在手机端，Android 应用将在 0.6.0 版本推出：请参见下方的“有 Android 应用吗？”。详情请参见 <g1>Windows、Mac 和 Linux</g1> 及 <g2>下载</g2>。"
+  },
   "06d5df1f0d9ae22b": {
    "source": "From version 0.6.0, yes. Right-click a download, choose <g1>Send to</g1> and pick a paired device on your network: it downloads there, or the finished file is handed over. You pair once with a code, and nothing goes through the internet. See <g2>Send to</g2>. To add downloads from your phone's browser without installing anything, see <g3>Remote control</g3>.",
    "text": "从 0.6.0 版本起支持。右键点击下载任务，选择<g1>发送到</g1>并选取局域网内配对的设备：任务会在该设备上下载，或者在下载完成后将文件直接传输过去。只需输入配对码完成一次配对，且数据不会经过互联网传输。请参阅<g2>发送到</g2>。如需无需安装任何应用直接通过手机浏览器添加下载，请参阅<g3>远程控制</g3>。"
@@ -802,6 +818,10 @@
    "source": "Right-click a category for:",
    "text": "右键点击一个类别可进行以下操作："
   },
+  "080d9f96f5789173": {
+   "source": "<g1>Live streams and parts of videos</g1><g2>Stop and keep a live stream, cut a stretch out of a video, and keep its chapters or split them into files.</g2>",
+   "text": "<g1>直播与视频片段</g1><g2>可停止并保留直播内容，截取视频的任意片段，并保留视频章节或按章节拆分为独立文件。</g2>"
+  },
   "080e246e0c7ce98d": {
    "source": "Turn it off on one video, or for a site, from its menu. <g1>Options → General</g1> has the rest.",
    "text": "可通过其菜单单独针对某个视频或整个网站关闭按钮。其余设置请前往 <g1>选项 → 常规</g1>。"
@@ -925,6 +945,10 @@
   "08f904e3d0a7032e": {
    "source": "<g1>Options → File types → Don't take files smaller than</g1> leaves small files (a receipt, an icon) to the browser. 0 takes any size.",
    "text": "<g1>选项 → 文件类型 → 不下载小于以下大小的文件</g1>会将小文件（如收据、图标）留给浏览器处理。设置为 0 表示任何大小的文件都可下载。"
+  },
+  "08fcdff14d5715ad": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Acceleration and resume<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux</g1><g2>加速与续传<x3/></g2>"
   },
   "0912a71b542fc94b": {
    "source": "On your computer, open <g1>Options → Remote → Send to devices...</g1>. The MDMs on your network are listed under <g2>Found on this network</g2>. Click one, and type the code.",
@@ -1186,6 +1210,10 @@
    "source": "A <x1/> from an issue:",
    "text": "来自问题的 <x1/>："
   },
+  "0b29fefb0063c6e0": {
+   "source": "In MDM, click Add URL (or press Ctrl+N) and click OK. MDM sees that the address is a video's page and opens Download video from a page. (You can also open it with Tasks → Download video from a page..., paste the address and click Look up.)",
+   "text": "在 MDM 中，点击“添加 URL”（或按 Ctrl+N）并点击“确定”。MDM 检测到该地址为视频页面后，会打开“从页面下载视频”。（您也可以依次点击“任务”→“从页面下载视频…”，粘贴地址并点击“查找”。）"
+  },
   "0b3a445e31f8066f": {
    "source": "Extract ZIP, 7z and RAR archives automatically, test them, open passworded ones",
    "text": "自动解压 ZIP、7z 和 RAR 压缩包，自动测试并打开受密码保护的文件"
@@ -1277,6 +1305,10 @@
   "0bb5020c2d3a9bc7": {
    "source": "flat, luna",
    "text": "扁平、Luna"
+  },
+  "0bb8d70e0277b2c5": {
+   "source": "Windows 10/11, Linux and macOS; <g1>Android (APK)</g1>",
+   "text": "Windows 10/11、Linux 和 macOS；<g1>Android (APK)</g1>"
   },
   "0bc5fc7eb49e15cd": {
    "source": "<g1>Streams served as plain text, from addresses without .m3u8 or .mpd</g1> (<g2>#171</g2>): some players load their stream from such an address, and the extension didn't know it as one. The button over the video, the right-click menu and <g3>Media on this page</g3> then sent the page alone, which yt-dlp answered \"Unsupported URL\". Now, when one of them is used and no stream is known, the extension reads the start of what the player fetched (a few kilobytes, never on sight) and recognises an HLS playlist or a DASH manifest.",
@@ -1482,6 +1514,10 @@
    "source": "Portable: the <x1/> folder next to <x2/>.",
    "text": "便携版：<x2/>旁边的<x1/>文件夹。"
   },
+  "0d8306faa7edacd7": {
+   "source": "<g1>setup-x86.exe</g1> · <g2>portable-x86.zip</g2> · <g3>x86.zip</g3>",
+   "text": "<g1>setup-x86.exe</g1> · <g2>portable-x86.zip</g2> · <g3>x86.zip</g3>"
+  },
   "0dac0eca06d7747e": {
    "source": "<g1>pywal's <x2/></g1>, or any program's file in pywal's shape (wallust's pywal template).",
    "text": "<g1>pywal 的 <x2/></g1>，或任何符合 pywal 格式的程序文件（wallust 的 pywal 模板）。"
@@ -1545,6 +1581,10 @@
   "0e703708311ea645": {
    "source": "The thin edge around a country's flag",
    "text": "国旗周围的细边"
+  },
+  "0e895746bed9cc28": {
+   "source": "<g1>browser add-on</g1><g2>Browser extension<x3/></g2>",
+   "text": "<g1>浏览器扩展</g1><g2>浏览器扩展<x3/></g2>"
   },
   "0e8cf57250a871ec": {
    "source": "Read the site",
@@ -1681,6 +1721,10 @@
   "0f962bad8ad412ec": {
    "source": "<g1>Paired devices only</g1>: every request but pairing needs the token the device got when it paired. A pairing code works once, for ten minutes, with five tries, and tries are slowed down. The settings keep a fingerprint of each token, not the token.",
    "text": "<g1>仅限已配对设备</g1>：除了配对之外的每个请求都需要设备在配对时获得的令牌。配对代码只能使用一次，有效期十分钟，有五次尝试机会，并且尝试速度会减慢。设置会保留每个令牌的指纹，而不是令牌本身。"
+  },
+  "0fa4b3148d5af8f9": {
+   "source": "It builds from source too: <g1>android/README.md</g1> says how.",
+   "text": "也可从源码构建：<g1>android/README.md</g1> 中有详细说明。"
   },
   "0fbcb18ce1d64937": {
    "source": "The browser extension",
@@ -1866,6 +1910,10 @@
    "source": "Fast downloads that leave room for everyone else.",
    "text": "快速下载，同时不影响其他网络活动。"
   },
+  "118eda18a8a035f7": {
+   "source": "<g1>Open source</g1><g2>The code is public (GPL-3.0), and downloads can be checked against the release's checksums.</g2>",
+   "text": "<g1>开放源代码</g1><g2>源代码完全公开（GPL-3.0），下载的文件可对照发布校验和进行验证。</g2>"
+  },
   "118eef5ce1eacd13": {
    "source": "Torrents and magnet links",
    "text": "种子和磁力链接"
@@ -2002,6 +2050,10 @@
    "source": "Make it",
    "text": "制作它"
   },
+  "12d19f42f207d2a6": {
+   "source": "Cra, Dia and Helium are recognised, each with its own logo and set-up. Helium's delivery depends on that browser's own services. On macOS, they haven't been tried on a real Mac by me yet.",
+   "text": "可识别 Cra、Dia 和 Helium，每款浏览器均配有专属图标与配置流程。Helium 的扩展分发依赖该浏览器自身的服务。在 macOS 上，本人尚未在真实的 Mac 设备上进行过测试。"
+  },
   "12d5cecab885caa3": {
    "source": "a live stream still being recorded (<g1>Recording a live stream</g1>);",
    "text": "正在录制的直播流（<g1>正在录制直播流</g1>）；"
@@ -2058,9 +2110,17 @@
    "source": "<g1>RSS feeds</g1> that add new torrents by rule, and torrents sent to a <g2>debrid account</g2> instead of to peers.",
    "text": "根据规则添加新种子的<g1>RSS 源</g1>，以及发送到<g2>去限制账户</g2>而非对等点的种子。"
   },
+  "13438e1cd7bcc8e8": {
+   "source": "Want subtitles? Pick a language in Subtitles. They're saved beside the video, or inside it if you tick Put them into the video (see Subtitles).",
+   "text": "需要字幕？在“字幕”中选择语言。字幕文件会保存在视频旁，若勾选“将字幕嵌入视频”则会嵌入视频内部（参见“字幕”）。"
+  },
   "134664e22ec242c0": {
    "source": "<g1>Times</g1> are typed as <x2/> (a minute and a half), <x3/> (an hour, two minutes and three seconds) or in seconds (<x4/>). The boxes start at the whole video, from 0:00 to its end; <g5>Up</g5> and <g6>Down</g6> move a time by a second, <g7>Page Up</g7> and <g8>Page Down</g8> by ten. A box turns red while its time can't be (it isn't a time, the end comes before the start, it's past the video's end, or the part is the whole video), and <g9>Download Now</g9> says why.",
    "text": "<g1>时间</g1>可以输入为 <x2/>（一分半）、<x3/>（一小时两分三秒）或以秒为单位（<x4/>）。输入框默认显示整个视频的时间，从 0:00 到结束；<g5>上移</g5>和<g6>下移</g6>会以一秒为单位移动时间，<g7>上页</g7>和<g8>下页</g8>会以十秒为单位移动。当时间无效时（不是有效时间、结束时间早于开始时间、超出视频总时长，或选择的部分是整个视频），输入框会变为红色，<g9>立即下载</g9>会显示原因。"
+  },
+  "1366ddec54f7ebbd": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Download manager news<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux</g1><g2>下载管理器动态<x3/></g2>"
   },
   "1369b38b38241a93": {
    "source": "MDM saves each download's progress as it goes, so a Windows crash, a power cut or closing MDM loses at most the last moments.",
@@ -2077,6 +2137,10 @@
   "13840f0f248b44ff": {
    "source": "The sites allow only so many requests without an account (GitHub 60 an hour). MDM says <g1>Try again later</g1> when it is reached.",
    "text": "这些网站对未登录请求有频次限制（GitHub 为每小时 60 次）。达到上限时，MDM 会提示<g1>稍后重试</g1>。"
+  },
+  "138e28075d8bf77e": {
+   "source": "<g1>browser add-on</g1><g2>Video downloads<x3/></g2>",
+   "text": "<g1>浏览器扩展</g1><g2>视频下载<x3/></g2>"
   },
   "139c5ab592171b72": {
    "source": "The installer packs tighter, and MDM's own code no longer carries the build machine's folder paths (a bundled C library still keeps a few of its own).",
@@ -2342,6 +2406,10 @@
    "source": "<g1>Base16 and pywal colour schemes as themes</g1>: a Base16 or Base24 scheme (<x2/>, the classic layout and tinted-theming's <x3/> one) or pywal's <x4/> (wallust's pywal-shaped one too), added with <g5>View → Theme → Add a theme file…</g5> or put in the themes folder, is a theme on the classic look: only the colours change. base00 and base01 are the backgrounds, base05 and base04 the text, base0D the focus, the selection and the progress bar (pywal: its background and foreground, color4); text is kept at 4.5:1 or more against every background and the accent at 3:1, moved a little where a scheme falls short. Once <x6/> has run, <g7>View → Theme</g7> lists <g8>pywal</g8>, read from where pywal writes it (<x9/>, <x10/> on Windows), and MDM follows each new wallpaper's colours within two seconds. A theme file can <x11/> a scheme to change more than its colours.",
    "text": "<g1>Base16 和 pywal 配色方案作为主题</g1>：Base16 或 Base24 方案（<x2/>，经典布局和着色主题的 <x3/> 方案）或 pywal 的 <x4/>（wallust 的 pywal 格式方案），通过<g5>视图 → 主题 → 添加主题文件…</g5>添加或放入主题文件夹，是经典外观的主题：仅颜色发生变化。base00 和 base01 是背景色，base05 和 base04 是文本色，base0D 是焦点、选择和进度条的颜色（pywal：其背景色和前景色，color4）；文本与所有背景的对比度保持在 4.5:1 或更高，强调色对比度保持在 3:1，在方案不足时略作调整。一旦 <x6/> 运行，<g7>视图 → 主题</g7>会列出 <g8>pywal</g8>，从 pywal 写入的位置读取（<x9/>，Windows 上为 <x10/>），MDM 会在两秒内跟随每个新壁纸的颜色。主题文件可以 <x11/> 方案以更改更多颜色以外的设置。"
   },
+  "160d2c623330e7ff": {
+   "source": "<g1>Android</g1><g2>Android<x3/></g2>",
+   "text": "<g1>Android</g1><g2>Android<x3/></g2>"
+  },
   "1610e7aea9f29651": {
    "source": "a <x1/> file or <x2/> link",
    "text": "一个 <x1/> 文件或 <x2/> 链接"
@@ -2457,6 +2525,10 @@
   "16db6f5381d8c541": {
    "source": "Download Mister Download Manager",
    "text": "下载 Mister Download Manager"
+  },
+  "16eb2e3593831c87": {
+   "source": "In MDM, click Add URL on the toolbar (or press Ctrl+N). The address is already filled in.",
+   "text": "在 MDM 中，点击工具栏上的“添加 URL”（或按 Ctrl+N）。地址已自动填入。"
   },
   "172730c20b2fdcfc": {
    "source": "One adapter for everything",
@@ -2914,6 +2986,10 @@
    "source": "none",
    "text": "无"
   },
+  "1bb68a3f42fb572e": {
+   "source": "<g1>The video button</g1><g2>A button beside any video names its best quality; click it, or open its menu and pick another, and the download starts.</g2>",
+   "text": "<g1>视频下载浮动条</g1><g2>视频旁边的按钮会标明最佳画质；点击直接下载，或打开菜单选择其他画质立即开始下载。</g2>"
+  },
   "1bc816518d6f87cb": {
    "source": "<g1>Save to</g1>: the folder its torrents go to; empty, the Torrents category's folder. <g2>Add them without starting them</g2> adds them as <g3>Download Later</g3> would.",
    "text": "<g1>保存到</g1>：种子文件的保存文件夹；留空则使用“种子”类别的文件夹。启用<g2>添加但不启动</g2>时，添加方式与<g3>稍后下载</g3>相同。"
@@ -3018,6 +3094,10 @@
    "source": "Crates",
    "text": "Crates"
   },
+  "1c7ffadae04c5b14": {
+   "source": "Click Download Now, or Later to add it to the list without starting.",
+   "text": "点击“立即下载”；或点击“稍后”将其加入列表暂不开始。"
+  },
   "1c8ffc40d4f22517": {
    "source": "The fields are what the site lists with the playlist, without looking each video up. A field it doesn't list for a video is left out with the text that joins it: <x1/> without a date gives <x2/>. YouTube's playlists and channels don't list upload dates.",
    "text": "这些字段直接取自网站在播放列表中提供的信息，无需单独查询每个视频。若某视频未提供某个字段，该字段及与其相连的文本会被一同忽略：例如没有日期的 <x1/> 会生成 <x2/>。YouTube 的播放列表和频道不提供上传日期。"
@@ -3081,6 +3161,10 @@
   "1d2b4c5972daa383": {
    "source": "It's ticked to begin with, and stays as you leave it for the next video.",
    "text": "它默认是勾选的，并且会保留您上次设置的状态，用于下一个视频。"
+  },
+  "1d3f72dc3fab876b": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Folders, Drive, GitHub and ZIPs<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux</g1><g2>文件夹、网盘、GitHub 与 ZIP<x3/></g2>"
   },
   "1d4ebd9e8ca975bf": {
    "source": "The caption buttons' edge while the window isn't the active one, where the style draws one (transparent: as when active)",
@@ -3326,6 +3410,10 @@
    "source": "Experimental, and said so",
    "text": "实验性功能，并已说明"
   },
+  "1ffdb53865ad7932": {
+   "source": "Download manager for Windows, Linux and macOS",
+   "text": "适用于 Windows、Linux 和 macOS 的下载管理器"
+  },
   "2003c61514c69a1b": {
    "source": "Download Mister Download Manager 0.5.2 — free for Windows, macOS and Linux",
    "text": "下载 Mister Download Manager 0.5.2 — 免费支持 Windows、macOS 和 Linux"
@@ -3513,6 +3601,10 @@
   "219d3a9eddb4a1de": {
    "source": "It downloads like any other file, in its own row and window.",
    "text": "它会像其他文件一样下载，在列表中占据一行，并有自己的窗口。"
+  },
+  "21b01302084e4d00": {
+   "source": "<g1>Mirrors</g1><g2>Give a download extra addresses for the same file, and MDM takes parts from all of them at once.</g2>",
+   "text": "<g1>镜像</g1><g2>为同一个文件的下载添加多个额外地址，MDM 会同时从所有地址分块下载。</g2>"
   },
   "21b4ad12f925276a": {
    "source": "Delete the <x1/> folder (or make it read-only) and the same copy behaves like the plain zip: it keeps its data in <x2/>.",
@@ -3762,6 +3854,10 @@
    "source": "Downloads and videos",
    "text": "下载与视频"
   },
+  "23ffabe4cef6095c": {
+   "source": "Free for Windows, Linux and macOS. Installer, portable zip and the browser extension.",
+   "text": "适用于 Windows、Linux 和 macOS 的免费软件。提供安装程序、便携版 zip 和浏览器扩展。"
+  },
   "2404004cd595dc5f": {
    "source": "Installs MDM, connects your browsers, asks your language",
    "text": "安装 MDM，连接您的浏览器，询问您的语言"
@@ -3789,6 +3885,10 @@
   "2445136a70d42365": {
    "source": "MDM runs on Windows 10 and Windows 11 (x64, ARM64 and 32-bit), and on 64-bit Linux (x86-64 and ARM64): see On Linux. Builds for macOS are new and still…",
    "text": "MDM 运行于 Windows 10 和 Windows 11（x64、ARM64 和 32 位），以及 64 位 Linux（x86-64 和 ARM64）：请参阅在 Linux 上。macOS 版本是新推出的，仍在实验中……"
+  },
+  "245b4d4cabc52321": {
+   "source": "Download Mister Download Manager 0.6.0",
+   "text": "下载 Mister Download Manager 0.6.0"
   },
   "2461ee7efa8da964": {
    "source": "Yes. When a video has subtitles, the Subtitles list in the video window offers them: the uploader's languages and the site's automatic captions. They're…",
@@ -4025,6 +4125,10 @@
   "26e744828e520145": {
    "source": "The main window in the Breeze theme",
    "text": "Breeze 主题下的主窗口"
+  },
+  "26ed333856818aa7": {
+   "source": "<g1>setup-arm64.exe</g1> · <g2>portable-arm64.zip</g2> · <g3>arm64.zip</g3>",
+   "text": "<g1>setup-arm64.exe</g1> · <g2>portable-arm64.zip</g2> · <g3>arm64.zip</g3>"
   },
   "26ee23631d3f7d09": {
    "source": "If an error message quotes something you typed, that text is in the report, so read it before sending.",
@@ -4414,6 +4518,10 @@
    "source": "p (Mann-Whitney)",
    "text": "p (Mann-Whitney)"
   },
+  "2ad0b64101fce4d8": {
+   "source": "<g1>Windows, macOS, Linux, command line</g1><g2>Mirrors<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux、命令行</g1><g2>镜像<x3/></g2>"
+  },
   "2ad233ef49378004": {
    "source": "Tooltips' border",
    "text": "工具提示边框"
@@ -4526,9 +4634,17 @@
    "source": "See and pause from the tray",
    "text": "从托盘查看和暂停"
   },
+  "2c039760b77c6b61": {
+   "source": "On macOS, MDM can wait in the Mac's menu bar, where a right-click lists downloads with their percentage, and the Dock shows their progress. Linux docks that can draw progress show it too.",
+   "text": "在 macOS 上，MDM 可以常驻菜单栏，右键点击即可列出各项下载及对应百分比，Dock 栏也会显示进度。支持绘制进度的 Linux Dock 栏同样会显示进度。"
+  },
   "2c24761b28d4dd9f": {
    "source": "Open the video in your browser and copy the page's address from the address bar.",
    "text": "在浏览器中打开视频，然后从地址栏复制页面地址。"
+  },
+  "2c2b5d37ee0708c0": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>DNS and proxies<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux</g1><g2>DNS 与代理<x3/></g2>"
   },
   "2c3328d9f1942f86": {
    "source": "When MDM can't write where it wants to, it doesn't stop with an error. It tries a short list of places that are usually writable, in order, checks each one with a real test write, uses the first that works, and tells you where things went:",
@@ -4573,6 +4689,10 @@
   "2c90837acad968bb": {
    "source": "© 2026 Ahmed Nefzaoui and contributors",
    "text": "© 2026 Ahmed Nefzaoui 及贡献者"
+  },
+  "2c95e31f0d1c4e6b": {
+   "source": "<g1>Windows, Linux</g1><g2>Windows, Mac and Linux<x3/></g2>",
+   "text": "<g1>Windows、Linux</g1><g2>Windows、Mac 和 Linux<x3/></g2>"
   },
   "2ca3a07bea54f235": {
    "source": "Licence",
@@ -4706,6 +4826,10 @@
    "source": "<g1>Options → General → Show downloads when the notification area icon is clicked</g1> is ticked in a new copy of MDM. Untick it and a click on the icon brings the window back (or hides it there while it is in front), as it did before the panel. An MDM that was set up before the panel keeps that click: tick it to have the panel.",
    "text": "新安装的 MDM 默认勾选<g1>选项 → 常规 → 单击通知区域图标时显示下载</g1>。取消勾选此选项后，点击图标会直接显示主窗口（或在主窗口已显示时隐藏它），就像面板功能推出之前那样。在面板功能推出之前设置的 MDM 会保留此点击行为：勾选此选项即可启用面板。"
   },
+  "2db427aa373914b8": {
+   "source": "Wait while MDM looks the page up. The list of qualities appears, best first, with Audio only at the end: the sound as the site has it, then, with ffmpeg (next step), as an MP3 at its best variable bitrate or at 320, 256, 192 or 128 kbps.",
+   "text": "等待 MDM 完成页面查询。随后会显示清晰度列表，画质从高到低排列，末尾为“仅音频”：先提供网站原版音频，在配置好 ffmpeg（下一步）后，还会提供最高动态比特率或 320、256、192、128 kbps 的 MP3 格式。"
+  },
   "2dc7325f997bacaf": {
    "source": "Or build the image yourself from MDM's source:",
    "text": "或者从 MDM 源代码自行构建镜像："
@@ -4753,6 +4877,10 @@
   "2e32741205d76621": {
    "source": "<g1><x2/>Coming with version 0.6.0</g1><g3>Windows, macOS, Linux</g3><g4>Live streams and parts of videos<x5/></g4>",
    "text": "<g1><x2/>0.6.0 版本即将推出</g1><g3>Windows、macOS、Linux</g3><g4>直播流和部分视频片段<x5/></g4>"
+  },
+  "2e3a431f26690425": {
+   "source": "x64, ARM64 and 32-bit Windows 10 or 11, about 100 MB",
+   "text": "适用于 x64、ARM64 及 32 位 Windows 10 或 11，约 100 MB"
   },
   "2e5792009bec1e64": {
    "source": "Right-click the list's blank space for <g1>Add new download</g1>, <g2>Select all</g2>, <g3>Arrange files</g3>, <g4>Clear all filters</g4>, <g5>Delete All Completed</g5> and <g6>Delete Missing</g6>.",
@@ -4877,6 +5005,10 @@
   "2f68e4b0dfb1bc04": {
    "source": "Firefox (from <g1>addons.mozilla.org</g1>), Google Chrome, Microsoft Edge, Brave, Opera and Vivaldi (from <g2>the Chrome Web Store</g2>), through the MDM browser extension, and browsers built on them: Zen and LibreWolf, Helium. The extension hands downloads to MDM with their cookies and referrer, so files behind a sign-in still work, and it adds <g3>Download with Mister Download Manager</g3> to the right-click menu and a <g4>Download video</g4> button over videos. See <g5>Browser integration</g5>.",
    "text": "Firefox（来自 <g1>addons.mozilla.org</g1>）、Google Chrome、Microsoft Edge、Brave、Opera 和 Vivaldi（来自 <g2>Chrome 网上应用店</g2>）可通过 MDM 浏览器扩展程序使用；Zen、LibreWolf 和 Helium 等基于这些浏览器构建的浏览器也支持。该扩展程序会将下载任务连同 Cookie 和来源页信息交给 MDM，因此需要登录才能访问的文件也可以下载。它还会在右键菜单中添加<g3>使用 Mister Download Manager 下载</g3>，并在视频上方添加<g4>下载视频</g4>按钮。请参阅<g5>浏览器集成</g5>。"
+  },
+  "2f74dd7278876f4f": {
+   "source": "<g1>Mister Download Manager 0.6.0</g1><g2>The free IDM alternative</g2>",
+   "text": "<g1>Mister Download Manager 0.6.0</g1><g2>免费的 IDM 替代软件</g2>"
   },
   "2f76de8928af25d6": {
    "source": "A menu's text",
@@ -5133,6 +5265,10 @@
   "3252d1ce7fc8c7ea": {
    "source": "<g1>Allow more than 32 connections</g1> in <g2>Options → Connection</g2> raises the limit to 128 per download, for server exceptions too. The command line's <x3/> takes 1 to 128.",
    "text": "在<g2>选项 → 连接</g2>中<g1>允许超过 32 个连接</g1>会将每个下载的限制提高到 128 个，服务器例外也适用。命令行中的<x3/>接受 1 到 128。"
+  },
+  "32541dbacbca29f9": {
+   "source": "A torrent with its own limits (right-click → <g1>Torrent</g1> → <g2>Share limits...</g2>) follows those instead. A torrent stopped by a limit says so in its event log, and isn't shared again when MDM starts. Raise or turn off the limit to share it again. In the download list a finished torrent being shared says <g3>Sharing · stops at 1.00</g3> in its <g4>Status</g4>, or <g5>Paused (metered)</g5>; <g6>Stop</g6> stops its sharing. - <g7>Limit uploading for all torrents to</g7> — off by default. Caps what all your torrents together send to other peers, while they download and while they share. A torrent's own upload limit, in its progress window, applies on top of it. - <g8>Use at most half of my upload speed (measured automatically)</g8> — on by default. All your torrents together upload at most half of what your connection can send, so browsing, calls and games keep the rest. MDM measures it the first time a torrent shares on a network: for 30 seconds sharing runs without this cap, and the best rate it keeps for 5 seconds is your upload speed. The measure is kept for a day for that network (by a code made from the network's name, never the name itself); another network is measured again. While torrents sit at the cap for a minute because peers want more, MDM measures again, at most once an hour, and keeps the higher result, so the cap can only grow from what it saw. If peers asked for too little to tell, torrents upload at most 32 KB/sec until another try 5 minutes later. The line under the switch shows the last measure and the cap it gives. When your own <g9>Limit uploading for all torrents to</g9> is lower, yours applies. - <g10>Open magnet links and .torrent files with Mister Download Manager</g10> — Windows then opens magnet links in your browser and <x11/> files in Explorer with MDM. This is for your Windows account only. It also lists MDM in Windows' <g12>Settings → Apps → Default apps</g12> for <x13/> and <x14/>. A program already chosen there (or in <g15>Open with</g15>) stays first, because Windows lets only you change that choice: when you turn the setting on and Windows still opens them with another program, MDM says which and opens its own <g16>Default apps</g16> page, where you set <g17>MAGNET</g17> and <g18>.torrent</g18> to Mister Download Manager. Firefox can keep a choice of its own for magnet links: when <g19>magnet</g19> is listed in its <g20>Settings → General → Applications</g20>, set its action to Mister Download Manager (shown as the default once Windows has it) or to <g21>Always ask</g21>. The setup can turn it on for you. It also decides whether the browser add-on hands <x22/> downloads and plain clicks on <x23/> links to MDM: off, they stay with the browser for your own torrent program, even with <x24/> in <g25>Options → File types</g25> (right-click → <g26>Download with Mister Download Manager</g26> still sends them). With <g27>Save .torrent links as a normal download</g27> ticked, a <x28/> download still comes to MDM, saved as a file; magnet links stay with the browser. It starts as you chose in the setup; a portable copy, or an MDM updated from an earlier version, starts with it on when your system already opens <x29/> files with this MDM (or you had ticked it), off otherwise. From then on it stays as you leave it. On Linux it makes MDM your desktop's default app for them; on macOS, their default app (Finder offers MDM in <g30>Open With</g30> for <x31/> files either way, and a double-click opens them in MDM when no other app is their default). - <g32>Save .torrent links as a normal download</g32> — off by default. Turned on, <x33/> and <x34/> links to <x35/> files from the browser (even when <g36>Open magnet links and .torrent files with Mister Download Manager</g36> is off) or pasted in <g37>Add URL</g37> download the <x38/> file itself like any other file, following <g39>Download File Info</g39> (or straight to your category's folder when <g40>Show start download dialog</g40> is off) and the duplicate check. It leaves magnet links as they were (the switch above decides where they go), and <x41/> files opened from your computer or dropped on MDM still open <g42>Add torrent</g42>. - <g43>Leave magnet links to another program</g43> — off by default. For when you use another torrent program for magnet links: ticked, the browser add-on leaves plain clicks on <x44/> links to the browser, which opens them in that program, and MDM stops being what your system opens magnet links with (Windows: MDM's magnet registration for your account and its <g45>MAGNET</g45> line in <g46>Default apps</g46> go; Linux: MDM is taken out of magnet links' apps in your <x47/>). <x48/> files stay as the switch above has them. Untick it and MDM takes magnet links again. A magnet link you paste into <g49>Add URL</g49>, or send with right-click → <g50>Download with Mister Download Manager</g50>, still opens in MDM. On macOS the system can't take a default app away, only give it to another: MDM no longer makes itself the default for magnet links, and the program you chose keeps them. An all-users install's registration (the setup run for every account) needs an administrator to change; your other program, chosen in <g51>Default apps</g51>, still comes first.",
+   "text": "设置了单独限制的种子（右键单击 → <g1>种子</g1> → <g2>做种限制...</g2>）会优先遵循自身设置。因达到限制而停止的种子会在事件日志中记录提示，且在 MDM 启动时不会重新做种。调高或关闭该限制即可恢复做种。在下载列表中，正在做种的已完成任务会在<g4>状态</g4>中显示 <g3>做种中 · 达到 1.00 时停止</g3>，或显示<g5>已暂停 (按流量计费)</g5>；点击<g6>停止</g6>即可停止做种。- <g7>将所有种子的上传速度限制为</g7>——默认关闭。用于限制所有种子在下载和做种时向其他节点发送数据的总速度。种子在各自进度窗口中单独设置的上传限制仍会在此基础上生效。- <g8>最多使用我的一半上传速度（自动测得）</g8>——默认开启。所有种子的上传总速度最多占用当前网络连接带宽的一半，将剩余带宽留给网页浏览、通话和游戏。MDM 会在某个网络上首次进行做种时测速：测速前 30 秒不受此上限限制，并取其中能稳定维持 5 秒的最佳速率作为您的上传速度。此测速结果会在该网络下保留一天（通过网络名称生成的代码识别，绝不记录名称本身）；切换到其他网络时会重新测速。若因节点请求量大导致种子跑满上限长达一分钟，MDM 会再次测速（最多每小时一次）并保留更高的测速结果，因此上限只增不减。若因节点需求过小无法测出准确结果，种子上传速度将限制在 32 KB/sec 以内，并在 5 分钟后重试。开关下方的文字会显示上次的测速结果及对应的上限值。如果您自行设置的<g9>将所有种子的上传速度限制为</g9>更低，则优先采用您的设置。- <g10>使用 Mister Download Manager 打开磁力链接和 .torrent 文件</g10>——开启后，Windows 会在浏览器中遇到磁力链接以及在资源管理器中遇到 <x11/> 文件时通过 MDM 打开。该设置仅对当前 Windows 账户生效。它还会在 Windows 的<g12>设置 → 应用 → 默认应用</g12>中将 MDM 添加为 <x13/> 和 <x14/> 的可选程序。若此处（或在<g15>打开方式</g15>中）已选择了其他程序，该程序仍会优先保留，因为 Windows 仅允许由您亲自更改此项选择：若开启此设置后 Windows 仍使用其他程序打开，MDM 会指出具体程序并打开其自身的<g16>默认应用</g16>页面，您可在该页面中将 <g17>MAGNET</g17> 和 <g18>.torrent</g18> 设置为 Mister Download Manager。Firefox 可单独保留磁力链接的打开偏好：若其<g20>设置 → 常规 → 应用程序</g20>中列有 <g19>magnet</g19>，请将其操作设为 Mister Download Manager（在 Windows 完成关联后会显示为默认项）或<g21>总是询问</g21>。安装程序可在安装时为您开启该选项。它还决定浏览器扩展是否将 <x22/> 下载以及对 <x23/> 链接的普通点击接管至 MDM：关闭时，即使<g25>选项 → 文件类型</g25>中包含 <x24/>，这些操作仍由浏览器留给您自选的 BT 程序处理（右键单击 → <g26>使用 Mister Download Manager 下载</g26>仍可发送至 MDM）。勾选<g27>将 .torrent 链接作为普通文件下载</g27>时，<x28/> 下载仍会传入 MDM 并保存为文件；磁力链接则保留在浏览器中。该选项的初始状态取决于您在安装时的选择；便携版或从旧版本升级的 MDM，若系统此前已使用该 MDM 打开 <x29/> 文件（或您此前勾选过），则默认开启，否则默认关闭。此后该选项将保持您的设定。在 Linux 上，开启后会将 MDM 设为桌面的默认应用；在 macOS 上则设为默认应用（无论是否开启，访达都会在 <x31/> 文件的<g30>打开方式</g30>中提供 MDM，且在没有其他默认应用时双击会在 MDM 中打开）。- <g32>将 .torrent 链接作为普通文件下载</g32>——默认关闭。开启后，在浏览器中点击指向 <x35/> 文件的 <x33/> 和 <x34/> 链接（即使已关闭<g36>使用 Mister Download Manager 打开磁力链接和 .torrent 文件</g36>）或粘贴到<g37>添加 URL</g37> 中时，都会将 <x38/> 文件本身像普通文件一样下载，遵循<g39>下载文件信息</g39>（或在关闭<g40>显示开始下载对话框</g40>时直接下载到对应的分类文件夹）以及重复文件检查。磁力链接保持原有行为（由上述开关决定去向），从本地打开或拖放到 MDM 上的 <x41/> 文件仍会打开<g42>添加种子</g42>窗口。- <g43>将磁力链接留给其他程序处理</g43>——默认关闭。适用于需要使用其他 BT 软件处理磁力链接的情况：勾选后，浏览器扩展会将对 <x44/> 链接的普通点击交由浏览器处理，并在该程序中打开，同时 MDM 不再作为系统打开磁力链接的默认程序（Windows：会移除 MDM 在当前账户下的磁力链接注册信息以及<g46>默认应用</g46>中的 <g45>MAGNET</g45> 项；Linux：会从 <x47/> 的磁力链接关联应用中移除 MDM）。<x48/> 文件依然遵循上述开关的设定。取消勾选后，MDM 将重新接管磁力链接。粘贴到<g49>添加 URL</g49> 或通过右键单击 → <g50>使用 Mister Download Manager 下载</g50>发送的磁力链接仍会在 MDM 中打开。在 macOS 上，系统无法直接清除默认应用，只能将其指定给其他程序：MDM 不再将自己设为磁力链接的默认项，您所选的程序将继续保留该关联。对所有用户安装时写入的注册项（为所有账户运行的安装程序）需要管理员权限才能更改；在<g51>默认应用</g51>中选择的其他程序仍会优先使用。"
   },
   "325642419e793a47": {
    "source": "A video from a browser's private window never uses it, as with <g1>From browser</g1>.",
@@ -5546,6 +5682,10 @@
    "source": ".AppImage",
    "text": ".AppImage"
   },
+  "3783ec5953f2e659": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Download list backup<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux</g1><g2>下载列表备份<x3/></g2>"
+  },
   "37a2e65d00446be5": {
    "source": "<g1><x2/>Coming with version 0.6.0</g1><g3>Windows, macOS, Linux, Android</g3><g4>Settings transfer<x5/></g4>",
    "text": "<g1><x2/>即将在 0.6.0 版本推出</g1><g3>Windows、macOS、Linux、Android</g3><g4>设置迁移<x5/></g4>"
@@ -5581,6 +5721,10 @@
   "37f35696ecb15650": {
    "source": "It looks only at your own computer and sends nothing anywhere. So that one dead server never blames your antivirus, MDM waits until a second server fails too (or its update check does) before it names a likely cause; when the system itself refused the connection, it says so at once.",
    "text": "它仅检查您自己的电脑，不向任何地方发送数据。为避免因单个服务器故障而误判杀毒软件，MDM 会等待第二个服务器也连接失败（或更新检查失败）后，才指出可能的原因；当系统本身拒绝连接时，它会立即提示。"
+  },
+  "37f4d29e00106ea7": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Options (help)<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux</g1><g2>选项（帮助）<x3/></g2>"
   },
   "37f5a56ef1a1e067": {
    "source": "A progress bar's fill",
@@ -5790,6 +5934,10 @@
    "source": "Click <g1>OK</g1>.",
    "text": "点击<g1>确定</g1>。"
   },
+  "39d007c214979796": {
+   "source": "If you want <g1>Internet Download Manager (IDM)</g1>'s layout without its price, the free alternative is <g2>Mister Download Manager (MDM)</g2>: a free, open-source download manager for Windows 10 and 11, Linux and macOS. It looks and works like IDM, imports your IDM download list, downloaded a 1 GiB file 5.4 times faster than IDM 6.42 in <g3>our published benchmark</g3> (a loopback test, from a server on the same PC), and downloads torrents, magnet links and videos too.",
+   "text": "如果您想要 <g1>Internet Download Manager (IDM)</g1> 的界面布局却不想付费，这款免费的替代方案便是 <g2>Mister Download Manager (MDM)</g2>：一款适用于 Windows 10/11、Linux 和 macOS 的免费开源下载管理器。它外观与使用方式与 IDM 类似，可导入 IDM 下载列表，在<g3>我们公开的基准测试</g3>（同一台电脑上的本地回环服务器测试）中下载 1 GiB 文件的速度比 IDM 6.42 快 5.4 倍，并且还支持下载种子、磁力链接与视频。"
+  },
   "3a14e0e8b14737d7": {
    "source": "Choose <g1>Downloads → Speed Limiter → Turn on</g1>.",
    "text": "选择<g1>下载 → 速度限制器 → 开启</g1>。"
@@ -5858,6 +6006,10 @@
    "source": "Files for Windows on ARM, 32-bit Windows 10 and Linux on ARM, and MDM starts on the very first Windows 10 and on older graphics cards. Files for these computers; still new.",
    "text": "提供适用于 Windows on ARM、32 位 Windows 10 以及 Linux on ARM 的安装文件，且 MDM 可在最初版本的 Windows 10 及更旧的显卡上启动。适配这些设备的文件仍处于较新阶段。"
   },
+  "3afc43d0df23acd8": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Debrid accounts<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux</g1><g2>Debrid 账户<x3/></g2>"
+  },
   "3aff68cc63b2823a": {
    "source": "<g1>Must contain</g1>: words the title must hold, all of them, in any order. <x2/> takes either, and <x3/> and <x4/> are wildcards.",
    "text": "<g1>必须包含</g1>：标题中必须包含的词语，所有词语，顺序不限。<x2/>表示两者之一，<x3/>和<x4/>是通配符。"
@@ -5909,6 +6061,10 @@
   "3b5f0b78c10132c6": {
    "source": "Mini mode is a small window of the running downloads that stays open while the main window is hidden in the notification area. Open it with <g1>View → Mini mode</g1> or <g2>Mini mode</g2> in the tray icon's menu (the menu bar icon's on macOS). It doesn't replace the main window: both can be open, and mini mode stays when you hide the main window.",
    "text": "迷你模式是一个显示正在运行的下载任务的小窗口，在主窗口最小化至通知区域时仍可保持显示。可通过<g1>视图 → 迷你模式</g1>或托盘图标菜单中的<g2>迷你模式</g2>打开（在 macOS 上为菜单栏图标）。它不会替换主窗口：两者可同时打开，隐藏主窗口时迷你模式依然保留。"
+  },
+  "3b621ad4f951c55d": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Archives<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux</g1><g2>压缩包<x3/></g2>"
   },
   "3b8bc12f35542e6e": {
    "source": "Downloaded, then unpacked. No extra step.",
@@ -6146,6 +6302,10 @@
    "source": "The checked accent pressed",
    "text": "按下时选中的强调色"
   },
+  "3dd46f24385e3d31": {
+   "source": "Download Mister Download Manager 0.6.0, the free, open-source download manager: Windows installer and portable zip, macOS .dmg and Linux AppImage, .deb and .rpm, plus the browser extension. No ads, no bundled software.",
+   "text": "下载免费开源的下载管理器 Mister Download Manager 0.6.0：包含 Windows 安装程序和便携版 zip、macOS .dmg，以及 Linux AppImage、.deb 和 .rpm，另提供浏览器扩展。无广告，无捆绑软件。"
+  },
   "3dfd3b258b972ccc": {
    "source": "Files in the queue",
    "text": "队列中的文件"
@@ -6382,6 +6542,10 @@
    "source": "Right-click → <g1>Redownload</g1> (or the <g2>Damaged archive</g2> window's <g3>Redownload</g3>) downloads it again from the start.",
    "text": "右键点击 → <g1>重新下载</g1>（或在<g2>损坏的存档</g2>窗口中点击<g3>重新下载</g3>）会从头开始再次下载。"
   },
+  "40825ed84bcf0f3e": {
+   "source": "What's left: the Flatpak Firefox isn't checked yet; screen readers (Orca) don't read MDM's windows on Linux yet; and native Wayland windows can't place menus, so XWayland stays the default. The macOS builds are made and tested by GitHub Actions, not yet on a Mac of mine.",
+   "text": "尚待完善的事项：Flatpak 版 Firefox 尚未测试；屏幕阅读器（Orca）在 Linux 上尚无法读取 MDM 窗口；原生 Wayland 窗口无法正常放置菜单，因此仍默认使用 XWayland。macOS 版本由 GitHub Actions 构建并测试，尚未在我自己的 Mac 上验证。"
+  },
   "4087eca64b1e9c7f": {
    "source": "More in <g1>Connections and speed</g1>.",
    "text": "更多内容请参阅<g1>连接和速度</g1>。"
@@ -6446,6 +6610,10 @@
    "source": "Yes, built in: open a <x1/> file or paste a magnet link, tick the files you want in the folder tree, and the torrent downloads in the same list as everything else, with its peers, trackers and pieces one tab away. From version 0.6.0 you can also watch a film while it is still downloading (see \"Can I watch a video while it is still downloading?\" below). See <g2>Torrents</g2>.",
    "text": "支持，且内置该功能：打开 <x1/> 文件或粘贴磁力链接，在目录树中勾选所需文件，种子任务便会与其他下载一起显示在同一列表中，切换标签页即可查看 Peer、Tracker 和分块信息。从 0.6.0 版本起，还可以在影片下载过程中直接观看（请参阅下文“可以在视频下载时直接观看吗？”）。请参阅<g2>种子</g2>。"
   },
+  "413262677ba9d7c8": {
+   "source": "<g1>macOS Apple Silicon</g1><g2>.dmg · M1 and later</g2>",
+   "text": "<g1>macOS Apple Silicon</g1><g2>.dmg · M1 及更高版本</g2>"
+  },
   "41333ec069d15e15": {
    "source": "A magnet link takes a long time",
    "text": "磁力链接需要很长时间"
@@ -6489,6 +6657,10 @@
   "41984d0a048cde74": {
    "source": "The add-on's recent downloads",
    "text": "扩展插件中的最近下载"
+  },
+  "419e7873fd526f63": {
+   "source": "For the best qualities and MP3, MDM needs ffmpeg, which joins the picture and the sound, and makes the MP3. MDM offers to install its own (about 7 MB, 8 MB on Linux) when your system has none: click Install ffmpeg if you want them. An ffmpeg your system already has is used as it is. Without it, you get the qualities that come with their sound.",
+   "text": "要获取最佳画质及 MP3，MDM 需要 ffmpeg 来合并音画并生成 MP3。若系统中未安装，MDM 会提示安装自带版本（约 7 MB，Linux 上约 8 MB）：如需使用，点击“安装 ffmpeg”。若系统已安装 ffmpeg，则会直接调用。若没有 ffmpeg，则只能下载自带音轨的清晰度。"
   },
   "41a092f1b9418b38": {
    "source": "From version 0.6.0, yes. Paste a folder's address, a shared Google Drive folder, a Hugging Face model or a GitHub release and MDM lists every file with its size. Tick the ones you want. For a ZIP on a web server, MDM can fetch just the files you tick, if the server can send parts of a file. See <g1>Folders, Drive, GitHub and ZIPs</g1>.",
@@ -6549,6 +6721,10 @@
   "42284b459dc526d2": {
    "source": "The download list →",
    "text": "下载列表 →"
+  },
+  "423ab3fe0c5a81bd": {
+   "source": "<g1>Mister Download Manager 0.6.0</g1><g2>The facts</g2>",
+   "text": "<g1>Mister Download Manager 0.6.0</g1><g2>基本信息</g2>"
   },
   "425e59c4faa1e5eb": {
    "source": "<g1>A mirror that fails is dropped.</g1> One that refuses, sends a web page or another file is dropped at once; one that keeps breaking off, after three failures in a row. The parts it had go back to the others, and the download goes on; a mirror never makes it fail.",
@@ -6657,6 +6833,10 @@
   "4385b643963aef5a": {
    "source": "Click it. The download starts, and only its progress window opens.",
    "text": "点击按钮。下载随即开始，且只打开下载进度窗口。"
+  },
+  "43873c2cdf301eb1": {
+   "source": "<g1>All files and checksums</g1><g2>Version 0.6.0 on GitHub Releases, with SHA256SUMS.txt</g2>",
+   "text": "<g1>所有文件及校验和</g1><g2>GitHub Releases 上的版本 0.6.0，附带 SHA256SUMS.txt</g2>"
   },
   "438a47f34fb3d4b7": {
    "source": "Browser integration — Mister Download Manager help",
@@ -6813,6 +6993,10 @@
   "4521ccf5390656f1": {
    "source": "IDM's switches, unchanged",
    "text": "IDM 命令行参数，保持不变"
+  },
+  "4521ce09a22ab3b1": {
+   "source": "Linux <g1>x86-64 and ARM64</g1>",
+   "text": "Linux <g1>x86-64 和 ARM64</g1>"
   },
   "453c036948f0cacb": {
    "source": "The technical policy, with the code each point refers to, is in <g1>SECURITY.md</g1>.",
@@ -7298,6 +7482,10 @@
    "source": "<g1></g1>87, built in",
    "text": "<g1></g1>内置 87 种"
   },
+  "4a3bf8703b26f83d": {
+   "source": "Cra, Dia and Helium are recognised with their own logo and set-up. On macOS too.",
+   "text": "已支持识别 Cra、Dia 和 Helium，并配有专属图标与配置。macOS 同样支持。"
+  },
   "4a483485a914dfa9": {
    "source": "A SOCKS proxy carries every connection: web downloads, FTP, video pages and galleries (yt-dlp and gallery-dl), MDM's own downloads and the update check, and torrents if you ask (below). It has no protocol boxes; instead, <g1>Look up site names through the proxy</g1> (on by default) has the proxy turn the sites' names into addresses, so your own DNS never sees which sites you visit (<x2/>, <x3/>). Untick it only for a proxy that can't look names up; MDM then looks them up with the DNS chosen under <g4>Connection</g4> and hands the proxy the address.",
    "text": "SOCKS 代理承载所有连接：网页下载、FTP、视频页面和图库（yt-dlp 和 gallery-dl）、MDM 自身的下载和更新检查，以及您要求时（见下文）的种子下载。它没有协议复选框；相反，<g1>通过代理查找站点名称</g1>（默认开启）会使代理将站点名称转换为地址，这样您自己的 DNS 就不会看到您访问了哪些站点（<x2/>、<x3/>）。仅当代理无法查找名称时才取消勾选此选项；MDM 随后会使用<g4>连接</g4>下选择的 DNS 查找名称，并将地址交给代理。"
@@ -7430,6 +7618,10 @@
    "source": "Can it download from Netflix or other paid streaming services? — Mister Download Manager",
    "text": "Mister Download Manager：可以下载 Netflix 或其他付费流媒体服务上的内容吗？"
   },
+  "4bc0753175a778da": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Notification area<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux</g1><g2>通知区域<x3/></g2>"
+  },
   "4bc7c6a79cbe0420": {
    "source": "Downloads are slow",
    "text": "下载速度慢"
@@ -7457,6 +7649,10 @@
   "4bf6fd27c391a6ee": {
    "source": "The bar at the bottom says what is chosen, for example \"312 files · 4.2 GB of 38 GB chosen\".",
    "text": "底部栏会显示当前已选内容，例如“已选 38 GB 中的 312 个文件 · 4.2 GB”。"
+  },
+  "4c0323afd3010aa1": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Crash reports<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux</g1><g2>崩溃报告<x3/></g2>"
   },
   "4c19d2324f72fc38": {
    "source": "<g1>Copy link</g1>: the download's address.",
@@ -7534,6 +7730,10 @@
    "source": "<g1>DNS</g1> — which DNS turns the servers' names into addresses for MDM's downloads, its own downloads (helpers, updates) and FTP. <g2>The system's DNS</g2> is the default (on Windows 11 it can already be encrypted, in Windows' own network settings). Or pick <g3>Cloudflare</g3>, <g4>Google</g4>, <g5>Quad9</g5>, <g6>AdGuard</g6> or <g7>NextDNS</g7>, or <g8>Another DNS...</g8> to type your own; <g9>Settings...</g9> chooses how it's asked:",
    "text": "<g1>DNS</g1> — 选择用于将服务器名称转换为地址的 DNS，适用于 MDM 的下载、MDM 自身的下载（辅助程序、更新）和 FTP。默认使用<g2>系统的 DNS</g2>（在 Windows 11 中，系统 DNS 可能已在 Windows 自带的网络设置中加密）。也可以选择 <g3>Cloudflare</g3>、<g4>Google</g4>、<g5>Quad9</g5>、<g6>AdGuard</g6> 或 <g7>NextDNS</g7>，也可以选择<g8>其他 DNS...</g8>并输入自己的 DNS；<g9>设置...</g9>可选择查询方式："
   },
+  "4cdf13873bc1846e": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Link grabber<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux</g1><g2>链接抓取器<x3/></g2>"
+  },
   "4ceca71bcfd7f0a8": {
    "source": "Double-click the torrent in the list to open its progress window. Besides the usual status, a torrent's window has five tabs:",
    "text": "双击列表中的种子以打开其进度窗口。除了常规状态外，种子的窗口有五个选项卡："
@@ -7589,6 +7789,10 @@
   "4d49ced2bf264aa2": {
    "source": "<g1>Downloads</g1> lists MDM's newest downloads, newest first, and keeps them up to date while the popup is open: each with your system's own icon for its file type (as Explorer, Finder or your file manager shows it), its size and what it is doing. A running download shows a progress bar, its speed and the time left; a finished one when it finished; a failed one why; a finished one whose file was deleted or moved since says so. The search box finds downloads by any words of their name or address, and <g2>All</g2>, <g3>Running</g3>, <g4>Done</g4> and <g5>Failed</g5> show only those (each with how many there are). The popup shows the newest 60 that match; MDM's own window lists them all.",
    "text": "<g1>下载</g1>列出 MDM 最新的下载任务，最新任务在前，并在弹出窗口打开时保持更新：每个任务都带有您系统自身的文件类型图标（如资源管理器、Finder 或您的文件管理器所示），其大小和当前状态。正在运行的下载任务显示进度条、速度和剩余时间；已完成的任务显示完成时间；失败的任务显示失败原因；已完成但文件已被删除或移动的任务会显示相应提示。搜索框可以通过名称或地址的任何词语查找下载任务，<g2>所有</g2>、<g3>正在运行</g3>、<g4>完成</g4>和<g5>失败</g5>仅显示这些任务（每个都显示数量）。弹出窗口显示匹配的最新 60 个任务；MDM 自己的窗口列出所有任务。"
+  },
+  "4d49f22536306434": {
+   "source": "<g1>Version 0.6</g1> <g2>and later</g2>",
+   "text": "<g1>0.6 版本</g1><g2>及更高版本</g2>"
   },
   "4d550058927147d3": {
    "source": "An accent button's bottom edge",
@@ -7693,6 +7897,10 @@
   "4e317224b6b7ddd3": {
    "source": "A greyed icon's ink (its start)",
    "text": "置灰图标的墨色（起始）"
+  },
+  "4e33939638ecb7d7": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Remote control<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux</g1><g2>远程控制<x3/></g2>"
   },
   "4e46cacda919db98": {
    "source": "An add-on loaded with <g1>Load Temporary Add-on</g1> (from <x2/>) is removed when Firefox closes. Remove it and install the add-on from <g3>its page on addons.mozilla.org</g3> instead: Firefox keeps that one, and updates it.",
@@ -7829,6 +8037,10 @@
   "500ff34a5a18c7f8": {
    "source": "<g1>ffmpeg</g1> (about 7 MB) joins a video and its sound when a site keeps them apart, which most sites do for the higher qualities, and turns the sound into an MP3, Opus or FLAC file. Click <g2>Install ffmpeg</g2> when MDM offers it. MDM installs only a build its maintainers checked: the download must match the SHA-256 in MDM's own list of builds, which carries MDM's signature. When that list can't be downloaded or checked, MDM says so and installs nothing; you can still choose your own ffmpeg in <g3>Helpers...</g3>.",
    "text": "<g1>ffmpeg</g1>（约 7 MB）用于在网站将视频和音频分开提供时将它们合并（多数网站在提供更高画质时都会如此），并可将音频转换为 MP3、Opus 或 FLAC 文件。当 MDM 提示时，点击<g2>安装 ffmpeg</g2>即可。MDM 仅会安装经维护人员检查过的版本：下载的文件必须与 MDM 自带版本列表中带有 MDM 签名的 SHA-256 完全匹配。若无法下载或校验该列表，MDM 会予以提示且不安装任何内容；您仍可在<g3>帮助程序...</g3>中选择自行提供的 ffmpeg。"
+  },
+  "501c85e9a033b5fd": {
+   "source": "<g1>Linux, macOS</g1><g2>Windows, Mac and Linux<x3/></g2>",
+   "text": "<g1>Linux、macOS</g1><g2>Windows、Mac 和 Linux<x3/></g2>"
   },
   "50344e9c00abc1e4": {
    "source": "<g1>Add to queue</g1> adds the ticked links to the <g2>Main download queue</g2>, as the import always did, and <g3>Start</g3> starts the queue as well. An <x4/> file still brings each download's referrer and cookies. See <g5>Link grabber and archives</g5>.",
@@ -7969,6 +8181,10 @@
   "515b8682acc68acc": {
    "source": "<g1>Toolbar buttons</g1> have as much room under their label as above their icon when the pointer is over them.",
    "text": "<g1>工具栏按钮</g1>在指针悬停时，标签下方的留白与图标上方的留白相同。"
+  },
+  "515e1035d5bcf607": {
+   "source": "<g1>Version 0.6 is here</g1> <g2>with <g3>the Android app</g3>, videos over every connection, and Windows and Linux on ARM.</g2> <g4>Download it</g4> <g5>·</g5> <g6>Star it on GitHub</g6>",
+   "text": "<g1>0.6 版本现已发布</g1>，<g2>带来 <g3>Android 应用</g3>、支持各类网络连接的视频下载，以及对 ARM 架构 Windows 和 Linux 的支持。</g2> <g4>立即下载</g4> <g5>·</g5> <g6>在 GitHub 上点赞</g6>"
   },
   "515e653a272d2d63": {
    "source": "<g1>The toolbar's buttons work again</g1>: Add URL, Add Torrent, Delete Completed, Options, Scheduler, Start Queue and the others did nothing when clicked in 0.2.3; their drop-down arrows did.",
@@ -8190,6 +8406,10 @@
    "source": "The folder the download is saved in (a torrent's or a gallery's own folder is in it).",
    "text": "下载保存到的文件夹（种子或图库的专属文件夹在其内部）。"
   },
+  "53c36d3bd5566d3a": {
+   "source": "<g1>Windows, macOS, Linux, browser add-on</g1><g2>Acceleration and resume<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux、浏览器扩展</g1><g2>加速与续传<x3/></g2>"
+  },
   "53c390f98ffa8c50": {
    "source": "Next image",
    "text": "下一张图片"
@@ -8238,6 +8458,10 @@
    "source": "Away from home",
    "text": "外出时"
   },
+  "5436ef759aeea19d": {
+   "source": "Click Start Download.",
+   "text": "点击“开始下载”。"
+  },
   "544baee63275b9ae": {
    "source": "MDM's privacy story is simple, and it is the strongest argument for the program after the price.",
    "text": "MDM 的隐私政策很简单，这是该程序除了价格之外最有力的论据。"
@@ -8269,6 +8493,10 @@
   "548e835fe163a7dd": {
    "source": "To add a download instead, send <x1/>.",
    "text": "若要添加下载，请发送<x1/>。"
+  },
+  "54bc2c2a602f18bd": {
+   "source": "<g1>Linux and Mac too.</g1> Builds with every release, if you use more than Windows. Linux is supported since version 0.5.0, checked on GNOME, KDE Plasma, Xfce and Cinnamon; macOS builds come with every release too.",
+   "text": "<g1>同样支持 Linux 和 Mac。</g1>如果您不仅使用 Windows，每个版本均提供相应构建。Linux 自 0.5.0 版起提供支持，已在 GNOME、KDE Plasma、Xfce 和 Cinnamon 上完成验证；macOS 构建版本也随每次发布一同提供。"
   },
   "54beedf1bc342dca": {
    "source": "<g1>Download the APK</g1><g2>Full version</g2>",
@@ -8510,6 +8738,10 @@
    "source": "Switch in five minutes",
    "text": "五分钟内切换"
   },
+  "571986a6696d86d1": {
+   "source": "<g1>server</g1><g2>Server mode<x3/></g2>",
+   "text": "<g1>服务器</g1><g2>服务器模式<x3/></g2>"
+  },
   "5725bb2cdefdf202": {
    "source": "It stays out of the way",
    "text": "不遮挡视线，保持整洁"
@@ -8617,6 +8849,10 @@
   "5825a9c27ba24869": {
    "source": "<g1><g2>Keyboard shortcuts</g2></g1> — every key the main window answers, and screen readers.",
    "text": "<g1><g2>键盘快捷方式</g2></g1> — 主窗口响应的每个按键，以及屏幕阅读器。"
+  },
+  "582a4deb310d4854": {
+   "source": "<g1>Windows, macOS, Linux, Android</g1><g2>Site rules<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux、Android</g1><g2>站点规则<x3/></g2>"
   },
   "5845a87a793f1576": {
    "source": "Version 0.6.0 <g1>coming</g1>",
@@ -9106,6 +9342,10 @@
    "source": "<g1>Freeze reports say what kind of freeze it was</g1> (<g2>#57</g2>): MDM measures how much processor time the window got while it didn't answer. The report then says whether it ran all along (a loop), waited (a deadlock, or the disk or the network), or hardly ran at all, which means a computer too busy to run MDM or slow to load it from disk, most likely not a bug in MDM. Those last ones share one signature, so they find one issue instead of many.",
    "text": "<g1>冻结报告说明了冻结的类型</g1>（<g2>#57</g2>）：MDM 会测量窗口在无响应时获得了多少处理器时间。报告会说明它是始终运行（循环）、等待（死锁，或磁盘或网络），还是几乎没有运行，这意味着电脑太忙无法运行 MDM 或从磁盘加载速度慢，很可能不是 MDM 的错误。最后一种情况共享一个签名，因此它们会找到一个问题而不是多个问题。"
   },
+  "5d5e6010f8729d6b": {
+   "source": "<g1>Delivery options</g1><g2>Version 0.6.0 · free for everyone</g2>",
+   "text": "<g1>分发方式</g1><g2>版本 0.6.0 · 所有人皆可免费使用</g2>"
+  },
   "5d744cf04e967066": {
    "source": "Can I use it without installing it? — Mister Download Manager",
    "text": "我可以不安装就使用它吗？— Mister Download Manager"
@@ -9426,6 +9666,10 @@
    "source": "Can other programs or scripts control MDM?",
    "text": "其他程序或脚本可以控制 MDM 吗？"
   },
+  "60757b6ab6241fa1": {
+   "source": "<g1>Windows, macOS, Linux, Android</g1><g2>Licence<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux、Android</g1><g2>许可证<x3/></g2>"
+  },
   "607cb93542fb94f9": {
    "source": "<g1>The extension's popup: Open Mister Download Manager shows whole</g1> (<g2>#164</g2>): on Linux, whose fonts are wider, and in longer languages, the button was cut to \"Open Mister Do…\". Each button is now as wide as its text, and Options moves below it when both don't fit on one line.",
    "text": "<g1>扩展程序的弹出窗口：“打开 Mister Download Manager”完整显示</g1> (<g2>#164</g2>)：在字体较宽的 Linux 系统上，以及在文本较长的语言中，按钮会被截断为“打开 Mister Do…”。现在每个按钮的宽度都与文本一致，当两个按钮无法放在一行时，“选项”会移到其下方。"
@@ -9461,6 +9705,10 @@
   "60bfea57686a0f37": {
    "source": "<g1>Video and sound files</g1> the page played (MP4, WebM, MP3 and the like), with their size and, for a video, its picture size.",
    "text": "<g1>页面播放的视频和音频文件</g1>（MP4、WebM、MP3 等），显示文件大小；如果是视频，还会显示画面尺寸。"
+  },
+  "60cfd63b5f99d4b2": {
+   "source": "<g1>Send to</g1><g2>Hand a download to your phone or another computer on your network, from the right-click menu.</g2>",
+   "text": "<g1>发送到</g1><g2>通过右键菜单直接将下载任务发送到局域网内的手机或其他电脑。</g2>"
   },
   "60d28e32899eb074": {
    "source": "<g1>GNU GPL 3.0</g1><g2>free software, for good</g2>",
@@ -9622,6 +9870,10 @@
    "source": "4. Decide what happens at the end (optional)",
    "text": "4. 决定结束时发生什么（可选）"
   },
+  "61ecd6876ea04e0f": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Preview while downloading<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux</g1><g2>下载时预览<x3/></g2>"
+  },
   "620f5bd531aef60b": {
    "source": "Control MDM from your phone's browser",
    "text": "通过手机浏览器控制 MDM"
@@ -9733,6 +9985,10 @@
   "6382e11a1d15a992": {
    "source": "The tray icon's panel (a click on the icon) and mini mode list the same rows. The panel opens over the icon and closes again as soon as you click elsewhere; mini mode is a window that stays until you close it.",
    "text": "托盘图标面板（点击托盘图标弹出）和迷你模式显示相同的任务行。面板弹出在图标上方，点击其他位置即刻关闭；迷你模式则是一个独立窗口，在主动关闭前始终保持显示。"
+  },
+  "6385f0305d6b1113": {
+   "source": "<g1>Connection check</g1><g2>An antivirus, a firewall rule, a proxy, a DNS or a VPN in the way, named, with the steps to fix it.</g2>",
+   "text": "<g1>连接检查</g1><g2>排查阻碍连接的杀毒软件、防火墙规则、代理、DNS 或 VPN，明确指出问题并提供解决步骤。</g2>"
   },
   "63864f0ddcaa9a14": {
    "source": "to download only files you have the right to download, and to respect copyright and the terms of the sites you download from;",
@@ -9850,6 +10106,10 @@
    "source": "the <x1/> file, and its folder of icons if it has one;",
    "text": "该 <x1/> 文件，以及其图标文件夹（如果有）；"
   },
+  "647ff2bf09fb73e9": {
+   "source": "<g1>Contents</g1><g2>39 features, every one free</g2>",
+   "text": "<g1>目录</g1><g2>39 项功能，全部免费</g2>"
+  },
   "648b3c118f4bb30b": {
    "source": "<g1>The project on GitHub</g1><g2>Code, issues and every release</g2>",
    "text": "<g1>GitHub 上的项目</g1><g2>代码、问题和所有发布版本</g2>"
@@ -9941,6 +10201,10 @@
   "6627b3066d11903f": {
    "source": "<g1>The sound's language</g1><g2>A video with several sound languages lets you pick one.</g2>",
    "text": "<g1>音频语言选择</g1><g2>多语言音轨视频支持自由选择所需语言。</g2>"
+  },
+  "662c3c7d40ad9a0e": {
+   "source": "<g1>Windows, macOS, Linux, Android</g1><g2>Settings transfer<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux、Android</g1><g2>设置迁移<x3/></g2>"
   },
   "662e8cdda4078826": {
    "source": "32 MiB, one connection in three crawls at 128 KB/s",
@@ -10190,6 +10454,10 @@
    "source": "When a download comes from a form you submitted, it passes <g1>the form's data</g1> too, so MDM can submit it again. It notes the data of forms you submit (in memory, used for two minutes at most, never stored) only for that.",
    "text": "当下载来自您提交的表单时，它也会传递<g1>表单数据</g1>，以便 MDM 可以再次提交。它只为此目的记录您提交的表单数据（在内存中，最多使用两分钟，从不存储）。"
   },
+  "695b004e6c0105e0": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Windows, Mac and Linux<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux</g1><g2>Windows、Mac 和 Linux<x3/></g2>"
+  },
   "69662d745c57ca02": {
    "source": "MDM downloads the pictures of a gallery (a Wikimedia Commons category, a Flickr album, a DeviantArt gallery, an Imgur album and many more) with the help of <g1>gallery-dl</g1>, a free program that reads several hundred sites. Like yt-dlp for videos, it's an optional helper: MDM installs it the first time you need it, or uses your own copy.",
    "text": "MDM 借助 <g1>gallery-dl</g1>（一个可读取数百个网站的免费程序）下载图库中的图片（如维基共享资源分类、Flickr 相册、DeviantArt 图库、Imgur 相册等）。它和 yt-dlp 视频下载工具一样，是一个可选的辅助程序：MDM 会在您首次需要时安装它，或使用您已有的副本。"
@@ -10270,6 +10538,10 @@
    "source": "Looking links up",
    "text": "查找链接"
   },
+  "6a39dbc5f570f169": {
+   "source": "<g1>macOS Intel</g1><g2>.dmg · Macs with an Intel processor</g2>",
+   "text": "<g1>macOS Intel</g1><g2>.dmg · 搭载 Intel 处理器的 Mac</g2>"
+  },
   "6a3e3e5c75482fe1": {
    "source": "Contribute — Mister Download Manager",
    "text": "贡献 — Mister Download Manager"
@@ -10277,6 +10549,10 @@
   "6a404128afe84a22": {
    "source": "A freeze whose report shows the window thread inside the graphics driver as it shows a frame (<x1/> or <x2/> for Intel, <x3/> for NVIDIA, <x4/> for AMD, under <x5/>) is the driver's OpenGL stuck, not MDM: on Windows, choose <g6>View → Draw with → Direct3D</g6> (the default) and restart MDM, and update the graphics driver. If <g7>Draw with</g7> says Direct3D didn't start there, the line under it says why; MDM then remembers the freeze and draws with WARP from the next start.",
    "text": "如果报告显示窗口线程在图形驱动程序内部显示帧时卡住（英特尔为 <x1/> 或 <x2/>，NVIDIA 为 <x3/>，AMD 为 <x4/>，在 <x5/> 下），则是驱动程序的 OpenGL 卡住，而不是 MDM：在 Windows 上，选择“<g6>视图 → 绘制方式 → Direct3D</g6>”（默认）并重新启动 MDM，然后更新图形驱动程序。如果“<g7>绘制方式</g7>”显示 Direct3D 未在此处启动，其下方的行会说明原因；MDM 随后会记住卡顿并在下次启动时使用 WARP 绘制。"
+  },
+  "6a5c1d16daf5c036": {
+   "source": "A free, open-source download manager for Android: downloads that keep going and resume, videos in the quality you pick, torrents file by file, queues and a browser that blocks ads. Download the APK; Google Play comes later.",
+   "text": "一款适用于 Android 的免费开源下载管理器：持续下载与断点续传、自选清晰度的视频下载、逐文件管理的种子下载、下载队列，以及自带广告拦截的浏览器。立即下载 APK；Google Play 版本随后推出。"
   },
   "6a658020a3c19e30": {
    "source": "Other systems and files",
@@ -10393,6 +10669,10 @@
   "6b957cd1180602a0": {
    "source": "How many connections does it use?",
    "text": "它使用多少个连接？"
+  },
+  "6b9acc5322aa50dc": {
+   "source": "MDM 0.6.0",
+   "text": "MDM 0.6.0"
   },
   "6ba170458f12182a": {
    "source": "Many link sites have a <g1>Click'n'Load</g1> button that sends their links straight to a download manager on your computer, as JDownloader's documentation for web sites describes. Turn it on in <g2>Options → Archives and Link grabber → Accept Click'n'Load from web pages</g2> (off by default). MDM then listens on port 9666 of this computer only, and the links a page sends open in Link grabber, with the page's package name and archive password.",
@@ -10758,6 +11038,10 @@
    "source": "To control MDM from a phone without installing anything on it, see <g1>Remote control</g1>.",
    "text": "如需在不安装任何应用的情况下通过手机控制 MDM，请参阅<g1>远程控制</g1>。"
   },
+  "6f007dc461f28363": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Live streams and parts of videos<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux</g1><g2>直播流与视频片段<x3/></g2>"
+  },
   "6f082d0aaa31277a": {
    "source": "The dotted keyboard focus rectangle",
    "text": "虚线键盘焦点矩形"
@@ -10849,6 +11133,10 @@
   "6fa53e140b008679": {
    "source": "yt-dlp, gallery-dl and ffmpeg update themselves in the background, so a page that stopped working is often fixed without you doing anything.",
    "text": "yt-dlp、gallery-dl 和 ffmpeg 会在后台自动更新，失效的页面通常无需任何操作即可自动恢复正常。"
+  },
+  "6fb09290f79822c4": {
+   "source": "<g1>Android</g1><g2>Accessibility<x3/></g2>",
+   "text": "<g1>Android</g1><g2>无障碍<x3/></g2>"
   },
   "6fd74c9a6e95ff7a": {
    "source": "The service downloads the torrent on its own servers. The list shows how far it is, such as <g1>45% at Real-Debrid</g1>. A torrent the service already has is ready at once.",
@@ -11066,6 +11354,10 @@
    "source": "Mister Download Manager for Android — free download manager app, the APK with version 0.6, Google Play later",
    "text": "Android 版 Mister Download Manager — 免费下载管理器 App，0.6 版本提供 APK，后续上线 Google Play"
   },
+  "71a052911de963c1": {
+   "source": "<g1>macOS, Windows, Linux</g1><g2>Browser extension<x3/></g2>",
+   "text": "<g1>macOS、Windows、Linux</g1><g2>浏览器扩展<x3/></g2>"
+  },
   "71a7e2b9c6e51e05": {
    "source": "For a ZIP on a web server, tick just the files you need and MDM fetches only those. See <g1>Folders, Drive, GitHub and ZIPs</g1>.",
    "text": "对于网络服务器上的 ZIP 文件，只需勾选所需文件，MDM 便只会获取这些文件。详见<g1>文件夹、网盘、GitHub 与 ZIP</g1>。"
@@ -11097,6 +11389,10 @@
   "71d14444f997862f": {
    "source": "are a handful of colours (<x1/>, <x2/>, <x3/>, <x4/>, <x5/>, <x6/>, <x7/>, <x8/>, <x9/>) that MDM spreads over every control. <x10/> and <x11/> give each side its own.",
    "text": "是 MDM 分布到每个控件上的一些颜色（<x1/>、<x2/>、<x3/>、<x4/>、<x5/>、<x6/>、<x7/>、<x8/>、<x9/>）。<x10/> 和 <x11/> 为每一侧提供自己的颜色。"
+  },
+  "71e32da7d7937eba": {
+   "source": "<g1>Windows, macOS, Linux, server</g1><g2>aria2 RPC<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux、服务器</g1><g2>aria2 RPC<x3/></g2>"
   },
   "71e8648269f75657": {
    "source": "<g1>A playlist's subtitles</g1>: the same Subtitles row as for one video, applied to every video of the list, saved beside each one or put inside it.",
@@ -11148,7 +11444,7 @@
   },
   "7297ca101de5145e": {
    "source": "The list couldn't be read from GitHub when this page was built. Everyone is on GitHub meanwhile, in the project's <g1>pull requests</g1> and <g2>issues</g2>.",
-   "text": "构建此页面时无法从 GitHub 读取列表。与此同时，所有贡献者都在 GitHub 项目的 <g1>Pull Requests</g1> 和 <g2>Issues</g2> 中。"
+   "text": "生成此页面时无法从 GitHub 读取列表。与此同时，大家都在 GitHub 上该项目的 <g1>pull requests</g1> 和 <g2>issues</g2> 中。"
   },
   "729a19fc6ce418f9": {
    "source": "Reporting problems",
@@ -11374,6 +11670,10 @@
    "source": "<g1>Download complete's Open with... stayed in English</g1> in every other language (<g2>#80</g2>). The tool that collects MDM's texts for translation now also finds labels given through a window's own helpers, and checks in CI that it keeps finding them.",
    "text": "<g1>“下载完成”中的“打开方式…”在所有其他语言中仍显示为英文</g1> (<g2>#80</g2>)。现在，用于收集 MDM 文本进行翻译的工具也能找到通过窗口自身辅助功能提供的标签，并在持续集成中检查是否能持续找到它们。"
   },
+  "74b5b68d2c3679b1": {
+   "source": "Download File Info shows the file's name, its size and where it will be saved. The folder depends on the file's type: a ZIP goes to Downloads\\Compressed, a video to Downloads\\Video, and so on. Change the folder or the category if you like.",
+   "text": "“下载文件信息”会显示文件名、大小及保存位置。保存文件夹取决于文件类型：ZIP 文件会保存到 Downloads\\Compressed，视频保存到 Downloads\\Video，以此类推。您可以根据需要更改文件夹或分类。"
+  },
   "74b5f1291fcdbaad": {
    "source": "How it was measured",
    "text": "测量方法"
@@ -11381,6 +11681,10 @@
   "74bb91fd25c3f448": {
    "source": "<g1>Turn off computer when done</g1> — choose <g2>Shut down</g2>, <g3>Sleep</g3> or <g4>Hibernate</g4>.",
    "text": "<g1>完成后关闭计算机</g1> — 选择<g2>关机</g2>、<g3>睡眠</g3>或<g4>休眠</g4>。"
+  },
+  "74c549a0b7735d60": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Scheduler and queues<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux</g1><g2>计划任务和队列<x3/></g2>"
   },
   "74ceb53de40e5613": {
    "source": "Why the download manager can't connect, and the fix — Mister Download Manager",
@@ -11601,6 +11905,10 @@
   "777709ef3073912d": {
    "source": "Tasks → Link grabber...",
    "text": "任务 → 链接抓取器..."
+  },
+  "777ae2847a510483": {
+   "source": "The first time, MDM needs its video helper. Click Install yt-dlp (about 23 MB). MDM downloads it from its official release and checks it before use.",
+   "text": "首次使用时，MDM 需要视频辅助组件。点击“安装 yt-dlp”（约 23 MB）。MDM 会从其官方发布页面下载并在使用前完成校验。"
   },
   "779087167d42d605": {
    "source": "Tools that keep themselves current",
@@ -11918,9 +12226,17 @@
    "source": "Testing archives",
    "text": "测试压缩包"
   },
+  "7b67d7ef977f6ff1": {
+   "source": "Check Save to and File name. The name comes from the video's title; change it if you like.",
+   "text": "核对“保存到”和“文件名”。文件名默认取自视频标题，如有需要可自行修改。"
+  },
   "7b75149d61c4c0ff": {
    "source": "A download that is running isn't deleted. Stop it first.",
    "text": "正在下载的任务不会被删除。请先停止下载。"
+  },
+  "7b7f358503cb65e8": {
+   "source": "<g1>command line, server</g1><g2>Command line<x3/></g2>",
+   "text": "<g1>命令行、服务器</g1><g2>命令行<x3/></g2>"
   },
   "7b92c2e716b39fbf": {
    "source": "<g1>Alt+Down</g1> or <g2>F4</g2>",
@@ -12130,6 +12446,10 @@
    "source": "MDM checks its own downloads too",
    "text": "MDM 也会检查自己的下载"
   },
+  "7da919c64c689428": {
+   "source": "Windows on ARM",
+   "text": "Windows on ARM"
+  },
   "7db0ca0300378ca5": {
    "source": "Hang up, Exit and Turn off wait until no download is running or finishing any more, the ones outside the queue too, so nothing is cut off halfway. Finishing counts every step MDM takes after the last byte: the file written and named, its archive tested or extracted, the file moved. Until then MDM shows <g1>Waiting for 2 downloads to finish</g1> (the number goes down as they finish), and <g2>Cancel</g2> stops it all. The 30-second countdown starts once the last one is done; a download that starts during it (a queue's next file) makes MDM wait again. A download that fails or that you stop counts as done, and downloads waiting in a queue that isn't running don't count.",
    "text": "“挂断”、“退出”和“关闭”会一直等待，直到没有正在运行或正在完成的下载（包括队列之外的下载），以防任务中途被切断。“正在完成”包含 MDM 在下载完最后一个字节后执行的所有步骤：写入文件并命名、测试或解压压缩包、移动文件。在此之前，MDM 会显示<g1>等待 2 个下载完成</g1>（数字随着任务完成而递减），点击<g2>取消</g2>即可停止全部操作。最后一个任务完成后，将开始 30 秒倒计时；倒计时期间若有新下载开始（如队列中的下一个文件），MDM 将重新进入等待状态。失败或已手动停止的下载计为已完成，而未运行队列中处于等待状态的下载则不计入。"
@@ -12145,6 +12465,10 @@
   "7dcd3c434d13b000": {
    "source": "<x1/><g2>A Nix flake, for NixOS</g2>",
    "text": "<x1/><g2>NixOS 的 Nix flake</g2>"
+  },
+  "7ddfe784e5ce9933": {
+   "source": "<g1>Windows, macOS, Linux, command line</g1><g2>Live streams and parts of videos<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux、命令行</g1><g2>直播流与视频片段<x3/></g2>"
   },
   "7de0ee28024da88e": {
    "source": "<g1>Tasks → Torrent settings → Open magnet links and .torrent files with Mister Download Manager</g1> does write to the registry, for your Windows account only. Leave it off to keep the portable copy registry-free.",
@@ -12470,6 +12794,10 @@
    "source": "A download's progress.",
    "text": "下载进度。"
   },
+  "808ae6dce49eb8c1": {
+   "source": "<g1>aria2 RPC</g1><g2>AriaNg, browser add-ons made for aria2, NAS tools and scripts send their downloads to MDM, unchanged.</g2>",
+   "text": "<g1>aria2 RPC</g1><g2>AriaNg、专为 aria2 开发的浏览器扩展、NAS 工具和脚本均可直接将下载任务发送给 MDM，无需任何修改。</g2>"
+  },
   "808baf7055af563c": {
    "source": "Adding downloads — Mister Download Manager help",
    "text": "添加下载 — Mister Download Manager 帮助"
@@ -12654,6 +12982,10 @@
    "source": "Yes. Copy a link to a file and MDM offers to download it at once (<g1>Options → General → Offer to download links copied to the clipboard</g1>, on by default). You can also paste links into <g2>Add URL</g2>, drag them onto the drop target, add a whole batch, or use the command line. See <g3>Adding downloads</g3>.",
    "text": "是的。复制文件链接后，MDM 会立即提供下载（<g1>选项 → 常规 → 提供下载复制到剪贴板的链接</g1>，默认开启）。您也可以将链接粘贴到<g2>添加 URL</g2>中，将其拖放到目标区域，添加一整批，或使用命令行。请参阅<g3>添加下载</g3>。"
   },
+  "8280bd3bcd5d0a14": {
+   "source": "For Linux on x86-64 (and ARM64 from version 0.6.0): an AppImage for most distributions, a <x1/> for Ubuntu, Debian, Mint and Pop!_OS, an <x2/> for Fedora, openSUSE and RHEL, and a <x3/> of the plain programs. For macOS 11 and later, on Apple Silicon or Intel, <x4/> files. Please <g5>tell me how it went</g5>, good or bad.",
+   "text": "Linux（x86-64，自 0.6.0 版本起支持 ARM64）：适用于大多数发行版的 AppImage，适用于 Ubuntu、Debian、Mint 和 Pop!_OS 的 <x1/>，适用于 Fedora、openSUSE 和 RHEL 的 <x2/>，以及包含独立程序的 <x3/>。macOS 11 及更高版本（Apple Silicon 或 Intel）：提供 <x4/> 文件。无论体验好坏，都欢迎<g5>反馈使用情况</g5>。"
+  },
   "8280e63f080ff09e": {
    "source": "Any video, the quality you pick",
    "text": "任意视频，任选画质"
@@ -12757,6 +13089,10 @@
   "83b7e1529c1cbdec": {
    "source": "0.00 s",
    "text": "0.00 秒"
+  },
+  "83b9bd3a42998d8b": {
+   "source": "Windows 7 SP1, 64-bit",
+   "text": "Windows 7 SP1，64 位"
   },
   "83bc5f03742ca141": {
    "source": "<g1>Contents</g1><g2>39 features, every one free · 12 coming with version 0.6.0</g2>",
@@ -12969,6 +13305,10 @@
   "85721278f9a51fe0": {
    "source": "A download that fails because of the network or a busy server starts again, as many times as you choose. A server that is down is waited out for up to ten minutes.",
    "text": "因网络故障或服务器繁忙而失败的下载会自动重新开始，重试次数可自行设定。若服务器宕机，最多等待 10 分钟。"
+  },
+  "85791424e0f85c3d": {
+   "source": "<g1>Windows 7 SP1</g1> with its updates and a graphics driver with OpenGL 2.1: the Windows 7 files above (<g2>what differs there</g2>).",
+   "text": "已安装更新且显卡驱动支持 OpenGL 2.1 的 <g1>Windows 7 SP1</g1>：使用上方 Windows 7 对应文件（<g2>差异说明</g2>）。"
   },
   "857a2c8f99d2b676": {
    "source": "links that go straight to a picture, such as a thumbnail linking to its full size.",
@@ -13330,6 +13670,10 @@
    "source": "Keep <x1/> slots, such as <x2/> or <x3/>, exactly as they are. You can move them within the sentence.",
    "text": "保留<x1/>占位符（例如<x2/>或<x3/>），不要做任何更改。可以在句子中移动它们。"
   },
+  "88e95b0545faad18": {
+   "source": "<g1>macOS</g1><g2>Windows, Mac and Linux<x3/></g2>",
+   "text": "<g1>macOS</g1><g2>Windows、Mac 和 Linux<x3/></g2>"
+  },
   "88f10d99f14a2a09": {
    "source": "It works before you press play",
    "text": "无需先点击播放即可使用"
@@ -13578,6 +13922,10 @@
    "source": "For a ZIP on a web server, tick just the files you need and MDM fetches only those, not the whole archive.",
    "text": "对于网络服务器上的 ZIP 文件，只需勾选所需文件，MDM 就会仅抓取这些文件，而无需下载整个压缩包。"
   },
+  "8ba66265ed79c726": {
+   "source": "The real app, version 0.6.0 on Windows 11 · every screenshot on this site is unretouched.",
+   "text": "真实软件界面，Windows 11 上的 0.6.0 版本 · 本站所有截图均未经修图。"
+  },
   "8baa98dc243afbfd": {
    "source": "What a rule can set",
    "text": "规则可设置的内容"
@@ -13621,6 +13969,10 @@
   "8bfc1eb922329fc0": {
    "source": "The browser warns that the connection's certificate isn't trusted. That is expected: MDM made its own certificate, on your computer, and no public authority knows it. To be sure the page is your MDM's, open the warning's details: the certificate's <g1>SHA-256 fingerprint</g1> is the one <g2>Options → Remote</g2> shows. Then continue to the page (<g3>Advanced → Proceed</g3> in Chrome, <g4>Show details → visit this website</g4> in Safari).",
    "text": "浏览器会警告连接的证书不受信任。这是预期行为：MDM 在您的电脑上生成了自己的证书，任何公共机构都不知道它。为确保页面是您的 MDM 的，请打开警告详情：证书的<g1>SHA-256 指纹</g1>与<g2>选项 → 远程</g2>中显示的指纹一致。然后继续访问页面（Chrome 中为<g3>高级 → 继续</g3>，Safari 中为<g4>显示详情 → 访问此网站</g4>）。"
+  },
+  "8c2c58c14609cb47": {
+   "source": "The free, open-source download manager on your phone: background downloads that resume, video in the quality you pick, torrents, queues and an ad-blocking browser. Download the APK; Google Play comes later.",
+   "text": "手机上的免费开源下载管理器：支持后台断点续传、自选清晰度的视频下载、种子下载、下载队列，以及内置广告拦截的浏览器。立即下载 APK；Google Play 版本随后推出。"
   },
   "8c3034c70156f726": {
    "source": "On Unraid",
@@ -13830,6 +14182,10 @@
    "source": "MDM refused the request",
    "text": "MDM 拒绝了请求"
   },
+  "8e26502197fabe13": {
+   "source": "<g1>Windows, Android</g1><g2>Video downloads<x3/></g2>",
+   "text": "<g1>Windows、Android</g1><g2>视频下载<x3/></g2>"
+  },
   "8e3b601ff37588b4": {
    "source": "Which browser a look-up asks as",
    "text": "查询时伪装成哪种浏览器"
@@ -13885,6 +14241,10 @@
   "8ee879ffb9084c1f": {
    "source": "A button for each type found (<g1>JPEG</g1>, <g2>PNG</g2>, <g3>WEBP</g3>, <g4>GIF</g4>, <g5>AVIF</g5>, <g6>SVG</g6>, ..., <g7>Other</g7>), with how many of each: click one to leave that type out, again to take it back. The type is what the address says (its file extension, or the format an image service names in it).",
    "text": "为每种找到的类型（<g1>JPEG</g1>、<g2>PNG</g2>、<g3>WEBP</g3>、<g4>GIF</g4>、<g5>AVIF</g5>、<g6>SVG</g6>、...、<g7>其他</g7>）提供一个按钮，并显示每种类型的数量：点击一次可排除该类型，再次点击可恢复。类型由地址决定（其文件扩展名，或图片服务在其中命名的格式）。"
+  },
+  "8ef6d009167a07ce": {
+   "source": "Windows 10 and 11 is the main platform, on 64-bit PCs (x64); from version 0.6.0, on Windows on ARM PCs and 32-bit Windows 10 too, each with files of its own. Linux is supported too, with an AppImage, a .deb, an .rpm and a .tar.gz in every release: since version 0.5.0 it isn't experimental any more, and it is checked on GNOME, KDE Plasma, Xfce and Cinnamon, in Wayland sessions too, and its packages in clean Ubuntu, Debian and Fedora systems. Still to come there: the Flatpak Firefox isn't checked yet, and screen readers (Orca) don't read MDM's windows yet. macOS builds (.dmg) come with every release too. For phones, an Android app comes with version 0.6.0: see \"Is there an Android app?\" below. See Windows, Mac and Linux and Download.",
+   "text": "Windows 10 和 11 是主要支持的平台，适用于 64 位 PC (x64)；自 0.6.0 版本起，也支持 Windows on ARM PC 和 32 位 Windows 10，均提供独立安装文件。Linux 同样受支持，每个版本都提供 AppImage、.deb、.rpm 和 .tar.gz：自 0.5.0 版本起已不再是实验性支持，并在 GNOME、KDE Plasma、Xfce 和 Cinnamon 下进行了测试，包括在 Wayland 会话中，同时还在干净的 Ubuntu、Debian 和 Fedora 系统中对其安装包进行了验证。Linux 仍有待完善之处：尚未测试 Flatpak 版 Firefox，且屏幕阅读器 (Orca) 暂无法朗读 MDM 的窗口。每个版本也均提供 macOS 构建版本 (.dmg)。手机方面，0.6.0 版本将推出 Android 应用：参见下方的“有 Android 应用吗？”。另请参阅 Windows、Mac 和 Linux 以及下载。"
   },
   "8f04ec0bf51d3f52": {
    "source": "A button's bottom edge on the phone",
@@ -14029,6 +14389,10 @@
   "90c8ed13d43705c0": {
    "source": "Works the way you do<x1/>",
    "text": "顺应您的使用习惯<x1/>"
+  },
+  "90f21fee95d01120": {
+   "source": "<g1>Export and import settings</g1><g2>Save your settings in a file, or copy them as text to paste on another computer or phone, and see every change before it is made.</g2>",
+   "text": "<g1>导出和导入设置</g1><g2>将设置保存为文件，或复制为文本粘贴到其他电脑或手机上，并在应用更改前逐项预览。</g2>"
   },
   "90f3bcea2077881f": {
    "source": "To send your changes:",
@@ -14634,6 +14998,10 @@
    "source": "A stopped download goes on with the files not fetched yet; one stopped part-way is fetched again.",
    "text": "已停止的下载任务会继续下载尚未获取的文件；已部分停止的文件会重新获取。"
   },
+  "965f9651e32a34c4": {
+   "source": "Get Mister Download Manager 0.6.0",
+   "text": "获取 Mister Download Manager 0.6.0"
+  },
   "966514931bfcbca7": {
    "source": "the theme's, drawn by MDM",
    "text": "主题边框，由 MDM 绘制"
@@ -15070,6 +15438,10 @@
    "source": "The changes apply when you click <g1>OK</g1> in Options.",
    "text": "当您在“选项”中点击 <g1>确定</g1> 时，更改将生效。"
   },
+  "9a4838448b7b1d2d": {
+   "source": "With launch at login MDM waits in the Mac's menu bar; a right-click lists downloads with their percentage. On macOS, not yet tried on a real Mac.",
+   "text": "开启登录时启动后，MDM 会常驻 Mac 菜单栏；右键点击即可列出下载任务及其进度百分比。适用于 macOS，尚未在真实 Mac 设备上测试。"
+  },
   "9a73f9f579495b43": {
    "source": "<g1>Add</g1>: a download's address or a magnet link, or a <x2/> file from the phone. Pick a <g3>Category</g3> (or let the file's type pick it), and <g4>When</g4>: <g5>Start now</g5>, or wait in a queue. A torrent is added with all its files, once MDM has read them (a magnet link can take a moment).",
    "text": "<g1>添加</g1>：下载地址或磁力链接，或手机中的<x2/>文件。选择一个<g3>类别</g3>（或让文件类型自动选择），以及<g4>何时</g4>：<g5>立即开始</g5>，或在队列中等待。一旦 MDM 读取了所有文件（磁力链接可能需要一些时间），就会添加一个包含所有文件的种子。"
@@ -15137,6 +15509,10 @@
   "9b191ff0c3c9dbb1": {
    "source": "How MDM knows:",
    "text": "MDM 如何得知："
+  },
+  "9b196ea50fd857a7": {
+   "source": "<g1>setup-win7-x86.exe</g1> · <g2>portable-win7-x86.zip</g2> · <g3>win7-x86.zip</g3>",
+   "text": "<g1>setup-win7-x86.exe</g1> · <g2>portable-win7-x86.zip</g2> · <g3>win7-x86.zip</g3>"
   },
   "9b3dde1851a80204": {
    "source": "<g1>Match case</g1> tells capitals apart. <g2>Match whole string only</g2> finds only an exact, complete match.",
@@ -15250,6 +15626,10 @@
    "source": "A Home page",
    "text": "主页"
   },
+  "9c79bbdfb90749d1": {
+   "source": "<g1>Windows, macOS, Linux, Android</g1><g2>Languages<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux、Android</g1><g2>语言<x3/></g2>"
+  },
   "9c859c5d00f135b8": {
    "source": "<g1>File name</g1> says the part: <x2/>. A name you type is kept as you typed it.",
    "text": "<g1>文件名</g1>显示部分内容：<x2/>。您输入的名称将按您输入的方式保留。"
@@ -15265,6 +15645,10 @@
   "9c9ab576ca2cdf29": {
    "source": "A file's row is its check box: tap it to take or leave the file. Under its name: its size and, on <g1>Torrent files</g1>, how much of it is here, or <g2>Skipped</g2>; and its priority when it isn't <g3>Normal</g3>. Its <g4>⋮</g4> button sets its priority (see <g5>File priorities</g5>).",
    "text": "文件整行均可作为复选框使用：轻点即可选择或排除该文件。名称下方显示：文件大小，在<g1>种子文件</g1>中还会显示已下载大小或<g2>已跳过</g2>；若优先级不是<g3>常规</g3>，还会显示其优先级。轻点其 <g4>⋮</g4> 按钮可设置优先级（参见<g5>文件优先级</g5>）。"
+  },
+  "9c9bcca34f0a8c37": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Speed limiter<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux</g1><g2>速度限制器<x3/></g2>"
   },
   "9ca9769a6e58b837": {
    "source": "Adding the links",
@@ -15534,6 +15918,10 @@
    "source": "<g1>This page</g1> in the toolbar button's popup lists the qualities of the video playing in the tab, with the same filters and the same lines as the button's menu: it is the menu's own list, so a filter you pick in one is the filter of the other. Pick a line to download it; the button over the video says how it goes. MDM looks the video up only when you open <g2>This page</g2>, never just because the popup opened.",
    "text": "工具栏按钮弹出窗口中的<g1>此页面</g1>列出了标签页中正在播放的视频画质，其过滤选项和列表项与视频上浮动按钮的菜单完全一致：两者使用同一份列表，因此在其中一处选择过滤选项，另一处也会同步生效。点击任一行即可下载；视频上方的按钮会提示下载进度。MDM 仅在您打开<g2>此页面</g2>时才会解析视频，绝不会仅因打开弹出窗口就进行解析。"
   },
+  "9f454a669acb7535": {
+   "source": "<g1>Linux</g1> on x86-64 and ARM64 with a desktop session, X11 or Wayland.",
+   "text": "运行桌面会话（X11 或 Wayland）的 x86-64 和 ARM64 架构 <g1>Linux</g1>。"
+  },
   "9f478902968ca400": {
    "source": "Install in three steps",
    "text": "三步安装"
@@ -15601,6 +15989,10 @@
   "9fed4ee943ba5a3f": {
    "source": "Tooltips' background",
    "text": "工具提示背景"
+  },
+  "9ff0eca5f1c78d03": {
+   "source": "Windows 7 SP1, 32-bit",
+   "text": "Windows 7 SP1，32 位"
   },
   "a005349660165dea": {
    "source": "<g1>Palette roles.</g1> <x2/> declares each role with a stable key (<x3/>, <x4/>, <x5/>…), a description and the classic look's light and dark values, written out (the classic look isn't derived). The shared painters (<x6/>, <x7/>, <x8/>, <x9/>) read them through <x10/> and <x11/> and decide each control's states from them; no painting code holds a colour of its own.",
@@ -15682,6 +16074,10 @@
    "source": "What each one says it offers, on its own website or in its code's README. A dash means it isn't among the features it lists, not that it can't be done.",
    "text": "每个下载管理器在其官网或代码的 README 中声称提供的功能。破折号表示其未列出该功能，不代表无法实现。"
   },
+  "a0d98a85e3c215f3": {
+   "source": "<g1>Windows</g1><g2>The download list (help)<x3/></g2>",
+   "text": "<g1>Windows</g1><g2>下载列表（帮助）<x3/></g2>"
+  },
   "a0e52e7669aece13": {
    "source": "Both apps on the same PC, downloading from a test server on that same PC, in alternating runs. It is a loopback test: it times the programs, not an internet connection. The server's own log says when each request arrived and when the last byte left, so nothing relies on either app's word.",
    "text": "两款应用在同一台电脑上，从同一台电脑上的测试服务器交替下载。这是一个回环测试：它测试的是程序，而不是互联网连接。服务器自己的日志记录了每个请求何时到达以及最后一个字节何时离开，因此结果不依赖于任何一个应用的数据。"
@@ -15753,6 +16149,10 @@
   "a186c2ecb83c1705": {
    "source": "Keep some speed for everything else",
    "text": "为其他任务保留一些速度"
+  },
+  "a188ffc4794a9aee": {
+   "source": "Yes: every release has builds for Linux and macOS. Linux is supported, checked on four desktops (GNOME, KDE Plasma, Xfce and Cinnamon); macOS builds come with every release too. Windows 10 and 11 are the main platform. <g1>More</g1>",
+   "text": "是：每个版本均提供适用于 Linux 和 macOS 的构建。已支持 Linux，并在四种桌面环境（GNOME、KDE Plasma、Xfce 和 Cinnamon）上完成验证；macOS 构建版本也随每次发布一同提供。Windows 10 和 11 为主要平台。<g1>更多</g1>"
   },
   "a1929a4367eebbb2": {
    "source": "Turn it on",
@@ -16126,6 +16526,10 @@
    "source": "The download list and settings are saved atomically to the data folder (<x1/>): <x2/> on Windows, <x3/> on Linux, <x4/> on macOS, a <x5/> folder beside a portable copy, or <x6/> (<x7/>). The browser host reads the same file for the capture rules, so a change in Options applies to the next captured download.",
    "text": "下载列表和设置以原子方式保存到数据文件夹 (<x1/>)：Windows 上的 <x2/>，Linux 上的 <x3/>，macOS 上的 <x4/>，便携式副本旁边的 <x5/> 文件夹，或 <x6/> (<x7/>)。浏览器主机读取相同的文件以获取捕获规则，因此“选项”中的更改适用于下一个捕获的下载。"
   },
+  "a4f4ee0d942d733a": {
+   "source": "Made for Windows, Linux and the Mac.",
+   "text": "专为 Windows、Linux 和 Mac 打造。"
+  },
   "a50148252cc8a544": {
    "source": "<g1>Version 0.2.0</g1> <g2>and later</g2>",
    "text": "<g1>0.2.0</g1> <g2>及更高版本</g2>"
@@ -16289,6 +16693,10 @@
   "a69373ac180f98a4": {
    "source": "The first build is long (up to an hour on a small server: the whole program is optimised as one). The image is small, about 175 MB: Debian's slim base, MDM's two programs and the certificates downloads are checked against. It needs no desktop libraries: MDM loads those only to open a window, which a server never does.",
    "text": "首次构建时间较长（在小型服务器上可能长达一小时：整个程序作为一个整体进行优化）。镜像很小，大约 175 MB：包含 Debian 的精简基础、MDM 的两个程序以及用于检查下载的证书。它不需要桌面库：MDM 仅在打开窗口时才加载这些库，而服务器从不打开窗口。"
+  },
+  "a693d9df421c346a": {
+   "source": "When it finishes, Download complete appears. Click Open to open the file, or Open folder to see it in Explorer.",
+   "text": "下载完成后，会弹出“下载完成”。点击“打开”即可打开文件，或点击“打开文件夹”在资源管理器中查看。"
   },
   "a698082f6963ef15": {
    "source": "Tools you already have are found",
@@ -16662,6 +17070,10 @@
    "source": "Use your own copies of yt-dlp and ffmpeg instead of MDM's.",
    "text": "使用您自己的 yt-dlp 和 ffmpeg 副本，而不是 MDM 内置的。"
   },
+  "aa14870091be3eba": {
+   "source": "<g1>Windows</g1><g2>Windows, Mac and Linux<x3/></g2>",
+   "text": "<g1>Windows</g1><g2>Windows、Mac 和 Linux<x3/></g2>"
+  },
   "aa1ab6951c7de9ce": {
    "source": "<g1>Windows: a slow start no longer turns Direct3D off</g1> (part of <g2>#280</g2>): MDM gives Direct3D 10 seconds to show its first frame, and goes back to OpenGL when it doesn't. Those 10 seconds counted MDM's own loading too (the list, the fonts, the icons), which can take that long by itself on a busy computer just after it starts, so Direct3D was taken for failing and OpenGL drew from then on. Only Direct3D's own time counts now. Crash and freeze reports say what drew, on which graphics card and driver (OpenGL's too), and why, near their top, where a report cut to fit still has it.",
    "text": "<g1>Windows：慢速启动不再关闭 Direct3D</g1>（<g2>#280</g2> 的一部分）：MDM 会给 Direct3D 10 秒时间来显示其第一帧，如果未显示则返回 OpenGL。这 10 秒也计算了 MDM 自身的加载时间（列表、字体、图标），这在刚启动的繁忙计算机上可能需要很长时间，因此 Direct3D 被认为是失败的，此后便使用 OpenGL 绘制。现在只计算 Direct3D 自身的时间。崩溃和冻结报告会在顶部附近说明绘制方式、使用的显卡和驱动程序（也包括 OpenGL 的），以及原因，即使报告被截断以适应空间，这些信息也仍然存在。"
@@ -16757,6 +17169,10 @@
   "ab07128daa051fbf": {
    "source": "The glow inside a button under the pointer, where the style draws one (Luna; transparent: none)",
    "text": "指针下按钮内部的光晕，如果样式有绘制（Luna；透明：无）"
+  },
+  "ab0d04852d37c2ca": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Torrents<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux</g1><g2>种子<x3/></g2>"
   },
   "ab100241dc57cf32": {
    "source": "Ctrl+F",
@@ -17174,6 +17590,10 @@
    "source": "IDM",
    "text": "IDM"
   },
+  "af312c4d93fdba8b": {
+   "source": "<g1>Windows, macOS, Linux, Android</g1><g2>Send to<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux、Android</g1><g2>发送到<x3/></g2>"
+  },
   "af32589cc5d46b71": {
    "source": "MDM 0.5.2",
    "text": "MDM 0.5.2"
@@ -17241,6 +17661,10 @@
   "afb8fb4785d0361e": {
    "source": "Delete the selected downloads from the list (asks first, unless you turned the question off; their files stay unless you tick the box)",
    "text": "从列表中删除所选下载（除非您关闭了询问，否则会先询问；除非您勾选了复选框，否则文件会保留）"
+  },
+  "afc2856ca090e5e2": {
+   "source": "<g1></g1>Windows 10/11, Linux and macOS",
+   "text": "<g1></g1>Windows 10/11、Linux 和 macOS"
   },
   "afc32cfba2a08d06": {
    "source": "Choose a download",
@@ -17342,6 +17766,10 @@
    "source": "Torrents resume fast after Wi-Fi or sleep, unlock their files when paused, skip files you did not tick and read more magnet links.",
    "text": "Wi-Fi 重连或休眠唤醒后快速恢复，暂停时立即释放文件占用，跳过未勾选的文件，并支持解析更多磁力链接。"
   },
+  "b112875d7c39d21f": {
+   "source": "<g1>Windows, macOS, Linux, Android</g1><g2>Questions and answers<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux、Android</g1><g2>问与答<x3/></g2>"
+  },
   "b11d8dfbcafa5912": {
    "source": "Is it safe to install?",
    "text": "安装安全吗？"
@@ -17369,6 +17797,10 @@
   "b132b005cfa29649": {
    "source": "Can I limit the download speed?",
    "text": "我可以限制下载速度吗？"
+  },
+  "b140724f0bbdb2f3": {
+   "source": "<g1>Windows, macOS, Linux, browser add-on</g1><g2>Browser extension<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux、浏览器扩展</g1><g2>浏览器扩展<x3/></g2>"
   },
   "b14b4a114ab58052": {
    "source": "The line under the menu bar",
@@ -17497,6 +17929,10 @@
   "b25b5595e4410599": {
    "source": "<g1>Help opens the website's help pages, in your language</g1> (<g2>#227</g2>): <g3>Help contents</g3>, <g4>Tutorials</g4>, <g5>Scheduler and queues</g5>, <g6>Video downloads</g6>, the <g7>Help</g7> buttons of Options and the Scheduler, and the browser extension window's tutorial and help links opened the docs on GitHub (the Options and Scheduler buttons a page that wasn't there). They open misterdownloadmanager.com now, at the same section, in the interface language when the website has it (else English), and <g8>Home Page</g8> opens the website too. The command line's and the MCP server's help name the website's guide. Problem reports, releases and the source stay on GitHub.",
    "text": "<g1>帮助功能现在会打开网站的帮助页面，并显示您的语言</g1> (<g2>#227</g2>)：<g3>帮助内容</g3>、<g4>教程</g4>、<g5>计划程序和队列</g5>、<g6>视频下载</g6>、“选项”和“计划程序”中的<g7>帮助</g7>按钮，以及浏览器扩展窗口的教程和帮助链接，之前都打开 GitHub 上的文档（“选项”和“计划程序”按钮打开的页面不存在）。现在它们会打开 misterdownloadmanager.com 网站上对应的部分，如果网站支持界面语言，则显示该语言（否则显示英文），<g8>主页</g8>也会打开网站。命令行和 MCP 服务器的帮助会指明网站上的指南。问题报告、发布和源代码仍保留在 GitHub 上。"
+  },
+  "b2607330c2467330": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Accessibility<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux</g1><g2>无障碍<x3/></g2>"
   },
   "b260dbdaf5dd80a2": {
    "source": "Add Mister Download Manager to your browser: each browser found, with a button to its store page",
@@ -17790,6 +18226,10 @@
    "source": "Save and close the running app (the installer uses it before an upgrade).",
    "text": "保存并关闭正在运行的应用程序（安装程序会在升级前使用此开关）。"
   },
+  "b513db582d559d48": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Categories<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux</g1><g2>类别<x3/></g2>"
+  },
   "b516574775ef6df9": {
    "source": "<g1>A GitHub release</g1> (or <x2/>): every file of the release, unticked.",
    "text": "<g1>GitHub Release</g1>（或 <x2/>）：列出该 Release 的所有文件，默认未勾选。"
@@ -17878,6 +18318,14 @@
    "source": "What it doesn't hold yet",
    "text": "尚未绑定的内容"
   },
+  "b605a15966b3e9ec": {
+   "source": "<g1>Preview while downloading</g1><g2>Open a video or a song in your player from the start, while MDM goes on downloading the rest.</g2>",
+   "text": "<g1>边下边播</g1><g2>从开头直接在播放器中打开正在下载的视频或音乐，MDM 会在后台继续下载剩余部分。</g2>"
+  },
+  "b60cace4ec7a623c": {
+   "source": "Free, open-source download manager for Windows, Linux and macOS, with an Android APK. The IDM layout you know, 5× faster in our local benchmark: every connection at once, crash-safe resume, torrents, video from web pages, browser integration, 87 languages.",
+   "text": "适用于 Windows、Linux 和 macOS 的免费开源下载管理器，并提供 Android APK。延续您熟悉的 IDM 布局，在本地基准测试中提速可达 5 倍：多连接并发、崩溃安全断点续传、BT 种子、网页视频抓取、浏览器集成，并支持 87 种语言。"
+  },
   "b6149d04af86226a": {
    "source": "The next / previous tab (also <g1>Ctrl+Page Down</g1> / <g2>Page Up</g2>)",
    "text": "切换到下一个/上一个选项卡（也可使用 <g1>Ctrl+Page Down</g1> / <g2>Page Up</g2>）"
@@ -17913,6 +18361,10 @@
   "b67c5904156464ca": {
    "source": "its name and type, its size (how much has come while it downloads, with its progress bar) and its status;",
    "text": "其名称和类型、大小（下载过程中已完成的部分，带有进度条）和状态；"
+  },
+  "b67c5bdc15379d46": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Video downloads<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux</g1><g2>视频下载<x3/></g2>"
   },
   "b67d5dbfec8472dd": {
    "source": "In <g1>Add URL</g1>'s address and <g2>Download File Info</g2>'s <g3>Save to</g3>, <g4>Up</g4> / <g5>Down</g5> go through the addresses and folders used before.",
@@ -18026,6 +18478,10 @@
    "source": "Every download keeps how long it took: the time it was actually downloading, added up over every run. Paused, queued or stopped time doesn't count, nor the time MDM was closed, the time it waited to retry after a lost connection, or a torrent's seeding. Its average speed is what came in over that time, so a download paused overnight isn't counted slow. Both are saved with the download and stay after a restart.",
    "text": "每个下载任务都会记录其实际耗时，即各次运行中实际处于下载状态的累计时间。暂停、排队或停止的时间均不计入，MDM 关闭的时间、连接断开后等待重试的时间以及种子做种时间也都不包含在内。平均速度指在此时间内接收的数据量除以该耗时，因此暂停过夜的下载不会被判定为速度缓慢。这两项数据均随下载任务一同保存，重启后依然保留。"
   },
+  "b75d6f7149487486": {
+   "source": "<g1>browser add-on</g1><g2>Image galleries<x3/></g2>",
+   "text": "<g1>浏览器扩展</g1><g2>图库<x3/></g2>"
+  },
   "b764b9ffc7008f2e": {
    "source": "The list's <g1>Save To</g1> column shows the folder each download is saved in, so a file you sent somewhere else is easy to spot. Click its title, or choose <g2>View → Arrange files → By Save Path</g2>, to sort the list by folder. An optional <g3>Download duration</g3> column (hidden by default) shows how long each download was actively running (<x4/> or <x5/>, excluding pauses and torrent seeding) and sorts by clicking its title. Like every column, right-click any column title to show or hide it, and drag it where you want it. <g6>Columns...</g6> in that menu (or <g7>View → Customize URL List...</g7>) opens a window to choose them all and their order at once, from the keyboard too.",
    "text": "列表中的<g1>保存到</g1>列显示每个下载的保存文件夹，方便您找到已发送到其他位置的文件。点击该列标题，或选择<g2>视图 → 整理文件 → 按保存路径</g2>，即可按文件夹对列表进行排序。可选的<g3>下载时长</g3>列（默认隐藏）显示每个下载任务实际运行了多长时间（<x4/>或<x5/>，不包括暂停和种子做种时间），点击其标题即可排序。与所有列一样，右键点击任意列标题即可显示或隐藏该列，并将其拖动到您想要的位置。该菜单中的<g6>列...</g6>（或<g7>视图 → 自定义 URL 列表...</g7>）会打开一个窗口，让您一次性选择所有列及其顺序，也可通过键盘操作。"
@@ -18133,6 +18589,10 @@
   "b86face263e9f2af": {
    "source": "We'd rather you knew. IDM has a site grabber that follows a whole website's pages (MDM's link grabber takes the links of one page), and many years of polish and compatibility fixes. MDM is new; if something you rely on is missing, <g1>ask for it</g1>.",
    "text": "我们宁愿您了解。IDM 有一个网站抓取器，可以跟踪整个网站的页面（MDM 的链接抓取器只抓取一个页面的链接），并且经过多年的完善和兼容性修复。MDM 是新程序；如果您依赖的某些功能缺失，<g1>请提出请求</g1>。"
+  },
+  "b87c0c375a5e8dd7": {
+   "source": "<g1>Measured, not claimed</g1><g2>A public, repeatable benchmark with the data.</g2>",
+   "text": "<g1>实测数据，绝非虚标</g1><g2>公开、可复现的基准测试，附带完整测试数据。</g2>"
   },
   "b886cc5ff82424bc": {
    "source": "<g1>A spare account, in a profile of its own</g1>: you don't have to lend yt-dlp your main account. Make a second profile in your browser, sign in to the site there with a spare account, and put that profile in <g2>Profile</g2> (its name, or its folder with <g3>...</g3>). yt-dlp reads that profile's cookies only. yt-dlp's developers advise this too: a site may limit an account it sees used by a program.",
@@ -18277,6 +18737,10 @@
   "b99a0c0293ff252a": {
    "source": "Windows 10/11 and Linux; macOS to try; <g1>Android (APK, with version 0.6)</g1>",
    "text": "Windows 10/11 和 Linux；macOS（测试版）；<g1>Android（APK，自 0.6 版起提供）</g1>"
+  },
+  "b9a59ab0d01142f8": {
+   "source": "<g1>Free, no catch</g1><g2>No ads, no account, no trial, no sign-up.</g2>",
+   "text": "<g1>完全免费，毫无保留</g1><g2>无广告、无需账号、无试用期、无需注册。</g2>"
   },
   "b9afffc1fb9b45f1": {
    "source": "Check that MDM can run here",
@@ -18738,6 +19202,10 @@
    "source": "On a Linux system without CA certificates (a minimal install without the <x1/> package), torrents still work: peers, the DHT and <x2/> trackers. An <x3/> tracker can't be checked there, so MDM skips it; install that package to use those too.",
    "text": "在没有 CA 证书的 Linux 系统上（未安装 <x1/> 软件包的最小化安装），种子仍然可以工作：对等节点、DHT 和 <x2/> 跟踪器。无法在此类系统上检查 <x3/> 跟踪器，因此 MDM 会跳过它；安装该软件包即可使用这些功能。"
   },
+  "be8e81de9af40801": {
+   "source": "<g1>macOS 11</g1> or later on Apple Silicon or Intel.",
+   "text": "搭载 Apple Silicon 或 Intel 处理器的 <g1>macOS 11</g1> 或更高版本。"
+  },
   "be977a71e686a263": {
    "source": "Questions and answers",
    "text": "常见问题"
@@ -18765,6 +19233,10 @@
   "befd7691ab10546c": {
    "source": "All files, extensions and checksums →",
    "text": "所有文件、扩展名和校验和 →"
+  },
+  "befe492db027a088": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Batch downloads<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux</g1><g2>批量下载<x3/></g2>"
   },
   "bf124e15a5fd6568": {
    "source": "Open the first menu (<g1>Tasks</g1>); on a Mac <g2>Ctrl+F2</g2>",
@@ -18910,6 +19382,10 @@
    "source": "<g1><g2>Carry MDM on a USB stick</g2></g1> — the portable copy, with downloads saved to the stick.",
    "text": "<g1><g2>随身携带 MDM</g2></g1> — 使用便携版，并将下载文件保存到 U 盘。"
   },
+  "c09b0f01409306bb": {
+   "source": "It's the same Mister Download Manager as on Windows, Linux and macOS: the same engine, the same free licence, rebuilt for a phone. On a computer, its browser add-on for Chrome, Edge, Firefox, Brave, Opera and Vivaldi hands it your downloads.",
+   "text": "它与 Windows、Linux 和 macOS 上的 Mister Download Manager 完全一致：相同的引擎，相同的免费开源许可，专为手机重新打造。在电脑上，适用于 Chrome、Edge、Firefox、Brave、Opera 和 Vivaldi 的浏览器扩展可自动接管您的下载任务。"
+  },
   "c0b1dbae9f215d5b": {
    "source": "A queue is a list of downloads that run in order, a few at a time. The Scheduler starts and stops queues by the clock, and decides what happens when a queue…",
    "text": "队列是按顺序运行的下载列表，每次运行少量下载。计划程序按时启动和停止队列，并决定当队列…"
@@ -18926,6 +19402,10 @@
    "source": "Free, open-source download manager for Windows and Linux, with macOS to try and an Android APK coming with version 0.6. The IDM layout you know, 5× faster in our local benchmark: every connection at once, crash-safe resume, torrents, video from web pages, browser integration, 87 languages.",
    "text": "适用于 Windows 和 Linux 的免费开源下载管理器，支持体验 macOS 版本，Android APK 将随 0.6 版本推出。采用熟悉的 IDM 布局，在本地基准测试中速度提升至 5 倍：多连接并发下载、防崩溃断点续传、支持 BT 种子、网页视频抓取、浏览器集成、支持 87 种语言。"
   },
+  "c0d6d6e3a3a3eba9": {
+   "source": "<g1>Windows 10 or 11</g1>, x64, ARM64 and 32-bit; about 100 MB of disk space.",
+   "text": "<g1>Windows 10 或 11</g1>，x64、ARM64 和 32 位；约 100 MB 磁盘空间。"
+  },
   "c0e72bb1ef9bbd74": {
    "source": "<g1>Mister Download Manager</g1> <g2>Open source · GPL-3.0</g2>",
    "text": "<g1>Mister Download Manager</g1> <g2>开源 · GPL-3.0</g2>"
@@ -18941,6 +19421,10 @@
   "c123aa98640ee0cd": {
    "source": "<g1>Downloads still go to the computer's Downloads folder</g1> unless you change it. To keep them with MDM, set each category's folder in <g2>Options → Save to</g2>. <g3>Carry MDM on a USB stick</g3> shows how.",
    "text": "除非更改设置，否则<g1>下载仍会保存到计算机的“下载”文件夹</g1>。要将下载文件保存在 MDM 所在位置，请在<g2>选项 → 保存到</g2>中设置各类别的文件夹。<g3>在 U 盘上携带 MDM</g3>介绍了具体操作方法。"
+  },
+  "c128fa65d52967e6": {
+   "source": "<g1>Windows, macOS, Linux, browser add-on</g1><g2>Video downloads<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux、浏览器扩展</g1><g2>视频下载<x3/></g2>"
   },
   "c149996bb80b8d95": {
    "source": "Pieces: the torrent's map, filling in.",
@@ -19066,6 +19550,10 @@
    "source": "<g1><x2/>Coming with version 0.6.0</g1><g3>Windows, Linux</g3><g4>Windows, Mac and Linux<x5/></g4>",
    "text": "<g1><x2/>即将在 0.6.0 版本推出</g1><g3>Windows、Linux</g3><g4>Windows、Mac 和 Linux<x5/></g4>"
   },
+  "c27c225c710cb53f": {
+   "source": "Windows <g1>10 and 11 · x64, ARM64 and 32-bit</g1>",
+   "text": "Windows <g1>10 和 11 · x64、ARM64 和 32 位</g1>"
+  },
   "c281dc13eb22554f": {
    "source": "Brave",
    "text": "Brave"
@@ -19089,6 +19577,10 @@
   "c29a7b29e51a8cbb": {
    "source": "<g1>Connect over uTP too (UDP)</g1> — on by default. uTP is BitTorrent over UDP. Many peers (qBittorrent's, µTorrent's, Transmission's and others) take uTP, and some take nothing else: without it, MDM can't reach those, and a torrent with few peers may find almost none. MDM tries TCP first and uTP when TCP doesn't answer within a second, on the same port it listens on, so uTP needs <g2>Accept incoming connections</g2> on. A SOCKS5 proxy carries only TCP, so with <g3>Use the proxy</g3> on, uTP is off. A chosen network adapter holds uTP's socket too.",
    "text": "<g1>也通过 uTP (UDP) 连接</g1> — 默认开启。uTP 是基于 UDP 的 BitTorrent 协议。许多对等节点（qBittorrent、µTorrent、Transmission 等）都支持 uTP，有些甚至只支持它：没有 uTP，MDM 就无法连接这些节点，对等节点较少的种子可能几乎找不到。MDM 会先尝试 TCP，如果 TCP 在一秒内没有响应，则在同一监听端口上尝试 uTP，因此 uTP 需要开启<g2>接受传入连接</g2>。SOCKS5 代理只传输 TCP，所以如果开启<g3>使用代理</g3>，uTP 将关闭。所选的网络适配器也持有 uTP 的套接字。"
+  },
+  "c2b052d749c0b02f": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Moving from IDM<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux</g1><g2>从 IDM 迁移<x3/></g2>"
   },
   "c2b17f921c10d685": {
    "source": ", beside the app",
@@ -19141,6 +19633,10 @@
   "c31622b1a542c888": {
    "source": "<g1>.dmg</g1> for Intel Macs",
    "text": "适用于 Intel Mac 的 <g1>.dmg</g1>"
+  },
+  "c31c23f9de3210ab": {
+   "source": "Nothing here is a promise for every site: sites change.",
+   "text": "此处的说明不保证适用于所有网站：网站会不断变化。"
   },
   "c3294ec072d479ee": {
    "source": "Smaller, faster video helpers",
@@ -19362,6 +19858,10 @@
    "source": "The tray icon's menu on Ubuntu's GNOME.",
    "text": "Ubuntu GNOME 上的托盘图标菜单。"
   },
+  "c554cbe9919e2e7f": {
+   "source": "Get the APK. Google Play comes later.",
+   "text": "获取 APK。Google Play 版本稍后推出。"
+  },
   "c555d24ed268bd57": {
    "source": "<g1><g2></g2>Listed on its site or in its code</g1><g3><g4></g4>Its site says so; no public code found</g3><g5><g6></g6>Not among the features it lists</g5><g7><g8>Windows</g8> released, <g9>Linux</g9> in beta or experimental</g7>",
    "text": "<g1><g2></g2>在其网站或代码中列出</g1><g3><g4></g4>其网站如是说；未找到公开代码</g3><g5><g6></g6>不在其列出的功能中</g5><g7><g8>Windows</g8> 已发布，<g9>Linux</g9> 处于测试版或实验阶段</g7>"
@@ -19369,6 +19869,10 @@
   "c55ce66b15a75c6b": {
    "source": "A document's type on its tile",
    "text": "文档磁贴上的文档类型"
+  },
+  "c563b3992f54db5a": {
+   "source": "<g1>Windows, Mac and Linux</g1><g2>Runs on Windows 10 and 11, installed or portable, on Linux, and on macOS (Apple Silicon and Intel).</g2>",
+   "text": "<g1>Windows、Mac 和 Linux</g1><g2>支持 Windows 10 和 11（安装版或便携版）、Linux 以及 macOS（Apple Silicon 与 Intel 芯片）。</g2>"
   },
   "c56b2e7a486a2cc8": {
    "source": "Found a big file on your computer that you want on your phone? Right-click it, choose Send to, and pick the device. It downloads there, or the finished file is handed over. Nothing goes through the internet.",
@@ -19742,6 +20246,10 @@
    "source": "The plain programs, for any distribution.",
    "text": "适用于任何发行版的纯程序。"
   },
+  "c9486d3246e508b4": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>The download list (help)<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux</g1><g2>下载列表（帮助）<x3/></g2>"
+  },
   "c951d2391df70c41": {
    "source": "A live stream is recorded as it plays. The progress window says <g1>Recording...</g1>. Click <g2>Stop and save</g2> when you have enough: MDM makes the recording an MP4 you can keep. The last few seconds before you stopped may be missing. If an MP4 can't be made, you get a <x3/> file that most players open.",
    "text": "直播会边播放边录制。进度窗口会显示<g1>正在录制…</g1>。录制足够内容后，点击<g2>停止并保存</g2>：MDM 会将录制内容转换为可保留的 MP4 文件。停止前的最后几秒内容可能会缺失。如果无法生成 MP4，则会生成多数播放器均可打开的 <x3/> 文件。"
@@ -19994,6 +20502,10 @@
    "source": "That button or control",
    "text": "该按钮或控件"
   },
+  "cbca4ee5183133db": {
+   "source": "For <g1><x2/>Linux</g1> and <g3><x4/>macOS</g3> too.",
+   "text": "同样适用于 <g1><x2/>Linux</g1> 和 <g3><x4/>macOS</g3>。"
+  },
   "cbcab1b56789a1b0": {
    "source": "This is the only part of MDM that waits for connections from outside. Downloads, MDM's DNS choice (Options → Connection → DNS), its updates and its helpers only connect out, so they never need a firewall exception; the browser extension and the automation API reach MDM on this computer only (127.0.0.1).",
    "text": "这是 MDM 唯一会等待外部连接的部分。下载、MDM 的 DNS 选择（选项 → 连接 → DNS）、更新和辅助程序都只发起外连，因此不需要防火墙例外；浏览器扩展和自动化 API 只会在这台计算机上连接 MDM（127.0.0.1）。"
@@ -20061,6 +20573,10 @@
   "cc389dbe3bc8952a": {
    "source": "Yes. The portable download is a zip: unzip it anywhere, a USB stick included, and run it. Your downloads list and settings stay in its own data folder, so…",
    "text": "可以。便携版以 ZIP 文件形式提供：解压到任意位置（包括 U 盘），然后运行即可。下载列表和设置会保存在程序自己的数据文件夹中，因此……"
+  },
+  "cc4ad6d19e557b44": {
+   "source": "Progress of all downloads shows on the icon in Linux docks that can draw it and in the macOS Dock. On macOS, and where the Linux dock can show it.",
+   "text": "支持绘制进度的 Linux 停靠栏以及 macOS 程序坞中，图标会显示所有下载的总进度。适用于 macOS 及支持该功能的 Linux 停靠栏。"
   },
   "cc4ec2722594dc5f": {
    "source": "Smaller and lighter",
@@ -20173,6 +20689,10 @@
   "cd5d07eb9607e523": {
    "source": "The help names Windows' screen readers, Narrator and NVDA. If you use a screen reader on Linux or macOS, please <g1>tell us how it goes</g1>.",
    "text": "帮助文档中提到了 Windows 的屏幕阅读器 Narrator 和 NVDA。如果您在 Linux 或 macOS 上使用屏幕阅读器，请<g1>告诉我们使用情况</g1>。"
+  },
+  "cd62ae40a33da7de": {
+   "source": "<g1>Site rules</g1><g2>Give one site its own proxy, its own name, its own headers or fewer connections, and leave everything else alone.</g2>",
+   "text": "<g1>站点规则</g1><g2>为特定站点单独指定代理、名称、请求标头或限制连接数，其他站点均不受影响。</g2>"
   },
   "cd6525d4afc20d70": {
    "source": "<g1>Turn it off, make it smaller, or see the sites it stays off</g1>: <g2>Options → General → Customize MDM Download panels in browsers → Edit...</g2>. <g3>Button size</g3> has a <g4>80%</g4>, <g5>100%</g5> or <g6>120%</g6> scale beside it, and is <g7>Automatic</g7> as installed (round in a feed and over a small player, its words over a big one), <g8>Full</g8> (its words wherever they fit) or <g9>Compact</g9> (only MDM's logo, the arrow and <g10>✕</g10>, on every video, as on a small one); after a click it still says what happened in words. Pages already open follow a change within a few seconds, without a reload.",
@@ -20310,6 +20830,10 @@
    "source": "To load it by hand instead (a browser that can't use the store, or a build of your own): its files are in the <x1/> folder where MDM is installed: <x2/> if you installed it for yourself, or <x3/> if you installed it for everyone. Every release also has them as their own download, <x4/> (unzip it first).",
    "text": "如果要手动加载（例如浏览器无法使用商店，或您使用的是自己构建的版本），扩展文件位于 MDM 安装目录下的 <x1/> 文件夹中：如果是为自己安装，则位于 <x2/>；如果是为所有人安装，则位于 <x3/>。每个版本也提供单独的扩展文件供下载，<x4/>（请先解压）。"
   },
+  "ce88fb7256bd77af": {
+   "source": "The Android app is out as an APK from GitHub, the full edition. A Google Play edition follows when its listing is public. Star the project on GitHub, and <g1>Watch → Custom → Releases</g1> there tells you when it is.",
+   "text": "Android 应用现已在 GitHub 上以 APK 形式发布，为完整版本。Google Play 版本将在其商店页面公开后上线。在 GitHub 上为本项目加星标，并通过 <g1>Watch → Custom → Releases</g1> 即可在发布时收到通知。"
+  },
   "ce9727469527dc7e": {
    "source": "Control your downloads from your phone — Mister Download Manager",
    "text": "用手机控制下载 — Mister Download Manager"
@@ -20346,6 +20870,10 @@
    "source": "<g1>Delete</g1> — remove a category, your own or a built-in one (not General or Torrents). MDM asks what happens to its downloads: <g2>Move its downloads to General</g2>, or <g3>Remove its downloads from the list</g3> (a download that is running moves to General instead). Their files stay where they are either way. From then on, files of its types go to another category that has them, or to General.",
    "text": "<g1>删除</g1> — 删除自定义类别或内置类别（常规和种子类别除外）。MDM 会询问如何处理该类别中的下载：<g2>将其下载移动到“常规”</g2>，或<g3>从列表中删除其下载</g3>（正在进行的下载会改为移至“常规”）。无论选择哪种方式，文件都会保留在原处。之后，该类别所含文件类型的文件会归入其他包含这些类型的类别，或归入“常规”。"
   },
+  "cf3ac9bcfff3b345": {
+   "source": "Download manager for Windows, Linux and macOS — Mister Download Manager",
+   "text": "适用于 Windows、Linux 和 macOS 的下载管理器 — Mister Download Manager"
+  },
   "cf4154e673636944": {
    "source": "Already have yt-dlp or ffmpeg for another program? Use those instead of a second copy: in <g1>Download video from a page</g1>, click <g2>Helpers...</g2>, then <g3>Use another program...</g3> beside yt-dlp or ffmpeg, and choose the program. MDM runs it once to check that it is that program, and uses it from then on, the command line too. MDM doesn't update a program you chose: keep it up to date yourself (yt-dlp: <x4/>, or your package manager). <g5>Use MDM's own copy</g5> goes back to the one MDM downloads and checks.",
    "text": "已经为其他程序准备了 yt-dlp 或 ffmpeg？可以使用现有版本，无需再下载一份：在<g1>从页面下载视频</g1>窗口中，点击<g2>帮助程序...</g2>，然后点击 yt-dlp 或 ffmpeg 旁边的<g3>使用其他程序...</g3>，并选择程序。MDM 会运行一次以确认它是相应程序，之后就会一直使用它，包括通过命令行使用。MDM 不会更新您选择的程序，请自行保持其为最新版本（yt-dlp：<x4/>，或使用您的包管理器）。点击<g5>使用 MDM 自己的副本</g5>，即可切换回 MDM 下载并验证的版本。"
@@ -20357,6 +20885,10 @@
   "cf7fbca474eba4f6": {
    "source": "MDM's folder for new downloads, connections, speed limit for all downloads, and the main queue's downloads at once (the last two can be changed).",
    "text": "MDM 新下载的文件夹、连接数、所有下载的速度限制，以及主队列中同时进行的下载数（后两者可更改）。"
+  },
+  "cf8948bda006b298": {
+   "source": "Version 0.6.0 · free and open source · no ads, no spyware, nothing bundled. <g1>What's new</g1> · <g2>Get it safely</g2>",
+   "text": "版本 0.6.0 · 免费且开源 · 无广告、无间谍软件、无捆绑内容。<g1>更新内容</g1> · <g2>安全获取</g2>"
   },
   "cf98a5beeacc1f82": {
    "source": "Report what's broken, ask for what's missing, fix a translation or send a pull request. The maintainer reads every issue.",
@@ -20561,6 +21093,10 @@
   "d1ac9b902780bb24": {
    "source": "<g1><x2/>Coming with version 0.6.0</g1><g3>Questions and answers<x4/></g3>",
    "text": "<g1><x2/>即将在 0.6.0 版本推出</g1><g3>常见问题解答<x4/></g3>"
+  },
+  "d1b60f5f0862f6ba": {
+   "source": "Download Mister Download Manager 0.6.0 — free for Windows, macOS and Linux",
+   "text": "下载 Mister Download Manager 0.6.0 — 适用于 Windows、macOS 和 Linux 的免费软件"
   },
   "d1b623f4013f4673": {
    "source": "A split button's other part while one is under the pointer",
@@ -21190,6 +21726,10 @@
    "source": "Adding and banning peers",
    "text": "添加和屏蔽用户"
   },
+  "d73aa32908fb8adf": {
+   "source": "<g1>browser add-on</g1><g2>The video button<x3/></g2>",
+   "text": "<g1>浏览器扩展</g1><g2>视频按钮<x3/></g2>"
+  },
   "d73aa4445d8bbe26": {
    "source": "On the <g1>Download rules</g1> tab, a rule adds the torrents of new articles whose titles match it, without asking:",
    "text": "在<g1>下载规则</g1>选项卡中，规则会自动添加标题匹配的新文章中的种子，无需询问："
@@ -21293,6 +21833,14 @@
   "d835a1659f05d750": {
    "source": "<g1>Streams</g1>: HLS (<x2/>) and DASH (<x3/>), the way most sites play long videos. Each stream is listed once, however many qualities its player switched between, with its qualities (<x4/>) and its length when the extension can read them. A stream whose address doesn't end in <x5/> or <x6/>, served as plain text, is found too: when you open the list (or press the download button over its player) and the player plays a stream, the extension reads the first few kilobytes of what that player fetched to recognise it. Nothing is read until you ask.",
    "text": "<g1>流媒体</g1>：HLS (<x2/>) 和 DASH (<x3/>)，这是大多数网站播放长视频的方式。无论播放器切换过多少种画质，每个流媒体只列出一次，并显示其画质 (<x4/>)，以及扩展程序能够读取的时长。如果流媒体地址不以 <x5/> 或 <x6/> 结尾，且以纯文本形式提供，也能检测到：打开列表（或在播放器上方点击下载按钮）时，如果播放器正在播放流媒体，扩展程序会读取播放器获取的前几千字节来识别流媒体。在您请求之前，不会读取任何内容。"
+  },
+  "d837c6d522b9bbf3": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Connection check<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux</g1><g2>连接检查<x3/></g2>"
+  },
+  "d838b767a970dd16": {
+   "source": "Windows 10/11, Linux and macOS",
+   "text": "Windows 10/11、Linux 和 macOS"
   },
   "d840a217a694ce9e": {
    "source": "5. No warranty",
@@ -21598,6 +22146,10 @@
    "source": "Your system's accent colour and contrast setting, followed as you change them, on Windows, Linux and macOS.",
    "text": "在 Windows、Linux 和 macOS 上，MDM 会跟随您更改系统强调色和对比度设置。"
   },
+  "dbab8b4481017dcc": {
+   "source": "Mister Download Manager for Android — free download manager app, the APK to download, Google Play later",
+   "text": "Android 版 Mister Download Manager — 免费下载管理器 App，现已提供 APK 下载，后续上线 Google Play"
+  },
   "dbb6b970d325294a": {
    "source": "Errors",
    "text": "错误"
@@ -21666,6 +22218,10 @@
    "source": "Backing up the list",
    "text": "备份下载列表"
   },
+  "dc803fb207006a8c": {
+   "source": "In your browser, right-click the link to the file and choose Copy link.",
+   "text": "在浏览器中右键点击文件链接，然后选择“复制链接”。"
+  },
   "dc85ff883b425207": {
    "source": "Type the new name while a download runs and it is applied when it completes.",
    "text": "在下载进行时输入新名称，任务完成后将自动应用。"
@@ -21725,6 +22281,10 @@
   "dceb8139f281f922": {
    "source": "Draw all of MDM's text in a font file of your own at a size from 75 to 150 percent, apart from zooming windows.",
    "text": "除缩放窗口外，可使用自选字体文件以 75% 至 150% 的大小渲染 MDM 的所有文字。"
+  },
+  "dcf7f6e60040a17f": {
+   "source": "<g1>Windows, macOS, Linux, Android</g1><g2>Archives<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux、Android</g1><g2>压缩包<x3/></g2>"
   },
   "dcfc39a9dd2666ad": {
    "source": "Releases",
@@ -21790,6 +22350,10 @@
    "source": "Command line and automation — Mister Download Manager help",
    "text": "命令行与自动化 — Mister Download Manager 帮助"
   },
+  "ddc1c313c51d1a43": {
+   "source": "MDM is built for 64-bit Windows 10 and 11, as an installer, a portable copy or a plain zip, and for Linux, checked on four desktops. Builds for macOS come with every release too.",
+   "text": "MDM 适用于 64 位 Windows 10 和 11，提供安装程序、便携版或普通 zip 压缩包；在 Linux 上已于四种桌面环境完成验证。每个版本也均提供 macOS 构建版本。"
+  },
   "ddccc7b718482a16": {
    "source": "Dropping links and files",
    "text": "拖放链接和文件"
@@ -21837,6 +22401,10 @@
   "de91aa24c4e3719d": {
    "source": "gallery-dl lists the gallery's pictures: where each one comes from and the name it gets in the folder. MDM's own downloader then brings them in, 4 at a time (fewer when the site answers that it's busy, as Wikimedia's does), under your speed limits (a change applies at once), and the progress window's connections table shows each one. gallery-dl then runs as before: it finds those pictures already there and fetches only what MDM couldn't have, such as a picture from a site that wants a sign-in or headers of its own. The log says how many each saved.",
    "text": "gallery-dl 会列出图库中的图片：每张图片的来源以及在文件夹中保存的名称。然后，MDM 自己的下载器会以每次 4 张图片的速度（当网站响应繁忙时，如维基媒体，会减少数量）下载它们，并遵循您的速度限制（更改会立即生效）。进度窗口的连接表格会显示每张图片的下载情况。之后，gallery-dl 会像之前一样运行：它会找到已存在的图片，并只抓取 MDM 无法获取的内容，例如需要登录或自定义请求头的网站上的图片。日志会说明每次保存了多少张图片。"
+  },
+  "dea585617a2b1971": {
+   "source": "<g1>Control MDM from your phone's browser</g1><g2>Paste a link on your phone and the computer downloads it.</g2>",
+   "text": "<g1>通过手机浏览器控制 MDM</g1><g2>在手机上粘贴链接，电脑随即开始下载。</g2>"
   },
   "deac95defb338be8": {
    "source": "Sign in once for videos that need it",
@@ -21902,6 +22470,10 @@
    "source": "<g1>Retries when a download fails</g1> — how many times a download that failed because of the network, a busy or unreachable server or a timeout starts again by itself, before it is listed as failed (0, the default: never). The tries are a short wait apart (16 seconds, then 30; a busy server's own \"try again after\" wins), each goes on from where the last one stopped, and the download's status counts the wait down: \"Retrying in 12 s (1 of 3)\". In a queue it keeps its place instead of going to the end. A missing file (404), a refused password, a full disk or a file that changed on the server is never tried again. Stop (or Stop All) during the wait stops it.",
    "text": "<g1>下载失败时的重试次数</g1> — 因网络问题、服务器繁忙或无法连接、超时导致失败的下载，在被标记为失败之前自动重试的次数（默认为 0：从不重试）。重试之间有短暂的等待间隔（先等 16 秒，再等 30 秒；若繁忙的服务器指定了“在此时间后重试”，则以其为准），每次重试都会从上次中断处继续，且下载状态会显示倒计时：“将在 12 秒后重试（第 1 次，共 3 次）”。在队列中重试时将保留原位，而不会移到末尾。文件丢失 (404)、密码错误、磁盘空间不足或服务器上的文件已更改时，绝不会重试。在等待期间点击停止（或全部停止）可取消重试。"
   },
+  "dfe77503dfcb4041": {
+   "source": "<g1>setup-win7-x64.exe</g1> · <g2>portable-win7-x64.zip</g2> · <g3>win7-x64.zip</g3>",
+   "text": "<g1>setup-win7-x64.exe</g1> · <g2>portable-win7-x64.zip</g2> · <g3>win7-x64.zip</g3>"
+  },
   "dfee0dc0637615a0": {
    "source": "The app's command line",
    "text": "应用程序的命令行"
@@ -21961,6 +22533,10 @@
   "e0ce50a03124f3cf": {
    "source": "Before a torrent starts, you choose its files, rename it, and can save it straight into a folder without an extra folder around it. A magnet link you click in a web page reaches MDM and opens <g1>Add torrent</g1>.",
    "text": "种子开始下载前，您可以自由挑选文件、重命名任务，还能直接保存到目标文件夹，无需多建一层目录。在网页中点击磁力链接即可直接传给 MDM，并打开“<g1>添加种子</g1>”。"
+  },
+  "e0d2b739e40bcfb6": {
+   "source": "<g1>Windows Firewall</g1> (Windows) — the line under <g2>Connect over uTP too</g2> says whether Windows Firewall lets other peers connect to MDM. <g3>Allow...</g3> adds a rule to Windows Firewall for MDM's own program file only (incoming connections, TCP and UDP, named <g4>Mister Download Manager</g4>) after Windows asks for an administrator's permission once; <g5>Remove rule</g5> takes it away again. A portable copy's rule names that copy's own path, so each copy has its own. The first time a torrent starts with <g6>Accept incoming connections</g6> on, MDM asks the same question itself: <g7>Allow</g7>, or <g8>Not now</g8>, which it remembers and doesn't ask again (closing the window without an answer asks again at the next torrent). Without the rule, torrents still download: they reach peers themselves, but peers that try to reach MDM are blocked, so a torrent with few peers may find fewer. Uninstalling MDM removes its rule. Linux and macOS ask no such question per program, so the line is Windows only.",
+   "text": "<g1>Windows 防火墙</g1> (Windows)——<g2>也通过 uTP 连接</g2>下方的文字说明 Windows 防火墙是否允许其他节点连接到 MDM。<g3>允许...</g3>会在 Windows 弹出一次管理员权限提示后，仅为 MDM 自身的程序文件向 Windows 防火墙添加规则（允许传入连接，TCP 和 UDP，名称为 <g4>Mister Download Manager</g4>）；<g5>移除规则</g5>可再次将其删除。便携版的规则包含该副本自身的路径，因此每个副本互不干扰。在开启<g6>接受传入连接</g6>的情况下首次启动种子时，MDM 会自行询问相同问题：选择<g7>允许</g7>或<g8>暂不</g8>，MDM 会记住该选择且不再询问（若未作选择直接关闭窗口，则在下次启动种子时再次询问）。即使没有该规则，种子也能正常下载：MDM 会主动连接其他节点，但其他节点尝试主动连接 MDM 时会被阻止，因此节点较少的种子可能连接到的节点更少。卸载 MDM 会同时移除其防火墙规则。Linux 和 macOS 不存在按程序提示此类权限的机制，因此该提示仅在 Windows 上显示。"
   },
   "e0dda6bdd58ed4da": {
    "source": "comma-separated custom categories (<x1/>, <x2/>, or <x3/>)",
@@ -22246,6 +22822,10 @@
    "source": "Press and mentions — Mister Download Manager",
    "text": "媒体报道 — Mister Download Manager"
   },
+  "e38278125f109a31": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Themes<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux</g1><g2>主题<x3/></g2>"
+  },
   "e3862f2f1e024923": {
    "source": "<g1>Your IP address.</g1> Everyone sharing the same torrent sees it, as do its trackers and the DHT (the network peers use to find each other). That's how BitTorrent works, and no setting in MDM changes it. To hide your address, use a VPN on your whole computer.",
    "text": "<g1>您的 IP 地址。</g1>所有共享同一种子的人，以及该种子的跟踪器和 DHT（对等方用来相互查找的网络），都能看到您的 IP 地址。这就是 BitTorrent 的工作方式，MDM 中的任何设置都无法改变这一点。要隐藏您的地址，请在整台计算机上使用 VPN。"
@@ -22353,6 +22933,10 @@
   "e491877f58b1d8f3": {
    "source": "the top ones rounded by MDM where a compositor runs, else",
    "text": "在运行合成器时顶角由 MDM 处理圆角，否则为"
+  },
+  "e49b0824cf88055b": {
+   "source": "<g1>Folders, Drive, GitHub and ZIPs</g1><g2>A whole folder, a shared Google Drive folder, a Hugging Face model or a GitHub release in one list, and just some files from a ZIP.</g2>",
+   "text": "<g1>文件夹、云端硬盘、GitHub 及 ZIP</g1><g2>将整个文件夹、Google Drive 共享文件夹、Hugging Face 模型或 GitHub Release 整理进一个列表，亦可仅下载 ZIP 压缩包中的部分文件。</g2>"
   },
   "e49c7399c2758861": {
    "source": "Pick your language. View → Language changes it later.",
@@ -23002,6 +23586,10 @@
    "source": "<g1>RSS feeds</g1><g2>Mister Download Manager</g2>",
    "text": "<g1>RSS 源</g1><g2>Mister Download Manager</g2>"
   },
+  "eacf7f3768d4f207": {
+   "source": "<g1>Windows, macOS</g1><g2>Notification area<x3/></g2>",
+   "text": "<g1>Windows、macOS</g1><g2>通知区域<x3/></g2>"
+  },
   "eaee905df121bd52": {
    "source": "Nothing opens a window: a download that would ask a question (a duplicate, files already there) takes the choice set in the settings, or isn't added.",
    "text": "不会打开任何窗口：需要提问的下载（重复文件、已存在的文件）将根据设置中的选择进行处理，或者不予添加。"
@@ -23162,6 +23750,10 @@
    "source": "A mirror is used only after MDM has checked it. It asks the mirror and the first address for the same few pieces of the file (its start, its middle and its end), and the mirror must take parts and hold the same bytes. If you give the file's checksum when you add the download, MDM checks the finished file against it too.",
    "text": "只有在通过 MDM 校验后才会使用镜像。它会分别向镜像和初始地址请求该文件的相同小分块（开头、中间和结尾），镜像必须支持分块下载且返回完全相同的字节。如果在添加下载任务时提供了校验和，MDM 在完成后还会校验完整文件。"
   },
+  "ec588c9f86b61b6a": {
+   "source": "On this page",
+   "text": "本页内容"
+  },
   "ec5948db00d533b3": {
    "source": "The address the browser was given is kept along with where its redirects led, so an expired signed link (a GitHub release, a cloud drive) is renewed when resumed, and a site excluded in Options is left alone even when it redirects to another.",
    "text": "浏览器提供的地址会与重定向后的地址一起保存，因此过期的签名链接（GitHub 发布、云盘）在恢复时会续期，并且在选项中排除的网站即使重定向到其他网站也会被忽略。"
@@ -23205,6 +23797,10 @@
   "eca56f892e43da96": {
    "source": "As the window opens, MDM asks the server for the archive's last bytes, where a ZIP keeps its list of files. Only a server that sends parts of a file can give files one by one, so <g1>Preview</g1> works only there; elsewhere it stays grey, and its tooltip says why (<g2>the server can't send parts of the ZIP...</g2>). The whole archive still downloads as usual.",
    "text": "窗口打开时，MDM 会向服务器请求压缩包的最后几个字节，ZIP 文件在此处保存其文件列表。只有支持发送文件部分的服务器才能逐个提供文件，因此<g1>预览</g1>功能仅在此类服务器上可用；在其他情况下，它会保持灰色，并且其工具提示会说明原因（<g2>服务器无法发送 ZIP 的部分内容...</g2>）。整个压缩包仍会照常下载。"
+  },
+  "ecbced11ef5304fa": {
+   "source": "Click OK.",
+   "text": "点击“确定”。"
   },
   "ecc0fcc3d03517b0": {
    "source": "Moving an unfinished download to another computer",
@@ -23542,6 +24138,10 @@
    "source": "95% CI of median",
    "text": "中位数 95% 置信区间"
   },
+  "efa6e594746a3dbe": {
+   "source": "Yes: every release has an AppImage, .deb, .rpm and .tar.gz for Linux and a .dmg for Apple Silicon and Intel Macs. Linux is supported, checked on four desktops (GNOME, KDE Plasma, Xfce and Cinnamon); macOS builds come with every release too. <g1>More</g1>",
+   "text": "支持：每个版本均提供适用于 Linux 的 AppImage、.deb、.rpm 和 .tar.gz，以及适用于 Apple Silicon 和 Intel Mac 的 .dmg。已针对 Linux 提供完善支持，并在四大桌面环境（GNOME、KDE Plasma、Xfce 和 Cinnamon）上完成测试；macOS 构建版本也会随每次发布同步提供。<g1>更多</g1>"
+  },
   "efaf00494efe309f": {
    "source": "The other downloads keep their speed.",
    "text": "其他下载保持其速度。"
@@ -23649,6 +24249,10 @@
   "f09d8a183f62958e": {
    "source": "The computer has to be asleep, not shut down. On Windows the power plan must allow wake timers: the Scheduler says when it doesn't, and <g1>Change</g1> opens the setting. On Linux an administrator allows it once. On macOS only an administrator can schedule a wake, so the option is greyed there. MDM never asks for an administrator's password.",
    "text": "计算机必须处于睡眠状态，而不是关机。在 Windows 上，电源计划必须允许唤醒计时器：计划程序会在不允许时提示，点击<g1>更改</g1>可以打开设置。在 Linux 上，管理员需要一次性允许。在 macOS 上，只有管理员才能安排唤醒，因此该选项会变灰。MDM 从不要求管理员密码。"
+  },
+  "f0af16f8827248d2": {
+   "source": "<g1>.AppImage</g1> · <g2>.deb</g2> · <g3>.rpm</g3> · <g4>.tar.gz</g4>",
+   "text": "<g1>.AppImage</g1> · <g2>.deb</g2> · <g3>.rpm</g3> · <g4>.tar.gz</g4>"
   },
   "f0b7bb08b8f290d9": {
    "source": "Keep only the files you want.",
@@ -23789,6 +24393,10 @@
   "f232ea1acad0ee9e": {
    "source": "If the video won't download, see <g1>Video downloads</g1>.",
    "text": "如果视频无法下载，请参阅<g1>视频下载</g1>。"
+  },
+  "f24eab831e3ae6ec": {
+   "source": "<g1>Android · APK</g1><g2>Full version · works on any phone</g2>",
+   "text": "<g1>Android · APK</g1><g2>完整版本 · 适用于任何手机</g2>"
   },
   "f25612dbbaabbb5b": {
    "source": "Videos protected with DRM (most paid streaming services) can't be downloaded, and MDM doesn't try. The browser extension's <g1>Media on this page</g1> shows such a stream as <g2>Protected</g2> and doesn't send it.",
@@ -23950,6 +24558,10 @@
    "source": "<g1>Apply</g1> saves your changes. <g2>Close</g2> closes the window.",
    "text": "<g1>应用</g1>保存您的更改。<g2>关闭</g2>关闭窗口。"
   },
+  "f3df42ea118aac3c": {
+   "source": "<g1>Windows</g1><g2>Benchmark<x3/></g2>",
+   "text": "<g1>Windows</g1><g2>性能基准测试<x3/></g2>"
+  },
   "f3e403574f033888": {
    "source": "<g1>Levels deep</g1>: how many levels of subfolders are read, 3 by default, at most 10. 0 lists the folder's own files only.",
    "text": "<g1>深度</g1>：读取子文件夹的层级数，默认为 3 级，最多 10 级。0 级仅列出文件夹本身的文件。"
@@ -23966,6 +24578,10 @@
    "source": "Tick <g1>Remember Speed Limiter settings for this file on download stop/resume</g1> to keep this limit for the file: it applies again when you resume it later, even after restarting MDM.",
    "text": "勾选<g1>记住此文件的限速器设置</g1>，以便在停止或恢复下载时保留此文件的限速设置。之后恢复下载时，即使重启过 MDM，此限制也会再次生效。"
   },
+  "f3f5587628347ab3": {
+   "source": "<g1>Windows, macOS, Linux</g1><g2>Connections and speed<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux</g1><g2>连接与速度<x3/></g2>"
+  },
   "f4235ca69ed2208c": {
    "source": "Click the tray icon to see what is downloading: a small panel over the icon lists each running download with its progress bar, how far it is (its share, how much has come of how much), its speed and the time left, and the progress window's <g1>Pause</g1> (then <g2>Resume</g2>; <g3>Stop and save</g3> for a live stream being recorded) and <g4>Cancel</g4> beside it. <g5>Open Mister Download Manager</g5> at its bottom brings the window back. Its <g6>×</g6>, <g7>Esc</g7>, a click elsewhere or another click on the icon closes it.",
    "text": "点击托盘图标可查看下载状态：图标上方弹出的面板会列出每个正在运行的下载，显示其进度条、下载进度（百分比、已下载量与总量）、速度和剩余时间，旁边带有进度窗口中的<g1>暂停</g1>（随后变为<g2>续传</g2>；录制直播流时显示为<g3>停止并保存</g3>）和<g4>取消</g4>按钮。点击底部的<g5>打开 Mister Download Manager</g5>可恢复主窗口。点击其 <g6>×</g6>、按 <g7>Esc</g7> 键、在别处点击或再次点击托盘图标均可将其关闭。"
@@ -23981,6 +24597,10 @@
   "f43da3ecba071522": {
    "source": "Both are kept in a <x1/> folder in MDM's data folder. For YouTube, yt-dlp also needs a JavaScript runtime, which MDM can download too: see <g2>A JavaScript runtime for YouTube</g2>.",
    "text": "两者都保存在 MDM 数据文件夹中的 <x1/> 文件夹中。对于 YouTube，yt-dlp 还需要一个 JavaScript 运行时，MDM 也可以下载它：请参阅<g2>适用于 YouTube 的 JavaScript 运行时</g2>。"
+  },
+  "f44500d2eb836716": {
+   "source": "<g1>Windows, macOS, Linux, Android</g1><g2>Live streams and parts of videos<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux、Android</g1><g2>直播流与视频片段<x3/></g2>"
   },
   "f44a8074de6511d9": {
    "source": "<g1>Options → Archives → Archive passwords...</g1> keeps the passwords you use again and again (a site's own, say), one per line. The download's log says <g2>Trying the saved archive passwords...</g2> while MDM tries them. The one that opens an archive moves to the top of the list, so the passwords you need most are tried first. A package's password (one you typed in Link grabber, or one that came with the links) is tried first and never added to the list by itself; when it is one of your saved passwords already, it moves to the top like any other. A password typed in the <g3>Archive password</g3> window is added only with <g4>Remember it for other archives</g4> ticked, and only once it fits. The list is kept in the system's keychain, as the other passwords are (see <g5>Where the sign-in is kept</g5>).",
@@ -24102,6 +24722,10 @@
    "source": "<g1><g2>Adding downloads</g2></g1> — Add URL, the clipboard, the drop target, batch downloads and lists of links, and Start Download versus Download Later.",
    "text": "<g1><g2>添加下载</g2></g1> — 介绍“添加 URL”、剪贴板、拖放目标、批量下载和链接列表，以及“开始下载”与“稍后下载”的区别。"
   },
+  "f5fee8521fc46bd1": {
+   "source": "<g1>Windows, macOS, Linux, Android</g1><g2>Privacy policy<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux、Android</g1><g2>隐私政策<x3/></g2>"
+  },
   "f600415e5d46f031": {
    "source": "Subtitles that a web player loads are offered as choices, and can be put inside the file or saved beside it. Converting to <x1/> and embedding need ffmpeg.",
    "text": "网页播放器加载的字幕均会列出供您选择，可以嵌入视频文件内，也可单独保存在旁边。转换为 <x1/> 及内嵌字幕需要 ffmpeg。"
@@ -24170,6 +24794,10 @@
    "source": "Any other page address that turns out to be a web page, not a file, is offered to the video window too. On a site yt-dlp has no reader of its own for, the video is the one the page says it is about, when it names one (in what it tells search engines and link previews: its JSON-LD, <x1/> or <x2/>), rather than the first player written in its HTML, and the file is named as the page names it.",
    "text": "任何其他不是文件而是网页的页面地址，也会被提供给视频窗口。在一个yt-dlp没有自己的阅读器的网站上，如果页面指定了视频（在其告知搜索引擎和链接预览的内容中：其JSON-LD、<x1/>或<x2/>），则该视频是页面所说的视频，而不是其HTML中写入的第一个播放器，并且文件以页面命名的方式命名。"
   },
+  "f69cee59b0cf3903": {
+   "source": "<g1>Mister Download Manager (MDM)</g1> is a free, open-source download manager for Windows 10 and 11, Linux and macOS (Apple Silicon and Intel). It looks and works like Internet Download Manager (IDM), but it is free (GPL-3.0), downloaded a 1 GiB file 5.4 times faster than IDM 6.42 in our published benchmark (a loopback test, from a server on the same PC), and also downloads torrents, magnet links and videos from web pages. A browser extension for Chrome, Edge, Brave, Opera, Vivaldi and Firefox hands downloads to it.",
+   "text": "<g1>Mister Download Manager (MDM)</g1> 是一款面向 Windows 10 和 11、Linux 及 macOS（Apple Silicon 与 Intel）的免费开源下载管理器。它的界面和操作方式与 Internet Download Manager (IDM) 类似，但完全免费（GPL-3.0）；在公开的基准测试中（同一台电脑上的本地服务器回环测试），下载 1 GiB 文件的速度比 IDM 6.42 快 5.4 倍；此外还支持下载种子、磁力链接以及网页视频。适用于 Chrome、Edge、Brave、Opera、Vivaldi 和 Firefox 的浏览器扩展可自动将下载任务交给它接管。"
+  },
   "f6a660460c7cc189": {
    "source": "Downloads from the browser keep the name, size and type the browser saw, so downloads behind a sign-in show correctly right away.",
    "text": "从浏览器下载的文件会保留浏览器看到的名称、大小和类型，因此需要登录才能下载的文件会立即正确显示。"
@@ -24221,6 +24849,10 @@
   "f763bb66cf2403ec": {
    "source": "<g1>Numbers</g1> are typed in one kind of box everywhere: arrows step them, a value out of range is outlined in red and set right when you leave the box (some were changed silently before).",
    "text": "<g1>数字</g1>在所有地方都以一种类型的框输入：箭头可步进它们，超出范围的值会以红色轮廓显示并在您离开框时自动更正（有些以前是静默更改的）。"
+  },
+  "f7664ee708898b63": {
+   "source": "<g1>Android app</g1><g2>Downloads that keep going on your phone: video, torrents, queues and a browser that blocks ads.</g2>",
+   "text": "<g1>Android 应用</g1><g2>在手机上持续平稳下载：支持视频、种子、队列，并内置拦截广告的浏览器。</g2>"
   },
   "f77c14a6268fd3a7": {
    "source": "<x1/> <g2>Open source · MIT</g2>",
@@ -24341,6 +24973,10 @@
   "f89a410af1a10630": {
    "source": "The site isn't in <g1>Don't start downloading automatically from the following sites</g1>, nor the address in <g2>Don't start downloading automatically from the following addresses</g2>.",
    "text": "该网站不在<g1>不从以下网站自动开始下载</g1>中，地址也不在<g2>不从以下地址自动开始下载</g2>中。"
+  },
+  "f8a9bb6092c4b993": {
+   "source": "<g1>Windows, macOS, Linux, Android</g1><g2>Download manager news<x3/></g2>",
+   "text": "<g1>Windows、macOS、Linux、Android</g1><g2>下载管理器最新动态<x3/></g2>"
   },
   "f8b52274ed125d5f": {
    "source": "Tick <g1>Wake the computer to run this queue</g1> and a sleeping computer is woken a minute before the start time, so the network is back when the queue begins. It stays awake while the queue runs; afterwards its own sleep settings apply again. The line under the option says when the next wake is, or why there can't be one.",
@@ -24669,6 +25305,10 @@
   "fb9a90a68f3b2b05": {
    "source": "Delivery",
    "text": "送达"
+  },
+  "fba6d22988eb81c7": {
+   "source": "Everything version 0.6 brought, grouped by what it does for you: 119 things in all.",
+   "text": "0.6 版本带来的全部新特性，按功能分类列出：共计 119 项更新。"
   },
   "fbb161a5ca59215d": {
    "source": "Click <g1>Load unpacked</g1> and choose the <x2/> folder.",

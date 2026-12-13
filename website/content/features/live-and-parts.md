@@ -9,7 +9,7 @@ group: downloading
 order: 35
 since: 0.6
 where: Download video from a page → Part, Chapters
-help: video.md#download-only-a-part
+help: video.md#part
 ---
 
 <!-- slot live-and-parts/F21: shot chapters.webp, light and dark (Embed chapters and Split into chapters ticked, and the resulting files in a folder). Alt: "The video window with Embed chapters and Split into chapters ticked" -->

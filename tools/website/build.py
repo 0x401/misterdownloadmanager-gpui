@@ -46,6 +46,7 @@ import tallies  # noqa: E402  (tools/website/tallies.py: the stores' figures and
 import pagemd  # noqa: E402  (tools/website/pagemd.py: each page as Markdown)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "release"))
 import version as mdm_version  # noqa: E402  (tools/release/version.py: Cargo.toml's version)
+import seo_check  # noqa: E402  (tools/website/seo_check.py: titles, sitemaps, structured data)
 import agents  # noqa: E402  (tools/website/agents.py: robots.txt, the API catalog, the MCP server card)
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -85,7 +86,7 @@ NAME = "Mister Download Manager"
 # at once; a published release at or past it hides them too.
 CARGO = mdm_version.current()
 CARGO_VERSION = CARGO.display
-UPCOMING = CARGO.base if CARGO.pre is not None else ""
+UPCOMING = CARGO.base if CARGO.pre is not None and os.environ.get("MDM_SITE_RELEASED") != "1" else ""
 
 
 def github(path: str):
@@ -128,7 +129,15 @@ def latest_tag_from_web() -> dict:
     return {}
 
 
-LATEST = github(f"repos/{REPO.split('github.com/')[1]}/releases/latest") or latest_tag_from_web()
+# MDM_SITE_RELEASED=1: the site as it will be the day Cargo.toml's version is released (its
+# banner says "is here", every file of the release counts as published; no release is read from GitHub).
+# For a local look and for translating that day's words before it (translate_site.py); never
+# deployed: on GitHub's runners the build refuses it.
+RELEASE_PREVIEW = os.environ.get("MDM_SITE_RELEASED") == "1"
+if RELEASE_PREVIEW and os.environ.get("GITHUB_ACTIONS"):
+    sys.exit("error: MDM_SITE_RELEASED=1 is a local preview of a release that isn't out; never deployed")
+LATEST = ({"tag_name": f"v{mdm_version.current().base}", "assets": []} if RELEASE_PREVIEW else
+          github(f"repos/{REPO.split('github.com/')[1]}/releases/latest") or latest_tag_from_web())
 
 
 def published_version() -> str:
@@ -230,8 +239,63 @@ FILES = {
     "sums_sig": f"{REPO}/releases/download/v{VERSION}/SHA256SUMS.txt.sig",
 }
 
+if RELEASE_PREVIEW:
+    # Every file the release will have, as published (each FILES address's file name).
+    LATEST["assets"] = [{"name": url.rsplit("/", 1)[1]} for url in FILES.values()]
+
 # Every page built, for the sitemap: (path, priority).
 PAGES: list[tuple[str, str]] = []
+# Each page's sources in the repository (path -> files): its sitemap <lastmod> is the day the newest
+# of them was last committed. A page made from data that changes by itself (the contributors,
+# GitHub's numbers) has none, and no <lastmod>: Google uses lastmod only while it is accurate.
+SOURCES: dict[str, list[str]] = {}
+
+
+DATED = ["docs", "website", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "LICENSE", "i18n/languages.tsv"]
+_DATES: dict[str, tuple[str, str]] = {}
+
+
+def git_dates(paths: list[str] = DATED) -> dict[str, tuple[str, str]]:
+    """Each file's (first, last) commit day (YYYY-MM-DD) under `paths`; the last is today for one
+    changed and not yet committed. {} in a shallow clone (its one commit would date every file)
+    or without git. Read once per build."""
+    if _DATES or paths is not DATED:
+        return _DATES
+    import subprocess
+    def run(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True,
+                              encoding="utf-8", check=True).stdout
+    try:
+        if run("rev-parse", "--is-shallow-repository").strip() == "true":
+            print("warning: a shallow clone: the sitemap gives no lastmod (fetch-depth: 0 gives them)",
+                  file=sys.stderr)
+            return {}
+        dates: dict[str, tuple[str, str]] = {}
+        day = ""
+        # Newest commit first: a file's first line is its last change, its last line its first.
+        for line in run("log", "--format=%x00%cs", "--name-only", "--no-renames", "--", *paths).splitlines():
+            if line.startswith("\0"):
+                day = line[1:]
+            elif line:
+                dates[line] = (day, dates[line][1] if line in dates else day)
+        for line in run("status", "--porcelain", "--", *paths).splitlines():
+            f = line[3:].strip().strip('"')
+            dates[f] = (dates[f][0] if f in dates else TODAY, TODAY)
+        _DATES.update(dates)
+        return _DATES
+    except (OSError, subprocess.CalledProcessError):
+        return {}
+
+
+def lastmods() -> dict[str, str]:
+    """path -> the day its page last changed in the repository (SOURCES), for the sitemap."""
+    dates = git_dates()
+    out = {}
+    for path, files in SOURCES.items():
+        days = [dates[f][1] for f in files if f in dates]
+        if days:
+            out[path] = max(days)
+    return out
 # For llms.txt and llms-full.txt: the help pages as Markdown (path, title, description, text)
 # and the FAQ (question, path, answer), as the builders read them.
 DOCS_MD: list[tuple[str, str, str, str]] = []
@@ -544,8 +608,8 @@ def os_menu() -> str:
     rows = [
         ("windows", "Windows installer", "setup.exe · Windows 10 and 11", FILES["setup"]),
         ("windows", "Windows portable", "portable.zip · runs from a folder or USB stick", FILES["portable"]),
-        ("macos", "macOS Apple Silicon", ".dmg · M1 and later · experimental", FILES["dmg_arm64"]),
-        ("macos", "macOS Intel", ".dmg · Macs with an Intel processor · experimental", FILES["dmg_intel"]),
+        ("macos", "macOS Apple Silicon", ".dmg · M1 and later", FILES["dmg_arm64"]),
+        ("macos", "macOS Intel", ".dmg · Macs with an Intel processor", FILES["dmg_intel"]),
         ("linux", "Linux AppImage", "any distribution", FILES["appimage"]),
         ("linux", "Linux .deb / .rpm", "Debian, Ubuntu · Fedora, openSUSE", "/download.html#linux"),
         # The phone: Play's edition (no YouTube downloads, Play's rules) and the full one, the
@@ -689,7 +753,7 @@ def announce_state() -> str:
 
 def announce_key() -> str:
     """What the close button remembers: each state is dismissed on its own, so someone who hid
-    "on its way" still sees "is out"."""
+    "on its way" still sees "is here"."""
     return ANNOUNCE[0] + ("-out" if announce_state() == "out" else "")
 
 
@@ -702,7 +766,7 @@ def announce_bar() -> str:
         return ""
     feats = '<span class="ann-feats">with <a href="/android.html">the Android app</a>, videos over every connection, and Windows and Linux on ARM.</span>'
     if state == "out":
-        head_ = f"<b>Version {ANNOUNCE[1]} is out</b>"
+        head_ = f"<b>Version {ANNOUNCE[1]} is here</b>"
         acts = (f'<a class="ann-star" href="/download.html">Download it</a> <span aria-hidden="true">·</span> '
                 f'<a class="ann-star" href="{REPO}">Star it on GitHub</a>')
         label = "News"
@@ -1051,7 +1115,7 @@ def build_whats_new() -> None:
     lede = ("Version 0.6 is in the source code now, not in the download yet. What is marked Coming arrives "
             "with it; what is marked Already in MDM is in the download today." if soon else
             f"Everything version 0.6 brought, grouped by what it does for you: {total} things in all.")
-    fine = "The macOS builds are experimental. Nothing here is a promise for every site: sites change."
+    fine = "Nothing here is a promise for every site: sites change."
     trail = [("Home", "/"), ("What's new in 0.6", WHATS_NEW)]
     body = f"""{page_head("What's new in 0.6", lede, trail, fine)}
     <div class="wrap whats-new">
@@ -1066,7 +1130,8 @@ def build_whats_new() -> None:
     ld = [crumbs_ld(trail), {"@context": "https://schema.org", "@type": "WebPage", "name": meta["title"],
                              "description": meta["description"], "inLanguage": "en",
                              "about": {"@type": "SoftwareApplication", "name": NAME}}]
-    write(WHATS_NEW, f'{meta["title"]} — {NAME}', meta["description"], body, jsonld=ld, priority="0.8")
+    write(WHATS_NEW, f'{meta["title"]} — {NAME}', meta["description"], body, jsonld=ld, priority="0.8",
+          src=[WHATS_NEW_MD.relative_to(ROOT).as_posix()])
 
 
 def header(section: str = "") -> str:
@@ -1291,7 +1356,8 @@ def crumbs_html(trail: list[tuple[str, str]]) -> str:
 
 
 def write(path: str, title: str, desc: str, body: str, *, section: str = "", jsonld: list | None = None,
-          og_type: str = "website", priority: str = "0.6", noindex: bool = False, extra: str = "") -> None:
+          og_type: str = "website", priority: str = "0.6", noindex: bool = False, extra: str = "",
+          src: list[str] | None = None) -> None:
     doc = f"""<!doctype html>
 <html lang="en" class="js-off">
 <head>
@@ -1311,6 +1377,8 @@ def write(path: str, title: str, desc: str, body: str, *, section: str = "", jso
     target.write_text(doc, "utf-8", newline="\n")
     if not noindex:
         PAGES.append((path, priority))
+        if src:
+            SOURCES[path] = src
 
 
 def page_head(title: str, lede: str = "", trail: list[tuple[str, str]] | None = None, fine: str = "") -> str:
@@ -1358,9 +1426,15 @@ SOFTWARE_LD = {
     "@type": "SoftwareApplication",
     "name": NAME,
     "alternateName": "MDM",
+    "description": "A free, open-source download manager laid out like Internet Download Manager (IDM), with torrents and video downloads built in.",
     "applicationCategory": "UtilitiesApplication",
     "applicationSubCategory": "Download manager",
-    "operatingSystem": "Windows 10, Windows 11, Linux, macOS (experimental)",
+    # The systems the latest release has files for: Windows 7 and Android from the release that
+    # brings them (0.6.0), read from its files as the download page does.
+    "operatingSystem": ", ".join(
+        (["Windows 7"] if published("setup-win7-x64.exe") else [])
+        + ["Windows 10", "Windows 11", "Linux", "macOS"]
+        + (["Android"] if apk_out() else [])),
     "softwareVersion": VERSION,
     "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
     "license": "https://www.gnu.org/licenses/gpl-3.0.html",
@@ -1555,6 +1629,19 @@ def help_figures(body: str) -> str:
     return "".join(out)
 
 
+def on_this_page(body: str) -> str:
+    """A help page's sections as links at its top, for a page with four or more: each one's
+    heading id is its address (`/help/troubleshooting.html#cant-connect`), which a search engine
+    can show as a "jump to" link under the page. The ids are GitHub's (github_slug), so a docs
+    link works on GitHub and here alike; a heading that sets its own (`{#cant-connect}`) keeps
+    it when its words change."""
+    heads = re.findall(r'<h2 id="([^"]+)">(.*?)</h2>', body, re.S)
+    if len(heads) < 4:
+        return ""
+    items = "".join(f'<li><a href="#{esc(i)}">{t.strip()}</a></li>' for i, t in heads)
+    return f'<nav class="on-page" aria-label="On this page"><p>On this page</p><ol>{items}</ol></nav>'
+
+
 def build_help() -> None:
     sections = doc_sections()
     docs = sorted((ROOT / "docs").glob("*.md"))
@@ -1598,6 +1685,7 @@ def build_help() -> None:
     <div class="wrap doc">
       {"".join(nav)}
       <article class="prose">
+        {on_this_page(md(rest))}
         {help_figures(md(rest))}
         {related}
         {page_tools(f"docs/{f.name}", path, heading)}
@@ -1611,11 +1699,26 @@ def build_help() -> None:
         DOCS_MD.append((md_path, heading, desc, text_md))
         ld = [crumbs_ld(trail)]
         if not is_index:
+            # Google's Article guidance: headline, the dates the source file was first and last
+            # committed, the author with his page, the page's own pictures (else the site's card).
+            first, last = git_dates().get(f"docs/{f.name}", ("", ""))
+            pics = [SITE + "/help/images/" + n for n in re.findall(r'src="/help/images/([\w./-]+)"', md(rest))
+                    if not n.endswith(".svg")][:3]
             ld.append({"@context": "https://schema.org", "@type": "TechArticle", "headline": heading,
-                       "description": desc, "inLanguage": "en", "dateModified": TODAY,
+                       "description": desc, "inLanguage": "en", "url": SITE + path,
+                       **({"datePublished": first, "dateModified": last} if last else {}),
+                       "image": pics or [SITE + "/assets/social.png"],
                        "about": {"@type": "SoftwareApplication", "name": NAME},
-                       "author": {"@type": "Person", "name": "Ahmed Nefzaoui"}})
-        write(path, title, desc, body, section="help", jsonld=ld, og_type="article",
+                       "author": {"@type": "Person", "name": "Ahmed Nefzaoui", "url": "https://github.com/anefzaoui"}})
+            # A tutorial (docs/guide-*.md) is a HowTo too: its "Steps" list, each step's words.
+            steps = re.search(r'<h2 id="steps">Steps</h2>\s*<ol>(.*?)</ol>', md(rest), re.S)
+            if steps:
+                items = [t for t in (plain(x) for x in re.findall(r"<li>(.*?)</li>", steps.group(1), re.S)) if t]
+                ld.append({"@context": "https://schema.org", "@type": "HowTo", "name": heading,
+                           "description": desc, "inLanguage": "en", "url": SITE + path,
+                           "step": [{"@type": "HowToStep", "position": i + 1, "text": t}
+                                    for i, t in enumerate(items)]})
+        write(path, title, desc, body, section="help", jsonld=ld, og_type="article", src=[f"docs/{f.name}"],
               priority="0.7" if f.stem.startswith("guide-") or is_index else "0.6",
               extra=f'\n  <link rel="alternate" type="text/markdown" href="{md_path}">')
     dst = OUT / "help" / "images"
@@ -1652,7 +1755,8 @@ def build_faq() -> None:
     parts = []
     for g, qs in groups:
         parts.append(f'<h2 id="{slug(g)}">{esc(g)}</h2><ul class="faq-list">')
-        parts += [f'<li><a href="/faq/{s}.html">{esc(question)}</a></li>' for question, s, _ in qs]
+        # Each question keeps an id here too, so /faq/#is-it-free leads to it.
+        parts += [f'<li id="{s}"><a href="/faq/{s}.html">{esc(question)}</a></li>' for question, s, _ in qs]
         parts.append("</ul>")
     ld = [crumbs_ld(trail), {
         "@context": "https://schema.org", "@type": "FAQPage",
@@ -1666,7 +1770,7 @@ def build_faq() -> None:
       {"".join(parts)}
       {page_tools("website/content/faq.md", "/faq/", "Questions and answers")}
       {cta_band()}
-    </div>""", section="faq", jsonld=ld, priority="0.8")
+    </div>""", section="faq", jsonld=ld, priority="0.8", src=["website/content/faq.md"])
     for gi, (g, qs) in enumerate(groups):
         for question, s, answer in qs:
             path = f"/faq/{s}.html"
@@ -1674,16 +1778,18 @@ def build_faq() -> None:
             others = [x for x in qs if x[1] != s][:6]
             rel = '<aside class="related"><h2>More questions</h2><ul>' + "".join(
                 f'<li><a href="/faq/{o[1]}.html">{esc(o[0])}</a></li>' for o in others) + "</ul></aside>"
-            ld = [crumbs_ld(t), {"@context": "https://schema.org", "@type": "QAPage",
-                                 "mainEntity": {"@type": "Question", "name": question, "answerCount": 1,
-                                                "acceptedAnswer": {"@type": "Answer", "text": plain(md(answer))}}}]
+            # FAQPage with its one question, not QAPage: Google keeps QAPage for pages where
+            # people post answers, "not for FAQ pages" (structured-data/qapage).
+            ld = [crumbs_ld(t), {"@context": "https://schema.org", "@type": "FAQPage", "url": SITE + path,
+                                 "mainEntity": [{"@type": "Question", "name": question,
+                                                 "acceptedAnswer": {"@type": "Answer", "text": plain(md(answer))}}]}]
             write(path, f"{question} — {NAME}", clip(md(answer)), f"""{page_head(esc(question), trail=t)}
     <div class="wrap narrow prose page-body">
       {md(answer)}
       {rel}
       {page_tools("website/content/faq.md", path, question)}
       {cta_band()}
-    </div>""", section="faq", jsonld=ld, og_type="article")
+    </div>""", section="faq", jsonld=ld, og_type="article", src=["website/content/faq.md"])
 
 
 # ---- News: CHANGELOG.md -------------------------------------------------------------------------
@@ -1736,7 +1842,7 @@ def build_news() -> None:
       {"".join(parts)}
       {page_tools("CHANGELOG.md", "/news.html", "What's new")}
       {cta_band()}
-    </div>""", section="news", jsonld=[crumbs_ld(trail)], priority="0.8")
+    </div>""", section="news", jsonld=[crumbs_ld(trail)], priority="0.8", src=["CHANGELOG.md"])
     # Atom feed
     entries = []
     for ver, date, body in releases:
@@ -2207,7 +2313,7 @@ def build_press() -> None:
     write(path, f"Press and mentions — {NAME}",
           f"Articles, reviews and videos about {NAME} in many languages, its figures in the browser stores "
           "and on GitHub, and the official places to get it.",
-          body, jsonld=[crumbs_ld(trail)], priority="0.5")
+          body, jsonld=[crumbs_ld(trail)], priority="0.5", src=["website/content/press.tsv"])
 
 
 # ---- Languages: i18n/languages.tsv ---------------------------------------------------------------
@@ -2243,7 +2349,7 @@ def build_languages() -> None:
     </div>"""
     write("/languages.html", f"{NAME} in {len(rows)} languages — translations",
           f"{NAME} speaks {len(rows)} languages, every one Windows 11 offers, right to left included. See them all and help improve your own.",
-          body, jsonld=[crumbs_ld(trail)], priority="0.6")
+          body, jsonld=[crumbs_ld(trail)], priority="0.6", src=["i18n/languages.tsv"])
 
 
 # ---- Repository documents shown as pages --------------------------------------------------------
@@ -2273,7 +2379,7 @@ def build_repo_pages() -> None:
     </div>"""
     write(path, f"Contribute — {NAME}",
           "How to help Mister Download Manager: report bugs, fix translations, build it from source and send pull requests. The checks CI runs and the project's rules.",
-          body, jsonld=[crumbs_ld(trail)], priority="0.5")
+          body, jsonld=[crumbs_ld(trail)], priority="0.5", src=["CONTRIBUTING.md"])
 
 
 def bench_report() -> str:
@@ -2310,7 +2416,7 @@ def build_content_pages() -> None:
       {page_tools(f"website/content/{f.name}", path, meta["title"])}
     </div>"""
         write(path, f'{meta["title"]} — {NAME}', meta["description"], body,
-              jsonld=[crumbs_ld(trail)], priority=meta.get("priority", "0.3"))
+              jsonld=[crumbs_ld(trail)], priority=meta.get("priority", "0.3"), src=[f"website/content/{f.name}"])
 
 
 def third_party_table() -> str:
@@ -2336,10 +2442,10 @@ PROCESSORS = {
         ("32-bit Windows", "windows-x86", [("setup-x86.exe", "setup_x86"),
                                            ("portable-x86.zip", "portable_x86"),
                                            ("x86.zip", "zip_x86")]),
-        ("Windows 7 SP1, 64-bit (experimental)", "windows-7-x64",
+        ("Windows 7 SP1, 64-bit", "windows-7-x64",
          [("setup-win7-x64.exe", "setup_win7_x64"), ("portable-win7-x64.zip", "portable_win7_x64"),
           ("win7-x64.zip", "zip_win7_x64")]),
-        ("Windows 7 SP1, 32-bit (experimental)", "windows-7-x86",
+        ("Windows 7 SP1, 32-bit", "windows-7-x86",
          [("setup-win7-x86.exe", "setup_win7_x86"), ("portable-win7-x86.zip", "portable_win7_x86"),
           ("win7-x86.zip", "zip_win7_x86")]),
     ],
@@ -2448,6 +2554,7 @@ def build_templated(name: str, path: str, section: str, priority: str) -> None:
     target.write_text(text, "utf-8", newline="\n")
     if name != "404.html":
         PAGES.append((path, priority))
+        SOURCES[path] = [f"website/{name}"]
 
 
 # ---- Features: website/content/features/*.md, and the Themes page --------------------------------
@@ -2578,7 +2685,9 @@ def feature_label(m: dict) -> str:
     if is_coming(m["since"]):
         since = f'<dd>Version {esc(upcoming())} <small>coming</small></dd>'
     else:
-        since = f'<dd><a href="/news.html#v{esc(m["since"])}">Version {esc(m["since"])}</a> <small>and later</small></dd>'
+        # The news page's ids are full versions (v0.5.0): a `since` of 0.5 is its first release.
+        full = m["since"] + ".0" * (2 - m["since"].count("."))
+        since = f'<dd><a href="/news.html#v{esc(full)}">Version {esc(m["since"])}</a> <small>and later</small></dd>'
     rows = []
     if m.get("where"):
         where = re.sub(r"`([^`]+)`", r'<code translate="no">\1</code>', esc(m["where"]))
@@ -2622,14 +2731,16 @@ def build_features() -> None:
         ld = [crumbs_ld(trail), {"@context": "https://schema.org", "@type": "WebPage", "name": m["title"],
                                  "description": m["description"], "inLanguage": "en",
                                  "about": {"@type": "SoftwareApplication", "name": NAME}}]
-        write(path, f'{m["title"]} — {NAME}', m["description"], body, section="features", jsonld=ld, priority="0.7")
+        write(path, f'{m["title"]} — {NAME}', m["description"], body, section="features", jsonld=ld, priority="0.7",
+              src=[m["file"].relative_to(ROOT).as_posix()])
     body = f"""{page_head("Everything it does", "Every feature has a page of its own: what it does, where it is in the app, and the real window. All of it is free, in every copy.", index_trail, WHATS_NEW_LINK)}
     <div class="wrap features-index">
       {manifest(feats, "h2")}
     </div>"""
     write("/features/", f"Features — {NAME}",
           f"Every feature of {NAME}: acceleration and resume, the browser extension, video, torrents, the scheduler, the link grabber, themes and more.",
-          body, section="features", jsonld=[crumbs_ld(index_trail)], priority="0.8")
+          body, section="features", jsonld=[crumbs_ld(index_trail)], priority="0.8",
+          src=[m["file"].relative_to(ROOT).as_posix() for m in feats])
 
 
 # ---- Themes: website/content/themes.toml, and the theme file format from the app's own code -----
@@ -2768,7 +2879,8 @@ def build_themes() -> None:
     write("/themes.html", f"Themes — {NAME}",
           f"{len(themes)} built-in looks for {NAME}, each light and dark: "
           + ", ".join(t["name"] for t in themes) + ". Or make your own in a text file.",
-          body, section="themes", jsonld=[crumbs_ld(trail)], priority="0.7")
+          body, section="themes", jsonld=[crumbs_ld(trail)], priority="0.7",
+          src=["website/content/themes.toml", "docs/themes.md"])
 
 
 def copy_feature_images() -> None:
@@ -2895,7 +3007,7 @@ def finish(available: dict[str, list[str]]) -> None:
     bust_caches()
     markdown_twins()
     # One sitemap per language under an index, each page with its languages (sitei18n).
-    sitei18n.sitemaps(OUT, SITE, PAGES, available, TODAY)
+    sitei18n.sitemaps(OUT, SITE, PAGES, available, lastmods())
     # For AI tools and agents (agents.py, website/content/agents.md): robots.txt with Content
     # Signals, /.well-known/api-catalog, /.well-known/mcp/server-card.json.
     (OUT / "robots.txt").write_text(agents.robots(SITE), "utf-8")
@@ -2950,6 +3062,12 @@ def main() -> None:
     finish(available)
     langs = len({c for v in available.values() for c in v})
     print(f"{len(PAGES)} pages in {langs} language(s) -> {OUT}")
+    # The search-engine checks over every built page (seo_check.py): a full build that fails one
+    # of its errors stops here, before the Website workflow publishes it. A partial build (some
+    # languages, English only, the preview) links to languages it didn't build: report only.
+    full = not (only or os.environ.get("MDM_SITE_PREVIEW") == "1")
+    if seo_check.main([str(OUT), "--site", SITE]) and full:
+        sys.exit("error: the built site fails the search-engine checks above (tools/website/seo_check.py)")
     if "--serve" in sys.argv:
         import functools
         import http.server

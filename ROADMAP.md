@@ -609,6 +609,11 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Windows: MDM's own ffmpeg comes in the installer and the zips (x64, ARM64 and 32-bit) and is
+  put in place at the first start, so a video's first download needs no ffmpeg download and works
+  behind networks that block helper downloads; it is updated as a downloaded copy is, and an ffmpeg
+  you chose is left as it is ([#2350](https://github.com/anefzaoui/misterdownloadmanager/issues/2350),
+  in [#2742](https://github.com/anefzaoui/misterdownloadmanager/issues/2742))
 - ✅ The README's, the docs' and the website's pictures show 0.6.0's windows (Link grabber with
   its Batch download tab and queue choice, Torrent settings, Download File Info, Options), taken
   again on a stock Windows

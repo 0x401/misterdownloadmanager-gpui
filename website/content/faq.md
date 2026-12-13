@@ -129,7 +129,7 @@ Point at the video in your browser and click the **Download video** button that 
 
 ### Why does installing yt-dlp or another helper time out? {#helper-install-timeout}
 
-MDM downloads yt-dlp, ffmpeg and gallery-dl from their official releases on GitHub. Where GitHub can't be reached or is very slow, as often in mainland China, the install stops with "the server did not answer in time". Two ways around it:
+MDM downloads yt-dlp, ffmpeg and gallery-dl from their official releases on GitHub (on Windows, ffmpeg comes with MDM and isn't downloaded). Where GitHub can't be reached or is very slow, as often in mainland China, the install stops with "the server did not answer in time". Two ways around it:
 
 - With a proxy program (Clash, v2rayN and the like), enter its address and port in **Options → Proxy / Socks** (**Manual proxy/socks configuration**, often `127.0.0.1` and `7890`), or choose **Use system settings** when the program sets Windows' proxy. Then click **Install yt-dlp** again: MDM's own downloads, its helpers included, go through it.
 - Or download the program in your browser (yt-dlp's is on [its release page](https://github.com/yt-dlp/yt-dlp/releases/latest)), then in **Download video from a page** click **Helpers...**, then **Use another program...** in its row, and choose the file. MDM uses it from then on; keep it up to date yourself.

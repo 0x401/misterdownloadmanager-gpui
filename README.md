@@ -118,12 +118,13 @@ one:
 | `...-portable.zip` | You want MDM on a USB stick or without installing: unzip and run. Everything stays in its folder. |
 | `...-x64.zip` | You want the plain programs without an installer. |
 | `...-setup-arm64.exe`, `...-portable-arm64.zip`, `...-arm64.zip` | The same three for **Windows on ARM** (Snapdragon and other ARM PCs). |
-| `...-setup-x86.exe`, `...-portable-x86.zip`, `...-x86.zip` | The same three for **32-bit Windows 10**, MDM's own ffmpeg included. |
+| `...-setup-x86.exe`, `...-portable-x86.zip`, `...-x86.zip` | The same three for **32-bit Windows 10**. |
 | `...-setup-win7-x64.exe`, `...-setup-win7-x86.exe` and their zips | For **Windows 7 SP1**, from version 0.6.0. Tried on Windows 7 virtual machines, not yet on a real Windows 7 PC: OpenGL or a software renderer, a yt-dlp built for Windows 7. See [Windows 7](docs/windows-7.md). |
 | `...-extension-chromium.zip` | You want to add the browser extension by hand (Chrome, Edge, Brave, Opera, Vivaldi). From the stores is easier: [Add to Chrome](https://chromewebstore.google.com/detail/mister-download-manager/ejoleppdfgjdndddcjoehopknmlglojp), [Add to Firefox](https://addons.mozilla.org/firefox/addon/mister-download-manager/). |
 
 The ARM64 and 32-bit files come with every release from 0.6.0; **Check for updates** keeps each
-copy on its own processor's files.
+copy on its own processor's files. Every Windows installer and zip brings MDM's own ffmpeg for its
+processor, so a video's first download fetches no ffmpeg ([more](docs/video.md#yt-dlp-and-ffmpeg)).
 
 > [!NOTE]
 > Windows may say *"Windows protected your PC"* the first time, because this early version isn't

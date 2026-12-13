@@ -24,7 +24,7 @@ Which line to pick:
 - The first line is the best the site has. AV1 makes the smallest file.
 - **Most compatible (H.264 + AAC)**, second in the list, plays on the most devices, video editors and older TVs.
 - `HDR` looks washed out on a screen without HDR.
-- Without ffmpeg, only the qualities that come with their sound are listed: install it when MDM offers it.
+- Without ffmpeg, only the qualities that come with their sound are listed: on Linux and macOS, install it when MDM offers it; on Windows it is already there.
 
 ## Download only the sound (MP3, M4A, Opus, FLAC)
 

@@ -33,6 +33,8 @@ video. **ffmpeg** joins the picture and the sound when a site keeps them apart, 
 do for their higher qualities. MDM offers both on its first start and downloads them from their
 official releases, checked against what their publishers sign before it uses them. Its ffmpeg is
 its own slim build, for Windows, Linux and macOS; one your system already has is used as it is.
+On Windows that ffmpeg comes in the installer and the zips, ready at the first start: a video's
+first download fetches only yt-dlp.
 
 Without ffmpeg you still get the qualities that come with their sound.
 

@@ -27,7 +27,7 @@ choose how:
 
 From the browser, the menu of the **Download video** button over a video has **Download a part
 from here...**, which starts at the moment you are watching. A part has no subtitles or chapters,
-and it needs ffmpeg, which MDM installs for you. A live stream can't be cut.
+and it needs ffmpeg, which comes with MDM on Windows and which MDM installs for you elsewhere. A live stream can't be cut.
 
 <!-- slot live-and-parts/F20: shot part-row.webp, light and dark (Download video, Part row 1:30 to 2:45, Quick cut / Exact cut). Alt: "The Part row of the video window: Only a part ticked, start and end times, quick cut or exact cut" -->
 

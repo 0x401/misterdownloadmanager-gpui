@@ -1642,6 +1642,75 @@ def on_this_page(body: str) -> str:
     return f'<nav class="on-page" aria-label="On this page"><p>On this page</p><ol>{items}</ol></nav>'
 
 
+# A question as people type it into a search box, the way the how-to guides' titles ask it
+# (docs/how-to.md): "How do I ...?", "Why doesn't MDM ...?", "What does ... mean?". A heading
+# that leans on the one before it ("Is the file damaged?", "Still not working?") isn't one.
+SEARCH_QUESTION = re.compile(r"(?:How do I|Why (?:does|doesn't|can't)|What does)\b.*\?")
+
+
+def section_text(part: str) -> str:
+    """Part of a help page's HTML as one line of plain text, without its pictures and their
+    captions (a figure's paragraph, a step strip's items) or comments. A table reads a row at a
+    time, its cells joined by colons, without its header row."""
+    part = re.sub(r"<!--.*?-->", "", part, flags=re.S)
+    part = re.sub(r"<p>\s*<img\b.*?</p>", "", part, flags=re.S)
+    part = re.sub(r"<li>\s*(?:<p>)?\s*<img\b.*?</li>", "", part, flags=re.S)
+    part = re.sub(r"<thead>.*?</thead>", "", part, flags=re.S)
+
+    def row(m: re.Match) -> str:
+        line = ": ".join(c for c in (plain(x) for x in re.findall(r"<t[dh]\b[^>]*>(.*?)</t[dh]>", m.group(1), re.S)) if c)
+        return f" {line}{'' if line[-1:] in '.?!' else '.'} " if line else " "
+
+    part = re.sub(r"<tr>(.*?)</tr>", row, part, flags=re.S)
+    return plain(part)
+
+
+def guide_ld(heading: str, desc: str, path: str, body: str, first_para: str) -> list[dict]:
+    """A help page's structured data besides its TechArticle, made from its own words (`body`,
+    the page's HTML before help_figures):
+
+    - HowTo, when the page is a procedure: its "Steps" list (a step for each item), or its
+      numbered sections from 1 on ("## 1. Put the downloads in a queue": a step for each,
+      named by its heading);
+    - FAQPage, when its title is a question people search for (SEARCH_QUESTION), as the how-to
+      guides' are: the title, answered by the first paragraph (the guide's short answer), and
+      each later heading that is such a question, answered by its section."""
+    out: list[dict] = []
+    # [before the first heading, heading 1, section 1, heading 2, section 2, ...]
+    parts = re.split(r'<h2 id="[^"]*">(.*?)</h2>', body, flags=re.S)
+    sections = [(plain(parts[i]), parts[i + 1]) for i in range(1, len(parts) - 1, 2)]
+    listed = re.search(r'<h2 id="steps">Steps</h2>\s*<ol>(.*?)</ol>', body, re.S)
+    steps: list[dict] = []
+    if listed:
+        items = [t for t in (plain(x) for x in re.findall(r"<li>(.*?)</li>", listed.group(1), re.S)) if t]
+        steps = [{"@type": "HowToStep", "position": i + 1, "text": t} for i, t in enumerate(items)]
+    else:
+        for h, part in sections:
+            m = re.fullmatch(r"(\d+)\.\s+(.+)", h)
+            if not m or int(m.group(1)) != len(steps) + 1:
+                if steps:
+                    break
+                continue
+            text = section_text(part)
+            if text:
+                steps.append({"@type": "HowToStep", "position": len(steps) + 1, "name": m.group(2),
+                              "text": text})
+        if len(steps) < 2:
+            steps = []
+    if steps:
+        out.append({"@context": "https://schema.org", "@type": "HowTo", "name": heading,
+                    "description": desc, "inLanguage": "en", "url": SITE + path, "step": steps})
+    if SEARCH_QUESTION.fullmatch(heading):
+        qa = [(heading, plain(md(first_para)))]
+        qa += [(h, section_text(part)) for h, part in sections if SEARCH_QUESTION.fullmatch(h)]
+        out.append({"@context": "https://schema.org", "@type": "FAQPage", "inLanguage": "en",
+                    "url": SITE + path,
+                    "mainEntity": [{"@type": "Question", "name": q,
+                                    "acceptedAnswer": {"@type": "Answer", "text": a}}
+                                   for q, a in qa if a]})
+    return out
+
+
 def build_help() -> None:
     sections = doc_sections()
     docs = sorted((ROOT / "docs").glob("*.md"))
@@ -1710,14 +1779,9 @@ def build_help() -> None:
                        "image": pics or [SITE + "/assets/social.png"],
                        "about": {"@type": "SoftwareApplication", "name": NAME},
                        "author": {"@type": "Person", "name": "Ahmed Nefzaoui", "url": "https://github.com/anefzaoui"}})
-            # A tutorial (docs/guide-*.md) is a HowTo too: its "Steps" list, each step's words.
-            steps = re.search(r'<h2 id="steps">Steps</h2>\s*<ol>(.*?)</ol>', md(rest), re.S)
-            if steps:
-                items = [t for t in (plain(x) for x in re.findall(r"<li>(.*?)</li>", steps.group(1), re.S)) if t]
-                ld.append({"@context": "https://schema.org", "@type": "HowTo", "name": heading,
-                           "description": desc, "inLanguage": "en", "url": SITE + path,
-                           "step": [{"@type": "HowToStep", "position": i + 1, "text": t}
-                                    for i, t in enumerate(items)]})
+            # A tutorial or how-to guide (docs/guide-*.md) is a HowTo too, and one whose title is
+            # a question an FAQPage.
+            ld += guide_ld(heading, desc, path, md(rest), first_para)
         write(path, title, desc, body, section="help", jsonld=ld, og_type="article", src=[f"docs/{f.name}"],
               priority="0.7" if f.stem.startswith("guide-") or is_index else "0.6",
               extra=f'\n  <link rel="alternate" type="text/markdown" href="{md_path}">')

@@ -3500,7 +3500,8 @@ These ship in a later version, when they're ready.
 - ✅ Help: how-to guides that answer the questions people ask, each step by step with a picture of
   the window and the control to use ringed: catching or leaving downloads, magnet links and
   seeding, videos and playlists, connections, proxies and retries, queues, folders and archives,
-  the phone, moving to a new computer, updating, language, starting and closing MDM
+  the phone, moving to a new computer, updating, language, starting and closing MDM; the website
+  marks each guide's question and answer, and its steps, for search engines
   ([the guides](docs/how-to.md), [#3154](https://github.com/anefzaoui/misterdownloadmanager/issues/3154))
 - 🔄 Linux: MDM as a Flatpak. Its description for software centres and its desktop entry are
   ready, and a copy running as a Flatpak leaves its updates to Flatpak; the Flathub listing comes

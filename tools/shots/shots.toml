@@ -273,8 +273,9 @@ caption = "It downloads like any other file, in its own row and window."
 id = "video-helpers"
 page = "video.md"
 under = "Use your own copies"
-take = "video-helpers"
-alt = "The video helpers window: yt-dlp and ffmpeg, each with its version and Use another program..."
+# The video window first, so the new window, the shot, is the Helpers window over it.
+take = "video-page+video-helpers"
+alt = "The Helpers window: yt-dlp, ffmpeg and gallery-dl, each with Use another program... and its Install button, and the JavaScript runtime for YouTube"
 caption = "Helpers...: use your own yt-dlp or ffmpeg instead."
 
 [[shot]]
@@ -1399,7 +1400,7 @@ caption = "Allow lets peers reach MDM; Not now leaves the firewall as it is."
 id = "howto-video-helpers-update"
 page = "guide-youtube-video-fails.md"
 under = "2. Update yt-dlp"
-take = "video-helpers"
+take = "video-page"
 ring = ["Helpers..."]
 alt = "Download video from a page with its Helpers... button ringed"
 caption = "Helpers... opens the helpers' window, with Check for updates."

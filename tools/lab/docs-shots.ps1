@@ -225,6 +225,9 @@ try {
   if ($At) { $env:MDM_OFFSCREEN_AT = $At }
   # The app tells which theme is on its window (see Wait-Theme); off-screen runs only.
   $env:MDM_LAB_THEME = (Join-Path $work "theme-applied.txt")
+  # The Scheduler's "Once at" shows this day, not the day the pictures were taken (off-screen
+  # runs only, scheduler.rs).
+  $env:MDM_LAB_TODAY = "2026-06-01"
   $app = Start-Process -PassThru $Exe
   Wait-Until -What "the main window" -Seconds 60 -Test { @(Titles $app.Id | Where-Object { $_ -like "Mister Download Manager*" }).Count -gt 0 }
   $main = @(Titles $app.Id | Where-Object { $_ -like "Mister Download Manager*" })[0]
@@ -435,7 +438,7 @@ try {
   # A copy started again by itself, and its crash monitor: ours as well.
   Ours | ForEach-Object { Stop-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }
   if ($srv) { Stop-Process -Id $srv.Id -ErrorAction SilentlyContinue }
-  Remove-Item Env:MDM_DATA_DIR, Env:MDM_LAB_THEME, Env:MDM_ZOOM, Env:MDM_OFFSCREEN, Env:MDM_TEST_ACTIVE, Env:MDM_OFFSCREEN_AT, Env:MDM_CRASH_TEST -ErrorAction SilentlyContinue
+  Remove-Item Env:MDM_DATA_DIR, Env:MDM_LAB_THEME, Env:MDM_LAB_TODAY, Env:MDM_ZOOM, Env:MDM_OFFSCREEN, Env:MDM_TEST_ACTIVE, Env:MDM_OFFSCREEN_AT, Env:MDM_CRASH_TEST -ErrorAction SilentlyContinue
   # The downloads (a 6 GB file partly fetched) don't stay behind.
   Start-Sleep 1
   Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue

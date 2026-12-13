@@ -93,6 +93,21 @@ fn captured_name(cmd: &ipc::Command) -> Option<&str> {
         .filter(|name| cmd.browser_handoff && !name.is_empty())
 }
 
+/// The browser's hand-over of `url` as [`crate::freshlink`] compares downloads: None for one
+/// the browser didn't hand over with a file name (Add URL, the command line, a script).
+fn handed_over<'a>(
+    url: &'a url::Url,
+    cmd: &'a ipc::Command,
+) -> Option<crate::freshlink::Offer<'a>> {
+    Some(crate::freshlink::Offer {
+        url,
+        name: captured_name(cmd)?,
+        size: cmd.size,
+        page: cmd.page_url.as_deref().filter(|p| !p.is_empty()),
+        private: cmd.private,
+    })
+}
+
 /// [`DupStep`] for Options' `action` when `found` is the download already there and whether its
 /// finished file is gone (#342).
 fn duplicate_step(action: u8, found: Option<(u64, bool)>) -> DupStep {
@@ -17633,14 +17648,23 @@ impl App {
     /// has already given its own copy up, so none may be dropped). An address a window shows
     /// already opens no second window: that one comes to the front (two windows for one address
     /// would make two downloads of it by mistake); one already waiting isn't waited for twice.
+    /// The same for the browser's hand-over of the same file under a new address (#3107: a
+    /// file host that signs each click's address anew, [`crate::freshlink::same_file`]).
     fn open_file_info(&mut self, new: dialogs::NewUrl, context: ipc::Command, ctx: &egui::Context) {
-        if let Some(fi) = self.file_infos.iter().find(|f| f.url == new.url) {
-            tracing::info!("Download File Info: the same address again: its window to the front");
+        let offer = handed_over(&new.url, &context);
+        let same = |url: &url::Url, cmd: &ipc::Command| {
+            *url == new.url
+                || offer.as_ref().is_some_and(|o| {
+                    handed_over(url, cmd).is_some_and(|h| crate::freshlink::same_file(&h, o))
+                })
+        };
+        if let Some(fi) = self.file_infos.iter().find(|f| same(&f.url, &f.context)) {
+            tracing::info!("Download File Info: the same download again: its window to the front");
             dialogs::raise(ctx, fi.viewport());
             return;
         }
-        if self.file_info_waiting.iter().any(|(w, _)| w.url == new.url) {
-            tracing::info!("Download File Info: the same address again: it waits once");
+        if self.file_info_waiting.iter().any(|(w, c)| same(&w.url, c)) {
+            tracing::info!("Download File Info: the same download again: it waits once");
             return;
         }
         // Behind those waiting already, so that they open in the order they came.
@@ -27400,6 +27424,62 @@ mod start_disk_tests {
         want.push("late.zip".to_owned());
         assert_eq!(queued, want);
         assert!(app.file_infos.is_empty());
+    }
+
+    /// #3107: the browser hands the same file over again under a new signed address (a file
+    /// host that signs every click anew) while its Download File Info window is open: that
+    /// window comes to the front, no second one opens under a numbered name ("Lab (1).zip").
+    /// Shown or waiting; another file (another size) still gets its own window.
+    #[test]
+    fn the_same_file_under_a_new_address_opens_no_second_window() {
+        let mut app = app_with(vec![]);
+        let ctx = egui::Context::default();
+        let hand_over = |app: &mut App, path: &str, name: &str, size: u64| {
+            let context = ipc::Command {
+                name: Some(name.to_owned()),
+                size: Some(size),
+                browser_handoff: true,
+                page_url: Some("http://127.0.0.1:9/files/".to_owned()),
+                ..Default::default()
+            };
+            app.open_file_info(
+                dialogs::NewUrl {
+                    url: address(path),
+                    login: None,
+                },
+                context,
+                &ctx,
+            );
+        };
+        let urls = |app: &App| {
+            app.file_infos
+                .iter()
+                .map(|f| f.url.to_string())
+                .collect::<Vec<_>>()
+        };
+        hand_over(&mut app, "dl.aspx?id=7&auth=one", "Lab.zip", 5_000_000);
+        hand_over(&mut app, "dl.aspx?id=7&auth=two", "Lab.zip", 5_000_000);
+        hand_over(&mut app, "dl.aspx?id=7&auth=three", "Lab.zip", 5_000_000);
+        assert_eq!(
+            urls(&app),
+            vec!["http://127.0.0.1:9/dl.aspx?id=7&auth=one"],
+            "one window for the file, however many clicks"
+        );
+        hand_over(&mut app, "dl.aspx?id=8&auth=four", "Lab.zip", 4_000_000);
+        assert_eq!(app.file_infos.len(), 2, "another size is another file");
+        // Every window taken: the same file waits once.
+        for n in 0..FILE_INFOS_MOST {
+            hand_over(
+                &mut app,
+                &format!("f{n}.bin?auth=x"),
+                &format!("f{n}.bin"),
+                1,
+            );
+        }
+        let waiting = app.file_info_waiting.len();
+        assert!(waiting > 0, "some wait");
+        hand_over(&mut app, "f5.bin?auth=y", "f5.bin", 1);
+        assert_eq!(app.file_info_waiting.len(), waiting, "waits once");
     }
 
     #[test]

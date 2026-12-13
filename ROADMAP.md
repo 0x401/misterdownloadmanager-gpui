@@ -603,6 +603,11 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Clicking the same download again in the browser, from a site that gives every click a new
+  signed address, brings its open Download File Info window to the front instead of opening
+  another one with a numbered name
+  ([#3107](https://github.com/anefzaoui/misterdownloadmanager/issues/3107), in
+  [#3043](https://github.com/anefzaoui/misterdownloadmanager/issues/3043))
 - ✅ No pause on a slow disk or a network folder as a download starts, or as an internet
   shortcut or a list of addresses is dropped on MDM: those files are read beside the window,
   which keeps drawing

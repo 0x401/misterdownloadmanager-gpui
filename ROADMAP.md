@@ -1080,6 +1080,11 @@ Everything below ships together, in version 0.6.0, the next release.
   or the site's automatic captions), without the video
   ([#2542](https://github.com/anefzaoui/misterdownloadmanager/issues/2542), from
   [discussion #2521](https://github.com/anefzaoui/misterdownloadmanager/discussions/2521), in
+- ✅ MDM's own ffmpeg on Linux (x64, ARM64, any distribution) and macOS 11 and later (Intel and
+  Apple silicon), installed and kept up to date as on Windows, checked against MDM's signed list
+  of builds; a system's ffmpeg is still used as it is, and a Flatpak keeps its runtime's (from
+  [discussion #2951](https://github.com/anefzaoui/misterdownloadmanager/discussions/2951), in
+  [#2737](https://github.com/anefzaoui/misterdownloadmanager/issues/2737))
 - ✅ A playlist's file names from a template: **File names** in the playlist window takes the
   video's number in the list (with leading zeros, so the files sort in order), its title, channel,
   upload date and id, with any text between them, and shows the first file's name under it; the

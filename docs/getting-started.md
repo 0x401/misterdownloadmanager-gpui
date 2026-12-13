@@ -197,7 +197,7 @@ needed are left out.
 ## The video helpers
 
 The setup's second step offers MDM's free video helpers: **yt-dlp**, which finds the video on a
-page, **ffmpeg**, which joins its picture and sound (on Windows; elsewhere MDM uses your system's),
+page, **ffmpeg**, which joins its picture and sound (MDM's own build on Windows, Linux and macOS; your system's counts),
 and **Node.js**, which YouTube needs, when your computer has no JavaScript runtime. Each says
 whether it is already there; one that isn't has its own **Install** button, and **Yes, download
 them (recommended)** gets every one that is missing. They download in the background, about

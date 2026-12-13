@@ -2526,9 +2526,10 @@ impl VideoDialog {
                     js_runtime_note(),
                 ))
             }
-            // MDM installs ffmpeg on Windows only (its own build, #2316: x64, ARM64 and 32-bit);
-            // elsewhere the system's package manager has it, and the note says so instead of a
-            // button. The second note is for a Windows processor MDM has no build for.
+            // MDM installs its own ffmpeg (#2316: x64, ARM64 and 32-bit Windows; Linux and macOS
+            // on x64 and ARM64, #2737). The second note is for a Windows processor MDM has no
+            // build for, the third for a Flatpak (its runtime's ffmpeg) or another system, where
+            // the system's package manager has it.
             (Some(_), None) if mdm_tools::ffmpeg::available() => Some((
                 Tool::Ffmpeg,
                 // i18n: button: download and install the ffmpeg program

@@ -136,9 +136,10 @@ enum Cmd {
         #[arg(long, value_parser = parse_proxy)]
         proxy: Option<Proxy>,
     },
-    /// Install (or update) ffmpeg, for the video qualities that merge video and audio: BtbN's
-    /// LGPL build, checked against its release's SHA-256 list (x64 and ARM64 Windows; elsewhere
-    /// the system's, and on 32-bit Windows one chosen in Helpers).
+    /// Install (or update) ffmpeg, for the video qualities that merge video and audio: MDM's own
+    /// slim build (Windows x64, ARM64 and 32-bit; Linux and macOS on x64 and ARM64), the one MDM's
+    /// signed list of checked builds names, its SHA-256 checked (on Windows, BtbN's LGPL build
+    /// where the list names none). Not in a Flatpak, whose runtime brings ffmpeg.
     InstallFfmpeg {
         /// The proxy for this run, instead of the app's Options → Proxy / Socks: "none", "system"
         /// (the system's settings; outside Windows the HTTPS_PROXY / HTTP_PROXY / ALL_PROXY

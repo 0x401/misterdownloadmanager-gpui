@@ -11795,6 +11795,23 @@ impl App {
         self.torrent_act(id, crate::torrents::Act::Ban { ip, all });
     }
 
+    /// What a list of a torrent's files changed (Torrent → Files..., its progress window's
+    /// Files tab, #2677): a rename inside it, the priorities, the files chosen.
+    fn apply_files_change(&mut self, id: u64, change: crate::torrentfiles::FilesChange) {
+        // Rename inside the torrent (#2738): on the disk and in the session, off this thread.
+        if let Some((index, depth, name)) = change.rename {
+            tracing::info!("torrent files: rename part {depth} of file {index}");
+            self.torrent_act(id, crate::torrents::Act::Rename { index, depth, name });
+        }
+        // The priorities first: a file chosen now goes to the session with its own.
+        if let Some(levels) = change.priorities {
+            self.set_file_priorities(id, levels);
+        }
+        if let Some((files, all, size)) = change.chosen {
+            self.choose_files(id, files, all, size);
+        }
+    }
+
     /// Priorities set in a torrent's Files tab (#2738): each file's level by its index
     /// (`TorrentSpec::priorities`), kept with it; the session follows now if it runs (the next
     /// piece each peer is asked for), else when it starts.
@@ -21213,18 +21230,7 @@ impl App {
             }
         }
         if let Some((id, change)) = torrent_files_selection {
-            // Rename inside the torrent (#2738): on the disk and in the session, off this thread.
-            if let Some((index, depth, name)) = change.rename {
-                tracing::info!("torrent files: rename part {depth} of file {index}");
-                self.torrent_act(id, crate::torrents::Act::Rename { index, depth, name });
-            }
-            // The priorities first: a file chosen now goes to the session with its own.
-            if let Some(levels) = change.priorities {
-                self.set_file_priorities(id, levels);
-            }
-            if let Some((files, all, size)) = change.chosen {
-                self.choose_files(id, files, all, size);
-            }
+            self.apply_files_change(id, change);
         }
         // The next torrent handed over while Add torrent was open (#507), a frame after it
         // closed: that frame without it closes its window, and the next one opens as a window
@@ -21874,9 +21880,7 @@ impl App {
                         self.dirty = true;
                     }
                 }
-                progress::Action::Choose { files, all, size } => {
-                    self.choose_files(id, files, all, size)
-                }
+                progress::Action::Files(change) => self.apply_files_change(id, change),
                 progress::Action::AddPeers => self.open_add_peers(id),
                 progress::Action::AddTrackers => self.run(Cmd::TorrentAddTrackers, Some(id), ctx),
                 progress::Action::EditTracker(url) => {

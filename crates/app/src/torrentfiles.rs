@@ -693,6 +693,102 @@ fn phone_rename(
     out
 }
 
+/// A torrent's progress window, its Files tab (#2677): the tree Torrent → Files... and Add
+/// torrent draw (filetreeview.rs), with the same selection (Ctrl, Shift, Ctrl+A), Space on
+/// several rows and the Priority menu, over the rows the window's details give each frame.
+/// What is chosen and the priorities come from what the torrent keeps (`TorrentSpec`), so a
+/// change made in Torrent → Files... shows here at once, and this tab's in that window.
+#[derive(Default)]
+pub struct FilesTab {
+    view: Option<crate::filetreeview::FileTreeView>,
+    /// What the tree shows: each file's index, whether it is chosen, and its level.
+    seen: Vec<(usize, bool, u8)>,
+}
+
+impl FilesTab {
+    /// The tab's list in `list` (on screen) for download `id`, its files `rows` and its saved
+    /// `spec`; what the user changed, as Torrent → Files... reports it.
+    pub fn show(
+        &mut self,
+        ui: &mut egui::Ui,
+        list: egui::Rect,
+        id: u64,
+        rows: &[FileRow],
+        spec: &crate::torrents::TorrentSpec,
+    ) -> Option<FilesChange> {
+        let mut rows: Vec<FileRow> = rows.to_vec();
+        let wanted = saved_state(&rows, spec.files.as_deref(), &spec.priorities);
+        for (row, w) in rows.iter_mut().zip(&wanted) {
+            row.2 = w.1;
+        }
+        if self.view.is_none() || self.seen != wanted {
+            let mut tree = phone_tree(&rows, &spec.priorities);
+            tree.open_to(2);
+            match &mut self.view {
+                Some(view) => view.replace(tree),
+                None => {
+                    let mut view = crate::filetreeview::FileTreeView::new(
+                        tree,
+                        format!("progress-files-{id}"),
+                    );
+                    view.priorities = true;
+                    self.view = Some(view);
+                }
+            }
+            self.seen = wanted;
+        }
+        let view = self.view.as_mut()?;
+        {
+            let cell = |i: usize, on: bool| file_state(&rows, i, on);
+            let done = crate::filetreeview::Column {
+                // i18n: column title in a torrent's files: how much of each file is downloaded
+                title: crate::i18n::t("Done"),
+                width: 80.0,
+                cell: &cell,
+            };
+            let (body, cols) = crate::filetreeview::FileTreeView::frame(
+                ui,
+                list,
+                Some(&done),
+                true,
+                Some(&view.tree),
+            );
+            view.list(ui, body, Some(&done), &cols);
+        }
+        let change = phone_update(&mut view.tree, &mut rows)?;
+        // The app keeps it now (`App::apply_files_change`), so the next frame's spec says the
+        // same and the tree (its picked rows) stays.
+        let chosen: Vec<usize> = rows.iter().filter(|r| r.2).map(|r| r.0).collect();
+        self.seen = saved_state(&rows, Some(&chosen), &view.tree.priorities());
+        Some(change)
+    }
+}
+
+/// Each row's index, whether `chosen` has it (None: every file) and its level in `levels`
+/// (none for a file left out): what a tree over `rows` shows.
+fn saved_state(
+    rows: &[FileRow],
+    chosen: Option<&[usize]>,
+    levels: &[u8],
+) -> Vec<(usize, bool, u8)> {
+    let chosen: Option<std::collections::HashSet<usize>> =
+        chosen.map(|c| c.iter().copied().collect());
+    rows.iter()
+        .map(|r| {
+            let on = chosen.as_ref().is_none_or(|c| c.contains(&r.0));
+            // As the tree reads it: an unknown level is Maximum.
+            let level = if on {
+                levels
+                    .get(r.0)
+                    .map_or(0, |&l| mdm_torrent::FilePriority::of_level(l).level())
+            } else {
+                0
+            };
+            (r.0, on, level)
+        })
+        .collect()
+}
+
 /// The torrent's files by their index (padding files and any left out stand as padding), for
 /// `rename_plugin::plan`.
 fn entries(rows: &[FileRow]) -> Vec<mdm_torrent::FileEntry> {
@@ -832,6 +928,152 @@ fn map_done(torrent: &[u8], map: Option<&std::path::Path>) -> Option<Vec<u64>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn spec_of(files: Option<Vec<usize>>, priorities: Vec<u8>) -> crate::torrents::TorrentSpec {
+        crate::torrents::TorrentSpec {
+            ownership: None,
+            hash: "0".repeat(40),
+            files,
+            folder: PathBuf::new(),
+            create_subfolder: false,
+            uploaded: 0,
+            seeded_secs: 0,
+            peers: 0,
+            up_speed: 0.0,
+            upload_limit: None,
+            in_order: false,
+            ends_first: true,
+            public_list: 0,
+            share: None,
+            idle_secs: 0,
+            other_seeds: 0,
+            priorities,
+        }
+    }
+
+    /// #2677: the progress window's Files tab is the Files... window's tree. A click and a
+    /// Ctrl-click pick two files, Space leaves both out (one update), Space again takes them
+    /// back with the rows still picked, and a priority set reaches the priorities; a change
+    /// made elsewhere (Torrent → Files...) shows in the tab.
+    #[test]
+    fn the_files_tab_picks_rows_and_space_toggles_them_all() {
+        use egui::{Event, Key, Modifiers, PointerButton, Pos2, Rect, pos2, vec2};
+        let rows: Vec<FileRow> = (0..6)
+            .map(|i| {
+                let file = mdm_torrent::FileEntry {
+                    path: PathBuf::from(format!("Set/file {i}.bin")),
+                    size: 1000,
+                    padding: false,
+                };
+                (i, file, true, 0)
+            })
+            .collect();
+        let ctx = egui::Context::default();
+        let mut tab = FilesTab::default();
+        let mut spec = spec_of(None, Vec::new());
+        let list = Rect::from_min_size(pos2(20.0, 20.0), vec2(513.0, 128.0));
+        let frame = |tab: &mut FilesTab,
+                     spec: &crate::torrents::TorrentSpec,
+                     mut events: Vec<Event>,
+                     mods: Modifiers| {
+            let mut got = None;
+            events.insert(0, Event::ModifiersChanged(mods));
+            let mut out = ctx.run_ui(
+                egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(600.0, 200.0))),
+                    events,
+                    ..Default::default()
+                },
+                |ui| got = tab.show(ui, list, 7, &rows, spec),
+            );
+            out.textures_delta.clear();
+            got
+        };
+        // Row k of the files (the folder "Set" is row 0, open), on its name.
+        let row = |k: usize| pos2(300.0, 20.0 + 1.0 + 20.0 + 17.0 * (k as f32 + 1.0) + 8.0);
+        let click = |at: Pos2, button, mods: Modifiers| {
+            vec![
+                Event::PointerMoved(at),
+                Event::PointerButton {
+                    pos: at,
+                    button,
+                    pressed: true,
+                    modifiers: mods,
+                },
+                Event::PointerButton {
+                    pos: at,
+                    button,
+                    pressed: false,
+                    modifiers: mods,
+                },
+            ]
+        };
+        let space = vec![Event::Key {
+            key: Key::Space,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }];
+        // The app applies each change to the spec, as `App::apply_files_change` does.
+        let apply = |spec: &mut crate::torrents::TorrentSpec, change: FilesChange| {
+            if let Some(levels) = change.priorities {
+                spec.priorities = levels;
+            }
+            if let Some((files, all, _)) = change.chosen {
+                spec.files = (!all).then_some(files);
+            }
+        };
+        assert_eq!(frame(&mut tab, &spec, Vec::new(), Modifiers::NONE), None);
+        assert_eq!(
+            frame(
+                &mut tab,
+                &spec,
+                click(row(1), PointerButton::Primary, Modifiers::NONE),
+                Modifiers::NONE
+            ),
+            None
+        );
+        assert_eq!(
+            frame(
+                &mut tab,
+                &spec,
+                click(row(3), PointerButton::Primary, Modifiers::COMMAND),
+                Modifiers::COMMAND
+            ),
+            None
+        );
+        let change =
+            frame(&mut tab, &spec, space.clone(), Modifiers::NONE).expect("Space leaves both out");
+        assert_eq!(
+            change.chosen.as_ref().map(|c| c.0.clone()),
+            Some(vec![0, 2, 4, 5])
+        );
+        apply(&mut spec, change);
+        assert_eq!(frame(&mut tab, &spec, Vec::new(), Modifiers::NONE), None);
+        // The rows are still picked: Space takes both back.
+        let change = frame(&mut tab, &spec, space, Modifiers::NONE).expect("Space takes both back");
+        assert_eq!(change.chosen.as_ref().map(|c| c.1), Some(true));
+        apply(&mut spec, change);
+        assert_eq!(spec.files, None);
+        // A change made in Torrent → Files...: the tab follows it, and sends nothing back.
+        spec.files = Some(vec![0, 1]);
+        assert_eq!(frame(&mut tab, &spec, Vec::new(), Modifiers::NONE), None);
+        assert_eq!(
+            tab.view.as_ref().map(|v| v.tree.chosen_files()),
+            Some(vec![0, 1])
+        );
+        spec.files = None;
+        assert_eq!(frame(&mut tab, &spec, Vec::new(), Modifiers::NONE), None);
+        // A priority set on a row (what the right-click menu's High does, filetreeview.rs)
+        // reaches the priorities.
+        let view = tab.view.as_mut().unwrap();
+        let m = view.tree.last_rows()[2];
+        view.tree
+            .set_priority(&[m], mdm_torrent::FilePriority::High);
+        let change = frame(&mut tab, &spec, Vec::new(), Modifiers::NONE).expect("High reported");
+        assert_eq!(change.priorities, Some(vec![0, 1]));
+    }
 
     /// A .torrent of `files` (name, length) in pieces of `piece` bytes, bencoded by hand.
     fn torrent_of(files: &[(&str, u64)], piece: u64) -> Vec<u8> {

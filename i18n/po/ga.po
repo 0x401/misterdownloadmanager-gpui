@@ -4101,7 +4101,7 @@ msgstr "Ná cuir tús le híoslódáil go huathoibríoch ó na suíomhanna seo a
 msgid "Don't take files smaller than (KB, 0 = any size):"
 msgstr "Ná híoslódáil comhaid atá níos lú ná (KB, 0 = aon mhéid):"
 
-#. text in the Options window; text in phonesystem.rs; text in a download's progress window; text in torrentfiles.rs
+#. text in the Options window; text in phonesystem.rs; text in torrentfiles.rs
 #. button: close the window (the device is paired)
 #. the phone's queue page: a download of the queue that is done
 #. column title in a torrent's files: how much of each file is downloaded
@@ -5018,7 +5018,7 @@ msgstr ""
 msgid "Fiji"
 msgstr "Fidsí"
 
-#. text in a download's progress window; text in a download's Properties window
+#. text in a download's Properties window
 #. noun: a file of no known type
 msgid "File"
 msgstr "Comhad"
@@ -11271,8 +11271,7 @@ msgstr "Méid:"
 msgid "Skip"
 msgstr ""
 
-#. text in a download's progress window; text in torrentfiles.rs
-#. a torrent file the user chose not to download
+#. text in torrentfiles.rs
 #. status of a torrent file the user chose not to download
 msgid "Skipped"
 msgstr "Scipeáilte"

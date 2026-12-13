@@ -333,8 +333,11 @@ pub struct Progress {
     conns_seen: Option<u32>,
     /// A number of connections to report (`Action::Connections`).
     pending_conns: Option<u32>,
-    /// Files ticked or unticked in a torrent's Files tab, to report (`Action::Choose`).
+    /// Files ticked or unticked in a torrent's Files tab, or their priorities, to report
+    /// (`Action::Files`).
     pending_choose: Option<Action>,
+    /// A torrent's Files tab: its tree (torrentfiles.rs, the one Torrent → Files... draws).
+    files_tab: crate::torrentfiles::FilesTab,
     /// Add peers... or Ban this peer, chosen in a torrent's Peers tab, or a tracker's entry in
     /// its Trackers tab, to report.
     pending_peer: Option<Action>,
@@ -426,13 +429,9 @@ pub enum Action {
     /// This download's number of connections (#2687): applied at once while it runs, and kept
     /// as its own number (Properties → Connection...).
     Connections(u32),
-    /// A torrent's files to download from now on (#39, its Files tab): indexes into its list,
-    /// whether that is every file, and their size together.
-    Choose {
-        files: Vec<usize>,
-        all: bool,
-        size: u64,
-    },
+    /// A torrent's files to download from now on (#39, its Files tab), or their priorities
+    /// (#2677): what Torrent → Files... reports too (`App::apply_files_change`).
+    Files(crate::torrentfiles::FilesChange),
     /// A torrent's Peers tab → Add peers... (#2738): the window that asks for their addresses.
     AddPeers,
     /// A torrent's Trackers tab → Add trackers... (#2738).
@@ -490,6 +489,7 @@ impl Progress {
             conns_seen: None,
             pending_conns: None,
             pending_choose: None,
+            files_tab: Default::default(),
             pending_peer: None,
             show_complete,
             sharing: String::new(),
@@ -2298,35 +2298,13 @@ impl Progress {
         };
         match self.ttab {
             TTab::Files => {
-                let rows: Vec<Vec<String>> = d
-                    .files
-                    .iter()
-                    .map(|(_, f, on, done)| {
-                        let pct = if !on {
-                            // i18n: a torrent file the user chose not to download
-                            crate::i18n::t("Skipped").to_owned()
-                        } else if f.size == 0 {
-                            crate::i18n::percent(1.0, 0)
-                        } else {
-                            crate::i18n::percent(*done as f64 / f.size as f64, 1)
-                        };
-                        vec![f.path.display().to_string(), model::size(f.size), pct]
-                    })
-                    .collect();
-                let ticks: Vec<bool> = d.files.iter().map(|f| f.2).collect();
-                let clicked = files_table(ui, p, o, "t-files", &rows, &ticks, 6);
-                // A box ticked or unticked (#39): the torrent downloads those files from now
-                // on; the last one ticked can't be unticked (a torrent of nothing).
-                if let Some(row) = clicked {
-                    let mut on: Vec<bool> = ticks.clone();
-                    on[row] = !on[row];
-                    if on.iter().any(|b| *b) {
-                        let chosen = d.files.iter().zip(&on).filter(|(_, b)| **b);
-                        self.pending_choose = Some(Action::Choose {
-                            files: chosen.clone().map(|(f, _)| f.0).collect(),
-                            all: on.iter().all(|b| *b),
-                            size: chosen.map(|(f, _)| f.1.size).sum(),
-                        });
+                // The tree Torrent → Files... and Add torrent draw (#2677): Ctrl / Shift picks
+                // rows, Space ticks or unticks them all, the right-click menu gives them a
+                // priority; the last file chosen stays chosen (a torrent of nothing).
+                if let Some(spec) = item.torrent.as_ref() {
+                    let list = r(o, 17.0, 273.0, 513.0, table_body_height(6) + 28.0);
+                    if let Some(change) = self.files_tab.show(ui, list, self.id, &d.files, spec) {
+                        self.pending_choose = Some(Action::Files(change));
                     }
                 }
             }
@@ -2660,33 +2638,6 @@ fn piece_grid(p: &egui::Painter, o: Pos2, pieces: &[bool]) {
 
 /// The Files tab's table of a torrent's files, ticked or not: the progress window's (`shown`: 6
 /// rows) and the Files window's (torrentfiles.rs, taller). The row whose box was clicked.
-pub(crate) fn files_table(
-    ui: &mut Ui,
-    p: &egui::Painter,
-    o: Pos2,
-    id: &str,
-    rows: &[Vec<String>],
-    checks: &[bool],
-    shown: usize,
-) -> Option<usize> {
-    table_sized(
-        ui,
-        p,
-        o,
-        id,
-        &[
-            (25.0, crate::i18n::mark("File")),
-            (335.0, crate::i18n::mark("Size")),
-            (430.0, crate::i18n::mark("Done")),
-        ],
-        &[330.0, 425.0],
-        rows,
-        true,
-        Some(checks),
-        shown,
-    )
-}
-
 /// Zip preview's table of a ZIP's files (#1775, zippreview.rs), ticked or not: each one's name
 /// (its path in the archive), its packed size, its size and when it was last changed. The row
 /// whose box was clicked.

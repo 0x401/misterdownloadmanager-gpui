@@ -158,7 +158,7 @@ Only if you say so. While a torrent downloads it trades pieces with other people
 
 ### Is there an Android app? {#android}
 
-It comes with version 0.6.0 and isn't out yet. It will need Android 8.0 or later and come in two editions: on Google Play, which doesn't download from YouTube, and as an APK from GitHub, which does. It keeps downloading in the background, and has video, torrents, queues and a browser that blocks ads. See [Android](/android.html).
+<!--@apk-out It needs Android 8.0 or later and is out as an APK from GitHub, which downloads from YouTube too. A Google Play edition, which doesn't download from YouTube, follows when its listing is public.--><!--@apk-soon It comes with version 0.6.0 as an APK from GitHub, which downloads from YouTube too, and needs Android 8.0 or later. A Google Play edition, which doesn't download from YouTube, follows when its listing is public.--> It keeps downloading in the background, and has video, torrents, queues and a browser that blocks ads. See [Android](/android.html).
 
 ### Can I send a download to my phone or another computer? {#send-to}
 

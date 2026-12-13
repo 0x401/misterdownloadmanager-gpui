@@ -2020,3 +2020,8 @@ html[lang|="it"] .said-tr[data-same="it"], html[lang|="tr"] .said-tr[data-same="
 :is(:lang(ar), :lang(fa)) :is(h1, h2) { line-height: 1.28; }
 /* Russian and Ukrainian: long words, in Oswald's narrow titles; room for them, hyphenated if not. */
 :is(:lang(ru), :lang(uk)) :is(h1, h2) { max-width: none; hyphens: auto; }
+
+/* Not available yet (Google Play before its listing is public): greyed out, not a link, never
+   hovered; the "Coming soon" sticker sits beside it (build.py play_badge, android_files, os_menu). */
+.is-off, .play-off { opacity: .55; filter: grayscale(1); cursor: default; pointer-events: none; }
+.play-badge.play-off:hover, .play-badge.play-off:active { transform: none; }

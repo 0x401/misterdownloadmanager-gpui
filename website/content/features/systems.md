@@ -88,9 +88,9 @@ Mac of ours.
 
 <!--@coming 0.6.0-->
 
-MDM comes to Android phones and tablets with version 0.6.0 (Android 8.0 or later), in two
-editions: on Google Play, without downloads from YouTube, and as an APK from GitHub, with
-everything. The [Android app's page](/android.html) shows it screen by screen.
+MDM comes to Android phones and tablets with version 0.6.0 (Android 8.0 or later), as an APK
+from GitHub, with everything. A Google Play edition, without downloads from YouTube, follows
+when its listing is public. The [Android app's page](/android.html) shows it screen by screen.
 
 ## Smaller Mac downloads, lighter Linux updates
 

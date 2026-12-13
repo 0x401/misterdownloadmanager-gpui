@@ -2,7 +2,7 @@
 
 [← Back to docs index](README.md)
 
-MDM has a build of its own for **Windows 7 SP1**, 64-bit and 32-bit, **from a later release**:
+MDM has a build of its own for **Windows 7 SP1**, 64-bit and 32-bit, **from version 0.6.0**:
 version 0.5.2 and the releases before it have no Windows 7 files. It is **experimental**: it was
 tried on Windows 7 SP1 virtual machines (64-bit in English, 32-bit in French: the window, the
 notification-area icon, Options, HTTPS downloads, torrents, pause and resume, setup and its
@@ -11,8 +11,8 @@ help: tell us how it went in an [issue](https://github.com/anefzaoui/misterdownl
 
 ## Choose a download
 
-From a later release, the [Releases](https://github.com/anefzaoui/misterdownloadmanager/releases)
-page has Windows 7 files, with `win7` and the processor in their names:
+The [Releases](https://github.com/anefzaoui/misterdownloadmanager/releases)
+page has Windows 7 files, from version 0.6.0, with `win7` and the processor in their names:
 
 | Files | For |
 |---|---|

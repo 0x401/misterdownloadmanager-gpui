@@ -550,12 +550,12 @@ def os_menu() -> str:
         ("linux", "Linux .deb / .rpm", "Debian, Ubuntu · Fedora, openSUSE", "/download.html#linux"),
         # The phone: Play's edition (no YouTube downloads, Play's rules) and the full one, the
         # universal APK that works on any phone (the smaller ones are on the download page).
-        ("android", "Android · Google Play", "No YouTube downloads" + ("" if PLAY_LISTING else " · coming soon"), PLAY_HREF),
+        ("android", "Android · Google Play", "No YouTube downloads" + ("" if PLAY_LISTING else " · coming soon"), PLAY_HREF if PLAY_LISTING else ""),
         ("android", "Android · APK", "Full version · works on any phone"
          + ("" if apk_out() else f" · with version {ANNOUNCE[1]}"), apk_href() if apk_out() else "/download.html#android"),
     ]
     items = "".join(
-        f'<li{" class=\"split-droid\"" if os_ == "android" and label.endswith("Play") else ""}><a href="{href}">'
+        f'<li{" class=\"split-droid\"" if os_ == "android" and label.endswith("Play") else ""}><a{f" href=\"{href}\"" if href else " class=\"is-off\" aria-disabled=\"true\""}>'
         f'<svg class="os-ico" aria-hidden="true"><use href="#os-{os_}"/></svg>'
         f'<span><b>{label}</b><small>{sub}</small></span></a></li>' for os_, label, sub, href in rows)
     return (f'<ul class="split-menu" role="list">{items}'
@@ -676,16 +676,44 @@ def store_buttons() -> str:
 ANNOUNCE = ("0.6.0", "0.6")
 
 
+def announce_state() -> str:
+    """"soon" while ANNOUNCE's version is still to come (UPCOMING), "out" while the latest
+    published release is that version, else "" (the banner is gone). Switches by itself with the
+    release the build reads, so the banner needs no edit on release day."""
+    if upcoming() == ANNOUNCE[0]:
+        return "soon"
+    if vparts(VERSION) == vparts(ANNOUNCE[0]):
+        return "out"
+    return ""
+
+
+def announce_key() -> str:
+    """What the close button remembers: each state is dismissed on its own, so someone who hid
+    "on its way" still sees "is out"."""
+    return ANNOUNCE[0] + ("-out" if announce_state() == "out" else "")
+
+
 def announce_bar() -> str:
     """A paper label in warm yellow over the header (the owner's choice: it must look like a
     banner, unlike anything else on the page), the same yellow in dark mode: a NEW stamp inked at
     its start, the news in dark ink, a perforated lower edge (styles.css .ann)."""
-    if upcoming() != ANNOUNCE[0]:
+    state = announce_state()
+    if not state:
         return ""
-    return f"""<aside class="ann" aria-label="Coming next" data-ann="{ANNOUNCE[0]}">
+    feats = '<span class="ann-feats">with <a href="/android.html">the Android app</a>, videos over every connection, and Windows and Linux on ARM.</span>'
+    if state == "out":
+        head_ = f"<b>Version {ANNOUNCE[1]} is out</b>"
+        acts = (f'<a class="ann-star" href="/download.html">Download it</a> <span aria-hidden="true">·</span> '
+                f'<a class="ann-star" href="{REPO}">Star it on GitHub</a>')
+        label = "News"
+    else:
+        head_ = f"<b>Version {ANNOUNCE[1]} is on its way</b>"
+        acts = f'<a class="ann-star" href="{REPO}">Star it on GitHub and stay tuned</a>'
+        label = "Coming next"
+    return f"""<aside class="ann" aria-label="{label}" data-ann="{announce_key()}">
     <div class="wrap ann-inner">
       <span class="ann-stamp">New</span>
-      <p class="ann-text"><b>Version {ANNOUNCE[1]} is on its way</b> <span class="ann-feats">with <a href="/android.html">the Android app</a>, videos over every connection, and Windows and Linux on ARM.</span> <a class="ann-star" href="{REPO}">Star it on GitHub and stay tuned</a></p>
+      <p class="ann-text">{head_} {feats} {acts}</p>
       <button class="icon-btn ann-x" type="button" aria-label="Hide this notice" title="Hide" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
   </aside>"""
@@ -746,9 +774,13 @@ def apk_href() -> str:
 def play_badge() -> str:
     """Google's "Get it on Google Play" badge, Google's file unchanged (English here; sitei18n
     gives each language its own, see per_language()), at its required size and clear space."""
-    return (f'<a class="play-badge" href="{PLAY_HREF}">'
-            f'<img class="play-img play-pad" src="/assets/play/en.png" width="646" height="250" '
-            f'alt="Get it on Google Play" decoding="async"></a>')
+    img = ('<img class="play-img play-pad" src="/assets/play/en.png" width="646" height="250" '
+           'alt="Get it on Google Play" decoding="async">')
+    if not PLAY_LISTING:
+        # No listing yet: the badge is drawn greyed out and is not a link (aria-disabled), with the
+        # "Coming soon" sticker beside it (get_android). The day PLAY_LISTING is set it is live.
+        return f'<span class="play-badge play-off" aria-disabled="true" role="img" aria-label="Google Play: coming soon">{img}</span>'
+    return f'<a class="play-badge" href="{PLAY_HREF}">{img}</a>'
 
 
 def apk_button() -> str:
@@ -806,7 +838,9 @@ def android_files() -> str:
         name = tail.removeprefix("android-")
         label = f'<a class="file" href="{FILES[key]}">{name}</a>' if out else f'<span class="file">{name}</span>'
         rows.append(f'<div><dt>{label}</dt><dd>{who}</dd></div>')
-    rows.append(f'<div><dt><a href="{PLAY_HREF}">Google Play</a></dt><dd>Everything except downloads '
+    play = (f'<a href="{PLAY_HREF}">Google Play</a>' if PLAY_LISTING
+            else '<span class="file is-off" aria-disabled="true">Google Play</span>')
+    rows.append(f'<div><dt>{play}</dt><dd>Everything except downloads '
                 f'from YouTube{"" if PLAY_LISTING else "; coming soon"}</dd></div>')
     return "\n              ".join(rows)
 
@@ -1194,7 +1228,7 @@ THEME_SCRIPT = """<link rel="preload" href="/vendor/archivo/archivo-latin.woff2"
         if (localStorage.getItem('mdm-ann') === '@ANN@') d.classList.add('ann-off');
       } catch (e) { if (q) d.setAttribute('data-theme', q[1]); }
     })();
-  </script>""".replace("@ANN@", ANNOUNCE[0])
+  </script>"""
 
 
 def head(path: str, title: str, desc: str, *, jsonld: list | None = None, og_type: str = "website",
@@ -1231,7 +1265,7 @@ def head(path: str, title: str, desc: str, *, jsonld: list | None = None, og_typ
   <link rel="stylesheet" href="/vitrine/vitrine.css">
   <link rel="stylesheet" href="/vitrine/vitrine-modal.css">
   <link rel="stylesheet" href="/styles.css">
-  {THEME_SCRIPT}
+  {THEME_SCRIPT.replace('@ANN@', announce_key())}
   <script src="/vitrine/vitrine-core.js" defer></script>
   <script src="/vitrine/vitrine-modal.js" defer></script>
   <script src="/vitrine/vitrine.js" defer></script>
@@ -2354,6 +2388,10 @@ def processor_names(system: str) -> str:
 def fill(text: str) -> str:
     for k, v in FILES.items():
         text = text.replace("{{FILE_" + k.upper() + "}}", v)
+    # Android words that read right before and after the APKs are out: <!--@apk-out ...--> is
+    # said once they are, <!--@apk-soon ...--> until then.
+    text = re.sub(r"<!--@apk-out (.*?)-->", lambda m: m.group(1) if apk_out() else "", text, flags=re.S)
+    text = re.sub(r"<!--@apk-soon (.*?)-->", lambda m: "" if apk_out() else m.group(1), text, flags=re.S)
     for system in PROCESSORS:
         text = text.replace(f"<!--@processors {system}-->", processor_rows(system))
         text = text.replace("{{" + system.upper() + "_CPUS}}", processor_names(system))
@@ -2402,7 +2440,7 @@ def build_templated(name: str, path: str, section: str, priority: str) -> None:
     """website/<name>: a full page whose <!--@header--> and <!--@footer--> are filled in."""
     text = fill((WEB / name).read_text("utf-8"))
     text = text.replace("<!--@header-->", header(section)).replace("<!--@footer-->", footer())
-    text = text.replace("<!--@theme-->", THEME_SCRIPT)
+    text = text.replace("<!--@theme-->", THEME_SCRIPT.replace("@ANN@", announce_key()))
     target = OUT / (path.lstrip("/") or "index.html")
     if path.endswith("/"):
         target = OUT / path.lstrip("/") / "index.html"
@@ -2748,7 +2786,7 @@ def build_llms() -> None:
     """llms.txt: website/llms.txt (what MDM is, the main pages) and, made here, every help page
     (as Markdown) and question. llms-full.txt: all of it in one file. Built from the same
     sources as the pages, so it never drifts from them."""
-    head_md = (WEB / "llms.txt").read_text("utf-8").strip()
+    head_md = fill((WEB / "llms.txt").read_text("utf-8")).strip()
     order = [p for _, pages in doc_sections() for _, p in pages]
     rank = {f"/help/{p[:-3]}.md": i for i, p in enumerate(order)}
     docs = sorted((d for d in DOCS_MD if d[0] in rank), key=lambda d: rank[d[0]])

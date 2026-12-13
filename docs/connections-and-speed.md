@@ -117,6 +117,7 @@ When the same file is on other servers (a project's download mirrors, say), give
 A download resumes where it stopped: after you stop it, after the connection drops, or after Windows or MDM crashes. MDM saves how far each part has got as it goes.
 
 - A connection that fails is retried on its own. The progress window's table shows **Retrying** and the reason.
+- A server that is down (it answers 500, 502, 504, or Cloudflare's 520 to 524 or 530) is waited out: the download, or a video's pieces, keeps trying for up to 10 minutes, up to 30 seconds apart, instead of failing after a few quick tries. Any progress starts the count again.
 - To continue a stopped download, select it and click **Resume** on the toolbar (or **File → Download Now**).
 - Before continuing, MDM checks that the file on the server is still the same. If it changed, the download stops with **the file changed on the server**. Use **Redownload** to start again from the beginning.
 - If **Resume capability** is **No**, the server can't send a file in parts. MDM then downloads it over one connection, and a download that stops has to start over.

@@ -136,9 +136,10 @@ enum Cmd {
         #[arg(long, value_parser = parse_proxy)]
         proxy: Option<Proxy>,
     },
-    /// Install (or update) ffmpeg, for the video qualities that merge video and audio: BtbN's
-    /// LGPL build, checked against its release's SHA-256 list (x64 and ARM64 Windows; elsewhere
-    /// the system's, and on 32-bit Windows one chosen in Helpers).
+    /// Install (or update) ffmpeg, for the video qualities that merge video and audio: MDM's own
+    /// slim build (Windows x64, ARM64 and 32-bit; Linux and macOS on x64 and ARM64), the one MDM's
+    /// signed list of checked builds names, its SHA-256 checked (on Windows, BtbN's LGPL build
+    /// where the list names none). Not in a Flatpak, whose runtime brings ffmpeg.
     InstallFfmpeg {
         /// The proxy for this run, instead of the app's Options → Proxy / Socks: "none", "system"
         /// (the system's settings; outside Windows the HTTPS_PROXY / HTTP_PROXY / ALL_PROXY
@@ -327,6 +328,17 @@ enum Cmd {
         /// Split each video into multiple files based on its chapters (needs ffmpeg).
         #[arg(long)]
         split_chapters: bool,
+        /// Subtitles to save with every video (#2670), as for `video-get`: language codes
+        /// separated by commas ("en,fr"), "all" for every one the uploader gave, or "none". A
+        /// video without them is saved without them.
+        #[arg(long, default_value = "none")]
+        subs: String,
+        /// Take the subtitles from the site's automatic captions instead of the uploader's.
+        #[arg(long)]
+        auto_subs: bool,
+        /// Put the subtitles into each video file instead of beside it (needs ffmpeg).
+        #[arg(long)]
+        embed_subs: bool,
         /// The file each video is saved in, as for `video-get`: "mp4" or "mkv" (needs ffmpeg).
         #[arg(long, default_value = "mp4", value_parser = parse_container)]
         container: mdm_tools::video::Container,
@@ -1017,8 +1029,9 @@ pub struct Net {
 }
 
 /// Torrent settings → Network (#40) for `torrent-info` and `torrent-get`'s session, as the app's
-/// takes them: the DHT, finding peers on the local network, UPnP, incoming connections and uTP.
-/// Without the app's settings, all on (the engine's defaults, as the app's own are).
+/// takes them: the DHT, finding peers on the local network, UPnP, incoming connections, uTP and
+/// encryption (#2654). Without the app's settings, the engine's defaults (as the app's own are):
+/// all on, encryption preferred.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TorrentNet {
     pub dht: bool,
@@ -1026,6 +1039,7 @@ pub struct TorrentNet {
     pub upnp: bool,
     pub listen: bool,
     pub utp: bool,
+    pub encryption: mdm_torrent::Encryption,
 }
 
 impl Default for TorrentNet {
@@ -1036,6 +1050,7 @@ impl Default for TorrentNet {
             upnp: true,
             listen: true,
             utp: true,
+            encryption: mdm_torrent::Encryption::Prefer,
         }
     }
 }
@@ -1638,10 +1653,19 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
             count,
             split_chapters,
             name_template,
+            subs,
+            auto_subs,
+            embed_subs,
             container,
             ..
         } => {
             mdm_tools::video::set_split_chapters(split_chapters);
+            // None with the sound alone, as the window does (#2670).
+            let subs = if mdm_tools::resolve::sound_only(&format, "") {
+                Default::default()
+            } else {
+                subs_arg(&subs, auto_subs, embed_subs)
+            };
             let dir = mdm_tools::tools_dir().ok_or_else(|| anyhow::anyhow!("no data folder"))?;
             let tool = mdm_tools::installed(&dir)
                 .ok_or_else(|| anyhow::anyhow!("yt-dlp is not installed (install-ytdlp)"))?;
@@ -1700,7 +1724,7 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                     ffmpeg.as_deref(),
                     None,
                     &Default::default(),
-                    &Default::default(),
+                    &subs,
                     Vec::new(),
                     None,
                     Some(video_engine(connections, &e.url)),
@@ -2815,6 +2839,7 @@ fn session_config(c: &Conn, dir: std::path::PathBuf) -> anyhow::Result<mdm_torre
         upnp: n.upnp,
         listen: n.listen,
         utp: n.utp,
+        encryption: n.encryption,
         ..mdm_torrent::Config::new(dir)
     })
 }
@@ -3229,6 +3254,7 @@ mod tests {
             upnp: false,
             listen: false,
             utp: false,
+            encryption: mdm_torrent::Encryption::Require,
         };
         let net = Net {
             torrent_net: off,
@@ -3243,6 +3269,7 @@ mod tests {
             (c.dht, c.lsd, c.upnp, c.listen, c.utp),
             (false, false, false, false, false)
         );
+        assert_eq!(c.encryption, mdm_torrent::Encryption::Require);
         assert_eq!((c.proxy, c.require_authorization), (None, false));
         // Without the app's settings: the engine's defaults.
         let c = session_config(&Conn::of(&cmd, &Net::default()), dir).unwrap();
@@ -3477,6 +3504,42 @@ mod tests {
         assert!(parse_quality("best").unwrap_err().contains("compatible"));
         // One or the other.
         assert!(Cli::try_parse_from([NAME, "video-get", "u", "-q", "720", "-f", "b"]).is_err());
+    }
+
+    /// #2670: a playlist's videos with their subtitles, asked as `video-get` asks them.
+    #[test]
+    fn playlist_get_takes_subtitles() {
+        let cli = Cli::try_parse_from([
+            NAME,
+            "playlist-get",
+            "https://v.example/list",
+            "--subs",
+            "en,fr",
+            "--auto-subs",
+            "--embed-subs",
+        ]);
+        let Ok(Cmd::PlaylistGet {
+            subs,
+            auto_subs,
+            embed_subs,
+            ..
+        }) = cli.map(|c| c.cmd)
+        else {
+            panic!("playlist-get");
+        };
+        assert_eq!(
+            subs_arg(&subs, auto_subs, embed_subs),
+            mdm_tools::video::Subs {
+                langs: vec!["en".into(), "fr".into()],
+                automatic: true,
+                embed: true,
+            }
+        );
+        let plain = Cli::try_parse_from([NAME, "playlist-get", "https://v.example/list"]);
+        assert!(matches!(
+            plain.map(|c| c.cmd),
+            Ok(Cmd::PlaylistGet { subs, auto_subs: false, embed_subs: false, .. }) if subs == "none"
+        ));
     }
 
     /// #1240: a page like Bilibili's (pictures and sounds apart): with ffmpeg, the best picture

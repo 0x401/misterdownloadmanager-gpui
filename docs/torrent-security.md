@@ -34,6 +34,8 @@ Trackers, the DHT and other peers tell MDM where a torrent's peers are. MDM foll
 
 Peers on your local network are still found: with **Find peers on the local network** on, each one announces itself there, and MDM connects to those.
 
+A peer you add yourself (a torrent's **Peers** tab → **Add peers...**) is connected to wherever it is: you typed it. The peers a magnet link names (`x.pe`) follow the rule above. A peer you ban (**Ban this peer**) is never connected to again; it is listed in **Torrent settings** → **Banned peers...** ([how](torrents.md#adding-and-banning-peers)).
+
 ## Blocking addresses
 
 **Block the addresses in this list** takes the address of a public IP blocklist, in the P2P (PeerGuardian) or eMule `.dat` format, plain or gzipped. MDM downloads it with its own downloader (your Proxy / Socks settings apply), checks it, and fetches it again every 7 days. Peers in it are refused. A list MDM can't read is left out, and the last good one stays. The engine reads the list when it starts.

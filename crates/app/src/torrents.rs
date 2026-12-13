@@ -74,6 +74,10 @@ pub struct TorrentSpec {
     /// (in all its runs): for [`OwnShare::idle_minutes`].
     #[serde(default)]
     pub idle_secs: u64,
+    /// The other peers with the whole torrent as last counted while it ran (#2746): for
+    /// Torrent settings' "other seeds" limit, kept so a stopped torrent stays stopped.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub other_seeds: u32,
     /// Its chosen files' priorities (#2738): each file's level by its index in the torrent
     /// (`mdm_torrent::FilePriority::level`: 0 Normal, 1 High, 2 Maximum), trailing Normal ones
     /// left out; empty: all Normal. A file not chosen ([`files`](Self::files)) is Skip,
@@ -107,6 +111,7 @@ impl OwnShare {
             ratio: self.ratio.map(|r| f64::from(r.max(1)) / 100.0),
             secs: self.minutes.map(|m| u64::from(m.max(1)) * 60),
             idle_secs: self.idle_minutes.map(|m| u64::from(m.max(1)) * 60),
+            seeds: None,
         }
     }
 }
@@ -121,6 +126,10 @@ pub enum ShareEnd {
     Remove,
     /// It goes from the list with the files MDM made for it (asked once, when chosen).
     RemoveWithFiles,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 
 /// What happens to `spec` when it reaches a share limit: its own choice, else it stops sharing.
@@ -253,6 +262,8 @@ pub struct SharingLimits {
     /// Stop after this many seconds of sharing without sending anything (a torrent's own
     /// limits only, #2738).
     pub idle_secs: Option<u64>,
+    /// Stop once this many other peers have the whole torrent (Torrent settings', #2746).
+    pub seeds: Option<u32>,
 }
 
 /// Which seeding limit a finished torrent reached.
@@ -264,6 +275,8 @@ pub enum Reached {
     Time(u64),
     /// The seconds it was shared without sending anything (#2738).
     Idle(u64),
+    /// How many other peers had the whole torrent (#2746).
+    Seeds(u32),
 }
 
 /// Whether `spec`, with `done` bytes there, has reached a seeding limit (the ratio first): its
@@ -290,6 +303,11 @@ pub fn sharing_limit_reached(
         && spec.idle_secs >= s
     {
         return Some(Reached::Idle(spec.idle_secs));
+    }
+    if let Some(n) = limits.seeds
+        && spec.other_seeds >= n
+    {
+        return Some(Reached::Seeds(spec.other_seeds));
     }
     None
 }
@@ -911,6 +929,17 @@ pub enum Act {
     /// running in the list (stopped, or finished and shared), so it is held paused, not left to
     /// fetch the files out of sight.
     Choose { files: Vec<usize>, pause: bool },
+    /// A tracker replaced by these (Edit tracker, #2738), or taken away when there are none
+    /// (Remove tracker); kept in its .torrent.
+    EditTracker { from: String, to: Vec<String> },
+    /// Peers to ask now, by address (Add peers, #2738), for as long as the session runs.
+    AddPeers(Vec<std::net::SocketAddr>),
+    /// A peer banned by hand (Ban this peer, #2738): `all`, every banned address, holds in the
+    /// session at once, and every torrent talking to `ip` now lets it go.
+    Ban {
+        ip: std::net::IpAddr,
+        all: Vec<std::net::IpAddr>,
+    },
     /// Rename a file or a folder inside it (#2738): part `depth` (0: the top) of file `index`'s
     /// path becomes `name` (`mdm_torrent::rename_plugin::plan`), on disk too, while it
     /// downloads or shares.
@@ -940,6 +969,11 @@ pub enum Done {
     /// is.
     PublicListAdded(Option<usize>),
     Chosen,
+    /// A tracker edited (true) or removed (false).
+    TrackerEdited(bool),
+    /// How many of the peers were new to it.
+    PeersAdded(usize),
+    Banned,
     /// Renamed: its record of what it made, now at the new paths (None: the row has none);
     /// and why it isn't back in the session, if it isn't (it starts again from Resume).
     Renamed(Option<crate::torrent_ownership::Ownership>, Option<String>),
@@ -1005,6 +1039,48 @@ impl Host {
         let err = |e: mdm_torrent::TorrentError| crate::errors::torrent(&e);
         let hash = spec.hash.as_str();
         match act {
+            Act::EditTracker { from, to } => {
+                let bytes = read_kept(hash).await?;
+                // i18n: an error: Edit or Remove tracker on a tracker the torrent doesn't have (any more)
+                let gone = || crate::i18n::t("the torrent doesn't have this tracker").to_owned();
+                let with = mdm_torrent::trackers::edit(&bytes, &from, &to).ok_or_else(gone)?;
+                if with != bytes {
+                    save_torrent(hash, &with).map_err(|e| e.to_string())?;
+                    // The running session's copy too, as Add trackers does.
+                    if let Some(t) = self.get().filter(|t| t.has(hash)) {
+                        t.readd(hash, &with, false).await.map_err(err)?;
+                    }
+                }
+                Ok(Done::TrackerEdited(!to.is_empty()))
+            }
+            Act::AddPeers(peers) => {
+                // i18n: an error: Add peers on a torrent that isn't running
+                let not_running = || crate::i18n::t("the torrent isn't running").to_owned();
+                let t = self.get().filter(|t| t.has(hash)).ok_or_else(not_running)?;
+                let bytes = read_kept(hash).await?;
+                let added = t.add_peers(hash, &bytes, &peers).await.map_err(err)?;
+                Ok(Done::PeersAdded(added))
+            }
+            Act::Ban { ip, all } => {
+                let Some(t) = self.get() else {
+                    return Ok(Done::Banned);
+                };
+                t.set_banned(&all);
+                // Each torrent talking to it now is added again, its pieces kept: the
+                // connection goes, and the session's filter keeps it from coming back.
+                for h in t.hashes() {
+                    let talking = t.peers(&h).iter().any(|p| {
+                        p.addr
+                            .parse::<std::net::SocketAddr>()
+                            .is_ok_and(|a| a.ip() == ip)
+                    });
+                    if talking {
+                        let bytes = read_kept(&h).await?;
+                        t.readd(&h, &bytes, false).await.map_err(err)?;
+                    }
+                }
+                Ok(Done::Banned)
+            }
             Act::AddTrackers(more) => {
                 let bytes = read_kept(hash).await?;
                 let with = mdm_torrent::trackers::add(&bytes, &more)
@@ -1495,6 +1571,17 @@ impl Host {
     pub fn set_config(&self, mut cfg: Option<Config>) {
         if let Some(cfg) = &mut cfg {
             cfg.require_authorization = true;
+            // A ban (or one lifted) holds at once in the running session; its blocklist takes
+            // it when the session starts again (`settings_changed`).
+            if let Some(t) = self.get() {
+                t.set_banned(&cfg.banned);
+                // Encryption (#2654) too, for the connections made from now on: the session
+                // needn't start again for it.
+                t.set_encryption(cfg.encryption);
+                if let Some(running) = self.running.lock().unwrap().as_mut() {
+                    running.encryption = cfg.encryption;
+                }
+            }
         }
         *self.wanted.lock().unwrap() = cfg;
     }
@@ -2189,7 +2276,7 @@ enum RunState {
 /// Off-screen test runs only (MDM_OFFSCREEN): peers every torrent added tries first, from
 /// MDM_LAB_PEERS (`127.0.0.1:6881,…`), the local test swarm (`crates/torrent/examples/swarm.rs`):
 /// with no DHT, no local discovery and no incoming connections, a test copy finds it so.
-fn lab_peers() -> Vec<std::net::SocketAddr> {
+pub(crate) fn lab_peers() -> Vec<std::net::SocketAddr> {
     if !crate::offscreen() {
         return Vec::new();
     }
@@ -2284,6 +2371,8 @@ pub struct Details {
     pub files: Vec<(usize, mdm_torrent::FileEntry, bool, u64)>,
     pub piece_length: u32,
     pub peers: Vec<mdm_torrent::Peer>,
+    /// Its web seeds (#2155), while it runs.
+    pub web_seeds: Vec<mdm_torrent::WebSeed>,
     pub trackers: Vec<String>,
     pub pieces: Vec<bool>,
     pub stats: Option<mdm_torrent::Stats>,
@@ -2593,10 +2682,53 @@ impl Run {
                 files: Vec::new(),
                 piece_length: 0,
                 peers: Vec::new(),
+                web_seeds: Vec::new(),
                 trackers: Vec::new(),
                 pieces: Vec::new(),
                 stats: None,
             })
+    }
+}
+
+/// A peer's program as its torrent's Peers tab shows it, said encrypted when its connection is
+/// (#2654); the desktop's and the phone's.
+pub fn peer_client_text(q: &mdm_torrent::Peer) -> String {
+    let client = q.client.as_deref().unwrap_or("");
+    match (q.encrypted, client.is_empty()) {
+        (false, _) => client.to_owned(),
+        // i18n: a torrent's Peers tab: the connection to this peer is encrypted (its program unknown)
+        (true, true) => crate::i18n::t("Encrypted").to_owned(),
+        (true, false) => crate::i18n::fmt(
+            // i18n: a torrent's Peers tab: {client} = the peer's torrent program (e.g. qBittorrent 5.0), and the connection to it is encrypted
+            crate::i18n::t("{client}, encrypted"),
+            &[("client", client)],
+        ),
+    }
+}
+
+/// A torrent's Peers tab's Encrypted column (#2654): Yes, or nothing for a plain connection.
+pub fn encrypted_text(encrypted: bool) -> &'static str {
+    if encrypted {
+        // i18n: a torrent's Peers tab, the Encrypted column: the connection to this peer is encrypted
+        crate::i18n::t("Yes")
+    } else {
+        ""
+    }
+}
+
+/// What a web seed (#2155) is doing, for its row in a torrent's Peers tab (where a peer's
+/// program is): in use, fetching now, or dropped (a piece that failed its check, a server that
+/// kept failing).
+pub fn web_seed_text(w: &mdm_torrent::WebSeed) -> &'static str {
+    if w.error.is_some() {
+        // i18n: a torrent's Peers tab: a web seed (a web server with the torrent's files) MDM stopped using: it sent bad data or kept failing
+        crate::i18n::t("Web seed, dropped")
+    } else if w.busy {
+        // i18n: a torrent's Peers tab: a web seed (a web server with the torrent's files) a piece is being downloaded from now
+        crate::i18n::t("Web seed, downloading")
+    } else {
+        // i18n: a torrent's Peers tab: a web seed (a web server with the torrent's files) the torrent uses
+        crate::i18n::t("Web seed")
     }
 }
 
@@ -2620,6 +2752,7 @@ pub fn details_of(t: &Torrents, hash: &str) -> Option<Details> {
             .collect(),
         piece_length,
         peers: swarm.peers,
+        web_seeds: swarm.web_seeds,
         trackers: swarm.trackers,
         pieces: swarm.pieces,
         stats: Some(stats),
@@ -2678,6 +2811,7 @@ fn kept_details_from(
             .collect(),
         piece_length,
         peers: Vec::new(),
+        web_seeds: Vec::new(),
         trackers: mdm_torrent::trackers::listed(bytes),
         pieces,
         stats: None,
@@ -3010,6 +3144,7 @@ mod tests {
             public_list: 0,
             share: None,
             idle_secs: 0,
+            other_seeds: 0,
             priorities: Vec::new(),
         }
     }
@@ -3677,6 +3812,7 @@ mod tests {
             public_list: 0,
             share: None,
             idle_secs: 0,
+            other_seeds: 0,
             priorities: Vec::new(),
         };
         let off = SharingLimits::default();
@@ -3713,6 +3849,79 @@ mod tests {
             None,
             "nothing there yet"
         );
+    }
+
+    /// Discussion #2746: other seeds stop sharing once there are as many as set, kept on the
+    /// spec (the most seen), and the other limits still come first.
+    #[test]
+    fn enough_other_seeds_stop_sharing() {
+        let mut spec = TorrentSpec {
+            ownership: None,
+            hash: "h".into(),
+            files: None,
+            folder: "f".into(),
+            create_subfolder: true,
+            uploaded: 0,
+            seeded_secs: 0,
+            peers: 0,
+            up_speed: 0.0,
+            upload_limit: None,
+            in_order: false,
+            ends_first: true,
+            public_list: 0,
+            share: None,
+            idle_secs: 0,
+            other_seeds: 2,
+            priorities: Vec::new(),
+        };
+        let three = SharingLimits {
+            seeds: Some(3),
+            ..Default::default()
+        };
+        assert_eq!(sharing_limit_reached(&spec, 100, three), None);
+        spec.other_seeds = 3;
+        assert_eq!(
+            sharing_limit_reached(&spec, 100, three),
+            Some(Reached::Seeds(3))
+        );
+        let off = SharingLimits::default();
+        assert_eq!(sharing_limit_reached(&spec, 100, off), None, "off");
+        spec.uploaded = 200;
+        assert_eq!(
+            sharing_limit_reached(
+                &spec,
+                100,
+                SharingLimits {
+                    ratio: Some(2.0),
+                    ..three
+                }
+            ),
+            Some(Reached::Ratio(2.0))
+        );
+        // A torrent's own limits (#2738) have no seed count: Torrent settings' doesn't apply.
+        spec.uploaded = 0;
+        spec.share = Some(OwnShare::default());
+        assert_eq!(sharing_limit_reached(&spec, 100, three), None);
+    }
+
+    /// #2654: an encrypted peer says so after its program, or alone when the program is unknown.
+    #[test]
+    fn an_encrypted_peer_says_so() {
+        let peer = |client: Option<&str>, encrypted| mdm_torrent::Peer {
+            addr: "1.2.3.4:6881".into(),
+            client: client.map(str::to_owned),
+            fetched: 0,
+            uploaded: 0,
+            kind: None,
+            encrypted,
+        };
+        assert_eq!(peer_client_text(&peer(Some("qB 5.0"), false)), "qB 5.0");
+        assert_eq!(
+            peer_client_text(&peer(Some("qB 5.0"), true)),
+            "qB 5.0, encrypted"
+        );
+        assert_eq!(peer_client_text(&peer(None, true)), "Encrypted");
+        assert_eq!(peer_client_text(&peer(None, false)), "");
     }
 
     /// #39: a .torrent's web address, by its path, the name the browser gave or its type.

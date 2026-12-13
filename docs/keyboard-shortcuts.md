@@ -105,7 +105,7 @@ A window larger than the screen at a big interface size scrolls.
 | Type a name | Jump to the item that starts with it, in a list or a drop-down |
 | **Delete** | Remove the selected item of a list (a login, an exception, a queue: asks first) |
 
-In **Add URL**'s address and **Download File Info**'s **Save As**, **Up** / **Down** go through
+In **Add URL**'s address and **Download File Info**'s **Save to**, **Up** / **Down** go through
 the addresses and folders used before.
 
 Right-click any text box for **Undo**, **Cut**, **Copy**, **Paste**, **Delete** and **Select

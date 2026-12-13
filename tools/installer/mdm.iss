@@ -223,6 +223,9 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:Launch}"; Flags: nowait postinsta
 Filename: "{app}\{#AppExe}"; Parameters: "/updated"; Flags: nowait runasoriginaluser; Check: Relaunch
 
 [UninstallRun]
+; Torrents and Windows Firewall (#1663): this program's inbound rules, if Allow added them. Asks
+; for elevation only when a rule is there and the uninstaller isn't elevated already.
+Filename: "{app}\{#AppExe}"; Parameters: "--firewall-remove"; Flags: runhidden waituntilterminated; RunOnceId: "FirewallRule"
 Filename: "{app}\{#HostExe}"; Parameters: "--unregister"; Flags: runhidden; RunOnceId: "UnregisterUser"; Check: not IsAdminInstallMode
 Filename: "{app}\{#HostExe}"; Parameters: "--unregister --all-users"; Flags: runhidden; RunOnceId: "UnregisterAll"; Check: IsAdminInstallMode
 

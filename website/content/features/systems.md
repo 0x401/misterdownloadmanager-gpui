@@ -111,6 +111,13 @@ While a full-screen game, video or presentation is on, or the screen is locked, 
 wait and show when you are back. Full-screen detection differs from one system to the next, so
 it works best on Windows.
 
+## When a graphics driver draws MDM wrongly
+
+Some graphics drivers draw MDM's windows as coloured triangles or black blocks without failing,
+so MDM can't notice. **View → Draw with → Software** draws them with the processor instead, on
+Windows and Linux, from the next start. When the window can't be read at all, start MDM once with
+`--software-drawing`. A software start that fails is remembered, and MDM draws the usual way again.
+
 ## On the Mac and in Linux docks
 
 On the experimental macOS builds, MDM can wait in the Mac's menu bar, where a right-click lists

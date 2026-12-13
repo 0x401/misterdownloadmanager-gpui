@@ -95,6 +95,8 @@ pub const LEFT_OUT: &[(&str, Left)] = &[
     // computer's MDM asks its own person once. An import that changes Keep sharing counts as
     // the answer (`App::follow_running`).
     ("torrent_share_asked", Left::Machine),
+    // Whether this copy asked about Windows Firewall (#1663): the rule is this computer's.
+    ("torrent_firewall_asked", Left::Machine),
     // The upload speeds measured on this computer's networks (by a hash of their names) for
     // the automatic upload cap (sharecap.rs): another computer's connections are its own.
     ("torrent_upload_measured", Left::Machine),

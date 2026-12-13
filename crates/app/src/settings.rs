@@ -594,6 +594,10 @@ pub struct Settings {
     /// (#2577): until then a finished torrent waits, not shared, and the question comes up. False
     /// in lists saved before it too, so everyone is asked once.
     pub torrent_share_asked: bool,
+    /// Whether MDM asked about Windows Firewall (#1663, firewall.rs): answered Allow or Not now
+    /// (closed unanswered, it asks again at the next torrent). Torrent settings has the same
+    /// choice any time.
+    pub torrent_firewall_asked: bool,
     /// Torrent settings → "Use at most half of my upload speed" (#2577): the upload of all
     /// torrents together stays under half the connection's measured upload speed
     /// (`crate::sharecap`). On by default; the person's own upload limit, when lower, wins.
@@ -1010,6 +1014,7 @@ impl Default for Settings {
             aria2_pages: false,
             torrent_keep_sharing: true,
             torrent_share_asked: false,
+            torrent_firewall_asked: false,
             torrent_upload_auto: true,
             torrent_upload_measured: Vec::new(),
             torrent_metered_pause: true,

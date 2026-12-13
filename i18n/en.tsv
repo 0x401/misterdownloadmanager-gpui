@@ -925,10 +925,14 @@
 #. text in stats.rs
 #. Statistics window: period picker: everything recorded
 	All time	All time
-#. text in cnl.rs; text in phonesystem.rs
+#. message or event log entry in the main window; text in cnl.rs; text in phonesystem.rs
+#. the Windows Firewall question: the button that adds the rule (asks Windows for an administrator's permission)
 #. button in the Click'n'Load window: let this site send links (remembered)
 #. the phone's notice's button: turn MDM's notifications on in Android's settings
 	Allow	Allow
+#. message or event log entry in the main window
+#. the Windows Firewall question, a point: what Allow does
+	Allow adds a rule to Windows Firewall for this program only, for incoming connections. Windows asks for an administrator's permission once.	Allow adds a rule to Windows Firewall for this program only, for incoming connections. Windows asks for an administrator's permission once.
 #. text in phonesystem.rs
 #. the phone's queue page: a row under the start time when Android's "Alarms & reminders" doesn't allow MDM's alarms; a tap opens that setting
 	Allow alarms to start while closed	Allow alarms to start while closed
@@ -948,6 +952,10 @@
 #. text in cnl.rs
 #. Click'n'Load window, under the question: nothing happens to the links before the user adds them in Link grabber
 	Allow only sites you use. Nothing is looked up or downloaded before you add it in Link grabber.	Allow only sites you use. Nothing is looked up or downloaded before you add it in Link grabber.
+#. text in the Add torrent window
+#. Torrent settings: button that adds MDM's Windows Firewall rule (asks Windows for an administrator's permission)
+#. the trailing ... means it is still going on: keep it
+	Allow...	Allow...
 #. text in settingsnames.rs
 #. Import settings: a site Click'n'Load may send links from
 	Allowed	Allowed
@@ -3746,6 +3754,9 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Lesotho	Lesotho
+#. message or event log entry in the main window
+#. the Windows Firewall question's headline: may other torrent users' computers (peers) connect to MDM?
+	Let other peers connect to Mister Download Manager?	Let other peers connect to Mister Download Manager?
 #. checkbox in the Options window; text in settingsnames.rs
 #. Options → Remote check box (off by default)
 	Let phones and computers on the local network control MDM	Let phones and computers on the local network control MDM
@@ -4863,7 +4874,8 @@
 #. text in the Link grabber window
 #. Link grabber, a link's status: a web page sent it (Click'n'Load), so it isn't looked up (name, size, online) before it is added
 	Not looked up	Not looked up
-#. text in cnl.rs; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in softgl.rs; text in startcheck.rs
+#. message or event log entry in the main window; text in cnl.rs; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in softgl.rs; text in startcheck.rs
+#. the Windows Firewall question: the button that leaves Windows Firewall as it is (never asked again)
 #. button in the Click'n'Load window: refuse these links, ask again next time
 #. button: keep MDM's Windows 7 copy (the offer to switch isn't made again)
 	Not now	Not now
@@ -5765,6 +5777,9 @@
 #. text in a dialog box
 #. choice in Delete category: its downloads leave the list (not their files; running ones move to General)
 	Remove its downloads from the list (running ones move to General)	Remove its downloads from the list (running ones move to General)
+#. text in the Add torrent window
+#. Torrent settings: button that takes MDM's Windows Firewall rule away (asks Windows for an administrator's permission)
+	Remove rule	Remove rule
 #. message or event log entry in the main window
 #. the question before a torrent's tracker is removed (Trackers tab → Remove tracker); {tracker} is its address
 	Remove the tracker {tracker} from this torrent? Add trackers can put it back.	Remove the tracker {tracker} from this torrent? Add trackers can put it back.
@@ -8045,10 +8060,16 @@
 #. category name: torrent downloads (BitTorrent)
 #. Statistics window: a kind of download: torrents and magnet links
 	Torrents	Torrents
+#. message or event log entry in the main window
+#. the Windows Firewall question's window title (asked once, the first time a torrent starts, Windows)
+	Torrents and Windows Firewall	Torrents and Windows Firewall
 #. text in torrent downloads
 #. an error, with the reason
 #. {error} = an error message (keep the braces as they are)
 	torrents could not start: {error}	torrents could not start: {error}
+#. message or event log entry in the main window
+#. the Windows Firewall question: why it matters, for someone who never used torrents
+	Torrents find more peers, and download faster, when other computers can connect to yours. Windows Firewall blocks them until you allow it.	Torrents find more peers, and download faster, when other computers can connect to yours. Windows Firewall blocks them until you allow it.
 #. text in settingsnames.rs
 #. Import settings: Torrent settings: torrents' connections through the proxy too
 	Torrents through the proxy	Torrents through the proxy
@@ -8600,6 +8621,10 @@
 #. the network notice (#2545) while Windows asks for permission to turn off the firewall rule that blocks MDM
 #. the trailing ... means it is still going on: keep it
 	Waiting for Windows' permission...	Waiting for Windows' permission...
+#. text in the Add torrent window
+#. Torrent settings: waiting for Windows' administrator prompt and the change
+#. the trailing ... means it is still going on: keep it
+	Waiting for Windows...	Waiting for Windows...
 #. text in torrent downloads
 #. a finished torrent's sharing in its progress window: it waits for the answer to "Keep sharing?"
 	Waiting for your answer	Waiting for your answer
@@ -8748,6 +8773,19 @@
 #. text in win32.rs
 #. after "{file} could not be deleted from the disk: ": the file was meant for the Recycle Bin, but Windows erased it instead (it can't be restored)
 	Windows deleted it for good instead of moving it to the Recycle Bin	Windows deleted it for good instead of moving it to the Recycle Bin
+#. text in the Add torrent window
+#. Torrent settings: Windows Firewall has MDM's rule, other peers can connect
+	Windows Firewall lets other peers connect.	Windows Firewall lets other peers connect.
+#. text in the Add torrent window
+#. Torrent settings: Windows Firewall has no rule for MDM, it may block peers that connect
+	Windows Firewall may block peers that connect.	Windows Firewall may block peers that connect.
+#. text in the Add torrent window
+#. Torrent settings: Windows Firewall's rules couldn't be read (another firewall, a policy)
+	Windows Firewall's rules couldn't be read.	Windows Firewall's rules couldn't be read.
+#. text in the Add torrent window
+#. Torrent settings, under "Connect over uTP too": Windows Firewall's rules for MDM are being read
+#. the trailing ... means it is still going on: keep it
+	Windows Firewall: checking...	Windows Firewall: checking...
 #. text in winupdate.rs
 #. Windows 7: Windows' own installer is installing the update (its window and the administrator prompt are Windows'); {kb} = its number
 	Windows is installing {kb}: follow its window.	Windows is installing {kb}: follow its window.
@@ -8827,6 +8865,7 @@
 	You can change this any time in Settings → Torrents.	You can change this any time in Settings → Torrents.
 #. message or event log entry in the main window
 #. "Keep sharing?" window, a point: where the answer can be changed later
+#. the Windows Firewall question, a point: where the answer can be changed later
 	You can change this any time in Torrent settings.	You can change this any time in Torrent settings.
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phonesystem.rs
 #. {version} = a version number (keep the braces as they are)

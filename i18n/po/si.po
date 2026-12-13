@@ -1744,11 +1744,17 @@ msgstr "තුනම විවෘත මූලාශ්‍ර වේ. MDM ඒව
 msgid "All time"
 msgstr ""
 
-#. text in cnl.rs; text in phonesystem.rs
+#. message or event log entry in the main window; text in cnl.rs; text in phonesystem.rs
+#. the Windows Firewall question: the button that adds the rule (asks Windows for an administrator's permission)
 #. button in the Click'n'Load window: let this site send links (remembered)
 #. the phone's notice's button: turn MDM's notifications on in Android's settings
 msgid "Allow"
 msgstr "අවසර දෙන්න"
+
+#. message or event log entry in the main window
+#. the Windows Firewall question, a point: what Allow does
+msgid "Allow adds a rule to Windows Firewall for this program only, for incoming connections. Windows asks for an administrator's permission once."
+msgstr ""
 
 #. text in phonesystem.rs
 #. the phone's queue page: a row under the start time when Android's "Alarms & reminders" doesn't allow MDM's alarms; a tap opens that setting
@@ -1780,6 +1786,12 @@ msgstr "සබැඳුම් {n}කට වඩා ඉඩ දෙන්න"
 #. Click'n'Load window, under the question: nothing happens to the links before the user adds them in Link grabber
 msgid "Allow only sites you use. Nothing is looked up or downloaded before you add it in Link grabber."
 msgstr "ඔබ භාවිත කරන වෙබ් අඩවිවලට පමණක් අවසර දෙන්න. ඔබ සබැඳි ග්‍රහකය වෙත එක් කරන තෙක් කිසිවක් සොයා බැලීමක් හෝ බාගැනීමක් සිදු නොවේ."
+
+#. text in the Add torrent window
+#. Torrent settings: button that adds MDM's Windows Firewall rule (asks Windows for an administrator's permission)
+#. the trailing ... means it is still going on: keep it
+msgid "Allow..."
+msgstr ""
 
 #. text in settingsnames.rs
 #. Import settings: a site Click'n'Load may send links from
@@ -6455,6 +6467,11 @@ msgstr "ලෙබනනය"
 msgid "Lesotho"
 msgstr "ලෙසතෝ"
 
+#. message or event log entry in the main window
+#. the Windows Firewall question's headline: may other torrent users' computers (peers) connect to MDM?
+msgid "Let other peers connect to Mister Download Manager?"
+msgstr ""
+
 #. checkbox in the Options window; text in settingsnames.rs
 #. Options → Remote check box (off by default)
 msgid "Let phones and computers on the local network control MDM"
@@ -8318,7 +8335,8 @@ msgstr "තවම දන්නේ නැත"
 msgid "Not looked up"
 msgstr "සොයා බැලුවේ නැත"
 
-#. text in cnl.rs; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in softgl.rs; text in startcheck.rs
+#. message or event log entry in the main window; text in cnl.rs; text in the Help menu's windows (About, updates, shortcuts, Tell a friend); button in softgl.rs; text in startcheck.rs
+#. the Windows Firewall question: the button that leaves Windows Firewall as it is (never asked again)
 #. button in the Click'n'Load window: refuse these links, ask again next time
 #. button: keep MDM's Windows 7 copy (the offer to switch isn't made again)
 msgid "Not now"
@@ -9819,6 +9837,11 @@ msgstr "එය ලැයිස්තුවෙන් ඉවත් කරන්න
 #. choice in Delete category: its downloads leave the list (not their files; running ones move to General)
 msgid "Remove its downloads from the list (running ones move to General)"
 msgstr "එහි බාගැනීම් ලැයිස්තුවෙන් ඉවත් කරන්න (ක්‍රියාත්මක වන ඒවා General වෙත ගෙන යනු ලැබේ)"
+
+#. text in the Add torrent window
+#. Torrent settings: button that takes MDM's Windows Firewall rule away (asks Windows for an administrator's permission)
+msgid "Remove rule"
+msgstr ""
 
 #. message or event log entry in the main window
 #. the question before a torrent's tracker is removed (Trackers tab → Remove tracker); {tracker} is its address
@@ -13620,11 +13643,21 @@ msgstr "Torrent සැකසීම් මඟින් ප්‍රොක්ස�
 msgid "Torrents"
 msgstr "Torrents"
 
+#. message or event log entry in the main window
+#. the Windows Firewall question's window title (asked once, the first time a torrent starts, Windows)
+msgid "Torrents and Windows Firewall"
+msgstr ""
+
 #. text in torrent downloads
 #. an error, with the reason
 #. {error} = an error message (keep the braces as they are)
 msgid "torrents could not start: {error}"
 msgstr "torrents ආරම්භ කිරීමට නොහැකි විය: {error}"
+
+#. message or event log entry in the main window
+#. the Windows Firewall question: why it matters, for someone who never used torrents
+msgid "Torrents find more peers, and download faster, when other computers can connect to yours. Windows Firewall blocks them until you allow it."
+msgstr ""
 
 #. text in settingsnames.rs
 #. Import settings: Torrent settings: torrents' connections through the proxy too
@@ -14537,6 +14570,12 @@ msgstr "පෝලිම සඳහා රැඳී සිටිමින්..."
 msgid "Waiting for Windows' permission..."
 msgstr "Windows අවසරය ලැබෙන තුරු රැඳෙමින් පවතී..."
 
+#. text in the Add torrent window
+#. Torrent settings: waiting for Windows' administrator prompt and the change
+#. the trailing ... means it is still going on: keep it
+msgid "Waiting for Windows..."
+msgstr ""
+
 #. text in torrent downloads
 #. a finished torrent's sharing in its progress window: it waits for the answer to "Keep sharing?"
 msgid "Waiting for your answer"
@@ -14785,6 +14824,27 @@ msgstr "Windows Credential Manager ප්‍රතිචාර නොදැක�
 msgid "Windows deleted it for good instead of moving it to the Recycle Bin"
 msgstr ""
 
+#. text in the Add torrent window
+#. Torrent settings: Windows Firewall has MDM's rule, other peers can connect
+msgid "Windows Firewall lets other peers connect."
+msgstr ""
+
+#. text in the Add torrent window
+#. Torrent settings: Windows Firewall has no rule for MDM, it may block peers that connect
+msgid "Windows Firewall may block peers that connect."
+msgstr ""
+
+#. text in the Add torrent window
+#. Torrent settings: Windows Firewall's rules couldn't be read (another firewall, a policy)
+msgid "Windows Firewall's rules couldn't be read."
+msgstr ""
+
+#. text in the Add torrent window
+#. Torrent settings, under "Connect over uTP too": Windows Firewall's rules for MDM are being read
+#. the trailing ... means it is still going on: keep it
+msgid "Windows Firewall: checking..."
+msgstr ""
+
 #. text in winupdate.rs
 #. Windows 7: Windows' own installer is installing the update (its window and the administrator prompt are Windows'); {kb} = its number
 msgid "Windows is installing {kb}: follow its window."
@@ -14914,6 +14974,7 @@ msgstr "ඔබට මෙය සැකසුම් → Torrents වෙතින�
 
 #. message or event log entry in the main window
 #. "Keep sharing?" window, a point: where the answer can be changed later
+#. the Windows Firewall question, a point: where the answer can be changed later
 msgid "You can change this any time in Torrent settings."
 msgstr "ඔබට මෙය Torrent සැකසුම් වෙතින් ඕනෑම වේලාවක වෙනස් කළ හැක."
 

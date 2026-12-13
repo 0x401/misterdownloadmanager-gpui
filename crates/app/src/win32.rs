@@ -13968,6 +13968,12 @@ mod watch {
     }
 }
 
+/// Whether this process runs elevated (as an administrator, past Windows' admin prompt).
+pub fn elevated() -> bool {
+    // SAFETY: no arguments; reads this process's token.
+    unsafe { windows_sys::Win32::UI::Shell::IsUserAnAdmin() != 0 }
+}
+
 /// Starts `exe` with `arg` elevated (Windows' admin prompt) and waits for it: its exit code,
 /// or why it didn't run (the prompt answered No: "cancelled"). `shown`: its windows are shown
 /// (Windows Update Standalone Installer's), else hidden (a helper of MDM's own).
@@ -14088,9 +14094,11 @@ pub fn windows_is_64_bit() -> bool {
 pub mod netcheck {
     use std::path::Path;
 
-    use windows::Win32::Foundation::VARIANT_FALSE;
+    use windows::Win32::Foundation::{VARIANT_FALSE, VARIANT_TRUE};
     use windows::Win32::NetworkManagement::WindowsFirewall::{
-        INetFwPolicy2, INetFwRule, NET_FW_ACTION_BLOCK, NET_FW_RULE_DIR_OUT, NetFwPolicy2,
+        INetFwPolicy2, INetFwRule, NET_FW_ACTION_ALLOW, NET_FW_ACTION_BLOCK,
+        NET_FW_IP_PROTOCOL_ANY, NET_FW_IP_PROTOCOL_TCP, NET_FW_IP_PROTOCOL_UDP,
+        NET_FW_PROFILE2_ALL, NET_FW_RULE_DIR_IN, NET_FW_RULE_DIR_OUT, NetFwPolicy2, NetFwRule,
     };
     use windows::Win32::System::Com::{
         CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx,
@@ -14292,6 +14300,127 @@ pub mod netcheck {
             done.push(r.name);
         }
         Ok(done)
+    }
+
+    /// MDM's inbound rules (#1663, crate::firewall): an enabled inbound rule that allows `exe`
+    /// (this program), named [`crate::win32::REGISTERED_NAME`], and its protocol (6 TCP, 17
+    /// UDP, 256 any).
+    fn inbound_rules(all: Vec<(Rule, INetFwRule)>, exe: &Path) -> Vec<(Rule, INetFwRule, i32)> {
+        all.into_iter()
+            .filter(|(r, _)| {
+                r.name == crate::win32::REGISTERED_NAME
+                    && !r.outbound
+                    && !r.block
+                    && crate::netcheck::same_program(&r.program, exe)
+            })
+            .map(|(r, rule)| {
+                // SAFETY: a COM call on the rule interface held here.
+                let protocol = unsafe { rule.Protocol() }.unwrap_or(0);
+                (r, rule, protocol)
+            })
+            .collect()
+    }
+
+    /// Is `r` an enabled inbound rule that blocks `exe`, whatever its name? Windows' own alert makes
+    /// them (named after the program's description, "Mister Download Manager" too) when it is
+    /// shown for a program that starts listening and isn't allowed, and a block rule wins over
+    /// any allow rule.
+    fn blocks_inbound(r: &Rule, exe: &Path) -> bool {
+        r.enabled && !r.outbound && r.block && crate::netcheck::same_program(&r.program, exe)
+    }
+
+    /// Does Windows Firewall let other peers connect to `exe` (#1663): MDM's inbound rules for
+    /// it, enabled, cover TCP and UDP, and no enabled inbound rule blocks it. Read-only. On a
+    /// worker thread.
+    pub fn inbound_allowed(exe: &Path) -> Result<bool, String> {
+        let _com = Com::on();
+        let all = rules().map_err(|e| e.to_string())?;
+        let blocked = all.iter().any(|(r, _)| blocks_inbound(r, exe));
+        let ours = inbound_rules(all, exe);
+        let covers = |p: i32| {
+            ours.iter()
+                .any(|(r, _, q)| r.enabled && (*q == p || *q == NET_FW_IP_PROTOCOL_ANY.0))
+        };
+        Ok(!blocked && covers(NET_FW_IP_PROTOCOL_TCP.0) && covers(NET_FW_IP_PROTOCOL_UDP.0))
+    }
+
+    /// The elevated `--firewall-allow` helper's change (#1663): two inbound rules that allow
+    /// `exe` (this program's own file), TCP and UDP, on every network (domain, private, public),
+    /// named "Mister Download Manager"; this program's earlier ones are replaced. The inbound
+    /// rules that block `exe` (Windows' own alert makes them, see [`blocks_inbound`]) are turned
+    /// off, not deleted: they stay listed, as #2545's Unblock leaves outbound ones. Nothing else
+    /// is touched.
+    pub fn allow_inbound(exe: &Path) -> Result<(), String> {
+        let _com = Com::on();
+        remove_ours(exe)?;
+        let e = |e: windows::core::Error| e.to_string();
+        for (r, rule) in rules()
+            .map_err(e)?
+            .into_iter()
+            .filter(|(r, _)| blocks_inbound(r, exe))
+        {
+            // SAFETY: a COM call on the rule interface held here.
+            unsafe { rule.SetEnabled(VARIANT_FALSE) }.map_err(e)?;
+            tracing::info!("firewall: turned off the inbound block rule {:?}", r.name);
+        }
+        // SAFETY: COM calls on interfaces made and held here; the BSTRs live through each call.
+        unsafe {
+            let policy: INetFwPolicy2 =
+                CoCreateInstance(&NetFwPolicy2, None, CLSCTX_INPROC_SERVER).map_err(e)?;
+            let all = policy.Rules().map_err(e)?;
+            for protocol in [NET_FW_IP_PROTOCOL_TCP, NET_FW_IP_PROTOCOL_UDP] {
+                let rule: INetFwRule =
+                    CoCreateInstance(&NetFwRule, None, CLSCTX_INPROC_SERVER).map_err(e)?;
+                rule.SetName(&BSTR::from(crate::win32::REGISTERED_NAME))
+                    .map_err(e)?;
+                rule.SetDescription(&BSTR::from(
+                    "Lets other peers connect to Mister Download Manager for torrents.",
+                ))
+                .map_err(e)?;
+                rule.SetApplicationName(&BSTR::from(exe.display().to_string()))
+                    .map_err(e)?;
+                rule.SetProtocol(protocol.0).map_err(e)?;
+                rule.SetDirection(NET_FW_RULE_DIR_IN).map_err(e)?;
+                rule.SetAction(NET_FW_ACTION_ALLOW).map_err(e)?;
+                rule.SetProfiles(NET_FW_PROFILE2_ALL.0).map_err(e)?;
+                rule.SetEnabled(VARIANT_TRUE).map_err(e)?;
+                all.Add(&rule).map_err(e)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// `--firewall-remove` (#1663): MDM's inbound rules for `exe` go, another copy's (another
+    /// path) and every other rule stay. How many went; none there: nothing asked of Windows.
+    pub fn remove_inbound(exe: &Path) -> Result<usize, String> {
+        let _com = Com::on();
+        remove_ours(exe)
+    }
+
+    /// Removes MDM's inbound rules for `exe`, each by a name of its own given just before (the
+    /// rules' list removes by name, and other copies' rules share theirs).
+    fn remove_ours(exe: &Path) -> Result<usize, String> {
+        let e = |e: windows::core::Error| e.to_string();
+        let ours = inbound_rules(rules().map_err(e)?, exe);
+        if ours.is_empty() {
+            return Ok(0);
+        }
+        // SAFETY: COM calls on interfaces made and held here; the BSTRs live through each call.
+        unsafe {
+            let policy: INetFwPolicy2 =
+                CoCreateInstance(&NetFwPolicy2, None, CLSCTX_INPROC_SERVER).map_err(e)?;
+            let all = policy.Rules().map_err(e)?;
+            for (k, (_, rule, _)) in ours.iter().enumerate() {
+                let alone = BSTR::from(format!(
+                    "{} (removing {} {k})",
+                    crate::win32::REGISTERED_NAME,
+                    std::process::id()
+                ));
+                rule.SetName(&alone).map_err(e)?;
+                all.Remove(&alone).map_err(e)?;
+            }
+        }
+        Ok(ours.len())
     }
 
     /// Opens Windows' "Allow an app through Windows Firewall" page (Control Panel's Windows

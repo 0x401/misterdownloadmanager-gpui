@@ -1065,8 +1065,9 @@ Everything below ships together, in version 0.6.0, the next release.
   [#972](https://github.com/anefzaoui/misterdownloadmanager/discussions/972))
 - ✅ A finished file deleted with its download goes to the Recycle Bin (the Trash on macOS and
   Linux), and the delete question says which go for good, on a drive with no bin or a Recycle Bin
-  turned off or too small for the file; a file the bin turns down stays where it is and is
-  reported, archives after extracting too
+  turned off or too small for the file, and why; a file the bin turns down stays where it is and is
+  reported, archives after extracting too; **Options → General → Delete files for good** (off by
+  default) skips the bin
   ([#2661](https://github.com/anefzaoui/misterdownloadmanager/issues/2661), in [#2739](https://github.com/anefzaoui/misterdownloadmanager/issues/2739))
 - ✅ macOS before 14: the **Add MDM to your browser** window no longer offers Safari, whose
   extension needs macOS 14 or later; the other browsers' rows stay

@@ -1552,6 +1552,19 @@ impl OptionsDialog {
                 &mut s.confirm_delete,
                 crate::i18n::mark("Confirm before deleting downloads"),
             ),
+            // MDM's (#2661): a finished file deleted with its download goes for good instead of
+            // to the system's bin. Under the confirmation, which says where the files go; every
+            // row after it, and the rest of the page, a row lower.
+            (
+                &mut s.delete_for_good,
+                if cfg!(windows) {
+                    // i18n: checkbox, Options → General (Windows): a finished file deleted with its download is deleted for good, not moved to the Recycle Bin (unticked: it goes to the Recycle Bin where its drive has one)
+                    crate::i18n::mark("Delete files for good, without the Recycle Bin")
+                } else {
+                    // i18n: checkbox, Options → General (macOS, Linux): a finished file deleted with its download is deleted for good, not moved to the Trash (unticked: it goes to the Trash where its drive has one)
+                    crate::i18n::mark("Delete files for good, without the Trash")
+                },
+            ),
             // MDM's: a private window's downloads saved in the list like any other (off: memory
             // only, gone when MDM closes). The rows below, and the browsers' group, a row lower,
             // its list a row shorter again (it scrolls).
@@ -1609,9 +1622,9 @@ impl OptionsDialog {
             // Portable: nothing is written to the registry, so no start with Windows. Manifest 2
             // extensions: an IDM-era Chrome policy with no meaning for MDM's extension (MV3):
             // shown as IDM has it, greyed (D-021).
-            let enabled = !(portable && i == 0) && i != 2 && (i < 7 || tray);
+            let enabled = !(portable && i == 0) && i != 2 && (i < 8 || tray);
             #[cfg(target_os = "macos")]
-            let enabled = enabled && (i != 10 || can_hide_dock);
+            let enabled = enabled && (i != 11 || can_hide_dock);
             let check = winui::checkbox_light(ui, o + vec2(30.0, y), v, label, enabled);
             // Where a start with the session leaves the window (#226).
             if i == 0 && enabled && check.hovered() {
@@ -1625,21 +1638,33 @@ impl OptionsDialog {
                     )
                 });
             } else if i == 5 && check.hovered() {
+                check.on_hover_text(if cfg!(windows) {
+                    // i18n: tooltip of "Delete files for good, without the Recycle Bin" (Windows)
+                    crate::i18n::t(
+                        "Checked, a finished file deleted with its download is deleted for good and can't be restored; unchecked, it goes to the Recycle Bin where its drive has one. The question before deleting says which",
+                    )
+                } else {
+                    // i18n: tooltip of "Delete files for good, without the Trash" (macOS, Linux)
+                    crate::i18n::t(
+                        "Checked, a finished file deleted with its download is deleted for good and can't be restored; unchecked, it goes to the Trash where its drive has one. The question before deleting says which",
+                    )
+                });
+            } else if i == 6 && check.hovered() {
                 // i18n: tooltip of "Keep private-window downloads in the list": checked, downloads from a browser's private (incognito) window are saved in the list and survive MDM closing or restarting; unchecked, they are kept in memory only and are gone when MDM closes. Their cookies are never saved.
                 check.on_hover_text(crate::i18n::t(
                     "Checked, downloads from a browser's private window are saved in the list and are still there when MDM restarts; unchecked, they are kept in memory only and are gone when MDM closes. Their cookies are never saved",
                 ));
-            } else if i == 6 && check.hovered() {
+            } else if i == 7 && check.hovered() {
                 // i18n: tooltip of "Keep download statistics": what the statistics record keeps and what happens when it is unticked
                 check.on_hover_text(crate::i18n::t(
                     "Checked, each download that finishes, fails or is removed before finishing is counted in Downloads → Statistics: its size, time, site name and outcome, kept on this computer only. Unchecked, nothing is counted",
                 ));
-            } else if i == 9 && check.hovered() {
+            } else if i == 10 && check.hovered() {
                 // i18n: tooltip of "Show downloads when the notification area icon is clicked": what the click on MDM's tray icon does when it is ticked and when not
                 check.on_hover_text(crate::i18n::t(
                     "Checked, a click on MDM's icon shows what is downloading, with Pause and Cancel, and a double click opens the window; unchecked, a click shows or hides the window",
                 ));
-            } else if i == 8 && check.hovered() {
+            } else if i == 9 && check.hovered() {
                 // i18n: tooltip of the close-setting: checked keeps MDM running when the window closes, in the notification area when available or else the taskbar; downloads continue; unchecked closing quits
                 check.on_hover_text(crate::i18n::t(
                     "Checked, closing the window keeps MDM running: it hides in the notification area when available, or minimizes to the taskbar otherwise, and downloads continue; unchecked, closing quits MDM",
@@ -1693,6 +1718,8 @@ impl OptionsDialog {
         {
             crate::launch::open(mdm_crash::auto::issue_url(n));
         }
+        // The rest of the page a row lower, for "Delete files for good" (#2661).
+        let o = o + vec2(0.0, GENERAL_STEP);
         // MDM's (#558): global keyboard shortcut (2-key or 3-key combination) to show or hide
         // the main window (Windows and macOS).
         let hk_supported = cfg!(any(windows, target_os = "macos"));
@@ -1973,6 +2000,9 @@ impl OptionsDialog {
         {
             self.sub = Some(Sub::Keys(self.s.capture_opened));
         }
+        // The last two rows only 7 px lower, not a whole row: the gap under Keys gives the rest,
+        // so the panels row keeps its space above OK (#2661).
+        let o = o - vec2(0.0, 8.0);
         // Its button as the panels' below it: as wide as its label, the caption ending 6 px before
         // it (a fixed 103 px button at 289 ran 24 px over the end of the caption).
         let menu_at = fit_right("Edit...");
@@ -9176,10 +9206,10 @@ mod tests {
         let ctx = context();
         let settings = Settings::default();
         let mut dlg = OptionsDialog::new(&settings, std::path::Path::new("."), Vec::new());
-        // The tray panel's row is the 10th, the Dock's the 11th (then Send crash reports
-        // automatically, #2707).
+        // The tray panel's row is the 11th, the Dock's the 12th (then Send crash reports
+        // automatically, #2707), after Delete files for good (#2661).
         let row = |k: f32| GENERAL_TOP + GENERAL_STEP * k + 6.0;
-        let (panel, dock) = (row(9.0), row(10.0));
+        let (panel, dock) = (row(10.0), row(11.0));
         frame(&ctx, Vec::new(), |ui| dlg.general(ui, Pos2::ZERO));
         click(&ctx, pos2(36.0, dock), |ui| dlg.general(ui, Pos2::ZERO));
         assert!(dlg.s.hide_dock_on_close);

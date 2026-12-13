@@ -6610,6 +6610,9 @@ pub struct ConfirmDelete {
     pub to_bin: std::collections::HashSet<u64>,
     /// The finished downloads it weighed for that (one that finishes while it is open isn't).
     pub weighed: std::collections::HashSet<u64>,
+    /// Options → General → "Delete files for good" is ticked (#2661): the files that don't go
+    /// to the bin go by the user's choice, not because the bin can't take them.
+    pub for_good: bool,
     dont_show: bool,
 }
 
@@ -6631,6 +6634,7 @@ impl ConfirmDelete {
             binned: 0,
             to_bin: Default::default(),
             weighed: Default::default(),
+            for_good: false,
             dont_show: false,
         }
     }
@@ -6712,7 +6716,7 @@ it from Mister Download Manager list of downloads?",
                 // Ticked, the finished downloads' files go too: said, so none is lost by
                 // surprise (#1563); under the box, beside its caption.
                 let warn = if self.files && self.finished > 0 {
-                    let text = delete_warning(self.finished, self.binned);
+                    let text = delete_warning(self.finished, self.binned, self.for_good);
                     let lines = winui::paragraph(
                         &p,
                         o.x + 40.0,
@@ -6767,8 +6771,9 @@ it from Mister Download Manager list of downloads?",
 
 /// What the delete question says of the finished files going with their downloads (#1563): how
 /// many go to the system's bin (#2661: the Recycle Bin, the Trash), and how many for good (a
-/// drive with no bin, a Recycle Bin turned off or too small for the file).
-fn delete_warning(finished: u64, binned: u64) -> String {
+/// drive with no bin, a Recycle Bin turned off or too small for the file), and why: the bin
+/// can't take them, or `for_good`, the user chose it in Options.
+fn delete_warning(finished: u64, binned: u64, for_good: bool) -> String {
     let binned = binned.min(finished);
     let good = finished - binned;
     let mut lines = Vec::new();
@@ -6794,20 +6799,35 @@ fn delete_warning(finished: u64, binned: u64) -> String {
         ));
     }
     if good > 0 {
-        // Beside a line about the bin, this one says the difference: these can't be restored.
-        let text = if binned > 0 {
-            // i18n: under "Also delete the files from disk", after the line saying how many files go to the Recycle Bin or Trash: how many other finished files are deleted for good, with no way to restore them (their drive has no bin, or the bin is off or too small)
+        // These can't be restored: said, with why, before anything is deleted (#2661).
+        let text = if for_good {
+            // i18n: under "Also delete the files from disk", while it is ticked: how many finished files are deleted for good, with no way to restore them (Options → General → "Delete files for good" is ticked)
             crate::i18n::tn(
                 good,
                 "This also deletes {n} finished file for good.",
                 "This also deletes {n} finished files for good.",
             )
-        } else {
+        } else if cfg!(target_os = "android") {
+            // A phone has no bin at all.
             // i18n: under "Also delete the files from disk", while it is ticked: how many of the downloads being deleted are finished, whose complete files are deleted from the disk too (for good: their drive has no Recycle Bin or Trash)
             crate::i18n::tn(
                 good,
                 "This also deletes {n} finished file.",
                 "This also deletes {n} finished files.",
+            )
+        } else if cfg!(windows) {
+            // i18n: under "Also delete the files from disk", while it is ticked (Windows): how many finished files are deleted for good, with no way to restore them, because the Recycle Bin can't take them (their drive has none, such as a network share or a USB stick, or the bin is turned off or too small for them)
+            crate::i18n::tn(
+                good,
+                "This also deletes {n} finished file for good: the Recycle Bin can't take it.",
+                "This also deletes {n} finished files for good: the Recycle Bin can't take them.",
+            )
+        } else {
+            // i18n: under "Also delete the files from disk", while it is ticked (macOS, Linux): how many finished files are deleted for good, with no way to restore them, because the Trash can't take them (their drive has none, such as a network drive or one other than the home folder's)
+            crate::i18n::tn(
+                good,
+                "This also deletes {n} finished file for good: the Trash can't take it.",
+                "This also deletes {n} finished files for good: the Trash can't take them.",
             )
         };
         lines.push(crate::i18n::fmt(
@@ -10077,7 +10097,8 @@ mod tests {
     }
 
     /// #2661: the delete question says how many finished files go to the system's bin and how many
-    /// go for good (a drive with none).
+    /// go for good, and why: the bin can't take them (a drive with none), or the user chose it in
+    /// Options.
     #[test]
     fn the_delete_question_says_where_finished_files_go() {
         let bin = if cfg!(windows) {
@@ -10086,15 +10107,22 @@ mod tests {
             "Trash"
         };
         assert_eq!(
-            delete_warning(2, 2),
+            delete_warning(2, 2, false),
             format!("This also moves 2 finished files to the {bin}.")
         );
-        assert_eq!(delete_warning(1, 0), "This also deletes 1 finished file.");
         assert_eq!(
-            delete_warning(3, 1),
+            delete_warning(1, 0, false),
+            format!("This also deletes 1 finished file for good: the {bin} can't take it.")
+        );
+        assert_eq!(
+            delete_warning(3, 1, false),
             format!(
-                "This also moves 1 finished file to the {bin}. This also deletes 2 finished files for good."
+                "This also moves 1 finished file to the {bin}. This also deletes 2 finished files for good: the {bin} can't take them."
             )
+        );
+        assert_eq!(
+            delete_warning(2, 0, true),
+            "This also deletes 2 finished files for good."
         );
     }
 

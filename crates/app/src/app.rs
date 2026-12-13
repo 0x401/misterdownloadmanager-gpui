@@ -913,26 +913,33 @@ pub(crate) struct BinChoice {
     )>,
     /// Each folder's bin looked up once, by the list's size (no file looked at).
     bins: crate::trash::Bins,
+    /// Options → General → "Delete files for good" (#2661): no file goes to the bin, and no
+    /// drive is asked whether it has one.
+    for_good: bool,
 }
 
 impl BinChoice {
-    /// No question was asked: each file decided as the question would have.
-    pub(crate) fn now() -> BinChoice {
+    /// No question was asked: each file decided as the question would have; with `for_good`
+    /// (the user's choice in Options) each one goes for good.
+    pub(crate) fn now(for_good: bool) -> BinChoice {
         BinChoice {
             asked: None,
             bins: Default::default(),
+            for_good,
         }
     }
 
     /// As the question said, for the downloads it `weighed`; `to_bin` are those it promised to
-    /// the bin.
+    /// the bin. Those it didn't weigh are decided now (`for_good` as for [`Self::now`]).
     fn asked(
         weighed: std::collections::HashSet<u64>,
         to_bin: std::collections::HashSet<u64>,
+        for_good: bool,
     ) -> BinChoice {
         BinChoice {
             asked: Some((weighed, to_bin)),
             bins: Default::default(),
+            for_good,
         }
     }
 
@@ -941,7 +948,8 @@ impl BinChoice {
         match &self.asked {
             Some((weighed, to_bin)) if weighed.contains(&item.id) => to_bin.contains(&item.id),
             _ => {
-                item.torrent.is_none()
+                !self.for_good
+                    && item.torrent.is_none()
                     && self
                         .bins
                         .take(&item.dest, item.size.unwrap_or(item.downloaded))
@@ -7431,7 +7439,7 @@ impl App {
     /// so Delete can be pressed again. With `files`, their files go too, together, beside the
     /// window (#1170).
     fn remove_downloads(&mut self, ids: &[u64], files: bool) {
-        self.remove_downloads_to(ids, files, BinChoice::now());
+        self.remove_downloads_to(ids, files, BinChoice::now(self.settings.delete_for_good));
     }
 
     /// Empties the statistics record (#2434), off the window's thread; an open Statistics
@@ -7644,7 +7652,7 @@ impl App {
             // (a drive with none, a bin turned off or too small for the file), and that answer
             // is kept for the delete (#2946). Each folder's drive looked up once, by the list's
             // sizes (`trash::Bins`).
-            let mut bins = BinChoice::now();
+            let mut bins = BinChoice::now(self.settings.delete_for_good);
             let weighed: Vec<&Item> = gone
                 .iter()
                 .copied()
@@ -7664,6 +7672,7 @@ impl App {
             );
             question.binned = to_bin.len() as u64;
             question.to_bin = to_bin;
+            question.for_good = self.settings.delete_for_good;
             question.weighed = weighed.iter().map(|i| i.id).collect();
             self.confirm_delete = Some(question);
         } else {
@@ -7696,7 +7705,11 @@ impl App {
         self.remove_downloads_to(
             &question.ids,
             files,
-            BinChoice::asked(question.weighed, question.to_bin),
+            BinChoice::asked(
+                question.weighed,
+                question.to_bin,
+                self.settings.delete_for_good,
+            ),
         );
         if dont_show {
             self.settings.confirm_delete = false;
@@ -12992,7 +13005,7 @@ impl App {
         let mut answer = ipc::api::ActAnswer::default();
         // The deleted ones' files, together beside the window (#1170).
         let mut doomed = Vec::new();
-        let mut bin = BinChoice::now();
+        let mut bin = BinChoice::now(self.settings.delete_for_good);
         for &id in ids {
             let busy = self
                 .items
@@ -28946,6 +28959,7 @@ mod delete_tests {
         let asked = |room| BinChoice {
             asked: Some(([1, 2].into(), [1].into())),
             bins: crate::trash::Bins::knowing(dir.path(), room),
+            for_good: false,
         };
         let mut with_bin = asked(Some(u64::MAX));
         assert!(with_bin.goes_to_bin(&items[0]), "promised to the bin");
@@ -28963,6 +28977,44 @@ mod delete_tests {
             !no_bin.goes_to_bin(&items[2]),
             "not weighed: its drive has none"
         );
+    }
+
+    /// #2661: Options → General → "Delete files for good": no file goes to the bin, even on a
+    /// drive that has one, the question says so (none promised to the bin, all for good, by the
+    /// user's choice), and the files are deleted, the bin never asked.
+    #[test]
+    fn delete_for_good_sends_nothing_to_the_bin() {
+        let dir = tempfile::tempdir().unwrap();
+        let (items, files) = three(dir.path());
+        let mut choice = BinChoice {
+            asked: None,
+            bins: crate::trash::Bins::knowing(dir.path(), Some(u64::MAX)),
+            for_good: true,
+        };
+        assert!(!choice.goes_to_bin(&items[0]), "its drive has a bin");
+        let mut app = app_from_052(items, true);
+        app.settings.delete_for_good = true;
+        let asked_bin: Arc<Mutex<Vec<PathBuf>>> = Arc::default();
+        app.deleter = crate::deleter::Deleter::with_bin(
+            |p| std::fs::remove_file(p),
+            {
+                let asked_bin = asked_bin.clone();
+                move |p| {
+                    asked_bin.lock().unwrap().push(p.to_owned());
+                    Ok(())
+                }
+            },
+            |_| {},
+        );
+        app.ask_delete(vec![1, 2], true);
+        let question = asked(&app);
+        assert_eq!((question.finished, question.binned), (2, 0));
+        assert!(question.to_bin.is_empty());
+        assert!(question.for_good, "it says why: the user's choice");
+        app.confirmed_delete(true, false);
+        assert!(app.deleter.finish(Duration::from_secs(10)));
+        assert!(!files[0].exists() && !files[1].exists(), "deleted");
+        assert!(asked_bin.lock().unwrap().is_empty(), "the bin never asked");
     }
 
     #[test]
@@ -29634,7 +29686,10 @@ mod move_unfinished_tests {
             "it doesn't start while it moves"
         );
         assert!(!app.can_redownload(1));
-        assert!(app.take_off_list(2, true, &mut BinChoice::now()).is_none());
+        assert!(
+            app.take_off_list(2, true, &mut BinChoice::now(false))
+                .is_none()
+        );
         assert_eq!(get(&app, 6).dest, dst.join("v.mp4"));
         assert!(get(&app, 6).number_at_start);
 

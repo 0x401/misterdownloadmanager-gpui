@@ -181,11 +181,29 @@ msgstr[0] "ایک اور {n} ڈاؤن لوڈ منتظر ہے۔ کیا اسے ب�
 msgstr[1] "مزید {n} ڈاؤن لوڈز منتظر ہیں۔ کیا انہیں بھی منسوخ کریں؟"
 
 #. count in a dialog box
-#. under "Also delete the files from disk", after the line saying how many files go to the Recycle Bin or Trash: how many other finished files are deleted for good, with no way to restore them (their drive has no bin, or the bin is off or too small)
+#. under "Also delete the files from disk", while it is ticked: how many finished files are deleted for good, with no way to restore them (Options → General → "Delete files for good" is ticked)
 #. {n} = a number (keep the braces as they are)
 msgctxt "@plural"
 msgid "This also deletes {n} finished file for good."
 msgid_plural "This also deletes {n} finished files for good."
+msgstr[0] ""
+msgstr[1] ""
+
+#. count in a dialog box
+#. under "Also delete the files from disk", while it is ticked (Windows): how many finished files are deleted for good, with no way to restore them, because the Recycle Bin can't take them (their drive has none, such as a network share or a USB stick, or the bin is turned off or too small for them)
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "This also deletes {n} finished file for good: the Recycle Bin can't take it."
+msgid_plural "This also deletes {n} finished files for good: the Recycle Bin can't take them."
+msgstr[0] ""
+msgstr[1] ""
+
+#. count in a dialog box
+#. under "Also delete the files from disk", while it is ticked (macOS, Linux): how many finished files are deleted for good, with no way to restore them, because the Trash can't take them (their drive has none, such as a network drive or one other than the home folder's)
+#. {n} = a number (keep the braces as they are)
+msgctxt "@plural"
+msgid "This also deletes {n} finished file for good: the Trash can't take it."
+msgid_plural "This also deletes {n} finished files for good: the Trash can't take them."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -2752,6 +2770,16 @@ msgid "Checked, a crash, freeze or internal error is reported to MDM's developer
 msgstr "نشان زد ہونے پر، کریش، تعطل یا اندرونی خرابی کی اطلاع خود بخود MDM کے ڈویلپرز کو دی جاتی ہے: MDM کے کوڈ میں یہ کہاں پیش آیا، اور یہ کس MDM اور سسٹم پر چل رہا تھا۔ کوئی ذاتی معلومات نہیں۔ نشان ہٹانے پر، کریش رپورٹ کی ونڈو آپ کے براؤزر سے ہر رپورٹ بھیجنے کی پیشکش کرتی ہے"
 
 #. text in the Options window
+#. tooltip of "Delete files for good, without the Recycle Bin" (Windows)
+msgid "Checked, a finished file deleted with its download is deleted for good and can't be restored; unchecked, it goes to the Recycle Bin where its drive has one. The question before deleting says which"
+msgstr ""
+
+#. text in the Options window
+#. tooltip of "Delete files for good, without the Trash" (macOS, Linux)
+msgid "Checked, a finished file deleted with its download is deleted for good and can't be restored; unchecked, it goes to the Trash where its drive has one. The question before deleting says which"
+msgstr ""
+
+#. text in the Options window
 #. tooltip of the close-setting: checked keeps MDM running when the window closes, in the notification area when available or else the taskbar; downloads continue; unchecked closing quits
 msgid "Checked, closing the window keeps MDM running: it hides in the notification area when available, or minimizes to the taskbar otherwise, and downloads continue; unchecked, closing quits MDM"
 msgstr "چیک کرنے پر، ونڈو بند کرنے سے MDM چلتا رہتا ہے: دستیاب ہونے پر یہ نوٹیفکیشن ایریا میں چھپ جاتا ہے، یا بصورت دیگر ٹاسک بار پر چھوٹا ہو جاتا ہے، اور ڈاؤن لوڈز جاری رہتے ہیں؛ ان چیک کرنے پر، بند کرنے سے MDM ختم ہو جاتا ہے"
@@ -3571,6 +3599,16 @@ msgstr "زمرہ حذف کریں"
 #. text in statswin.rs
 #. Statistics → Reset statistics...: the question before the statistics record is deleted
 msgid "Delete every download counted in the statistics, for all periods? This can't be undone. The downloads in the list and their files stay as they are."
+msgstr ""
+
+#. text in the Options window; text in settingsnames.rs
+#. checkbox, Options → General (Windows): a finished file deleted with its download is deleted for good, not moved to the Recycle Bin (unticked: it goes to the Recycle Bin where its drive has one)
+msgid "Delete files for good, without the Recycle Bin"
+msgstr ""
+
+#. text in the Options window
+#. checkbox, Options → General (macOS, Linux): a finished file deleted with its download is deleted for good, not moved to the Trash (unticked: it goes to the Trash where its drive has one)
+msgid "Delete files for good, without the Trash"
 msgstr ""
 
 #. message or event log entry in the main window

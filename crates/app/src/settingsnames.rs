@@ -366,6 +366,11 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Plain,
     ),
     (
+        "delete_for_good",
+        crate::i18n::mark("Delete files for good, without the Recycle Bin"),
+        How::Plain,
+    ),
+    (
         "phone_delete_files",
         // i18n: Import settings: the phone's delete sheet's last answer: the finished files are deleted too
         crate::i18n::mark("Phone: delete the finished files too"),

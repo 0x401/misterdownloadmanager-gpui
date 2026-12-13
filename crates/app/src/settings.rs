@@ -244,6 +244,10 @@ pub struct Settings {
     /// The last confirmed ordinary Delete of only unfinished desktop downloads (#2045).
     /// The old `delete_files_too` key applied to finished files too and is never read (#1563).
     pub delete_unfinished_files: bool,
+    /// Options → General (#2661): a finished file deleted with its download is deleted for good,
+    /// never sent to the Recycle Bin (the Trash). Off: it goes to the bin where its drive has
+    /// one. The delete question says which, either way.
+    pub delete_for_good: bool,
     /// The phone's delete sheet's last answer: the finished files go too (asked again each
     /// time; it only picks the choice shown first).
     pub phone_delete_files: bool,
@@ -869,6 +873,7 @@ impl Default for Settings {
             double_click_open: false,
             confirm_delete: true,
             delete_unfinished_files: false,
+            delete_for_good: false,
             phone_delete_files: false,
             categories_width: 143,
             window: None,

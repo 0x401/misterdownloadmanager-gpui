@@ -1265,3 +1265,263 @@ page = "website/content/features/galleries.md"
 take = "gallery"
 alt = "Download a gallery: a gallery's address, gallery-dl offered for install, the folder its files go to and how many at most"
 caption = "Download a gallery"
+
+# ---- How-to guides (docs/guide-*.md answering search questions; docs/how-to.md lists them) --------
+# One block for the how-to guides, kept together to keep merges with the other lists simple.
+
+[[shot]]
+id = "howto-magnet-leave"
+page = "guide-stop-magnet-links.md"
+under = "Steps"
+take = "torrent-settings"
+crop = [0, 0, 470, 265]
+ring = ["Leave magnet links to another program"]
+alt = "Torrent settings with Leave magnet links to another program ringed"
+caption = "Tick Leave magnet links to another program, then OK."
+
+[[shot]]
+id = "howto-magnet-open"
+page = "guide-stop-magnet-links.md"
+under = "How do I stop MDM from opening .torrent files too?"
+take = "torrent-settings"
+crop = [0, 0, 470, 265]
+ring = ["Open magnet links and .torrent files with Mister Download Manager"]
+alt = "Torrent settings with Open magnet links and .torrent files with Mister Download Manager ringed"
+caption = "Untick it to leave both magnet links and .torrent files to another program."
+
+[[shot]]
+id = "howto-catch-sites"
+page = "guide-stop-catching-downloads.md"
+under = "Leave one site to the browser for good"
+take = "options:types"
+# The two lists have no accessible names: their rectangles (as catch-file-types).
+ring = [[22, 253, 378, 48]]
+alt = "Options, File types, with the box of sites MDM leaves to the browser ringed"
+caption = "Add the site to this box, separated by spaces, then OK."
+
+[[shot]]
+id = "howto-catch-types"
+page = "guide-stop-catching-downloads.md"
+under = "Leave one file type to the browser"
+take = "options:types"
+ring = [[22, 135, 378, 57]]
+alt = "Options, File types, with the list of file types MDM takes ringed"
+caption = "Remove a type from this list to leave it to the browser."
+
+[[shot]]
+id = "howto-catch-general"
+page = "guide-stop-catching-downloads.md"
+under = "Turn browser integration off"
+take = "options:general"
+# The browsers: their list, by its name.
+ring = ["Use advanced browser integration", "List:Capture downloads from the following browsers:"]
+alt = "Options, General, with Use advanced browser integration and the list of browsers ringed"
+caption = "Untick Use advanced browser integration to keep every download in the browser, or untick one browser below it."
+
+[[shot]]
+id = "howto-video-button-off"
+page = "guide-hide-video-button.md"
+under = "Hide it everywhere"
+take = "options:panels"
+ring = ["Show a download button over videos in browsers"]
+alt = "The Download panels window with Show a download button over videos in browsers ringed"
+caption = "Untick the switch at the top to hide the button on every site."
+
+[[shot]]
+id = "howto-video-button-size"
+page = "guide-hide-video-button.md"
+under = "Make it smaller"
+take = "options:panels"
+# Button size: its scale and its three forms, one rectangle.
+ring = [[14, 60, 222, 50]]
+alt = "The Download panels window with Button size ringed"
+caption = "Compact keeps only MDM's logo, the arrow and ✕ on every video."
+
+[[shot]]
+id = "howto-skip-dialogs"
+page = "guide-skip-download-windows.md"
+under = "Skip Download File Info"
+take = "options:downloads"
+marks = [{ at = "Show start download dialog", side = "right" }, { at = "Show download complete dialog", side = "right" }]
+ring = ["Show start download dialog", "Show download complete dialog"]
+alt = "Options, Downloads, with Show start download dialog and Show download complete dialog ringed"
+caption = "1 untick to start downloads at once, 2 untick to finish without a window."
+
+[[shot]]
+id = "howto-skip-progress"
+page = "guide-skip-download-windows.md"
+under = "Stop the progress window from popping up"
+take = "options:progress"
+ring = ["Don't show"]
+alt = "The Download progress dialog window with Don't show ringed"
+caption = "Show minimized keeps it on the taskbar; Don't show leaves the download in the list only."
+
+[[shot]]
+id = "howto-seeding-off"
+page = "guide-stop-seeding.md"
+under = "Steps"
+take = "torrent-settings"
+crop = [0, 0, 470, 190]
+ring = ["Keep sharing torrents after they finish"]
+alt = "Torrent settings with Keep sharing torrents after they finish ringed"
+caption = "Untick it to stop every finished torrent from sharing."
+
+[[shot]]
+id = "howto-seeding-upload"
+page = "guide-stop-seeding.md"
+under = "Limit the upload speed"
+take = "torrent-settings"
+crop = [0, 504, 470, 72]
+ring = ["Limit uploading for all torrents to", "Use at most half of my upload speed (measured automatically)"]
+alt = "Torrent settings with the upload limits ringed"
+caption = "Limit uploading for all torrents to caps them all together."
+
+[[shot]]
+id = "howto-torrent-files"
+page = "guide-torrent-some-files.md"
+under = "Steps"
+take = "@torrent"
+# Selected (a line of text, no name): its rectangle.
+ring = ["List:Files", "Select none", [436, 354, 156, 18]]
+alt = "Add torrent with the file tree, Select none and Selected ringed"
+caption = "Untick what you don't want; Selected adds up what is left."
+
+[[shot]]
+id = "howto-torrent-firewall"
+page = "guide-torrent-firewall.md"
+under = "The question"
+take = "torrent-firewall"
+ring = ["Allow", "Not now"]
+alt = "The Torrents and Windows Firewall question with Allow and Not now ringed"
+caption = "Allow lets peers reach MDM; Not now leaves the firewall as it is."
+
+[[shot]]
+id = "howto-video-helpers-update"
+page = "guide-youtube-video-fails.md"
+under = "2. Update yt-dlp"
+take = "video-helpers"
+ring = ["Helpers..."]
+alt = "Download video from a page with its Helpers... button ringed"
+caption = "Helpers... opens the helpers' window, with Check for updates."
+
+[[shot]]
+id = "howto-video-cookies"
+page = "guide-video-signed-in.md"
+under = "For a pasted address or a playlist"
+take = "options:logins"
+# The Cookies for video sites group: its rectangle.
+ring = [[14, 267, 398, 160]]
+alt = "Options, Sites Logins, with Cookies for video sites ringed"
+caption = "From browser: yt-dlp reads that browser's cookies on this computer."
+
+[[shot]]
+id = "howto-video-qualities"
+page = "guide-video-quality-format.md"
+under = "Choose the quality (1080p, 4K)"
+take = "video-subs"
+marks = [{ at = "List:Quality", side = "right" }, { at = "ComboBox:File type", side = "bottom" }]
+ring = ["List:Quality", "ComboBox:File type"]
+alt = "The video window's list of qualities with the list and the file type box ringed"
+caption = "1 pick a quality or a sound line, 2 MP4 or MKV."
+
+[[shot]]
+id = "howto-video-subtitles"
+page = "guide-video-subtitles.md"
+under = "Subtitles with the video"
+take = "video-subs"
+ring = ["Put them into the video", [70, 345, 200, 22]]
+alt = "The video window with the Subtitles list and Put them into the video ringed"
+caption = "Choose a language; tick Put them into the video to keep them inside the file."
+
+[[shot]]
+id = "howto-connections-default"
+page = "guide-more-connections.md"
+under = "For every download"
+take = "options:connection"
+ring = [[125, 136, 248, 24]]
+alt = "Options, Connection, with Default max. conn. number ringed"
+caption = "Default max. conn. number: how many connections each download may use."
+
+[[shot]]
+id = "howto-proxy"
+page = "guide-use-proxy.md"
+under = "Use your own proxy"
+take = "options:proxy"
+ring = ["Manual proxy/socks configuration", "Test", "ComboBox:Network adapter"]
+alt = "Options, Proxy / Socks, with Manual proxy/socks configuration, Test and Network adapter ringed"
+caption = "Manual proxy/socks configuration for your own proxy; Network adapter for a VPN."
+
+[[shot]]
+id = "howto-shutdown-queue"
+page = "guide-shut-down-when-done.md"
+under = "Turn the computer off after a queue"
+take = "scheduler"
+ring = ["CheckBox:Turn off computer when done", "ComboBox:Turn off computer when done"]
+alt = "The Scheduler with Turn off computer when done ringed"
+caption = "On the queue's Schedule tab: Turn off computer when done, and how."
+
+[[shot]]
+id = "howto-exit-when-done"
+page = "guide-shut-down-when-done.md"
+under = "Close MDM when everything is done"
+take = "options:downloads"
+ring = ["Exit MDM when all downloads finish"]
+alt = "Options, Downloads, with Exit MDM when all downloads finish ringed"
+caption = "Exit MDM when all downloads finish: for every download, not only a queue's."
+
+[[shot]]
+id = "howto-one-at-a-time"
+page = "guide-one-download-at-a-time.md"
+under = "Steps"
+take = "scheduler:files"
+# The number and its words: one rectangle.
+ring = [[236, 80, 214, 30]]
+alt = "The Scheduler's Files in the queue tab with the number of files at the same time ringed"
+caption = "Download 1 files at the same time: one after the other."
+
+[[shot]]
+id = "howto-save-to"
+page = "guide-change-download-folder.md"
+under = "Change a category's folder"
+take = "options:saveto"
+marks = [{ at = "ComboBox:Category", side = "right" }, { at = "Edit:Default download directory for \"General\" category", side = "left" }]
+ring = ["ComboBox:Category", "Edit:Default download directory for \"General\" category"]
+alt = "Options, Save to, with the category and its folder ringed"
+caption = "1 the category, 2 its folder."
+
+[[shot]]
+id = "howto-duplicates"
+page = "guide-duplicate-downloads.md"
+under = "Always do the same"
+take = "options:downloads"
+ring = ["ComboBox:If a duplicate download link is added"]
+alt = "Options, Downloads, with If a duplicate download link is added ringed"
+caption = "Choose what a duplicate link does, or keep the question."
+
+[[shot]]
+id = "howto-delete-file"
+page = "guide-delete-download-and-file.md"
+under = "Steps"
+take = "delete"
+ring = ["Also delete the file from disk"]
+alt = "Confirm deletion of downloads with Also delete the file from disk ringed"
+caption = "Ticked, the file goes too; unticked, only the list entry goes."
+
+[[shot]]
+id = "howto-startup"
+page = "guide-start-with-windows.md"
+under = "Steps"
+take = "options:general"
+ring = ["Launch Mister Download Manager on startup"]
+alt = "Options, General, with Launch Mister Download Manager on startup ringed"
+caption = "Ticked, MDM starts with Windows; unticked, only when you open it."
+
+[[shot]]
+id = "howto-close-keep-running"
+page = "guide-close-or-keep-running.md"
+under = "Make the X button quit"
+take = "options:general"
+marks = [{ at = "Keep running when closing the window", side = "right" }, { at = "Minimize to the notification area", side = "right" }]
+ring = ["Keep running when closing the window", "Minimize to the notification area"]
+alt = "Options, General, with Keep running when closing the window and Minimize to the notification area ringed"
+caption = "1 untick to make X quit MDM, 2 untick to minimize to the taskbar instead of the tray."

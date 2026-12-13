@@ -73,6 +73,30 @@ These pages explain each part of the program. The tutorials walk through the thi
 - **[Carry MDM on a USB stick](guide-usb-stick.md)** — the portable copy, with downloads saved to the stick.
 - **[Find a download in a long list](guide-find-in-long-list.md)** — Find, Find Next and column filters.
 
+## How-to guides
+
+- **[All how-to guides, by task](how-to.md)** — the questions people ask, each answered step by step with a picture:
+  - [Stop catching a site's downloads](guide-stop-catching-downloads.md) — a site, a file type, a browser or one click left to the browser.
+  - [Stop catching magnet links](guide-stop-magnet-links.md) — leave magnet links and `.torrent` files to another program.
+  - [Hide the Download video button](guide-hide-video-button.md) — everywhere, on one site, or smaller.
+  - [Start downloads without windows](guide-skip-download-windows.md) — no Download File Info, progress or Download complete window.
+  - [Stop seeding torrents](guide-stop-seeding.md) — stop sharing after a torrent finishes, or limit it.
+  - [Download some files of a torrent](guide-torrent-some-files.md) — untick what you don't want.
+  - [Torrents and Windows Firewall](guide-torrent-firewall.md) — why MDM asks, and what each answer does.
+  - [A YouTube video won't download](guide-youtube-video-fails.md) — update yt-dlp, add Node.js, pass your sign-in on.
+  - [Videos that need a sign-in](guide-video-signed-in.md) — your browser's cookies, or a cookie file.
+  - [Video quality, MKV or only the sound](guide-video-quality-format.md) — 1080p, 4K, MP3, MKV.
+  - [A video's subtitles](guide-video-subtitles.md) — with the video, inside it, or alone.
+  - [More connections, faster downloads](guide-more-connections.md) — for every download, one running download or one server.
+  - [A proxy or your VPN](guide-use-proxy.md) — HTTP, SOCKS5, Tor, and the VPN's adapter as a kill switch.
+  - [Shut down when downloads finish](guide-shut-down-when-done.md) — turn the computer off, or close MDM, when done.
+  - [One download at a time](guide-one-download-at-a-time.md) — a queue that runs one file after the other.
+  - [Change the download folder](guide-change-download-folder.md) — each category's folder, one folder for all, your own categories.
+  - [Duplicate downloads](guide-duplicate-downloads.md) — what MDM does with a link it already has.
+  - [Delete a download and its file](guide-delete-download-and-file.md) — with the file, or only from the list.
+  - [Stop MDM starting with Windows](guide-start-with-windows.md) — or start it with Windows.
+  - [Close MDM with X](guide-close-or-keep-running.md) — quit, keep running in the tray, or minimize to the taskbar.
+
 ## Help
 
 - **[Crash reports](crash-reports.md)** — what the crash report window shows when MDM closes unexpectedly or stops responding, what a report contains, and how to send it.

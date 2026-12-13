@@ -622,6 +622,12 @@ pub struct Settings {
     /// normal files instead of opening Add torrent; magnet links and local `.torrent` files stay
     /// in Add torrent.
     pub torrent_save_file: bool,
+    /// Torrent settings → "Leave magnet links to another program" (#2669): off by default. On,
+    /// the browser add-on leaves magnet links to the browser (`CaptureRules::takes_magnets`,
+    /// which reads it under the same name) and MDM stops being what the system opens them with
+    /// (`win32::set_torrent_handlers` / `unix::set_torrent_handlers`); .torrent files stay as
+    /// the switch above has them, as when TORRENT is taken out of File types.
+    pub torrent_no_magnets: bool,
     /// Torrent settings → Network (#40, `torrent_config`): accept incoming connections, map
     /// the port with the router's UPnP, a fixed port (0: any, picked at each start), the DHT,
     /// finding peers on the local network.
@@ -1010,6 +1016,7 @@ impl Default for Settings {
             torrent_associations: None,
             torrent_associations_before: false,
             torrent_save_file: false,
+            torrent_no_magnets: false,
             torrent_incoming: true,
             torrent_upnp: true,
             torrent_port: 0,

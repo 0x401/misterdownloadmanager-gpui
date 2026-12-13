@@ -4159,12 +4159,26 @@ const CASES = {
         appWindows(pid, "Add torrent");
         await until("Add torrent closed", 5000, () => !appWindows(pid).includes("Add torrent"));
       }
+      // #2669: "Leave magnet links to another program" ticked, the switch above still on: the
+      // plain click stays the browser's again.
+      // Chromium asks for the rules at once; Firefox's copy would take a minute (as above).
+      if (t.session.inExtension) {
+        await panelSettings({ torrent_no_magnets: true });
+        await t.session.inExtension("refreshRules().then(() => true)");
+        await clickTrusted(onPage, true);
+        if (await t.session.evaluate("window.__mdmPrevented !== false")) {
+          throw new Error("left to another program: page.js prevented plain click on magnet link");
+        }
+        // sleep-ok: the window must NOT appear; nothing to wait for but time.
+        await sleep(2000);
+        if (WIN && appWindows(appPid()).includes("Add torrent")) throw new Error("left to another program: Add torrent opened on plain click");
+      }
     } finally {
       closeStray();
-      await panelSettings({ torrent_handler: false });
+      await panelSettings({ torrent_handler: false, torrent_no_magnets: false });
       if (t.session.inExtension) await t.session.inExtension("refreshRules().then(() => true)").catch(() => {});
     }
-    return "off: plain click ignored, right-click opened Add torrent; on: plain click opened Add torrent";
+    return "off: plain click ignored, right-click opened Add torrent; on: plain click opened Add torrent; magnets left to another program: plain click ignored";
   },
 
   // A redirect: MDM keeps the address clicked (it asks it again to renew the link).

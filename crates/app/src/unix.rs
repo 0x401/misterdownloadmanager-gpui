@@ -1507,19 +1507,152 @@ fn file_manager_running() -> Option<String> {
 /// records it with xdg-mime for the desktop entry the packages install, macOS with Launch
 /// Services for the app (`open_events::make_default`, #698). Turning it off leaves the choice to
 /// the desktop's settings (macOS: Finder's Get Info → Open with).
-pub fn set_torrent_handlers(on: bool) {
+///
+/// `magnets` false (Torrent settings' "Leave magnet links to another program", #2669): .torrent
+/// files only. Linux: MDM's entry is taken out of magnet links' handlers in the user's
+/// `mimeapps.list` and listed under Removed Associations, so the desktop never picks it for
+/// them even though its desktop entry says it can open them; true again undoes that. macOS:
+/// Launch Services can't unset a default, only hand it to another app: MDM no longer makes
+/// itself the default for magnet links, and the other program, chosen once (it asks at its
+/// start, or Finder's Get Info), keeps them.
+pub fn set_torrent_handlers(on: bool, magnets: bool) {
+    #[cfg(not(target_os = "macos"))]
+    if let Some(file) = mimeapps_file() {
+        let text = std::fs::read_to_string(&file).unwrap_or_default();
+        let changed = mimeapps_magnets(&text, !magnets);
+        if changed != text
+            && let Err(e) = std::fs::write(&file, changed)
+        {
+            tracing::info!("torrents: mimeapps.list not written: {e}");
+        }
+    }
     if !on {
         return;
     }
     #[cfg(target_os = "macos")]
-    open_events::make_default();
+    open_events::make_default(magnets);
     #[cfg(not(target_os = "macos"))]
-    spawn(Command::new("xdg-mime").args([
-        "default",
-        "misterdownloadmanager.desktop",
-        "x-scheme-handler/magnet",
-        "application/x-bittorrent",
-    ]));
+    {
+        let mut types = vec!["application/x-bittorrent"];
+        if magnets {
+            types.insert(0, MAGNET_TYPE);
+        }
+        spawn(
+            Command::new("xdg-mime")
+                .args(["default", DESKTOP_ENTRY])
+                .args(types),
+        );
+    }
+}
+
+/// Magnet links' MIME type, and the desktop entry the packages install.
+#[cfg(not(target_os = "macos"))]
+const MAGNET_TYPE: &str = "x-scheme-handler/magnet";
+#[cfg(not(target_os = "macos"))]
+const DESKTOP_ENTRY: &str = "misterdownloadmanager.desktop";
+
+/// The user's `mimeapps.list` (`$XDG_CONFIG_HOME`, else `~/.config`), where xdg-mime writes.
+#[cfg(not(target_os = "macos"))]
+fn mimeapps_file() -> Option<PathBuf> {
+    let config = std::env::var_os("XDG_CONFIG_HOME")
+        .filter(|c| !c.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".config")))?;
+    Some(config.join("mimeapps.list"))
+}
+
+/// #2669: `text` (a `mimeapps.list`) with MDM left out of magnet links' handlers (`leave`):
+/// its entry gone from Default Applications and Added Associations, and listed under Removed
+/// Associations (the specification's way to say an app's desktop entry must not be used for a
+/// type it lists); `leave` false takes that Removed entry out again. Other apps' entries stay.
+#[cfg(not(target_os = "macos"))]
+fn mimeapps_magnets(text: &str, leave: bool) -> String {
+    let mut out: Vec<String> = Vec::new();
+    let mut section = String::new();
+    let mut removed_line = false;
+    for line in text.lines() {
+        let t = line.trim();
+        if t.starts_with('[') {
+            section = t.to_owned();
+            out.push(line.to_owned());
+            continue;
+        }
+        let entry = t.split_once('=').filter(|(k, _)| k.trim() == MAGNET_TYPE);
+        let Some((_, apps)) = entry else {
+            out.push(line.to_owned());
+            continue;
+        };
+        let mut others: Vec<&str> = apps
+            .split(';')
+            .map(str::trim)
+            .filter(|a| !a.is_empty() && *a != DESKTOP_ENTRY)
+            .collect();
+        match section.as_str() {
+            "[Default Applications]" | "[Added Associations]" if leave => {}
+            "[Removed Associations]" => {
+                removed_line = true;
+                if leave {
+                    others.push(DESKTOP_ENTRY);
+                }
+            }
+            _ => {
+                out.push(line.to_owned());
+                continue;
+            }
+        }
+        if !others.is_empty() {
+            out.push(format!("{MAGNET_TYPE}={};", others.join(";")));
+        }
+    }
+    if leave && !removed_line {
+        let entry = format!("{MAGNET_TYPE}={DESKTOP_ENTRY};");
+        match out
+            .iter()
+            .position(|l| l.trim() == "[Removed Associations]")
+        {
+            Some(i) => out.insert(i + 1, entry),
+            None => {
+                if out.last().is_some_and(|l| !l.trim().is_empty()) {
+                    out.push(String::new());
+                }
+                out.push("[Removed Associations]".to_owned());
+                out.push(entry);
+            }
+        }
+    }
+    if out.is_empty() {
+        return String::new();
+    }
+    out.join("\n") + "\n"
+}
+
+#[cfg(all(test, not(target_os = "macos")))]
+mod magnet_tests {
+    use super::mimeapps_magnets;
+
+    /// #2669: left to another program, MDM leaves magnet links' Default and Added lines (other
+    /// apps' entries stay) and is listed under Removed Associations; taken again, only that
+    /// Removed entry goes. A file without any gets the section.
+    #[test]
+    fn magnet_links_leave_mdm_in_mimeapps_and_come_back() {
+        let before = "[Default Applications]\nx-scheme-handler/magnet=misterdownloadmanager.desktop\ntext/html=firefox.desktop\n\n[Added Associations]\nx-scheme-handler/magnet=misterdownloadmanager.desktop;org.qbittorrent.qBittorrent.desktop;\n";
+        let left = mimeapps_magnets(before, true);
+        assert_eq!(
+            left,
+            "[Default Applications]\ntext/html=firefox.desktop\n\n[Added Associations]\nx-scheme-handler/magnet=org.qbittorrent.qBittorrent.desktop;\n\n[Removed Associations]\nx-scheme-handler/magnet=misterdownloadmanager.desktop;\n"
+        );
+        assert_eq!(mimeapps_magnets(&left, true), left, "twice: the same");
+        let back = mimeapps_magnets(&left, false);
+        assert_eq!(
+            back,
+            "[Default Applications]\ntext/html=firefox.desktop\n\n[Added Associations]\nx-scheme-handler/magnet=org.qbittorrent.qBittorrent.desktop;\n\n[Removed Associations]\n"
+        );
+        assert_eq!(
+            mimeapps_magnets("", true),
+            "[Removed Associations]\nx-scheme-handler/magnet=misterdownloadmanager.desktop;\n"
+        );
+        assert_eq!(mimeapps_magnets("", false), "");
+    }
 }
 
 /// `win32::torrent_handler_is_ours`: is MDM what the desktop opens .torrent files with? Linux:
@@ -5379,9 +5512,10 @@ pub mod open_events {
         handler.is_some_and(|h| h.to_string().eq_ignore_ascii_case(BUNDLE_ID))
     }
 
-    /// MDM the default app for magnet links and .torrent files (Torrent settings' switch). A
-    /// copy started outside its app (`cargo run`) has nothing to register: the log says so.
-    pub fn make_default() {
+    /// MDM the default app for magnet links (unless `magnets` is false, #2669) and .torrent
+    /// files (Torrent settings' switch). A copy started outside its app (`cargo run`) has
+    /// nothing to register: the log says so.
+    pub fn make_default(magnets: bool) {
         let id = NSString::from_str(BUNDLE_ID);
         let scheme = NSString::from_str("magnet");
         let torrent = NSString::from_str(TORRENT_TYPE);
@@ -5390,7 +5524,11 @@ pub mod open_events {
         // SAFETY: NSString is toll-free bridged to CFString; the strings outlive the calls.
         let (magnet, file) = unsafe {
             (
-                LSSetDefaultHandlerForURLScheme(cf(&scheme), cf(&id)),
+                if magnets {
+                    LSSetDefaultHandlerForURLScheme(cf(&scheme), cf(&id))
+                } else {
+                    0
+                },
                 LSSetDefaultRoleHandlerForContentType(cf(&torrent), ALL_ROLES, cf(&id)),
             )
         };

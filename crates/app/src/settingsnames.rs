@@ -850,6 +850,12 @@ pub const NAMES: &[(&str, &str, How)] = &[
         How::Plain,
     ),
     (
+        "torrent_no_magnets",
+        // i18n: Torrent settings: MDM doesn't take magnet links (from the browser or the system); another torrent program gets them
+        crate::i18n::mark("Leave magnet links to another program"),
+        How::Plain,
+    ),
+    (
         "torrent_incoming",
         // i18n: Import settings: Torrent settings: accept connections from other peers
         crate::i18n::mark("Incoming torrent connections"),

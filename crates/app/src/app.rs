@@ -8710,12 +8710,16 @@ impl App {
             share,
             assoc,
             save_torrent_file,
+            no_magnets,
             net,
             upload,
             seeding,
             guards,
         } = choice;
         self.settings.torrent_save_file = save_torrent_file;
+        // #2669: the add-on reads it at once (CaptureRules); the system's handler below.
+        let magnets_changed = no_magnets != self.settings.torrent_no_magnets;
+        self.settings.torrent_no_magnets = no_magnets;
         // #2577: the automatic upload cap (torrent_tick applies it) and metered connections.
         self.settings.torrent_upload_auto = guards.upload_auto;
         self.settings.torrent_metered_pause = guards.metered;
@@ -8764,9 +8768,9 @@ impl App {
             // Not from an instance off the screens (a test's), as at start.
             if !crate::offscreen() {
                 #[cfg(windows)]
-                crate::win32::set_torrent_handlers(assoc);
+                crate::win32::set_torrent_handlers(assoc, !no_magnets);
                 #[cfg(unix)]
-                crate::unix::set_torrent_handlers(assoc);
+                crate::unix::set_torrent_handlers(assoc, !no_magnets);
             }
             // Windows: a choice recorded in Default apps for another program stays
             // first, and only the user can change it (#1091): MDM says so and opens
@@ -8775,6 +8779,13 @@ impl App {
             if assoc {
                 self.tell_torrent_defaults();
             }
+        } else if magnets_changed && !crate::offscreen() {
+            // Only the magnet part changes (#2669); .torrent files stay as they are.
+            let torrents = self.settings.torrent_associations == Some(true);
+            #[cfg(windows)]
+            crate::win32::set_torrent_handlers(torrents, !no_magnets);
+            #[cfg(unix)]
+            crate::unix::set_torrent_handlers(torrents, !no_magnets);
         }
         self.dirty = true;
     }
@@ -21089,10 +21100,11 @@ impl App {
             // The handlers follow the exe (a portable copy may have moved). Never from an
             // instance off the screens (a test's build would take this computer's associations).
             if self.settings.torrent_associations == Some(true) && !crate::offscreen() {
+                let magnets = !self.settings.torrent_no_magnets;
                 #[cfg(windows)]
-                crate::win32::set_torrent_handlers(true);
+                crate::win32::set_torrent_handlers(true, magnets);
                 #[cfg(unix)]
-                crate::unix::set_torrent_handlers(true);
+                crate::unix::set_torrent_handlers(true, magnets);
             }
             // The finished torrents are shared once the connection is known not to be metered
             // (`share_tick`, #2577). Sharing on but never asked (a list from before #2577 that

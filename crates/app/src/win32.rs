@@ -8734,7 +8734,9 @@ const TORRENT_PROGID: &str = "MisterDownloadManager.Torrent";
 const MAGNET_PROGID: &str = "MisterDownloadManager.Magnet";
 
 /// Make MDM (on) or stop it being (off) what Windows opens magnet links and .torrent files
-/// with, for the current user (HKCU; no admin). Off removes only what points at us.
+/// with, for the current user (HKCU; no admin). Off removes only what points at us. `magnets`
+/// false (Torrent settings' "Leave magnet links to another program", #2669): on registers
+/// .torrent files only, and MDM's magnet registration goes as off removes it.
 ///
 /// On writes the classes (`magnet`, `.torrent`), which Windows follows while no one has chosen
 /// in Default apps, and registers MDM with Default apps (#1091: Capabilities and
@@ -8742,7 +8744,7 @@ const MAGNET_PROGID: &str = "MisterDownloadManager.Magnet";
 /// (UserChoice, hash-protected) stays first: no program can set it, only the user, in Settings →
 /// Default apps (`torrent_defaults_elsewhere` tells, `default_apps_page` opens it). An all-users
 /// install that registered this program (the installer's HKLM) isn't registered twice.
-pub fn set_torrent_handlers(on: bool) {
+pub fn set_torrent_handlers(on: bool, magnets: bool) {
     use windows_sys::Win32::System::Registry::{
         HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegDeleteTreeW, RegGetValueW,
         RegSetKeyValueW,
@@ -8788,15 +8790,40 @@ pub fn set_torrent_handlers(on: bool) {
     let exe = exe.display().to_string();
     let open = format!("\"{exe}\" \"%1\"");
     let icon = format!("\"{exe}\",0");
+    let tree = |k: &str| {
+        let k = w(k);
+        // SAFETY: NUL-terminated key under HKCU.
+        unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, k.as_ptr()) };
+    };
+    let value = |key: &str, name: &str| {
+        let (k, n) = (w(key), w(name));
+        // SAFETY: NUL-terminated key and value names (empty: the default value).
+        unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, k.as_ptr(), n.as_ptr()) };
+    };
+    // MDM's magnet registration, what points at us only: the `magnet` class when its command
+    // is this program's, its own ProgID, and its line in Default apps' list.
+    let forget_magnets = || {
+        if get("Software\\Classes\\magnet\\shell\\open\\command", None)
+            .is_some_and(|c| c.contains(&exe))
+        {
+            tree("Software\\Classes\\magnet");
+        }
+        tree(&format!("Software\\Classes\\{MAGNET_PROGID}"));
+        value(&format!("{CAPABILITIES}\\UrlAssociations"), "magnet");
+    };
     if on {
-        set("Software\\Classes\\magnet", None, "URL:Magnet link");
-        set("Software\\Classes\\magnet", Some("URL Protocol"), "");
-        set("Software\\Classes\\magnet\\DefaultIcon", None, &icon);
-        set(
-            "Software\\Classes\\magnet\\shell\\open\\command",
-            None,
-            &open,
-        );
+        if magnets {
+            set("Software\\Classes\\magnet", None, "URL:Magnet link");
+            set("Software\\Classes\\magnet", Some("URL Protocol"), "");
+            set("Software\\Classes\\magnet\\DefaultIcon", None, &icon);
+            set(
+                "Software\\Classes\\magnet\\shell\\open\\command",
+                None,
+                &open,
+            );
+        } else {
+            forget_magnets();
+        }
         let prog = format!("Software\\Classes\\{TORRENT_PROGID}");
         set(&prog, None, "Torrent file");
         set(&format!("{prog}\\DefaultIcon"), None, &icon);
@@ -8805,11 +8832,13 @@ pub fn set_torrent_handlers(on: bool) {
         // Default apps (#1091): MDM listed for MAGNET and .torrent, unless everyone's
         // registration (an all-users install of this program) already lists it.
         if !registered_for_everyone(&exe) {
-            let magnet = format!("Software\\Classes\\{MAGNET_PROGID}");
-            set(&magnet, None, "URL:Magnet link");
-            set(&magnet, Some("URL Protocol"), "");
-            set(&format!("{magnet}\\DefaultIcon"), None, &icon);
-            set(&format!("{magnet}\\shell\\open\\command"), None, &open);
+            if magnets {
+                let magnet = format!("Software\\Classes\\{MAGNET_PROGID}");
+                set(&magnet, None, "URL:Magnet link");
+                set(&magnet, Some("URL Protocol"), "");
+                set(&format!("{magnet}\\DefaultIcon"), None, &icon);
+                set(&format!("{magnet}\\shell\\open\\command"), None, &open);
+            }
             set(CAPABILITIES, Some("ApplicationName"), REGISTERED_NAME);
             set(
                 CAPABILITIES,
@@ -8823,11 +8852,13 @@ pub fn set_torrent_handlers(on: bool) {
                 Some(".torrent"),
                 TORRENT_PROGID,
             );
-            set(
-                &format!("{CAPABILITIES}\\UrlAssociations"),
-                Some("magnet"),
-                MAGNET_PROGID,
-            );
+            if magnets {
+                set(
+                    &format!("{CAPABILITIES}\\UrlAssociations"),
+                    Some("magnet"),
+                    MAGNET_PROGID,
+                );
+            }
             set(
                 "Software\\RegisteredApplications",
                 Some(REGISTERED_NAME),
@@ -8835,28 +8866,13 @@ pub fn set_torrent_handlers(on: bool) {
             );
         }
     } else {
-        let ours = get("Software\\Classes\\magnet\\shell\\open\\command", None)
-            .is_some_and(|c| c.contains(&exe));
-        let tree = |k: &str| {
-            let k = w(k);
-            // SAFETY: NUL-terminated key under HKCU.
-            unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, k.as_ptr()) };
-        };
-        if ours {
-            tree("Software\\Classes\\magnet");
-        }
+        forget_magnets();
         tree(&format!("Software\\Classes\\{TORRENT_PROGID}"));
-        let value = |key: &str, name: &str| {
-            let (k, n) = (w(key), w(name));
-            // SAFETY: NUL-terminated key and value names (empty: the default value).
-            unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, k.as_ptr(), n.as_ptr()) };
-        };
         if get("Software\\Classes\\.torrent", None).as_deref() == Some(TORRENT_PROGID) {
             value("Software\\Classes\\.torrent", "");
         }
         // Off Default apps' list too (#1091): what this user's registration wrote. A choice made
         // there for MDM then finds no program, and Windows asks again, as for an app removed.
-        tree(&format!("Software\\Classes\\{MAGNET_PROGID}"));
         tree(CAPABILITIES);
         if get("Software\\RegisteredApplications", Some(REGISTERED_NAME)).as_deref()
             == Some(CAPABILITIES)
@@ -9105,9 +9121,14 @@ mod default_apps_tests {
             ]
             .map(|(k, n)| reg_string(k, n))
         };
-        set_torrent_handlers(true);
+        set_torrent_handlers(true, true);
         let on = read();
-        set_torrent_handlers(false);
+        // #2669: "Leave magnet links to another program": .torrent stays, the magnet parts go.
+        set_torrent_handlers(true, false);
+        let torrents_only = read();
+        set_torrent_handlers(true, true);
+        let again = read();
+        set_torrent_handlers(false, true);
         let off = read();
         // SAFETY: back to the real HKEY_CURRENT_USER, then the scratch key is removed.
         unsafe {
@@ -9116,7 +9137,7 @@ mod default_apps_tests {
             RegDeleteTreeW(HKEY_CURRENT_USER, scratch.as_ptr());
             RegDeleteKeyW(HKEY_CURRENT_USER, scratch.as_ptr());
         }
-        println!("on: {on:#?}\noff: {off:#?}");
+        println!("on: {on:#?}\ntorrents only: {torrents_only:#?}\noff: {off:#?}");
         let open = format!("\"{exe}\" \"%1\"");
         assert_eq!(on[0].as_deref(), Some(open.as_str()));
         assert_eq!(on[1].as_deref(), Some(TORRENT_PROGID));
@@ -9130,6 +9151,15 @@ mod default_apps_tests {
             assert_eq!(on[8].as_deref(), Some(CAPABILITIES));
         }
         assert!(off.iter().all(Option::is_none), "{off:#?}");
+        // Magnets left to another program: the `magnet` class, MDM's magnet ProgID and its
+        // Default apps line are gone; .torrent's registration stays as it was.
+        for k in [0, 2, 3, 6] {
+            assert_eq!(torrents_only[k], None, "{k}: {torrents_only:#?}");
+        }
+        for k in [1, 4, 5, 7, 8] {
+            assert_eq!(torrents_only[k], on[k], "{k}: {torrents_only:#?}");
+        }
+        assert_eq!(again, on, "taken again: as before");
     }
 }
 

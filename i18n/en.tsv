@@ -3733,6 +3733,9 @@
 	Latvia	Latvia
 #. text in the Options window; text in settingsnames.rs
 	Launch Mister Download Manager on startup	Launch Mister Download Manager on startup
+#. text in settingsnames.rs; checkbox in the Add torrent window
+#. Torrent settings: MDM doesn't take magnet links (from the browser or the system); another torrent program gets them
+	Leave magnet links to another program	Leave magnet links to another program
 #. text in filetreeview.rs; text in phonefiletree.rs
 #. a torrent's files: a button that leaves out every file the search shows
 #. the phone's torrent files: a button that leaves out every file the search and the kind filter show
@@ -3934,6 +3937,9 @@
 #. text in the Link grabber window
 #. Link grabber, a link's status: a magnet link (a torrent, its files looked up once it is added)
 	Magnet link	Magnet link
+#. text in the Add torrent window
+#. Torrent settings: the hover text of "Leave magnet links to another program"
+	Magnet links from the browser and from other apps go to your other torrent program. .torrent files are not affected.	Magnet links from the browser and from other apps go to your other torrent program. .torrent files are not affected.
 #. message or event log entry in the main window
 	Main download queue	Main download queue
 #. what a keyboard shortcut does in the Help menu's windows (About, updates, shortcuts, Tell a friend)

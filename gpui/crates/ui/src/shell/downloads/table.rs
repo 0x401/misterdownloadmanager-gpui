@@ -45,7 +45,7 @@ const COL_ACTIONS: usize = 10;
 /// [`MIN_NAME_W`] is the narrowest content area that still shows the whole
 /// table; the window's minimum width is derived from it.
 const FIXED_WIDTH: [f32; COLS] = [
-    44., 0., 88., 92., 136., 88., 88., 88., 88., 96., 72.,
+    44., 0., 88., 148., 136., 88., 88., 88., 88., 96., 72.,
 ];
 pub(crate) const MIN_NAME_W: f32 = 180.;
 const DEFAULT_NAME_W: f32 = 280.;
@@ -96,6 +96,9 @@ pub(crate) struct Row {
     pub(crate) category: Category,
     pub(crate) added: u64,
     pub(crate) selected: bool,
+    /// "Retrying in 16 s (1 of 3)" for a failed download about to start again
+    /// by itself (#2694), which takes the status chip's place.
+    pub(crate) retry: Option<String>,
 }
 
 impl Row {
@@ -118,6 +121,7 @@ impl Row {
             category: task.category,
             added: task.added,
             selected,
+            retry: task.retry_text(std::time::Instant::now()),
         }
     }
 }
@@ -727,6 +731,9 @@ fn kind_icon(category: Category) -> IconName {
 }
 
 fn status_cell(t: &Tokens, row: &Row) -> AnyElement {
+    // A failed download that starts again by itself says when, in its status
+    // rather than in a lane of its own (#2694).
+    let retrying = row.retry.is_some();
     let (label, bg, fg) = crate::shell::status_look(t, row.status);
     div()
         .px_2()
@@ -734,7 +741,9 @@ fn status_cell(t: &Tokens, row: &Row) -> AnyElement {
         .bg(bg)
         .text_color(fg)
         .text_xs()
-        .child(label)
+        .truncate()
+        .child(row.retry.clone().unwrap_or_else(|| label.to_owned()))
+        .when(retrying, |this| this.flex_shrink_0())
         .into_any_element()
 }
 

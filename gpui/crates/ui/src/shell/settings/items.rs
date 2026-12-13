@@ -1381,6 +1381,40 @@ pub(crate) fn complex_items(
                 |shell| shell.settings.connections() as f64,
                 |shell, value| shell.settings.max_connections = value,
             ),
+            // Options → Connection's "Retries when a download fails" (#2694):
+            // the original's tooltip, as the line under the box.
+            SettingItem::new(
+                tr("Retries when a download fails:"),
+                SettingField::number_input(
+                    gpui_kit::component::setting::NumberFieldOptions {
+                        min: 0.0,
+                        max: 20.0,
+                        step: 1.0,
+                    },
+                    {
+                        let getter = entity.clone();
+                        move |app: &App| app.read_entity(&getter, |shell, _| shell.settings.retry_failed as f64)
+                    },
+                    {
+                        let setter = entity.clone();
+                        move |value: f64, app: &mut App| {
+                            app.update_entity(&setter, |shell, cx| {
+                                shell.settings.retry_failed = value.clamp(0.0, 20.0) as u32;
+                                shell.persist_settings();
+                                cx.notify();
+                            });
+                        }
+                    },
+                ),
+            )
+            .description(tr(
+                "A download that fails because of the network, a busy or unreachable server or a timeout starts again by itself this many times, a short wait apart, and goes on from where it stopped. It keeps its place in its queue meanwhile. Never for a missing file, a refused password or a full disk. 0: off",
+            ))
+            .keywords([
+                tr("Retries when a download fails:"),
+                tr("Connection"),
+                tr("network"),
+            ]),
             block_item(
                 entity,
                 tr("Site rules"),

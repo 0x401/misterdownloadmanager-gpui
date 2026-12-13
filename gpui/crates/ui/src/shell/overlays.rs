@@ -413,7 +413,9 @@ impl Shell {
             torrent_checked: Vec::new(),
             torrent_query,
             torrent_filter: Rc::default(),
-            torrent_subfolder: true,
+            // Add torrent's "Create a folder for this torrent" as it was last
+            // left for a torrent of several files (#3083).
+            torrent_subfolder: self.settings.torrent_create_folder,
             torrent_status: String::new(),
             context: context.clone(),
             early: None,
@@ -788,6 +790,13 @@ impl Shell {
             } else {
                 sheet.filename.trim().to_owned()
             };
+            // A torrent of several files is where the box was offered: as it
+            // was left, the next ones start with it (#3083).
+            let several = meta.files.iter().filter(|file| !file.padding).count() > 1;
+            if several && self.settings.torrent_create_folder != sheet.torrent_subfolder {
+                self.settings.torrent_create_folder = sheet.torrent_subfolder;
+                self.persist_settings();
+            }
             self.start_torrent_meta(
                 meta,
                 sheet.url,

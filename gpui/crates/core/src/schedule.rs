@@ -51,7 +51,9 @@ pub fn nothing_left(
     let scheduled = schedule.start_at.is_some()
         && tasks.iter().any(|task| task.status != Status::Done)
         && now.is_none_or(|(date, seconds)| schedule.start_to_come(date, seconds));
-    !tasks.iter().any(Task::is_downloading) && !scheduled
+    // A failed download about to start again by itself (#2694) isn't done
+    // either: exiting now would skip its next try.
+    !tasks.iter().any(Task::is_pending) && !scheduled
 }
 
 #[cfg(test)]

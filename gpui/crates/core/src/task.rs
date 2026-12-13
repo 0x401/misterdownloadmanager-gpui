@@ -131,6 +131,51 @@ impl Category {
     }
 }
 
+/// A failed download's next try by itself (#2694): when it starts again, and
+/// which try this is. Not saved: a restart asks the engine again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RetrySoon {
+    /// When it starts again.
+    pub at: std::time::Instant,
+    /// This try's number, from 1, and how many Options allows.
+    pub try_no: u32,
+    pub of: u32,
+}
+
+/// How long a download that failed with a passing reason waits before it
+/// starts again, for the `try_no`th time (from 1, #2694): the same policy the
+/// engine's own tries end with (`mdm_engine::download::download_retry_wait`:
+/// 16 s, then 30 s), a busy server's Retry-After winning, up to a minute.
+pub fn retry_delay(try_no: u32, retry_after: Option<u64>) -> std::time::Duration {
+    if let Some(after) = retry_after {
+        return std::time::Duration::from_secs(after.min(60));
+    }
+    let secs = (16u64 << try_no.saturating_sub(1).min(10)).min(30);
+    std::time::Duration::from_secs(secs)
+}
+
+/// [`RetrySoon`] for a download that just failed (#2694): only for a reason
+/// that may pass (the network, a busy or unreachable server, a timeout; never
+/// a missing file, a refused sign-in or a full disk), only while Options →
+/// Connection's "Retries when a download fails" allows another try.
+pub fn plan_retry(
+    limit: u32,
+    retried: u32,
+    transient: bool,
+    retry_after: Option<u64>,
+    now: std::time::Instant,
+) -> Option<RetrySoon> {
+    if !transient || retried >= limit {
+        return None;
+    }
+    let try_no = retried + 1;
+    Some(RetrySoon {
+        at: now + retry_delay(try_no, retry_after),
+        try_no,
+        of: limit,
+    })
+}
+
 /// One piece of a segmented download, as the engine reports it.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Segment {
@@ -247,6 +292,22 @@ pub struct Task {
     /// A connection cap this download was given instead of Options' value.
     #[serde(default)]
     pub own_connections: Option<u32>,
+    /// It failed for a reason that may pass and starts again by itself soon
+    /// (#2694): when, and which try. Its status still says `Failed`. Not
+    /// saved: retries don't survive a restart.
+    #[serde(skip)]
+    pub retry: Option<RetrySoon>,
+    /// How many times it started again by itself since it last failed for
+    /// good, finished, or was stopped (#2694). Not saved.
+    #[serde(skip)]
+    pub retried: u32,
+    /// Its failure is one that may pass (the engine's `Error::transient`),
+    /// as the runner saw it. Only meaningful on a `Failed` row.
+    #[serde(skip)]
+    pub transient: bool,
+    /// A busy server's Retry-After, in seconds, when it gave one.
+    #[serde(skip)]
+    pub retry_after: Option<u64>,
     /// Time actually spent downloading, in milliseconds: the "Download
     /// duration" column. Paused and queued time is not counted.
     #[serde(default)]
@@ -294,6 +355,10 @@ impl Task {
             user_agent: None,
             headers: Vec::new(),
             own_connections: None,
+            retry: None,
+            retried: 0,
+            transient: false,
+            retry_after: None,
             active_ms: 0,
         }
     }
@@ -325,6 +390,31 @@ impl Task {
     /// and the row shows `Running` while it seeds (#2487).
     pub fn is_downloading(&self) -> bool {
         self.status.is_active() && !(self.seeding && self.status == Status::Running)
+    }
+
+    /// "Retrying in 16 s (1 of 3)": a failed download about to start again by
+    /// itself (#2694), as its row says it. `None` for every other row.
+    pub fn retry_text(&self, now: std::time::Instant) -> Option<String> {
+        use crate::i18n::{fmt, integer, t};
+        let retry = self
+            .retry
+            .filter(|_| self.status == Status::Failed)?;
+        let left = retry.at.saturating_duration_since(now);
+        let secs = left.as_secs() + u64::from(left.subsec_millis() > 0);
+        Some(fmt(
+            t("Retrying in {n} s ({try} of {of})"),
+            &[
+                ("n", &integer(secs)),
+                ("try", &integer(u64::from(retry.try_no))),
+                ("of", &integer(u64::from(retry.of))),
+            ],
+        ))
+    }
+
+    /// Is it still going to do something? A row waiting to start again by
+    /// itself is, so "Exit when all downloads finish" waits for it (#2694).
+    pub fn is_pending(&self) -> bool {
+        self.is_downloading() || self.retry.is_some()
     }
 
     /// How full each cell of a segment bar is, 0…1. Real segment ranges come
@@ -596,6 +686,71 @@ mod tests {
 
         task.segments = vec![Segment { start: 0, cursor: 100, end: 100 }];
         assert_eq!(task.segment_fills(4), vec![1.0; 4]);
+    }
+}
+
+#[cfg(test)]
+mod retry_tests {
+    use super::*;
+    use std::time::{Duration, Instant};
+
+    /// #2694: a download that failed for a reason that may pass starts again by
+    /// itself, as often as Options allows, and the row says so; never after a
+    /// failure that won't pass, and 0 is off.
+    #[test]
+    fn only_a_passing_failure_starts_again_and_only_so_often() {
+        let now = Instant::now();
+        let plan = |limit, retried, transient| plan_retry(limit, retried, transient, None, now);
+
+        let first = plan(3, 0, true).expect("a passing failure is tried again");
+        assert_eq!((first.try_no, first.of), (1, 3));
+        assert_eq!(first.at, now + Duration::from_secs(16));
+        assert_eq!(plan(3, 2, true).unwrap().try_no, 3);
+        assert_eq!(plan(3, 3, true), None, "its tries are used up");
+        assert_eq!(plan(0, 0, true), None, "off");
+        assert_eq!(plan(3, 0, false), None, "a missing file is not tried again");
+    }
+
+    /// #2694: the wait follows the engine's own policy — 16 s, then 30 s — and
+    /// a busy server's Retry-After wins.
+    #[test]
+    fn the_wait_matches_the_engine() {
+        use mdm_engine::download::{NetKind, download_retry_wait};
+        let lost = mdm_engine::Error::Net {
+            kind: NetKind::Lost,
+            cause: "lab".into(),
+        };
+        for try_no in 1..=6 {
+            assert_eq!(
+                retry_delay(try_no, None),
+                download_retry_wait(&lost, try_no),
+                "try {try_no}"
+            );
+        }
+        assert_eq!(retry_delay(1, Some(5)), Duration::from_secs(5));
+        assert_eq!(retry_delay(1, Some(600)), Duration::from_secs(60), "a minute at most");
+    }
+
+    /// #2694: the row counts the seconds down in the words the original uses,
+    /// and it keeps "Exit when all downloads finish" waiting.
+    #[test]
+    fn a_retrying_row_says_so_and_is_not_done() {
+        let now = Instant::now();
+        let mut task = Task::new(1, "a.iso", "/tmp");
+        task.status = Status::Failed;
+        assert_eq!(task.retry_text(now), None);
+        assert!(!task.is_pending(), "a failed row alone is done");
+
+        task.retry = Some(RetrySoon {
+            at: now + Duration::from_millis(4_200),
+            try_no: 2,
+            of: 3,
+        });
+        assert_eq!(
+            task.retry_text(now).as_deref(),
+            Some("Retrying in 5 s (2 of 3)")
+        );
+        assert!(task.is_pending());
     }
 }
 

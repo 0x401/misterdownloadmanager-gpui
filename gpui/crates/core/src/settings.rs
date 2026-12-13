@@ -167,6 +167,13 @@ pub struct Settings {
     /// can carry on from its part file.
     #[serde(default)]
     pub ignore_mtime: bool,
+    /// Options → Connection: "Retries when a download fails" (#2694). How many
+    /// times a download that failed for a reason that may pass (the network, a
+    /// busy or unreachable server, a timeout; never a missing file, a refused
+    /// sign-in or a full disk) starts again by itself, a short wait apart, and
+    /// goes on from where it stopped. 0 is off, which is the original's default.
+    #[serde(default)]
+    pub retry_failed: u32,
     /// Options → Downloads: "Exit MDM when all downloads finish" (#2487). Once
     /// a download finishes and nothing is left to download, MDM exits; a
     /// finished torrent that only shares doesn't keep it open. Off.
@@ -325,6 +332,11 @@ pub struct Settings {
     /// Accept connections from other peers.
     #[serde(default = "on_by_default")]
     pub torrent_incoming: bool,
+    /// Add torrent's "Create a folder for this torrent", as it was last left
+    /// for a torrent of several files (#3083): on by default, as the original
+    /// ships it; off, the next ones go straight into Save to.
+    #[serde(default = "on_by_default")]
+    pub torrent_create_folder: bool,
     /// Ask the router to forward the listening port (UPnP).
     #[serde(default = "on_by_default")]
     pub torrent_upnp: bool,
@@ -651,6 +663,7 @@ impl Default for Settings {
             queue_panel_later: true,
             queue_panel_batch: true,
             ignore_mtime: false,
+            retry_failed: 0,
             exit_when_all_done: false,
             duplicate_action: 0,
             user_agent: String::new(),
@@ -691,6 +704,7 @@ impl Default for Settings {
             torrent_extra_trackers: Vec::new(),
             torrent_keep_sharing: true,
             torrent_incoming: true,
+            torrent_create_folder: true,
             torrent_upnp: true,
             torrent_port: 0,
             torrent_utp: true,
@@ -938,6 +952,7 @@ impl Settings {
             "queue_panel_later" => self.queue_panel_later,
             "queue_panel_batch" => self.queue_panel_batch,
             "ignore_mtime" => self.ignore_mtime,
+            "retry_failed" => self.retry_failed,
             "exit_when_all_done" => self.exit_when_all_done,
             "duplicate_action" => self.duplicate_action,
             "user_agent" => &self.user_agent,
@@ -989,6 +1004,7 @@ impl Settings {
             // and reading its as ours would put a reference in the UI.
             "torrent_keep_sharing" => self.torrent_keep_sharing,
             "torrent_incoming" => self.torrent_incoming,
+            "torrent_create_folder" => self.torrent_create_folder,
             "torrent_upnp" => self.torrent_upnp,
             "torrent_port" => self.torrent_port,
             "torrent_utp" => self.torrent_utp,
@@ -1082,6 +1098,7 @@ impl Settings {
             "queue_panel_later" => queue_panel_later,
             "queue_panel_batch" => queue_panel_batch,
             "ignore_mtime" => ignore_mtime,
+            "retry_failed" => retry_failed,
             "exit_when_all_done" => exit_when_all_done,
             "duplicate_action" => duplicate_action,
             "user_agent" => user_agent,
@@ -1126,6 +1143,7 @@ impl Settings {
             "seven_zip_path" => seven_zip_path,
             "torrent_keep_sharing" => torrent_keep_sharing,
             "torrent_incoming" => torrent_incoming,
+            "torrent_create_folder" => torrent_create_folder,
             "torrent_upnp" => torrent_upnp,
             "torrent_port" => torrent_port,
             "torrent_utp" => torrent_utp,
@@ -1355,6 +1373,7 @@ mod tests {
             queue_panel_later: false,
             queue_panel_batch: false,
             ignore_mtime: true,
+            retry_failed: 3,
             exit_when_all_done: true,
             duplicate_action: 2,
             user_agent: "Mozilla/5.0 (test)".into(),
@@ -1395,6 +1414,7 @@ mod tests {
             torrent_extra_trackers: vec!["udp://tracker.example.org:6969/announce".into()],
             torrent_keep_sharing: false,
             torrent_incoming: false,
+            torrent_create_folder: false,
             torrent_upnp: false,
             torrent_port: 51413,
             torrent_utp: false,
@@ -1738,6 +1758,7 @@ mod tests {
         settings.queue_panel_later = false;
         settings.queue_panel_batch = false;
         settings.ignore_mtime = true;
+        settings.retry_failed = 5;
         settings.exit_when_all_done = true;
         settings.duplicate_action = 2;
         settings.user_agent = "Mozilla/5.0 (MDM test)".into();
@@ -1754,6 +1775,7 @@ mod tests {
             "queue_panel_later",
             "queue_panel_batch",
             "ignore_mtime",
+            "retry_failed",
             "exit_when_all_done",
             "duplicate_action",
             "user_agent",
@@ -1771,6 +1793,7 @@ mod tests {
         assert!(!back.start_immediately);
         assert!(!back.queue_panel_later && !back.queue_panel_batch);
         assert!(back.ignore_mtime);
+        assert_eq!(back.retry_failed, 5);
         assert!(back.exit_when_all_done);
         assert_eq!(back.duplicate_action, 2);
         assert_eq!(back.user_agent, "Mozilla/5.0 (MDM test)");

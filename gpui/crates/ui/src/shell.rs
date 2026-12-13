@@ -1423,6 +1423,9 @@ impl Shell {
                         shell.poll_debrid(cx);
                         shell.poll_sends();
                         shell.poll_jobs(window, cx);
+                        // A download that failed for a reason that may pass
+                        // starts again by itself when its wait is over (#2694).
+                        shell.retry_due(cx);
                         shell.flush_held_popups(window, cx);
                         shell.tick_durations();
                         shell.publish_snapshot();

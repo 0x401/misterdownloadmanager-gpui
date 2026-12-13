@@ -206,9 +206,16 @@ impl Shell {
             }
         }
         if let Some(slot) = self.tasks.get_mut(at) {
+            // A failed row waiting to start again by itself doesn't any more:
+            // stopping it stops it, as any other (#2694).
+            let was_retrying = slot.retry.take().is_some();
+            if was_retrying {
+                slot.status = Status::Paused;
+            }
             if slot.status.is_active() || slot.status == Status::Queued {
                 slot.status = Status::Paused;
             }
+            slot.retried = 0;
             slot.rate = 0;
             slot.connections = 0;
         }
@@ -220,6 +227,10 @@ impl Shell {
         let Some(task) = self.tasks.get(at).cloned() else {
             return;
         };
+        // Started by hand: it no longer waits to start again by itself (#2694).
+        if let Some(slot) = self.tasks.get_mut(at) {
+            slot.retry = None;
+        }
         if self.jobs().iter().any(|job| job.id() == task.id) {
             return;
         }
@@ -1207,6 +1218,36 @@ impl Shell {
         }
     }
 
+    /// The failed downloads whose wait to start again by themselves is over
+    /// start (#2694); the others keep counting down in their status.
+    pub(crate) fn retry_due(&mut self, cx: &mut Context<Self>) {
+        let now = std::time::Instant::now();
+        let due: Vec<u64> = self
+            .tasks
+            .iter()
+            .filter(|task| task.retry.is_some_and(|retry| retry.at <= now))
+            .map(|task| task.id)
+            .collect();
+        if due.is_empty() {
+            if self.tasks.iter().any(|task| task.retry.is_some()) {
+                // The status counts its seconds down.
+                cx.notify();
+            }
+            return;
+        }
+        for id in due {
+            let Some(at) = self.tasks.iter().position(|task| task.id == id) else {
+                continue;
+            };
+            if let Some(task) = self.tasks.get_mut(at) {
+                task.retry = None;
+            }
+            self.start_at(at, cx);
+        }
+        self.persist();
+        cx.notify();
+    }
+
     /// Count only the time a download was really moving bytes, as upstream's
     /// Download duration column does. Paused and queued time is not counted.
     pub(crate) fn tick_durations(&mut self) {
@@ -1249,20 +1290,6 @@ impl Shell {
                     {
                         changed = true;
                     }
-                    if slot.status != update.status {
-                        settled = true;
-                        if update.status == Status::Failed {
-                            failed_later = true;
-                        }
-                        if update.status == Status::Done {
-                            done_later = true;
-                            if self.settings.auto_extract
-                                && mdm_core::extract::kind(&update.path()).is_some()
-                            {
-                                to_extract.push((update.id, update.path()));
-                            }
-                        }
-                    }
                     // A fresh snapshot replaces the row, but the cap the user
                     // set on this one belongs to the row, not to the engine.
                     let own_limit = slot.speed_limit;
@@ -1270,15 +1297,68 @@ impl Shell {
                     let own_extract = slot.extract.clone();
                     let own_priority = slot.priority;
                     let own_active_ms = slot.active_ms;
+                    let was = slot.status;
+                    let own_retry = slot.retry;
+                    let own_retried = slot.retried;
                     *slot = update;
                     slot.speed_limit = own_limit;
                     slot.checksum = own_checksum;
                     slot.extract = own_extract;
                     slot.priority = own_priority;
                     slot.active_ms = own_active_ms;
+                    slot.retry = own_retry;
+                    slot.retried = own_retried;
+                    // A download that just failed for a reason that may pass
+                    // starts again by itself, as often as Options → Connection
+                    // allows (#2694).
+                    if slot.status == Status::Failed && was != Status::Failed {
+                        slot.retry = mdm_core::task::plan_retry(
+                            self.settings.retry_failed,
+                            slot.retried,
+                            slot.transient,
+                            slot.retry_after,
+                            std::time::Instant::now(),
+                        );
+                        match slot.retry {
+                            Some(retry) => slot.retried = retry.try_no,
+                            None => slot.retried = 0,
+                        }
+                    } else if slot.status == Status::Done {
+                        slot.retried = 0;
+                    }
+                    if slot.status != was {
+                        settled = true;
+                        // A failure that is tried again says nothing yet; the
+                        // sound is for one that failed for good.
+                        if slot.status == Status::Failed && slot.retry.is_none() {
+                            failed_later = true;
+                        }
+                        if slot.status == Status::Done {
+                            done_later = true;
+                            if self.settings.auto_extract
+                                && mdm_core::extract::kind(&slot.path()).is_some()
+                            {
+                                to_extract.push((slot.id, slot.path()));
+                            }
+                        }
+                    }
                 }
                 None => {
                     self.tasks.insert(0, update);
+                    // Its first look already failed: it may still be tried
+                    // again by itself (#2694).
+                    if let Some(slot) = self.tasks.first_mut()
+                        && slot.status == Status::Failed
+                    {
+                        slot.retry = mdm_core::task::plan_retry(
+                            self.settings.retry_failed,
+                            0,
+                            slot.transient,
+                            slot.retry_after,
+                            std::time::Instant::now(),
+                        );
+                        slot.retried = slot.retry.map_or(0, |retry| retry.try_no);
+                    }
                     changed = true;
                 }
             }
@@ -1945,7 +2025,9 @@ impl Shell {
             task.host.clone()
         };
         let active = task.status.is_active();
-        let status = super::widgets::status_look(t, task.status).0;
+        let status = task
+            .retry_text(std::time::Instant::now())
+            .unwrap_or_else(|| super::widgets::status_look(t, task.status).0.to_owned());
         let left = task
             .size
             .and_then(|size| eta(size.saturating_sub(task.done), task.rate))
@@ -2470,6 +2552,7 @@ mod tests {
             fetched: 0,
             uploaded: 0,
             kind: Some("utp".into()),
+            encrypted: false,
         };
         assert_eq!(peer_client(&peer), "utp");
         peer.client = Some("qBittorrent".into());

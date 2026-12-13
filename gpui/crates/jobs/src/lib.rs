@@ -201,6 +201,14 @@ impl Job {
         task.done = snap.downloaded;
         task.status = status;
         task.error = describe(snap.failure.as_ref(), snap.error.as_ref());
+        // Whether this failure may pass, so the row can be tried again by
+        // itself (#2694), and a busy server's own waiting time.
+        if let Some(failure) = snap.failure.as_ref() {
+            task.transient = failure.transient();
+            if let mdm_engine::Error::Throttled(_, Some(after)) = failure {
+                task.retry_after = Some(after.as_secs());
+            }
+        }
         task.rate = self.rate;
         task.connections = snap.connections.len() as u16;
         task.connections_max = self.connections_max;

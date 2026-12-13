@@ -98,3 +98,7 @@ column	Average speed	平均速度
 	Only a video can be saved as MKV: a sound alone and subtitles keep their own files	只有视频能保存为 MKV：纯音频和字幕各自保留自己的文件
 	MKV keeps every sound and subtitle track as it comes, without converting; MP4 plays on more devices	MKV 原样保留每条音轨和字幕轨，不做转码；MP4 能在更多设备上播放
 	Show download speeds in bits per second (Mbit/s)	以比特每秒（Mbit/s）显示下载速度
+	Retries when a download fails:	下载失败时的重试次数：
+	A download that fails because of the network, a busy or unreachable server or a timeout starts again by itself this many times, a short wait apart, and goes on from where it stopped. It keeps its place in its queue meanwhile. Never for a missing file, a refused password or a full disk. 0: off	因网络、服务器繁忙或无响应、超时而失败的下载会自动重试这么多次，两次之间短暂等待，并从断点继续。重试期间它在队列里保留原来的位置。文件不存在、密码被拒绝或磁盘已满时从不重试。0：不重试
+	Retrying in {n} s ({try} of {of})	{n} 秒后重试（第 {try} 次，共 {of} 次）
+	Create a folder for each torrent	为每个种子创建文件夹

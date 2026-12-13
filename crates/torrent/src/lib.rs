@@ -665,6 +665,10 @@ pub struct Config {
     /// Tests: no trackers, local peers only, everything on loopback; no DHT unless
     /// `dht_bootstrap` names its nodes.
     pub offline: bool,
+    /// Test copies only (the app's off-screen copies, `MDM_LAB_PEERS`): peers on this computer
+    /// that a magnet link's look-up asks too, as a `.torrent`'s add does (the local test swarm).
+    /// Empty otherwise.
+    pub lab_peers: Vec<SocketAddr>,
     /// The DHT's first nodes (`host:port`); None: librqbit's own (public routers). Tests and test
     /// tools name nodes on loopback.
     pub dht_bootstrap: Option<Vec<String>>,
@@ -797,6 +801,7 @@ impl Config {
             blocklist: None,
             banned: Vec::new(),
             offline: false,
+            lab_peers: Vec::new(),
             dht_bootstrap: None,
             local_udp_trackers: false,
             bind: None,
@@ -866,6 +871,8 @@ pub struct Torrents {
     proxied: bool,
     /// A test's session, on loopback ([`Config::offline`]).
     offline: bool,
+    /// A test copy's peers on this computer, asked by magnet look-ups too ([`Config::lab_peers`]).
+    lab_peers: Vec<SocketAddr>,
     /// librqbit's saved state (`session.json`, and each torrent's .torrent and piece map).
     session_dir: PathBuf,
     /// Each checking torrent's bytes checked and when they last moved: librqbit leaves a check
@@ -1469,6 +1476,7 @@ impl Torrents {
             api,
             proxied,
             offline: cfg.offline,
+            lab_peers: cfg.lab_peers.clone(),
             session_dir: cfg.state_dir.join("session"),
             checks,
             watch,
@@ -1505,10 +1513,12 @@ impl Torrents {
         lookup: Option<&Lookup>,
     ) -> Result<Meta, TorrentError> {
         // The peers a magnet names (`x.pe`, #2738), held to the rule of the peers others name.
-        let named: Vec<SocketAddr> = match src {
+        let mut named: Vec<SocketAddr> = match src {
             Source::Magnet(m) => trackers::magnet_peers(m, |a| self.may_ask(a)),
             Source::File(_) => Vec::new(),
         };
+        // A test copy's local swarm (`Config::lab_peers`, empty outside tests).
+        named.extend(self.lab_peers.iter().copied());
         let add = match src {
             // Only the trackers MDM may contact (#40, `trackers`).
             Source::Magnet(m) => {

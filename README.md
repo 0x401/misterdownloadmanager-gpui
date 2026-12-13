@@ -371,7 +371,9 @@ right-to-left window.
   (files picked by search, `*.srt` or a regular expression, each with a priority, renamed inside the torrent while it runs, in a folder of their own or straight into the one you chose; sequential order, RSS feeds, a watched folder for `.torrent` files, your own trackers and an optional public tracker list for more peers, peers added or banned by hand, trackers added, edited or removed, file names such as `*.lnk` never ticked; finished torrents share
   only once you say yes, stop at a share ratio of 1.00 or once enough other seeds have them, use at most half your upload speed and pause on metered connections; encrypted connections to peers, and web seeds).
 - **Many links at once**: the Link grabber sorts them into packages and extracts the archives
-  (zip, 7z, rar) when they're in. Give it an **FTP folder or a web server's "Index of" page** and it
+  (zip, 7z, rar) when they're in. It lists **magnet links next to web links** (from a page, a
+  pasted text or the clipboard, each torrent once) and adds them all **to the queue you choose**;
+  **Batch download** (numbered addresses with an asterisk) is a tab of the same window. Give it an **FTP folder or a web server's "Index of" page** and it
   lists every file in it and its subfolders, keeping the folder tree when they download; tick
   **Add the page's files instead of the page** in Add URL and a web page's linked files are listed
   to pick from, Shift and Ctrl included, before any becomes a download; paste a

@@ -3914,9 +3914,10 @@ function createMenus() {
   });
 }
 
-// The links in the page (all of them, or those in the selection), collected in the page.
+// The links in the page (all of them, or those in the selection), collected in the page. Magnet
+// links come too (#2676): Link grabber lists them beside the web links, each torrent once.
 function pageLinks(selectedOnly) {
-  const ok = (h) => /^(https?|ftps?|ftpes):/i.test(h);
+  const ok = (h) => /^(https?|ftps?|ftpes):|^magnet:\?/i.test(h);
   let anchors = [...document.querySelectorAll("a[href]")];
   if (selectedOnly) {
     const sel = getSelection();

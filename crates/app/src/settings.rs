@@ -776,6 +776,9 @@ pub struct Settings {
     /// Link grabber's window as the user last sized it (#714): its client, width and height in
     /// the layout's points (the same at any interface size). None: its least size.
     pub grabber_size: Option<[u32; 2]>,
+    /// Link grabber's Queue row (#2678): the queue (by name) its downloads went to last time;
+    /// None, or a queue no longer there: the main download queue.
+    pub grabber_queue: Option<String>,
     /// The Scheduler's window as the user last sized it: its client, width and height in the
     /// layout's points. None: IDM's.
     pub scheduler_size: Option<[u32; 2]>,
@@ -1065,6 +1068,7 @@ impl Default for Settings {
             grabber_hide_pages: true,
             add_url_page_files: false,
             grabber_size: None,
+            grabber_queue: None,
             scheduler_size: None,
             column_widths: Vec::new(),
             file_info_width: None,
@@ -1509,6 +1513,9 @@ impl Settings {
             // a magnet) stays on loopback, without the DHT, local discovery or trackers. On every
             // address, it made Windows Firewall ask about each test build.
             offline: cfg!(test),
+            // An off-screen test copy's local swarm (`MDM_LAB_PEERS`), for magnet links' look-ups
+            // too (#2676's checks); empty in every other copy.
+            lab_peers: crate::torrents::lab_peers(),
             encryption: self.torrent_encryption,
             // An off-screen test copy fetches from web seeds on loopback too (its test server).
             local_web_seeds: crate::offscreen(),

@@ -67,6 +67,7 @@ pub const LEFT_OUT: &[(&str, Left)] = &[
     ("mini_mode_rect", Left::Machine),
     ("mini_mode_on_top", Left::Machine),
     ("grabber_size", Left::Machine),
+    ("grabber_queue", Left::Machine),
     ("scheduler_size", Left::Machine),
     ("column_widths", Left::Machine),
     ("file_info_width", Left::Machine),

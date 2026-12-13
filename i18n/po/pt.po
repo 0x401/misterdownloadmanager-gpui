@@ -1489,6 +1489,11 @@ msgstr ""
 msgid "Add them without starting them"
 msgstr "Adicioná-los sem os iniciar"
 
+#. text in the Batch download window
+#. Link grabber's Batch download tab, a button: the addresses the pattern makes go to the Links tab's list (a package of their own), to be looked up and ticked there before they are added
+msgid "Add to list"
+msgstr ""
+
 #. text in phonebrowser.rs
 #. the phone's browser's menu: hand the page's address to MDM's Add link
 msgid "Add to MDM"
@@ -2278,7 +2283,7 @@ msgstr ""
 msgid "Barbados"
 msgstr "Barbados"
 
-#. window title in the Batch download window; text in batchphone.rs
+#. message or event log entry in the main window; window title in the Batch download window; text in batchphone.rs; text in the Link grabber window
 msgid "Batch download"
 msgstr "Transferência em lote"
 
@@ -6556,6 +6561,7 @@ msgid "Link grabber"
 msgstr "Link grabber"
 
 #. text in the Link grabber window
+#. Link grabber's first tab: the list of links to tick
 #. what a screen reader calls Link grabber's list
 msgid "Links"
 msgstr "Ligações"
@@ -9545,6 +9551,11 @@ msgstr "Processamento da fila iniciado"
 #. text in the Options window
 msgid "Queue processing stopped/finished"
 msgstr "Processamento da fila parado/concluído"
+
+#. text in the Link grabber window
+#. Link grabber: label before the list of queues the downloads go to
+msgid "Queue:"
+msgstr ""
 
 #. text in remote.rs
 #. remote control page (on a phone): a download's state: added, waiting to start

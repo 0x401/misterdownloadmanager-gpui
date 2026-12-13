@@ -2276,7 +2276,7 @@ enum RunState {
 /// Off-screen test runs only (MDM_OFFSCREEN): peers every torrent added tries first, from
 /// MDM_LAB_PEERS (`127.0.0.1:6881,…`), the local test swarm (`crates/torrent/examples/swarm.rs`):
 /// with no DHT, no local discovery and no incoming connections, a test copy finds it so.
-fn lab_peers() -> Vec<std::net::SocketAddr> {
+pub(crate) fn lab_peers() -> Vec<std::net::SocketAddr> {
     if !crate::offscreen() {
         return Vec::new();
     }

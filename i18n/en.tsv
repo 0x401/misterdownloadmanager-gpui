@@ -770,6 +770,9 @@
 #. text in rssdlg.rs
 #. RSS feeds window, Download rules: add the torrents to the list without starting them
 	Add them without starting them	Add them without starting them
+#. text in the Batch download window
+#. Link grabber's Batch download tab, a button: the addresses the pattern makes go to the Links tab's list (a package of their own), to be looked up and ticked there before they are added
+	Add to list	Add to list
 #. text in phonebrowser.rs
 #. the phone's browser's menu: hand the page's address to MDM's Add link
 	Add to MDM	Add to MDM
@@ -1249,7 +1252,7 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Barbados	Barbados
-#. window title in the Batch download window; text in batchphone.rs
+#. message or event log entry in the main window; window title in the Batch download window; text in batchphone.rs; text in the Link grabber window
 	Batch download	Batch download
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -3807,6 +3810,7 @@
 #. Options → Archives: group box title
 	Link grabber	Link grabber
 #. text in the Link grabber window
+#. Link grabber's first tab: the list of links to tick
 #. what a screen reader calls Link grabber's list
 	Links	Links
 #. message or event log entry in the main window; text in the Link grabber window
@@ -5597,6 +5601,9 @@
 	Queue processing started	Queue processing started
 #. text in the Options window
 	Queue processing stopped/finished	Queue processing stopped/finished
+#. text in the Link grabber window
+#. Link grabber: label before the list of queues the downloads go to
+	Queue:	Queue:
 #. text in remote.rs
 #. remote control page (on a phone): a download's state: added, waiting to start
 	Queued	Queued

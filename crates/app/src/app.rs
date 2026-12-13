@@ -11302,9 +11302,11 @@ impl App {
         self.selection.set(id);
         if add.start_now {
             self.start(id, !add.quiet);
-        } else if let Some(q) = add.queue.filter(|q| *q < self.queues.len()) {
+        }
+        // Started now and a queue's member too (Link grabber's Start, #2678), or waiting in it.
+        if let Some(q) = add.queue.filter(|q| *q < self.queues.len()) {
             self.queues[q].items.push(id);
-        } else {
+        } else if !add.start_now {
             self.queue_later(vec![id], self.settings.queue_panel_later);
         }
         self.dirty = true;
@@ -12009,6 +12011,12 @@ impl App {
                     "add batch download from clipboard: the pattern {}",
                     p.address
                 );
+                // A phone keeps its own Batch download page; elsewhere it is Link grabber's tab
+                // (#2676).
+                if !phone::active(ctx) {
+                    self.open_batch_tab(Some(p), ctx);
+                    return;
+                }
                 if self.batch.is_none() {
                     self.batch = Some(
                         crate::batch::Batch::with_pattern(p)
@@ -12080,6 +12088,13 @@ impl App {
     /// queue selection panel is not built yet), into Save to's folder if one was given, else
     /// each into its category's folder.
     fn add_batch(&mut self, added: crate::batch::Added) {
+        let ids = self.push_batch(added);
+        self.queue_later(ids, self.settings.queue_panel_batch);
+        self.dirty = true;
+    }
+
+    /// Batch download's addresses as downloads, one group, in no queue yet: their ids.
+    fn push_batch(&mut self, added: crate::batch::Added) -> Vec<u64> {
         let mut ids = Vec::new();
         for url in added.urls {
             let name = mdm_engine::naming::file_name(None, &url);
@@ -12106,8 +12121,7 @@ impl App {
             ids.push(id);
         }
         self.group(&ids);
-        self.queue_later(ids, self.settings.queue_panel_batch);
-        self.dirty = true;
+        ids
     }
 
     /// The automation API's answer (a JSON line, shaped by `ipc::api`): `api` turns it on or
@@ -12503,6 +12517,7 @@ impl App {
                 slot,
                 category,
                 queue,
+                start: false,
                 from_magnet,
                 dir: None,
                 group: None,
@@ -12924,6 +12939,7 @@ impl App {
             let crate::remote::Lookup {
                 category,
                 queue,
+                start,
                 from_magnet,
                 dir,
                 group,
@@ -12989,7 +13005,7 @@ impl App {
                 dir,
                 files,
                 category,
-                start_now: queue.is_none() && !paused,
+                start_now: (queue.is_none() || start) && !paused,
                 from_magnet,
                 create_subfolder: true,
                 in_order: false,
@@ -14284,6 +14300,8 @@ impl App {
                         .pick_files()
                 });
             }
+            // Link grabber's Batch download tab (#2676); a phone keeps its own page.
+            Cmd::Batch if !phone::active(ctx) => self.open_batch_tab(None, ctx),
             Cmd::Batch => {
                 if self.batch.is_none() {
                     self.batch =
@@ -19445,18 +19463,72 @@ impl App {
     fn show_import(&mut self, found: Vec<crate::transfer::Imported>, source: String) {
         let known: std::collections::HashSet<String> =
             self.items.iter().map(|i| i.url.to_string()).collect();
+        // The Queue row (#2678) while Options → Downloads shows the queue selection panel for
+        // batch dialogs; the queue chosen last time at first.
+        let queues = self
+            .settings
+            .queue_panel_batch
+            .then(|| self.queue_choices());
+        let remembered = self
+            .settings
+            .grabber_queue
+            .as_deref()
+            .and_then(|name| self.queues.iter().position(|q| q.name == name))
+            .unwrap_or(0);
         let (downloads, s) = (&self.downloads, &self.settings);
         let grabber = self.grabber.get_or_insert_with(|| {
-            crate::grabber::Grabber::new(
+            let mut g = crate::grabber::Grabber::new(
                 downloads.clone(),
                 s.category_dirs.clone(),
                 s.grabber_hide_pages,
                 s.extract_delete,
                 s.grabber_size.map(|[w, h]| [w as f32, h as f32]),
-            )
+            );
+            g.queue = remembered;
+            g
         });
+        grabber.set_queues(queues);
         grabber.set_one_folder(s.one_folder);
         grabber.add(found, source, |u| known.contains(u.as_str()));
+    }
+
+    /// The queues, as the queue pickers list them.
+    fn queue_choices(&self) -> dialogs::QueueChoices {
+        dialogs::QueueChoices::new(
+            self.queues
+                .iter()
+                .map(|q| (q.name.clone(), q.sync))
+                .collect(),
+        )
+    }
+
+    /// Tasks → Add batch download, or a copied numbered address (`pattern`, #709): Link
+    /// grabber on its Batch download tab (#2676), the pattern in it when one came (else the
+    /// tab as it was left while the window is open).
+    fn open_batch_tab(&mut self, pattern: Option<crate::clipbatch::Pattern>, ctx: &egui::Context) {
+        self.show_import(Vec::new(), String::new());
+        let general = self.one_folder_shown();
+        if let Some(g) = &mut self.grabber {
+            if let Some(p) = pattern {
+                g.series = crate::batch::Batch::with_pattern(p);
+            }
+            g.series.set_one_folder(general);
+            g.tab = 1;
+        }
+        dialogs::raise(ctx, dialogs::dialog_viewport("grabber"));
+    }
+
+    /// The Batch download tab's Add to list (#2676): its addresses as Link grabber's links, a
+    /// package named after the pattern, in the tab's Save to folder when it names one.
+    fn list_series(&mut self, added: crate::batch::Added) {
+        let Some(g) = &self.grabber else { return };
+        let name = g.series.pattern_text();
+        let found = crate::grabber::Grabber::series_links(&added, &name);
+        tracing::info!("link grabber: {} addresses of a batch listed", found.len());
+        self.show_import(found, crate::i18n::t("Batch download").to_owned());
+        if let (Some(g), Some(folder)) = (&mut self.grabber, &added.folder) {
+            g.set_package_folder(&name, folder);
+        }
     }
 
     /// A Hugging Face repository's or a GitHub release's address (#1772), a Google Drive
@@ -19550,7 +19622,29 @@ impl App {
     /// only queued, as IDM's import). A magnet link's torrent is added once its files are known
     /// (#709), with every file, in the package's folder when it has one. All of them are one
     /// group (#766): one summary when the last is done.
-    fn add_grabbed(&mut self, start: bool, packages: Vec<crate::grabber::Picked>) {
+    fn add_grabbed(&mut self, grabbed: crate::grabber::Grabbed) {
+        let crate::grabber::Grabbed {
+            start,
+            queue,
+            packages,
+            series,
+        } = grabbed;
+        // The queue chosen (#2678), the main one if it went meanwhile.
+        let q = if queue < self.queues.len() { queue } else { 0 };
+        // The Batch download tab's addresses (#2676), as its OK added them, into that queue.
+        if let Some(added) = series {
+            let ids = self.push_batch(added);
+            for id in ids {
+                if !self.queues[q].items.contains(&id) {
+                    self.queues[q].items.push(id);
+                }
+            }
+            self.dirty = true;
+            if start {
+                self.start_queue(q);
+            }
+            return;
+        }
         // Package numbers after those in the list.
         let last = self
             .items
@@ -19607,7 +19701,7 @@ impl App {
                     category,
                     String::new(),
                     size,
-                    None,
+                    d.login.as_ref().map(crate::transfer::Login::pair),
                     context,
                     crate::i18n::mark("by Link grabber"),
                 );
@@ -19627,7 +19721,7 @@ impl App {
                         i.name_from_url = true;
                     }
                 }
-                self.queues[0].items.push(id);
+                self.queues[q].items.push(id);
                 added.push(id);
             }
         }
@@ -19642,12 +19736,22 @@ impl App {
                 i.group = Some(g);
             }
         }
+        if !magnets.is_empty() {
+            tracing::info!(
+                "link grabber: {} magnet links looked up for their files, then into queue {q}{}",
+                magnets.len(),
+                if start { ", started" } else { "" }
+            );
+        }
         for (source, dir) in magnets {
             let slot = self.look_up_torrent(source);
+            // In the queue chosen, as the web links (#2678); with Start, started as its files
+            // are known, the queue's member all the same.
             self.remote_torrents.push(crate::remote::Lookup {
                 slot,
                 category: None,
-                queue: (!start).then_some(0),
+                queue: Some(q),
+                start,
                 from_magnet: true,
                 dir,
                 group,
@@ -19655,10 +19759,15 @@ impl App {
                 aria2: None,
             });
         }
+        tracing::info!(
+            "link grabber: {} downloads added to queue {q}{}",
+            added.len(),
+            if start { ", started" } else { "" }
+        );
         self.dirty = true;
-        // Start runs the main queue (its files at once, as Options → Queue sets).
+        // Start runs the queue chosen (its files at once, as Options → Queue sets).
         if start && !added.is_empty() {
-            self.start_queue(0);
+            self.start_queue(q);
         }
     }
 
@@ -19687,7 +19796,9 @@ impl App {
                 user_agent: d.user_agent.clone(),
                 ..Default::default()
             };
-            let parts = self.request_parts(&url, None, &context, false);
+            // Batch download's login (#2676), for its addresses listed here.
+            let login = d.login.as_ref().map(crate::transfer::Login::pair);
+            let parts = self.request_parts(&url, login.as_ref(), &context, false);
             let slot: std::sync::Arc<std::sync::Mutex<Option<_>>> = Default::default();
             let (out, ctx) = (slot.clone(), ctx.clone());
             self.rt.spawn(async move {
@@ -20477,13 +20588,22 @@ impl App {
                 self.settings.grabber_size = Some(size);
                 self.dirty = true;
             }
+            let listed = d.take_listed();
+            // The queue chosen in the Queue row (#2678), for the next time.
+            let chosen = d.queues().and_then(|q| q.name(d.queue)).map(str::to_owned);
             match outcome {
                 Outcome::Open => {}
                 Outcome::Closed => self.grabber = None,
-                Outcome::Done((start, packages)) => {
+                Outcome::Done(grabbed) => {
                     self.grabber = None;
-                    self.add_grabbed(start, packages);
+                    if chosen.is_some() && self.settings.grabber_queue != chosen {
+                        self.settings.grabber_queue = chosen;
+                    }
+                    self.add_grabbed(grabbed);
                 }
+            }
+            if let Some(added) = listed {
+                self.list_series(added);
             }
         }
         // Click'n'Load's question about a site; closing it is "Not now".
@@ -25232,7 +25352,12 @@ mod mark_hook_tests {
                 .map(|l| (l.found.clone(), l.name.clone(), l.size))
                 .collect(),
         };
-        app.add_grabbed(false, vec![picked]);
+        app.add_grabbed(crate::grabber::Grabbed {
+            start: false,
+            queue: 0,
+            packages: vec![picked],
+            series: None,
+        });
 
         assert_eq!(app.items.len(), 3);
         let mp4 = app
@@ -25257,6 +25382,152 @@ mod mark_hook_tests {
             .find(|i| i.file_name == "plain.bin")
             .expect("fallback name");
         assert!(plain.name_from_url);
+    }
+
+    /// Link grabber's ticked links as the window hands them over, by package.
+    fn picked_of(app: &App) -> Vec<crate::grabber::Picked> {
+        vec![crate::grabber::Picked {
+            name: "Various files".into(),
+            folder: PathBuf::new(),
+            password: None,
+            extract: false,
+            delete: false,
+            links: app
+                .grabber
+                .as_ref()
+                .unwrap()
+                .links
+                .iter()
+                .map(|l| (l.found.clone(), l.name.clone(), l.size))
+                .collect(),
+        }]
+    }
+
+    /// #2676, #2678: a pasted text's web link and magnet link (the same torrent twice, by its
+    /// hash once) are listed together; added, both go to the queue chosen in the Queue row, the
+    /// web link at once, the magnet link's torrent once its files are known; Start runs that
+    /// queue and starts the torrent as it comes, in it.
+    #[test]
+    fn web_and_magnet_links_go_to_the_queue_chosen() {
+        let magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=Show";
+        let pasted = format!(
+            "https://a.example.org/one.zip\n{magnet}\nmagnet:?xt=urn:btih:0123456789ABCDEF0123456789ABCDEF01234567&tr=udp%3A%2F%2Ft.example%3A80\n"
+        );
+        for start in [false, true] {
+            let mut app = app();
+            app.queues = vec![
+                Queue::new("Main download queue", false),
+                Queue::new("Synchronization queue", true),
+                Queue::new("Tonight", false),
+            ];
+            // The queue chosen last time comes chosen.
+            app.settings.grabber_queue = Some("Tonight".into());
+            app.show_import(crate::transfer::import(&pasted), "Pasted".into());
+            let g = app.grabber.as_ref().unwrap();
+            assert_eq!(g.links.len(), 2, "the torrent once");
+            assert_eq!(g.queue, 2);
+            assert_eq!(
+                g.queues().map(|q| q.count()),
+                Some(3),
+                "the Queue row shows"
+            );
+            let packages = picked_of(&app);
+            app.add_grabbed(crate::grabber::Grabbed {
+                start,
+                queue: 2,
+                packages,
+                series: None,
+            });
+            assert_eq!(app.items.len(), 1, "the web link at once");
+            let id = app.items[0].id;
+            assert_eq!(app.queues[2].items, [id]);
+            assert!(app.queues[0].items.is_empty(), "not the main queue");
+            assert_eq!(app.remote_torrents.len(), 1, "the torrent, looked up");
+            assert_eq!(app.remote_torrents[0].queue, Some(2));
+            assert_eq!(app.remote_torrents[0].start, start);
+            assert_eq!(app.queues[2].running, start);
+        }
+    }
+
+    /// #2678: with Options → Downloads' queue selection panel for batch dialogs off, Link
+    /// grabber has no Queue row, and a queue no longer there falls back to the main one.
+    #[test]
+    fn no_queue_row_without_the_queue_panel() {
+        let mut app = app();
+        app.settings.queue_panel_batch = false;
+        app.settings.grabber_queue = Some("Gone".into());
+        app.show_import(
+            crate::transfer::import("https://a.example.org/one.zip"),
+            "Pasted".into(),
+        );
+        let g = app.grabber.as_ref().unwrap();
+        assert!(g.queues().is_none());
+        assert_eq!(g.queue, 0);
+    }
+
+    /// #2676: Tasks → Add batch download and a copied numbered address open Link grabber's
+    /// Batch download tab (not a window of their own); Add to list puts its addresses in the
+    /// list as one package with the tab's login and folder; Add to queue adds them, as its OK
+    /// did, into the queue chosen.
+    #[test]
+    fn batch_download_is_link_grabbers_tab() {
+        let ctx = egui::Context::default();
+        let mut app = app();
+        app.run(Cmd::Batch, None, &ctx);
+        assert!(app.batch.is_none(), "no window of its own");
+        assert_eq!(app.grabber.as_ref().map(|g| g.tab), Some(1));
+        app.grabber = None;
+
+        app.batch_from_clipboard(Some("https://media.example.org/show/ep07.mp4"), &ctx);
+        assert!(app.batch.is_none());
+        let g = app.grabber.as_mut().expect("Link grabber opened");
+        assert_eq!(g.tab, 1);
+        assert_eq!(
+            g.series.pattern_text(),
+            "https://media.example.org/show/ep*.mp4"
+        );
+        let one = g.series.added().expect("the copied address");
+        assert_eq!(one.urls.len(), 1);
+        assert!(one.urls[0].as_str().ends_with("/ep07.mp4"));
+
+        let urls: Vec<url::Url> = (1..=3)
+            .map(|k| {
+                format!("https://media.example.org/show/ep{k:02}.mp4")
+                    .parse()
+                    .unwrap()
+            })
+            .collect();
+        let folder = PathBuf::from("D:\\dl\\show");
+        app.list_series(crate::batch::Added {
+            urls: urls.clone(),
+            login: Some(("viewer".into(), "secret".into())),
+            folder: Some(folder.clone()),
+        });
+        let g = app.grabber.as_ref().unwrap();
+        assert_eq!(g.links.len(), 3);
+        assert!(g.links.iter().all(|l| l.on && l.found.login.is_some()));
+        assert_eq!(g.packages.len(), 1);
+        assert_eq!(g.packages[0].name, "https://media.example.org/show/ep*.mp4");
+        assert_eq!(PathBuf::from(&g.packages[0].folder), folder);
+        // Its Debug never shows the login.
+        assert!(!format!("{:?}", g.links[0].found).contains("secret"));
+
+        app.add_grabbed(crate::grabber::Grabbed {
+            start: false,
+            queue: 1,
+            packages: Vec::new(),
+            series: Some(crate::batch::Added {
+                urls,
+                login: Some(("viewer".into(), "secret".into())),
+                folder: Some(folder.clone()),
+            }),
+        });
+        assert_eq!(app.items.len(), 3);
+        assert_eq!(app.queues[1].items.len(), 3);
+        assert!(
+            app.items.iter().all(|i| i.dest.starts_with(&folder)
+                && i.login == Some(("viewer".into(), "secret".into())))
+        );
     }
 }
 

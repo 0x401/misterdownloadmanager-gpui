@@ -1092,6 +1092,26 @@ ok("a pre-release add-on nudges only an app older than the latest release");
 
 // A page's links past what the host takes in one message (1 MB, crates/ipc MAX_MESSAGE): sent in
 // parts, each under it as every browser writes it, in order, each with the page's referrer and
+// Download all links (#2676): the page's script collects its web links and its magnet links
+// (Link grabber lists both), each once, and leaves out the rest (mailto:, javascript:).
+{
+  const { api } = fakeApi({ firefox: false });
+  const hrefs = [
+    "https://x.example/a.zip",
+    "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=Show",
+    "mailto:me@x.example",
+    "javascript:void(0)",
+    "ftp://x.example/b.iso",
+    "https://x.example/a.zip",
+  ];
+  const document = {
+    querySelectorAll: (q) => (q === "a[href]" ? hrefs.map((href) => ({ href })) : []),
+  };
+  const g = load(api, false, { document, getSelection: () => ({ rangeCount: 0 }) });
+  assert.deepEqual([...g.pageLinks(false)], [hrefs[0], hrefs[1], hrefs[4]]);
+  ok("Download all links: web and magnet links, each once");
+}
+
 // cookies and its place in the list; a list exactly at the limit still goes whole, without
 // parts, as before.
 {

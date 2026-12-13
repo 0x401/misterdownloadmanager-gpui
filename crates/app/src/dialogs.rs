@@ -8141,23 +8141,61 @@ impl Duplicate {
 /// Download Later" / "on closing batch download dialogs"): which queue the downloads join, and
 /// whether it starts now. `Done((queue, start))`; Cancel leaves them in the list, in no queue.
 pub struct QueuePick {
-    names: Vec<String>,
-    /// Each queue's icon, the Scheduler's (#2008).
-    icons: Vec<winui::ItemIcon>,
+    queues: QueueChoices,
     chosen: usize,
     start: bool,
 }
 
-impl QueuePick {
+/// The queues a download can go to, as every queue picker lists them (#2678: the queue
+/// selection panel and Link grabber's Queue row share it): each one's name and the Scheduler's
+/// icon for it (#2008).
+#[derive(Clone, Default)]
+pub struct QueueChoices {
+    names: Vec<String>,
+    icons: Vec<winui::ItemIcon>,
+}
+
+impl QueueChoices {
     /// The queues: each one's name, and whether it is a synchronization queue.
     pub fn new(queues: Vec<(String, bool)>) -> Self {
         let icons = queues
             .iter()
             .map(|(_, sync)| winui::ItemIcon::Shell(crate::scheduler::queue_icon(*sync)))
             .collect();
-        QueuePick {
+        QueueChoices {
             names: queues.into_iter().map(|(name, _)| name).collect(),
             icons,
+        }
+    }
+
+    /// How many queues there are.
+    pub fn count(&self) -> usize {
+        self.names.len()
+    }
+
+    pub fn name(&self, k: usize) -> Option<&str> {
+        self.names.get(k).map(String::as_str)
+    }
+
+    /// The drop-down of the queues in `rc`, `chosen` on its face: the one picked this frame.
+    pub fn combo(
+        &self,
+        ui: &mut egui::Ui,
+        rc: egui::Rect,
+        chosen: usize,
+        id: &str,
+    ) -> Option<usize> {
+        let names: Vec<&str> = self.names.iter().map(String::as_str).collect();
+        let chosen = chosen.min(names.len().saturating_sub(1));
+        winui::combo_light_icons(ui, rc, &names, &self.icons, chosen, true, id)
+    }
+}
+
+impl QueuePick {
+    /// The queues: each one's name, and whether it is a synchronization queue.
+    pub fn new(queues: Vec<(String, bool)>) -> Self {
+        QueuePick {
+            queues: QueueChoices::new(queues),
             chosen: 0,
             start: false,
         }
@@ -8187,14 +8225,10 @@ impl QueuePick {
                     crate::i18n::t("Add to queue:"),
                     winui::LIGHT_TEXT(),
                 );
-                let names: Vec<&str> = self.names.iter().map(String::as_str).collect();
-                if let Some(i) = winui::combo_light_icons(
+                if let Some(i) = self.queues.combo(
                     ui,
                     r(o, 100.0, 12.0, 228.0, 21.0),
-                    &names,
-                    &self.icons,
                     self.chosen,
-                    true,
                     "queue-pick",
                 ) {
                     self.chosen = i;
@@ -8234,7 +8268,7 @@ impl QueuePick {
     fn phone(&mut self, ctx: &egui::Context) -> Outcome<(usize, bool)> {
         use crate::app::phone::Ico;
         use crate::phonekit::{self as kit, Row, Trailing};
-        let names = self.names.clone();
+        let names = self.queues.names.clone();
         let (chosen, start) = (self.chosen, self.start);
         let mut pick = None;
         let mut flip = false;
@@ -10319,9 +10353,9 @@ mod tests {
     #[test]
     fn each_queue_in_the_pick_has_the_schedulers_icon() {
         let q = QueuePick::new(vec![("Main".into(), false), ("Sync".into(), true)]);
-        assert_eq!(q.names, ["Main", "Sync"]);
+        assert_eq!(q.queues.names, ["Main", "Sync"]);
         let silk = |name| winui::ItemIcon::Shell(crate::chrome::IconKey::Silk(name));
-        assert!(q.icons == [silk("folder"), silk("folder_link")]);
+        assert!(q.queues.icons == [silk("folder"), silk("folder_link")]);
     }
 
     /// #1741: the first Download File Info is the window it always was; the others are

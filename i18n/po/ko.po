@@ -1404,6 +1404,11 @@ msgstr ""
 msgid "Add them without starting them"
 msgstr "시작하지 않고 추가"
 
+#. text in the Batch download window
+#. Link grabber's Batch download tab, a button: the addresses the pattern makes go to the Links tab's list (a package of their own), to be looked up and ticked there before they are added
+msgid "Add to list"
+msgstr ""
+
 #. text in phonebrowser.rs
 #. the phone's browser's menu: hand the page's address to MDM's Add link
 msgid "Add to MDM"
@@ -2193,7 +2198,7 @@ msgstr ""
 msgid "Barbados"
 msgstr "바베이도스"
 
-#. window title in the Batch download window; text in batchphone.rs
+#. message or event log entry in the main window; window title in the Batch download window; text in batchphone.rs; text in the Link grabber window
 msgid "Batch download"
 msgstr "일괄 다운로드"
 
@@ -6471,6 +6476,7 @@ msgid "Link grabber"
 msgstr "링크 그래버"
 
 #. text in the Link grabber window
+#. Link grabber's first tab: the list of links to tick
 #. what a screen reader calls Link grabber's list
 msgid "Links"
 msgstr "링크"
@@ -9460,6 +9466,11 @@ msgstr "대기열 처리 시작됨"
 #. text in the Options window
 msgid "Queue processing stopped/finished"
 msgstr "대기열 처리 중지됨/완료됨"
+
+#. text in the Link grabber window
+#. Link grabber: label before the list of queues the downloads go to
+msgid "Queue:"
+msgstr ""
 
 #. text in remote.rs
 #. remote control page (on a phone): a download's state: added, waiting to start

@@ -2651,8 +2651,96 @@ pub struct FileInfo {
     /// The "not enough free space" notice's text while it is up (Start Download pressed for a
     /// download that won't fit where it goes).
     space_ask: Option<String>,
-    /// Its client's width as the user left it (#2488), for the next one; None: its least.
-    pub width: Option<f32>,
+    /// Its client's size (#2488): the app gives the one the last window was left at (for this
+    /// display scale), and reads back the one the user gives this one (`resized`). None: its
+    /// least size.
+    pub size: Option<[f32; 2]>,
+    /// The size it opened with, as first laid out: until the user changes it, nothing is kept.
+    opened_size: Option<[f32; 2]>,
+    /// The display scale its window has (pixels per point), for the size kept.
+    pub scale: f32,
+    /// Save As as two boxes, the folder and the file name (#2488).
+    split: SplitSaveAs,
+}
+
+/// Save As shown in two boxes (#2488), its folder and its file name, kept in step with the
+/// whole path (`FileInfo::save_as`), which everything else in the dialog reads and sets as
+/// before: the look-up's name, a category's folder, the folders saved to before, the Save
+/// dialog and a name numbered in its folder show in the boxes as they come.
+#[derive(Default)]
+struct SplitSaveAs {
+    folder: String,
+    name: String,
+    /// The whole path the boxes were last in step with. None: shown again from it.
+    of: Option<String>,
+}
+
+impl SplitSaveAs {
+    /// The boxes show `whole` when something other than them changed it.
+    fn follow(&mut self, whole: &str) {
+        if self.of.as_deref() == Some(whole) {
+            return;
+        }
+        let (folder, name) = split_save_as(whole);
+        self.folder = folder;
+        self.name = name;
+        self.of = Some(whole.to_owned());
+    }
+
+    /// A box was typed in: the whole path they make now. The boxes keep what was typed (a
+    /// folder's last separator, a whole path typed in the name's box) until one is left.
+    fn joined(&mut self) -> String {
+        let whole = join_save_as(&self.folder, &self.name);
+        self.of = Some(whole.clone());
+        whole
+    }
+
+    /// A box was left: both show the whole path again, split where it splits (a whole path
+    /// typed in the name's box goes to the two boxes).
+    fn settle(&mut self) {
+        self.of = None;
+    }
+}
+
+/// The separators a path typed in Save As is split at: either slash on Windows, `/` elsewhere
+/// (where `\` is a file name's own character).
+fn save_as_separators() -> &'static [char] {
+    if cfg!(windows) { &['\\', '/'] } else { &['/'] }
+}
+
+/// A Save As path (`Downloads\Video\a.mp4`, `C:\a.zip`, `/home/me/a.zip`) as its folder and its
+/// file name, at its last separator; a root keeps its own (`C:\`, `/`). No separator: a name
+/// alone, no folder.
+fn split_save_as(whole: &str) -> (String, String) {
+    match whole.rfind(save_as_separators()) {
+        Some(i) => {
+            let folder = &whole[..i];
+            let folder = if folder.is_empty() || folder.ends_with(':') {
+                &whole[..=i]
+            } else {
+                folder
+            };
+            (folder.to_owned(), whole[i + 1..].to_owned())
+        }
+        None => (String::new(), whole.to_owned()),
+    }
+}
+
+/// The Save As path the two boxes make: the name in the folder. A whole path typed in the
+/// name's box (`C:\Films\a.mp4`, `/tmp/a.mp4`, or with no folder given) is taken as it is, as
+/// Save As takes it; a relative one (`Extras\a.mp4`) goes under the folder.
+fn join_save_as(folder: &str, name: &str) -> String {
+    let seps = save_as_separators();
+    let whole = std::path::Path::new(name).is_absolute()
+        || name.starts_with(seps)
+        || (cfg!(windows) && name.as_bytes().get(1) == Some(&b':'));
+    if whole || folder.is_empty() {
+        name.to_owned()
+    } else if folder.ends_with(seps) {
+        format!("{folder}{name}")
+    } else {
+        format!("{folder}{}{name}", std::path::MAIN_SEPARATOR)
+    }
 }
 
 /// How `FileInfo`'s background probe failed (#1964).
@@ -2779,7 +2867,10 @@ impl FileInfo {
             replace: None,
             picked_replaces: Default::default(),
             nth: Nth::FIRST,
-            width: None,
+            size: None,
+            opened_size: None,
+            scale: 0.0,
+            split: SplitSaveAs::default(),
             zip_look: None,
             zip_preview: None,
             zip_pick: None,
@@ -2955,6 +3046,18 @@ impl FileInfo {
     /// dialog was told to replace, while Save As still names it.
     pub fn replaces(&self) -> Option<PathBuf> {
         self.replace.clone().filter(|p| *p == self.dest())
+    }
+
+    /// The size the user gave its window (#2488), once it differs from the one it opened with,
+    /// with its display scale in percent: kept for the next one at that scale.
+    pub fn resized(&self) -> Option<(u32, [u32; 2])> {
+        let size = self.size?;
+        (self.opened_size.is_some_and(|o| o != size) && self.scale > 0.0).then(|| {
+            (
+                (self.scale * 100.0).round() as u32,
+                size.map(|v| v.round() as u32),
+            )
+        })
     }
 
     /// "Remember this path for … category": the category and the folder to keep for it.
@@ -3395,9 +3498,13 @@ impl FileInfo {
         // open at once (#1741), each with its own.
         let nth = self.nth;
         let own = |base: &str| nth.id(base);
-        let lay = FileInfoLayout::desktop(wide, cx, dy, 0.0);
-        // As wide as the user last left it (#2488), never under its least.
-        let start = [self.width.unwrap_or(0.0).max(lay.client[0]), lay.client[1]];
+        let lay = FileInfoLayout::desktop(wide, cx, dy, 0.0, 0.0);
+        // As large as the user last left it (#2488), never under its least (nor larger than
+        // the screen: `sizable_window_nth`).
+        let kept = self.size.unwrap_or([0.0; 2]);
+        let start = [kept[0].max(lay.client[0]), kept[1].max(lay.client[1])];
+        // The boxes show Save As as it is now (#2488).
+        self.split.follow(&self.save_as);
         let out = if crate::app::phone::active(ctx) {
             self.phone_window(ctx, nth, &mut open_zip)
         } else {
@@ -3414,10 +3521,19 @@ impl FileInfo {
                     // Widened by the user (#2488): the boxes widen by what it gained, and the
                     // right column (icon, size, Preview) moves with the edge, as wide as before.
                     let g = (size[0] - lay.client[0]).max(0.0);
-                    self.width = Some(size[0]);
+                    // Made taller: the last rows stay at its bottom.
+                    let h = (size[1] - lay.client[1]).max(0.0);
+                    // Its size kept for the next one, at this display scale; not while
+                    // maximized (the size it is restored to is the one kept).
+                    let maximized = ui.ctx().input(|i| i.viewport().maximized) == Some(true);
+                    if !maximized {
+                        self.opened_size.get_or_insert(size);
+                        self.size = Some(size);
+                        self.scale = ui.ctx().pixels_per_point();
+                    }
                     let col_w = 92.0 + wide;
                     let (wide, cx) = (wide + g, cx + g);
-                    let lay = FileInfoLayout::desktop(wide, cx, dy, g);
+                    let lay = FileInfoLayout::desktop(wide, cx, dy, g, h);
                     let p = ui.painter().clone();
                     let v = o.to_vec2();
                     lay.url_label.draw(&p, o, crate::i18n::t("URL"));
@@ -3452,25 +3568,34 @@ impl FileInfo {
                         self.new_category = true;
                     }
 
-                    lay.save_label.draw(&p, o, crate::i18n::t("Save As"));
+                    // Save As in two boxes (#2488): Save to, its folder (the folders saved to
+                    // before, "..."), and File name under it. Each typed in makes Save As anew.
+                    let whole = self.dest().display().to_string();
+                    // i18n: Download File Info: label before the folder the file is saved in (its name has a box of its own under it)
+                    lay.save_label.draw(&p, o, crate::i18n::t("Save to"));
                     let save_rc = lay.save.translate(v);
-                    let save = winui::combo_edit(ui, save_rc, &mut self.save_as);
+                    let save = winui::combo_edit(ui, save_rc, &mut self.split.folder);
                     // The whole path, the folder and the name, on hover (#2488).
-                    let save = save.on_hover_text(self.dest().display().to_string());
-                    // Opened, the keys are in Save As (its name is what one changes here). Not on a
-                    // phone, where its keyboard would cover the page and Start Download (a tap on the
-                    // box brings it).
+                    let save = save.on_hover_text(whole.as_str());
+                    // i18n: Download File Info: label before the file's name (its folder is in Save to, above)
+                    lay.name_label.draw(&p, o, crate::i18n::t("File name"));
+                    let name_rc = lay.name.translate(v);
+                    let name_box = winui::edit(ui, name_rc, &mut self.split.name, true, false);
+                    let name_box = name_box.on_hover_text(whole.as_str());
+                    // Opened, the keys are in File name (the name is what one changes here).
                     if !self.focused {
-                        if !crate::app::phone::active(ui.ctx()) {
-                            save.request_focus();
-                        }
+                        name_box.request_focus();
                         self.focused = true;
                     }
-                    if save.changed() {
+                    if save.changed() || name_box.changed() {
+                        self.save_as = self.split.joined();
                         self.typed();
                     }
+                    if save.lost_focus() || name_box.lost_focus() {
+                        self.split.settle();
+                    }
                     if self.name_too_long() {
-                        winui::error_frame(&p, save_rc);
+                        winui::error_frame(&p, name_rc);
                     }
                     // The arrow: the folders saved to before.
                     if winui::combo_arrow(ui, save_rc, "save-as", self.folders_open).clicked()
@@ -3660,7 +3785,7 @@ impl FileInfo {
                                 unreachable!("three buttons")
                             };
                             [later_at, start_at, cancel_at]
-                                .map(|(x, w)| r(o, x, 206.0 + dy, w, 21.0))
+                                .map(|(x, w)| r(o, x, 206.0 + NAME_ROW + dy + h, w, 21.0))
                         }
                     };
                     let later =
@@ -3907,7 +4032,7 @@ impl FileInfo {
 
     /// Why Start Download and Download Later are held back now: an address MDM doesn't download,
     /// or a Save As that names no file (empty, a folder, or the profile folder it made).
-    fn start_blocked(&self, ctx: &egui::Context) -> Option<&'static str> {
+    pub(crate) fn start_blocked(&self, ctx: &egui::Context) -> Option<&'static str> {
         let name_bad = {
             let typed = self.save_as.trim();
             let dest = self.dest();
@@ -3932,8 +4057,8 @@ impl FileInfo {
         if self.url_bad {
             Some("Invalid address")
         } else if name_bad {
-            // i18n: why Start Download is greyed in Download File Info
-            Some(crate::i18n::mark("Type the file's name in Save As"))
+            // i18n: why Start Download is greyed in Download File Info: the File name box is empty, or names a folder
+            Some(crate::i18n::mark("Type the file's name"))
         } else if self.name_too_long() {
             // i18n: why Start Download is greyed in Download File Info (and Save As is red): the name typed, with the temporary files saved beside it while it downloads, is longer than the system allows in that folder
             Some(crate::i18n::mark(
@@ -4359,9 +4484,13 @@ struct FileInfoLayout {
     category_label: LabelAt,
     category: egui::Rect,
     new_category: egui::Rect,
+    /// Save to: Save As's folder, with the folders saved to before and "..." (#2488).
     save_label: LabelAt,
     save: egui::Rect,
     browse: egui::Rect,
+    /// File name: Save As's name, in a row of its own under its folder (#2488).
+    name_label: LabelAt,
+    name: egui::Rect,
     /// The "Remember this path" box (none on a phone).
     group: Option<egui::Rect>,
     remember: egui::Vec2,
@@ -4383,10 +4512,15 @@ struct FileInfoLayout {
     preview: Option<egui::Rect>,
 }
 
+/// The File name row's height in Download File Info (#2488): what is under Save to moves down
+/// by it, and the window is as much taller than IDM's.
+const NAME_ROW: f32 = 27.0;
+
 impl FileInfoLayout {
     /// `g`: what the user widened the window by (#2488): the boxes widen by it (`cx` and `wide`
-    /// already move the right column with the edge).
-    fn desktop(wide: f32, cx: f32, dy: f32, g: f32) -> Self {
+    /// already move the right column with the edge). `h`: what the user made it taller by: the
+    /// last rows (Download through, Server, the buttons) stay at its bottom.
+    fn desktop(wide: f32, cx: f32, dy: f32, g: f32, h: f32) -> Self {
         let o = Pos2::ZERO;
         // A label beside its box shares the box's text baseline (winui::label_beside).
         let label = |x, beside: egui::Rect| LabelAt {
@@ -4394,12 +4528,15 @@ impl FileInfoLayout {
             y: winui::label_beside(beside),
             right: true,
         };
+        // Everything under Save to is a File name row lower than IDM has it.
+        let n = NAME_ROW;
         let url = r(o, 96.0, 5.0, 366.0 + g, 23.0);
         let category = r(o, 96.0, 36.0, 174.0, 21.0);
         let save = r(o, 96.0, 63.0, 335.0 + g, 21.0);
-        let description = r(o, 96.0, 148.0, 366.0 + g, 23.0);
+        let name = r(o, 96.0, 63.0 + n, 366.0 + g, 21.0);
+        let description = r(o, 96.0, 148.0 + n, 366.0 + g, 23.0);
         FileInfoLayout {
-            client: [570.0 + wide, 234.0 + dy],
+            client: [570.0 + wide, 234.0 + n + dy],
             url_label: label(88.0, url),
             url,
             category_label: label(88.0, category),
@@ -4408,19 +4545,21 @@ impl FileInfoLayout {
             save_label: label(88.0, save),
             save,
             browse: r(o, 439.0 + g, 64.0, 22.0, 21.0),
-            group: Some(r(o, 96.0, 97.0, 366.0 + g, 45.0)),
-            remember: vec2(104.0, 90.0),
-            folder: r(o, 104.0, 112.0, 348.0 + g, 23.0),
+            name_label: label(88.0, name),
+            name,
+            group: Some(r(o, 96.0, 97.0 + n, 366.0 + g, 45.0)),
+            remember: vec2(104.0, 90.0 + n),
+            folder: r(o, 104.0, 112.0 + n, 348.0 + g, 23.0),
             description_label: label(88.0, description),
             description,
-            through: vec2(96.0, 186.0),
+            through: vec2(96.0, 186.0 + n + h),
             // Beside a line of text (whereis::line), on its baseline.
             server_label: LabelAt {
                 x: 88.0,
-                y: 193.0 + dy,
+                y: 193.0 + n + dy + h,
                 right: true,
             },
-            server: egui::pos2(96.0, 193.0 + dy),
+            server: egui::pos2(96.0, 193.0 + n + dy + h),
             right: 462.0 + g,
             buttons: None,
             icon: vec2(500.0 + cx, 45.0),
@@ -9758,11 +9897,12 @@ mod tests {
     /// their right moves with them; Category keeps its width.
     #[test]
     fn file_info_boxes_widen_with_its_window() {
-        let at = FileInfoLayout::desktop(0.0, 0.0, 0.0, 0.0);
-        let wider = FileInfoLayout::desktop(0.0, 0.0, 0.0, 120.0);
+        let at = FileInfoLayout::desktop(0.0, 0.0, 0.0, 0.0, 0.0);
+        let wider = FileInfoLayout::desktop(0.0, 0.0, 0.0, 120.0, 0.0);
         for (a, b) in [
             (at.url, wider.url),
             (at.save, wider.save),
+            (at.name, wider.name),
             (at.description, wider.description),
             (at.folder, wider.folder),
         ] {
@@ -9772,7 +9912,168 @@ mod tests {
         assert_eq!(wider.browse.left(), at.browse.left() + 120.0);
         assert_eq!(wider.right, at.right + 120.0);
         assert_eq!(wider.category, at.category);
-        assert_eq!(wider.client, at.client, "its least size stays IDM's");
+        assert_eq!(wider.client, at.client, "its least size stays");
+    }
+
+    /// #2488: File name has a row of its own under Save to, the same width as URL, and the
+    /// window is as much taller; made taller by the user, only the last rows move, to its bottom.
+    #[test]
+    fn file_info_has_a_file_name_row_and_its_last_rows_follow_its_height() {
+        let at = FileInfoLayout::desktop(0.0, 0.0, 0.0, 0.0, 0.0);
+        assert_eq!(at.client, [570.0, 234.0 + NAME_ROW]);
+        assert_eq!(at.name.top() - at.save.top(), NAME_ROW);
+        assert_eq!(at.name.left(), at.save.left());
+        assert_eq!(at.name.right(), at.url.right());
+        assert!(at.name.bottom() < at.group.unwrap().top());
+        let taller = FileInfoLayout::desktop(0.0, 0.0, 0.0, 0.0, 80.0);
+        assert_eq!(taller.server.y, at.server.y + 80.0);
+        assert_eq!(taller.through.y, at.through.y + 80.0);
+        for (a, b) in [
+            (at.url, taller.url),
+            (at.save, taller.save),
+            (at.name, taller.name),
+            (at.description, taller.description),
+            (at.folder, taller.folder),
+        ] {
+            assert_eq!(a, b);
+        }
+        assert_eq!(taller.client, at.client, "its least size stays");
+    }
+
+    /// #2488: Save As in two boxes and back: split at the last separator (a root keeps its
+    /// own), a name alone has no folder, and a whole path typed in the name's box is taken
+    /// as it is.
+    #[test]
+    fn save_as_splits_into_folder_and_name_and_joins_back() {
+        let sep = std::path::MAIN_SEPARATOR;
+        let path = format!("Downloads{sep}Video{sep}a b.mp4");
+        assert_eq!(
+            split_save_as(&path),
+            (format!("Downloads{sep}Video"), "a b.mp4".to_owned())
+        );
+        assert_eq!(
+            join_save_as(&format!("Downloads{sep}Video"), "a b.mp4"),
+            path
+        );
+        assert_eq!(split_save_as("a.zip"), (String::new(), "a.zip".to_owned()));
+        assert_eq!(join_save_as("", "a.zip"), "a.zip");
+        assert_eq!(
+            split_save_as("/a.zip"),
+            ("/".to_owned(), "a.zip".to_owned())
+        );
+        assert_eq!(join_save_as("/", "a.zip"), "/a.zip");
+        // A folder typed with its last separator: not doubled.
+        assert_eq!(
+            join_save_as(&format!("x{sep}"), "a.zip"),
+            format!("x{sep}a.zip")
+        );
+        // An empty name: the folder alone, which Start refuses ("Type the file's name").
+        assert_eq!(
+            split_save_as(&format!("x{sep}")),
+            ("x".to_owned(), String::new())
+        );
+        // A whole path typed in File name.
+        assert_eq!(join_save_as("x", "/tmp/b.zip"), "/tmp/b.zip");
+        // A relative one goes under the folder.
+        assert_eq!(
+            join_save_as("x", &format!("Extras{sep}b.zip")),
+            format!("x{sep}Extras{sep}b.zip")
+        );
+        if cfg!(windows) {
+            assert_eq!(
+                split_save_as(r"C:\a.zip"),
+                (r"C:\".to_owned(), "a.zip".to_owned())
+            );
+            assert_eq!(join_save_as(r"C:\", "a.zip"), r"C:\a.zip");
+            assert_eq!(join_save_as("x", r"D:\Films\b.mkv"), r"D:\Films\b.mkv");
+            assert_eq!(
+                split_save_as("Downloads/Video/a.mp4"),
+                ("Downloads/Video".to_owned(), "a.mp4".to_owned())
+            );
+        } else {
+            // A backslash is a name's own character there.
+            assert_eq!(
+                split_save_as(r"a\b.zip"),
+                (String::new(), r"a\b.zip".to_owned())
+            );
+        }
+    }
+
+    /// #2488: in Download File Info, the two boxes show what the Save dialog ("..."), a category
+    /// and the folders saved to before give Save As, and what is typed in them is the file the
+    /// download is saved as: a name, a folder, and a whole path typed in File name.
+    #[test]
+    fn download_file_infos_two_boxes_follow_and_make_save_as() {
+        let d = tempfile::tempdir().unwrap();
+        let (mut fi, _rt) = file_info(d.path(), "report.pdf");
+        fi.split.follow(&fi.save_as);
+        let shown = |fi: &FileInfo| (resolve_path(&fi.split.folder), fi.split.name.clone());
+        assert_eq!(
+            shown(&fi),
+            (d.path().join("Documents"), "report.pdf".to_owned())
+        );
+        // The Save dialog's answer.
+        let picked = d.path().join("Picked").join("final.pdf");
+        fi.set_saved(&picked, false);
+        fi.split.follow(&fi.save_as);
+        assert_eq!(
+            shown(&fi),
+            (d.path().join("Picked"), "final.pdf".to_owned())
+        );
+        // A category's folder.
+        fi.set_category(Category::Music);
+        fi.split.follow(&fi.save_as);
+        assert_eq!(shown(&fi).0, d.path().join("Music"));
+        assert_eq!(fi.split.name, "final.pdf");
+        // A folder saved to before.
+        fi.set_folder(&d.path().join("Old"));
+        fi.split.follow(&fi.save_as);
+        assert_eq!(shown(&fi).0, d.path().join("Old"));
+        // Typed: a name, then a folder.
+        fi.split.name = "typed.pdf".into();
+        fi.save_as = fi.split.joined();
+        assert_eq!(fi.dest(), d.path().join("Old").join("typed.pdf"));
+        fi.split.folder = d.path().join("New").display().to_string();
+        fi.save_as = fi.split.joined();
+        assert_eq!(fi.dest(), d.path().join("New").join("typed.pdf"));
+        // A whole path typed in File name, then the box left: both boxes show it.
+        let whole = d.path().join("Elsewhere").join("whole.pdf");
+        fi.split.name = whole.display().to_string();
+        fi.save_as = fi.split.joined();
+        assert_eq!(fi.dest(), whole);
+        fi.split.settle();
+        fi.split.follow(&fi.save_as);
+        assert_eq!(
+            shown(&fi),
+            (d.path().join("Elsewhere"), "whole.pdf".to_owned())
+        );
+    }
+
+    /// #2488: the boxes follow Save As when something else changes it, keep what is typed in
+    /// them while it is, and split again once a box is left.
+    #[test]
+    fn the_save_as_boxes_follow_and_settle() {
+        let sep = std::path::MAIN_SEPARATOR;
+        let mut split = SplitSaveAs::default();
+        split.follow(&format!("d{sep}a.zip"));
+        assert_eq!((split.folder.as_str(), split.name.as_str()), ("d", "a.zip"));
+        // A whole path typed in the name: Save As is it, the boxes stay as typed.
+        split.name = format!("e{sep}f{sep}b.zip");
+        let whole = split.joined();
+        assert_eq!(whole, format!("d{sep}e{sep}f{sep}b.zip"));
+        split.follow(&whole);
+        assert_eq!(split.name, format!("e{sep}f{sep}b.zip"));
+        // Left: split where it splits.
+        split.settle();
+        split.follow(&whole);
+        assert_eq!(split.folder, format!("d{sep}e{sep}f"));
+        assert_eq!(split.name, "b.zip");
+        // Another folder from elsewhere (a category, the folders list): shown at once.
+        split.follow(&format!("g{sep}b (1).zip"));
+        assert_eq!(
+            (split.folder.as_str(), split.name.as_str()),
+            ("g", "b (1).zip")
+        );
     }
 
     /// #2661: the delete question says how many finished files go to the system's bin and how many
@@ -9802,11 +10103,12 @@ mod tests {
     #[test]
     fn file_info_labels_line_up_with_their_boxes() {
         for (wide, cx, dy) in [(0.0, 0.0, 0.0), (120.0, 60.0, 24.0)] {
-            let lay = FileInfoLayout::desktop(wide, cx, dy, 0.0);
+            let lay = FileInfoLayout::desktop(wide, cx, dy, 0.0, 0.0);
             for (label, rc) in [
                 (lay.url_label, lay.url),
                 (lay.category_label, lay.category),
                 (lay.save_label, lay.save),
+                (lay.name_label, lay.name),
                 (lay.description_label, lay.description),
             ] {
                 assert_eq!(label.y, winui::baseline_in(rc.top(), rc.height()));

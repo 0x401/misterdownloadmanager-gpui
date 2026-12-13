@@ -1126,8 +1126,10 @@ Everything below ships together, in version 0.6.0, the next release.
   from what it has instead of starting over in a new row
 - ✅ The Scheduler's window can be resized and maximized: the queues' list and the queue's files
   take the room it gains, and it opens at the size it was left at
-- ✅ Download File Info can be made wider (its address, Save As and description boxes widen with
-  it, and the next one opens as wide), and Save As shows the whole path on hover
+- ✅ Download File Info can be made wider and taller (its address, folder, file name and description
+  boxes widen with it, its buttons stay at its bottom, and the next one opens at the size it was left
+  at, for each display scale), the folder and the file name are two boxes, and both show the whole
+  path on hover
   ([#2488](https://github.com/anefzaoui/misterdownloadmanager/issues/2488), from [discussion #2355](https://github.com/anefzaoui/misterdownloadmanager/discussions/2355))
 - ✅ Silence automatic 7-Zip reminders across restarts while keeping the explanation for manual extraction
   ([#2152](https://github.com/anefzaoui/misterdownloadmanager/issues/2152))

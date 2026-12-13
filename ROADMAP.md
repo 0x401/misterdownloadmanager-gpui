@@ -603,6 +603,11 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ YouTube: a Look up that fails with "Requested format is not available" because yt-dlp had
+  no JavaScript runtime says so, offers **Install Node.js** and looks the page up again once it
+  is in; the browser's video menu shows the same note
+  ([#3108](https://github.com/anefzaoui/misterdownloadmanager/issues/3108), in
+  [#2731](https://github.com/anefzaoui/misterdownloadmanager/issues/2731))
 - ✅ Clicking the same download again in the browser, from a site that gives every click a new
   signed address, brings its open Download File Info window to the front instead of opening
   another one with a numbered name

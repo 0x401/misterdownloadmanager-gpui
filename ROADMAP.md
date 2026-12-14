@@ -609,6 +609,10 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Uninstalling right after MDM quits removes the whole program: setup and the uninstaller now
+  wait for every copy of MDM's program to end, its crash-report helper included, before they
+  replace or remove its files
+  ([#2728](https://github.com/anefzaoui/misterdownloadmanager/issues/2728))
 - ✅ Dialogs: Enter on a focused check box, radio button or tab presses OK only, as in Windows;
   Space ticks the box (it ticked the box and pressed OK, so Options closed and lost the tick)
   (in [#2728](https://github.com/anefzaoui/misterdownloadmanager/issues/2728))

@@ -139,7 +139,8 @@ enum Cmd {
     /// Install (or update) ffmpeg, for the video qualities that merge video and audio: MDM's own
     /// slim build (Windows x64, ARM64 and 32-bit; Linux and macOS on x64 and ARM64), the one MDM's
     /// signed list of checked builds names, its SHA-256 checked (on Windows, BtbN's LGPL build
-    /// where the list names none). Not in a Flatpak, whose runtime brings ffmpeg.
+    /// where the list names none). The copy MDM's Windows installer or zip brought is put in place
+    /// first, with no download. Not in a Flatpak, whose runtime brings ffmpeg.
     InstallFfmpeg {
         /// The proxy for this run, instead of the app's Options → Proxy / Socks: "none", "system"
         /// (the system's settings; outside Windows the HTTPS_PROXY / HTTP_PROXY / ALL_PROXY
@@ -1551,7 +1552,7 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                     return Ok(());
                 }
             };
-            let merge = mdm_tools::ffmpeg::installed(&dir).is_some();
+            let merge = mdm_tools::ffmpeg::installed_or_bundled(&dir).is_some();
             let choices = mdm_tools::resolve::choices(&v, merge);
             // The subtitles a person would be offered (the automatic ones: the spoken
             // language's and English).
@@ -1669,7 +1670,7 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
             let dir = mdm_tools::tools_dir().ok_or_else(|| anyhow::anyhow!("no data folder"))?;
             let tool = mdm_tools::installed(&dir)
                 .ok_or_else(|| anyhow::anyhow!("yt-dlp is not installed (install-ytdlp)"))?;
-            let ffmpeg = mdm_tools::ffmpeg::installed(&dir).map(|f| f.exe);
+            let ffmpeg = mdm_tools::ffmpeg::installed_or_bundled(&dir).map(|f| f.exe);
             let container = video_container(container, ffmpeg.is_some(), &format)?;
             let to = count.map(|c| from.saturating_add(c).saturating_sub(1));
             let listing = mdm_tools::playlist::Listing::start(
@@ -1929,7 +1930,7 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
                 Some(d) => (d.address.clone(), d.browser(&Default::default())),
                 None => (url.clone(), Default::default()),
             };
-            let ffmpeg = mdm_tools::ffmpeg::installed(&dir).map(|f| f.exe);
+            let ffmpeg = mdm_tools::ffmpeg::installed_or_bundled(&dir).map(|f| f.exe);
             // The qualities Download video lists for it (#1240), and the one it starts on, or
             // the height asked's nearest.
             let choices = mdm_tools::resolve::choices(&v, ffmpeg.is_some());

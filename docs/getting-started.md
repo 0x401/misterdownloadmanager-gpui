@@ -22,8 +22,8 @@ version 0.6.0, each comes for two more kinds of PC too, with the processor in it
 | Files | For |
 |---|---|
 | `...-setup-arm64.exe`, `...-portable-arm64.zip`, `...-arm64.zip` | **Windows on ARM** (PCs with a Snapdragon or another ARM processor). On Windows 11 the x64 files run there too, translated by Windows, more slowly. The ARM64 setup installed over the x64 one replaces it; your list and settings stay, as they are kept in your profile, not with the program. |
-| `...-setup-x86.exe`, `...-portable-x86.zip`, `...-x86.zip` | **32-bit Windows 10.** Not sure which you have? **Settings → System → About → System type** says it. MDM downloads its own ffmpeg there too, as on 64-bit Windows ([Video](video.md#yt-dlp-and-ffmpeg)). |
-| `...-setup-win7-x64.exe`, `...-setup-win7-x86.exe` and their zips | **Windows 7 SP1**, 64-bit and 32-bit, from a later release (none in 0.5.2): an experimental build of its own, not yet tried on a real Windows 7 PC. See [Windows 7](windows-7.md) for what it needs and what differs there. |
+| `...-setup-x86.exe`, `...-portable-x86.zip`, `...-x86.zip` | **32-bit Windows 10.** Not sure which you have? **Settings → System → About → System type** says it. MDM's own ffmpeg comes with it there too, as on 64-bit Windows ([Video](video.md#yt-dlp-and-ffmpeg)). |
+| `...-setup-win7-x64.exe`, `...-setup-win7-x86.exe` and their zips | **Windows 7 SP1**, 64-bit and 32-bit, from version 0.6.0 (none in 0.5.2): an experimental build of its own, not yet tried on a real Windows 7 PC. See [Windows 7](windows-7.md) for what it needs and what differs there. |
 
 **Help → Check for updates** updates each copy to the files for its own processor.
 
@@ -197,7 +197,7 @@ needed are left out.
 ## The video helpers
 
 The setup's second step offers MDM's free video helpers: **yt-dlp**, which finds the video on a
-page, **ffmpeg**, which joins its picture and sound (MDM's own build on Windows, Linux and macOS; your system's counts),
+page, **ffmpeg**, which joins its picture and sound (MDM's own build on Windows, Linux and macOS; on Windows it comes with MDM and is already there; your system's counts),
 and **Node.js**, which YouTube needs, when your computer has no JavaScript runtime. Each says
 whether it is already there; one that isn't has its own **Install** button, and **Yes, download
 them (recommended)** gets every one that is missing. They download in the background, about
@@ -331,6 +331,17 @@ Mini mode is a small window of the running downloads that stays open while the m
 The tray icon's panel (a click on the icon) and mini mode list the same rows. The panel opens over the icon and closes again as soon as you click elsewhere; mini mode is a window that stays until you close it.
 
 On Linux in a native Wayland session the compositor decides where windows go, so mini mode opens where the compositor puts it rather than where you left it (its size is remembered). Mini mode isn't part of the Android app.
+
+## The Help menu {#help-menu}
+
+- **Help contents** opens these help pages on the website, in MDM's language when the website has it; **Tutorials**, **Scheduler and queues** and **Video downloads** open those pages.
+- **Keyboard shortcuts** lists every key the main window answers ([Keyboard shortcuts](keyboard-shortcuts.md)).
+- **Mister Download Manager Home Page** opens the website.
+- **Report a problem** opens a new issue on GitHub with your version, system and how MDM was installed filled in.
+- **Check for updates...** checks now; **Check for updates at every start** is in that window ([Updates](troubleshooting.md#updates)).
+- **Statistics...** shows what MDM has downloaded for you ([Statistics](download-list.md#statistics)).
+- **About Mister Download Manager** shows the version you have.
+- **Tell a friend** gives you a few lines about MDM to send to someone; **Support MDM** opens its maker's GitHub Sponsors page.
 
 ## Where MDM keeps its data
 

@@ -18,6 +18,13 @@
 //! `tools/ffmpeg/builds-list.json`), and the zip is installed only when its SHA-256 is the one the
 //! list gives. Nothing a release says is trusted on its own (BtbN's checksum file, GitHub's
 //! digest): a list that can't be fetched or checked means no ffmpeg is installed.
+//!
+//! MDM's Windows installer and zips bring the build the list names for their processor (#2350,
+//! [`BUNDLED`]): on the first start with no ffmpeg ([`place_bundled`]), or at the first need
+//! before any download, it is checked against the list this MDM was built with (the one its
+//! release signs and publishes) and placed in `tools/ffmpeg/<version>/` as a downloaded build is,
+//! so the updates above treat it as theirs. Missing, or not the build the list names, it is
+//! passed over and ffmpeg is downloaded as before.
 
 use std::path::{Path, PathBuf};
 
@@ -34,6 +41,13 @@ const LIST: &str =
 const FORMAT: &str = "mdm-ffmpeg-builds 1";
 /// The newest list's sequence number this copy of MDM has seen, in `tools/ffmpeg/`.
 const SEEN: &str = "builds-list.json";
+/// Where MDM's Windows installer and zips put the build of ffmpeg they bring, from the program's
+/// folder (tools/installer/build.ps1 and mdm.iss): mdm-ffmpeg's zip as the list names it, under a
+/// name that stays the same from one version to the next, so an update replaces it.
+pub const BUNDLED: [&str; 2] = ["ffmpeg", "ffmpeg.zip"];
+/// The list this MDM was built with: the one its release signs and publishes (release.yml), so
+/// the build [`BUNDLED`] must be is the one the signed list names.
+const BUILT_WITH: &str = include_str!("../../../tools/release/ffmpeg-builds.txt");
 
 /// Why MDM's signed list of ffmpeg builds let no build in.
 #[derive(Debug, thiserror::Error)]
@@ -435,6 +449,31 @@ pub(crate) async fn install_with(
     progress: Option<&crate::update::Progress>,
     floor: Option<&str>,
 ) -> Result<Got, Error> {
+    // No copy of MDM's own yet: the one that came with MDM, when it brings one (#2350), without
+    // a download. The automatic check replaces it when the signed list names a newer one.
+    if own(dir).is_none()
+        && let Some(zip) = bundled_zip()
+    {
+        match place_from(
+            dir,
+            &zip,
+            BUILT_WITH,
+            (std::env::consts::OS, std::env::consts::ARCH),
+        ) {
+            Ok(Some(settled)) => {
+                let (crate::autoupdate::Settled::Switched(i)
+                | crate::autoupdate::Settled::Staged(i)) = &settled;
+                return Ok(Got {
+                    latest: i.version.clone(),
+                    settled: Some(settled),
+                });
+            }
+            Ok(None) => {}
+            Err(e) => tracing::warn!(
+                "the ffmpeg that came with MDM wasn't used ({e}): it is downloaded instead"
+            ),
+        }
+    }
     let list = list_url();
     let source = Source {
         list: &list,
@@ -521,6 +560,87 @@ async fn install_from(
         latest: version,
         settled,
     })
+}
+
+/// The build of ffmpeg MDM's installer or zip brought ([`BUNDLED`], beside the program), if
+/// there.
+fn bundled_zip() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let zip = exe.parent()?.join(BUNDLED[0]).join(BUNDLED[1]);
+    zip.is_file().then_some(zip)
+}
+
+/// At a start (#2350): where no ffmpeg is there to use (none chosen, none of MDM's own, none of the
+/// system's), the build MDM's installer or zip brought ([`BUNDLED`]) is placed in the tools folder
+/// `dir` as MDM's own copy, as a downloaded one is, after the same check: its SHA-256 must be the
+/// one the list this MDM was built with gives. Returns it once placed. Nothing brought (Linux,
+/// macOS, Android, a build made without it), or a build that fails its check, places nothing:
+/// ffmpeg is then downloaded when first needed, as before. Makes file calls: off the window's
+/// thread.
+pub fn place_bundled(dir: &Path) -> Option<Installed> {
+    let zip = bundled_zip()?;
+    if !available() || installed(dir).is_some() {
+        return None;
+    }
+    let system = (std::env::consts::OS, std::env::consts::ARCH);
+    match place_from(dir, &zip, BUILT_WITH, system) {
+        Ok(placed) => placed.map(
+            |(crate::autoupdate::Settled::Switched(i) | crate::autoupdate::Settled::Staged(i))| i,
+        ),
+        Err(e) => {
+            tracing::warn!(
+                "the ffmpeg that came with MDM wasn't placed ({e}): it is downloaded when needed"
+            );
+            None
+        }
+    }
+}
+
+/// [`installed`], else the build MDM's installer or zip brought, placed now ([`place_bundled`]):
+/// for what runs without the app's start (the command line). Makes file calls.
+pub fn installed_or_bundled(dir: &Path) -> Option<Installed> {
+    installed(dir).or_else(|| place_bundled(dir))
+}
+
+/// Place the build in `zip` into the tools folder `dir` as MDM's own copy for `system` (its OS and
+/// processor, as Rust names them), when it is the build `list` names for it (its SHA-256) and
+/// neither a copy the person chose nor one of MDM's own is there; switched to as a downloaded
+/// build is ([`crate::autoupdate::settle`]: at once, or staged while a run uses ffmpeg). None: one
+/// was there already.
+fn place_from(
+    dir: &Path,
+    zip: &Path,
+    list: &str,
+    (os, arch): (&str, &str),
+) -> Result<Option<crate::autoupdate::Settled>, Error> {
+    if crate::chosen::chosen(dir, crate::chosen::Helper::Ffmpeg).is_some() {
+        return Ok(None);
+    }
+    let root = dir.join("ffmpeg");
+    std::fs::create_dir_all(&root)?;
+    let _installing = crate::autoupdate::installing(&root, "ffmpeg")?;
+    if own(dir).is_some() {
+        return Ok(None);
+    }
+    let list = parse(list).map_err(Error::FfmpegList)?;
+    let build = list.build_for(os, arch).map_err(Error::FfmpegList)?;
+    if crate::sha256_of(zip)? != build.sha256 {
+        return Err(Error::FfmpegList(ListError::NotListed));
+    }
+    let version = build.version.clone();
+    let exe = if build.name.ends_with(".tar.xz") {
+        let exe = if os == "windows" {
+            "ffmpeg.exe"
+        } else {
+            "ffmpeg"
+        };
+        unpack_tar_xz(zip, &root, &version, exe)?
+    } else {
+        unpack(zip, &root, &version, &build.url)?
+    };
+    tracing::info!("ffmpeg {version} that came with MDM checked against its list: placed");
+    let settled = crate::autoupdate::settle(&root, Installed { version, exe })?;
+    Ok(Some(settled))
 }
 
 /// `root/<version>/`, the folder a build is unpacked into, made; a version that isn't a plain
@@ -1325,5 +1445,154 @@ mod tests {
             "{err:?}"
         );
         assert!(own(fresh.path()).is_none());
+    }
+
+    /// The list line for MDM's own x64 build `name` (version 9.1 and the date in its name) at
+    /// `url`, with the SHA-256 of the file at `zip`.
+    fn own_line(zip: &Path, version: &str, url: &str) -> String {
+        let sum: [u8; 32] =
+            <sha2::Sha256 as sha2::Digest>::digest(std::fs::read(zip).unwrap()).into();
+        format!("own windows x86_64 {version} {} {url}\n", hex::encode(sum))
+    }
+
+    /// #2350: the build MDM's installer brought is placed as MDM's own copy, in its version's
+    /// folder with `current.json`, as a downloaded one is; once, never over a copy already there;
+    /// and a zip that isn't the build the list names is refused, nothing placed.
+    #[test]
+    fn places_the_build_that_came_with_mdm() {
+        let files = tempfile::tempdir().unwrap();
+        let zip = files.path().join("ffmpeg.zip");
+        zip_of(&zip, "the build that came with MDM");
+        let url = "https://github.com/anefzaoui/mdm-ffmpeg/releases/download/9.1-20261207/mdm-ffmpeg-9.1-20261207-win64.zip";
+        let list = format!(
+            "{FORMAT}\nsequence 4\n{}",
+            own_line(&zip, "9.1.20261207", url)
+        );
+        let system = ("windows", "x86_64");
+
+        let tools = tempfile::tempdir().unwrap();
+        let d = tools.path();
+        let placed = place_from(d, &zip, &list, system).unwrap();
+        assert!(
+            matches!(&placed, Some(crate::autoupdate::Settled::Switched(i)) if i.version == "9.1.20261207"),
+            "{placed:?}"
+        );
+        let now = own(d).unwrap();
+        assert_eq!(now.version, "9.1.20261207");
+        assert_eq!(
+            now.exe,
+            d.join("ffmpeg").join("9.1.20261207").join("ffmpeg.exe")
+        );
+        assert_eq!(
+            std::fs::read_to_string(&now.exe).unwrap(),
+            "the build that came with MDM"
+        );
+        assert!(now.exe.with_file_name("avcodec-62.dll").is_file());
+        // The automatic updates see it as theirs.
+        assert_eq!(
+            crate::autoupdate::own(d, crate::autoupdate::Tool::Ffmpeg),
+            Some(now.clone())
+        );
+        // The zip stays where the installer put it.
+        assert!(zip.is_file());
+        // Once: a copy of MDM's own is there now.
+        assert!(place_from(d, &zip, &list, system).unwrap().is_none());
+
+        // Another build than the one the list names: refused, nothing placed.
+        let other = tempfile::tempdir().unwrap();
+        let wrong = files.path().join("other.zip");
+        zip_of(&wrong, "a build nobody checked");
+        let err = place_from(other.path(), &wrong, &list, system);
+        assert!(
+            matches!(err, Err(Error::FfmpegList(ListError::NotListed))),
+            "{err:?}"
+        );
+        assert!(own(other.path()).is_none());
+        assert!(!other.path().join("ffmpeg").join("9.1.20261207").exists());
+        // A processor the list names no build for: refused too.
+        let err = place_from(other.path(), &zip, &list, ("windows", "aarch64"));
+        assert!(
+            matches!(err, Err(Error::FfmpegList(ListError::NoBuild(_)))),
+            "{err:?}"
+        );
+        assert!(own(other.path()).is_none());
+    }
+
+    /// #2350: the copy placed from MDM's installer is updated as a downloaded one is: a signed
+    /// list naming a newer build replaces it, the placed one kept to go back to.
+    #[tokio::test]
+    async fn a_newer_listed_build_replaces_the_one_that_came_with_mdm() {
+        let files = tempfile::tempdir().unwrap();
+        let f = files.path();
+        let bundled = f.join("ffmpeg.zip");
+        zip_of(&bundled, "the build that came with MDM");
+        let old_url = "https://github.com/anefzaoui/mdm-ffmpeg/releases/download/9.1-20261207/mdm-ffmpeg-9.1-20261207-win64.zip";
+        let built_with = format!(
+            "{FORMAT}\nsequence 4\n{}",
+            own_line(&bundled, "9.1.20261207", old_url)
+        );
+        let tools = tempfile::tempdir().unwrap();
+        let d = tools.path();
+        place_from(d, &bundled, &built_with, ("windows", "x86_64"))
+            .unwrap()
+            .unwrap();
+
+        let name = "mdm-ffmpeg-9.1-20261231-win64.zip";
+        zip_of(&f.join(name), "a newer build");
+        let lab = mdm_labserver::LabServer::start(mdm_labserver::Config {
+            files: Some(f.to_owned()),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+        let key = crate::openpgp::TestKey::new();
+        let public = key.public_armored();
+        let signed = move |data: &[u8], sig: &[u8]| crate::signed_by(&public, data, sig);
+        let text = format!(
+            "{FORMAT}\nsequence 5\n{}",
+            own_line(
+                &f.join(name),
+                "9.1.20261231",
+                &lab.url(&format!("/files/{name}"))
+            )
+        );
+        std::fs::write(f.join("list.txt"), &text).unwrap();
+        std::fs::write(f.join("list.txt.sig"), key.sign(text.as_bytes())).unwrap();
+        let got = install(d, &lab.url("/files/list.txt"), "x86_64", &signed)
+            .await
+            .unwrap();
+        assert_eq!(got.latest, "9.1.20261231");
+        let now = own(d).unwrap();
+        assert_eq!(now.version, "9.1.20261231");
+        assert_eq!(std::fs::read_to_string(&now.exe).unwrap(), "a newer build");
+        assert_eq!(
+            crate::autoupdate::previous_in(&d.join("ffmpeg")).map(|p| p.version),
+            Some("9.1.20261207".to_owned())
+        );
+    }
+
+    /// #2350: the list this MDM is built with names MDM's own build for each Windows processor
+    /// its installers are made for, and the installer and the zips put that build where
+    /// [`BUNDLED`] looks for it (tools/installer/build.ps1, mdm.iss).
+    #[test]
+    fn the_installer_brings_the_build_the_list_names() {
+        let list = parse(BUILT_WITH).unwrap();
+        for arch in ["x86_64", "aarch64", "x86"] {
+            let build = list.build_for("windows", arch).unwrap();
+            assert!(list.own.contains(build), "{arch}: not MDM's own");
+        }
+        let [folder, file] = BUNDLED;
+        let ps1 = include_str!("../../../tools/installer/build.ps1").replace("\r\n", "\n");
+        assert!(
+            ps1.contains(&format!("(Join-Path $stage \"{folder}\\{file}\")")),
+            "build.ps1's zips"
+        );
+        let iss = include_str!("../../../tools/installer/mdm.iss").replace("\r\n", "\n");
+        assert!(
+            iss.contains(&format!(
+                "DestDir: \"{{app}}\\{folder}\"; DestName: \"{file}\""
+            )),
+            "mdm.iss"
+        );
     }
 }

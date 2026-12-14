@@ -89,7 +89,10 @@ Some sites want a particular User-Agent, an extra header or fewer connections, l
 - **Request headers** — one a line, `Name: value` (`Accept-Language: de`, `X-Api-Key: ...`). A header the download already has, such as the browser's **Referer**, is replaced. Headers named **Cookie** and **Authorization** stay with the site when it sends the download elsewhere; others follow it, as in other download programs.
 - **Number of connections** — the site's own number. It is the same as its exception above: a rule's number shows under **Exceptions**, and an exception shows as a rule.
 - **Always connect the way a browser does** — MDM asks the site [the way a browser connects](troubleshooting.md) from the first request, instead of only after the site turned it away ("this site lets only browsers through").
-- **Proxy** — **As in Options** (the default: [Options → Proxy / Socks](options.md#proxy--socks) decides), **No proxy** (straight to the site, whatever Options says), or **This proxy:** one of its own, typed as a download's own proxy is, `host:port`, `http://host:port`, `https://host:port`, `socks5://host:port` (`socks5h://` to have the proxy look the site's name up). **Proxy user** and **Password** are its login, if it needs one; the password is kept with MDM's other passwords (in the system's keychain), never in the settings file as it is. This replaces switching Options back and forth, or writing a proxy auto-config script, when only some sites need a proxy.
+- **Proxy** — **As in Options** (the default: [Options → Proxy / Socks](options-proxy.md) decides), **No proxy** (straight to the site, whatever Options says), or **This proxy:** one of its own, typed as a download's own proxy is, `host:port`, `http://host:port`, `https://host:port`, `socks5://host:port` (`socks5h://` to have the proxy look the site's name up). **Proxy user** and **Password** are its login, if it needs one; the password is kept with MDM's other passwords (in the system's keychain), never in the settings file as it is. This replaces switching Options back and forth, or writing a proxy auto-config script, when only some sites need a proxy.
+
+![A site rule: the site, its User-Agent, request headers, number of connections, Always connect the way a browser does, and its proxy](images/help/site-rule-edit.webp)
+*Options → Connection → Site rules... → New: one site's settings.*
 
 Each setting comes from the first rule in the list that names the site and sets it, so put a narrower rule (`dl.example.com`) above a wider one (`*.example.com`) with **Move up** and **Move down**. Rules apply to downloads MDM's engine makes, as they start or resume. The [command line](command-line.md)'s `get` and `resume` use them too, unless you give the same thing on the command line.
 
@@ -117,6 +120,7 @@ When the same file is on other servers (a project's download mirrors, say), give
 A download resumes where it stopped: after you stop it, after the connection drops, or after Windows or MDM crashes. MDM saves how far each part has got as it goes.
 
 - A connection that fails is retried on its own. The progress window's table shows **Retrying** and the reason.
+- A server that is down (it answers 500, 502, 504, or Cloudflare's 520 to 524 or 530) is waited out: the download, or a video's pieces, keeps trying for up to 10 minutes, up to 30 seconds apart, instead of failing after a few quick tries. Any progress starts the count again.
 - To continue a stopped download, select it and click **Resume** on the toolbar (or **File → Download Now**).
 - Before continuing, MDM checks that the file on the server is still the same. If it changed, the download stops with **the file changed on the server**. Use **Redownload** to start again from the beginning.
 - If **Resume capability** is **No**, the server can't send a file in parts. MDM then downloads it over one connection, and a download that stops has to start over.
@@ -176,7 +180,7 @@ downloads and the update check. It works as a kill switch: when the adapter disc
 VPN is switched off, nothing goes out through your normal connection. Running downloads stop with
 **… is not connected**, and start again by themselves when the adapter is back. The line under
 the list shows the adapter's address, or that it isn't connected. Details in
-[Options → Proxy / Socks](options.md#proxy--socks) and, for torrents, in
+[Options → Proxy / Socks](options-proxy.md) and, for torrents, in
 [Torrents and your security](torrent-security.md).
 
 ## The DNS
@@ -184,7 +188,7 @@ the list shows the adapter's address, or that it isn't connected. Details in
 **Options → Connection → DNS** chooses who turns the servers' names into addresses: the system's
 DNS (the default), or an encrypted one (DNS over HTTPS or TLS) such as Cloudflare, Google, Quad9,
 AdGuard, NextDNS or your own. With a network adapter chosen, MDM asks it through the adapter, so
-the names stay inside your VPN too. See [Options → Connection](options.md#connection).
+the names stay inside your VPN too. See [Options → Connection](options-connection.md#dns).
 
 ## Speed Limiter
 

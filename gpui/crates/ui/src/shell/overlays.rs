@@ -1600,11 +1600,23 @@ impl Shell {
                     .occlude()
                     .track_focus(&sheet.focus)
                     .focus_trap("add-sheet", &sheet.focus)
+                    // Enter presses the sheet's button wherever the focus is,
+                    // a check box included: taken before the control sees it,
+                    // so it never just ticks the box (#3182).
+                    .capture_key_down(cx.listener(
+                        |this, event: &KeyDownEvent, window, cx| {
+                            if event.keystroke.key.as_str() == "enter"
+                                && !event.keystroke.modifiers.platform
+                                && !event.keystroke.modifiers.control
+                            {
+                                cx.stop_propagation();
+                                this.confirm_add(window, cx);
+                            }
+                        },
+                    ))
                     .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
-                        match event.keystroke.key.as_str() {
-                            "escape" => this.close_add(window, cx),
-                            "enter" => this.confirm_add(window, cx),
-                            _ => {}
+                        if event.keystroke.key.as_str() == "escape" {
+                            this.close_add(window, cx);
                         }
                     }))
                     .rounded(layout::RADIUS_XL)
@@ -2142,6 +2154,27 @@ impl Shell {
         cx.notify();
     }
 
+    /// The confirm dialog's Yes: the rows go, with their files when the box is
+    /// ticked, and "Don't show this dialog again" turns the question off. The
+    /// button and Enter (#3182) both come here.
+    pub(crate) fn accept_confirm(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(dialog) = self.surfaces.confirm_dialog.take() else {
+            return;
+        };
+        if dialog.dont_show {
+            self.settings.confirm_delete = false;
+            self.persist();
+        }
+        if dialog.files {
+            let failures = self.trash_rows(&dialog.ids, cx);
+            self.report_delete_failures(failures, window, cx);
+        } else {
+            self.remove_rows(&dialog.ids, cx);
+        }
+        window.focus(&self.focus.clone(), cx);
+        cx.notify();
+    }
+
     /// Upstream's ConfirmDelete: the sentence, the file box, the warning about
     /// finished files, Yes / No, and "don't show again". Tab stays inside.
     pub(crate) fn confirm_dialog_view(
@@ -2151,7 +2184,6 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let text = dialog.text.clone();
-        let ids = dialog.ids.clone();
         let count = dialog.count;
         let files = dialog.files;
         let finished = dialog.finished;
@@ -2203,6 +2235,20 @@ impl Shell {
                     .occlude()
                     .track_focus(&dialog.focus)
                     .focus_trap("confirm-dialog", &dialog.focus)
+                    // Enter is the dialog's OK wherever the focus is: on a
+                    // check box it would otherwise just tick it, as Windows
+                    // does not (#3182). Taken before the control sees it.
+                    .capture_key_down(cx.listener(
+                        |this, event: &KeyDownEvent, window, cx| {
+                            if event.keystroke.key.as_str() == "enter"
+                                && !event.keystroke.modifiers.platform
+                                && !event.keystroke.modifiers.control
+                            {
+                                cx.stop_propagation();
+                                this.accept_confirm(window, cx);
+                            }
+                        },
+                    ))
                     .child(
                         div()
                             .text_sm()
@@ -2276,20 +2322,8 @@ impl Shell {
                                     .label(tr("Yes"))
                                     .danger()
                                     .on_click(cx.listener(
-                                        move |this, _: &ClickEvent, window, cx| {
-                                            this.surfaces.confirm_dialog = None;
-                                            if dont_show {
-                                                this.settings.confirm_delete = false;
-                                                this.persist();
-                                            }
-                                            if files {
-                                                let failures = this.trash_rows(&ids, cx);
-                                                this.report_delete_failures(failures, window, cx);
-                                            } else {
-                                                this.remove_rows(&ids, cx);
-                                            }
-                                            window.focus(&this.focus.clone(), cx);
-                                            cx.notify();
+                                        |this, _: &ClickEvent, window, cx| {
+                                            this.accept_confirm(window, cx);
                                         },
                                     )),
                             ),

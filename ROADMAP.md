@@ -876,6 +876,10 @@ Everything below ships together, in version 0.6.0, the next release.
 - ✅ Why MDM can't connect while the browser can: the cause found on the computer (an antivirus
   or firewall, a Windows Firewall rule, a proxy, the DNS, a VPN) and the steps for that program,
   once ([#2545](https://github.com/anefzaoui/misterdownloadmanager/issues/2545))
+- ✅ Big downloads no longer frozen by anti-ransomware protection: the download list is backed up
+  from the copy MDM last saved, without the read-then-replace pattern that tools such as Acronis
+  Active Protection take for ransomware
+  ([#2606](https://github.com/anefzaoui/misterdownloadmanager/issues/2606))
 - ✅ Windows 7 without a graphics driver: Mesa's software renderer (llvmpipe) offered, installed
   and drawn with, as on Windows 10 and 11, on 64-bit and 32-bit Windows 7
   ([#2651](https://github.com/anefzaoui/misterdownloadmanager/issues/2651))

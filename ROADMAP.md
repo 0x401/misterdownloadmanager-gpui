@@ -3532,6 +3532,8 @@ These ship in a later version, when they're ready.
   ([#3218](https://github.com/anefzaoui/misterdownloadmanager/issues/3218))
 - ✅ Website: the What's new page's links to the project's own files (contributing, releasing,
   the Android notes) open their page on the site or the file on GitHub
+- ✅ Website: 0.6.0's pages and the new help pages translated into all 21 languages (each 99.5% or
+  more; the few texts left come with the next run)
 - ✅ Help: how-to guides that answer the questions people ask, each step by step with a picture of
   the window and the control to use ringed: catching or leaving downloads, magnet links and
   seeding, videos and playlists, connections, proxies and retries, queues, folders and archives,

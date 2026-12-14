@@ -60,12 +60,17 @@ fn priority_label(priority: mdm_core::torrent::FilePriority) -> String {
     .to_owned()
 }
 
-/// The peer's own name when it sent one, else the transport librqbit saw.
+/// The peer's own name when it sent one, else the transport librqbit saw,
+/// said encrypted when its connection is (#2654), as the original's Peers tab
+/// does: a peer whose program is unknown reads "Encrypted" alone.
 fn peer_client(peer: &mdm_core::torrent::Peer) -> String {
-    peer.client
-        .clone()
-        .or_else(|| peer.kind.clone())
-        .unwrap_or_else(|| "—".to_owned())
+    let name = peer.client.clone().or_else(|| peer.kind.clone());
+    match (peer.encrypted, name) {
+        (false, Some(name)) => name,
+        (false, None) => "—".to_owned(),
+        (true, Some(name)) => fmt(tr("{client}, encrypted"), &[("client", &name)]),
+        (true, None) => tr("Encrypted").to_owned(),
+    }
 }
 
 /// Fold the piece map into a fixed number of columns: two means every piece in
@@ -2329,6 +2334,8 @@ fn torrent_peers(t: &Tokens, swarm: &mdm_core::torrent::Swarm) -> AnyElement {
         .text_color(t.text_tertiary)
         .child(div().w(rems(16.0)).child(tr("Address")))
         .child(div().w(rems(12.0)).child(tr("Client")))
+        // The original's narrow column: Yes, or nothing for a plain connection.
+        .child(div().w(rems(5.0)).child(tr("Encrypted")))
         .child(div().flex_1().child(tr("Received")))
         .child(div().w(rems(7.0)).text_right().child(tr("Sent")));
     let mut rows = v_flex()
@@ -2356,6 +2363,12 @@ fn torrent_peers(t: &Tokens, swarm: &mdm_core::torrent::Swarm) -> AnyElement {
                         .truncate()
                         .text_color(t.text_secondary)
                         .child(peer_client(peer)),
+                )
+                .child(
+                    div()
+                        .w(rems(5.0))
+                        .text_color(t.text_secondary)
+                        .child(if peer.encrypted { tr("Yes") } else { "" }),
                 )
                 .child(div().flex_1().min_w_0().truncate().child(bytes(peer.fetched)))
                 .child(div().w(rems(7.0)).text_right().child(bytes(peer.uploaded))),

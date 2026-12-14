@@ -12,6 +12,7 @@ use serde_json::{Map, Value};
 
 use crate::queue::Schedule;
 use crate::task::Category;
+use crate::torrent::Encryption;
 
 /// This program's own settings, beside the original's `downloads.json`.
 /// Only what the original has no field for lives here: everything both
@@ -366,6 +367,12 @@ pub struct Settings {
     /// does. HTTP proxies are ignored: UDP trackers and DHT would bypass them.
     #[serde(default)]
     pub torrent_proxy: bool,
+    /// Torrent settings → Encryption (#2654, #3131): connections to peers
+    /// encrypted when the peer can (Prefer, the original's default), always
+    /// (Require: plain peers refused) or never. Changed here, it takes effect
+    /// on the connections made from then on.
+    #[serde(default = "default_torrent_encryption")]
+    pub torrent_encryption: Encryption,
     /// Stop sharing a finished torrent at this ratio (in percent) and/or after
     /// this many minutes. Since upstream #2577 the ratio limit is on by
     /// default at 1.00, as the guard rail that keeps a finished torrent from
@@ -570,6 +577,41 @@ pub fn default_torrent_upload() -> u32 {
     100
 }
 
+/// Encrypted connections when the peer can, as the original ships it (#2654):
+/// the engine's own default is plain only, which would drop the encryption
+/// everybody else expects.
+pub fn default_torrent_encryption() -> Encryption {
+    Encryption::Prefer
+}
+
+/// Torrent settings → Encryption (#2654), in the original's list's order: the
+/// value the settings keep in `gpui.json` (the engine's own spelling, which is
+/// also the original's), and the words the page shows.
+pub const ENCRYPTION_CHOICES: [(&str, Encryption); 3] = [
+    ("prefer", Encryption::Prefer),
+    ("require", Encryption::Require),
+    ("disabled", Encryption::Disabled),
+];
+
+/// The [`ENCRYPTION_CHOICES`] value `e` is.
+pub fn encryption_choice(e: Encryption) -> &'static str {
+    ENCRYPTION_CHOICES
+        .iter()
+        .find(|(_, policy)| *policy == e)
+        .map(|(value, _)| *value)
+        .unwrap_or("prefer")
+}
+
+/// The policy [`ENCRYPTION_CHOICES`]'s `value` means (anything else: Prefer,
+/// the original's own fallback).
+pub fn encryption_of(value: &str) -> Encryption {
+    ENCRYPTION_CHOICES
+        .iter()
+        .find(|(choice, _)| *choice == value)
+        .map(|(_, policy)| *policy)
+        .unwrap_or(Encryption::Prefer)
+}
+
 /// Debrid routing is on by default, as upstream has it: it only affects links
 /// whose host a configured account actually takes.
 pub fn default_debrid_on() -> bool {
@@ -720,6 +762,7 @@ impl Default for Settings {
             torrent_stop_minutes: default_torrent_minutes(),
             torrent_upload_on: false,
             torrent_upload_kb: default_torrent_upload(),
+            torrent_encryption: default_torrent_encryption(),
             keep_private_downloads: false,
             close_to_tray: default_close_to_tray(),
             tray_panel: default_tray_panel(),
@@ -1022,6 +1065,7 @@ impl Settings {
             "torrent_stop_minutes" => self.torrent_stop_minutes,
             "torrent_upload_on" => self.torrent_upload_on,
             "torrent_upload_kb" => self.torrent_upload_kb,
+            "torrent_encryption" => self.torrent_encryption,
             "torrent_extra_trackers" => &self.torrent_extra_trackers,
             "language" => &self.lang,
             // Site rules are not shared: the original keeps a rule's
@@ -1159,6 +1203,7 @@ impl Settings {
             "torrent_stop_minutes" => torrent_stop_minutes,
             "torrent_upload_on" => torrent_upload_on,
             "torrent_upload_kb" => torrent_upload_kb,
+            "torrent_encryption" => torrent_encryption,
             "torrent_extra_trackers" => torrent_extra_trackers,
         );
         if let Some(value) = shared.get("language") {
@@ -1430,6 +1475,7 @@ mod tests {
             torrent_stop_minutes: 90,
             torrent_upload_on: true,
             torrent_upload_kb: 200,
+            torrent_encryption: Encryption::Require,
             keep_private_downloads: true,
             close_to_tray: true,
             tray_panel: true,
@@ -1797,5 +1843,32 @@ mod tests {
         assert!(back.exit_when_all_done);
         assert_eq!(back.duplicate_action, 2);
         assert_eq!(back.user_agent, "Mozilla/5.0 (MDM test)");
+    }
+
+    /// Torrent settings → Encryption (#2654): the three choices keep the
+    /// engine's own spelling, which is also the original's, so both programs
+    /// read each other's choice; a list saved before this setting existed, or
+    /// one with a value neither knows, gets Prefer.
+    #[test]
+    fn encryption_choice_shares_the_originals_spelling() {
+        for (value, policy) in ENCRYPTION_CHOICES {
+            assert_eq!(encryption_choice(policy), value);
+            assert_eq!(encryption_of(value), policy);
+        }
+        assert_eq!(encryption_of("something else"), Encryption::Prefer);
+        assert_eq!(Settings::default().torrent_encryption, Encryption::Prefer);
+
+        // The original's file, as it writes it.
+        let shared: Map<String, Value> =
+            serde_json::from_str(r#"{"torrent_encryption": "require"}"#).unwrap();
+        let mut read = Settings::default();
+        read.apply_shared(&shared);
+        assert_eq!(read.torrent_encryption, Encryption::Require);
+        let patch = read.shared_patch(&Map::new());
+        assert_eq!(patch["torrent_encryption"], "require");
+
+        // A gpui.json from before the setting: no key, so Prefer.
+        let old: Settings = serde_json::from_str("{}").unwrap();
+        assert_eq!(old.torrent_encryption, Encryption::Prefer);
     }
 }

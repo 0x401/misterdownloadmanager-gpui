@@ -13,8 +13,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 pub use mdm_torrent::{
-    FileEntry, FilePriority, Lookup, LookupStatus, Meta, Peer, Phase, Source, Stats, Swarm,
-    SwarmFile, TorrentError,
+    Encryption, FileEntry, FilePriority, Lookup, LookupStatus, Meta, Peer, Phase, Source, Stats,
+    Swarm, SwarmFile, TorrentError,
 };
 
 use crate::settings::{ProxyMode, ProxySettings, Settings};
@@ -310,6 +310,9 @@ struct SessionPlan {
     lsd: bool,
     proxy: Option<String>,
     blocklist: Option<std::path::PathBuf>,
+    /// Torrent settings → Encryption (#2654): the policy a session started
+    /// again after an idle stop is given, as the entry one had.
+    encryption: Encryption,
 }
 
 /// Owns the torrent session: started at launch, and again when a torrent comes
@@ -360,6 +363,7 @@ impl TorrentHub {
         cfg.utp = settings.torrent_utp;
         cfg.dht = settings.torrent_dht;
         cfg.lsd = settings.torrent_lsd;
+        cfg.encryption = settings.torrent_encryption;
         let blocklist = blocklist_file(&settings.torrent_blocklist, &runtime);
         cfg.blocklist = blocklist.clone();
         let (session, startup_error) = match runtime.block_on(mdm_torrent::Torrents::start(cfg)) {
@@ -382,6 +386,7 @@ impl TorrentHub {
                 .then(|| torrent_proxy(&settings.proxy))
                 .flatten(),
             blocklist,
+            encryption: settings.torrent_encryption,
         };
         Some(Self {
             runtime,
@@ -409,6 +414,9 @@ impl TorrentHub {
         *self.upload_cap.lock().unwrap() = upload_limit(settings);
         if let Some(session) = self.session() {
             session.set_upload_limit(upload_limit(settings));
+            // Encryption takes effect on the connections made from now on, so
+            // the running session gets it too, not only the next one.
+            session.set_encryption(settings.torrent_encryption);
         }
     }
 
@@ -432,6 +440,7 @@ impl TorrentHub {
         cfg.dht = self.plan.dht;
         cfg.lsd = self.plan.lsd;
         cfg.blocklist = self.plan.blocklist.clone();
+        cfg.encryption = self.plan.encryption;
         let (started, error) = match self.runtime.block_on(mdm_torrent::Torrents::start(cfg)) {
             Ok(session) => (Some(Arc::new(session)), None),
             Err(why) => (None, Some(why.to_string())),

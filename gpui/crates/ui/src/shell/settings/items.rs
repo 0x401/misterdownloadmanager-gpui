@@ -1712,6 +1712,23 @@ pub(crate) fn complex_items(
                 |shell| shell.settings.torrent_lsd,
                 |shell, on| shell.settings.torrent_lsd = on,
             ),
+            // Protocol encryption (MSE/PE, #2654): the original's own choice of
+            // three, as its Torrent settings window has it. Changed here, it
+            // applies to the connections made from then on, session or not.
+            dropdown_item(
+                entity.clone(),
+                tr("Encryption:"),
+                vec![tr("Encrypt"), "MSE", tr("Peers")],
+                vec![
+                    (tr("Prefer encrypted connections"), "prefer"),
+                    (tr("Require encrypted connections"), "require"),
+                    (tr("Off (plain connections only)"), "disabled"),
+                ],
+                |shell| mdm_core::settings::encryption_choice(shell.settings.torrent_encryption),
+                |shell, value| {
+                    shell.settings.torrent_encryption = mdm_core::settings::encryption_of(value);
+                },
+            ),
             switch_item(
                 entity.clone(),
                 tr("Use the proxy (Options → Proxy / Socks, SOCKS5)"),

@@ -102,3 +102,9 @@ column	Average speed	平均速度
 	A download that fails because of the network, a busy or unreachable server or a timeout starts again by itself this many times, a short wait apart, and goes on from where it stopped. It keeps its place in its queue meanwhile. Never for a missing file, a refused password or a full disk. 0: off	因网络、服务器繁忙或无响应、超时而失败的下载会自动重试这么多次，两次之间短暂等待，并从断点继续。重试期间它在队列里保留原来的位置。文件不存在、密码被拒绝或磁盘已满时从不重试。0：不重试
 	Retrying in {n} s ({try} of {of})	{n} 秒后重试（第 {try} 次，共 {of} 次）
 	Create a folder for each torrent	为每个种子创建文件夹
+	Encryption:	加密：
+	Prefer encrypted connections	优先使用加密连接
+	Require encrypted connections	仅允许加密连接
+	Off (plain connections only)	关闭（仅明文连接）
+	Encrypted	已加密
+	{client}, encrypted	{client}，已加密

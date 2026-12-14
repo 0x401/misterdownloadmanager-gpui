@@ -14,12 +14,18 @@ Short answers to the questions people ask about Mister Download Manager, each wi
 - [What does "this site lets only browsers through; Alt+click the link" mean?](guide-site-lets-only-browsers-through.md)
 - [Tutorial: catch downloads from your browser](guide-catch-browser-downloads.md)
 
+## Adding downloads
+
+- [How do I download from Google Drive?](adding-downloads.md#google-drive-links) Also: Docs, Sheets and Slides, and "Google Drive won't give this file now".
+- [How do I download every file in a folder (an FTP folder, an "Index of" page)?](link-grabber.md#folders)
+
 ## Torrents and magnet links
 
 - [How do I stop MDM from catching magnet links?](guide-stop-magnet-links.md) Also: `.torrent` files, and making MDM open them.
 - [How do I stop MDM from seeding after a torrent finishes?](guide-stop-seeding.md) Also: share limits and the upload speed.
 - [How do I download only some files of a torrent?](guide-torrent-some-files.md)
 - [Why does Windows Firewall ask about MDM when a torrent starts?](guide-torrent-firewall.md)
+- [How do I watch a torrent's video while it downloads (sequential download)?](torrents.md#download-in-order)
 
 ## Video
 
@@ -29,6 +35,7 @@ Short answers to the questions people ask about Mister Download Manager, each wi
 - [How do I download a video's subtitles?](guide-video-subtitles.md)
 - [How do I download a whole YouTube playlist or channel?](guide-video-playlist.md) Also: numbered file names.
 - [Tutorial: download a video from a page](guide-video-from-page.md)
+- [Which sites can MDM download videos from? (Instagram, Facebook, TikTok, X...)](video.md)
 
 ## Speed and connections
 
@@ -56,6 +63,7 @@ Short answers to the questions people ask about Mister Download Manager, each wi
 - [How do I make MDM extract ZIP and RAR files by itself?](guide-extract-archives.md) Also: passwords, and testing an archive.
 - [Tutorial: find a download in a long list](guide-find-in-long-list.md)
 - [Tutorial: carry MDM on a USB stick](guide-usb-stick.md)
+- [On Linux, why does Open folder use another file manager, without the file selected?](download-list.md#dragging-files-out-of-the-list)
 
 ## Phone and other computers
 
@@ -69,6 +77,8 @@ Short answers to the questions people ask about Mister Download Manager, each wi
 - [How do I update MDM to the newest version?](guide-update-mdm.md) Also: which version you have.
 - [How do I change MDM's language, or turn on dark mode?](guide-change-language.md) Also: the theme and the size.
 - [Tutorial: download a file](guide-first-download.md)
+- [MDM's window is black, blank, flickers or freezes](troubleshooting.md#the-window-freezes-or-draws-wrongly): draw it another way, with **View → Draw with**.
+- [How do I stop MDM's windows from sliding and animating?](keyboard-shortcuts.md) Windows' Animation effects, followed.
 
 ## Something else?
 

@@ -3545,6 +3545,10 @@ These ship in a later version, when they're ready.
 - 🔄 Linux: MDM as a Flatpak. Its description for software centres and its desktop entry are
   ready, and a copy running as a Flatpak leaves its updates to Flatpak; the Flathub listing comes
   next ([#2742](https://github.com/anefzaoui/misterdownloadmanager/issues/2742))
+- ✅ Help: more questions in the words people search with: sequential torrent downloads, a black
+  or blank window, Google Drive, a whole FTP folder or "Index of" page, Instagram and Facebook
+  videos, Open folder's file manager on Linux, and less motion with Windows' Animation effects off
+  ([the guides](docs/how-to.md), [#3154](https://github.com/anefzaoui/misterdownloadmanager/issues/3154))
 - 🔄 Automatic crash, freeze and error reports, for those who agree: a relay files each problem
   as one GitHub issue, kept up to date, with nothing personal in it; the relay and the report MDM
   would send, with its checks, are done; the crash report window's **Send automatically** and

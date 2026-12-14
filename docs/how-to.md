@@ -46,6 +46,9 @@ Short answers to the questions people ask about Mister Download Manager, each wi
 ## Files and folders
 
 - [How do I change where MDM saves downloads?](guide-change-download-folder.md) Also: one folder for everything, and categories of your own.
+- [How do I keep every category's folder inside one folder?](guide-change-download-folder.md#one-parent-folder) Also: why a download went to another folder, and why the folder box is greyed.
+- [How do I rename a download, or move it to another folder?](guide-rename-or-move-download.md) Also: where a download is while it downloads.
+- [How do I download many links at once?](guide-download-many-links.md) Copied links, a text file, a whole page, numbered files.
 - [What does MDM do when I download a file I already have?](guide-duplicate-downloads.md)
 - [How do I delete a download and its file?](guide-delete-download-and-file.md)
 - [How do I make MDM extract ZIP and RAR files by itself?](guide-extract-archives.md) Also: passwords, and testing an archive.

@@ -3532,6 +3532,10 @@ These ship in a later version, when they're ready.
   the phone, moving to a new computer, updating, language, starting and closing MDM; the website
   marks each guide's question and answer, and its steps, for search engines
   ([the guides](docs/how-to.md), [#3154](https://github.com/anefzaoui/misterdownloadmanager/issues/3154))
+- ✅ Help: more answers in the words people search with: every category's folder inside one
+  folder (General's), why a download went to another folder or the folder box is greyed,
+  renaming or moving a download, and many links at once
+  ([the guides](docs/how-to.md), [#556](https://github.com/anefzaoui/misterdownloadmanager/issues/556))
 - 🔄 Linux: MDM as a Flatpak. Its description for software centres and its desktop entry are
   ready, and a copy running as a Flatpak leaves its updates to Flatpak; the Flathub listing comes
   next ([#2742](https://github.com/anefzaoui/misterdownloadmanager/issues/2742))

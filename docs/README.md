@@ -92,6 +92,9 @@ These pages explain each part of the program. The tutorials walk through the thi
   - [Shut down when downloads finish](guide-shut-down-when-done.md) — turn the computer off, or close MDM, when done.
   - [One download at a time](guide-one-download-at-a-time.md) — a queue that runs one file after the other.
   - [Change the download folder](guide-change-download-folder.md) — each category's folder, one folder for all, your own categories.
+  - [Every category inside one folder](guide-change-download-folder.md#one-parent-folder) — set General's folder; the categories' folders follow it.
+  - [Rename or move a download](guide-rename-or-move-download.md) — before it starts, after it finishes, or stopped part-way.
+  - [Download many links at once](guide-download-many-links.md) — copied links, a text file, a whole page, numbered files.
   - [Duplicate downloads](guide-duplicate-downloads.md) — what MDM does with a link it already has.
   - [Delete a download and its file](guide-delete-download-and-file.md) — with the file, or only from the list.
   - [Stop MDM starting with Windows](guide-start-with-windows.md) — or start it with Windows.

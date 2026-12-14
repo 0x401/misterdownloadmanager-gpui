@@ -3523,6 +3523,10 @@ These ship in a later version, when they're ready.
 
 ### Being built
 
+- ✅ Help: what a download's error means and what to do (403 Forbidden, 404, an expired link, a
+  busy server, a missing drive), why a download starts before Start Download, the two windows a
+  download opens, and one Download complete window for many downloads
+  ([the guides](docs/how-to.md), [#3154](https://github.com/anefzaoui/misterdownloadmanager/issues/3154))
 - ✅ Website: the home page shows every system MDM runs on, in one row above "Created and
   maintained by", the same logos as the README's strip
   ([#3218](https://github.com/anefzaoui/misterdownloadmanager/issues/3218))

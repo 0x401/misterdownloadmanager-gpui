@@ -9,6 +9,7 @@ Short answers to the questions people ask about Mister Download Manager, each wi
 - [How do I stop MDM from catching downloads from a site?](guide-stop-catching-downloads.md) Also: one file type, one browser, one click, copied links, or the browser integration as a whole.
 - [How do I hide the Download video button over videos?](guide-hide-video-button.md) Everywhere, on one site, or smaller.
 - [How do I start downloads without the Download File Info window?](guide-skip-download-windows.md) Also: the progress window and the Download complete window.
+- [Why does a download start before I click Start Download?](guide-skip-download-windows.md#starts-before-start) Also: [two windows open when a download starts](guide-skip-download-windows.md#two-windows), [the progress window won't minimize to the taskbar](guide-skip-download-windows.md#progress-on-taskbar), [one Download complete window for a playlist or a batch](guide-skip-download-windows.md#download-complete).
 - [Why doesn't MDM catch my downloads?](guide-mdm-not-catching-downloads.md) The checks, in order.
 - [What does "this site lets only browsers through; Alt+click the link" mean?](guide-site-lets-only-browsers-through.md)
 - [Tutorial: catch downloads from your browser](guide-catch-browser-downloads.md)
@@ -35,6 +36,7 @@ Short answers to the questions people ask about Mister Download Manager, each wi
 - [How do I use a proxy or my VPN with MDM?](guide-use-proxy.md)
 - [How do I make MDM retry failed downloads by itself?](guide-retry-failed-downloads.md) Also: a download stuck at 99%.
 - [Tutorial: keep some speed for everything else](guide-keep-speed-for-everything-else.md)
+- [What does a download's error mean?](guide-download-error-messages.md) 403 Forbidden, 404 Not Found, the link expired, the server is busy, a missing drive.
 - [Tutorial: resume a broken download](guide-resume-broken-download.md)
 
 ## Queues and scheduling

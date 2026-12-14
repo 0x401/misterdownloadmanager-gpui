@@ -79,7 +79,7 @@ These pages explain each part of the program. The tutorials walk through the thi
   - [Stop catching a site's downloads](guide-stop-catching-downloads.md) — a site, a file type, a browser or one click left to the browser.
   - [Stop catching magnet links](guide-stop-magnet-links.md) — leave magnet links and `.torrent` files to another program.
   - [Hide the Download video button](guide-hide-video-button.md) — everywhere, on one site, or smaller.
-  - [Start downloads without windows](guide-skip-download-windows.md) — no Download File Info, progress or Download complete window.
+  - [Start downloads without windows](guide-skip-download-windows.md) — no Download File Info, progress or Download complete window; why one starts before Start Download.
   - [Stop seeding torrents](guide-stop-seeding.md) — stop sharing after a torrent finishes, or limit it.
   - [Download some files of a torrent](guide-torrent-some-files.md) — untick what you don't want.
   - [Torrents and Windows Firewall](guide-torrent-firewall.md) — why MDM asks, and what each answer does.
@@ -103,6 +103,7 @@ These pages explain each part of the program. The tutorials walk through the thi
   - ["This site lets only browsers through"](guide-site-lets-only-browsers-through.md) — Alt+click, or a site rule.
   - [A whole playlist or channel](guide-video-playlist.md) — every video, one quality, numbered names.
   - [Retry failed downloads](guide-retry-failed-downloads.md) — start again by itself, and a download stuck at 99%.
+  - [What a download's error means](guide-download-error-messages.md) — 403 Forbidden, 404, the link expired, a busy server, a missing drive.
   - [Extract archives by themselves](guide-extract-archives.md) — ZIP, RAR, 7z, with their passwords.
   - [Send a download to your phone](guide-send-to-phone.md) — or control MDM from the phone's browser.
   - [Move MDM to a new computer](guide-move-to-new-computer.md) — the list and the settings, or the settings only.

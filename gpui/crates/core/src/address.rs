@@ -32,6 +32,48 @@ pub fn parse_address(typed: &str) -> Result<Url, ParseError> {
     }
 }
 
+/// What makes two addresses one download (#2666): the same torrent for magnet
+/// links (their `xt=urn:btih:` hash), else the same address but for its
+/// `#fragment`, which no server ever sees. The query is part of it: `?v=2` is
+/// another file.
+pub fn download_key(address: &str) -> String {
+    let address = address.trim();
+    if let Some(hash) = magnet_hash(address) {
+        return format!("magnet:{hash}");
+    }
+    match Url::parse(address) {
+        Ok(mut url) => {
+            url.set_fragment(None);
+            url.into()
+        }
+        Err(_) => address.to_owned(),
+    }
+}
+
+/// Whether `a` and `b` name the same download, the way the clipboard watch
+/// tells a copied link from one the list already has (#2666).
+pub fn same_download(a: &str, b: &str) -> bool {
+    download_key(a) == download_key(b)
+}
+
+/// The info hash a magnet link names, lowercased: `btih`'s hex or base32, or
+/// `btmh`'s multihash. None for anything else, links without one included.
+fn magnet_hash(link: &str) -> Option<String> {
+    if !link
+        .get(..8)
+        .is_some_and(|head| head.eq_ignore_ascii_case("magnet:?"))
+    {
+        return None;
+    }
+    link.split(['?', '&'])
+        .find_map(|part| {
+            part.strip_prefix("xt=urn:btih:")
+                .or_else(|| part.strip_prefix("xt=urn:btmh:"))
+        })
+        .filter(|hash| !hash.is_empty())
+        .map(str::to_lowercase)
+}
+
 /// The Referer a browser would send for `url` from page `referrer`: its default
 /// strict-origin-when-cross-origin policy — the whole address on the same site,
 /// only the origin across sites, nothing from https down to http.
@@ -78,6 +120,34 @@ mod tests {
             Err(ParseError::RelativeUrlWithoutBase)
         ));
         assert!(parse_address("").is_err());
+    }
+
+    #[test]
+    fn one_download_is_one_key() {
+        // Its fragment changes nothing: no server sees it.
+        assert!(same_download(
+            "https://files.example/dl/pack.zip#part2",
+            "https://files.example/dl/pack.zip"
+        ));
+        // Its query does: another version is another file.
+        assert!(!same_download(
+            "https://files.example/dl/pack.zip?v=2",
+            "https://files.example/dl/pack.zip?v=1"
+        ));
+        // Two magnet links of one torrent, written differently.
+        assert!(same_download(
+            "magnet:?xt=urn:btih:0123456789ABCDEF0123456789abcdef01234567&dn=a",
+            "MAGNET:?dn=b&xt=urn:btih:0123456789abcdef0123456789abcdef01234567"
+        ));
+        assert!(!same_download(
+            "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567",
+            "magnet:?xt=urn:btih:89abcdef0123456789abcdef0123456789abcdef"
+        ));
+        // A magnet link and a plain address are never the same download.
+        assert!(!same_download(
+            "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567",
+            "https://files.example/dl/pack.zip"
+        ));
     }
 
     #[test]

@@ -289,6 +289,16 @@ impl Shell {
         if !mdm_engine::supported(&url) {
             return;
         }
+        // A link the list already has, finished or not, is not offered again
+        // (#2666): the panel would ask what the row already answers. Add URL
+        // still takes it, and the duplicate rule decides what happens then.
+        if self
+            .tasks
+            .iter()
+            .any(|task| mdm_core::address::same_download(&task.source, url.as_str()))
+        {
+            return;
+        }
         let name = mdm_engine::naming::file_name(None, &url);
         if !self.settings.clipboard_offers(&name) {
             return;

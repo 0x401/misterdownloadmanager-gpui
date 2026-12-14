@@ -609,6 +609,9 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ Dialogs: Enter on a focused check box, radio button or tab presses OK only, as in Windows;
+  Space ticks the box (it ticked the box and pressed OK, so Options closed and lost the tick)
+  (in [#2728](https://github.com/anefzaoui/misterdownloadmanager/issues/2728))
 - ✅ Windows: MDM's own ffmpeg comes in the installer and the zips (x64, ARM64 and 32-bit) and is
   put in place at the first start, so a video's first download needs no ffmpeg download and works
   behind networks that block helper downloads; it is updated as a downloaded copy is, and an ffmpeg

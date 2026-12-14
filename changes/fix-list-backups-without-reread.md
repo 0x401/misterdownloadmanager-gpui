@@ -1,3 +1,0 @@
-### Fixed
-
-- **MDM no longer suspended by anti-ransomware protection during big downloads** ([#2606](https://github.com/anefzaoui/misterdownloadmanager/issues/2606)): before every save of the download list, MDM read the whole list file again to make its backups, then replaced it. Behaviour-based protection tools such as Acronis Active Protection count that read-then-replace as ransomware, and suspended MDM ("Not responding", downloads stopped) a few minutes into large downloads. The backups are now made from the list MDM last saved, without reading the file again. Found and fixed by @ahmedsadman.

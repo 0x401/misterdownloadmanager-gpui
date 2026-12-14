@@ -179,12 +179,15 @@ def published(tail: str) -> bool:
 
 
 def mac_file(arch: str) -> str:
-    """The .dmg for a Mac with `arch` (arm64, x86_64): one per processor (#25), or the one
-    universal .dmg of a release from before."""
-    universal = f"MisterDownloadManager-{VERSION}-macos-universal-experimental.dmg"
-    if any(a.get("name") == universal for a in LATEST.get("assets", [])):
-        return f"{RELEASE}-macos-universal-experimental.dmg"
-    return f"{RELEASE}-macos-{arch}-experimental.dmg"
+    """The .dmg for a Mac with `arch` (arm64, x86_64): one per processor (#25), named without
+    "-experimental" from version 0.6.0 (tools/installer/build-macos.sh), with it in a release from
+    before, or the one universal .dmg of a release from before that."""
+    names = {a.get("name") for a in LATEST.get("assets", [])}
+    for tail in (f"macos-{arch}.dmg", f"macos-{arch}-experimental.dmg", "macos-universal-experimental.dmg"):
+        if f"MisterDownloadManager-{VERSION}-{tail}" in names:
+            return f"{RELEASE}-{tail}"
+    # The release's list isn't known (offline): the name its version had.
+    return f"{RELEASE}-macos-{arch}" + ("-experimental" if contributors.vparts(VERSION) < contributors.vparts("0.6.0") else "") + ".dmg"
 
 
 def linux_file(ext: str) -> str:

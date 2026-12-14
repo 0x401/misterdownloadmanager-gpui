@@ -1,6 +1,6 @@
 # Roadmap
 
-What's in version 0.5.2, what's done for version 0.6.0, what's being built, and what's
+What's in version 0.6.0, released on 2026-12-14, what's being built, and what's
 planned. Each item links to its issue, where the details and the discussion are. Released
 changes are in [CHANGELOG.md](CHANGELOG.md). Bug reports are welcome in
 [Issues](https://github.com/anefzaoui/misterdownloadmanager/issues), ideas in
@@ -263,7 +263,7 @@ Everything below ships together, in version 0.5.0.
 - ✅ Themes compared with the real systems: Aero's title bar one smooth glass gradient (no step
   across its middle) with Windows 7's joined caption buttons, Metro's red Close at rest, Aqua's
   red, amber and green buttons ([#45](https://github.com/anefzaoui/misterdownloadmanager/issues/45))
-- ✅ macOS (experimental): the style themes draw their own title bar in the main window, as on
+- ✅ macOS: the style themes draw their own title bar in the main window, as on
   Windows, in place of macOS's own; it moves the window, resizes from the edges, and a
   double-click does what System Settings says
   ([#45](https://github.com/anefzaoui/misterdownloadmanager/issues/45))
@@ -607,8 +607,14 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 ## Version 0.6.0
 
-Everything below ships together, in version 0.6.0, the next release.
+Released on 2026-12-14: everything below is in version 0.6.0.
 
+- ✅ Version 0.6.0 released: every program, package and the browser add-on say `0.6.0`, the
+  changelog has its section, and the release workflow builds a release without code signing only
+  when the maintainer chooses it, never by accident; an add-on version already sent to
+  addons.mozilla.org counts as sent; macOS and Windows 7 are no longer called experimental, and
+  the macOS files are named without "-experimental" (Update now finds either name)
+  ([#3147](https://github.com/anefzaoui/misterdownloadmanager/issues/3147))
 - ✅ 32-bit Windows 10 and 11 without a graphics driver: MDM offers to download Mesa's software
   drawing and starts again with it, as Windows 7's build does, instead of only saying it can't
   open its windows
@@ -3621,7 +3627,7 @@ These ship in a later version, when they're ready.
   releases. With
   it, Send to device from and to the phone
   ([#2141](https://github.com/anefzaoui/misterdownloadmanager/issues/2141))
-- 🔄 Windows 7 SP1, 64-bit and 32-bit (experimental): a build of its own (Rust's Windows 7
+- 🔄 Windows 7 SP1, 64-bit and 32-bit: a build of its own (Rust's Windows 7
   targets), OpenGL only, its own update files, and a check on every build that Windows 7 has each
   function the programs use; tried on Windows 7 SP1 virtual machines, 64-bit and 32-bit, and a
   Windows 7 copy on Windows 10 or 11 offers the regular one. Still to do: real Windows 7 PCs; the

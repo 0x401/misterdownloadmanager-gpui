@@ -609,6 +609,10 @@ Bug fixes from the first days of 0.5.0, a Safari extension, and more file types.
 
 Everything below ships together, in version 0.6.0, the next release.
 
+- ✅ 32-bit Windows 10 and 11 without a graphics driver: MDM offers to download Mesa's software
+  drawing and starts again with it, as Windows 7's build does, instead of only saying it can't
+  open its windows
+  ([#2728](https://github.com/anefzaoui/misterdownloadmanager/issues/2728))
 - ✅ Uninstalling right after MDM quits removes the whole program: setup and the uninstaller now
   wait for every copy of MDM's program to end, its crash-report helper included, before they
   replace or remove its files

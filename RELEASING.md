@@ -51,7 +51,10 @@ winget, AUR or any other package.
    entry). Read the section through before merging. [ROADMAP.md](ROADMAP.md) moves the version
    to done. The website's "Coming with version X.Y.Z" notes go by themselves.
 2. Once it is merged and verified, the tag `vX.Y.Z` on that commit. The release workflow checks
-   the tag (`version.py check`), then builds, signs and publishes as before.
+   the tag (`version.py check`), then builds, signs and publishes as before. Once the release is
+   published it builds the Docker image (`.github/workflows/docker.yml`); when that didn't happen,
+   `gh workflow run docker.yml -f tag=vX.Y.Z` builds it from the tag (`-f latest=false` for a
+   release that isn't the newest).
 
 ## Opening the next cycle
 

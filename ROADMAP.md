@@ -1997,6 +1997,8 @@ Released on 2026-12-14: everything below is in version 0.6.0.
 - ✅ A Docker image of the headless server is published with each release, at
   `ghcr.io/anefzaoui/misterdownloadmanager` (x86-64 only for now, thanks to
   [@kngkatak](https://github.com/kngkatak))
+- ✅ The Docker image is built whenever a release is published, also when the steps before it
+  were skipped (0.6.0's wasn't), and an earlier release's image can be built from its tag
 - ✅ OpenGL: no crash when the graphics driver can't switch drawing between MDM's windows for a
   moment (an Intel HD Graphics 520); that window is drawn again just after, and one that can't be
   drawn for seconds starts MDM again, as a lost graphics card does

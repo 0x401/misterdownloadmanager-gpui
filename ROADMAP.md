@@ -3526,6 +3526,8 @@ These ship in a later version, when they're ready.
 - ✅ Website: the home page shows every system MDM runs on, in one row above "Created and
   maintained by", the same logos as the README's strip
   ([#3218](https://github.com/anefzaoui/misterdownloadmanager/issues/3218))
+- ✅ Website: the What's new page's links to the project's own files (contributing, releasing,
+  the Android notes) open their page on the site or the file on GitHub
 - ✅ Help: how-to guides that answer the questions people ask, each step by step with a picture of
   the window and the control to use ringed: catching or leaving downloads, magnet links and
   seeding, videos and playlists, connections, proxies and retries, queues, folders and archives,

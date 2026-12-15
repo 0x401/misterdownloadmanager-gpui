@@ -64,6 +64,41 @@ pub fn path() -> PathBuf {
     data_dir().join(FILE)
 }
 
+/// `rows` as the original's item objects for a list backup (#3051): the item
+/// the list file keeps where it has one (with what this program changed), a
+/// fresh one otherwise.
+pub fn backup_items(rows: &[Task]) -> Vec<Value> {
+    let doc = read_doc(&path());
+    let empty = Vec::new();
+    let before = doc.get("items").and_then(Value::as_array).unwrap_or(&empty);
+    rows.iter()
+        .filter_map(|row| {
+            let origin = before
+                .iter()
+                .find(|item| item.get("id").and_then(Value::as_u64) == Some(row.id));
+            match origin.and_then(Value::as_object) {
+                Some(origin) => Some(Value::Object(patch(origin, row))),
+                None => fresh(row).map(Value::Object),
+            }
+        })
+        .collect()
+}
+
+/// The row an item of a list backup reads as (#3051); None when it isn't a
+/// row this program can use (no address or file name).
+pub fn task_from_item(value: &Value) -> Option<Task> {
+    let item = value.as_object()?;
+    let url = item.get("url").and_then(Value::as_str)?;
+    let name = item.get("file_name").and_then(Value::as_str)?;
+    if url.trim().is_empty() || name.trim().is_empty() {
+        return None;
+    }
+    Some(task_of(item))
+}
+
+/// The list format's number, for a list backup (#3051).
+pub const LIST_VERSION: u64 = VERSION;
+
 /// Reads the list. A file that isn't there is an empty list; one that doesn't
 /// parse is an error the caller reports and then ignores (the program starts
 /// empty rather than not at all).

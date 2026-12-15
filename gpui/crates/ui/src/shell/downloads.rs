@@ -633,6 +633,10 @@ impl Shell {
             self.close_clipboard_import(window, cx);
             return true;
         }
+        if self.surfaces.list_import.is_some() {
+            self.close_list_import(window, cx);
+            return true;
+        }
         if self.surfaces.share_ask.is_some() {
             self.dismiss_share(window, cx);
             return true;
@@ -680,6 +684,10 @@ impl Shell {
         }
         if key == "escape" && self.surfaces.clipboard_import.is_some() {
             self.close_clipboard_import(window, cx);
+            return;
+        }
+        if key == "escape" && self.surfaces.list_import.is_some() {
+            self.close_list_import(window, cx);
             return;
         }
         if key == "escape" && self.surfaces.share_ask.is_some() {
@@ -1473,6 +1481,93 @@ impl Shell {
             cx.notify();
         }
     }
+    /// Tasks → Export → Download list backup... (#3051): the list, its
+    /// categories and the settings written to the file the person picks, off
+    /// the window's thread.
+    pub(crate) fn export_list_backup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let prompt = tr("Export download list").to_string();
+        cx.spawn_in(window, async move |this, cx| {
+            let picked = cx
+                .background_executor()
+                .spawn(async move {
+                    crate::shell::pick_save_path(&prompt, mdm_core::listbackup::FILE_NAME)
+                })
+                .await;
+            let Some(path) = picked else {
+                return;
+            };
+            let _ = this.update_in(cx, |shell, window, cx| {
+                let title = tr("Export download list");
+                let saved = shell
+                    .tasks
+                    .iter()
+                    .filter(|task| shell.settings.keep_private_downloads || !task.private)
+                    .count();
+                let text = mdm_core::listbackup::export(&shell.tasks, &shell.settings);
+                match std::fs::write(&path, text) {
+                    Ok(()) => window.push_notification(
+                        Notification::info(mdm_core::listbackup::saved_text(
+                            std::path::Path::new(&path),
+                            saved,
+                        ))
+                        .title(title),
+                        cx,
+                    ),
+                    Err(e) => window.push_notification(
+                        Notification::error(fmt(
+                            tr("The list could not be saved: {error}"),
+                            &[("error", &data(e))],
+                        ))
+                        .title(title),
+                        cx,
+                    ),
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Tasks → Import → Download list backup... (#3051): reads the file
+    /// picked beside the window and shows what importing it would add.
+    pub(crate) fn import_list_backup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let prompt = tr("Import download list").to_string();
+        cx.spawn_in(window, async move |this, cx| {
+            let read = cx
+                .background_executor()
+                .spawn(async move {
+                    let path = crate::shell::pick_import_file(&prompt)?;
+                    let result = mdm_core::listbackup::read_file(std::path::Path::new(&path))
+                        .map_err(|e| {
+                            fmt(
+                                tr("The file could not be read: {error}"),
+                                &[("error", &data(e))],
+                            )
+                        })
+                        .and_then(|text| {
+                            mdm_core::listbackup::read(&text).map_err(|refused| refused.text())
+                        });
+                    Some((path, result))
+                })
+                .await;
+            let Some((path, result)) = read else {
+                return;
+            };
+            let _ = this.update_in(cx, |shell, window, cx| {
+                let title = tr("Import download list");
+                match result {
+                    Ok(incoming) => {
+                        shell.open_list_import(std::path::PathBuf::from(path), incoming, window, cx)
+                    }
+                    Err(why) => window.push_notification(
+                        Notification::error(why).title(title),
+                        cx,
+                    ),
+                }
+            });
+        })
+        .detach();
+    }
+
     /// Copy the torrent session's progress into its rows. Seeding rows stay
     /// active and show the upload speed until a sharing limit is reached.
     pub(crate) fn poll_torrents(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -2214,6 +2309,12 @@ impl Shell {
             }
             MenuAction::ImportClipboard => {
                 self.open_clipboard_import(crate::shell::read_clipboard(), window, cx);
+            }
+            MenuAction::ExportListBackup => {
+                self.export_list_backup(window, cx);
+            }
+            MenuAction::ImportListBackup => {
+                self.import_list_backup(window, cx);
             }
             MenuAction::SaveTorrent => {
                 self.save_torrent_file(&first, window, cx);

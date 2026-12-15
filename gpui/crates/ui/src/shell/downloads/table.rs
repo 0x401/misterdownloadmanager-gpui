@@ -620,6 +620,22 @@ impl TableDelegate for DownloadsTable {
             targets.clone(),
             shell.clone(),
         );
+        let menu = menu_item(
+            menu,
+            tr("Export download list backup...").to_owned(),
+            true,
+            MenuAction::ExportListBackup,
+            targets.clone(),
+            shell.clone(),
+        );
+        let menu = menu_item(
+            menu,
+            tr("Import download list backup...").to_owned(),
+            true,
+            MenuAction::ImportListBackup,
+            targets.clone(),
+            shell.clone(),
+        );
         let menu = menu.separator();
         let menu = menu_item(
             menu,

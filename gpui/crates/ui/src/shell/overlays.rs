@@ -309,6 +309,9 @@ pub(crate) struct OverlayState {
     pub(crate) refresh_dialog: Option<RefreshDialog>,
     /// The "Keep sharing?" question (#2577).
     pub(crate) share_ask: Option<ShareAsk>,
+    /// Tasks → Import → Download list backup... (#3051): what the file holds
+    /// and what importing it adds, before anything is added.
+    pub(crate) list_import: Option<ListImportDialog>,
     /// Tasks → Import → From clipboard (#2913): the links found in the
     /// clipboard, shown to check before they are added.
     pub(crate) clipboard_import: Option<ClipboardImport>,
@@ -346,6 +349,16 @@ pub(crate) struct ShareAsk {
 /// (#2913): shown to check before they are added to the list.
 pub(crate) struct ClipboardImport {
     pub(crate) links: Vec<mdm_core::transfer::Imported>,
+    pub(crate) focus: FocusHandle,
+}
+
+/// The Import download list window (#3051): what the file holds and what the
+/// import adds, with "Also import the settings" (off until ticked).
+pub(crate) struct ListImportDialog {
+    pub(crate) path: std::path::PathBuf,
+    pub(crate) incoming: mdm_core::listbackup::Incoming,
+    pub(crate) plan: mdm_core::listbackup::Plan,
+    pub(crate) settings_ticked: bool,
     pub(crate) focus: FocusHandle,
 }
 
@@ -4201,6 +4214,219 @@ impl Shell {
                                     .on_click(cx.listener(
                                         |this, _: &ClickEvent, window, cx| {
                                             this.confirm_clipboard_import(window, cx);
+                                        },
+                                    )),
+                            ),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    /// Opens the Import download list window (#3051) for a backup that was
+    /// read: what it holds, and what importing it into this list would add.
+    pub(crate) fn open_list_import(
+        &mut self,
+        path: std::path::PathBuf,
+        incoming: mdm_core::listbackup::Incoming,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let plan = mdm_core::listbackup::plan(
+            &incoming,
+            &self.tasks,
+            &self.settings.custom_categories,
+            self.next_id,
+            &|cat| self.settings.category_folder(cat),
+        );
+        let focus = cx.focus_handle();
+        focus.focus(window, cx);
+        self.surfaces.list_import = Some(ListImportDialog {
+            path,
+            incoming,
+            plan,
+            settings_ticked: false,
+            focus,
+        });
+        cx.notify();
+    }
+
+    pub(crate) fn close_list_import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.surfaces.list_import = None;
+        window.focus(&self.focus.clone(), cx);
+        cx.notify();
+    }
+
+    /// The Import download list window's Import: adds the file's downloads
+    /// (worked out again against the list as it is now), its new categories,
+    /// and — when ticked — shows the settings through Options' own import
+    /// review.
+    pub(crate) fn confirm_list_import(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(dialog) = self.surfaces.list_import.take() else {
+            return;
+        };
+        let plan = mdm_core::listbackup::plan(
+            &dialog.incoming,
+            &self.tasks,
+            &self.settings.custom_categories,
+            self.next_id,
+            &|cat| self.settings.category_folder(cat),
+        );
+        let added = plan.add.len();
+        let same = plan.same;
+        let new_categories = plan.new_categories;
+        let settings_text = if dialog.settings_ticked {
+            dialog.incoming.settings.clone()
+        } else {
+            None
+        };
+        if added > 0 {
+            self.tasks.extend(plan.add);
+            self.next_id = self.next_id.max(plan.next_id);
+        }
+        if new_categories > 0 {
+            self.settings.custom_categories = plan.categories;
+            self.persist_settings();
+        }
+        if added > 0 || new_categories > 0 {
+            self.persist();
+            window.push_notification(
+                Notification::info(mdm_core::listbackup::imported_text(added, same))
+                    .title(tr("Import download list")),
+                cx,
+            );
+        }
+        window.focus(&self.focus.clone(), cx);
+        if let Some(text) = settings_text {
+            self.start_import_text(text, window, cx);
+        }
+        cx.notify();
+    }
+
+    /// The Import download list window (#3051): the file's lines, "Also
+    /// import the settings" when the file has them, Import and Cancel.
+    pub(crate) fn list_import_view(
+        &self,
+        t: &Tokens,
+        dialog: &ListImportDialog,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let lines = mdm_core::listbackup::lines(&dialog.path, &dialog.incoming, &dialog.plan);
+        let has_settings = mdm_core::listbackup::has_settings(&dialog.incoming);
+        let ticked = dialog.settings_ticked;
+        let can_import = !dialog.plan.add.is_empty()
+            || dialog.plan.new_categories > 0
+            || (has_settings && ticked);
+        let mut body = v_flex().gap_2().max_h(rems(18.0)).overflow_y_scrollbar();
+        for line in lines {
+            body = body.child(
+                div()
+                    .text_xs()
+                    .text_color(t.text_secondary)
+                    .child(line),
+            );
+        }
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .bg(t.scrim)
+                    .id("list-import-scrim")
+                    .occlude()
+                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                        this.close_list_import(window, cx);
+                    })),
+            )
+            .child(
+                v_flex()
+                    .w(rems(32.0))
+                    .p_5()
+                    .gap_3()
+                    .rounded(layout::RADIUS_XL)
+                    .bg(t.surface)
+                    .border_1()
+                    .border_color(t.border_strong)
+                    .occlude()
+                    .track_focus(&dialog.focus)
+                    .focus_trap("list-import", &dialog.focus)
+                    .capture_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
+                        match event.keystroke.key.as_str() {
+                            "escape" => {
+                                cx.stop_propagation();
+                                this.close_list_import(window, cx);
+                            }
+                            "enter" if !event.keystroke.modifiers.platform
+                                && !event.keystroke.modifiers.control =>
+                            {
+                                cx.stop_propagation();
+                                let ok = this.surfaces.list_import.as_ref().is_some_and(|d| {
+                                    !d.plan.add.is_empty()
+                                        || d.plan.new_categories > 0
+                                        || (d.settings_ticked
+                                            && d.incoming.settings.is_some())
+                                });
+                                if ok {
+                                    this.confirm_list_import(window, cx);
+                                }
+                            }
+                            _ => {}
+                        }
+                    }))
+                    .child(
+                        div()
+                            .text_sm()
+                            .font_semibold()
+                            .child(tr("Import download list")),
+                    )
+                    .child(body)
+                    .when(has_settings, |this| {
+                        this.child(
+                            Checkbox::new("list-import-settings")
+                                .label(tr(
+                                    "Also import the settings (you see each change before it is made)",
+                                ))
+                                .checked(ticked)
+                                .on_change(cx.listener(
+                                    |this, next: &bool, _window, cx| {
+                                        if let Some(dialog) = &mut this.surfaces.list_import {
+                                            dialog.settings_ticked = *next;
+                                        }
+                                        cx.notify();
+                                    },
+                                )),
+                        )
+                    })
+                    .child(
+                        h_flex()
+                            .justify_end()
+                            .gap_2()
+                            .child(
+                                Button::new("list-import-cancel")
+                                    .label(tr("Cancel"))
+                                    .ghost()
+                                    .on_click(cx.listener(
+                                        |this, _: &ClickEvent, window, cx| {
+                                            this.close_list_import(window, cx);
+                                        },
+                                    )),
+                            )
+                            .child(
+                                Button::new("list-import-go")
+                                    .label(tr("Import"))
+                                    .primary()
+                                    .disabled(!can_import)
+                                    .on_click(cx.listener(
+                                        |this, _: &ClickEvent, window, cx| {
+                                            this.confirm_list_import(window, cx);
                                         },
                                     )),
                             ),

@@ -616,6 +616,11 @@ impl Render for Shell {
             .clipboard_import
             .as_ref()
             .map(|dialog| self.clipboard_import_view(&t, dialog, cx));
+        let list_import = self
+            .surfaces
+            .list_import
+            .as_ref()
+            .map(|dialog| self.list_import_view(&t, dialog, cx));
         let settings_dialog = self
             .surfaces
             .settings_dialog
@@ -713,6 +718,7 @@ impl Render for Shell {
             .when_some(exit_dialog, |this, dialog| this.child(dialog))
             .when_some(refresh_dialog, |this, dialog| this.child(dialog))
             .when_some(clipboard_import, |this, dialog| this.child(dialog))
+            .when_some(list_import, |this, dialog| this.child(dialog))
             .when_some(share_ask, |this, dialog| this.child(dialog))
     }
 }
@@ -776,6 +782,12 @@ pub(crate) enum MenuAction {
     /// Tasks → Import → From clipboard (#2913): links or `.ef2` blocks copied
     /// into the clipboard, shown to check before adding.
     ImportClipboard,
+    /// Tasks → Export → Download list backup... (#3051): the list, its
+    /// categories and the settings to one file.
+    ExportListBackup,
+    /// Tasks → Import → Download list backup... (#3051): a backup file read
+    /// into the list, shown before anything is added.
+    ImportListBackup,
     /// Torrent → Save .torrent file as... (#2813): the `.torrent` MDM keeps for
     /// this torrent written where the user chooses.
     SaveTorrent,
@@ -1349,6 +1361,7 @@ impl Shell {
                 refresh_dialog: None,
                 share_ask: None,
                 clipboard_import: None,
+                list_import: None,
                 pending_add_queue: std::collections::VecDeque::new(),
                 confirm_dialog: None,
                 settings_dialog: None,

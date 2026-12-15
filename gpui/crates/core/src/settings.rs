@@ -1019,6 +1019,19 @@ impl Settings {
         self.destination_for_site(name, None)
     }
 
+    /// The folder a new download of `category` goes to here (#3051): the
+    /// rule's own folder, or the general one.
+    pub fn category_folder(&self, category: Category) -> PathBuf {
+        if self.one_folder {
+            return self.save_to.clone();
+        }
+        self.rules
+            .iter()
+            .find(|rule| rule.category == category)
+            .map(|rule| rule.dir.clone())
+            .unwrap_or_else(|| self.save_to.clone())
+    }
+
     /// Where a file from `host` should go (#385): the user's categories first
     /// (a category limited to sites only matches those), then the built-in
     /// category's folder, else the general one.

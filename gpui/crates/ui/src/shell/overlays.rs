@@ -352,9 +352,13 @@ pub(crate) struct ShareAsk {
 }
 
 /// The links found in the clipboard for Tasks → Import → From clipboard
-/// (#2913): shown to check before they are added to the list.
+/// (#2913), in a dropped list of addresses or in several dropped links
+/// (#2684): shown to check before they are added to the list. `source` names
+/// where they came from (a file's name, "Dropped links"); None is the
+/// clipboard.
 pub(crate) struct ClipboardImport {
     pub(crate) links: Vec<mdm_core::transfer::Imported>,
+    pub(crate) source: Option<String>,
     pub(crate) focus: FocusHandle,
 }
 
@@ -4079,9 +4083,29 @@ impl Shell {
             );
             return;
         }
+        self.open_import_links(links, None, window, cx);
+    }
+
+    /// Shows links found in a drop (a list of addresses, a shortcut, several
+    /// links at once) to check before adding (#2684); `source` names where
+    /// they came from.
+    pub(crate) fn open_import_links(
+        &mut self,
+        links: Vec<mdm_core::transfer::Imported>,
+        source: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if links.is_empty() {
+            return;
+        }
         let focus = cx.focus_handle();
         focus.focus(window, cx);
-        self.surfaces.clipboard_import = Some(ClipboardImport { links, focus });
+        self.surfaces.clipboard_import = Some(ClipboardImport {
+            links,
+            source,
+            focus,
+        });
         cx.notify();
     }
 
@@ -4200,18 +4224,25 @@ impl Shell {
                         }
                     }))
                     .child(
-                        div().text_sm().font_semibold().child(format!(
-                            "{} ({count})",
-                            tr("Import links from clipboard")
-                        )),
+                        div().text_sm().font_semibold().child(match &dialog.source {
+                            Some(_) => format!("{} ({count})", tr("Import links")),
+                            None => format!("{} ({count})", tr("Import links from clipboard")),
+                        }),
                     )
                     .child(
                         div()
                             .text_xs()
                             .text_color(t.text_tertiary)
-                            .child(tr(
-                                "Check the links found in the clipboard, then choose Add downloads.",
-                            )),
+                            .child(match &dialog.source {
+                                Some(source) => fmt(
+                                    tr("Check the links found in {source}, then choose Add downloads."),
+                                    &[("source", &i18n::isolate(source))],
+                                ),
+                                None => tr(
+                                    "Check the links found in the clipboard, then choose Add downloads.",
+                                )
+                                .to_owned(),
+                            }),
                     )
                     .child(list)
                     .child(

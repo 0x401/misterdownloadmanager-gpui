@@ -25,6 +25,76 @@ pub struct Imported {
     pub user_agent: Option<String>,
 }
 
+/// The most Import reads from one file (64 MiB): a larger file is not a list
+/// of addresses.
+pub const IMPORT_LIMIT: u64 = 64 * 1024 * 1024;
+
+/// What reading a list file found (#2913, #2684).
+#[derive(Debug, PartialEq, Eq)]
+pub enum ListRead {
+    /// The downloads in it (none: no web address in it).
+    Found(Vec<Imported>),
+    /// Past [`IMPORT_LIMIT`]: its size, unread.
+    TooBig(u64),
+    /// It couldn't be read: why, in English (the system's words).
+    Failed(String),
+}
+
+/// Read `path` as Import does: at most [`IMPORT_LIMIT`] bytes, its downloads
+/// found. May wait (a sleeping disk, a network folder) and takes a moment on
+/// a large file: never on the window's thread.
+pub fn read_list(path: &std::path::Path) -> ListRead {
+    read_list_within(path, IMPORT_LIMIT)
+}
+
+fn read_list_within(path: &std::path::Path, limit: u64) -> ListRead {
+    use std::io::Read as _;
+    let file = match std::fs::File::open(path) {
+        Ok(f) => f,
+        Err(e) => return ListRead::Failed(e.to_string()),
+    };
+    // Its size as the disk tells it, then never more than the limit read (a
+    // file that grows meanwhile, or one whose size is not told, can't fill
+    // the memory either).
+    if let Ok(m) = file.metadata()
+        && m.len() > limit
+    {
+        return ListRead::TooBig(m.len());
+    }
+    let mut bytes = Vec::new();
+    if let Err(e) = file.take(limit + 1).read_to_end(&mut bytes) {
+        return ListRead::Failed(e.to_string());
+    }
+    if bytes.len() as u64 > limit {
+        return ListRead::TooBig(bytes.len() as u64);
+    }
+    ListRead::Found(import(&list_text(&bytes)))
+}
+
+/// Windows text editors and Windows PowerShell can save lists in UTF-16, and
+/// Explorer a `.url` shortcut too. Only switch encodings when the file
+/// declares its byte order, after enforcing the same limit on bytes read.
+pub(crate) fn list_text(bytes: &[u8]) -> std::borrow::Cow<'_, str> {
+    let (data, little_endian) = match bytes {
+        [0xff, 0xfe, rest @ ..] => (rest, true),
+        [0xfe, 0xff, rest @ ..] => (rest, false),
+        _ => return String::from_utf8_lossy(bytes),
+    };
+    let read_unit = if little_endian {
+        u16::from_le_bytes
+    } else {
+        u16::from_be_bytes
+    };
+    let pairs = data.chunks_exact(2).map(|c| read_unit([c[0], c[1]]));
+    let mut text: String = char::decode_utf16(pairs)
+        .map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER))
+        .collect();
+    if data.len() % 2 != 0 {
+        text.push(char::REPLACEMENT_CHARACTER);
+    }
+    text.into()
+}
+
 /// One address per line, as Tasks → Export → To clipboard copies them.
 pub fn export_text(tasks: &[Task]) -> String {
     let mut out = String::new();
@@ -460,5 +530,45 @@ mod tests {
             found(&format!("Link: thunder://{b64} done")),
             vec![inner.to_owned()]
         );
+    }
+
+    /// #2684/#2913: a list file read as Import does: UTF-16 declared with a
+    /// byte-order mark, the size limit enforced before and while reading, a
+    /// file that can't be read said in the system's words.
+    #[test]
+    fn lists_are_read_with_the_limit_and_utf16() {
+        let dir = std::env::temp_dir().join(format!("mdm-list-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let list = dir.join("links.txt");
+        std::fs::write(&list, "https://a.org/x.zip\r\nhttps://b.org/y.zip\r\n").unwrap();
+        assert_eq!(
+            read_list(&list),
+            ListRead::Found(vec![
+                Imported {
+                    url: "https://a.org/x.zip".into(),
+                    ..Default::default()
+                },
+                Imported {
+                    url: "https://b.org/y.zip".into(),
+                    ..Default::default()
+                },
+            ])
+        );
+        let size = std::fs::metadata(&list).unwrap().len();
+        assert_eq!(read_list_within(&list, size - 1), ListRead::TooBig(size));
+
+        // UTF-16LE with a BOM, as Windows PowerShell writes a list.
+        let wide: Vec<u8> = [0xff, 0xfe]
+            .into_iter()
+            .chain("https://c.org/z.zip".encode_utf16().flat_map(|u| u.to_le_bytes()))
+            .collect();
+        assert_eq!(list_text(&wide), "https://c.org/z.zip");
+        assert_eq!(list_text(&[0xff, 0xfe, 0x61, 0x00, 0x7f]), "a\u{fffd}");
+
+        let bin = dir.join("bin.txt");
+        std::fs::write(&bin, [0u8, 1, 2, 3]).unwrap();
+        assert_eq!(read_list(&bin), ListRead::Found(Vec::new()));
+        assert!(matches!(read_list(&dir.join("missing.txt")), ListRead::Failed(_)));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

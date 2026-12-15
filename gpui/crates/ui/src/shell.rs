@@ -50,6 +50,7 @@ mod automation;
 mod browser;
 mod chrome;
 mod downloads;
+mod drops;
 mod files;
 mod overlays;
 mod pages;
@@ -718,6 +719,13 @@ impl Render for Shell {
                     }
                 }),
             )
+            // Files dropped on the window (#2684): shortcuts, lists, torrents,
+            // links.
+            .on_drop(cx.listener(
+                |this, paths: &ExternalPaths, window, cx| {
+                    this.drop_paths(paths.clone(), window, cx);
+                },
+            ))
             .child(self.title_bar(&t, cx))
             .child(
                 h_flex()

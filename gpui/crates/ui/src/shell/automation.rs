@@ -276,6 +276,24 @@ impl Shell {
         }
     }
 
+    /// A link or shortcut address dropped on the window (#2684): goes the
+    /// way a browser hand-off does.
+    pub(crate) fn add_dropped_url(
+        &mut self,
+        url: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let _ = self.handle_command(
+            mdm_ipc::Command {
+                url: Some(url),
+                ..Default::default()
+            },
+            window,
+            cx,
+        );
+    }
+
     /// Bring the window to the front, and the app with it.
     ///
     /// `Window::activate_window` only orders the window to the front inside

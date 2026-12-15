@@ -300,6 +300,10 @@ pub struct Task {
     /// A connection cap this download was given instead of Options' value.
     #[serde(default)]
     pub own_connections: Option<u32>,
+    /// Its own request settings (#1778, #2429): User-Agent, headers, proxy,
+    /// connections and mirrors, saved with the list as the item's `own` object.
+    #[serde(default)]
+    pub own: crate::ownrequest::OwnRequest,
     /// It failed for a reason that may pass and starts again by itself soon
     /// (#2694): when, and which try. Its status still says `Failed`. Not
     /// saved: retries don't survive a restart.
@@ -365,6 +369,7 @@ impl Task {
             user_agent: None,
             headers: Vec::new(),
             own_connections: None,
+            own: crate::ownrequest::OwnRequest::default(),
             retry: None,
             retried: 0,
             transient: false,
@@ -388,8 +393,24 @@ impl Task {
             return None;
         }
         let limit = limit.max(crate::settings::MIN_CONNECTIONS);
-        let now = self.own_connections.unwrap_or(limit).clamp(1, limit);
+        let now = self
+            .own
+            .connections
+            .or(self.own_connections)
+            .unwrap_or(limit)
+            .clamp(1, limit);
         Some((now, limit))
+    }
+
+    /// Whether its own request settings can be edited (Properties →
+    /// Connection..., #1778): a file MDM's engine downloads, not finished; a
+    /// video's or gallery's helper, a torrent or an aria2 transfer has none.
+    pub fn request_editable(&self) -> bool {
+        self.status != Status::Done
+            && self.video_id.is_none()
+            && self.gallery_id.is_none()
+            && self.torrent_id.is_none()
+            && self.aria2_gid.is_none()
     }
 
     /// 0…1, or `None` when the size is not known yet (a live stream, a page
@@ -876,6 +897,28 @@ mod retry_tests {
         task.gallery_id = None;
         task.aria2_gid = Some("gid".into());
         assert_eq!(task.connections_now(8), None, "an aria2 transfer");
+    }
+
+    #[test]
+    fn own_request_connections_win_and_only_file_downloads_are_editable() {
+        let mut task = Task::new(1, "a.iso", "/tmp");
+        assert!(task.request_editable());
+        task.own_connections = Some(4);
+        task.own.connections = Some(2);
+        assert_eq!(task.connections_now(8), Some((2, 8)));
+        task.status = Status::Done;
+        assert!(!task.request_editable(), "finished");
+        task.status = Status::Paused;
+        for what in 0..4 {
+            let mut other = task.clone();
+            match what {
+                0 => other.video_id = Some(1),
+                1 => other.gallery_id = Some(1),
+                2 => other.torrent_id = Some(1),
+                _ => other.aria2_gid = Some("gid".into()),
+            }
+            assert!(!other.request_editable(), "{what}");
+        }
     }
 }
 

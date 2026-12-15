@@ -132,7 +132,9 @@ impl Shell {
                     .unwrap_or(0),
                 limit: (task.speed_limit > 0).then_some(task.speed_limit),
                 connections_set: task
-                    .own_connections
+                    .own
+                    .connections
+                    .or(task.own_connections)
                     .unwrap_or(self.settings.max_connections),
                 torrent: task.torrent_hash.as_ref().map(|hash| TorrentRow {
                     hash: hash.clone(),
@@ -281,6 +283,7 @@ impl Shell {
                 })
                 .cloned()
                 .collect();
+            row.own.connections = a.connections;
             row.own_connections = a.connections;
             row.speed_limit = a.limit.unwrap_or(0);
         }
@@ -439,7 +442,9 @@ impl Shell {
         }
         if let Some(n) = c.connections {
             if let Some(at) = self.tasks.iter().position(|t| t.id == id) {
-                self.tasks[at].own_connections = Some(n.clamp(1, self.settings.max_connections));
+                let n = n.clamp(1, self.settings.max_connections);
+                self.tasks[at].own.connections = Some(n);
+                self.tasks[at].own_connections = Some(n);
             }
         }
         self.persist();

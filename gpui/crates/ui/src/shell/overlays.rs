@@ -9,7 +9,8 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
+use gpui_kit::component::radio::{Radio, RadioGroup};
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{Icon, h_flex, v_flex};
@@ -208,6 +209,24 @@ pub(crate) struct ConnectionsDialog {
     pub(crate) max: u32,
 }
 
+/// A download's Connection settings window (#1778, #2429): its own
+/// User-Agent, request headers, number of connections, proxy and mirrors.
+/// While it runs the fields are read-only, as upstream shows them.
+pub(crate) struct RequestDialog {
+    /// The task's own id: its row can move while the dialog is up.
+    pub(crate) id: u64,
+    pub(crate) user_agent: Entity<InputState>,
+    pub(crate) headers: Entity<TextareaState>,
+    pub(crate) own_conns: bool,
+    pub(crate) conns: Entity<InputState>,
+    /// `mdm_core::ownrequest::PROXY_CHOICES`'s index.
+    pub(crate) proxy: usize,
+    pub(crate) proxy_addr: Entity<InputState>,
+    pub(crate) mirrors: Entity<TextareaState>,
+    pub(crate) focus: FocusHandle,
+    pub(crate) _subs: Vec<Subscription>,
+}
+
 /// A download started behind the Add sheet (Options → Downloads → Start
 /// downloading immediately while displaying Download File Info). The sheet's
 /// answer keeps, moves or drops it.
@@ -248,6 +267,8 @@ pub(crate) struct OverlayState {
     pub(crate) checksum_dialog: Option<ChecksumDialog>,
     /// The "Number of connections" dialog (#2687).
     pub(crate) connections_dialog: Option<ConnectionsDialog>,
+    /// The download's Connection settings window (#1778, #2429).
+    pub(crate) request_dialog: Option<RequestDialog>,
     pub(crate) confirm_dialog: Option<ConfirmDialog>,
     /// Options → File types / Save to: the address-list and category dialogs.
     pub(crate) settings_dialog: Option<super::settings::SettingsDialog>,
@@ -2226,6 +2247,7 @@ impl Shell {
             return;
         };
         if let Some(task) = self.tasks.iter_mut().find(|task| task.id == id) {
+            task.own.connections = Some(n);
             task.own_connections = Some(n);
             task.connections_max = n.min(u32::from(u16::MAX)) as u16;
         }
@@ -2320,6 +2342,347 @@ impl Shell {
                                     )),
                             ),
                     ),
+            )
+            .into_any_element()
+    }
+
+    /// Opens a download's Connection settings window (#1778, #2429), its
+    /// fields from the download's own settings; its connections box starts at
+    /// what it gets now.
+    pub(crate) fn open_request_settings(
+        &mut self,
+        task: &Task,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !task.request_editable() {
+            return;
+        }
+        let max = self.settings.connections();
+        let current = task
+            .own
+            .connections
+            .or(task.own_connections)
+            .or_else(|| {
+                mdm_core::siterules::for_url(&self.settings.site_rules, &task.source).connections
+            })
+            .unwrap_or(max)
+            .clamp(1, max);
+        let edit = mdm_core::ownrequest::RequestEdit::download(&task.own, current);
+        let user_agent = cx.new(|cx| {
+            InputState::new(window, cx).default_value(edit.user_agent.clone())
+        });
+        let conns = cx.new(|cx| {
+            InputState::new(window, cx).default_value(edit.conns.clone())
+        });
+        let proxy_addr = cx.new(|cx| {
+            InputState::new(window, cx).default_value(edit.proxy_addr.clone())
+        });
+        let headers = cx.new(|cx| {
+            let mut state = TextareaState::new(window, cx);
+            state.set_value(&edit.headers, window, cx);
+            state
+        });
+        let mirrors = cx.new(|cx| {
+            let mut state = TextareaState::new(window, cx);
+            state.set_value(&edit.mirrors, window, cx);
+            state
+        });
+        let mut subs = Vec::new();
+        subs.push(cx.subscribe_in(
+            &user_agent,
+            window,
+            |_: &mut Self, _: &Entity<InputState>, _: &InputEvent, _: &mut Window, cx| {
+                cx.notify()
+            },
+        ));
+        subs.push(cx.subscribe_in(
+            &conns,
+            window,
+            |_: &mut Self, _: &Entity<InputState>, _: &InputEvent, _: &mut Window, cx| {
+                cx.notify()
+            },
+        ));
+        subs.push(cx.subscribe_in(
+            &proxy_addr,
+            window,
+            |_: &mut Self, _: &Entity<InputState>, _: &InputEvent, _: &mut Window, cx| {
+                cx.notify()
+            },
+        ));
+        subs.push(cx.subscribe_in(
+            &headers,
+            window,
+            |_: &mut Self, _: &Entity<TextareaState>, _: &InputEvent, _: &mut Window, cx| {
+                cx.notify()
+            },
+        ));
+        subs.push(cx.subscribe_in(
+            &mirrors,
+            window,
+            |_: &mut Self, _: &Entity<TextareaState>, _: &InputEvent, _: &mut Window, cx| {
+                cx.notify()
+            },
+        ));
+        let focus = user_agent.read(cx).focus_handle(cx);
+        window.focus(&focus, cx);
+        self.surfaces.request_dialog = Some(RequestDialog {
+            id: task.id,
+            user_agent,
+            headers,
+            own_conns: edit.own_conns,
+            conns,
+            proxy: edit.proxy,
+            proxy_addr,
+            mirrors,
+            focus,
+            _subs: subs,
+        });
+        cx.notify();
+    }
+
+    fn close_request_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.surfaces.request_dialog = None;
+        window.focus(&self.focus.clone(), cx);
+        cx.notify();
+    }
+
+    /// OK in the Connection settings window: reads the fields and keeps them
+    /// on the download, for its next start or resume.
+    fn accept_request_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(dialog) = self.surfaces.request_dialog.as_ref() else {
+            return;
+        };
+        let Some(task) = self.tasks.iter().find(|task| task.id == dialog.id) else {
+            self.close_request_settings(window, cx);
+            return;
+        };
+        if !task.request_editable() || task.status.is_active() {
+            return;
+        }
+        let edit = mdm_core::ownrequest::RequestEdit {
+            user_agent: dialog.user_agent.read(cx).value().to_string(),
+            headers: dialog.headers.read(cx).value().to_string(),
+            own_conns: dialog.own_conns,
+            conns: dialog.conns.read(cx).value().to_string(),
+            proxy: dialog.proxy,
+            proxy_addr: dialog.proxy_addr.read(cx).value().to_string(),
+            mirrors: dialog.mirrors.read(cx).value().to_string(),
+        };
+        let Ok(own) = edit.read(self.settings.connections()) else {
+            return;
+        };
+        let Some(task) = self.tasks.iter_mut().find(|task| task.id == dialog.id) else {
+            return;
+        };
+        task.own_connections = own.connections;
+        task.own = own;
+        self.persist();
+        self.close_request_settings(window, cx);
+    }
+
+    /// The Connection settings window (#1778, #2429): User-Agent, headers,
+    /// connections, proxy and mirrors; a running download shows them read-only,
+    /// as upstream does.
+    pub(crate) fn request_dialog_view(
+        &self,
+        t: &Tokens,
+        dialog: &RequestDialog,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let Some(task) = self.tasks.iter().find(|task| task.id == dialog.id) else {
+            return div().into_any_element();
+        };
+        let running = task.status.is_active();
+        let limit = self.settings.connections();
+        let edit = mdm_core::ownrequest::RequestEdit {
+            user_agent: dialog.user_agent.read(cx).value().to_string(),
+            headers: dialog.headers.read(cx).value().to_string(),
+            own_conns: dialog.own_conns,
+            conns: dialog.conns.read(cx).value().to_string(),
+            proxy: dialog.proxy,
+            proxy_addr: dialog.proxy_addr.read(cx).value().to_string(),
+            mirrors: dialog.mirrors.read(cx).value().to_string(),
+        };
+        let parsed = edit.read(limit);
+        let error = parsed.as_ref().err().cloned().unwrap_or_default();
+        let valid = parsed.is_ok() && !running;
+        let proxy_input = dialog.proxy == 2 && !running;
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .bg(t.scrim)
+                    .id("request-scrim")
+                    .occlude()
+                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                        this.close_request_settings(window, cx);
+                    })),
+            )
+            .child(
+                        v_flex()
+                            .w(rems(31.0))
+                            .p_5()
+                            .gap_2()
+                            .rounded(layout::RADIUS_XL)
+                            .bg(t.surface)
+                            .border_1()
+                            .border_color(t.border_strong)
+                            .occlude()
+                            .track_focus(&dialog.focus)
+                            .focus_trap("request-dialog", &dialog.focus)
+                            .child(
+                                div()
+                                    .text_size(rems(1.0))
+                                    .font_semibold()
+                                    .child(tr("Connection settings")),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(t.text_secondary)
+                                    .child(tr("User-Agent:")),
+                            )
+                            .child(Input::new(&dialog.user_agent).w_full().disabled(running))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(t.text_tertiary)
+                                    .child(tr(
+                                        "Empty: the browser's, or the one set in Options",
+                                    )),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(t.text_secondary)
+                                    .child(tr(
+                                        "Request headers, one a line (Name: value):",
+                                    )),
+                            )
+                            .child(
+                                Textarea::new(&dialog.headers)
+                                    .h(rems(4.5))
+                                    .w_full()
+                                    .disabled(running),
+                            )
+                            .child(
+                                h_flex()
+                                    .gap_2()
+                                    .items_center()
+                                    .child(
+                                        Checkbox::new("request-own-conns")
+                                            .label(tr("Number of connections:"))
+                                            .checked(dialog.own_conns)
+                                            .disabled(running)
+                                            .on_click(cx.listener(
+                                                |this, checked: &bool, _window, cx| {
+                                                    if let Some(dialog) =
+                                                        this.surfaces.request_dialog.as_mut()
+                                                    {
+                                                        dialog.own_conns = *checked;
+                                                    }
+                                                    cx.notify();
+                                                },
+                                            )),
+                                    )
+                                    .child(
+                                        Input::new(&dialog.conns)
+                                            .w(rems(4.5))
+                                            .disabled(!dialog.own_conns || running),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(t.text_tertiary)
+                                            .child(format!("1–{}", limit)),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(t.text_secondary)
+                                    .child(tr("Proxy:")),
+                            )
+                            .child(
+                                RadioGroup::horizontal("request-proxy")
+                                    .selected_index(Some(dialog.proxy))
+                                    .disabled(running)
+                                    .children(
+                                        mdm_core::ownrequest::PROXY_CHOICES
+                                            .iter()
+                                            .enumerate()
+                                            .map(|(ix, label)| {
+                                                Radio::new(format!("request-proxy-{ix}"))
+                                                    .label(tr(*label))
+                                            }),
+                                    )
+                                    .on_click(cx.listener(
+                                        |this, ix: &usize, _window, cx| {
+                                            if let Some(dialog) =
+                                                this.surfaces.request_dialog.as_mut()
+                                            {
+                                                dialog.proxy = *ix;
+                                            }
+                                            cx.notify();
+                                        },
+                                    )),
+                            )
+                            .child(Input::new(&dialog.proxy_addr).w_full().disabled(!proxy_input))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(t.text_secondary)
+                                    .child(tr(
+                                        "Mirrors, other addresses of the same file, one a line:",
+                                    )),
+                            )
+                            .child(
+                                Textarea::new(&dialog.mirrors)
+                                    .h(rems(4.0))
+                                    .w_full()
+                                    .disabled(running),
+                            )
+                            .when(!error.is_empty(), |this| {
+                                this.child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(t.danger)
+                                        .child(error.clone()),
+                                )
+                            })
+                            .child(
+                                h_flex()
+                                    .justify_end()
+                                    .gap_2()
+                                    .child(
+                                        Button::new("request-cancel")
+                                            .label(tr("Cancel"))
+                                            .ghost()
+                                            .on_click(cx.listener(
+                                                |this, _: &ClickEvent, window, cx| {
+                                                    this.close_request_settings(window, cx);
+                                                },
+                                            )),
+                                    )
+                                    .child(
+                                        Button::new("request-ok")
+                                            .label(tr("OK"))
+                                            .primary()
+                                            .disabled(!valid)
+                                            .on_click(cx.listener(
+                                                |this, _: &ClickEvent, window, cx| {
+                                                    this.accept_request_settings(window, cx);
+                                                },
+                                            )),
+                                    ),
+                            ),
             )
             .into_any_element()
     }

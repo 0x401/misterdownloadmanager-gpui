@@ -27,6 +27,7 @@ pub mod helpers;
 pub mod hotkey;
 pub mod i18n;
 pub mod launch;
+pub mod ownrequest;
 pub mod queue;
 pub mod remote;
 pub mod schedule;

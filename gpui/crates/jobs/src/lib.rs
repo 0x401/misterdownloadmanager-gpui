@@ -8,6 +8,7 @@
 use std::path::PathBuf;
 use std::time::Instant;
 
+use mdm_core::ownrequest::OwnRequest;
 use mdm_core::settings::ProxySettings;
 use mdm_core::siterules::Applied;
 use mdm_core::{Category, Segment, Status, Task};
@@ -32,6 +33,7 @@ pub struct Job {
 impl Job {
     /// Starts downloading `url` into `dir` over at most `connections`
     /// connections. Must be called inside a Tokio runtime.
+    #[allow(clippy::too_many_arguments)]
     pub fn start(
         id: u64,
         url: &str,
@@ -40,6 +42,7 @@ impl Job {
         proxy: &ProxySettings,
         checksum: &str,
         applied: &Applied,
+        own: &OwnRequest,
         cookies: Option<&str>,
         referer: Option<&str>,
         post: Option<&str>,
@@ -91,18 +94,11 @@ impl Job {
             proxy: engine_proxy(proxy),
             checksum: mdm_engine::verify::Hash::parse(checksum),
             ignore_mtime,
+            // Mirrors (#2429): other addresses of the same file.
+            mirrors: own.mirror_urls(),
             ..Options::default()
         };
-        if let Some(agent) = &applied.user_agent {
-            options.user_agent = agent.clone();
-            options.automatic_agent = false;
-        }
-        // A User-Agent named as a header wins like any other header; keep the
-        // options' agent in step since the browser-like client reads it too.
-        if let Some((_, agent)) = applied.headers.iter().find(|(name, _)| name.eq_ignore_ascii_case("user-agent")) {
-            options.user_agent = agent.clone();
-            options.automatic_agent = false;
-        }
+        apply_agent(&mut options, applied);
         options.browser_first = applied.browser_like;
         options.unlocker = unlocker;
         if let Some(body) = post {
@@ -123,20 +119,42 @@ impl Job {
 
     /// Continues a download that stopped, from the state the engine left beside
     /// its part file. The state carries the address and the destination, so the
-    /// caller only says where the file was going.
+    /// caller only says where the file was going. Its own request settings
+    /// (#1778, #2429) are given again as they are when it starts.
     pub fn resume(
         id: u64,
         dest: PathBuf,
         proxy: &ProxySettings,
         checksum: &str,
+        applied: &Applied,
+        own: &OwnRequest,
+        limit: u32,
     ) -> Result<Job, String> {
         let state = mdm_engine::state::state_path(&dest);
-        let download = Download::resume(state, Default::default(), Options {
+        let saved = mdm_engine::state::ResumeState::load(&state).map_err(|why| why)?;
+        let req = Request::with_headers(
+            saved.url.clone(),
+            Destination::Dir(
+                dest.parent()
+                    .map(|p| p.to_path_buf())
+                    .unwrap_or_else(|| PathBuf::from(".")),
+            ),
+            &applied.headers,
+        );
+        let connections = applied
+            .connections
+            .unwrap_or(limit)
+            .clamp(1, mdm_engine::download::MAX_CONNECTIONS_UNLOCKED);
+        let mut options = Options {
+            max_connections: connections,
             proxy: engine_proxy(proxy),
             checksum: mdm_engine::verify::Hash::parse(checksum),
+            mirrors: own.mirror_urls(),
             ..Options::default()
-        })
-        .map_err(|e| e.to_string())?;
+        };
+        apply_agent(&mut options, applied);
+        options.browser_first = applied.browser_like;
+        let download = Download::resume(state, req.headers, options).map_err(|e| e.to_string())?;
         let dir = dest
             .parent()
             .map(|p| p.to_path_buf())
@@ -153,7 +171,7 @@ impl Job {
             rate: 0,
             hint,
             host: String::new(),
-            connections_max: Options::default().connections() as u16,
+            connections_max: connections.min(u32::from(u16::MAX)) as u16,
         })
     }
 
@@ -263,6 +281,27 @@ impl Job {
 /// mapping lives in core so the engine and the video helpers cannot drift.
 fn engine_proxy(p: &ProxySettings) -> Proxy {
     mdm_core::settings::engine_proxy(p)
+}
+
+/// Puts the User-Agent a site rule or the download's own settings chose into
+/// the engine's options (#1778). A User-Agent named as a header wins like any
+/// other header; keep the options' agent in step since the browser-like
+/// client reads it too. A chosen agent is sent as it is: no fallback.
+fn apply_agent(options: &mut Options, applied: &Applied) {
+    if let Some(agent) = &applied.user_agent {
+        options.speak_as(agent.clone());
+        options.agent_fallback = None;
+        options.own_agent = None;
+    }
+    if let Some((_, agent)) = applied
+        .headers
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case("user-agent"))
+    {
+        options.speak_as(agent.clone());
+        options.agent_fallback = None;
+        options.own_agent = None;
+    }
 }
 
 /// Why a download failed, in the interface's words. The engine words its
@@ -388,6 +427,7 @@ impl Runner {
 
     /// Starts a download. `Job::start` has to run inside the runtime, which is
     /// what `enter` does on this thread for the one call that spawns it.
+    #[allow(clippy::too_many_arguments)]
     pub fn start(
         &self,
         id: u64,
@@ -397,6 +437,7 @@ impl Runner {
         proxy: &ProxySettings,
         checksum: &str,
         applied: &Applied,
+        own: &OwnRequest,
         cookies: Option<&str>,
         referer: Option<&str>,
         post: Option<&str>,
@@ -406,21 +447,25 @@ impl Runner {
     ) -> Result<Job, String> {
         let _inside = self.rt.enter();
         Job::start(
-            id, url, dir, connections, proxy, checksum, applied, cookies, referer, post, auth,
-            unlocker, ignore_mtime,
+            id, url, dir, connections, proxy, checksum, applied, own, cookies, referer, post,
+            auth, unlocker, ignore_mtime,
         )
     }
 
     /// Continues a stopped download from its state file.
+    #[allow(clippy::too_many_arguments)]
     pub fn resume(
         &self,
         id: u64,
         dest: PathBuf,
         proxy: &ProxySettings,
         checksum: &str,
+        applied: &Applied,
+        own: &OwnRequest,
+        limit: u32,
     ) -> Result<Job, String> {
         let _inside = self.rt.enter();
-        Job::resume(id, dest, proxy, checksum)
+        Job::resume(id, dest, proxy, checksum, applied, own, limit)
     }
 }
 

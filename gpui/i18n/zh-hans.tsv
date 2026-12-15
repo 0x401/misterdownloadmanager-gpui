@@ -112,3 +112,14 @@ column	Average speed	平均速度
 	Ban this peer	封禁此节点
 	Edit tracker...	编辑 Tracker...
 	Remove tracker	移除 Tracker
+	Connection settings	连接设置
+	Connection...	连接...
+	User-Agent:	User-Agent：
+	Empty: the browser's, or the one set in Options	留空：使用浏览器的，或选项里设置的
+	Request headers, one a line (Name: value):	请求头，一行一个（名称: 值）：
+	Number of connections:	连接数：
+	Proxy:	代理：
+	As in Options	与选项相同
+	No proxy	不使用代理
+	This proxy:	使用此代理：
+	Mirrors, other addresses of the same file, one a line:	镜像，同一文件的其他地址，一行一个：

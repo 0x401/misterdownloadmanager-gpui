@@ -214,6 +214,14 @@ fn task_of(item: &Map<String, Value>) -> Task {
     row.active_ms = item.get("active_ms").and_then(Value::as_u64).unwrap_or(0);
     row.private = flag(item, "private_window");
     row.referer = item.get("referer").and_then(Value::as_str).map(str::to_owned);
+    // Its own request settings (#1778, #2429): saved as the item's `own`
+    // object; read leniently so a field this version doesn't know is dropped
+    // rather than making the row unreadable.
+    row.own = item
+        .get("own")
+        .and_then(|value| serde_json::from_value(value.clone()).ok())
+        .unwrap_or_default();
+    row.own_connections = row.own.connections;
     row.added = item
         .get("added")
         .and_then(Value::as_str)
@@ -289,6 +297,13 @@ fn patch(origin: &Map<String, Value>, row: &Task) -> Map<String, Value> {
     }
     if row.private && !before.private {
         item.insert("private_window".into(), Value::Bool(true));
+    }
+    if row.own != before.own {
+        if row.own.is_empty() {
+            item.remove("own");
+        } else if let Ok(value) = serde_json::to_value(&row.own) {
+            item.insert("own".into(), value);
+        }
     }
     // The torrent's own object: the hash once it is known (a magnet's comes
     // after its lookup), and each file's priority (#2738). A row that has no
@@ -378,6 +393,11 @@ fn fresh(row: &Task) -> Option<Map<String, Value>> {
     }
     if let Some(referer) = &row.referer {
         item.insert("referer".into(), Value::from(referer.clone()));
+    }
+    if !row.own.is_empty()
+        && let Ok(value) = serde_json::to_value(&row.own)
+    {
+        item.insert("own".into(), value);
     }
     // A torrent this program added keeps its object as the original's rows do:
     // its hash, so a restart bridges it to the session, and its files'
@@ -733,6 +753,43 @@ mod tests {
         assert_eq!(item["dest"], "/Users/x/Downloads/Torrents");
         let back = load_from(&file).unwrap();
         assert_eq!(back[2].torrent_hash, Some("89abcdef0123456789abcdef0123456789abcdef".into()));
+        let _ = std::fs::remove_dir_all(file.parent().unwrap());
+    }
+
+    #[test]
+    fn own_request_settings_round_trip_as_the_originals_own_object() {
+        let file = temp("own");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, ORIGINAL).unwrap();
+
+        let mut rows = load_from(&file).unwrap();
+        rows[0].own = crate::ownrequest::OwnRequest {
+            user_agent: Some("Mine/1".into()),
+            headers: vec![("X-A".into(), "1".into())],
+            proxy: Some(String::new()),
+            connections: Some(4),
+            mirrors: vec!["https://m.example.test/f.bin".into()],
+        };
+        rows[0].own_connections = Some(4);
+        save_to(&file, &rows).unwrap();
+
+        let doc: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        let own = &doc["items"][0]["own"];
+        assert_eq!(own["user_agent"], "Mine/1");
+        assert_eq!(own["headers"][0][0], "X-A");
+        assert_eq!(own["proxy"], "");
+        assert_eq!(own["connections"], 4);
+        assert_eq!(own["mirrors"][0], "https://m.example.test/f.bin");
+        let back = load_from(&file).unwrap();
+        assert_eq!(back[0].own, rows[0].own);
+        assert_eq!(back[0].own_connections, Some(4));
+
+        // Cleared: the key leaves the item.
+        rows[0].own = Default::default();
+        rows[0].own_connections = None;
+        save_to(&file, &rows).unwrap();
+        let doc: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert!(doc["items"][0].get("own").is_none());
         let _ = std::fs::remove_dir_all(file.parent().unwrap());
     }
 

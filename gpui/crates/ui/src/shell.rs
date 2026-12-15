@@ -596,6 +596,11 @@ impl Render for Shell {
             .connections_dialog
             .as_ref()
             .map(|dialog| self.connections_dialog_view(&t, dialog, cx));
+        let request_dialog = self
+            .surfaces
+            .request_dialog
+            .as_ref()
+            .map(|dialog| self.request_dialog_view(&t, dialog, cx));
         let settings_dialog = self
             .surfaces
             .settings_dialog
@@ -689,6 +694,7 @@ impl Render for Shell {
             .when_some(connections_dialog, |this, dialog| {
                 this.child(dialog)
             })
+            .when_some(request_dialog, |this, dialog| this.child(dialog))
             .when_some(exit_dialog, |this, dialog| this.child(dialog))
     }
 }
@@ -740,6 +746,9 @@ pub(crate) enum MenuAction {
     /// Number of connections... (#2687): a file download's own number, applied
     /// at once while it runs.
     Connections,
+    /// Connection... (#1778, #2429): one download's own User-Agent, headers,
+    /// connections, proxy and mirrors, edited in its Connection settings window.
+    RequestSettings,
     /// Torrent → Save .torrent file as... (#2813): the `.torrent` MDM keeps for
     /// this torrent written where the user chooses.
     SaveTorrent,
@@ -1309,6 +1318,7 @@ impl Shell {
                 _add_query_subscription: None,
                 checksum_dialog: None,
                 connections_dialog: None,
+                request_dialog: None,
                 confirm_dialog: None,
                 settings_dialog: None,
             },

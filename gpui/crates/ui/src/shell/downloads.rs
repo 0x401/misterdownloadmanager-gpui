@@ -272,7 +272,10 @@ impl Shell {
         let path = task.path();
         let source_empty = task.source.is_empty();
         let checksum = task.checksum.clone();
-        let proxy = self.settings.proxy.clone();
+        let applied = Self::request_applied(&self.settings, &task);
+        let proxy = Self::request_proxy(&self.settings, &task);
+        let own = task.own.clone();
+        let connection_limit = self.settings.connections();
         let limit = self.limit_for(&task);
         let was = task.status;
         let runner = self.runner.clone();
@@ -290,7 +293,15 @@ impl Shell {
                         return StartCheck::Nothing;
                     }
                     if resume_state {
-                        StartCheck::Resume(runner.resume(id, path, &proxy, &checksum))
+                        StartCheck::Resume(runner.resume(
+                            id,
+                            path,
+                            &proxy,
+                            &checksum,
+                            &applied,
+                            &own,
+                            connection_limit,
+                        ))
                     } else {
                         StartCheck::Queue
                     }
@@ -1045,6 +1056,72 @@ impl Shell {
         );
     }
 
+    /// What applies to `task`'s request (#1778, #2429): its site's rule, then
+    /// what the browser or aria2 handed over, then its own settings.
+    fn request_applied(
+        settings: &mdm_core::settings::Settings,
+        task: &Task,
+    ) -> mdm_core::siterules::Applied {
+        let mut applied = mdm_core::siterules::for_url(&settings.site_rules, &task.source);
+        if applied.user_agent.is_none() {
+            applied.user_agent = task.user_agent.clone();
+        }
+        for (name, value) in &task.headers {
+            if !applied
+                .headers
+                .iter()
+                .any(|(n, _)| n.eq_ignore_ascii_case(name))
+            {
+                applied.headers.push((name.clone(), value.clone()));
+            }
+        }
+        // Its own settings come last: they replace a site rule's or the
+        // browser's of the same name.
+        let own = &task.own;
+        if let Some(agent) = own.effective_agent() {
+            applied.user_agent = Some(agent);
+            applied
+                .headers
+                .retain(|(name, _)| !name.eq_ignore_ascii_case("user-agent"));
+        }
+        for (name, value) in own.extra_headers() {
+            applied
+                .headers
+                .retain(|(n, _)| !n.eq_ignore_ascii_case(&name));
+            applied.headers.push((name, value));
+        }
+        if let Some(n) = own.connections.or(task.own_connections) {
+            applied.connections = Some(n.clamp(1, settings.connections()));
+        }
+        applied
+    }
+
+    /// The proxy `task` goes through (#1778): its own choice, else the one the
+    /// browser used, else Options'.
+    fn request_proxy(
+        settings: &mdm_core::settings::Settings,
+        task: &Task,
+    ) -> mdm_core::settings::ProxySettings {
+        if let Some(proxy) = task.own.proxy_settings() {
+            return proxy;
+        }
+        match (&task.proxy, &task.proxy_pac) {
+            (Some(url), _) if !url.is_empty() => mdm_core::settings::ProxySettings {
+                mode: ProxyMode::Manual,
+                url: url.clone(),
+                http: true,
+                https: true,
+                ..Default::default()
+            },
+            (_, Some(pac)) if !pac.is_empty() => mdm_core::settings::ProxySettings {
+                mode: ProxyMode::Pac,
+                script: pac.clone(),
+                ..Default::default()
+            },
+            _ => settings.proxy.clone(),
+        }
+    }
+
     /// Starts waiting downloads while there is room to run them. Called whenever
     /// the list changes: a new download, a finished one, a setting.
     pub(crate) fn pump(&mut self, cx: &mut Context<Self>) {
@@ -1078,24 +1155,13 @@ impl Shell {
             if active >= limit {
                 break;
             }
-            let (id, url, dir, limit, checksum, applied, cookies, referer, post, browser_proxy, auth, unlocker, connections) = {
+            let (id, url, dir, limit, checksum, applied, own, cookies, referer, post, proxy, auth, unlocker, connections) = {
                 let task = &self.tasks[ix];
                 let url = fetch_url(task);
                 let auth = self.download_auth(&url);
                 let unlocker = self.download_unlocker(&url);
-                let mut applied = mdm_core::siterules::for_url(&self.settings.site_rules, &task.source);
-                if applied.user_agent.is_none() {
-                    applied.user_agent = task.user_agent.clone();
-                }
-                for (name, value) in &task.headers {
-                    if !applied.headers.iter().any(|(n, _)| n.eq_ignore_ascii_case(name)) {
-                        applied.headers.push((name.clone(), value.clone()));
-                    }
-                }
-                let connections = task
-                    .own_connections
-                    .unwrap_or(self.settings.connections())
-                    .clamp(mdm_core::settings::MIN_CONNECTIONS, self.settings.max_connections);
+                let applied = Self::request_applied(&self.settings, task);
+                let proxy = Self::request_proxy(&self.settings, task);
                 (
                     task.id,
                     url,
@@ -1103,31 +1169,14 @@ impl Shell {
                     self.limit_for(task),
                     task.checksum.clone(),
                     applied,
+                    task.own.clone(),
                     task.cookies.clone(),
                     task.referer.clone(),
                     task.post.clone(),
-                    match (&task.proxy, &task.proxy_pac) {
-                        (Some(url), _) if !url.is_empty() => {
-                            Some(mdm_core::settings::ProxySettings {
-                                mode: ProxyMode::Manual,
-                                url: url.clone(),
-                                http: true,
-                                https: true,
-                                ..Default::default()
-                            })
-                        }
-                        (_, Some(pac)) if !pac.is_empty() => {
-                            Some(mdm_core::settings::ProxySettings {
-                                mode: ProxyMode::Pac,
-                                script: pac.clone(),
-                                ..Default::default()
-                            })
-                        }
-                        _ => None,
-                    },
+                    proxy,
                     auth,
                     unlocker,
-                    connections,
+                    self.settings.connections(),
                 )
             };
             match self.runner.start(
@@ -1135,9 +1184,10 @@ impl Shell {
                 &url,
                 dir,
                 connections,
-                browser_proxy.as_ref().unwrap_or(&self.settings.proxy),
+                &proxy,
                 &checksum,
                 &applied,
+                &own,
                 cookies.as_deref(),
                 referer.as_deref(),
                 post.as_deref(),
@@ -2006,6 +2056,9 @@ impl Shell {
             }
             MenuAction::Connections => {
                 self.open_connections(&first, window, cx);
+            }
+            MenuAction::RequestSettings => {
+                self.open_request_settings(&first, window, cx);
             }
             MenuAction::SaveTorrent => {
                 self.save_torrent_file(&first, window, cx);

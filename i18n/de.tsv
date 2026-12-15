@@ -11845,6 +11845,10 @@
 #. Own trackers: above the multi-line box
 #, machine
 	Your own trackers for new public torrents, one address a line:	Ihre eigenen Tracker für neue öffentliche Torrents, eine Adresse pro Zeile:
+#. text in the Download video window
+#. in Download video and the browser's video menu: the look-up failed with an error typical of an outdated yt-dlp, and MDM ran the computer's own copy (not MDM's auto-updated copy); yt-dlp is a program name
+#, machine
+	Your system's yt-dlp may be out of date; MDM updates its own copy.	Das yt-dlp Ihres Systems könnte veraltet sein; MDM hält seine Kopie aktuell.
 #. text in helpers.rs
 #. Video helpers: {path} = the system's yt-dlp, ffmpeg or gallery-dl
 #, machine

@@ -210,6 +210,14 @@ impl Shell {
                 && !cmd.pair
                 && cmd.video_lookup.is_none();
             if is_add {
+                // A fresh address for a download waiting for one (#1744): it
+                // goes on from it rather than a second row starting over.
+                if let Some(id) = self.take_fresh_address(&cmd, cx) {
+                    return line(&AddAnswer {
+                        id: Some(id),
+                        pending: false,
+                    });
+                }
                 // Options → Downloads → "Show start download dialog": a
                 // download the browser hands over waits in the Add sheet, the
                 // window in front, rather than joining the list and starting

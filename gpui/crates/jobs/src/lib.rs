@@ -15,6 +15,19 @@ use mdm_core::{Category, Segment, Status, Task};
 use mdm_engine::download::State;
 use mdm_engine::{Destination, Download, Error, Options, Proxy, Request, Snapshot};
 
+/// What checking a candidate fresh address produced (#1744).
+pub enum FreshOutcome {
+    /// Same file: the new address to put in place.
+    Match {
+        url: url::Url,
+        kept: Option<Box<mdm_engine::KeptAnswer>>,
+    },
+    Mismatch(mdm_engine::FreshMismatch),
+    /// The check itself failed, in the interface's words.
+    Failed(String),
+    Cancelled,
+}
+
 /// A download the interface started.
 pub struct Job {
     id: u64,
@@ -69,41 +82,11 @@ impl Job {
             .to_string();
         let host = parsed.host_str().unwrap_or_default().to_string();
 
-        let mut headers = Vec::new();
-        if let Some(cookies) = cookies {
-            headers.push(("Cookie".into(), cookies.to_owned()));
-        }
-        // The page the browser captured the link from. File hosts that check
-        // it answer 403 without one; the browser's own policy decides how much
-        // of the page address to send.
-        if let Some(referer) = referer.and_then(|r| mdm_core::address::sent_referrer(&parsed, r)) {
-            headers.push(("Referer".into(), referer));
-        }
-        // A Sites Logins entry for this host: Basic (or Bearer) authorization,
-        // scoped to this request so a redirect to another host drops it.
-        if let Some((name, value)) = auth {
-            headers.push((name, value));
-        }
-        // Site rules are appended last so they replace a header the browser
-        // handed over (a rule's Referer wins over the captured one).
-        headers.extend(applied.headers.iter().cloned());
-        let req = Request::with_headers(parsed, Destination::Dir(dir.clone()), &headers);
-        let connections = applied.connections.unwrap_or(connections);
-        let mut options = Options {
-            max_connections: connections,
-            proxy: engine_proxy(proxy),
-            checksum: mdm_engine::verify::Hash::parse(checksum),
-            ignore_mtime,
-            // Mirrors (#2429): other addresses of the same file.
-            mirrors: own.mirror_urls(),
-            ..Options::default()
-        };
-        apply_agent(&mut options, applied);
-        options.browser_first = applied.browser_like;
-        options.unlocker = unlocker;
-        if let Some(body) = post {
-            mdm_engine::download::set_post(&mut options, body);
-        }
+        let (req, options) = build_request(
+            parsed, dir.clone(), connections, proxy, checksum, applied, own, cookies, referer,
+            post, auth, unlocker, ignore_mtime,
+        )?;
+        let connections = options.max_connections;
         let download = Download::start(req, options);
         Ok(Job {
             id,
@@ -121,6 +104,7 @@ impl Job {
     /// its part file. The state carries the address and the destination, so the
     /// caller only says where the file was going. Its own request settings
     /// (#1778, #2429) are given again as they are when it starts.
+    #[allow(clippy::too_many_arguments)]
     pub fn resume(
         id: u64,
         dest: PathBuf,
@@ -129,9 +113,23 @@ impl Job {
         applied: &Applied,
         own: &OwnRequest,
         limit: u32,
+        cookies: Option<&str>,
+        referer: Option<&str>,
+        auth: Option<(String, String)>,
     ) -> Result<Job, String> {
         let state = mdm_engine::state::state_path(&dest);
         let saved = mdm_engine::state::ResumeState::load(&state).map_err(|why| why)?;
+        let mut headers = Vec::new();
+        if let Some(cookies) = cookies {
+            headers.push(("Cookie".into(), cookies.to_owned()));
+        }
+        if let Some(referer) = referer.and_then(|r| mdm_core::address::sent_referrer(&saved.url, r)) {
+            headers.push(("Referer".into(), referer));
+        }
+        if let Some((name, value)) = auth {
+            headers.push((name, value));
+        }
+        headers.extend(applied.headers.iter().cloned());
         let req = Request::with_headers(
             saved.url.clone(),
             Destination::Dir(
@@ -139,7 +137,7 @@ impl Job {
                     .map(|p| p.to_path_buf())
                     .unwrap_or_else(|| PathBuf::from(".")),
             ),
-            &applied.headers,
+            &headers,
         );
         let connections = applied
             .connections
@@ -227,6 +225,11 @@ impl Job {
                 task.retry_after = Some(after.as_secs());
             }
         }
+        // Whether this failure is a dead address a fresh one would mend (#1744).
+        task.waits_for_address = snap
+            .failure
+            .as_ref()
+            .is_some_and(|failure| failure.wants_new_address());
         task.rate = self.rate;
         task.connections = snap.connections.len() as u16;
         task.connections_max = self.connections_max;
@@ -275,6 +278,63 @@ impl Job {
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_else(|| self.hint.clone())
     }
+}
+
+/// A request and the engine's options for a download or a fresh-address
+/// check (#1744): the browser's cookies, Referer and authorization, the site
+/// rules' headers, its own request settings and mirror addresses.
+#[allow(clippy::too_many_arguments)]
+fn build_request(
+    parsed: url::Url,
+    dir: PathBuf,
+    connections: u32,
+    proxy: &ProxySettings,
+    checksum: &str,
+    applied: &Applied,
+    own: &OwnRequest,
+    cookies: Option<&str>,
+    referer: Option<&str>,
+    post: Option<&str>,
+    auth: Option<(String, String)>,
+    unlocker: Option<std::sync::Arc<dyn mdm_engine::Unlocker>>,
+    ignore_mtime: bool,
+) -> Result<(Request, Options), String> {
+    let mut headers = Vec::new();
+    if let Some(cookies) = cookies {
+        headers.push(("Cookie".into(), cookies.to_owned()));
+    }
+    // The page the browser captured the link from. File hosts that check
+    // it answer 403 without one; the browser's own policy decides how much
+    // of the page address to send.
+    if let Some(referer) = referer.and_then(|r| mdm_core::address::sent_referrer(&parsed, r)) {
+        headers.push(("Referer".into(), referer));
+    }
+    // A Sites Logins entry for this host: Basic (or Bearer) authorization,
+    // scoped to this request so a redirect to another host drops it.
+    if let Some((name, value)) = auth {
+        headers.push((name, value));
+    }
+    // Site rules are appended last so they replace a header the browser
+    // handed over (a rule's Referer wins over the captured one).
+    headers.extend(applied.headers.iter().cloned());
+    let req = Request::with_headers(parsed, Destination::Dir(dir), &headers);
+    let connections = applied.connections.unwrap_or(connections);
+    let mut options = Options {
+        max_connections: connections,
+        proxy: engine_proxy(proxy),
+        checksum: mdm_engine::verify::Hash::parse(checksum),
+        ignore_mtime,
+        // Mirrors (#2429): other addresses of the same file.
+        mirrors: own.mirror_urls(),
+        ..Options::default()
+    };
+    apply_agent(&mut options, applied);
+    options.browser_first = applied.browser_like;
+    options.unlocker = unlocker;
+    if let Some(body) = post {
+        mdm_engine::download::set_post(&mut options, body);
+    }
+    Ok((req, options))
 }
 
 /// The text the settings keep, turned into the choice the engine uses. The
@@ -463,9 +523,74 @@ impl Runner {
         applied: &Applied,
         own: &OwnRequest,
         limit: u32,
+        cookies: Option<&str>,
+        referer: Option<&str>,
+        auth: Option<(String, String)>,
     ) -> Result<Job, String> {
         let _inside = self.rt.enter();
-        Job::resume(id, dest, proxy, checksum, applied, own, limit)
+        Job::resume(
+            id, dest, proxy, checksum, applied, own, limit, cookies, referer, auth,
+        )
+    }
+
+    /// Checks a candidate fresh address (#1744) on this runtime and leaves
+    /// its outcome in `slot`. Returns the handle to abort it when the waiting
+    /// window closes.
+    #[allow(clippy::too_many_arguments)]
+    pub fn spawn_fresh_check(
+        &self,
+        slot: std::sync::Arc<std::sync::Mutex<Option<FreshOutcome>>>,
+        url: &str,
+        dir: PathBuf,
+        connections: u32,
+        proxy: &ProxySettings,
+        checksum: &str,
+        applied: &Applied,
+        own: &OwnRequest,
+        cookies: Option<&str>,
+        referer: Option<&str>,
+        post: Option<&str>,
+        auth: Option<(String, String)>,
+        unlocker: Option<std::sync::Arc<dyn mdm_engine::Unlocker>>,
+        ignore_mtime: bool,
+        state_file: Option<PathBuf>,
+        size: Option<u64>,
+        file_name: String,
+        expected_type: Option<String>,
+    ) -> Result<tokio::task::AbortHandle, String> {
+        let parsed = mdm_core::address::parse_address(url).map_err(|e| e.to_string())?;
+        let (req, options) = build_request(
+            parsed.clone(), dir, connections, proxy, checksum, applied, own, cookies, referer,
+            post, auth, unlocker, ignore_mtime,
+        )?;
+        let expect = mdm_engine::FreshExpect {
+            state_file,
+            size,
+            file_name,
+            expected_type,
+        };
+        let handle = self.rt.spawn(async move {
+            let outcome = match mdm_engine::check_fresh_address(
+                parsed.clone(),
+                req.headers,
+                &options,
+                expect,
+            )
+            .await
+            {
+                Ok(mdm_engine::FreshCheck::Match { kept, .. }) => FreshOutcome::Match {
+                    url: parsed,
+                    kept,
+                },
+                Ok(mdm_engine::FreshCheck::Mismatch(m)) => FreshOutcome::Mismatch(m),
+                Err(Error::Cancelled) => FreshOutcome::Cancelled,
+                Err(e) => FreshOutcome::Failed(
+                    describe(Some(&e), None).unwrap_or_else(|| e.to_string()),
+                ),
+            };
+            *slot.lock().unwrap_or_else(|e| e.into_inner()) = Some(outcome);
+        });
+        Ok(handle.abort_handle())
     }
 }
 

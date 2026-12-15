@@ -214,6 +214,7 @@ fn task_of(item: &Map<String, Value>) -> Task {
     row.active_ms = item.get("active_ms").and_then(Value::as_u64).unwrap_or(0);
     row.private = flag(item, "private_window");
     row.referer = item.get("referer").and_then(Value::as_str).map(str::to_owned);
+    row.waits_for_address = flag(item, "waits_for_address");
     // Its own request settings (#1778, #2429): saved as the item's `own`
     // object; read leniently so a field this version doesn't know is dropped
     // rather than making the row unreadable.
@@ -297,6 +298,13 @@ fn patch(origin: &Map<String, Value>, row: &Task) -> Map<String, Value> {
     }
     if row.private && !before.private {
         item.insert("private_window".into(), Value::Bool(true));
+    }
+    if row.waits_for_address != before.waits_for_address {
+        if row.waits_for_address {
+            item.insert("waits_for_address".into(), Value::Bool(true));
+        } else {
+            item.remove("waits_for_address");
+        }
     }
     if row.own != before.own {
         if row.own.is_empty() {
@@ -390,6 +398,9 @@ fn fresh(row: &Task) -> Option<Map<String, Value>> {
     }
     if row.private {
         item.insert("private_window".into(), Value::Bool(true));
+    }
+    if row.waits_for_address {
+        item.insert("waits_for_address".into(), Value::Bool(true));
     }
     if let Some(referer) = &row.referer {
         item.insert("referer".into(), Value::from(referer.clone()));
@@ -790,6 +801,30 @@ mod tests {
         save_to(&file, &rows).unwrap();
         let doc: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
         assert!(doc["items"][0].get("own").is_none());
+        let _ = std::fs::remove_dir_all(file.parent().unwrap());
+    }
+
+    /// #1744: a download waiting for a new address keeps the mark with the
+    /// list, as the original's `waits_for_address` does.
+    #[test]
+    fn waiting_for_a_new_address_is_saved_and_read_back() {
+        let file = temp("waiting");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, ORIGINAL).unwrap();
+
+        let mut rows = load_from(&file).unwrap();
+        rows[0].waits_for_address = true;
+        save_to(&file, &rows).unwrap();
+        let doc: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!(doc["items"][0]["waits_for_address"], true);
+        let back = load_from(&file).unwrap();
+        assert!(back[0].waits_for_address);
+        assert!(!back[1].waits_for_address);
+
+        rows[0].waits_for_address = false;
+        save_to(&file, &rows).unwrap();
+        let doc: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert!(doc["items"][0].get("waits_for_address").is_none());
         let _ = std::fs::remove_dir_all(file.parent().unwrap());
     }
 

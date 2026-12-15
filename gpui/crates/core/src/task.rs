@@ -320,6 +320,12 @@ pub struct Task {
     /// A busy server's Retry-After, in seconds, when it gave one.
     #[serde(skip)]
     pub retry_after: Option<u64>,
+    /// It waits for a new address (#1744): its signed link expired, or the
+    /// user chose Refresh download address. The browser's next download of
+    /// the same file gives it the address and it goes on from what it has.
+    /// Saved with the list, and cleared as it starts again.
+    #[serde(default)]
+    pub waits_for_address: bool,
     /// Time actually spent downloading, in milliseconds: the "Download
     /// duration" column. Paused and queued time is not counted.
     #[serde(default)]
@@ -374,6 +380,7 @@ impl Task {
             retried: 0,
             transient: false,
             retry_after: None,
+            waits_for_address: false,
             active_ms: 0,
         }
     }
@@ -400,6 +407,19 @@ impl Task {
             .unwrap_or(limit)
             .clamp(1, limit);
         Some((now, limit))
+    }
+
+    /// Whether Refresh download address (#1744) can be chosen: a file
+    /// download that isn't running or finished, not a torrent, a video's or a
+    /// gallery's helper, or an aria2 transfer.
+    pub fn refreshable(&self) -> bool {
+        self.status != Status::Done
+            && !self.status.is_active()
+            && self.video_id.is_none()
+            && self.gallery_id.is_none()
+            && self.torrent_id.is_none()
+            && self.aria2_gid.is_none()
+            && !self.source.is_empty()
     }
 
     /// Whether its own request settings can be edited (Properties →

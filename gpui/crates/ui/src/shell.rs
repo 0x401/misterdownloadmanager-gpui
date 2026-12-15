@@ -601,6 +601,11 @@ impl Render for Shell {
             .request_dialog
             .as_ref()
             .map(|dialog| self.request_dialog_view(&t, dialog, cx));
+        let refresh_dialog = self
+            .surfaces
+            .refresh_dialog
+            .as_ref()
+            .map(|dialog| self.refresh_dialog_view(&t, dialog, cx));
         let settings_dialog = self
             .surfaces
             .settings_dialog
@@ -696,6 +701,7 @@ impl Render for Shell {
             })
             .when_some(request_dialog, |this, dialog| this.child(dialog))
             .when_some(exit_dialog, |this, dialog| this.child(dialog))
+            .when_some(refresh_dialog, |this, dialog| this.child(dialog))
     }
 }
 
@@ -749,6 +755,9 @@ pub(crate) enum MenuAction {
     /// Connection... (#1778, #2429): one download's own User-Agent, headers,
     /// connections, proxy and mirrors, edited in its Connection settings window.
     RequestSettings,
+    /// Refresh download address (#1744): wait for a fresh address from the
+    /// browser or the clipboard, check it is the same file, and go on.
+    RefreshAddress,
     /// Torrent → Save .torrent file as... (#2813): the `.torrent` MDM keeps for
     /// this torrent written where the user chooses.
     SaveTorrent,
@@ -1319,6 +1328,7 @@ impl Shell {
                 checksum_dialog: None,
                 connections_dialog: None,
                 request_dialog: None,
+                refresh_dialog: None,
                 confirm_dialog: None,
                 settings_dialog: None,
             },
@@ -1558,6 +1568,7 @@ impl Shell {
                         shell.poll_debrid(cx);
                         shell.poll_sends();
                         shell.poll_jobs(window, cx);
+                        shell.poll_refresh_dialog(window, cx);
                         // A download that failed for a reason that may pass
                         // starts again by itself when its wait is over (#2694).
                         shell.retry_due(cx);
@@ -1572,9 +1583,17 @@ impl Shell {
                         shell.clipboard_poll += 1;
                         if shell.clipboard_poll >= 8 {
                             shell.clipboard_poll = 0;
-                            if shell.settings.clipboard_autostart {
+                            let refresh_open = shell.surfaces.refresh_dialog.is_some();
+                            if shell.settings.clipboard_autostart || refresh_open {
                                 let text = crate::shell::read_clipboard();
-                                shell.take_copied_link(text, window, cx);
+                                // While Refresh download address is open, a
+                                // copied link that may be the same file starts
+                                // checking by itself (#1744).
+                                let taken = refresh_open
+                                    && shell.refresh_clipboard(text.clone(), cx);
+                                if !taken && shell.settings.clipboard_autostart {
+                                    shell.take_copied_link(text, window, cx);
+                                }
                             }
                             // Options → General's shortcut box: the program
                             // that registers it reports a combination another

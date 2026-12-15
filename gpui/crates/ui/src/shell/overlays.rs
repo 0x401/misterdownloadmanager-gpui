@@ -227,6 +227,42 @@ pub(crate) struct RequestDialog {
     pub(crate) _subs: Vec<Subscription>,
 }
 
+/// Where a candidate fresh address came from (#1744).
+#[derive(Clone)]
+pub(crate) enum RefreshSource {
+    /// The browser's own hand-off of the same file again.
+    Browser(mdm_ipc::Command),
+    /// A link copied to the clipboard, or pasted in the window.
+    Clipboard,
+}
+
+/// The Refresh download address waiting window (#1744): the file it waits
+/// for, the old address, and the background check of a candidate.
+pub(crate) struct RefreshDialog {
+    pub(crate) id: u64,
+    pub(crate) file_name: String,
+    pub(crate) size: Option<u64>,
+    pub(crate) old_url: String,
+    pub(crate) page: Option<String>,
+    /// The host of the address being checked, as the status line shows it.
+    pub(crate) checking: Option<String>,
+    pub(crate) slot: Option<std::sync::Arc<std::sync::Mutex<Option<mdm_jobs::FreshOutcome>>>>,
+    pub(crate) source: Option<RefreshSource>,
+    pub(crate) abort: Option<tokio::task::AbortHandle>,
+    pub(crate) error: Option<String>,
+    /// The clipboard text last looked at, so one copied link is handled once.
+    pub(crate) last_clip: Option<String>,
+    pub(crate) focus: FocusHandle,
+}
+
+impl Drop for RefreshDialog {
+    fn drop(&mut self) {
+        if let Some(abort) = self.abort.take() {
+            abort.abort();
+        }
+    }
+}
+
 /// A download started behind the Add sheet (Options → Downloads → Start
 /// downloading immediately while displaying Download File Info). The sheet's
 /// answer keeps, moves or drops it.
@@ -269,6 +305,8 @@ pub(crate) struct OverlayState {
     pub(crate) connections_dialog: Option<ConnectionsDialog>,
     /// The download's Connection settings window (#1778, #2429).
     pub(crate) request_dialog: Option<RequestDialog>,
+    /// The Refresh download address waiting window (#1744).
+    pub(crate) refresh_dialog: Option<RefreshDialog>,
     pub(crate) confirm_dialog: Option<ConfirmDialog>,
     /// Options → File types / Save to: the address-list and category dialogs.
     pub(crate) settings_dialog: Option<super::settings::SettingsDialog>,
@@ -2683,6 +2721,584 @@ impl Shell {
                                             )),
                                     ),
                             ),
+            )
+            .into_any_element()
+    }
+
+    /// Right-click → Refresh download address (#1744): the download waits for
+    /// a new address, and its source page opens in the browser when known.
+    pub(crate) fn open_refresh_address(
+        &mut self,
+        id: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(task) = self.tasks.iter().find(|task| task.id == id).cloned() else {
+            return;
+        };
+        if !task.refreshable() {
+            return;
+        }
+        let page = task
+            .referer
+            .clone()
+            .filter(|page| !page.trim().is_empty());
+        if let Some(slot) = self.tasks.iter_mut().find(|task| task.id == id)
+            && !slot.waits_for_address
+        {
+            slot.waits_for_address = true;
+        }
+        self.persist();
+        if let Some(dialog) = &self.surfaces.refresh_dialog {
+            if dialog.id == id {
+                let focus = dialog.focus.clone();
+                window.focus(&focus, cx);
+                cx.notify();
+                return;
+            }
+        }
+        if let Some(page) = &page {
+            super::open_url(page);
+        }
+        let focus = cx.focus_handle();
+        focus.focus(window, cx);
+        self.surfaces.refresh_dialog = Some(RefreshDialog {
+            id,
+            file_name: task.name.clone(),
+            size: task.size,
+            old_url: task.source.clone(),
+            page,
+            checking: None,
+            slot: None,
+            source: None,
+            abort: None,
+            error: None,
+            last_clip: read_clipboard(),
+            focus,
+        });
+        cx.notify();
+    }
+
+    /// Closes the Refresh download address window; the download stays
+    /// waiting for a new address from the browser.
+    pub(crate) fn close_refresh_dialog(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.surfaces.refresh_dialog = None;
+        window.focus(&self.focus.clone(), cx);
+        cx.notify();
+    }
+
+    fn note_refresh_error(&mut self, message: String, cx: &mut Context<Self>) {
+        if let Some(dialog) = self.surfaces.refresh_dialog.as_mut() {
+            if let Some(abort) = dialog.abort.take() {
+                abort.abort();
+            }
+            dialog.slot = None;
+            dialog.checking = None;
+            dialog.source = None;
+            dialog.error = Some(message);
+        }
+        cx.notify();
+    }
+
+    /// Pasted or copied text in the Refresh download address window: checks
+    /// it as a candidate address, or says why it isn't one.
+    pub(crate) fn take_refresh_text(&mut self, text: &str, cx: &mut Context<Self>) {
+        let Some((id, old)) = self
+            .surfaces
+            .refresh_dialog
+            .as_ref()
+            .map(|dialog| (dialog.id, dialog.old_url.clone()))
+        else {
+            return;
+        };
+        match mdm_core::refresh::check_pasted(text, &old) {
+            Ok(url) => self.start_refresh_check(id, url, RefreshSource::Clipboard, cx),
+            Err(why) => self.note_refresh_error(why, cx),
+        }
+    }
+
+    /// Starts checking `url` against the waiting download before replacing
+    /// its old address (#1744). The request is the candidate's own: the
+    /// browser's cookies and page for its hand-off, the download's request
+    /// otherwise, without the old site's cookies when the site differs.
+    pub(crate) fn start_refresh_check(
+        &mut self,
+        id: u64,
+        url: url::Url,
+        source: RefreshSource,
+        cx: &mut Context<Self>,
+    ) {
+        if self
+            .surfaces
+            .refresh_dialog
+            .as_ref()
+            .is_none_or(|dialog| dialog.id != id)
+        {
+            return;
+        }
+        let Some(task) = self.tasks.iter().find(|task| task.id == id).cloned() else {
+            return;
+        };
+        let old_url = url::Url::parse(&task.source).ok();
+        let ours = old_url
+            .as_ref()
+            .is_some_and(|old| mdm_core::refresh::same_site(&url, old));
+        let mut request_task = task.clone();
+        let url_text = url.to_string();
+        match &source {
+            RefreshSource::Browser(cmd) => {
+                request_task.source = url_text.clone();
+                request_task.final_url =
+                    cmd.final_url.clone().filter(|u| !u.trim().is_empty());
+                request_task.cookies = cmd.cookies.clone();
+                request_task.referer = cmd
+                    .referer
+                    .clone()
+                    .or_else(|| cmd.page_url.clone())
+                    .filter(|r| !r.trim().is_empty());
+                request_task.post = cmd.post.clone();
+                if cmd.user_agent.is_some() {
+                    request_task.user_agent = cmd.user_agent.clone();
+                }
+                request_task.proxy = cmd.proxy.clone();
+                request_task.proxy_pac = cmd.proxy_pac.clone();
+                request_task.private = cmd.private;
+            }
+            RefreshSource::Clipboard => {
+                request_task.source = url_text.clone();
+                request_task.final_url = None;
+                request_task.post = None;
+                if !ours {
+                    request_task.cookies = None;
+                }
+            }
+        }
+        if !ours {
+            request_task.own.headers.clear();
+        }
+        let applied = Self::request_applied_for(&self.settings, &request_task, &url_text);
+        let proxy = Self::request_proxy(&self.settings, &request_task);
+        let auth = self.download_auth(&url_text);
+        let unlocker = self.download_unlocker(&url_text);
+        let slot = std::sync::Arc::new(std::sync::Mutex::new(None));
+        let state_file = Some(mdm_engine::state::state_path(&task.path()));
+        let started = self.runner.spawn_fresh_check(
+            slot.clone(),
+            &url_text,
+            request_task.dir.clone(),
+            self.settings.connections(),
+            &proxy,
+            &request_task.checksum,
+            &applied,
+            &request_task.own,
+            request_task.cookies.as_deref(),
+            request_task.referer.as_deref(),
+            request_task.post.as_deref(),
+            auth,
+            unlocker,
+            self.settings.ignore_mtime,
+            state_file,
+            task.size,
+            task.name.clone(),
+            None,
+        );
+        if let Some(dialog) = self.surfaces.refresh_dialog.as_mut() {
+            if let Some(abort) = dialog.abort.take() {
+                abort.abort();
+            }
+            dialog.error = None;
+            dialog.slot = None;
+            dialog.source = None;
+            dialog.checking = None;
+            match started {
+                Ok(abort) => {
+                    dialog.abort = Some(abort);
+                    dialog.slot = Some(slot);
+                    dialog.source = Some(source);
+                    dialog.checking = Some(url.host_str().unwrap_or("?").to_owned());
+                }
+                Err(why) => {
+                    dialog.error = Some(fmt(
+                        tr("Could not check that address: {error}"),
+                        &[("error", &data(&why))],
+                    ));
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    /// Pulls a finished fresh-address check into the window: a match closes
+    /// it and puts the new address in place; a mismatch or failure says why.
+    pub(crate) fn poll_refresh_dialog(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(dialog) = self.surfaces.refresh_dialog.as_ref() else {
+            return;
+        };
+        let id = dialog.id;
+        let still = self.tasks.iter().find(|task| task.id == id).is_some_and(|task| {
+            task.waits_for_address && !task.status.is_active() && task.status != Status::Done
+        });
+        if !still {
+            self.surfaces.refresh_dialog = None;
+            window.focus(&self.focus.clone(), cx);
+            cx.notify();
+            return;
+        }
+        let taken = dialog
+            .slot
+            .as_ref()
+            .and_then(|slot| slot.lock().ok().and_then(|mut guard| guard.take()));
+        let Some(outcome) = taken else {
+            return;
+        };
+        let source = {
+            let dialog = self.surfaces.refresh_dialog.as_mut().expect("checked");
+            dialog.abort = None;
+            dialog.slot = None;
+            dialog.checking = None;
+            dialog.source.take()
+        };
+        match outcome {
+            mdm_jobs::FreshOutcome::Match { url, kept } => {
+                self.surfaces.refresh_dialog = None;
+                window.focus(&self.focus.clone(), cx);
+                let source = source.unwrap_or(RefreshSource::Clipboard);
+                self.apply_fresh_address(id, url, kept, source, cx);
+            }
+            mdm_jobs::FreshOutcome::Mismatch(m) => {
+                if let Some(dialog) = self.surfaces.refresh_dialog.as_mut() {
+                    dialog.error = Some(mdm_core::refresh::describe_mismatch(&m));
+                }
+                cx.notify();
+            }
+            mdm_jobs::FreshOutcome::Failed(text) => {
+                if let Some(dialog) = self.surfaces.refresh_dialog.as_mut() {
+                    dialog.error = Some(fmt(
+                        tr("Could not check that address: {error}"),
+                        &[("error", &data(&text))],
+                    ));
+                }
+                cx.notify();
+            }
+            mdm_jobs::FreshOutcome::Cancelled => {}
+        }
+    }
+
+    /// Puts a verified fresh address in place of the waiting download's old
+    /// one, points its resume state there, and goes on from what it has
+    /// (#1744). A browser hand-off brings its request along.
+    pub(crate) fn apply_fresh_address(
+        &mut self,
+        id: u64,
+        url: url::Url,
+        _kept: Option<Box<mdm_engine::KeptAnswer>>,
+        source: RefreshSource,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(at) = self.tasks.iter().position(|task| task.id == id) else {
+            return;
+        };
+        let old_url = url::Url::parse(&self.tasks[at].source).ok();
+        let ours = old_url
+            .as_ref()
+            .is_some_and(|old| mdm_core::refresh::same_site(&url, old));
+        let url_text = url.to_string();
+        {
+            let slot = &mut self.tasks[at];
+            slot.source = url_text.clone();
+            slot.host = host_of(&url_text);
+            slot.error = None;
+            slot.waits_for_address = false;
+            slot.retry = None;
+            match &source {
+                RefreshSource::Browser(cmd) => {
+                    slot.final_url = cmd.final_url.clone().filter(|u| !u.trim().is_empty());
+                    slot.cookies = cmd.cookies.clone();
+                    slot.referer = cmd
+                        .referer
+                        .clone()
+                        .or_else(|| cmd.page_url.clone())
+                        .filter(|r| !r.trim().is_empty());
+                    slot.post = cmd.post.clone();
+                    if cmd.user_agent.is_some() {
+                        slot.user_agent = cmd.user_agent.clone();
+                    }
+                    slot.proxy = cmd.proxy.clone();
+                    slot.proxy_pac = cmd.proxy_pac.clone();
+                    if cmd.private {
+                        slot.private = true;
+                    }
+                }
+                RefreshSource::Clipboard => {
+                    slot.final_url = None;
+                    slot.post = None;
+                    if !ours {
+                        slot.cookies = None;
+                        slot.own.headers.clear();
+                    }
+                }
+            }
+            if slot.status == Status::Failed {
+                slot.status = Status::Paused;
+            }
+        }
+        let path = self.tasks[at].path();
+        mdm_core::refresh::rewrite_state(&path, &url);
+        self.persist();
+        self.start_at(at, cx);
+    }
+
+    /// The browser's own hand-off of `cmd`'s address may be a waiting
+    /// download's fresh address (#1744): when its window is open it checks the
+    /// address there, otherwise the download takes it and goes on at once.
+    pub(crate) fn take_fresh_address(
+        &mut self,
+        cmd: &mdm_ipc::Command,
+        cx: &mut Context<Self>,
+    ) -> Option<u64> {
+        let from_browser =
+            cmd.browser_handoff && !cmd.remote && !cmd.private && cmd.post.is_none();
+        if !from_browser {
+            return None;
+        }
+        let raw = cmd.url.as_deref()?;
+        let url = mdm_core::address::parse_address(raw).ok()?;
+        let guess = cmd
+            .name
+            .clone()
+            .filter(|name| !name.is_empty())
+            .unwrap_or_else(|| file_hint(raw));
+        let name = mdm_engine::naming::sanitize(&guess);
+        let page = cmd.page_url.as_deref().filter(|page| !page.is_empty());
+        let offer = mdm_core::freshlink::Offer {
+            url: url.as_str(),
+            name: &name,
+            size: cmd.size,
+            page,
+            private: cmd.private,
+        };
+        let id = mdm_core::freshlink::waiting_for(&self.tasks, &offer)?;
+        let source = RefreshSource::Browser(cmd.clone());
+        if self
+            .surfaces
+            .refresh_dialog
+            .as_ref()
+            .is_some_and(|dialog| dialog.id == id)
+        {
+            self.start_refresh_check(id, url, source, cx);
+        } else {
+            self.apply_fresh_address(id, url, None, source, cx);
+        }
+        Some(id)
+    }
+
+    /// A newly copied link while the Refresh download address window is open:
+    /// one that may well be the same file starts checking by itself (#1744).
+    pub(crate) fn refresh_clipboard(&mut self, text: Option<String>, cx: &mut Context<Self>) -> bool {
+        let Some(text) = text else {
+            return false;
+        };
+        let matches = {
+            let Some(dialog) = self.surfaces.refresh_dialog.as_mut() else {
+                return false;
+            };
+            if dialog.last_clip.as_deref() == Some(text.as_str()) {
+                return false;
+            }
+            dialog.last_clip = Some(text.clone());
+            let id = dialog.id;
+            let Some(url) = mdm_core::refresh::parse_candidate_url(&text) else {
+                return false;
+            };
+            self.tasks
+                .iter()
+                .find(|task| task.id == id)
+                .is_some_and(|task| mdm_core::freshlink::maybe_same_file(task, &url))
+        };
+        if !matches {
+            return false;
+        }
+        self.take_refresh_text(&text, cx);
+        true
+    }
+
+    /// The Refresh download address waiting window (#1744): the file it
+    /// waits for, the instruction, the check's status, and its buttons.
+    pub(crate) fn refresh_dialog_view(
+        &self,
+        t: &Tokens,
+        dialog: &RefreshDialog,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let title_line = match dialog.size {
+            Some(size) => format!(
+                "{} ({})",
+                i18n::isolate(&dialog.file_name),
+                mdm_core::bytes(size)
+            ),
+            None => i18n::isolate(&dialog.file_name),
+        };
+        let (status, color) = if let Some(host) = &dialog.checking {
+            (
+                fmt(
+                    tr("Checking the new address ({host})..."),
+                    &[("host", &i18n::ltr(host))],
+                ),
+                t.text_secondary,
+            )
+        } else if let Some(error) = &dialog.error {
+            (error.clone(), t.danger)
+        } else {
+            (
+                tr("Waiting for a new address from the browser or clipboard...").to_owned(),
+                t.text_tertiary,
+            )
+        };
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .bg(t.scrim)
+                    .id("refresh-scrim")
+                    .occlude()
+                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                        this.close_refresh_dialog(window, cx);
+                    })),
+            )
+            .child(
+                v_flex()
+                    .w(rems(30.0))
+                    .p_5()
+                    .gap_2()
+                    .rounded(layout::RADIUS_XL)
+                    .bg(t.surface)
+                    .border_1()
+                    .border_color(t.border_strong)
+                    .occlude()
+                    .track_focus(&dialog.focus)
+                    .focus_trap("refresh-dialog", &dialog.focus)
+                    .on_key_down(cx.listener(
+                        |this, event: &KeyDownEvent, window, cx| {
+                            let key = event.keystroke.key.as_str();
+                            let command = event.keystroke.modifiers.platform
+                                || event.keystroke.modifiers.control;
+                            if key == "escape" {
+                                this.close_refresh_dialog(window, cx);
+                            } else if key == "v" && command {
+                                let text = read_clipboard().unwrap_or_default();
+                                this.take_refresh_text(&text, cx);
+                            }
+                        },
+                    ))
+                    .child(
+                        div()
+                            .text_size(rems(1.0))
+                            .font_semibold()
+                            .child(title_line),
+                    )
+                    .child(
+                        div()
+                            .text_sm()
+                            .text_color(t.text_secondary)
+                            .child(tr(
+                                "Open the page you downloaded it from and click the download again, or copy the new link.",
+                            )),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(color)
+                            .child(status),
+                    )
+                    .child(
+                        h_flex()
+                            .justify_between()
+                            .gap_2()
+                            .pt_2()
+                            .child(
+                                h_flex()
+                                    .gap_2()
+                                    .when_some(dialog.page.clone(), |this, page| {
+                                        this.child(
+                                            Button::new("refresh-open-page")
+                                                .label(tr("Open page"))
+                                                .ghost()
+                                                .on_click(cx.listener(
+                                                    move |_this, _: &ClickEvent, _window, cx| {
+                                                        super::open_url(&page);
+                                                        cx.notify();
+                                                    },
+                                                )),
+                                        )
+                                    })
+                                    .child(
+                                        Button::new("refresh-properties")
+                                            .label(tr("Properties..."))
+                                            .ghost()
+                                            .on_click(cx.listener(
+                                                |this, _: &ClickEvent, window, cx| {
+                                                    let id = this
+                                                        .surfaces
+                                                        .refresh_dialog
+                                                        .as_ref()
+                                                        .map(|dialog| dialog.id);
+                                                    let task = id.and_then(|id| {
+                                                        this.tasks
+                                                            .iter()
+                                                            .find(|task| task.id == id)
+                                                            .cloned()
+                                                    });
+                                                    this.surfaces.refresh_dialog = None;
+                                                    if let Some(task) = task {
+                                                        this.open_request_settings(
+                                                            &task, window, cx,
+                                                        );
+                                                    }
+                                                    cx.notify();
+                                                },
+                                            )),
+                                    ),
+                            )
+                            .child(
+                                h_flex()
+                                    .gap_2()
+                                    .child(
+                                        Button::new("refresh-paste")
+                                            .label(tr("Paste link"))
+                                            .ghost()
+                                            .on_click(cx.listener(
+                                                |this, _: &ClickEvent, _window, cx| {
+                                                    let text = read_clipboard().unwrap_or_default();
+                                                    this.take_refresh_text(&text, cx);
+                                                },
+                                            )),
+                                    )
+                                    .child(
+                                        Button::new("refresh-cancel")
+                                            .label(tr("Cancel"))
+                                            .ghost()
+                                            .on_click(cx.listener(
+                                                |this, _: &ClickEvent, window, cx| {
+                                                    this.close_refresh_dialog(window, cx);
+                                                },
+                                            )),
+                                    ),
+                            ),
+                    ),
             )
             .into_any_element()
     }

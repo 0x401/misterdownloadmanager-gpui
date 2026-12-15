@@ -128,7 +128,7 @@ fn fetch_url(task: &Task) -> String {
 impl Shell {
     /// The Authorization header for a download, from a saved Sites Logins
     /// entry. Hugging Face-style hosts take the password as a Bearer token.
-    fn download_auth(&self, url: &str) -> Option<(String, String)> {
+    pub(crate) fn download_auth(&self, url: &str) -> Option<(String, String)> {
         let parsed = mdm_core::address::parse_address(url).ok()?;
         let login = self.settings.site_login(&parsed)?;
         let bearer = mdm_engine::hub::takes_token(&parsed);
@@ -136,7 +136,7 @@ impl Shell {
     }
 
     /// The Debrid unlocker for a download, when an account takes its host.
-    fn download_unlocker(&self, url: &str) -> Option<std::sync::Arc<dyn mdm_engine::Unlocker>> {
+    pub(crate) fn download_unlocker(&self, url: &str) -> Option<std::sync::Arc<dyn mdm_engine::Unlocker>> {
         if !self.settings.debrid_on {
             return None;
         }
@@ -248,9 +248,11 @@ impl Shell {
         let Some(task) = self.tasks.get(at).cloned() else {
             return;
         };
-        // Started by hand: it no longer waits to start again by itself (#2694).
+        // Started by hand: it no longer waits to start again by itself (#2694),
+        // nor for a new address: this try tells if the old one still fails (#1744).
         if let Some(slot) = self.tasks.get_mut(at) {
             slot.retry = None;
+            slot.waits_for_address = false;
         }
         if self.jobs().iter().any(|job| job.id() == task.id) {
             return;
@@ -277,6 +279,9 @@ impl Shell {
         let own = task.own.clone();
         let connection_limit = self.settings.connections();
         let limit = self.limit_for(&task);
+        let cookies = task.cookies.clone();
+        let referer = task.referer.clone();
+        let auth = self.download_auth(&task.source);
         let was = task.status;
         let runner = self.runner.clone();
         // Mark the row as starting so a Stop pressed while the disk answers
@@ -301,6 +306,9 @@ impl Shell {
                             &applied,
                             &own,
                             connection_limit,
+                            cookies.as_deref(),
+                            referer.as_deref(),
+                            auth,
                         ))
                     } else {
                         StartCheck::Queue
@@ -613,6 +621,10 @@ impl Shell {
     /// Close the one thing floating over the list, topmost first: the checksum
     /// dialog, the confirm box, then the Add sheet. False when nothing is open.
     pub(crate) fn close_topmost(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.surfaces.refresh_dialog.is_some() {
+            self.close_refresh_dialog(window, cx);
+            return true;
+        }
         if self.surfaces.checksum_dialog.is_some() {
             self.close_checksum(window, cx);
             return true;
@@ -650,6 +662,10 @@ impl Shell {
             return;
         }
 
+        if key == "escape" && self.surfaces.refresh_dialog.is_some() {
+            self.close_refresh_dialog(window, cx);
+            return;
+        }
         if key == "escape" && self.surfaces.checksum_dialog.is_some() {
             self.close_checksum(window, cx);
             return;
@@ -1062,7 +1078,17 @@ impl Shell {
         settings: &mdm_core::settings::Settings,
         task: &Task,
     ) -> mdm_core::siterules::Applied {
-        let mut applied = mdm_core::siterules::for_url(&settings.site_rules, &task.source);
+        Self::request_applied_for(settings, task, &task.source)
+    }
+
+    /// [`Self::request_applied`] for an address other than the row's own, as a
+    /// candidate fresh address is (#1744): site rules match that address.
+    pub(crate) fn request_applied_for(
+        settings: &mdm_core::settings::Settings,
+        task: &Task,
+        url: &str,
+    ) -> mdm_core::siterules::Applied {
+        let mut applied = mdm_core::siterules::for_url(&settings.site_rules, url);
         if applied.user_agent.is_none() {
             applied.user_agent = task.user_agent.clone();
         }
@@ -1098,7 +1124,7 @@ impl Shell {
 
     /// The proxy `task` goes through (#1778): its own choice, else the one the
     /// browser used, else Options'.
-    fn request_proxy(
+    pub(crate) fn request_proxy(
         settings: &mdm_core::settings::Settings,
         task: &Task,
     ) -> mdm_core::settings::ProxySettings {
@@ -1199,6 +1225,7 @@ impl Shell {
                     job.set_limit(limit);
                     self.jobs().push(job);
                     self.tasks[ix].status = Status::Connecting;
+                    self.tasks[ix].waits_for_address = false;
                     active += 1;
                     started = true;
                 }
@@ -1687,14 +1714,57 @@ impl Shell {
                     let was = slot.status;
                     let own_retry = slot.retry;
                     let own_retried = slot.retried;
+                    // What the snapshot doesn't carry: the browser's request
+                    // context, its own settings and the fresh-address wait.
+                    let own_cookies = slot.cookies.clone();
+                    let own_referer = slot.referer.clone();
+                    let own_final_url = slot.final_url.clone();
+                    let own_post = slot.post.clone();
+                    let own_private = slot.private;
+                    let own_proxy = slot.proxy.clone();
+                    let own_proxy_pac = slot.proxy_pac.clone();
+                    let own_user_agent = slot.user_agent.clone();
+                    let own_headers = slot.headers.clone();
+                    let own_connections = slot.own_connections;
+                    let own = slot.own.clone();
+                    let own_waits = slot.waits_for_address;
+                    let own_added = slot.added;
+                    let own_speed_limit = own_limit;
                     *slot = update;
-                    slot.speed_limit = own_limit;
+                    slot.speed_limit = own_speed_limit;
                     slot.checksum = own_checksum;
                     slot.extract = own_extract;
                     slot.priority = own_priority;
                     slot.active_ms = own_active_ms;
                     slot.retry = own_retry;
                     slot.retried = own_retried;
+                    slot.cookies = own_cookies;
+                    slot.referer = own_referer;
+                    slot.final_url = own_final_url;
+                    slot.post = own_post;
+                    slot.private = own_private;
+                    slot.proxy = own_proxy;
+                    slot.proxy_pac = own_proxy_pac;
+                    slot.user_agent = own_user_agent;
+                    slot.headers = own_headers;
+                    slot.own_connections = own_connections;
+                    slot.own = own;
+                    slot.added = own_added;
+                    // A dead address of a site whose links expire waits for a
+                    // fresh one on its own (#1744); a running row no longer
+                    // waits.
+                    let failed_now = slot.status == Status::Failed && was != Status::Failed;
+                    let expiring = url::Url::parse(&slot.source)
+                        .ok()
+                        .is_some_and(|u| mdm_core::freshlink::expiring_site(&u));
+                    if slot.status.is_active() || slot.status == Status::Done {
+                        slot.waits_for_address = false;
+                    } else if failed_now {
+                        slot.waits_for_address =
+                            slot.waits_for_address && !own_private && expiring;
+                    } else {
+                        slot.waits_for_address = own_waits;
+                    }
                     // A download that just failed for a reason that may pass
                     // starts again by itself, as often as Options → Connection
                     // allows (#2694).
@@ -2059,6 +2129,9 @@ impl Shell {
             }
             MenuAction::RequestSettings => {
                 self.open_request_settings(&first, window, cx);
+            }
+            MenuAction::RefreshAddress => {
+                self.open_refresh_address(first.id, window, cx);
             }
             MenuAction::SaveTorrent => {
                 self.save_torrent_file(&first, window, cx);

@@ -447,7 +447,7 @@ impl TableDelegate for DownloadsTable {
         // of its rows; a click outside it selects the hovered row alone. Work
         // out the targets *before* changing the selection, then open the menu
         // for that set instead of for the row the pointer happens to be over.
-        let (targets, single, done, reveal, has_link, any_idle, is_torrent, any_done, can_share, can_connections, can_request) = {
+        let (targets, single, done, reveal, has_link, any_idle, is_torrent, any_done, can_share, can_connections, can_request, can_refresh) = {
             let state = shell.read(cx);
             let targets = menu_targets(state.selection.ids(), row.id);
             let chosen: Vec<&Task> = targets
@@ -474,6 +474,8 @@ impl TableDelegate for DownloadsTable {
                 single && chosen[0].connections_now(state.settings.connections()).is_some();
             // Connection... is for one file download that isn't finished (#2429).
             let can_request = single && chosen[0].request_editable();
+            // Refresh download address... is for one stopped file download (#1744).
+            let can_refresh = single && chosen[0].refreshable();
             // Delete Missing looks at the whole list (#2586).
             let any_done = state.tasks.iter().any(|task| task.status == Status::Done);
             (
@@ -488,6 +490,7 @@ impl TableDelegate for DownloadsTable {
                 can_share,
                 can_connections,
                 can_request,
+                can_refresh,
             )
         };
         let pos = {
@@ -561,6 +564,14 @@ impl TableDelegate for DownloadsTable {
             tr("Connection...").to_owned(),
             can_request,
             MenuAction::RequestSettings,
+            targets.clone(),
+            shell.clone(),
+        );
+        let menu = menu_item(
+            menu,
+            tr("Refresh download address").to_owned(),
+            can_refresh,
+            MenuAction::RefreshAddress,
             targets.clone(),
             shell.clone(),
         );

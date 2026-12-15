@@ -5,6 +5,8 @@
 
 use url::{Host, Url};
 
+use crate::task::{Status, Task};
+
 /// Second-level labels under which a country's registry hands out names
 /// (`example.co.uk`, `example.com.au`, `example.ne.jp`): such a name's site is
 /// three labels long.
@@ -40,6 +42,14 @@ pub struct Offer<'a> {
     pub page: Option<&'a str>,
     /// From a private window: never takes another's place.
     pub private: bool,
+}
+
+/// The sites whose addresses expire and whose failures wait for a fresh one
+/// on their own (Rapidgator: `rapidgator.net`, `rg.to`; as the engine's
+/// `sites::expiring`). Another site's download waits only when the user chose
+/// Refresh download address.
+pub fn expiring_site(url: &Url) -> bool {
+    matches!(site(url).as_deref(), Some("rapidgator.net" | "rg.to"))
 }
 
 /// The browser's hand-over of `url` as [`same_file`] compares downloads: None
@@ -88,6 +98,69 @@ pub fn same_file(a: &Offer, b: &Offer) -> bool {
     }
 }
 
+/// How well `task` matches the offer as a download waiting for a new address:
+/// None when it can't be the same file (another name, another size, a private
+/// window's); else 2 for the same name and size, 1 for the same name with a
+/// size not known on one side.
+fn waiting_match(task: &Task, offer: &Offer, offer_url: &Url) -> Option<u8> {
+    let old = Url::parse(&task.source).ok()?;
+    let waiting = task.waits_for_address
+        && !task.status.is_active()
+        && task.status != Status::Done
+        && task.video_id.is_none()
+        && task.gallery_id.is_none()
+        && task.torrent_id.is_none()
+        && task.aria2_gid.is_none()
+        && !task.private
+        && !offer.private
+        && task.source != offer.url;
+    if !waiting {
+        return None;
+    }
+    let page_site = |p: Option<&str>| p.and_then(|p| Url::parse(p).ok()).and_then(|p| site(&p));
+    let same_site = site(&old).is_some_and(|s| Some(s) == site(offer_url))
+        || page_site(task.referer.as_deref()).is_some_and(|s| Some(s) == page_site(offer.page));
+    if !same_site {
+        return None;
+    }
+    let size = match (task.size, offer.size) {
+        (Some(a), Some(b)) if a != b => return None,
+        (Some(a), Some(b)) => a == b,
+        _ => false,
+    };
+    let name = !offer.name.is_empty() && task.name.eq_ignore_ascii_case(offer.name);
+    match (name, size) {
+        (true, true) => Some(2),
+        (true, false) => Some(1),
+        (false, _) => None,
+    }
+}
+
+/// The download waiting for a new address that `offer` is for: the best match
+/// (same name and size before the name alone), the newest of equals. None:
+/// the offer is a download of its own (#1744).
+pub fn waiting_for(tasks: &[Task], offer: &Offer) -> Option<u64> {
+    let url = Url::parse(offer.url).ok()?;
+    tasks
+        .iter()
+        .filter_map(|task| waiting_match(task, offer, &url).map(|m| (m, task.id)))
+        .max()
+        .map(|(_, id)| id)
+}
+
+/// A copied `url` may well be waiting download `task`'s new link (#1744): from
+/// the download's site or its page's, or under its file name.
+pub fn maybe_same_file(task: &Task, url: &Url) -> bool {
+    let Ok(old) = Url::parse(&task.source) else {
+        return false;
+    };
+    let same = |a: &Url, b: &Url| site(a).is_some() && site(a) == site(b);
+    let page = task.referer.as_deref().and_then(|p| Url::parse(p).ok());
+    same(url, &old)
+        || page.is_some_and(|p| same(url, &p))
+        || mdm_engine::naming::file_name(None, url) == task.name
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -126,5 +199,101 @@ mod tests {
         assert!(offer("https://files.example/dl/7", None).is_none());
         let plain = mdm_ipc::Command::default();
         assert!(offer("https://files.example/dl/7", Some(&plain)).is_none());
+    }
+
+    /// #1744: the browser's next download of the same file is the waiting
+    /// download's new address; another file or site is its own download.
+    #[test]
+    fn the_same_file_from_the_same_site_is_the_waiting_download() {
+        let mut task = Task::new(1, "Lab.Archive.part1.rar", "/downloads");
+        task.source = "https://s118.rapidgator.net/download/0f3c9a2e-6b1d-4c8e-9a7f-2d5b8e1c4a60".into();
+        task.size = Some(3_270_000_000);
+        task.status = Status::Failed;
+        task.referer = Some("https://rapidgator.net/file/6e2d0c8a3a7b4f1e9d5c2b1a0f9e8d7c/a.rar.html".into());
+        task.waits_for_address = true;
+        let tasks = vec![task];
+        let new = "https://s93.rapidgator.net/download/7a1e4b9c-2f3d-4e5a-8b6c-9d0e1f2a3b4c";
+        for (name, size) in [
+            ("Lab.Archive.part1.rar", Some(3_270_000_000)),
+            ("lab.archive.PART1.rar", None),
+        ] {
+            let o = Offer {
+                url: new,
+                name,
+                size,
+                page: Some("https://rapidgator.net/file/6e2d0c8a3a7b4f1e9d5c2b1a0f9e8d7c/a.rar.html"),
+                private: false,
+            };
+            assert_eq!(waiting_for(&tasks, &o), Some(1), "{name} {size:?}");
+        }
+        // Another size or name is another file; another site too.
+        for (name, size) in [
+            ("Lab.Archive.part1.rar", Some(3_269_999_999)),
+            ("Lab.Archive.part2.rar", None),
+            ("", None),
+        ] {
+            let o = Offer {
+                url: new,
+                name,
+                size,
+                page: Some("https://rapidgator.net/file/6e2d0c8a3a7b4f1e9d5c2b1a0f9e8d7c/a.rar.html"),
+                private: false,
+            };
+            assert_eq!(waiting_for(&tasks, &o), None, "{name} {size:?}");
+        }
+        let other = Offer {
+            url: "https://files.example.com/Lab.Archive.part1.rar",
+            name: "Lab.Archive.part1.rar",
+            size: Some(3_270_000_000),
+            page: None,
+            private: false,
+        };
+        assert_eq!(waiting_for(&tasks, &other), None);
+        // A private window's never takes the row's place.
+        let mut private = tasks.clone();
+        private[0].private = true;
+        let o = Offer {
+            url: new,
+            name: "Lab.Archive.part1.rar",
+            size: Some(3_270_000_000),
+            page: None,
+            private: false,
+        };
+        assert_eq!(waiting_for(&private, &o), None);
+    }
+
+    #[test]
+    fn only_expiring_sites_wait_on_their_own() {
+        for u in [
+            "https://s118.rapidgator.net/download/x",
+            "https://rg.to/file/x",
+        ] {
+            assert!(expiring_site(&Url::parse(u).unwrap()), "{u}");
+        }
+        assert!(!expiring_site(&Url::parse("https://files.example/x").unwrap()));
+        assert!(!expiring_site(&Url::parse("https://rapidgator.net.evil.test/x").unwrap()));
+    }
+
+    #[test]
+    fn a_copied_link_may_be_the_same_file() {
+        let mut task = Task::new(1, "pack.zip", "/downloads");
+        task.source = "https://s1.files.example/dl/pack.zip?sig=old".into();
+        task.referer = Some("https://www.example.org/get/pack".into());
+        assert!(maybe_same_file(
+            &task,
+            &Url::parse("https://s2.files.example/dl/x?sig=new").unwrap()
+        ));
+        assert!(maybe_same_file(
+            &task,
+            &Url::parse("https://cdn.example.org/a/b?t=1").unwrap()
+        ));
+        assert!(maybe_same_file(
+            &task,
+            &Url::parse("https://cdn.other.test/pack.zip").unwrap()
+        ));
+        assert!(!maybe_same_file(
+            &task,
+            &Url::parse("https://news.other.test/story.html").unwrap()
+        ));
     }
 }

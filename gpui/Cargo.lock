@@ -5849,6 +5849,7 @@ version = "0.6.0"
 dependencies = [
  "mdm-core",
  "mdm-engine",
+ "reqwest",
  "tokio",
  "url",
 ]
@@ -5958,6 +5959,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+ "url",
 ]
 
 [[package]]

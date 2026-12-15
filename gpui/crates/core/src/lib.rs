@@ -29,6 +29,7 @@ pub mod i18n;
 pub mod launch;
 pub mod ownrequest;
 pub mod queue;
+pub mod refresh;
 pub mod remote;
 pub mod schedule;
 pub mod selection;

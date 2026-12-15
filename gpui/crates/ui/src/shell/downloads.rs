@@ -629,6 +629,10 @@ impl Shell {
             self.close_checksum(window, cx);
             return true;
         }
+        if self.surfaces.clipboard_import.is_some() {
+            self.close_clipboard_import(window, cx);
+            return true;
+        }
         if self.surfaces.share_ask.is_some() {
             self.dismiss_share(window, cx);
             return true;
@@ -672,6 +676,10 @@ impl Shell {
         }
         if key == "escape" && self.surfaces.checksum_dialog.is_some() {
             self.close_checksum(window, cx);
+            return;
+        }
+        if key == "escape" && self.surfaces.clipboard_import.is_some() {
+            self.close_clipboard_import(window, cx);
             return;
         }
         if key == "escape" && self.surfaces.share_ask.is_some() {
@@ -2191,6 +2199,21 @@ impl Shell {
             }
             MenuAction::RefreshAddress => {
                 self.open_refresh_address(first.id, window, cx);
+            }
+            MenuAction::CopyAllAddresses => {
+                let text = mdm_core::transfer::export_text(&self.tasks);
+                if !text.is_empty()
+                    && let Ok(mut clipboard) = arboard::Clipboard::new()
+                    && clipboard.set_text(text).is_ok()
+                {
+                    window.push_notification(
+                        Notification::info(tr("Copied to the clipboard.")),
+                        cx,
+                    );
+                }
+            }
+            MenuAction::ImportClipboard => {
+                self.open_clipboard_import(crate::shell::read_clipboard(), window, cx);
             }
             MenuAction::SaveTorrent => {
                 self.save_torrent_file(&first, window, cx);

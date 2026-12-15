@@ -43,6 +43,7 @@ pub mod store;
 pub mod task;
 pub mod torrent;
 pub mod torrentwatch;
+pub mod transfer;
 pub mod video;
 
 pub use i18n::{mark, t, tc, tn};

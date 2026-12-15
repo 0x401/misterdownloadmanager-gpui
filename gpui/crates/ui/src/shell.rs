@@ -611,6 +611,11 @@ impl Render for Shell {
             .share_ask
             .as_ref()
             .map(|ask| self.share_ask_view(&t, ask, cx));
+        let clipboard_import = self
+            .surfaces
+            .clipboard_import
+            .as_ref()
+            .map(|dialog| self.clipboard_import_view(&t, dialog, cx));
         let settings_dialog = self
             .surfaces
             .settings_dialog
@@ -707,6 +712,7 @@ impl Render for Shell {
             .when_some(request_dialog, |this, dialog| this.child(dialog))
             .when_some(exit_dialog, |this, dialog| this.child(dialog))
             .when_some(refresh_dialog, |this, dialog| this.child(dialog))
+            .when_some(clipboard_import, |this, dialog| this.child(dialog))
             .when_some(share_ask, |this, dialog| this.child(dialog))
     }
 }
@@ -764,6 +770,12 @@ pub(crate) enum MenuAction {
     /// Refresh download address (#1744): wait for a fresh address from the
     /// browser or the clipboard, check it is the same file, and go on.
     RefreshAddress,
+    /// Tasks → Export → To clipboard (#2913): every download's address, one
+    /// per line.
+    CopyAllAddresses,
+    /// Tasks → Import → From clipboard (#2913): links or `.ef2` blocks copied
+    /// into the clipboard, shown to check before adding.
+    ImportClipboard,
     /// Torrent → Save .torrent file as... (#2813): the `.torrent` MDM keeps for
     /// this torrent written where the user chooses.
     SaveTorrent,
@@ -1336,6 +1348,8 @@ impl Shell {
                 request_dialog: None,
                 refresh_dialog: None,
                 share_ask: None,
+                clipboard_import: None,
+                pending_add_queue: std::collections::VecDeque::new(),
                 confirm_dialog: None,
                 settings_dialog: None,
             },

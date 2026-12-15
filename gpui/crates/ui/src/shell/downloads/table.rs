@@ -606,6 +606,23 @@ impl TableDelegate for DownloadsTable {
         let menu = menu.separator();
         let menu = menu_item(
             menu,
+            tr("Copy all addresses to clipboard").to_owned(),
+            true,
+            MenuAction::CopyAllAddresses,
+            targets.clone(),
+            shell.clone(),
+        );
+        let menu = menu_item(
+            menu,
+            tr("Import links from clipboard...").to_owned(),
+            true,
+            MenuAction::ImportClipboard,
+            targets.clone(),
+            shell.clone(),
+        );
+        let menu = menu.separator();
+        let menu = menu_item(
+            menu,
             shell_tc("menu", "Remove with files").to_owned(),
             any_idle,
             MenuAction::Trash,

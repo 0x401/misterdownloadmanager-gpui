@@ -309,6 +309,12 @@ pub(crate) struct OverlayState {
     pub(crate) refresh_dialog: Option<RefreshDialog>,
     /// The "Keep sharing?" question (#2577).
     pub(crate) share_ask: Option<ShareAsk>,
+    /// Tasks → Import → From clipboard (#2913): the links found in the
+    /// clipboard, shown to check before they are added.
+    pub(crate) clipboard_import: Option<ClipboardImport>,
+    /// Magnet links from a clipboard import waiting behind the open Add
+    /// sheet, one Add sheet at a time.
+    pub(crate) pending_add_queue: std::collections::VecDeque<String>,
     pub(crate) confirm_dialog: Option<ConfirmDialog>,
     /// Options → File types / Save to: the address-list and category dialogs.
     pub(crate) settings_dialog: Option<super::settings::SettingsDialog>,
@@ -333,6 +339,13 @@ pub(crate) enum ConfirmKind {
 /// again next time.
 pub(crate) struct ShareAsk {
     pub(crate) ids: Vec<u64>,
+    pub(crate) focus: FocusHandle,
+}
+
+/// The links found in the clipboard for Tasks → Import → From clipboard
+/// (#2913): shown to check before they are added to the list.
+pub(crate) struct ClipboardImport {
+    pub(crate) links: Vec<mdm_core::transfer::Imported>,
     pub(crate) focus: FocusHandle,
 }
 
@@ -367,8 +380,19 @@ impl Shell {
     /// on: the sheet opens with the browser's own file name, and the request
     /// that came with it stays for the row Start download makes.
     pub(crate) fn open_pending_add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(url) = self.surfaces.pending_add_url.take() else {
-            return;
+        let url = match self.surfaces.pending_add_url.take() {
+            Some(url) => url,
+            None => {
+                // A clipboard import's magnet links wait for the Add sheet to
+                // close, one at a time.
+                if self.surfaces.add.is_some() {
+                    return;
+                }
+                let Some(next) = self.surfaces.pending_add_queue.pop_front() else {
+                    return;
+                };
+                next
+            }
         };
         let context = self.surfaces.pending_add_context.take();
         self.open_add_with(url, None, context, window, cx);
@@ -3985,6 +4009,200 @@ impl Shell {
                                     .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                                         this.answer_share(true, window, cx);
                                     })),
+                            ),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    /// Tasks → Import → From clipboard (#2913): reads the links or `.ef2`
+    /// blocks in the clipboard's text and shows them to check before adding.
+    /// No text, or nothing to download in it, says so in a notification.
+    pub(crate) fn open_clipboard_import(
+        &mut self,
+        text: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(text) = text.filter(|t| !t.trim().is_empty()) else {
+            window.push_notification(
+                Notification::info(tr(
+                    "The clipboard holds no text. Copy some links, or a text with links in it, and try again.",
+                ))
+                .title(tr("Import")),
+                cx,
+            );
+            return;
+        };
+        let links = mdm_core::transfer::import(&text);
+        if links.is_empty() {
+            window.push_notification(
+                Notification::info(tr(
+                    "No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.",
+                ))
+                .title(tr("Import")),
+                cx,
+            );
+            return;
+        }
+        let focus = cx.focus_handle();
+        focus.focus(window, cx);
+        self.surfaces.clipboard_import = Some(ClipboardImport { links, focus });
+        cx.notify();
+    }
+
+    pub(crate) fn close_clipboard_import(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.surfaces.clipboard_import = None;
+        window.focus(&self.focus.clone(), cx);
+        cx.notify();
+    }
+
+    /// The clipboard import's Add downloads: every link found becomes a
+    /// download (magnet links open an Add sheet in turn), each with what the
+    /// text gave of its request context.
+    pub(crate) fn confirm_clipboard_import(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(dialog) = self.surfaces.clipboard_import.take() else {
+            return;
+        };
+        for link in dialog.links {
+            if super::overlays::is_torrent_link(&link.url) {
+                self.surfaces.pending_add_queue.push_back(link.url);
+                continue;
+            }
+            self.queue_download(
+                link.url,
+                String::new(),
+                None,
+                link.name,
+                link.cookies,
+                link.referer,
+                None,
+                None,
+                false,
+                None,
+                None,
+                link.user_agent,
+                cx,
+            );
+        }
+        window.focus(&self.focus.clone(), cx);
+        cx.notify();
+    }
+
+    /// The clipboard import dialog (#2913): the links found, one a line, and
+    /// Add downloads / Cancel.
+    pub(crate) fn clipboard_import_view(
+        &self,
+        t: &Tokens,
+        dialog: &ClipboardImport,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let count = dialog.links.len();
+        let mut list = v_flex().gap_1().max_h(rems(14.0)).overflow_y_scrollbar();
+        for link in &dialog.links {
+            let mut line = link.url.clone();
+            if let Some(name) = link.name.as_deref().filter(|n| !n.is_empty()) {
+                line.push_str("  —  ");
+                line.push_str(name);
+            }
+            list = list.child(
+                div()
+                    .text_xs()
+                    .text_color(t.text_secondary)
+                    .truncate()
+                    .child(line),
+            );
+        }
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .bg(t.scrim)
+                    .id("clipboard-import-scrim")
+                    .occlude()
+                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                        this.close_clipboard_import(window, cx);
+                    })),
+            )
+            .child(
+                v_flex()
+                    .w(rems(34.0))
+                    .p_5()
+                    .gap_3()
+                    .rounded(layout::RADIUS_XL)
+                    .bg(t.surface)
+                    .border_1()
+                    .border_color(t.border_strong)
+                    .occlude()
+                    .track_focus(&dialog.focus)
+                    .focus_trap("clipboard-import", &dialog.focus)
+                    .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                        match event.keystroke.key.as_str() {
+                            "escape" => {
+                                cx.stop_propagation();
+                                this.close_clipboard_import(window, cx);
+                            }
+                            "enter" if !event.keystroke.modifiers.platform
+                                && !event.keystroke.modifiers.control =>
+                            {
+                                cx.stop_propagation();
+                                this.confirm_clipboard_import(window, cx);
+                            }
+                            _ => {}
+                        }
+                    }))
+                    .child(
+                        div().text_sm().font_semibold().child(format!(
+                            "{} ({count})",
+                            tr("Import links from clipboard")
+                        )),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child(tr(
+                                "Check the links found in the clipboard, then choose Add downloads.",
+                            )),
+                    )
+                    .child(list)
+                    .child(
+                        h_flex()
+                            .justify_end()
+                            .gap_2()
+                            .child(
+                                Button::new("clipboard-import-cancel")
+                                    .label(tr("Cancel"))
+                                    .ghost()
+                                    .on_click(cx.listener(
+                                        |this, _: &ClickEvent, window, cx| {
+                                            this.close_clipboard_import(window, cx);
+                                        },
+                                    )),
+                            )
+                            .child(
+                                Button::new("clipboard-import-add")
+                                    .label(tr("Add downloads"))
+                                    .primary()
+                                    .on_click(cx.listener(
+                                        |this, _: &ClickEvent, window, cx| {
+                                            this.confirm_clipboard_import(window, cx);
+                                        },
+                                    )),
                             ),
                     ),
             )

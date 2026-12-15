@@ -172,6 +172,16 @@ pub(crate) enum SettingsDialogKind {
         name: String,
         share: mdm_core::torrent::OwnShare,
     },
+    /// Files → Rename... (#3069): part `depth` of file `index`'s path (the
+    /// file or a folder holding it) becomes the name typed, also on disk.
+    RenameTorrentFile {
+        id: u64,
+        index: usize,
+        depth: usize,
+        old: String,
+        input: Entity<InputState>,
+        _subs: Vec<Subscription>,
+    },
 }
 
 /// One line of Test browser integration: what was checked, and how it went.
@@ -965,6 +975,43 @@ impl Shell {
         cx.notify();
     }
 
+    /// Files → Rename... (#3069): a new name for a file or a folder inside a
+    /// torrent, checked as it is typed.
+    pub(crate) fn open_rename_torrent_file(
+        &mut self,
+        id: u64,
+        index: usize,
+        depth: usize,
+        old: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let value = old.to_owned();
+        let old = old.to_owned();
+        let input = cx.new(|cx| {
+            InputState::new(window, cx).default_value(value.clone())
+        });
+        let sub = cx.subscribe_in(
+            &input,
+            window,
+            |_: &mut Self, _: &Entity<InputState>, _: &InputEvent, _: &mut Window, cx| {
+                cx.notify()
+            },
+        );
+        self.show_settings_dialog(
+            SettingsDialogKind::RenameTorrentFile {
+                id,
+                index,
+                depth,
+                old,
+                input,
+                _subs: vec![sub],
+            },
+            cx,
+        );
+        cx.notify();
+    }
+
     /// What OK of Share limits keeps: None for Torrent settings' limits, else
     /// its own (or why a box is wrong).
     fn share_limits_choice(
@@ -1254,6 +1301,24 @@ impl Shell {
                         return;
                     }
                 }
+                SettingsDialogKind::RenameTorrentFile {
+                    id,
+                    index,
+                    depth,
+                    input,
+                    ..
+                } => {
+                    if self
+                        .torrent
+                        .as_ref()
+                        .is_none_or(|hub| {
+                            hub.check_rename(*id, *index, *depth, &input.read(cx).value())
+                                .is_err()
+                        })
+                    {
+                        return;
+                    }
+                }
                 _ => {}
             }
         }
@@ -1517,6 +1582,20 @@ impl Shell {
             SettingsDialogKind::ShareLimitsConfirm { row, share, .. } => {
                 self.apply_share_limits(row, Some(share));
             }
+            SettingsDialogKind::RenameTorrentFile {
+                id,
+                index,
+                depth,
+                input,
+                ..
+            } => {
+                let name = input.read(cx).value().trim().to_owned();
+                if let Some(hub) = &self.torrent
+                    && let Err(why) = hub.rename_inside(id, index, depth, &name)
+                {
+                    window.push_notification(Notification::error(why).title(tr("Rename")), cx);
+                }
+            }
         }
         self.persist_settings();
         let focus = self
@@ -1555,6 +1634,7 @@ impl Shell {
             SettingsDialogKind::BannedPeers { .. } => tr("Banned peers"),
             SettingsDialogKind::ShareLimits { .. } => tr("Share limits"),
             SettingsDialogKind::ShareLimitsConfirm { .. } => tr("Remove it and its files"),
+            SettingsDialogKind::RenameTorrentFile { .. } => tr("Rename"),
         };
         let mut disabled = false;
         let mut ok_label: Option<String> = None;
@@ -2319,6 +2399,41 @@ impl Shell {
                     &[("name", &i18n::isolate(name))],
                 );
                 v_flex().gap_2().child(div().text_sm().child(text)).into_any_element()
+            }
+            SettingsDialogKind::RenameTorrentFile {
+                id,
+                index,
+                depth,
+                old,
+                input,
+                ..
+            } => {
+                let value = input.read(cx).value().to_string();
+                let problem = self.torrent.as_ref().and_then(|hub| {
+                    hub.check_rename(*id, *index, *depth, &value).err()
+                });
+                disabled = self.torrent.is_none() || problem.is_some();
+                let prompt = fmt(
+                    tr("New name for {name}:"),
+                    &[("name", &i18n::isolate(old))],
+                );
+                v_flex()
+                    .gap_2()
+                    .child(div().text_sm().child(prompt))
+                    .child(Input::new(input).w_full())
+                    .child(match &problem {
+                        Some(why) => div()
+                            .text_xs()
+                            .text_color(t.danger)
+                            .child(why.clone())
+                            .into_any_element(),
+                        None => note_line(
+                            t,
+                            tr("Renamed on the disk too; the torrent goes on sharing it under the new name."),
+                        )
+                        .into_any_element(),
+                    })
+                    .into_any_element()
             }
         };
         div()

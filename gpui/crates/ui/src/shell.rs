@@ -1426,6 +1426,7 @@ impl Shell {
                             hash.to_owned(),
                             task.name.clone(),
                             task.status == Status::Paused,
+                            task.dir.clone(),
                         );
                         task.torrent_id = Some(job);
                         // The files' priorities are the session's only for this

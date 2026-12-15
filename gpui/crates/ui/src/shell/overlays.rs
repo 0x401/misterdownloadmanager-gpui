@@ -10,6 +10,7 @@ use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{Icon, h_flex, v_flex};
 use mdm_core::i18n::{self, fmt, t as tr, tn};
@@ -164,6 +165,9 @@ pub(crate) struct AddSheet {
     pub(crate) torrent_probe: Option<mdm_core::torrent::Probe>,
     pub(crate) torrent_meta: Option<mdm_core::torrent::Meta>,
     pub(crate) torrent_checked: Vec<bool>,
+    /// Each file's priority set in Add torrent (#2908): levels by index, as
+    /// saved on the row and handed to the session.
+    pub(crate) torrent_priorities: Vec<u8>,
     /// The search over this torrent's files (#2814): its box, and what its
     /// text means, compiled whenever the text changes.
     pub(crate) torrent_query: Entity<InputState>,
@@ -490,6 +494,7 @@ impl Shell {
             torrent_probe: None,
             torrent_meta: None,
             torrent_checked: Vec::new(),
+            torrent_priorities: Vec::new(),
             torrent_query,
             torrent_filter: Rc::default(),
             // Add torrent's "Create a folder for this torrent" as it was last
@@ -627,6 +632,7 @@ impl Shell {
                             &self.settings.torrent_excluded,
                         );
                         sheet.torrent_checked = excluded.chosen(&meta.files);
+                        sheet.torrent_priorities.clear();
                         sheet.torrent_meta = Some(meta);
                     }
                     Err(why) => sheet.torrent_status = why,
@@ -887,6 +893,7 @@ impl Shell {
                 name,
                 sheet.torrent_subfolder,
                 files,
+                sheet.torrent_priorities,
                 paused,
                 cx,
             );
@@ -1121,20 +1128,96 @@ impl Shell {
             for index in shown {
                 let file = &meta.files[index];
                 let checked = sheet.torrent_checked.get(index).copied().unwrap_or(false);
+                let priority = mdm_core::torrent::level_at(&sheet.torrent_priorities, index);
                 let label = format!("{}  {}", file.path.display(), mdm_core::bytes(file.size));
+                let priority_text = if checked {
+                    super::downloads::priority_label(priority)
+                } else {
+                    tr("Skip").to_owned()
+                };
+                let shell = cx.entity();
                 rows = rows.child(
-                    Checkbox::new(("torrent-file", index as u32))
-                        .label(label)
-                        .checked(checked)
-                        .small()
-                        .on_change(cx.listener(move |this, next: &bool, _window, cx| {
-                            if let Some(sheet) = &mut this.surfaces.add
-                                && let Some(on) = sheet.torrent_checked.get_mut(index)
-                            {
-                                *on = *next;
+                    h_flex()
+                        .items_center()
+                        .justify_between()
+                        .gap_2()
+                        .cursor_context_menu()
+                        .context_menu(move |menu, _window, _app| {
+                            use mdm_core::torrent::FilePriority;
+                            let mut menu = menu;
+                            for each in FilePriority::ALL {
+                                let shell = shell.clone();
+                                menu = menu.item(
+                                    PopupMenuItem::new(super::downloads::priority_label(each))
+                                        .checked(if each == FilePriority::Skip {
+                                            !checked
+                                        } else {
+                                            checked && each == priority
+                                        })
+                                        .on_click(move |_, _, app| {
+                                            let shell = shell.clone();
+                                            app.update_entity(&shell, |shell, cx| {
+                                                if let Some(sheet) = &mut shell.surfaces.add {
+                                                    let skip = each == FilePriority::Skip;
+                                                    sheet.torrent_priorities =
+                                                        mdm_core::torrent::levels_with_many(
+                                                            &sheet.torrent_priorities,
+                                                            &[index],
+                                                            each,
+                                                        );
+                                                    if let Some(on) =
+                                                        sheet.torrent_checked.get_mut(index)
+                                                    {
+                                                        *on = !skip;
+                                                    }
+                                                }
+                                                cx.notify();
+                                            });
+                                        }),
+                                );
                             }
-                            cx.notify();
-                        })),
+                            menu
+                        })
+                        .child(
+                            div().flex_1().min_w_0().child(
+                                Checkbox::new(("torrent-file", index as u32))
+                                    .label(label)
+                                    .checked(checked)
+                                    .small()
+                                    .on_change(cx.listener(
+                                        move |this, next: &bool, _window, cx| {
+                                            if let Some(sheet) = &mut this.surfaces.add {
+                                                if let Some(on) =
+                                                    sheet.torrent_checked.get_mut(index)
+                                                {
+                                                    *on = *next;
+                                                }
+                                                if !*next {
+                                                    sheet.torrent_priorities =
+                                                        mdm_core::torrent::levels_with(
+                                                            &sheet.torrent_priorities,
+                                                            index,
+                                                            mdm_core::torrent::FilePriority::Skip,
+                                                        );
+                                                }
+                                            }
+                                            cx.notify();
+                                        },
+                                    )),
+                            ),
+                        )
+                        .child(
+                            div()
+                                .w(rems(5.5))
+                                .text_right()
+                                .text_xs()
+                                .text_color(if checked && priority == mdm_core::torrent::FilePriority::Normal {
+                                    t.text_tertiary
+                                } else {
+                                    t.text_secondary
+                                })
+                                .child(priority_text),
+                        ),
                 );
             }
             column = column.child(rows).child(

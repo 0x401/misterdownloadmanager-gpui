@@ -470,7 +470,7 @@ impl Shell {
                     let name = pending.name.clone();
                     let pause = pending.pause;
                     let files = pending.files.clone();
-                    self.start_torrent_meta(meta, url, dir, name, false, files, pause, cx);
+                    self.start_torrent_meta(meta, url, dir, name, false, files, Vec::new(), pause, cx);
                     let id = self.next_id;
                     if let Some(row) = self.tasks.iter_mut().find(|t| t.id == id) {
                         row.aria2_gid = Some(pending.gid.clone());

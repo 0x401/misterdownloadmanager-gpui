@@ -248,6 +248,67 @@ pub fn with_extra_trackers(bytes: &[u8], list: &[String]) -> Option<(Vec<u8>, us
     }
 }
 
+/// Why a rename inside a torrent is refused, in the interface language (#3069).
+pub fn plan_error(e: &mdm_torrent::rename_plugin::PlanError) -> String {
+    use mdm_torrent::rename_plugin::PlanError as P;
+    match e {
+        P::SingleFile => crate::i18n::t("A single-file torrent keeps its name").to_owned(),
+        P::NoSuchEntry => crate::i18n::t("This file isn't in the torrent").to_owned(),
+        P::BadName(_) => crate::i18n::t(
+            "This name can't be used: it is empty, holds a character such as / \\ : * ? \" < > |, or ends with a dot or a space",
+        )
+        .to_owned(),
+        P::Taken(path) => crate::i18n::fmt(
+            crate::i18n::t("Another file or folder of this torrent is already named {name}"),
+            &[("name", &crate::i18n::isolate(path))],
+        ),
+    }
+}
+
+/// Rename `from` to `to` (one name changed, in the same folder) on disk,
+/// never over anything there (#3069); nothing at `from` (a file not made yet):
+/// nothing to do, as long as `to` is free.
+fn rename_on_disk(from: &std::path::Path, to: &std::path::Path) -> Result<(), String> {
+    let taken = || {
+        crate::i18n::fmt(
+            crate::i18n::t("Something named {name} is already in the torrent's folder"),
+            &[(
+                "name",
+                &crate::i18n::isolate(&to.file_name().unwrap_or_default().to_string_lossy()),
+            )],
+        )
+    };
+    if from.symlink_metadata().is_err() {
+        return if to.symlink_metadata().is_ok() {
+            Err(taken())
+        } else {
+            Ok(())
+        };
+    }
+    if to.symlink_metadata().is_ok() {
+        let same = std::fs::canonicalize(from)
+            .ok()
+            .zip(std::fs::canonicalize(to).ok())
+            .is_some_and(|(a, b)| a == b);
+        if !same {
+            return Err(taken());
+        }
+    }
+    std::fs::rename(from, to).map_err(|e| {
+        crate::i18n::fmt(
+            crate::i18n::t("It couldn't be renamed on the disk: {error}"),
+            &[("error", &e.to_string())],
+        )
+    })
+}
+
+/// A rename on disk taken back (a later step failed; #3069).
+fn undo_disk(from: &std::path::Path, to: &std::path::Path) {
+    if from.symlink_metadata().is_err() && to.symlink_metadata().is_ok() {
+        let _ = std::fs::rename(to, from);
+    }
+}
+
 /// The `.torrent` the session keeps for `hash`: librqbit's own state file,
 /// `<data dir>/torrent/<hash>.torrent`. That is the copy upstream's Torrent →
 /// Save .torrent file as... writes out (#2813).
@@ -422,6 +483,9 @@ pub fn torrent_proxy(p: &ProxySettings) -> Option<String> {
 struct Job {
     name: String,
     hash: Option<String>,
+    /// The folder the torrent writes into: its own folder for several files,
+    /// the download folder for one (#3069, for renames on disk).
+    folder: PathBuf,
     /// Set once the metadata step is over; before that there is no hash to
     /// pause, and stopping only drops the row's interest in the result.
     dropped: bool,
@@ -533,6 +597,44 @@ pub fn levels_from(count: usize, chosen: &[bool], priority: FilePriority) -> Vec
     levels
 }
 
+/// `levels` with several files' priorities changed at once (#2908): picked
+/// rows or every file in a folder share one value.
+pub fn levels_with_many(levels: &[u8], indexes: &[usize], priority: FilePriority) -> Vec<u8> {
+    let mut next = levels.to_vec();
+    for &index in indexes {
+        if priority == FilePriority::Normal {
+            if index < next.len() {
+                next[index] = 0;
+            }
+        } else {
+            if next.len() <= index {
+                next.resize(index + 1, 0);
+            }
+            next[index] = priority.level();
+        }
+    }
+    while next.last() == Some(&0) {
+        next.pop();
+    }
+    next
+}
+
+/// The indexes of the files inside `folder` (a relative path in the torrent,
+/// `/` between parts; the folder itself or any folder below it), as the Files
+/// tab sets a folder's priority or renames it (#2908, #3069).
+pub fn files_in_folder(files: &[(usize, String)], folder: &str) -> Vec<usize> {
+    let folder = folder.trim_end_matches('/');
+    if folder.is_empty() {
+        return files.iter().map(|(index, _)| *index).collect();
+    }
+    let prefix = format!("{folder}/");
+    files
+        .iter()
+        .filter(|(_, path)| path == folder || path.starts_with(&prefix))
+        .map(|(index, _)| *index)
+        .collect()
+}
+
 /// Everything a session is built from, kept so one can be started again after
 /// the engine stopped while idle.
 struct SessionPlan {
@@ -574,6 +676,9 @@ pub struct TorrentHub {
     limits: Arc<Mutex<SharingLimits>>,
     /// Peers banned by hand as last set (#2738), for a session started again.
     banned: Mutex<Vec<IpAddr>>,
+    /// Things that went wrong out of sight of a click (#3069): why a rename
+    /// inside a torrent failed, shown by the next tick.
+    notices: Arc<Mutex<Vec<String>>>,
 }
 
 impl TorrentHub {
@@ -639,6 +744,7 @@ impl TorrentHub {
             next_id: AtomicU64::new(1),
             limits: Arc::new(Mutex::new(limits)),
             banned: Mutex::new(settings.banned_peers()),
+            notices: Arc::new(Mutex::new(Vec::new())),
         })
     }
 
@@ -747,11 +853,12 @@ impl TorrentHub {
     /// session. `paused` is the row's state before the restart: a torrent the
     /// person had paused stays paused, not an engine error. Its progress is read
     /// again on the next tick.
-    pub fn restore(&self, hash: String, name: String, paused: bool) -> u64 {
+    pub fn restore(&self, hash: String, name: String, paused: bool, folder: PathBuf) -> u64 {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let job = Job {
             name,
             hash: Some(hash),
+            folder,
             dropped: false,
             paused,
             ended: false,
@@ -842,9 +949,11 @@ impl TorrentHub {
     ) -> u64 {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let name = meta.name.clone();
+        let folder = meta.folder_in_with_subfolder(&dir, create_subfolder);
         let job = Job {
             name: name.clone(),
             hash: Some(meta.info_hash.clone()),
+            folder,
             dropped: false,
             paused,
             ended: false,
@@ -955,6 +1064,7 @@ impl TorrentHub {
         let job = Job {
             name: name.clone(),
             hash: None,
+            folder: dir.clone(),
             dropped: false,
             paused: false,
             ended: false,
@@ -1001,6 +1111,7 @@ impl TorrentHub {
                 }
                 job.name = meta.name.clone();
                 job.hash = Some(meta.info_hash.clone());
+                job.folder = meta.folder_in_with_subfolder(&dir, true);
             }
             add_meta(
                 handle, session, jobs, id, meta, dir, true, None, false,
@@ -1341,6 +1452,114 @@ impl TorrentHub {
         }
     }
 
+    /// Why work started out of sight failed (a rename inside a torrent),
+    /// taken once for a notification (#3069).
+    pub fn take_notices(&self) -> Vec<String> {
+        self.notices
+            .lock()
+            .map(|mut list| std::mem::take(&mut *list))
+            .unwrap_or_default()
+    }
+
+    /// Whether `name` can rename part `depth` of file `index`'s path, and
+    /// whether it moves anything (`false`: the same name; #3069). The dialog
+    /// asks as the name is typed, so a refused name greys OK.
+    pub fn check_rename(&self, id: u64, index: usize, depth: usize, name: &str) -> Result<bool, String> {
+        let (hash, _) = self.job_hash_folder(id)?;
+        let bytes = kept_torrent(&hash).ok_or_else(|| crate::i18n::t("no data folder").to_owned())?;
+        let session_dir = crate::store::data_dir().join("torrent").join("session");
+        mdm_torrent::rename_plugin::load_into_memory(&session_dir);
+        let files = mdm_torrent::files_from_bytes(&bytes)
+            .map_err(|why| why.to_string())?;
+        let plan = mdm_torrent::rename_plugin::plan(&files, index, depth, name)
+            .map_err(|why| plan_error(&why))?;
+        Ok(!plan.moved.is_empty())
+    }
+
+    /// Rename a file or folder inside a torrent (#3069): on the disk too, the
+    /// torrent taken out of the session for a moment so its files are closed,
+    /// then back at the new paths with every piece kept. `depth` 0 is the top
+    /// part of the file's path; `Ok(false)` is the same name, nothing done.
+    pub fn rename_inside(
+        &self,
+        id: u64,
+        index: usize,
+        depth: usize,
+        name: &str,
+    ) -> Result<bool, String> {
+        let (hash, folder) = self.job_hash_folder(id)?;
+        let bytes = kept_torrent(&hash).ok_or_else(|| crate::i18n::t("no data folder").to_owned())?;
+        let session_dir = crate::store::data_dir().join("torrent").join("session");
+        mdm_torrent::rename_plugin::load_into_memory(&session_dir);
+        let files = mdm_torrent::files_from_bytes(&bytes).map_err(|why| why.to_string())?;
+        let plan = mdm_torrent::rename_plugin::plan(&files, index, depth, name)
+            .map_err(|why| plan_error(&why))?;
+        if plan.moved.is_empty() {
+            return Ok(false);
+        }
+        let original = mdm_torrent::rename_plugin::original_files(&bytes);
+        let session = self.session().filter(|session| session.has(&hash));
+        let notices = self.notices.clone();
+        self.runtime.handle().spawn(async move {
+            let fail = |why: String| {
+                if let Ok(mut list) = notices.lock() {
+                    list.push(why);
+                }
+            };
+            let detached = match &session {
+                Some(session) => match session.detach_for_a_moment(&hash).await {
+                    Ok(detached) => detached,
+                    Err(why) => {
+                        fail(why.to_string());
+                        return;
+                    }
+                },
+                None => None,
+            };
+            let from = folder.join(&plan.from);
+            let to = folder.join(&plan.to);
+            if let Err(why) = rename_on_disk(&from, &to) {
+                if let (Some(session), Some(detached)) = (&session, detached) {
+                    let _ = session.attach(&hash, &bytes, &folder, None, Some(detached)).await;
+                }
+                fail(why);
+                return;
+            }
+            if let Err(why) = mdm_torrent::rename_plugin::set_renamed_files(
+                &session_dir,
+                &hash,
+                &plan.moved,
+                &original,
+            ) {
+                undo_disk(&from, &to);
+                if let (Some(session), Some(detached)) = (&session, detached) {
+                    let _ = session.attach(&hash, &bytes, &folder, None, Some(detached)).await;
+                }
+                fail(why.to_string());
+                return;
+            }
+            if let Some(session) = &session
+                && let Err(why) = session
+                    .attach(&hash, &bytes, &folder, None, detached)
+                    .await
+            {
+                session.forget_moment(&hash);
+                fail(why.to_string());
+            }
+        });
+        Ok(true)
+    }
+
+    /// A job's hash and folder, or why it can't be renamed.
+    fn job_hash_folder(&self, id: u64) -> Result<(String, PathBuf), String> {
+        let jobs = self.jobs.lock().map_err(|_| crate::i18n::t("the torrent isn't running").to_owned())?;
+        let job = jobs.get(&id).ok_or_else(|| crate::i18n::t("the torrent isn't running").to_owned())?;
+        match &job.hash {
+            Some(hash) => Ok((hash.clone(), job.folder.clone())),
+            None => Err(crate::i18n::t("the torrent isn't running").to_owned()),
+        }
+    }
+
     /// Forget the job. `delete_files` also removes what the torrent wrote.
     pub fn remove(&self, id: u64, delete_files: bool) {
         let job = {
@@ -1380,6 +1599,11 @@ fn add_meta(
         // lands directly in `dir`. Internal paths are always kept.
         let dest = meta.folder_in_with_subfolder(&dir, create_subfolder);
         let _ = std::fs::create_dir_all(&dest);
+        if let Ok(mut jobs) = jobs.lock()
+            && let Some(job) = jobs.get_mut(&id)
+        {
+            job.folder = dest.clone();
+        }
         match session
             .add(&meta.torrent, &dest, files, meta.peers.clone(), paused)
             .await
@@ -1699,6 +1923,29 @@ mod tests {
         assert_eq!(chosen_files(&files, &[true, false, false]), Some(vec![0]));
         assert_eq!(chosen_files(&files, &[false, true, true]), Some(vec![2]));
         assert_eq!(chosen_files(&files, &[false, false, false]), Some(vec![]));
+    }
+
+    /// #2908/#3069: several files at one priority (picked rows or a folder's
+    /// files), and the files a folder holds.
+    #[test]
+    fn several_files_take_one_priority_and_a_folder_lists_its_files() {
+        use FilePriority::{High, Maximum, Normal};
+        assert_eq!(
+            levels_with_many(&[0, 1, 2, 0, 1], &[0, 3], Maximum),
+            vec![2, 1, 2, 2, 1]
+        );
+        assert_eq!(levels_with_many(&[2, 2, 1], &[0, 1, 2], Normal), Vec::<u8>::new());
+        assert_eq!(levels_with_many(&[], &[2, 4], High), vec![0, 0, 1, 0, 1]);
+        let files: Vec<(usize, String)> = vec![
+            (0, "Set/a.mkv".into()),
+            (1, "Set/Sub/b.mkv".into()),
+            (2, "Set/Sub c.mkv".into()),
+            (3, "Other.mkv".into()),
+        ];
+        assert_eq!(files_in_folder(&files, "Set"), vec![0, 1, 2]);
+        assert_eq!(files_in_folder(&files, "Set/Sub"), vec![1]);
+        assert_eq!(files_in_folder(&files, "Set/Su"), Vec::<usize>::new());
+        assert_eq!(files_in_folder(&files, ""), vec![0, 1, 2, 3]);
     }
 
     /// #2738: each file's level by its index, unchanged files read as Normal,

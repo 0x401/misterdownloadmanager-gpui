@@ -45,11 +45,17 @@ pub(crate) struct TorrentDetails {
     pub(crate) task_id: Option<u64>,
     pub(crate) piece_length: u32,
     pub(crate) swarm: mdm_core::torrent::Swarm,
+    /// The files picked in the Files tab (#3133), by their index in the
+    /// torrent's file list: Space ticks or unticks all of them, right-click
+    /// sets their priority, and Rename needs exactly one.
+    pub(crate) picked: Vec<usize>,
+    /// Where a Shift-click's run starts (#3133).
+    pub(crate) anchor: Option<usize>,
 }
 
 /// A file's priority in the interface's words (#2738), as the original's file
 /// tree names the four.
-fn priority_label(priority: mdm_core::torrent::FilePriority) -> String {
+pub(crate) fn priority_label(priority: mdm_core::torrent::FilePriority) -> String {
     use mdm_core::torrent::FilePriority;
     tr(match priority {
         FilePriority::Maximum => "Maximum",
@@ -610,6 +616,33 @@ impl Shell {
             return;
         }
 
+        // With files picked in the Files tab, Space ticks or unticks them all,
+        // F2 renames the one picked file or folder, ⌘A picks them all (#3133,
+        // #3069). A pick comes first (a click on a row), so the list's keys
+        // keep working when nothing in the tab is picked.
+        let files_tab = self.torrent_details.open
+            && self.torrent_details.tab == TorrentTab::Files
+            && self
+                .shown()
+                .is_some_and(|task| task.torrent_id.is_some());
+        if files_tab && !self.torrent_details.picked.is_empty() {
+            match (key, command) {
+                ("space", false) => {
+                    self.toggle_picked_files(cx);
+                    return;
+                }
+                ("f2", false) if self.torrent_details.picked.len() == 1 => {
+                    self.rename_picked_file(window, cx);
+                    return;
+                }
+                ("a", true) => {
+                    self.pick_all_files(cx);
+                    return;
+                }
+                _ => {}
+            }
+        }
+
         match (key, command) {
             ("a", true) => self.select(Pick::All, cx),
             ("n", true) => self.open_add(window, cx),
@@ -791,6 +824,7 @@ impl Shell {
 
     /// Start a torrent whose file list the Add sheet already parsed. No second
     /// swarm lookup, and no row until the user confirmed the ticked files.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn start_torrent_meta(
         &mut self,
         meta: mdm_core::torrent::Meta,
@@ -799,6 +833,7 @@ impl Shell {
         name: String,
         create_subfolder: bool,
         files: Option<Vec<usize>>,
+        priorities: Vec<u8>,
         paused: bool,
         cx: &mut Context<Self>,
     ) {
@@ -811,6 +846,11 @@ impl Shell {
         let size = meta.total();
         let hash = meta.info_hash.clone();
         let torrent_id = hub.start_meta(meta, dir, create_subfolder, files, paused);
+        // Priorities set in Add torrent (#2738): the session takes them with
+        // the torrent, and the row keeps them for the next run.
+        if !priorities.is_empty() {
+            hub.set_priorities(torrent_id, priorities.clone());
+        }
         self.next_id += 1;
         let id = self.next_id;
         let mut row = Task::new(id, name, folder);
@@ -823,6 +863,7 @@ impl Shell {
         };
         row.size = Some(size);
         row.torrent_id = Some(torrent_id);
+        row.torrent_priorities = priorities;
         // The hash the sheet already knows: Torrent → Save .torrent file as...
         // and the restored session's bridge both read it (#2813).
         row.torrent_hash = Some(hash);
@@ -932,6 +973,7 @@ impl Shell {
                         row_name,
                         true,
                         None,
+                        Vec::new(),
                         false,
                         cx,
                     );
@@ -1302,6 +1344,11 @@ impl Shell {
         let Some(hub) = &self.torrent else {
             return;
         };
+        // Whatever failed out of sight of a click (#3069): a rename inside a
+        // torrent that couldn't finish, said once.
+        for notice in hub.take_notices() {
+            window.push_notification(Notification::error(notice).title(tr("Rename")), cx);
+        }
         // The inspector follows the row the properties strip describes, not
         // whichever torrent happens to update first this tick.
         let selected = self.shown().and_then(|task| task.torrent_id);
@@ -1395,6 +1442,8 @@ impl Shell {
             self.torrent_details.task_id = selected;
             self.torrent_details.swarm = mdm_core::torrent::Swarm::default();
             self.torrent_details.piece_length = 0;
+            self.torrent_details.picked.clear();
+            self.torrent_details.anchor = None;
             changed = true;
         }
         if self.torrent_details.open
@@ -1406,6 +1455,21 @@ impl Shell {
             let swarm = hub.swarm(id).unwrap_or_default();
             if swarm != self.torrent_details.swarm {
                 self.torrent_details.swarm = swarm;
+                let shown: Vec<usize> = self
+                    .torrent_details
+                    .swarm
+                    .files
+                    .iter()
+                    .map(|file| file.index)
+                    .collect();
+                self.torrent_details.picked.retain(|index| shown.contains(index));
+                if self
+                    .torrent_details
+                    .anchor
+                    .is_some_and(|anchor| !shown.contains(&anchor))
+                {
+                    self.torrent_details.anchor = None;
+                }
                 changed = true;
             }
             let piece = hub.piece_length(id);
@@ -2057,16 +2121,53 @@ impl Shell {
 
     /// The torrent's files, as upstream's Files tab lists them: a tick to
     /// download one, its size, how much of it is there (or `Skipped`), and its
-    /// priority (#2738) — set on a row's right-click menu.
+    /// priority (#2738). A folder row sets every file in it at once; rows
+    /// pick several files (#3133) — a click, ⌘-click, Shift-click, ⌘A — and
+    /// Space ticks or unticks them all; the right-click menu sets their
+    /// priority and renames a file or folder also on disk (#3069).
     fn torrent_files(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let Some(task) = self.shown() else {
             return div().into_any_element();
         };
-        let id = task.id;
+        let Some(job) = task.torrent_id else {
+            return div().into_any_element();
+        };
+        let row = task.id;
         let levels = task.torrent_priorities.clone();
         let files = &self.torrent_details.swarm.files;
         if files.is_empty() {
             return div().into_any_element();
+        }
+        let picked: Vec<usize> = self.torrent_details.picked.clone();
+        let multiple = files.len() > 1;
+        // The displayed order of the files, for a Shift-click's range.
+        let mut folders: Vec<String> = Vec::new();
+        for file in files {
+            let path = file.path.replace('\\', "/");
+            let parts: Vec<&str> = path.split('/').collect();
+            for depth in 1..parts.len() {
+                let folder = parts[..depth].join("/");
+                if !folders.contains(&folder) {
+                    folders.push(folder);
+                }
+            }
+        }
+        let mut order: Vec<usize> = files
+            .iter()
+            .filter(|file| !file.path.contains(['/', '\\']))
+            .map(|file| file.index)
+            .collect();
+        for folder in &folders {
+            let prefix = format!("{folder}/");
+            for file in files {
+                let path = file.path.replace('\\', "/");
+                if let Some(parent) = path.rsplit_once('/').map(|(parent, _)| parent) {
+                    let _ = &prefix;
+                    if parent == folder {
+                        order.push(file.index);
+                    }
+                }
+            }
         }
         let head = h_flex()
             .gap_3()
@@ -2081,113 +2182,38 @@ impl Shell {
             .gap_0p5()
             .max_h(rems(9.0))
             .overflow_y_scrollbar();
-        for (at, file) in files.iter().enumerate() {
-            let others: Vec<usize> = files
-                .iter()
-                .enumerate()
-                .filter(|(ix, _)| *ix != at)
-                .filter(|(_, f)| f.chosen)
-                .map(|(_, f)| f.index)
-                .collect();
-            let index = file.index;
-            let chosen = file.chosen;
-            let priority = mdm_core::torrent::level_at(&levels, index);
-            let done = if !chosen {
-                tr("Skipped").to_owned()
-            } else if file.size == 0 {
-                i18n::percent(1.0, 0)
-            } else {
-                i18n::percent(file.done as f64 / file.size as f64, 0)
-            };
-            let label = if chosen {
-                priority_label(priority)
-            } else {
-                tr("Skip").to_owned()
-            };
-            let shell = cx.entity();
-            let own_index = index;
-            let own_chosen = chosen;
-            let current = priority;
-            rows = rows.child(
-                h_flex()
-                    .gap_3()
-                    .px_2()
-                    .py_1()
-                    .rounded(layout::RADIUS_SM)
-                    .cursor_context_menu()
-                    .context_menu(move |menu, _window, _app| {
-                        let mut menu = menu;
-                        for each in mdm_core::torrent::FilePriority::ALL {
-                            let shell = shell.clone();
-                            menu = menu.item(
-                                PopupMenuItem::new(priority_label(each))
-                                    .checked(each == current)
-                                    .on_click(move |_, _, app| {
-                                        let shell = shell.clone();
-                                        app.update_entity(&shell, |shell, cx| {
-                                            shell.set_file_priority(id, own_index, each, cx)
-                                        });
-                                    }),
-                            );
-                        }
-                        menu
-                    })
-                    .child(
-                        div().flex_1().min_w_0().child(
-                            Checkbox::new(ElementId::Name(
-                                format!("torrent-file-{id}-{index}").into(),
-                            ))
-                            .label(file.path.clone())
-                            .checked(chosen)
-                            .small()
-                            .on_change(cx.listener(move |this, on: &bool, _, cx| {
-                                let mut next = others.clone();
-                                if *on {
-                                    next.push(own_index);
-                                } else if next.is_empty() {
-                                    // A torrent of nothing can't be downloaded:
-                                    // keep the last file ticked.
-                                    return;
-                                }
-                                if let Some(hub) = &this.torrent {
-                                    hub.choose_files(id, next);
-                                }
-                                if !*on {
-                                    // Skip is the unticked box: the file has no
-                                    // level any more (#2738).
-                                    this.set_file_priority(
-                                        id,
-                                        own_index,
-                                        mdm_core::torrent::FilePriority::Skip,
-                                        cx,
-                                    );
-                                }
-                                cx.notify();
-                            })),
-                        ),
-                    )
-                    .child(
-                        div()
-                            .w(rems(7.0))
-                            .text_right()
-                            .text_color(t.text_secondary)
-                            .child(bytes(file.size)),
-                    )
-                    .child(div().w(rems(7.0)).text_right().child(done))
-                    .child(
-                        div()
-                            .w(rems(6.0))
-                            .text_right()
-                            .text_color(if priority == mdm_core::torrent::FilePriority::Normal
-                                && own_chosen
-                            {
-                                t.text_tertiary
-                            } else {
-                                t.text_secondary
-                            })
-                            .child(label),
-                    ),
-            );
+        // Files under no folder first (a single file, or loose files).
+        for index in &order {
+            if let Some(file) = files.iter().find(|file| file.index == *index && !file.path.contains(['/', '\\'])) {
+                let entry = self.file_row(
+                    t, cx, row, job, file, index, &levels, &picked, &order, multiple,
+                );
+                rows = rows.child(entry);
+            }
+        }
+        for folder in &folders {
+            rows = rows.child(self.folder_row(t, cx, row, job, folder, &levels, &picked, multiple));
+            let prefix = format!("{folder}/");
+            for file in files {
+                let path = file.path.replace('\\', "/");
+                let parent = path.rsplit_once('/').map(|(parent, _)| parent).unwrap_or("");
+                if parent == folder {
+                    let entry = self.file_row(
+                        t,
+                        cx,
+                        row,
+                        job,
+                        file,
+                        &file.index,
+                        &levels,
+                        &picked,
+                        &order,
+                        multiple,
+                    );
+                    rows = rows.child(entry);
+                }
+            }
+            let _ = prefix;
         }
         v_flex()
             .gap_1()
@@ -2196,17 +2222,390 @@ impl Shell {
             .into_any_element()
     }
 
-    /// One file's priority changed from the Files tab's menu (#2738): its level
-    /// for the engine, and whether it is chosen at all — Skip is the unticked
-    /// box, and choosing any other priority ticks the file.
-    pub(crate) fn set_file_priority(
+    /// A folder row in the Files tab (#2908, #3069): a click picks every file
+    /// in it, the menu sets all their priorities or renames the folder on disk.
+    #[allow(clippy::too_many_arguments)]
+    fn folder_row(
+        &self,
+        t: &Tokens,
+        cx: &mut Context<Self>,
+        row: u64,
+        job: u64,
+        folder: &str,
+        levels: &[u8],
+        picked: &[usize],
+        multiple: bool,
+    ) -> AnyElement {
+        use mdm_core::torrent::FilePriority;
+        let files = &self.torrent_details.swarm.files;
+        let names: Vec<(usize, String)> = files
+            .iter()
+            .map(|file| (file.index, file.path.replace('\\', "/")))
+            .collect();
+        let members = mdm_core::torrent::files_in_folder(&names, folder);
+        let all_picked = !members.is_empty() && members.iter().all(|index| picked.contains(index));
+        let members_for_click = members.clone();
+        let members_for_right = members.clone();
+        let first = members.first().copied();
+        let depth = folder.split('/').count().saturating_sub(1);
+        let old = folder.rsplit('/').next().unwrap_or(folder).to_owned();
+        let files_for_menu: Vec<mdm_core::torrent::SwarmFile> = files.clone();
+        let levels_owned = levels.to_vec();
+        let menu_targets = members.clone();
+        let shell = cx.entity();
+        let folder_owned = folder.to_owned();
+        h_flex()
+            .id(ElementId::Name(format!("torrent-folder-{row}-{folder_owned}").into()))
+            .gap_3()
+            .px_2()
+            .py_1()
+            .rounded(layout::RADIUS_SM)
+            .when(all_picked, |el| el.bg(t.accent_soft))
+            .cursor_pointer()
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, _: &MouseDownEvent, _window, cx| {
+                    if !members_for_right
+                        .iter()
+                        .all(|index| this.torrent_details.picked.contains(index))
+                    {
+                        this.torrent_details.picked = members_for_right.clone();
+                        this.torrent_details.anchor = members_for_right.first().copied();
+                        cx.notify();
+                    }
+                }),
+            )
+            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                let modifiers = event.modifiers();
+                let toggle = modifiers.platform || modifiers.control;
+                if toggle {
+                    for index in &members_for_click {
+                        if let Some(at) = this
+                            .torrent_details
+                            .picked
+                            .iter()
+                            .position(|each| each == index)
+                        {
+                            this.torrent_details.picked.remove(at);
+                        } else {
+                            this.torrent_details.picked.push(*index);
+                        }
+                    }
+                } else {
+                    this.torrent_details.picked = members_for_click.clone();
+                }
+                this.torrent_details.anchor = members_for_click.first().copied();
+                window.focus(&this.focus, cx);
+                cx.notify();
+            }))
+            .cursor_context_menu()
+            .context_menu(move |menu, _window, _app| {
+                let mut menu = menu;
+                for each in FilePriority::ALL {
+                    let all_same = menu_targets.iter().all(|index| {
+                        let chosen = files_for_menu
+                            .iter()
+                            .find(|file| file.index == *index)
+                            .is_some_and(|file| file.chosen);
+                        if each == FilePriority::Skip {
+                            !chosen
+                        } else {
+                            chosen && mdm_core::torrent::level_at(&levels_owned, *index) == each
+                        }
+                    });
+                    let shell = shell.clone();
+                    let targets = menu_targets.clone();
+                    menu = menu.item(
+                        PopupMenuItem::new(priority_label(each))
+                            .checked(all_same)
+                            .on_click(move |_, _, app| {
+                                let shell = shell.clone();
+                                let targets = targets.clone();
+                                app.update_entity(&shell, |shell, cx| {
+                                    shell.set_files_priority(row, job, &targets, each, cx)
+                                });
+                            }),
+                    );
+                }
+                if multiple && let Some(index) = first {
+                    let shell = shell.clone();
+                    let old = old.clone();
+                    menu = menu.separator().item(
+                        PopupMenuItem::new(tr("Rename...")).on_click(move |_, window, app| {
+                            let shell = shell.clone();
+                            let old = old.clone();
+                            shell.update(app, |shell, cx| {
+                                shell.open_rename_torrent_file(
+                                    job, index, depth, &old, window, cx,
+                                );
+                            });
+                        }),
+                    );
+                }
+                menu
+            })
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .font_semibold()
+                    .child(format!("{folder}/")),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(t.text_tertiary)
+                    .child(tn(members.len() as u64, "{n} file", "{n} files")),
+            )
+            .into_any_element()
+    }
+
+    /// One file's row in the Files tab (#3133): click picks it (⌘ toggles,
+    /// Shift takes the run), right-click sets the picked files' priority or
+    /// renames the file.
+    #[allow(clippy::too_many_arguments)]
+    fn file_row(
+        &self,
+        t: &Tokens,
+        cx: &mut Context<Self>,
+        row: u64,
+        job: u64,
+        file: &mdm_core::torrent::SwarmFile,
+        index: &usize,
+        levels: &[u8],
+        picked: &[usize],
+        order: &[usize],
+        multiple: bool,
+    ) -> AnyElement {
+        use mdm_core::torrent::FilePriority;
+        let index = *index;
+        let chosen = file.chosen;
+        let priority = mdm_core::torrent::level_at(levels, index);
+        let is_picked = picked.contains(&index);
+        let done = if !chosen {
+            tr("Skipped").to_owned()
+        } else if file.size == 0 {
+            i18n::percent(1.0, 0)
+        } else {
+            i18n::percent(file.done as f64 / file.size as f64, 0)
+        };
+        let label = if chosen {
+            priority_label(priority)
+        } else {
+            tr("Skip").to_owned()
+        };
+        let others: Vec<usize> = self
+            .torrent_details
+            .swarm
+            .files
+            .iter()
+            .enumerate()
+            .filter(|(at, _)| *at != index && file.chosen)
+            .map(|(_, f)| f.index)
+            .collect();
+        let _ = others;
+        let files = &self.torrent_details.swarm.files;
+        let path = file.path.replace('\\', "/");
+        let leaf_depth = path.split('/').count().saturating_sub(1);
+        let old = path.rsplit('/').next().unwrap_or(&path).to_owned();
+        let shell = cx.entity();
+        let files_for_menu = files.clone();
+        let levels_owned = levels.to_vec();
+        let order_owned = order.to_vec();
+        let picked_owned = picked.to_vec();
+        let current_chosen = chosen;
+        h_flex()
+            .id(ElementId::Name(format!("torrent-file-row-{row}-{index}").into()))
+            .gap_3()
+            .px_2()
+            .py_1()
+            .rounded(layout::RADIUS_SM)
+            .when(is_picked, |el| el.bg(t.accent_soft))
+            .cursor_pointer()
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, _: &MouseDownEvent, _window, cx| {
+                    if !this.torrent_details.picked.contains(&index) {
+                        this.torrent_details.picked = vec![index];
+                        this.torrent_details.anchor = Some(index);
+                        cx.notify();
+                    }
+                }),
+            )
+            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                let modifiers = event.modifiers();
+                let shift = modifiers.shift;
+                let toggle = modifiers.platform || modifiers.control;
+                let Some(at) = order_owned.iter().position(|each| *each == index) else {
+                    return;
+                };
+                if shift {
+                    let anchor = this
+                        .torrent_details
+                        .anchor
+                        .and_then(|anchor| order_owned.iter().position(|each| *each == anchor))
+                        .unwrap_or(at);
+                    let (lo, hi) = (anchor.min(at), anchor.max(at));
+                    let picked = &mut this.torrent_details.picked;
+                    for each in &order_owned[lo..=hi] {
+                        if !picked.contains(each) {
+                            picked.push(*each);
+                        }
+                    }
+                } else if toggle {
+                    let picked = &mut this.torrent_details.picked;
+                    if let Some(pos) = picked.iter().position(|each| *each == index) {
+                        picked.remove(pos);
+                    } else {
+                        picked.push(index);
+                    }
+                } else {
+                    this.torrent_details.picked = vec![index];
+                }
+                this.torrent_details.anchor.get_or_insert(index);
+                if !shift {
+                    this.torrent_details.anchor = Some(index);
+                }
+                window.focus(&this.focus, cx);
+                cx.notify();
+            }))
+            .cursor_context_menu()
+            .context_menu(move |menu, _window, _app| {
+                let mut menu = menu;
+                let menu_targets = if picked_owned.contains(&index) {
+                    picked_owned.clone()
+                } else {
+                    vec![index]
+                };
+                for each in FilePriority::ALL {
+                    let all_same = menu_targets.iter().all(|target| {
+                        let chosen = files_for_menu
+                            .iter()
+                            .find(|file| file.index == *target)
+                            .is_some_and(|file| file.chosen);
+                        if each == FilePriority::Skip {
+                            !chosen
+                        } else {
+                            chosen
+                                && mdm_core::torrent::level_at(&levels_owned, *target) == each
+                        }
+                    });
+                    let shell = shell.clone();
+                    let targets = menu_targets.clone();
+                    menu = menu.item(
+                        PopupMenuItem::new(priority_label(each))
+                            .checked(all_same)
+                            .on_click(move |_, _, app| {
+                                let shell = shell.clone();
+                                let targets = targets.clone();
+                                app.update_entity(&shell, |shell, cx| {
+                                    shell.set_files_priority(row, job, &targets, each, cx)
+                                });
+                            }),
+                    );
+                }
+                let can_rename = multiple && menu_targets.len() == 1;
+                if can_rename {
+                    let shell = shell.clone();
+                    let old = old.clone();
+                    menu = menu.separator().item(
+                        PopupMenuItem::new(tr("Rename...")).on_click(
+                            move |_, window, app| {
+                                let shell = shell.clone();
+                                let old = old.clone();
+                                shell.update(app, |shell, cx| {
+                                    shell.open_rename_torrent_file(
+                                        job, index, leaf_depth, &old, window, cx,
+                                    );
+                                });
+                            },
+                        ),
+                    );
+                }
+                let _ = current_chosen;
+                menu
+            })
+            .child(
+                div().flex_1().min_w_0().child(
+                    Checkbox::new(ElementId::Name(
+                        format!("torrent-file-{row}-{index}").into(),
+                    ))
+                    .label(file.path.clone())
+                    .checked(chosen)
+                    .small()
+                    .on_change(cx.listener(move |this, on: &bool, _, cx| {
+                        let files = &this.torrent_details.swarm.files;
+                        let mut next: Vec<usize> = files
+                            .iter()
+                            .filter(|f| f.chosen)
+                            .map(|f| f.index)
+                            .collect();
+                        if *on {
+                            if !next.contains(&index) {
+                                next.push(index);
+                            }
+                        } else {
+                            next.retain(|each| *each != index);
+                            if next.is_empty() {
+                                // A torrent of nothing can't be downloaded:
+                                // keep the last file ticked.
+                                return;
+                            }
+                        }
+                        if let Some(hub) = &this.torrent {
+                            hub.choose_files(job, next);
+                        }
+                        if !*on {
+                            this.set_files_priority(
+                                row,
+                                job,
+                                &[index],
+                                FilePriority::Skip,
+                                cx,
+                            );
+                        }
+                        cx.notify();
+                    })),
+                ),
+            )
+            .child(
+                div()
+                    .w(rems(7.0))
+                    .text_right()
+                    .text_color(t.text_secondary)
+                    .child(bytes(file.size)),
+            )
+            .child(div().w(rems(7.0)).text_right().child(done))
+            .child(
+                div()
+                    .w(rems(6.0))
+                    .text_right()
+                    .text_color(if priority == FilePriority::Normal && chosen {
+                        t.text_tertiary
+                    } else {
+                        t.text_secondary
+                    })
+                    .child(label),
+            )
+            .into_any_element()
+    }
+
+    /// The priority of several files at once (#2908, #3133): picked rows or
+    /// every file of a folder. Skip is the unticked box; any other priority
+    /// ticks them.
+    pub(crate) fn set_files_priority(
         &mut self,
-        id: u64,
-        index: usize,
+        row: u64,
+        job: u64,
+        indexes: &[usize],
         priority: mdm_core::torrent::FilePriority,
         cx: &mut Context<Self>,
     ) {
         use mdm_core::torrent::FilePriority;
+        if indexes.is_empty() {
+            return;
+        }
         let mut chosen: Vec<usize> = self
             .torrent_details
             .swarm
@@ -2216,26 +2615,112 @@ impl Shell {
             .map(|file| file.index)
             .collect();
         if priority == FilePriority::Skip {
-            chosen.retain(|each| *each != index);
+            chosen.retain(|each| !indexes.contains(each));
             if chosen.is_empty() {
                 // A torrent of nothing can't be downloaded: keep the last
                 // file ticked, as the box does.
                 return;
             }
-        } else if !chosen.contains(&index) {
-            chosen.push(index);
+        } else {
+            for index in indexes {
+                if !chosen.contains(index) {
+                    chosen.push(*index);
+                }
+            }
         }
-        let Some(task) = self.tasks.iter_mut().find(|task| task.id == id) else {
+        let Some(task) = self.tasks.iter_mut().find(|task| task.id == row) else {
             return;
         };
-        let levels = mdm_core::torrent::levels_with(&task.torrent_priorities, index, priority);
+        let levels = mdm_core::torrent::levels_with_many(&task.torrent_priorities, indexes, priority);
         task.torrent_priorities = levels.clone();
         if let Some(hub) = &self.torrent {
-            hub.set_priorities(id, levels);
-            hub.choose_files(id, chosen);
+            hub.set_priorities(job, levels);
+            hub.choose_files(job, chosen);
         }
         self.persist();
         cx.notify();
+    }
+
+    /// Space in the Files tab (#3133): tick or untick every picked file at
+    /// once; a folder's row picks all its files first.
+    pub(crate) fn toggle_picked_files(&mut self, cx: &mut Context<Self>) {
+        let Some(job) = self.shown().and_then(|task| task.torrent_id) else {
+            return;
+        };
+        let picked = self.torrent_details.picked.clone();
+        if picked.is_empty() {
+            return;
+        }
+        let files = &self.torrent_details.swarm.files;
+        let on = !picked.iter().all(|index| {
+            files
+                .iter()
+                .find(|file| file.index == *index)
+                .is_some_and(|file| file.chosen)
+        });
+        let mut chosen: Vec<usize> = files
+            .iter()
+            .filter(|file| file.chosen)
+            .map(|file| file.index)
+            .collect();
+        if on {
+            for index in &picked {
+                if !chosen.contains(index) {
+                    chosen.push(*index);
+                }
+            }
+        } else {
+            chosen.retain(|each| !picked.contains(each));
+            if chosen.is_empty() {
+                return;
+            }
+        }
+        if let Some(hub) = &self.torrent {
+            hub.choose_files(job, chosen);
+        }
+        cx.notify();
+    }
+
+    /// ⌘A in the Files tab (#3133): every file picked, once a row is picked.
+    pub(crate) fn pick_all_files(&mut self, cx: &mut Context<Self>) {
+        let files = &self.torrent_details.swarm.files;
+        let all: Vec<usize> = files.iter().map(|file| file.index).collect();
+        if !all.is_empty() {
+            self.torrent_details.picked = all;
+            cx.notify();
+        }
+    }
+
+    /// F2 in the Files tab (#3069): the one picked file or folder asks for a
+    /// new name.
+    pub(crate) fn rename_picked_file(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(job) = self.shown().and_then(|task| task.torrent_id) else {
+            return;
+        };
+        if self.torrent_details.picked.len() != 1 {
+            return;
+        }
+        if self.torrent_details.swarm.files.len() < 2 {
+            return;
+        }
+        let index = self.torrent_details.picked[0];
+        let Some(file) = self
+            .torrent_details
+            .swarm
+            .files
+            .iter()
+            .find(|file| file.index == index)
+        else {
+            return;
+        };
+        let path = file.path.replace('\\', "/");
+        let depth = path.split('/').count().saturating_sub(1);
+        let old = path.rsplit('/').next().unwrap_or(&path).to_owned();
+        self.open_rename_torrent_file(job, index, depth, &old, window, cx);
     }
 
     pub(crate) fn detail_body(

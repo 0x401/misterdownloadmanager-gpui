@@ -108,3 +108,7 @@ column	Average speed	平均速度
 	Off (plain connections only)	关闭（仅明文连接）
 	Encrypted	已加密
 	{client}, encrypted	{client}，已加密
+	Add peers...	添加节点...
+	Ban this peer	封禁此节点
+	Edit tracker...	编辑 Tracker...
+	Remove tracker	移除 Tracker

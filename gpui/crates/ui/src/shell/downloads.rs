@@ -1322,10 +1322,23 @@ impl Shell {
         let mut failed = false;
         let mut completed = false;
         let mut done_ids: Vec<u64> = Vec::new();
+        // Rows a torrent's own share limit takes off the list (#2738): the
+        // session already let the torrent go, with its files when chosen.
+        let mut share_gone: Vec<(u64, Option<u64>)> = Vec::new();
         for (task_id, progress) in updates {
             let Some(slot) = self.tasks.iter_mut().find(|t| t.id == task_id) else {
                 continue;
             };
+            if progress.other_seeds != slot.torrent_other_seeds {
+                slot.torrent_other_seeds = progress.other_seeds;
+                settled = true;
+                changed = true;
+            }
+            if progress.share_end.is_some()
+                && progress.state == mdm_core::torrent::State::Done
+            {
+                share_gone.push((task_id, slot.torrent_id));
+            }
             let state = progress.state.clone();
             // Everything is there and it is only sharing: #2487 treats that as
             // done, so the row cannot keep "Exit when all downloads finish" open.
@@ -1400,6 +1413,17 @@ impl Shell {
                 self.torrent_details.piece_length = piece;
                 changed = true;
             }
+        }
+        if !share_gone.is_empty() {
+            for (task_id, job) in &share_gone {
+                self.tasks.retain(|task| task.id != *task_id);
+                if let Some(job) = job {
+                    hub.forget(*job);
+                }
+            }
+            let shown: Vec<u64> = self.tasks.iter().map(|task| task.id).collect();
+            self.selection.retain(&shown);
+            settled = true;
         }
         if failed {
             self.play_event_sound(mdm_core::settings::SoundEvent::Failed);
@@ -1877,6 +1901,9 @@ impl Shell {
             MenuAction::SaveTorrent => {
                 self.save_torrent_file(&first, window, cx);
             }
+            MenuAction::ShareLimits => {
+                self.open_share_limits(first.id, window, cx);
+            }
             MenuAction::DeleteMissing => self.ask_delete_missing(window, cx),
             MenuAction::Trash => self.ask_delete(ids, true, window, cx),
             MenuAction::Remove => self.ask_delete(ids, false, window, cx),
@@ -2005,8 +2032,8 @@ impl Shell {
             }));
         let body = match tab {
             TorrentTab::Files => self.torrent_files(t, cx),
-            TorrentTab::Peers => self::torrent_peers(t, &self.torrent_details.swarm),
-            TorrentTab::Trackers => self::torrent_trackers(t, &self.torrent_details.swarm),
+            TorrentTab::Peers => self.torrent_peers(t, cx),
+            TorrentTab::Trackers => self.torrent_trackers(t, cx),
             TorrentTab::Pieces => self::torrent_pieces(t, &self.torrent_details),
             TorrentTab::General => match self.shown() {
                 Some(task) => torrent_general(
@@ -2545,103 +2572,237 @@ fn torrent_general(
     list.into_any_element()
 }
 
-/// The peers librqbit is connected to, as upstream's Peers tab shows them.
-fn torrent_peers(t: &Tokens, swarm: &mdm_core::torrent::Swarm) -> AnyElement {
-    if swarm.peers.is_empty() {
-        return div()
+impl Shell {
+    /// The peers librqbit is connected to, as upstream's Peers tab shows them,
+    /// with Ban this peer on a row's menu and Add peers... over the list (#3071).
+    fn torrent_peers(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let Some(task) = self.shown() else {
+            return div().into_any_element();
+        };
+        let id = task.torrent_id.unwrap_or(0);
+        let name = task.name.clone();
+        let shell = cx.entity();
+        let header = h_flex()
+            .justify_between()
+            .items_center()
+            .child(
+                div()
+                    .px_2()
+                    .text_xs()
+                    .text_color(t.text_tertiary)
+                    .child(tr("Peers")),
+            )
+            .child(
+                Button::new(("add-peers", id))
+                    .label(tr("Add peers..."))
+                    .small()
+                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                        this.open_add_peers(id, &name, window, cx);
+                    })),
+            );
+        let swarm = &self.torrent_details.swarm;
+        if swarm.peers.is_empty() {
+            return v_flex()
+                .gap_1()
+                .child(header)
+                .child(
+                    div()
+                        .px_2()
+                        .text_xs()
+                        .text_color(t.text_tertiary)
+                        .child(tr("No peers yet")),
+                )
+                .into_any_element();
+        }
+        let head = h_flex()
+            .gap_3()
+            .px_2()
             .text_xs()
             .text_color(t.text_tertiary)
-            .child(tr("No peers yet"))
-            .into_any_element();
+            .child(div().w(rems(16.0)).child(tr("Address")))
+            .child(div().w(rems(12.0)).child(tr("Client")))
+            // The original's narrow column: Yes, or nothing for a plain connection.
+            .child(div().w(rems(5.0)).child(tr("Encrypted")))
+            .child(div().flex_1().child(tr("Received")))
+            .child(div().w(rems(7.0)).text_right().child(tr("Sent")));
+        let mut rows = v_flex()
+            .gap_0p5()
+            .max_h(rems(9.0))
+            .overflow_y_scrollbar();
+        for peer in &swarm.peers {
+            let addr = peer.addr.clone();
+            let shell = shell.clone();
+            rows = rows.child(
+                h_flex()
+                    .gap_3()
+                    .px_2()
+                    .py_1()
+                    .rounded(layout::RADIUS_SM)
+                    .cursor_context_menu()
+                    .context_menu(move |menu, _window, _app| {
+                        let shell = shell.clone();
+                        let addr = addr.clone();
+                        menu.item(PopupMenuItem::new(tr("Ban this peer")).on_click(
+                            move |_, _window, app| {
+                                let shell = shell.clone();
+                                let addr = addr.clone();
+                                let _ = shell.update(app, |shell, cx| {
+                                    shell.ban_peer_address(id, &addr, cx);
+                                });
+                            },
+                        ))
+                    })
+                    .child(
+                        div()
+                            .w(rems(16.0))
+                            .min_w_0()
+                            .truncate()
+                            .child(peer.addr.clone()),
+                    )
+                    .child(
+                        div()
+                            .w(rems(12.0))
+                            .min_w_0()
+                            .truncate()
+                            .text_color(t.text_secondary)
+                            .child(peer_client(peer)),
+                    )
+                    .child(
+                        div()
+                            .w(rems(5.0))
+                            .text_color(t.text_secondary)
+                            .child(if peer.encrypted { tr("Yes") } else { "" }),
+                    )
+                    .child(div().flex_1().min_w_0().truncate().child(bytes(peer.fetched)))
+                    .child(div().w(rems(7.0)).text_right().child(bytes(peer.uploaded))),
+            );
+        }
+        v_flex()
+            .gap_1()
+            .child(header)
+            .child(head)
+            .child(rows)
+            .into_any_element()
     }
-    let head = h_flex()
-        .gap_3()
-        .px_2()
-        .text_xs()
-        .text_color(t.text_tertiary)
-        .child(div().w(rems(16.0)).child(tr("Address")))
-        .child(div().w(rems(12.0)).child(tr("Client")))
-        // The original's narrow column: Yes, or nothing for a plain connection.
-        .child(div().w(rems(5.0)).child(tr("Encrypted")))
-        .child(div().flex_1().child(tr("Received")))
-        .child(div().w(rems(7.0)).text_right().child(tr("Sent")));
-    let mut rows = v_flex()
-        .gap_0p5()
-        .max_h(rems(9.0))
-        .overflow_y_scrollbar();
-    for peer in &swarm.peers {
-        rows = rows.child(
-            h_flex()
-                .gap_3()
-                .px_2()
-                .py_1()
-                .rounded(layout::RADIUS_SM)
-                .child(
-                    div()
-                        .w(rems(16.0))
-                        .min_w_0()
-                        .truncate()
-                        .child(peer.addr.clone()),
-                )
-                .child(
-                    div()
-                        .w(rems(12.0))
-                        .min_w_0()
-                        .truncate()
-                        .text_color(t.text_secondary)
-                        .child(peer_client(peer)),
-                )
-                .child(
-                    div()
-                        .w(rems(5.0))
-                        .text_color(t.text_secondary)
-                        .child(if peer.encrypted { tr("Yes") } else { "" }),
-                )
-                .child(div().flex_1().min_w_0().truncate().child(bytes(peer.fetched)))
-                .child(div().w(rems(7.0)).text_right().child(bytes(peer.uploaded))),
-        );
-    }
-    v_flex()
-        .gap_1()
-        .child(head)
-        .child(rows)
-        .into_any_element()
-}
 
-/// Tracker addresses from the torrent itself, including DHT's empty case.
-fn torrent_trackers(t: &Tokens, swarm: &mdm_core::torrent::Swarm) -> AnyElement {
-    if swarm.trackers.is_empty() {
-        return div()
-            .text_xs()
-            .text_color(t.text_tertiary)
-            .child(tr("None: peers come from the DHT and other peers"))
-            .into_any_element();
+    /// Ban a peer by the address the Peers tab shows (#3071): its IP joins the
+    /// banned list in Options → Torrents, and the sessions let it go at once.
+    pub(crate) fn ban_peer_address(&mut self, _id: u64, addr: &str, cx: &mut Context<Self>) {
+        let ip = addr
+            .parse::<std::net::SocketAddr>()
+            .map(|a| a.ip())
+            .or_else(|_| addr.parse::<std::net::IpAddr>());
+        let Ok(ip) = ip else {
+            return;
+        };
+        let text = ip.to_string();
+        if !self.settings.torrent_banned.contains(&text) {
+            self.settings.torrent_banned.push(text);
+        }
+        let all = self.settings.banned_peers();
+        if let Some(hub) = &self.torrent {
+            hub.ban_peer(ip, all);
+        }
+        self.persist_settings();
+        cx.notify();
     }
-    let mut rows = v_flex()
-        .gap_0p5()
-        .max_h(rems(9.0))
-        .overflow_y_scrollbar();
-    for tracker in &swarm.trackers {
-        rows = rows.child(
-            div()
-                .px_2()
-                .py_1()
-                .min_w_0()
-                .truncate()
-                .child(tracker.clone()),
-        );
+
+    /// Tracker addresses from the torrent itself, including DHT's empty case,
+    /// with Edit tracker... / Remove tracker on a row's menu and Add trackers...
+    /// over the list (#3073).
+    fn torrent_trackers(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let Some(task) = self.shown() else {
+            return div().into_any_element();
+        };
+        let id = task.torrent_id.unwrap_or(0);
+        let shell = cx.entity();
+        let header = h_flex()
+            .justify_between()
+            .items_center()
+            .child(
+                div()
+                    .px_2()
+                    .text_xs()
+                    .text_color(t.text_tertiary)
+                    .child(tr("Tracker")),
+            )
+            .child(
+                Button::new(("add-trackers", id))
+                    .label(tr("Add trackers..."))
+                    .small()
+                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                        this.open_add_trackers(id, window, cx);
+                    })),
+            );
+        let swarm = &self.torrent_details.swarm;
+        if swarm.trackers.is_empty() {
+            return v_flex()
+                .gap_1()
+                .child(header)
+                .child(
+                    div()
+                        .px_2()
+                        .text_xs()
+                        .text_color(t.text_tertiary)
+                        .child(tr("None: peers come from the DHT and other peers")),
+                )
+                .into_any_element();
+        }
+        let mut rows = v_flex()
+            .gap_0p5()
+            .max_h(rems(9.0))
+            .overflow_y_scrollbar();
+        for tracker in &swarm.trackers {
+            let tracker = tracker.clone();
+            let shown_tracker = tracker.clone();
+            let shell = shell.clone();
+            rows = rows.child(
+                h_flex()
+                    .justify_between()
+                    .items_center()
+                    .gap_2()
+                    .px_2()
+                    .py_1()
+                    .rounded(layout::RADIUS_SM)
+                    .cursor_context_menu()
+                    .context_menu(move |menu, _window, _app| {
+                        let edit_shell = shell.clone();
+                        let remove_shell = shell.clone();
+                        let edit_tracker = tracker.clone();
+                        let remove_tracker = tracker.clone();
+                        menu.item(
+                            PopupMenuItem::new(tr("Edit tracker...")).on_click(
+                                move |_, window, app| {
+                                    let shell = edit_shell.clone();
+                                    let tracker = edit_tracker.clone();
+                                    let _ = shell.update(app, |shell, cx| {
+                                        shell.open_edit_tracker(id, &tracker, window, cx);
+                                    });
+                                },
+                            ),
+                        )
+                        .item(
+                            PopupMenuItem::new(tr("Remove tracker")).on_click(
+                                move |_, _window, app| {
+                                    let shell = remove_shell.clone();
+                                    let tracker = remove_tracker.clone();
+                                    let _ = shell.update(app, |shell, cx| {
+                                        shell.open_remove_tracker(id, &tracker, cx);
+                                    });
+                                },
+                            ),
+                        )
+                    })
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .child(shown_tracker),
+                    ),
+            );
+        }
+        v_flex().gap_1().child(header).child(rows).into_any_element()
     }
-    v_flex()
-        .gap_1()
-        .child(
-            div()
-                .px_2()
-                .text_xs()
-                .text_color(t.text_tertiary)
-                .child(tr("Tracker")),
-        )
-        .child(rows)
-        .into_any_element()
 }
 
 /// A compact piece map plus the same have / some / missing distinction the

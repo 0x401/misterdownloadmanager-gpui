@@ -233,6 +233,14 @@ fn task_of(item: &Map<String, Value>) -> Task {
                     .collect()
             })
             .unwrap_or_default();
+        row.torrent_share = torrent
+            .get("share")
+            .and_then(|value| serde_json::from_value(value.clone()).ok());
+        row.torrent_other_seeds = torrent
+            .get("other_seeds")
+            .and_then(Value::as_u64)
+            .unwrap_or(0)
+            .min(u64::from(u32::MAX)) as u32;
     }
     row
 }
@@ -288,7 +296,9 @@ fn patch(origin: &Map<String, Value>, row: &Task) -> Map<String, Value> {
     // session and the priorities outlive it.
     if row.torrent_hash.is_some()
         && (row.torrent_hash != before.torrent_hash
-            || row.torrent_priorities != before.torrent_priorities)
+            || row.torrent_priorities != before.torrent_priorities
+            || row.torrent_share != before.torrent_share
+            || row.torrent_other_seeds != before.torrent_other_seeds)
     {
         write_torrent(&mut item, row);
     }
@@ -320,6 +330,21 @@ fn write_torrent(item: &mut Map<String, Value>, row: &Task) {
             .map(|level| Value::from(*level))
             .collect();
         torrent.insert("priorities".into(), Value::Array(levels));
+    }
+    match &row.torrent_share {
+        Some(share) => {
+            if let Ok(value) = serde_json::to_value(share) {
+                torrent.insert("share".into(), value);
+            }
+        }
+        None => {
+            torrent.remove("share");
+        }
+    }
+    if row.torrent_other_seeds == 0 {
+        torrent.remove("other_seeds");
+    } else {
+        torrent.insert("other_seeds".into(), Value::from(row.torrent_other_seeds));
     }
     item.insert("torrent".into(), Value::Object(torrent));
 }

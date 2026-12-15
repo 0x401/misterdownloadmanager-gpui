@@ -7,6 +7,7 @@
 //! the same session starts it; both steps run off the window's thread.
 
 use std::collections::{HashMap, HashSet};
+use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -49,6 +50,11 @@ pub struct Progress {
     pub down_speed: f64,
     pub up_speed: f64,
     pub peers: usize,
+    /// Other peers with the whole torrent as far as the session knows (#2746).
+    pub other_seeds: u32,
+    /// A per-torrent share limit reached with `Remove`/`RemoveWithFiles`
+    /// (#2738): the row leaves the list once the session has let it go.
+    pub share_end: Option<ShareEnd>,
 }
 
 /// When a finished torrent stops being shared. Both limits off: share forever.
@@ -56,6 +62,11 @@ pub struct Progress {
 pub struct SharingLimits {
     pub ratio: Option<f64>,
     pub secs: Option<u64>,
+    /// Stop after sharing this long without sending anything (#2738): a
+    /// torrent's own limits only.
+    pub idle_secs: Option<u64>,
+    /// Stop once this many other seeds have the whole torrent (#2746).
+    pub seeds: Option<u32>,
     /// Sharing is off (Options → Torrent settings): a finished torrent stops
     /// like any download.
     pub stop_when_done: bool,
@@ -70,12 +81,29 @@ impl SharingLimits {
             secs: settings
                 .torrent_stop_minutes_on
                 .then(|| u64::from(settings.torrent_stop_minutes.max(1)) * 60),
+            idle_secs: None,
+            seeds: settings
+                .torrent_stop_seeds_on
+                .then(|| settings.torrent_stop_seeds.max(1)),
             stop_when_done: !settings.torrent_keep_sharing,
         }
     }
 
     /// Whether a finished torrent has reached either limit.
     pub fn reached(self, uploaded: u64, done: u64, secs: u64) -> bool {
+        self.reached_at(uploaded, done, secs, 0, 0)
+    }
+
+    /// Whether a finished torrent has reached a limit (the ratio first), as
+    /// upstream counts them (#2738, #2746).
+    pub fn reached_at(
+        self,
+        uploaded: u64,
+        done: u64,
+        secs: u64,
+        idle_secs: u64,
+        other_seeds: u32,
+    ) -> bool {
         if self.stop_when_done {
             return true;
         }
@@ -85,8 +113,117 @@ impl SharingLimits {
         {
             return true;
         }
-        self.secs.is_some_and(|limit| secs >= limit)
+        if self.secs.is_some_and(|limit| secs >= limit) {
+            return true;
+        }
+        if self.idle_secs.is_some_and(|limit| idle_secs >= limit) {
+            return true;
+        }
+        self.seeds.is_some_and(|n| other_seeds >= n)
     }
+}
+
+/// A torrent's own share limits (#2738), in place of Torrent settings' for
+/// all torrents: each one that is set stops it, the first reached.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct OwnShare {
+    /// Stop at this share ratio, in hundredths (150: 1.50).
+    #[serde(default)]
+    pub ratio: Option<u32>,
+    /// Stop after sharing this many minutes once finished.
+    #[serde(default)]
+    pub minutes: Option<u32>,
+    /// Stop after this many minutes of sharing without sending anything.
+    #[serde(default)]
+    pub idle_minutes: Option<u32>,
+    /// What happens then.
+    #[serde(default)]
+    pub then: ShareEnd,
+}
+
+impl OwnShare {
+    /// As [`SharingLimits`]: the ones set, each at least its smallest value.
+    pub fn limits(&self) -> SharingLimits {
+        SharingLimits {
+            ratio: self.ratio.map(|r| f64::from(r.max(1)) / 100.0),
+            secs: self.minutes.map(|m| u64::from(m.max(1)) * 60),
+            idle_secs: self.idle_minutes.map(|m| u64::from(m.max(1)) * 60),
+            seeds: None,
+            stop_when_done: false,
+        }
+    }
+}
+
+/// What happens to a finished torrent when it reaches a share limit (#2738).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum ShareEnd {
+    /// It stops being shared and stays in the list (as Torrent settings' limits do).
+    #[default]
+    Stop,
+    /// It goes from the list; its files stay.
+    Remove,
+    /// It goes from the list with the files MDM made for it.
+    RemoveWithFiles,
+}
+
+/// Which seeding limit a finished torrent reached.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Reached {
+    Ratio(f64),
+    Time(u64),
+    Idle(u64),
+    Seeds(u32),
+}
+
+/// Whether a finished torrent has reached a limit (the ratio first): its own
+/// limits when they are set (#2738), else `limits` from Torrent settings.
+#[allow(clippy::too_many_arguments)]
+pub fn sharing_limit_reached(
+    share: Option<OwnShare>,
+    uploaded: u64,
+    done: u64,
+    secs: u64,
+    idle_secs: u64,
+    other_seeds: u32,
+    limits: SharingLimits,
+) -> Option<Reached> {
+    let limits = share.map_or(limits, |s| s.limits());
+    if limits.stop_when_done {
+        return Some(Reached::Time(secs));
+    }
+    let ratio = if done == 0 {
+        0.0
+    } else {
+        uploaded as f64 / done as f64
+    };
+    if let Some(r) = limits.ratio
+        && done > 0
+        && ratio >= r
+    {
+        return Some(Reached::Ratio(ratio));
+    }
+    if let Some(s) = limits.secs
+        && secs >= s
+    {
+        return Some(Reached::Time(secs));
+    }
+    if let Some(s) = limits.idle_secs
+        && idle_secs >= s
+    {
+        return Some(Reached::Idle(idle_secs));
+    }
+    if let Some(n) = limits.seeds
+        && other_seeds >= n
+    {
+        return Some(Reached::Seeds(other_seeds));
+    }
+    None
+}
+
+/// What happens to `share` when it reaches a limit: its own choice, else
+/// sharing stops (#2738).
+pub fn share_end(share: Option<OwnShare>) -> ShareEnd {
+    share.map_or(ShareEnd::Stop, |s| s.then)
 }
 
 /// Only a manual SOCKS5 proxy is usable for peers and trackers, as upstream
@@ -147,6 +284,94 @@ pub fn copy_kept(from: &std::path::Path, to: &std::path::Path) -> Result<(), Str
     let bytes = std::fs::read(from).map_err(|why| why.to_string())?;
     std::fs::write(to, bytes).map_err(|why| why.to_string())
 }
+
+/// Trackers typed one a line (#3073): each an http, https or udp address with
+/// a host that MDM may contact (not on this computer or the local network),
+/// once each. Blank lines are skipped.
+pub fn parse_tracker_lines(text: &str) -> Result<Vec<String>, String> {
+    let mut out: Vec<String> = Vec::new();
+    for line in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        let tracker = url::Url::parse(line)
+            .ok()
+            .filter(|u| matches!(u.scheme(), "http" | "https" | "udp") && u.host().is_some());
+        if tracker.is_none() {
+            return Err(crate::i18n::fmt(
+                crate::i18n::t("Not a tracker address: {line}"),
+                &[("line", &crate::i18n::ltr(line))],
+            ));
+        }
+        if !mdm_torrent::trackers::allowed(line, false) {
+            return Err(crate::i18n::fmt(
+                crate::i18n::t(
+                    "A tracker on this computer or the local network is never contacted: {line}",
+                ),
+                &[("line", &crate::i18n::ltr(line))],
+            ));
+        }
+        if !out.iter().any(|o| o == line) {
+            out.push(line.to_owned());
+        }
+    }
+    Ok(out)
+}
+
+/// Peers' addresses typed one a line (`203.0.113.5:6881`,
+/// `[2001:db8::5]:6881`; #3071), each once.
+pub fn parse_peer_lines(text: &str) -> Result<Vec<SocketAddr>, String> {
+    let mut out: Vec<SocketAddr> = Vec::new();
+    for line in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        let Some(addr) = line
+            .parse::<SocketAddr>()
+            .ok()
+            .filter(|a| a.port() != 0)
+        else {
+            return Err(crate::i18n::fmt(
+                crate::i18n::t("Not a peer's address and port: {line}"),
+                &[("line", &crate::i18n::ltr(line))],
+            ));
+        };
+        if !out.contains(&addr) {
+            out.push(addr);
+        }
+    }
+    Ok(out)
+}
+
+/// Addresses banned by hand, typed one a line (#3071); a peer's port, given,
+/// is left off (a ban is the whole address).
+pub fn parse_banned_lines(text: &str) -> Result<Vec<String>, String> {
+    let mut out: Vec<String> = Vec::new();
+    for line in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        let ip = line
+            .parse::<IpAddr>()
+            .ok()
+            .or_else(|| line.parse::<SocketAddr>().ok().map(|a| a.ip()));
+        let Some(ip) = ip else {
+            return Err(crate::i18n::fmt(
+                crate::i18n::t("Not an IP address: {line}"),
+                &[("line", &crate::i18n::ltr(line))],
+            ));
+        };
+        let ip = ip.to_string();
+        if !out.contains(&ip) {
+            out.push(ip);
+        }
+    }
+    Ok(out)
+}
+
+/// A typed share ratio ("2", "1.5", "0,75") in hundredths, at least 0.01;
+/// None when it isn't a number above 0.
+pub fn ratio_hundredths(text: &str) -> Option<u32> {
+    let value: f64 = text.trim().replace(',', ".").parse().ok()?;
+    if !value.is_finite() || value <= 0.0 {
+        return None;
+    }
+    let hundredths = (value * 100.0).round();
+    (hundredths >= 1.0).then(|| (hundredths as u32).min(100_000))
+}
+
+/// How a file's level was typed for a whole folder/multi-selection? Not here.
 
 /// The trackers `offered` brings that the list's copy of `hash` lacks (#2816).
 /// Trackers on this computer or the local network are never offered.
@@ -209,6 +434,15 @@ struct Job {
     uploaded_total: u64,
     last_uploaded: u64,
     last: Option<Stats>,
+    /// Its own share limits (#2738); None: Torrent settings'.
+    share: Option<OwnShare>,
+    /// Seconds shared after finishing without sending anything (#2738).
+    idle_secs: u64,
+    last_tick: Option<Instant>,
+    /// Other seeds as last counted while it ran (#2746).
+    other_seeds: u32,
+    /// Set when a share limit took it off the list (`Remove`/`RemoveWithFiles`).
+    share_end: Option<ShareEnd>,
 }
 
 /// A metadata lookup in progress, polled by the Add torrent sheet. The engine
@@ -338,6 +572,8 @@ pub struct TorrentHub {
     probes: Arc<AtomicUsize>,
     next_id: AtomicU64,
     limits: Arc<Mutex<SharingLimits>>,
+    /// Peers banned by hand as last set (#2738), for a session started again.
+    banned: Mutex<Vec<IpAddr>>,
 }
 
 impl TorrentHub {
@@ -364,6 +600,7 @@ impl TorrentHub {
         cfg.dht = settings.torrent_dht;
         cfg.lsd = settings.torrent_lsd;
         cfg.encryption = settings.torrent_encryption;
+        cfg.banned = settings.banned_peers();
         let blocklist = blocklist_file(&settings.torrent_blocklist, &runtime);
         cfg.blocklist = blocklist.clone();
         let (session, startup_error) = match runtime.block_on(mdm_torrent::Torrents::start(cfg)) {
@@ -401,6 +638,7 @@ impl TorrentHub {
             probes: Arc::new(AtomicUsize::new(0)),
             next_id: AtomicU64::new(1),
             limits: Arc::new(Mutex::new(limits)),
+            banned: Mutex::new(settings.banned_peers()),
         })
     }
 
@@ -412,11 +650,17 @@ impl TorrentHub {
             .store(settings.torrent_stop_idle, Ordering::Relaxed);
         *self.limits.lock().unwrap() = SharingLimits::of(settings);
         *self.upload_cap.lock().unwrap() = upload_limit(settings);
+        let banned = settings.banned_peers();
+        if let Ok(mut list) = self.banned.lock() {
+            *list = banned.clone();
+        }
         if let Some(session) = self.session() {
             session.set_upload_limit(upload_limit(settings));
             // Encryption takes effect on the connections made from now on, so
             // the running session gets it too, not only the next one.
             session.set_encryption(settings.torrent_encryption);
+            // A ban (or one lifted) holds at once in the running session.
+            session.set_banned(&banned);
         }
     }
 
@@ -441,6 +685,7 @@ impl TorrentHub {
         cfg.lsd = self.plan.lsd;
         cfg.blocklist = self.plan.blocklist.clone();
         cfg.encryption = self.plan.encryption;
+        cfg.banned = self.banned.lock().map(|list| list.clone()).unwrap_or_default();
         let (started, error) = match self.runtime.block_on(mdm_torrent::Torrents::start(cfg)) {
             Ok(session) => (Some(Arc::new(session)), None),
             Err(why) => (None, Some(why.to_string())),
@@ -515,6 +760,11 @@ impl TorrentHub {
             uploaded_total: 0,
             last_uploaded: 0,
             last: None,
+            share: None,
+            idle_secs: 0,
+            last_tick: None,
+            other_seeds: 0,
+            share_end: None,
         };
         if let Ok(mut jobs) = self.jobs.lock() {
             jobs.insert(id, job);
@@ -603,6 +853,11 @@ impl TorrentHub {
             uploaded_total: 0,
             last_uploaded: 0,
             last: None,
+            share: None,
+            idle_secs: 0,
+            last_tick: None,
+            other_seeds: 0,
+            share_end: None,
         };
         if let Ok(mut jobs) = self.jobs.lock() {
             jobs.insert(id, job);
@@ -708,6 +963,11 @@ impl TorrentHub {
             uploaded_total: 0,
             last_uploaded: 0,
             last: None,
+            share: None,
+            idle_secs: 0,
+            last_tick: None,
+            other_seeds: 0,
+            share_end: None,
         };
         if let Ok(mut jobs) = self.jobs.lock() {
             jobs.insert(id, job);
@@ -757,14 +1017,26 @@ impl TorrentHub {
         let session = self.session();
         if let (Some(session), Some(hash)) = (session.as_ref(), job.hash.as_deref()) {
             if let Some(stats) = session.seen(hash) {
+                let now = Instant::now();
                 // Uploads restart at zero on resume; count every new byte.
-                job.uploaded_total = job
-                    .uploaded_total
-                    .saturating_add(stats.uploaded.saturating_sub(job.last_uploaded));
+                let new_bytes = stats.uploaded.saturating_sub(job.last_uploaded);
+                job.uploaded_total = job.uploaded_total.saturating_add(new_bytes);
                 job.last_uploaded = stats.uploaded;
                 if stats.phase == Phase::Finished && job.finished.is_none() {
-                    job.finished = Some(Instant::now());
+                    job.finished = Some(now);
+                    job.idle_secs = 0;
+                    job.last_tick = Some(now);
                 }
+                if let Some(previous) = job.last_tick {
+                    let elapsed = now.duration_since(previous).as_secs();
+                    if new_bytes == 0 {
+                        job.idle_secs = job.idle_secs.saturating_add(elapsed);
+                    } else {
+                        job.idle_secs = 0;
+                    }
+                    job.last_tick = Some(now);
+                }
+                job.other_seeds = stats.other_seeds;
                 job.last = Some(stats);
             }
         }
@@ -786,6 +1058,8 @@ impl TorrentHub {
                 down_speed: 0.0,
                 up_speed: 0.0,
                 peers: 0,
+                other_seeds: job.other_seeds,
+                share_end: job.share_end,
             });
         }
         if job.hash.is_none() {
@@ -800,6 +1074,8 @@ impl TorrentHub {
                 down_speed: 0.0,
                 up_speed: 0.0,
                 peers: 0,
+                other_seeds: job.other_seeds,
+                share_end: job.share_end,
             });
         }
         let Some(stats) = stats else {
@@ -814,6 +1090,8 @@ impl TorrentHub {
                 down_speed: 0.0,
                 up_speed: 0.0,
                 peers: 0,
+                other_seeds: job.other_seeds,
+                share_end: job.share_end,
             });
         };
         if ended {
@@ -843,13 +1121,32 @@ impl TorrentHub {
                     .finished
                     .map(|at| at.elapsed().as_secs())
                     .unwrap_or(0);
-                if limits.reached(job.uploaded_total, stats.done.max(1), secs) {
+                let reached = sharing_limit_reached(
+                    job.share,
+                    job.uploaded_total,
+                    stats.done.max(1),
+                    secs,
+                    job.idle_secs,
+                    stats.other_seeds,
+                    limits,
+                );
+                if reached.is_some() {
                     job.ended = true;
+                    let then = share_end(job.share);
+                    if then != ShareEnd::Stop {
+                        job.share_end = Some(then);
+                    }
                     if let Some(session) = session {
                         let hash = job.hash.clone().unwrap();
                         let session = session.clone();
+                        let delete_files = then == ShareEnd::RemoveWithFiles;
+                        let remove = then != ShareEnd::Stop;
                         self.runtime.handle().spawn(async move {
-                            let _ = session.pause(&hash).await;
+                            if remove {
+                                let _ = session.remove(&hash, delete_files).await;
+                            } else {
+                                let _ = session.pause(&hash).await;
+                            }
                         });
                     }
                     State::Done
@@ -940,6 +1237,107 @@ impl TorrentHub {
             self.runtime.handle().spawn(async move {
                 let _ = session.resume(&hash).await;
             });
+        }
+    }
+
+    /// The hash of a job, when one is known.
+    fn hash_of(&self, id: u64) -> Option<String> {
+        self.jobs
+            .lock()
+            .ok()
+            .and_then(|jobs| jobs.get(&id).and_then(|job| job.hash.clone()))
+    }
+
+    /// Replace a torrent's tracker `from` with `to` (#3073), or take it away
+    /// when `to` is empty: kept in its `.torrent`, and a running session's copy
+    /// is added again so the change holds at once. `Ok` is false when removed.
+    pub fn edit_trackers(&self, id: u64, from: &str, to: &[String]) -> Result<bool, String> {
+        let hash = self
+            .hash_of(id)
+            .ok_or_else(|| crate::i18n::t("the torrent isn't running").to_owned())?;
+        let bytes =
+            kept_torrent(&hash).ok_or_else(|| crate::i18n::t("no data folder").to_owned())?;
+        let with = mdm_torrent::trackers::edit(&bytes, from, to)
+            .ok_or_else(|| crate::i18n::t("the torrent doesn't have this tracker").to_owned())?;
+        if with != bytes {
+            let path = kept_torrent_path(&hash);
+            let tmp = path.with_extension("torrent.tmp");
+            std::fs::write(&tmp, &with).map_err(|why| why.to_string())?;
+            std::fs::rename(&tmp, &path).map_err(|why| why.to_string())?;
+            if let Some(session) = self.session().filter(|session| session.has(&hash)) {
+                let target = hash.clone();
+                self.runtime.handle().spawn(async move {
+                    let _ = session.readd(&target, &with, false).await;
+                });
+            }
+        }
+        Ok(!to.is_empty())
+    }
+
+    /// Give a torrent in the list the trackers `list` brings (#2816, #3073).
+    pub fn add_trackers_to(&self, id: u64, list: &[String]) -> Result<usize, String> {
+        let hash = self
+            .hash_of(id)
+            .ok_or_else(|| crate::i18n::t("the torrent isn't running").to_owned())?;
+        self.add_trackers(&hash, list)
+    }
+
+    /// Ask the torrent to talk to `peers` at once (#3071): they are remembered
+    /// for the session and the torrent is added again with its pieces kept.
+    pub fn add_peers(&self, id: u64, peers: Vec<SocketAddr>) -> Result<(), String> {
+        let not_running = || crate::i18n::t("the torrent isn't running").to_owned();
+        let hash = self.hash_of(id).ok_or_else(not_running)?;
+        let bytes = kept_torrent(&hash).ok_or_else(|| crate::i18n::t("no data folder").to_owned())?;
+        let session = self
+            .session()
+            .filter(|session| session.has(&hash))
+            .ok_or_else(not_running)?;
+        self.runtime.handle().spawn(async move {
+            let _ = session.add_peers(&hash, &bytes, &peers).await;
+        });
+        Ok(())
+    }
+
+    /// Ban `ip` from now on (#3071): `all` is every banned address held in the
+    /// running session at once, and every torrent talking to `ip` lets it go.
+    pub fn ban_peer(&self, ip: IpAddr, all: Vec<IpAddr>) {
+        if let Ok(mut list) = self.banned.lock() {
+            *list = all.clone();
+        }
+        let Some(session) = self.session() else {
+            return;
+        };
+        session.set_banned(&all);
+        for hash in session.hashes() {
+            let talking = session.peers(&hash).iter().any(|peer| {
+                peer.addr
+                    .parse::<SocketAddr>()
+                    .is_ok_and(|address| address.ip() == ip)
+            });
+            if talking && let Some(bytes) = kept_torrent(&hash) {
+                let session = session.clone();
+                self.runtime.handle().spawn(async move {
+                    let _ = session.readd(&hash, &bytes, false).await;
+                });
+            }
+        }
+    }
+
+    /// A torrent's own share limits (#2738): None puts it back on Torrent
+    /// settings' for all torrents.
+    pub fn set_share_limits(&self, id: u64, share: Option<OwnShare>) {
+        if let Ok(mut jobs) = self.jobs.lock()
+            && let Some(job) = jobs.get_mut(&id)
+        {
+            job.share = share;
+        }
+    }
+
+    /// Forget the job without touching the session: a torrent a share limit
+    /// already took out of it (#2738).
+    pub fn forget(&self, id: u64) {
+        if let Ok(mut jobs) = self.jobs.lock() {
+            jobs.remove(&id);
         }
     }
 
@@ -1041,6 +1439,8 @@ fn snapshot(job: &Job, name: String, state: State) -> Progress {
         down_speed: stats.map_or(0.0, |s| s.down_speed),
         up_speed: stats.map_or(0.0, |s| s.up_speed),
         peers: stats.map_or(0, |s| s.peers_live),
+        other_seeds: job.other_seeds,
+        share_end: job.share_end,
     }
 }
 
@@ -1162,12 +1562,96 @@ mod tests {
             .starts_with("socks5://127.0.0.1:1080"));
     }
 
+    /// #3071/#3073: trackers, peers and banned addresses as upstream reads them.
+    #[test]
+    fn tracker_peer_and_banned_lines_are_checked() {
+        assert_eq!(
+            parse_tracker_lines("udp://tracker.example.org:6969/announce\n\nhttps://t.test/a")
+                .unwrap(),
+            vec![
+                "udp://tracker.example.org:6969/announce".to_owned(),
+                "https://t.test/a".to_owned()
+            ]
+        );
+        assert!(parse_tracker_lines("not a url").is_err());
+        assert!(parse_tracker_lines("http://127.0.0.1:80/announce").is_err());
+        assert!(parse_tracker_lines("http://192.168.1.5/announce").is_err());
+        assert_eq!(
+            parse_peer_lines("203.0.113.5:6881\n[2001:db8::5]:6881\n203.0.113.5:6881").unwrap(),
+            vec![
+                "203.0.113.5:6881".parse::<SocketAddr>().unwrap(),
+                "[2001:db8::5]:6881".parse::<SocketAddr>().unwrap()
+            ]
+        );
+        assert!(parse_peer_lines("203.0.113.5").is_err());
+        assert!(parse_peer_lines("203.0.113.5:0").is_err());
+        assert_eq!(
+            parse_banned_lines("203.0.113.9\n203.0.113.10:6881\n\n203.0.113.9").unwrap(),
+            vec!["203.0.113.9".to_owned(), "203.0.113.10".to_owned()]
+        );
+        assert!(parse_banned_lines("not-an-ip").is_err());
+        assert_eq!(ratio_hundredths("1.50"), Some(150));
+        assert_eq!(ratio_hundredths("0,75"), Some(75));
+        assert_eq!(ratio_hundredths("0"), None);
+        assert_eq!(ratio_hundredths("x"), None);
+    }
+
+    /// #2738/#2746: a torrent's own limits come first, and a finished
+    /// torrent stops when other seeds share it.
+    #[test]
+    fn own_share_limits_come_first_and_other_seeds_stop_it() {
+        let global = SharingLimits {
+            ratio: Some(1.0),
+            secs: None,
+            idle_secs: None,
+            seeds: Some(2),
+            stop_when_done: false,
+        };
+        assert_eq!(
+            sharing_limit_reached(None, 0, 100, 0, 0, 2, global),
+            Some(Reached::Seeds(2))
+        );
+        assert_eq!(
+            sharing_limit_reached(None, 0, 100, 0, 0, 1, global),
+            None
+        );
+        assert_eq!(
+            sharing_limit_reached(None, 100, 100, 0, 0, 0, global),
+            Some(Reached::Ratio(1.0))
+        );
+        // Its own limits replace the global ones, seeds included.
+        let own = OwnShare {
+            ratio: None,
+            minutes: Some(30),
+            idle_minutes: Some(10),
+            then: ShareEnd::Remove,
+        };
+        assert_eq!(
+            sharing_limit_reached(Some(own), 500, 100, 0, 0, 9, global),
+            None
+        );
+        assert_eq!(
+            sharing_limit_reached(Some(own), 0, 100, 1800, 0, 0, global),
+            Some(Reached::Time(1800))
+        );
+        assert_eq!(
+            sharing_limit_reached(Some(own), 0, 100, 10, 600, 0, global),
+            Some(Reached::Idle(600))
+        );
+        assert_eq!(share_end(Some(own)), ShareEnd::Remove);
+        assert_eq!(share_end(None), ShareEnd::Stop);
+        // Saved and read back as the original writes it.
+        let text = serde_json::to_string(&own).unwrap();
+        assert!(text.contains("\"Remove\""), "{text}");
+        assert_eq!(serde_json::from_str::<OwnShare>(&text).unwrap(), own);
+    }
+
     #[test]
     fn sharing_limits_stop_at_ratio_or_time() {
         let limits = SharingLimits {
             ratio: Some(2.0),
             secs: Some(60),
-            stop_when_done: false,
+            ..Default::default()
         };
         assert!(!limits.reached(100, 100, 10));
         assert!(limits.reached(200, 100, 10), "ratio reached");

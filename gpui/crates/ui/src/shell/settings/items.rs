@@ -1765,6 +1765,46 @@ pub(crate) fn complex_items(
                         .into_any_element()
                 },
             ),
+            // Discussion #2746: stop sharing a finished torrent once enough
+            // other seeds have it, counted from trackers and peers met.
+            row_item(
+                entity.clone(),
+                tr("Stop sharing once other seeds reach"),
+                vec![tr("Other seeds"), tr("Seed"), tr("Sharing")],
+                |shell, t, cx| {
+                    let on = shell.settings.torrent_stop_seeds_on;
+                    v_flex()
+                        .gap_1()
+                        .items_end()
+                        .child(
+                            h_flex()
+                                .gap_3()
+                                .items_center()
+                                .child(
+                                    Input::new(&shell.torrent_seeds)
+                                        .small()
+                                        .w(rems(6.0))
+                                        .disabled(!on),
+                                )
+                                .child(shell.bool_switch_named(
+                                    "torrent-stop-seeds",
+                                    tr("Stop sharing once other seeds reach"),
+                                    on,
+                                    cx,
+                                    |this, on| this.settings.torrent_stop_seeds_on = on,
+                                )),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(t.text_tertiary)
+                                .child(tr(
+                                    "Seeds are peers that have the whole torrent. MDM counts them from what the trackers report and from the peers it meets.",
+                                )),
+                        )
+                        .into_any_element()
+                },
+            ),
             // The listening port belongs to the switch beside it: greyed while
             // incoming connections are off, as the original greys it.
             row_item(
@@ -1971,6 +2011,22 @@ pub(crate) fn complex_items(
                     Input::new(&shell.torrent_trackers)
                         .small()
                         .w(rems(18.0))
+                        .into_any_element()
+                },
+            ),
+            // Peers banned by hand (#2738/#3071): a peer banned from a
+            // torrent's Peers tab lands here; lines removed lift the ban.
+            row_item(
+                entity.clone(),
+                tr("Banned peers"),
+                vec![tr("Banned peers"), tr("Peers"), "ban", "block"],
+                |_shell, _t, cx| {
+                    Button::new("banned-peers-open")
+                        .small()
+                        .label(tr("Banned peers..."))
+                        .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                            this.open_banned_peers(window, cx);
+                        }))
                         .into_any_element()
                 },
             ),

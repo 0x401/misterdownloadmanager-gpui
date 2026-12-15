@@ -274,6 +274,14 @@ pub struct Task {
     /// object, as the original keeps them.
     #[serde(default)]
     pub torrent_priorities: Vec<u8>,
+    /// Its own share limits (#2738), None: Torrent settings' limits for all
+    /// torrents. Saved in the item's torrent object, as the original keeps it.
+    #[serde(default)]
+    pub torrent_share: Option<crate::torrent::OwnShare>,
+    /// Other peers with the whole torrent as last counted while it ran
+    /// (#2746): saved so a stopped torrent stays stopped.
+    #[serde(default)]
+    pub torrent_other_seeds: u32,
     /// A torrent that has every byte and is only sharing, which the session
     /// keeps running (and shows as `Running`). Not saved: the session says so
     /// again within a tick of a restart (#2487).
@@ -350,6 +358,8 @@ impl Task {
             torrent_id: None,
             torrent_hash: None,
             torrent_priorities: Vec::new(),
+            torrent_share: None,
+            torrent_other_seeds: 0,
             seeding: false,
             aria2_gid: None,
             user_agent: None,

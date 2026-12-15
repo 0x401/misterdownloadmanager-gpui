@@ -472,6 +472,8 @@ pub struct Shell {
     /// What registering magnet links and .torrent files said, when it failed.
     pub(crate) torrent_note: String,
     pub(crate) torrent_minutes: Entity<InputState>,
+    /// Options → Torrents → "Stop sharing once other seeds reach" (#2746).
+    pub(crate) torrent_seeds: Entity<InputState>,
     pub(crate) _torrent_limit_subscriptions: Vec<Subscription>,
     pub(crate) _torrent_trackers_subscription: Subscription,
     pub(crate) seven_zip_path: Entity<InputState>,
@@ -676,6 +678,7 @@ impl Render for Shell {
 enum TorrentField {
     Ratio,
     Minutes,
+    Seeds,
     Port,
     Upload,
 }
@@ -716,6 +719,9 @@ pub(crate) enum MenuAction {
     /// Torrent → Save .torrent file as... (#2813): the `.torrent` MDM keeps for
     /// this torrent written where the user chooses.
     SaveTorrent,
+    /// Torrent → Share limits... (#2738): its own share limits and what happens
+    /// once one is reached.
+    ShareLimits,
     /// Delete Missing (#2586): finished downloads whose files are gone leave
     /// the list; nothing on disk is deleted.
     DeleteMissing,
@@ -981,10 +987,14 @@ impl Shell {
         let torrent_minutes = cx.new(|cx| {
             InputState::new(window, cx).default_value(settings.torrent_stop_minutes.to_string())
         });
+        let torrent_seeds = cx.new(|cx| {
+            InputState::new(window, cx).default_value(settings.torrent_stop_seeds.to_string())
+        });
         let mut torrent_limit_subscriptions = Vec::new();
         for (field, input) in [
             (TorrentField::Ratio, &torrent_ratio),
             (TorrentField::Minutes, &torrent_minutes),
+            (TorrentField::Seeds, &torrent_seeds),
             (TorrentField::Port, &torrent_port),
             (TorrentField::Upload, &torrent_upload),
         ] {
@@ -1006,6 +1016,12 @@ impl Shell {
                         TorrentField::Minutes => {
                             if let Ok(minutes) = value.parse::<u32>() {
                                 this.settings.torrent_stop_minutes = minutes.clamp(1, 100_800);
+                                this.persist_settings();
+                            }
+                        }
+                        TorrentField::Seeds => {
+                            if let Ok(seeds) = value.parse::<u32>() {
+                                this.settings.torrent_stop_seeds = seeds.clamp(1, 10_000);
                                 this.persist_settings();
                             }
                         }
@@ -1328,6 +1344,7 @@ impl Shell {
             torrent_upload,
             torrent_note: String::new(),
             torrent_minutes,
+            torrent_seeds,
             _torrent_limit_subscriptions: {
                 let mut subs = torrent_limit_subscriptions;
                 subs.push(torrent_blocklist_subscription);
@@ -1417,6 +1434,8 @@ impl Shell {
                         if !task.torrent_priorities.is_empty() {
                             hub.set_priorities(job, task.torrent_priorities.clone());
                         }
+                        // Its own share limits (#2738) outlive a restart too.
+                        hub.set_share_limits(job, task.torrent_share);
                     }
                     task.error = None;
                 } else if task.torrent_id.is_some() {

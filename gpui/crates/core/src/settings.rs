@@ -361,6 +361,10 @@ pub struct Settings {
     /// The user's own trackers, added to every new public torrent (#1959).
     #[serde(default)]
     pub torrent_extra_trackers: Vec<String>,
+    /// Torrent settings → Banned peers (#2738): addresses torrents never
+    /// connect to (a peer banned from a torrent's Peers tab lands here).
+    #[serde(default)]
+    pub torrent_banned: Vec<String>,
     /// Torrent settings → "Watch this folder for .torrent files" (#2738):
     /// empty (the default): none. Each .torrent new there is added.
     #[serde(default)]
@@ -438,6 +442,12 @@ pub struct Settings {
     pub torrent_stop_minutes_on: bool,
     #[serde(default = "default_torrent_minutes")]
     pub torrent_stop_minutes: u32,
+    /// Stop sharing once this many other seeds have the whole torrent
+    /// (#2746): off by default, 2 when turned on.
+    #[serde(default)]
+    pub torrent_stop_seeds_on: bool,
+    #[serde(default = "default_torrent_seeds")]
+    pub torrent_stop_seeds: u32,
     /// Combined upload cap for every torrent, in KB/s. 0/unset means off.
     #[serde(default)]
     pub torrent_upload_on: bool,
@@ -631,6 +641,10 @@ pub fn default_torrent_minutes() -> u32 {
     60
 }
 
+pub fn default_torrent_seeds() -> u32 {
+    2
+}
+
 pub fn default_torrent_upload() -> u32 {
     100
 }
@@ -809,6 +823,7 @@ impl Default for Settings {
             video_cookies_profile: String::new(),
             video_cookies_file: String::new(),
             torrent_extra_trackers: Vec::new(),
+            torrent_banned: Vec::new(),
             torrent_watch_dir: String::new(),
             torrent_watch_quiet: false,
             torrent_keep_sharing: true,
@@ -829,6 +844,8 @@ impl Default for Settings {
             torrent_stop_ratio: default_torrent_ratio(),
             torrent_stop_minutes_on: false,
             torrent_stop_minutes: default_torrent_minutes(),
+            torrent_stop_seeds_on: false,
+            torrent_stop_seeds: default_torrent_seeds(),
             torrent_upload_on: false,
             torrent_upload_kb: default_torrent_upload(),
             torrent_encryption: default_torrent_encryption(),
@@ -1114,6 +1131,15 @@ impl Settings {
     /// program's value differs from the one already saved there: an untouched
     /// setting is never rewritten, so a value of the original's that this
     /// program has no field for can't be lost.
+    /// The peers banned by hand (Torrent settings → Banned peers), as
+    /// addresses; a line that isn't one is left out.
+    pub fn banned_peers(&self) -> Vec<std::net::IpAddr> {
+        self.torrent_banned
+            .iter()
+            .filter_map(|a| a.trim().parse().ok())
+            .collect()
+    }
+
     pub fn shared_patch(&self, current: &Map<String, Value>) -> Map<String, Value> {
         let mut out = Map::new();
         macro_rules! put {
@@ -1210,6 +1236,8 @@ impl Settings {
             "torrent_stop_ratio" => self.torrent_stop_ratio,
             "torrent_stop_minutes_on" => self.torrent_stop_minutes_on,
             "torrent_stop_minutes" => self.torrent_stop_minutes,
+            "torrent_stop_seeds_on" => self.torrent_stop_seeds_on,
+            "torrent_stop_seeds" => self.torrent_stop_seeds,
             "torrent_upload_on" => self.torrent_upload_on,
             "torrent_upload_kb" => self.torrent_upload_kb,
             "torrent_encryption" => self.torrent_encryption,
@@ -1353,6 +1381,8 @@ impl Settings {
             "torrent_stop_ratio" => torrent_stop_ratio,
             "torrent_stop_minutes_on" => torrent_stop_minutes_on,
             "torrent_stop_minutes" => torrent_stop_minutes,
+            "torrent_stop_seeds_on" => torrent_stop_seeds_on,
+            "torrent_stop_seeds" => torrent_stop_seeds,
             "torrent_upload_on" => torrent_upload_on,
             "torrent_upload_kb" => torrent_upload_kb,
             "torrent_encryption" => torrent_encryption,
@@ -1624,6 +1654,7 @@ mod tests {
             video_cookies_profile: "default-release".into(),
             video_cookies_file: "/tmp/cookies.txt".into(),
             torrent_extra_trackers: vec!["udp://tracker.example.org:6969/announce".into()],
+            torrent_banned: vec!["203.0.113.9".into()],
             torrent_watch_dir: "/tmp/watch".into(),
             torrent_watch_quiet: true,
             start_checks_off: vec!["helpers".into()],
@@ -1645,6 +1676,8 @@ mod tests {
             torrent_stop_ratio: 250,
             torrent_stop_minutes_on: true,
             torrent_stop_minutes: 90,
+            torrent_stop_seeds_on: true,
+            torrent_stop_seeds: 3,
             torrent_upload_on: true,
             torrent_upload_kb: 200,
             torrent_encryption: Encryption::Require,

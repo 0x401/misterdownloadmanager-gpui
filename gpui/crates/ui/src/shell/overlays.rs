@@ -230,6 +230,10 @@ pub(crate) struct ConfirmDialog {
     pub(crate) count: u64,
     pub(crate) files: bool,
     pub(crate) finished: u64,
+    /// Options → General → "Delete files for good" was ticked when the
+    /// question was asked (#2661): the finished files go for good by the
+    /// user's choice, not to the Trash.
+    pub(crate) for_good: bool,
     pub(crate) dont_show: bool,
     pub(crate) kind: ConfirmKind,
     pub(crate) focus: FocusHandle,
@@ -671,7 +675,7 @@ impl Shell {
                     // A finished one shows the completion dialog; an
                     // unfinished one is already there to resume.
                     if old.status == mdm_core::Status::Done {
-                        self.notify_done(window, cx);
+                        self.notify_done(&[old.id], window, cx);
                     }
                     return;
                 }
@@ -2011,6 +2015,7 @@ impl Shell {
             count,
             files,
             finished,
+            for_good: self.settings.delete_for_good,
             dont_show: false,
             kind,
             focus,
@@ -2166,7 +2171,7 @@ impl Shell {
             self.persist();
         }
         if dialog.files {
-            let failures = self.trash_rows(&dialog.ids, cx);
+            let failures = self.remove_files_rows(&dialog.ids, dialog.for_good, cx);
             self.report_delete_failures(failures, window, cx);
         } else {
             self.remove_rows(&dialog.ids, cx);
@@ -2175,6 +2180,11 @@ impl Shell {
         cx.notify();
     }
 
+    /// What the delete question says of the finished files going with their
+    /// downloads (#1563, #2661): how many move to the system's bin, and how
+    /// many go for good, and why: the user chose it in Options, or their
+    /// drive's bin can't take them. GPUI hands the whole batch to the bin (or
+    /// deletes for good); a bin that refuses reports a failure.
     /// Upstream's ConfirmDelete: the sentence, the file box, the warning about
     /// finished files, Yes / No, and "don't show again". Tab stays inside.
     pub(crate) fn confirm_dialog_view(
@@ -2283,14 +2293,11 @@ impl Shell {
                         )
                         .when(files && finished > 0, |this| {
                             this.child(
-                                div().pl(rems(1.5)).text_xs().text_color(t.danger).child(fmt(
-                                    &tn(
-                                        finished,
-                                        "This also deletes {n} finished file.",
-                                        "This also deletes {n} finished files.",
-                                    ),
-                                    &[("n", &data(finished))],
-                                )),
+                                div()
+                                    .pl(rems(1.5))
+                                    .text_xs()
+                                    .text_color(t.danger)
+                                    .child(delete_warning(finished, dialog.for_good)),
                             )
                         })
                         .child(
@@ -2334,9 +2341,60 @@ impl Shell {
 
 }
 
+/// The delete question's warning under "Also delete the files from disk"
+/// (#1563, #2661): finished files go to the system's bin, or for good when
+/// Options → General → "Delete files for good" is ticked.
+pub(crate) fn delete_warning(finished: u64, for_good: bool) -> String {
+    let template = if for_good {
+        tn(
+            finished,
+            "This also deletes {n} finished file for good.",
+            "This also deletes {n} finished files for good.",
+        )
+    } else if cfg!(windows) {
+        tn(
+            finished,
+            "This also moves {n} finished file to the Recycle Bin.",
+            "This also moves {n} finished files to the Recycle Bin.",
+        )
+    } else {
+        tn(
+            finished,
+            "This also moves {n} finished file to the Trash.",
+            "This also moves {n} finished files to the Trash.",
+        )
+    };
+    fmt(&template, &[("n", &data(finished))])
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{is_gallery_link, is_torrent_link, sanitize_folder};
+    use super::{delete_warning, is_gallery_link, is_torrent_link, sanitize_folder};
+
+    /// #2661: the delete question says where the finished files go, and why:
+    /// to the bin, or for good by the user's choice in Options.
+    #[test]
+    fn the_delete_question_says_where_finished_files_go() {
+        let good1 = delete_warning(1, true);
+        let good2 = delete_warning(2, true);
+        let moved2 = delete_warning(2, false);
+        assert!(good1.contains('1'), "{good1}");
+        assert!(good2.contains('2'), "{good2}");
+        assert!(moved2.contains('2'), "{moved2}");
+        // Ticking "Delete files for good" says so instead of the bin.
+        assert_ne!(good2, moved2);
+        assert_ne!(good1, delete_warning(1, false));
+        // The words are upstream's own.
+        let source = include_str!("overlays.rs");
+        for text in [
+            "This also deletes {n} finished file for good.",
+            "This also deletes {n} finished files for good.",
+            "This also moves {n} finished file to the Trash.",
+            "This also moves {n} finished files to the Trash.",
+        ] {
+            assert!(source.contains(text), "missing {text:?}");
+        }
+    }
 
     #[test]
     fn a_magnet_is_parsed_in_the_add_sheet() {
@@ -2376,7 +2434,8 @@ mod tests {
         for text in [
             "Confirm deletion of downloads",
             "Also delete the file from disk",
-            "This also deletes {n} finished file.",
+            "This also deletes {n} finished file for good.",
+            "This also moves {n} finished file to the Trash.",
             "Don't show this dialog again",
             ".label(tr(\"Yes\"))",
         ] {

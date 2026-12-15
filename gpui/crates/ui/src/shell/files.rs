@@ -228,6 +228,16 @@ pub(crate) fn finder_delete(path: &std::path::Path) -> String {
     format!("tell application \"Finder\" to delete POSIX file \"{quoted}\"")
 }
 
+/// Deletes a file (or a download's folder) for good, never sending it to the
+/// bin (#2661): Options → General → "Delete files for good".
+pub(crate) fn delete_for_good(path: &std::path::Path) -> std::io::Result<()> {
+    if path.is_dir() {
+        std::fs::remove_dir_all(path)
+    } else {
+        std::fs::remove_file(path)
+    }
+}
+
 /// Puts a file in the system's Trash, as upstream does: `trash` then the Finder
 /// on macOS, `gio trash` then `trash-put` on Linux. Where there is no system
 /// tool at all, move it into `~/.Trash` ourselves — numbering past a name the

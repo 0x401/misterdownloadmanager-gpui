@@ -308,6 +308,12 @@ pub struct Settings {
     pub aria2_token: String,
     /// Ask before putting a download (and its file) in the trash.
     pub confirm_delete: bool,
+    /// Options → General (#2661): a finished file deleted with its download
+    /// is deleted for good, never sent to the Recycle Bin (the Trash). Off:
+    /// it goes to the bin where its drive has one. The delete question says
+    /// which, either way.
+    #[serde(default)]
+    pub delete_for_good: bool,
     /// Start with the computer. On macOS this is a LaunchAgent; portable
     /// installs can't register one, so the setting is ignored there.
     pub launch_on_startup: bool,
@@ -738,6 +744,7 @@ impl Default for Settings {
             proxy: ProxySettings::default(),
             window: None,
             confirm_delete: true,
+            delete_for_good: false,
             launch_on_startup: false,
             speed_bits: false,
             video_chapters: false,
@@ -1000,6 +1007,7 @@ impl Settings {
             "duplicate_action" => self.duplicate_action,
             "user_agent" => &self.user_agent,
             "confirm_delete" => self.confirm_delete,
+            "delete_for_good" => self.delete_for_good,
             "launch_on_startup" => self.launch_on_startup,
             "automation_api" => self.automation_api,
             "remote_on" => self.remote_on,
@@ -1147,6 +1155,7 @@ impl Settings {
             "duplicate_action" => duplicate_action,
             "user_agent" => user_agent,
             "confirm_delete" => confirm_delete,
+            "delete_for_good" => delete_for_good,
             "launch_on_startup" => launch_on_startup,
             "automation_api" => automation_api,
             "remote_on" => remote_on,
@@ -1451,6 +1460,7 @@ mod tests {
             proxy: ProxySettings::default(),
             window: Some((100.0, 80.0, 1180.0, 760.0)),
             confirm_delete: false,
+            delete_for_good: true,
             launch_on_startup: true,
             speed_bits: true,
             video_chapters: true,
@@ -1685,6 +1695,7 @@ mod tests {
             dir: PathBuf::from("/tmp/Music"),
         });
         settings.torrent_port = 51413;
+        settings.delete_for_good = true;
         // Values both programs already agree on: not written again.
         settings.confirm_delete = true;
         settings.torrent_extra_trackers = vec!["udp://x.test:80".into()];
@@ -1707,6 +1718,7 @@ mod tests {
         assert_eq!(patch["speed_limit_on"], true);
         assert_eq!(patch["speed_limit_kb"], 5120);
         assert_eq!(patch["torrent_port"], 51413);
+        assert_eq!(patch["delete_for_good"], true);
         // Untouched values are not written again.
         assert!(!patch.contains_key("confirm_delete"));
         assert!(!patch.contains_key("torrent_extra_trackers"));
@@ -1732,6 +1744,7 @@ mod tests {
         assert!(back.rules.iter().any(|r| r.category == Category::Music
             && r.dir == PathBuf::from("/tmp/Music")));
         assert_eq!(back.torrent_port, 51413);
+        assert!(back.delete_for_good);
     }
 
     /// The General page's capture settings are the ones the native host reads

@@ -381,6 +381,25 @@ pub(crate) fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
             |shell| shell.settings.confirm_delete,
             |shell, on| shell.settings.confirm_delete = on,
         ),
+        // #2661: a finished file deleted with its download goes for good
+        // instead of to the system's bin. The question before deleting says
+        // which; the original's tooltip is the row's description here.
+        described_switch_item(
+            entity.clone(),
+            if cfg!(windows) {
+                tr("Delete files for good, without the Recycle Bin")
+            } else {
+                tr("Delete files for good, without the Trash")
+            },
+            if cfg!(windows) {
+                tr("Checked, a finished file deleted with its download is deleted for good and can't be restored; unchecked, it goes to the Recycle Bin where its drive has one. The question before deleting says which")
+            } else {
+                tr("Checked, a finished file deleted with its download is deleted for good and can't be restored; unchecked, it goes to the Trash where its drive has one. The question before deleting says which")
+            },
+            vec![tr("Delete"), tr("Trash"), tr("Recycle Bin"), tr("files")],
+            |shell| shell.settings.delete_for_good,
+            |shell, on| shell.settings.delete_for_good = on,
+        ),
         switch_item(
             entity.clone(),
             tr("Keep private-window downloads in the list"),

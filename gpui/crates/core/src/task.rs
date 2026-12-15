@@ -380,6 +380,13 @@ impl Task {
         average_rate(self.done, self.active_ms)
     }
 
+    /// How long it took (#2433), as the completion notice and the properties
+    /// strip write times: its active time, `None` when unmeasured (a download
+    /// from before the time was kept, or one with no active time yet).
+    pub fn time_taken(&self) -> Option<String> {
+        (self.active_ms > 0).then(|| time_taken(self.active_ms))
+    }
+
     /// The path the file will have when it is done.
     pub fn path(&self) -> PathBuf {
         self.dir.join(&self.name)
@@ -495,6 +502,42 @@ pub fn duration(ms: u64) -> String {
     } else {
         format!("{:02}:{:02}:{:02}", s / 3600, (s % 3600) / 60, s % 60)
     }
+}
+
+/// `14 sec`, `6 min 12 sec`, `1 hour(s) 2 min`: how long a download took
+/// (#2433), written as the original writes times in its dialogs.
+pub fn time_taken(ms: u64) -> String {
+    use crate::i18n::{fmt, integer, t};
+    let s = (ms as f64 / 1000.0).round() as u64;
+    let (h, m, sec) = (integer(s / 3600), integer((s % 3600) / 60), integer(s % 60));
+    match s {
+        0..60 => fmt(t("{s} sec"), &[("s", &sec)]),
+        60..3600 => fmt(t("{m} min {s} sec"), &[("m", &m), ("s", &sec)]),
+        _ => fmt(t("{h} hour(s) {m} min"), &[("h", &h), ("m", &m)]),
+    }
+}
+
+/// Download complete's and Properties' line of how long a download took and
+/// how fast it went on average (#2433): `None` when its time isn't known.
+/// Written as it's shown, so the speed follows the bits-or-bytes setting.
+pub fn taken_line(active_ms: u64, average: Option<f64>) -> Option<String> {
+    if active_ms == 0 {
+        return None;
+    }
+    let time = time_taken(active_ms);
+    Some(match average {
+        Some(bps) => crate::i18n::fmt(
+            crate::i18n::t("Time taken: {duration}, average speed: {rate}"),
+            &[
+                ("duration", &time),
+                ("rate", &rate(bps.round() as u64)),
+            ],
+        ),
+        None => crate::i18n::fmt(
+            crate::i18n::t("Time taken: {duration}"),
+            &[("duration", &time)],
+        ),
+    })
 }
 
 /// A rate as people read it: 3.2 MB/s, or 25.6 Mbit/s when Options asks for
@@ -654,6 +697,27 @@ mod tests {
         assert_eq!(Category::of("x.MKV"), Category::Video);
         assert_eq!(Category::of("x.tar.gz"), Category::Compressed);
         assert_eq!(Category::of("no-extension"), Category::Other);
+    }
+
+    /// #2433: the time taken line shows only what is known, in the dialogs'
+    /// own formats ("6 min 12 sec", the speed following the bits-or-bytes
+    /// setting).
+    #[test]
+    fn the_time_taken_line_shows_only_what_is_known() {
+        assert_eq!(taken_line(0, Some(2_097_152.0)), None);
+        assert_eq!(time_taken(372_000), "6 min 12 sec");
+        assert_eq!(time_taken(14_000), "14 sec");
+        assert_eq!(time_taken(3_720_000), "1 hour(s) 2 min");
+        let alone = taken_line(372_000, None).unwrap();
+        assert_eq!(alone, "Time taken: 6 min 12 sec");
+        let both = taken_line(372_000, Some(2_097_152.0)).unwrap();
+        assert!(both.contains("6 min 12 sec"), "{both}");
+        assert!(both.contains("2.1 MB/s"), "{both}");
+
+        let mut task = Task::new(1, "a.iso", "/tmp");
+        assert_eq!(task.time_taken(), None);
+        task.active_ms = 372_000;
+        assert_eq!(task.time_taken().as_deref(), Some("6 min 12 sec"));
     }
 
     #[test]

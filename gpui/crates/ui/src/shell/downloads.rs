@@ -389,23 +389,46 @@ impl Shell {
         let ids = self.selection.ids().to_vec();
         self.ask_delete(ids, files, window, cx);
     }
-    /// Remove these rows and hand their files to the system Trash. A file that
-    /// is already gone is no failure, as in upstream's deleter.
+    /// Remove these rows and delete their files: to the system Trash, or for
+    /// good when Options → General → "Delete files for good" is ticked
+    /// (#2661). A file that is already gone is no failure, as in upstream's
+    /// deleter.
     pub(crate) fn trash_rows(&mut self, ids: &[u64], cx: &mut Context<Self>) -> Vec<DeleteFailure> {
+        let for_good = self.settings.delete_for_good;
+        self.remove_files_rows(ids, for_good, cx)
+    }
+    /// The same rows with their files removed the way the caller asks: sent to
+    /// the Trash, or deleted for good.
+    pub(crate) fn remove_files_rows(
+        &mut self,
+        ids: &[u64],
+        for_good: bool,
+        cx: &mut Context<Self>,
+    ) -> Vec<DeleteFailure> {
         let mut failures = Vec::new();
         for &id in ids {
             let Some(at) = self.tasks.iter().position(|task| task.id == id) else {
                 continue;
             };
-            if let Some(failure) = self.trash_row(at, cx) {
+            if let Some(failure) = self.remove_file_row(at, for_good, cx) {
                 failures.push(failure);
             }
         }
         failures
     }
-    /// Move one row's file and state to the trash, then drop the row even if
-    /// the Trash kept the file. Returns the refusal to report, if any.
+    /// One row's file and state go to the Trash (or for good with
+    /// `for_good`), then the row is dropped even if the bin kept the file.
+    /// Returns the refusal to report, if any.
     pub(crate) fn trash_row(&mut self, at: usize, cx: &mut Context<Self>) -> Option<DeleteFailure> {
+        let for_good = self.settings.delete_for_good;
+        self.remove_file_row(at, for_good, cx)
+    }
+    fn remove_file_row(
+        &mut self,
+        at: usize,
+        for_good: bool,
+        cx: &mut Context<Self>,
+    ) -> Option<DeleteFailure> {
         // `remove_at` changes indices; take what we need first.
         let (name, path, torrent_id) = {
             let Some(task) = self.tasks.get(at) else {
@@ -426,14 +449,23 @@ impl Shell {
         }
         let mut failure = None;
         if path.exists() {
-            if let Err(why) = trash(&path) {
+            let removed = if for_good {
+                delete_for_good(&path)
+            } else {
+                trash(&path)
+            };
+            if let Err(why) = removed {
                 failure = Some((name, why.to_string()));
             } else {
                 // Working data goes with it; upstream doesn't report a part
                 // file or resume state that the Trash kept.
                 let state = mdm_jobs::state_path(&path);
                 if state.exists() {
-                    let _ = trash(&state);
+                    if for_good {
+                        let _ = std::fs::remove_file(&state);
+                    } else {
+                        let _ = trash(&state);
+                    }
                 }
             }
         }
@@ -920,23 +952,48 @@ impl Shell {
     }
     /// The original's "Show download complete dialog": one notification per
     /// finished download, unless it was turned off in Options → Downloads.
-    pub(crate) fn notify_done(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Under the title it carries the time taken and average speed when they
+    /// are known (#2433), as the original's Download complete does.
+    pub(crate) fn notify_done(
+        &mut self,
+        ids: &[u64],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if !self.settings.show_complete {
             return;
         }
-        let text = tr("Download complete");
+        let mut texts: Vec<String> = Vec::new();
+        for id in ids {
+            let Some(task) = self.tasks.iter().find(|task| task.id == *id) else {
+                continue;
+            };
+            let mut text = tr("Download complete").to_string();
+            if let Some(line) =
+                mdm_core::task::taken_line(task.active_ms, task.average_rate())
+            {
+                text.push('\n');
+                text.push_str(&line);
+            }
+            texts.push(text);
+        }
+        if texts.is_empty() {
+            texts.push(tr("Download complete").to_string());
+        }
         // Options → Downloads → "Don't show pop-ups while a full-screen app
         // or presentation is running": wait while this window is full-screen,
         // then show them in order. Other apps' full-screen state isn't told
         // to a program on macOS, as in the original there.
-        if self.settings.hold_popups && window.is_fullscreen() {
-            self.held_popups.push(text.to_string());
-            return;
+        for text in texts {
+            if self.settings.hold_popups && window.is_fullscreen() {
+                self.held_popups.push(text);
+            } else {
+                window.push_notification(
+                    Notification::info(text).title(tr("Mister Download Manager")),
+                    cx,
+                );
+            }
         }
-        window.push_notification(
-            Notification::info(text).title(tr("Mister Download Manager")),
-            cx,
-        );
     }
 
     /// Show the pop-ups the full-screen window held, once it is back.
@@ -975,6 +1032,7 @@ impl Shell {
         let mut settled = false;
         let mut failed = false;
         let mut completed: Vec<(u64, String)> = Vec::new();
+        let mut completed_ids: Vec<u64> = Vec::new();
         for (task_id, progress) in updates {
             let Some(slot) = self.tasks.iter_mut().find(|t| t.id == task_id) else {
                 continue;
@@ -983,6 +1041,7 @@ impl Shell {
                 mdm_core::video::State::Running => Status::Running,
                 mdm_core::video::State::Done(path) => {
                     completed.push((task_id, path.to_string_lossy().into_owned()));
+                    completed_ids.push(task_id);
                     Status::Done
                 }
                 mdm_core::video::State::Failed(why) => {
@@ -1026,7 +1085,7 @@ impl Shell {
         if finished_now {
             // "Exit MDM when all downloads finish" counts from here (#2487).
             self.all_done_pending = true;
-            self.notify_done(window, cx);
+            self.notify_done(&completed_ids, window, cx);
         }
         if settled {
             self.persist();
@@ -1055,6 +1114,7 @@ impl Shell {
         let mut settled = false;
         let mut failed = false;
         let mut done = false;
+        let mut done_ids: Vec<u64> = Vec::new();
         for (task_id, progress) in updates {
             let Some(slot) = self.tasks.iter_mut().find(|t| t.id == task_id) else {
                 continue;
@@ -1063,6 +1123,7 @@ impl Shell {
                 mdm_core::gallery::State::Running => Status::Running,
                 mdm_core::gallery::State::Done(_) => {
                     done = true;
+                    done_ids.push(task_id);
                     Status::Done
                 }
                 mdm_core::gallery::State::Failed(why) => {
@@ -1095,7 +1156,7 @@ impl Shell {
         if done {
             self.all_done_pending = true;
             self.play_event_sound(mdm_core::settings::SoundEvent::Done);
-            self.notify_done(window, cx);
+            self.notify_done(&done_ids, window, cx);
         }
         if settled {
             self.persist();
@@ -1129,6 +1190,7 @@ impl Shell {
         let mut settled = false;
         let mut failed = false;
         let mut completed = false;
+        let mut done_ids: Vec<u64> = Vec::new();
         for (task_id, progress) in updates {
             let Some(slot) = self.tasks.iter_mut().find(|t| t.id == task_id) else {
                 continue;
@@ -1142,6 +1204,7 @@ impl Shell {
                 TorrentState::Running | TorrentState::Seeding => Status::Running,
                 TorrentState::Done => {
                     completed = true;
+                    done_ids.push(task_id);
                     Status::Done
                 }
                 TorrentState::Failed(why) => {
@@ -1213,7 +1276,7 @@ impl Shell {
         if completed {
             self.all_done_pending = true;
             self.play_event_sound(mdm_core::settings::SoundEvent::Done);
-            self.notify_done(window, cx);
+            self.notify_done(&done_ids, window, cx);
         }
         if settled {
             self.persist();
@@ -1263,7 +1326,14 @@ impl Shell {
                 if let Some(since) = self.active_since.get(&task.id) {
                     task.active_ms += u64::try_from(since.elapsed().as_millis()).unwrap_or(0);
                 }
-                self.active_since.insert(task.id, now);
+                // A download begun before the time was kept (#2433), resumed
+                // now, had data and no time: it stays untimed rather than
+                // show this run's time over all its bytes.
+                if task.done == 0 || task.active_ms > 0 {
+                    self.active_since.insert(task.id, now);
+                } else {
+                    self.active_since.remove(&task.id);
+                }
             } else if self.active_since.remove(&task.id).is_some() {
                 finished = true;
             }
@@ -1285,6 +1355,7 @@ impl Shell {
         let mut settled = false;
         let mut failed_later = false;
         let mut done_later = false;
+        let mut done_ids: Vec<u64> = Vec::new();
         let mut to_extract: Vec<(u64, std::path::PathBuf)> = Vec::new();
         for update in updates {
             match self.tasks.iter_mut().find(|task| task.id == update.id) {
@@ -1340,6 +1411,7 @@ impl Shell {
                         }
                         if slot.status == Status::Done {
                             done_later = true;
+                            done_ids.push(slot.id);
                             if self.settings.auto_extract
                                 && mdm_core::extract::kind(&slot.path()).is_some()
                             {
@@ -1375,7 +1447,7 @@ impl Shell {
         if done_later {
             self.all_done_pending = true;
             self.play_event_sound(mdm_core::settings::SoundEvent::Done);
-            self.notify_done(window, cx);
+            self.notify_done(&done_ids, window, cx);
         }
         // A job that is over gives its slot to whatever waits behind it.
         let finished = self.jobs().iter().any(|job| job.is_over());
@@ -2166,6 +2238,30 @@ impl Shell {
                 shorten(&task.source, 72)
             },
         ));
+        // A finished download's time taken and average speed (#2433), when
+        // they are known: the properties window's Time taken / Average speed.
+        if task.status == Status::Done
+            && let Some(time) = task.time_taken()
+        {
+            let average = task
+                .average_rate()
+                .map(|bps| rate(bps.round() as u64))
+                .unwrap_or_else(|| "—".to_owned());
+            numbers = numbers.child(
+                h_flex()
+                    .gap_6()
+                    .child(div().flex_1().min_w_0().child(field(
+                        t,
+                        tr("Time taken"),
+                        time,
+                    )))
+                    .child(div().flex_1().min_w_0().child(field(
+                        t,
+                        tr("Average speed"),
+                        average,
+                    ))),
+            );
+        }
         numbers = numbers.child(field(
             t,
             tr("Resume capability"),

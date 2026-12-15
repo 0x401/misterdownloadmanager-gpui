@@ -337,6 +337,15 @@ pub struct Settings {
     /// the browser's quality menu. MP4 when never chosen.
     #[serde(default)]
     pub video_container: mdm_tools::video::Container,
+    /// Download video from a page → a playlist's File names (#2653): the
+    /// template its videos were last named with. `{title}`, the title alone
+    /// as before templates.
+    #[serde(default = "default_playlist_name_template")]
+    pub playlist_name_template: String,
+    /// The last Subtitles choice (#68, #2670): offered again for the next
+    /// video or playlist.
+    #[serde(default)]
+    pub video_subs: mdm_tools::video::Subs,
     /// Options → Sites Logins → Cookies for video sites (#229, #2691): the
     /// browser whose cookies yt-dlp reads on this computer (its own name:
     /// `firefox`, `chrome`...; empty: off), its profile (a name or a folder),
@@ -378,6 +387,10 @@ pub struct Settings {
     /// above has them.
     #[serde(default)]
     pub torrent_no_magnets: bool,
+    /// Add torrent → Excluded names (#2696): file names a torrent's files are
+    /// matched against (`*.lnk`, `*.exe`), one a line; those start unticked.
+    #[serde(default)]
+    pub torrent_excluded: Vec<String>,
     /// Ask the router to forward the listening port (UPnP).
     #[serde(default = "on_by_default")]
     pub torrent_upnp: bool,
@@ -605,6 +618,11 @@ pub fn default_aria2_port() -> u16 {
     mdm_aria2::PORT
 }
 
+/// The template a playlist's videos are named with at first (#2653).
+pub fn default_playlist_name_template() -> String {
+    mdm_tools::playlist::TEMPLATE.to_owned()
+}
+
 pub fn default_torrent_ratio() -> u32 {
     100
 }
@@ -785,6 +803,8 @@ impl Default for Settings {
             video_chapters: false,
             video_split_chapters: false,
             video_container: mdm_tools::video::Container::Mp4,
+            playlist_name_template: default_playlist_name_template(),
+            video_subs: mdm_tools::video::Subs::default(),
             video_cookies: String::new(),
             video_cookies_profile: String::new(),
             video_cookies_file: String::new(),
@@ -795,6 +815,7 @@ impl Default for Settings {
             torrent_incoming: true,
             torrent_create_folder: true,
             torrent_no_magnets: false,
+            torrent_excluded: Vec::new(),
             torrent_upnp: true,
             torrent_port: 0,
             torrent_utp: true,
@@ -1593,6 +1614,12 @@ mod tests {
             video_chapters: true,
             video_split_chapters: true,
             video_container: mdm_tools::video::Container::Mkv,
+            playlist_name_template: "{number} - {title}".into(),
+            video_subs: mdm_tools::video::Subs {
+                langs: vec!["de".into()],
+                automatic: false,
+                embed: true,
+            },
             video_cookies: "firefox".into(),
             video_cookies_profile: "default-release".into(),
             video_cookies_file: "/tmp/cookies.txt".into(),
@@ -1604,6 +1631,7 @@ mod tests {
             torrent_incoming: false,
             torrent_create_folder: false,
             torrent_no_magnets: true,
+            torrent_excluded: vec!["*.lnk".into()],
             torrent_upnp: false,
             torrent_port: 51413,
             torrent_utp: false,

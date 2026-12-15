@@ -111,6 +111,9 @@ pub(crate) enum SettingsDialogKind {
         folder: Option<PathBuf>,
         dont_show: bool,
     },
+    /// Add torrent → Excluded names... (#2696): the file names whose files
+    /// start unticked, one a line.
+    ExcludedNames { input: Entity<TextareaState> },
 }
 
 /// One line of Test browser integration: what was checked, and how it went.
@@ -710,6 +713,28 @@ impl Shell {
         cx.notify();
     }
 
+    /// Add torrent → Excluded names... (#2696): the file names whose files
+    /// start unticked in every torrent added from now on.
+    pub(crate) fn open_excluded_names(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let value = self.settings.torrent_excluded.join("\n");
+        let input = cx.new(|cx| {
+            let mut state = TextareaState::new(window, cx);
+            state.set_value(&value, window, cx);
+            state
+        });
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
+        self.surfaces.settings_dialog = Some(SettingsDialog {
+            kind: SettingsDialogKind::ExcludedNames { input },
+            focus,
+        });
+        cx.notify();
+    }
+
     /// Options → General → "Keys...": the original's one switch, and what the
     /// Alt key does.
     pub(crate) fn open_keys_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -828,7 +853,13 @@ impl Shell {
             }
         }
         self.surfaces.settings_dialog = None;
-        window.focus(&self.focus.clone(), cx);
+        let focus = self
+            .surfaces
+            .add
+            .as_ref()
+            .map(|sheet| sheet.focus.clone())
+            .unwrap_or_else(|| self.focus.clone());
+        window.focus(&focus, cx);
         cx.notify();
     }
 
@@ -844,6 +875,19 @@ impl Shell {
             let readonly = key.as_deref().is_some_and(category_readonly);
             if !readonly
                 && (value.is_empty() || category_name_taken(&self.settings, &value, key.as_deref()))
+            {
+                return;
+            }
+        }
+        if let Some(SettingsDialog {
+            kind: SettingsDialogKind::ExcludedNames { input },
+            ..
+        }) = &self.surfaces.settings_dialog
+        {
+            let value = input.read(cx).value().to_string();
+            if value
+                .lines()
+                .any(|line| mdm_core::filematch::excluded_line_error(line).is_some())
             {
                 return;
             }
@@ -967,9 +1011,42 @@ impl Shell {
                 self.persist_settings();
                 self.ask_start_check(folder, true, window, cx);
             }
+            SettingsDialogKind::ExcludedNames { input } => {
+                let names: Vec<String> = input
+                    .read(cx)
+                    .value()
+                    .lines()
+                    .map(str::trim)
+                    .filter(|line| !line.is_empty())
+                    .map(str::to_owned)
+                    .collect();
+                if names != self.settings.torrent_excluded {
+                    self.settings.torrent_excluded = names;
+                    // The torrent open in Add torrent: its files this list
+                    // names stop being ticked (#2696).
+                    let excluded = mdm_core::filematch::Excluded::new(
+                        &self.settings.torrent_excluded,
+                    );
+                    if let Some(sheet) = &mut self.surfaces.add
+                        && let Some(meta) = &sheet.torrent_meta
+                    {
+                        for (ticked, file) in
+                            sheet.torrent_checked.iter_mut().zip(&meta.files)
+                        {
+                            *ticked = *ticked && !excluded.excludes(&file.path);
+                        }
+                    }
+                }
+            }
         }
         self.persist_settings();
-        window.focus(&self.focus.clone(), cx);
+        let focus = self
+            .surfaces
+            .add
+            .as_ref()
+            .map(|sheet| sheet.focus.clone())
+            .unwrap_or_else(|| self.focus.clone());
+        window.focus(&focus, cx);
         cx.notify();
     }
 
@@ -991,6 +1068,7 @@ impl Shell {
             SettingsDialogKind::TestBrowser { .. } => tr("Test browser integration"),
             SettingsDialogKind::Import { .. } => tr("Import settings"),
             SettingsDialogKind::StartCheck { .. } => tr("Helpers' folder"),
+            SettingsDialogKind::ExcludedNames { .. } => tr("Excluded file names"),
         };
         let mut disabled = false;
         let mut ok_label: Option<String> = None;
@@ -1415,6 +1493,40 @@ impl Shell {
                                         crate::shell::open_url(mdm_core::startcheck::HELP_URL);
                                     })),
                             ),
+                    )
+                    .into_any_element()
+            }
+            SettingsDialogKind::ExcludedNames { input } => {
+                let value = input.read(cx).value().to_string();
+                let problems: Vec<String> = value
+                    .lines()
+                    .filter_map(mdm_core::filematch::excluded_line_error)
+                    .collect();
+                disabled = !problems.is_empty();
+                v_flex()
+                    .gap_2()
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(t.text_secondary)
+                            .child(tr(
+                                "Files named like these start unticked (*.lnk, *.exe), one a line:",
+                            )),
+                    )
+                    .child(Textarea::new(input).h(rems(9.0)).w_full())
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child(tr(
+                                "For every torrent added from now on; RSS rules leave these files out.",
+                            )),
+                    )
+                    .children(
+                        problems
+                            .into_iter()
+                            .take(1)
+                            .map(|problem| div().text_xs().text_color(t.danger).child(problem)),
                     )
                     .into_any_element()
             }

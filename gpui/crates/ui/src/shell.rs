@@ -1262,6 +1262,7 @@ impl Shell {
                 duplicate: None,
                 _add_subscription: None,
                 _add_filename_subscription: None,
+                _add_dir_subscription: None,
                 _add_query_subscription: None,
                 checksum_dialog: None,
                 confirm_dialog: None,

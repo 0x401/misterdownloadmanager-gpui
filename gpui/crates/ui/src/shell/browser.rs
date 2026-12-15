@@ -36,6 +36,16 @@ pub(crate) struct PlaylistState {
     /// The page the list was found at, for the downloads started from it.
     pub(crate) url: String,
     pub(crate) context: mdm_core::video::VideoContext,
+    /// The file name template each video is named with (#2653): `{title}` at
+    /// first, the last one used offered again; its box and subscription.
+    pub(crate) template: String,
+    pub(crate) template_input: Entity<InputState>,
+    pub(crate) _template_subscription: Subscription,
+    /// Whether the field chips ("Add a field") are shown under the box.
+    pub(crate) show_fields: bool,
+    /// The Subtitles list (#2670): the videos aren't looked up one by one, so
+    /// it offers the last choice's languages, the interface's and English.
+    pub(crate) subtitles: Vec<mdm_core::video::Subtitle>,
 }
 
 /// A quality-menu look-up the browser's extension asked for. One at a time:
@@ -112,6 +122,37 @@ impl Shell {
                         .as_ref()
                         .map(|s| s.url.clone())
                         .unwrap_or_default();
+                    let template = if self.settings.playlist_name_template.trim().is_empty() {
+                        mdm_core::settings::default_playlist_name_template()
+                    } else {
+                        self.settings.playlist_name_template.clone()
+                    };
+                    let template_input = cx.new(|cx| {
+                        InputState::new(window, cx)
+                            .placeholder(mdm_core::settings::default_playlist_name_template())
+                            .default_value(template.clone())
+                    });
+                    let template_subscription = cx.subscribe_in(
+                        &template_input,
+                        window,
+                        |this: &mut Self, state, event: &InputEvent, _window, cx| {
+                            if matches!(event, InputEvent::Change) {
+                                let value = state.read(cx).value().to_string();
+                                if let Some(list) = &mut this.video_list {
+                                    list.template = value.clone();
+                                }
+                                this.settings.playlist_name_template = value;
+                                this.persist_settings();
+                                cx.notify();
+                            }
+                        },
+                    );
+                    let subtitles = mdm_core::video::playlist_subtitles(
+                        &self.settings.video_subs,
+                        mdm_core::i18n::code(),
+                    );
+                    let pick = mdm_core::video::pick_subtitle(&subtitles, &self.settings.video_subs);
+                    let embed = self.settings.video_subs.embed;
                     self.video_list = Some(PlaylistState {
                         title,
                         total,
@@ -121,7 +162,16 @@ impl Shell {
                         error: None,
                         url,
                         context: mdm_core::video::VideoContext::default(),
+                        template,
+                        template_input,
+                        _template_subscription: template_subscription,
+                        show_fields: false,
+                        subtitles,
                     });
+                    if let Some(sheet) = &mut self.surfaces.add {
+                        sheet.subtitle_index = pick;
+                        sheet.embed_subs = embed;
+                    }
                     self.video_lookup = None;
                     self.video_state = fmt(tr("Listing the videos: {n}"), &[("n", &data(0))]).into();
                     list_page = Some(
@@ -206,8 +256,16 @@ impl Shell {
                         let suggested = best
                             .map(|q| suggested_filename(&lookup.title, &q.ext))
                             .unwrap_or_else(|| suggested_filename(&lookup.title, "mp4"));
+                        // The last Subtitles choice is offered again (#68).
+                        let sub_pick = mdm_core::video::pick_subtitle(
+                            &lookup.subtitles,
+                            &self.settings.video_subs,
+                        );
+                        let sub_embed = self.settings.video_subs.embed;
                         if let Some(sheet) = &mut self.surfaces.add {
                             sheet.quality_index = Some(0);
+                            sheet.subtitle_index = sub_pick;
+                            sheet.embed_subs = sub_embed;
                             sheet.filename = suggested.clone();
                             let input = sheet.filename_input.clone();
                             input.update(cx, |state, cx| state.set_value(suggested, window, cx));

@@ -182,6 +182,71 @@ pub fn fmt(template: &str, args: &[(&str, &str)]) -> String {
     craft_i18n::fmt(template, args)
 }
 
+/// The language table's rows (code, English name, own name) from the
+/// repository's `i18n/languages.tsv`.
+fn language_rows() -> &'static [(&'static str, &'static str, &'static str)] {
+    static TABLE: std::sync::OnceLock<
+        Vec<(&'static str, &'static str, &'static str)>,
+    > = std::sync::OnceLock::new();
+    TABLE.get_or_init(|| {
+        include_str!("../../../../i18n/languages.tsv")
+            .lines()
+            .filter(|line| !line.starts_with('#') && !line.trim().is_empty())
+            .filter_map(|line| {
+                let mut cols = line.split('\t');
+                Some((cols.next()?, cols.next()?, cols.next()?))
+            })
+            .collect()
+    })
+}
+
+/// The name a subtitle or sound language is shown by (#2670): its name in
+/// itself (`Deutsch`), with the English name after it when that differs and
+/// the interface is in another language; the code as given when the table
+/// doesn't know it. An audio-description track says so.
+pub fn language_name(code: &str) -> String {
+    let raw = code.trim();
+    let lower = raw.to_ascii_lowercase();
+    // YouTube's audio description is its language's code with `-desc`.
+    let (lang, described) = match lower.strip_suffix("-desc") {
+        Some(l) => (l.to_owned(), true),
+        None => (lower.clone(), false),
+    };
+    // The old codes some sites still send.
+    let lang = match lang.as_str() {
+        "iw" => "he".to_owned(),
+        "in" => "id".to_owned(),
+        "jw" => "jv".to_owned(),
+        _ => lang,
+    };
+    let base = mdm_tools::resolve::base_language(&lang);
+    let alone = |s: &str| s.split(" (").next().unwrap_or(s).trim().to_owned();
+    let rows = language_rows();
+    let row = rows
+        .iter()
+        .find(|r| r.0.eq_ignore_ascii_case(&lang))
+        .or_else(|| {
+            rows.iter()
+                .find(|r| mdm_tools::resolve::base_language(r.0) == base)
+        });
+    let name = match row {
+        Some((_, english, native)) => {
+            let (native, english) = (alone(native), alone(english));
+            if english != native && mdm_tools::resolve::base_language(crate::i18n::code()) != base {
+                format!("{native} · {english}")
+            } else {
+                native
+            }
+        }
+        None => raw.to_owned(),
+    };
+    if described {
+        fmt(t("{language}, audio description"), &[("language", &name)])
+    } else {
+        name
+    }
+}
+
 /// Data that reads left to right in every language (a path, an address, a
 /// size, a date, a speed): a left-to-right isolate, inside a translated
 /// sentence or alone.
@@ -390,6 +455,19 @@ mod tests {
         assert!(!reads_rtl_in("\u{645}\u{644}\u{641}", false));
         let isolated = format!("{}{}", ltr("\u{645}\u{644}\u{641}"), "abc");
         assert!(!reads_rtl_in(&isolated, true));
+    }
+
+    /// #2670: a language's name: its own name, the English after it when the
+    /// interface is another language and they differ; the code when unknown;
+    /// an audio-description track says so.
+    #[test]
+    fn language_names_come_from_the_table() {
+        assert_eq!(language_name("en"), "English");
+        assert_eq!(language_name("zz"), "zz");
+        let german = language_name("de");
+        assert!(german.starts_with("Deutsch"), "{german}");
+        assert!(language_name("en-desc").starts_with("English"), "{}", language_name("en-desc"));
+        assert!(language_name("en-desc").contains("audio description"));
     }
 
     /// A text with no row is the English itself, in every language.

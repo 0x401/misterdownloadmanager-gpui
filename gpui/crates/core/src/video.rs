@@ -60,6 +60,94 @@ impl Quality {
     }
 }
 
+/// Whether the choice saves the subtitles alone, without the video (#2542).
+pub fn subtitles_only(q: &Quality) -> bool {
+    mdm_tools::resolve::subtitles_only(&q.selector)
+}
+
+/// The Subtitles list's entry that `pref` (the last choice) stands for in this
+/// page's list (#68, #2670): 0 none, 1 all the uploader's, 2+ the language at
+/// `index - 2` in `subtitles`.
+pub fn pick_subtitle(subtitles: &[Subtitle], pref: &LookupSubs) -> usize {
+    let Some(want) = pref.langs.first() else {
+        return 0;
+    };
+    if want == mdm_tools::video::ALL_UPLOADERS {
+        return 1;
+    }
+    let base = |c: &str| {
+        c.split(['-', '_'])
+            .next()
+            .unwrap_or(c)
+            .to_ascii_lowercase()
+    };
+    subtitles
+        .iter()
+        .position(|s| s.code == *want && s.automatic == pref.automatic)
+        .or_else(|| subtitles.iter().position(|s| s.code == *want))
+        .or_else(|| subtitles.iter().position(|s| base(&s.code) == base(want)))
+        .map_or(0, |i| i + 2)
+}
+
+/// A playlist's Subtitles list (#2670): its videos aren't looked up one by
+/// one, so it offers the last video's languages, the interface's and
+/// English, from the uploader, then the site's automatic captions in them
+/// ("All the uploader's" comes first). A video without the language chosen is
+/// saved without subtitles.
+pub fn playlist_subtitles(pref: &LookupSubs, interface: &str) -> Vec<Subtitle> {
+    let mut codes: Vec<&str> = Vec::new();
+    for c in pref
+        .langs
+        .iter()
+        .map(String::as_str)
+        .chain([interface, "en"])
+    {
+        let c = c.trim();
+        if !c.is_empty()
+            && c != mdm_tools::video::ALL_UPLOADERS
+            && !codes.iter().any(|k| k.eq_ignore_ascii_case(c))
+        {
+            codes.push(c);
+        }
+    }
+    [false, true]
+        .into_iter()
+        .flat_map(|automatic| {
+            codes.iter().map(move |c| Subtitle {
+                code: (*c).to_owned(),
+                name: crate::i18n::language_name(c),
+                automatic,
+            })
+        })
+        .collect()
+}
+
+/// The name a playlist's video is saved under, before cleaning: `template`
+/// filled for it, its number as many digits wide as the list's size has (at
+/// least two) (#2653).
+pub fn playlist_name(template: &str, entry: &PlaylistEntry, width: usize) -> String {
+    mdm_tools::playlist::fill(template, entry, width)
+}
+
+/// How many digits the videos' numbers get: as many as the list's size has
+/// (or its last number listed, when the site doesn't say its size), at least
+/// two (#2653).
+pub fn playlist_number_width(total: Option<u64>, entries: &[PlaylistEntry]) -> usize {
+    let last = entries.iter().map(|e| e.index).max().unwrap_or(0);
+    mdm_tools::playlist::number_width(total.unwrap_or(0).max(last))
+}
+
+/// `template` with `field` added at its end, after ` - ` when it ends in a
+/// word or a field (#2653).
+pub fn template_with_field(template: &str, field: &str) -> String {
+    let trimmed = template.trim_end();
+    if trimmed.ends_with(|c: char| c.is_alphanumeric() || c == '}') {
+        format!("{trimmed} - {field}")
+    } else {
+        format!("{template}{field}")
+    }
+}
+
 /// A page's lookup result, ready for the picker.
 #[derive(Clone, Debug)]
 pub struct Lookup {
@@ -381,6 +469,7 @@ impl VideoHub {
             return;
         };
         let keep = token.is_some();
+        let browser_menu = token.is_some();
         let born = std::time::Instant::now();
         let list_tx = tx.clone();
         self.runtime.spawn(async move {
@@ -410,7 +499,16 @@ impl VideoHub {
                         // ask for the actual program instead: a chosen copy, our
                         // install, or the system's (Homebrew on macOS).
                         let can_merge = mdm_tools::ffmpeg::installed(&tools).is_some();
-                        let qualities = mdm_tools::resolve::choices(&video, can_merge)
+                        // "Subtitles only" last when the page has subtitles
+                        // (#2542); never in the browser's quality menu, whose
+                        // choice downloads at once with no subtitles chosen.
+                        let choices = mdm_tools::resolve::choices(&video, can_merge);
+                        let choices = if browser_menu {
+                            choices
+                        } else {
+                            mdm_tools::resolve::with_subtitles_only(choices, &video)
+                        };
+                        let qualities = choices
                             .into_iter()
                             .map(|c| Quality {
                                 label: c.label,
@@ -697,6 +795,78 @@ fn strip_extension(name: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #2653, #2670: a playlist's template names its videos (numbers padded to
+    /// the list's size), a field added after a word keeps the separator apart
+    /// from the field, and the playlist's Subtitles list offers the last
+    /// languages, the interface's and English, uploader then automatic.
+    #[test]
+    fn a_playlists_template_and_subtitles_list() {
+        let entry = PlaylistEntry {
+            index: 7,
+            url: "https://v.test/7".into(),
+            title: "Moon base".into(),
+            channel: Some("Lab".into()),
+            date: Some("2026-12-06".into()),
+            id: Some("id7".into()),
+            ..Default::default()
+        };
+        assert_eq!(playlist_name("{title}", &entry, 2), "Moon base");
+        let width = playlist_number_width(Some(120), std::slice::from_ref(&entry));
+        assert_eq!(width, 3);
+        assert_eq!(
+            playlist_name("{number} - {channel} - {title}", &entry, width),
+            "007 - Lab - Moon base"
+        );
+        assert_eq!(template_with_field("{title}", "{number}"), "{title} - {number}");
+        assert_eq!(template_with_field("{title} - ", "{id}"), "{title} - {id}");
+
+        let pref = LookupSubs {
+            langs: vec!["de".into()],
+            automatic: false,
+            embed: true,
+        };
+        let subs = playlist_subtitles(&pref, "fr");
+        let codes: Vec<(&str, bool)> = subs
+            .iter()
+            .map(|s| (s.code.as_str(), s.automatic))
+            .collect();
+        assert_eq!(
+            codes,
+            [
+                ("de", false),
+                ("fr", false),
+                ("en", false),
+                ("de", true),
+                ("fr", true),
+                ("en", true)
+            ]
+        );
+        assert_eq!(pick_subtitle(&subs, &pref), 2);
+        let all = LookupSubs {
+            langs: vec![mdm_tools::video::ALL_UPLOADERS.into()],
+            ..Default::default()
+        };
+        assert_eq!(pick_subtitle(&subs, &all), 1);
+        assert_eq!(pick_subtitle(&subs, &LookupSubs::default()), 0);
+        let chosen = chosen_subs(&subs, 5, false);
+        assert_eq!(chosen.langs, ["de"]);
+        assert!(chosen.automatic);
+        let only = Quality {
+            label: "Subtitles only".into(),
+            selector: mdm_tools::resolve::SUBS_ONLY.into(),
+            ext: "srt".into(),
+            size: None,
+            approx: false,
+            height: None,
+            fps: None,
+            codec: None,
+            range: None,
+            kbps: None,
+        };
+        assert!(subtitles_only(&only));
+        assert!(!takes_container(&only));
+    }
 
     #[test]
     fn strip_known_extensions() {

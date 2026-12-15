@@ -100,6 +100,68 @@ impl Matcher {
     }
 }
 
+/// Torrent settings' excluded file names (#2696): one search a line, as the
+/// box over a torrent's files reads it (`*.lnk`, `*.exe`, `*sample*`); a file
+/// any line matches starts unticked in Add torrent. A line that leaves out
+/// (`!...`) or isn't valid matches nothing here: [`excluded_line_error`]
+/// refuses it where it's typed.
+#[derive(Default)]
+pub struct Excluded(Vec<Matcher>);
+
+impl Excluded {
+    pub fn new(lines: &[String]) -> Excluded {
+        Excluded(
+            lines
+                .iter()
+                .filter(|l| excluded_line_error(l).is_none())
+                .map(|l| Matcher::new(l))
+                .filter(|m| !m.is_empty())
+                .collect(),
+        )
+    }
+
+    /// Whether the file at `path` (inside the torrent, its folders apart by
+    /// `/` or `\`) is one the list names.
+    pub fn excludes(&self, path: &std::path::Path) -> bool {
+        if self.0.is_empty() {
+            return false;
+        }
+        let p = path.to_string_lossy().replace('\\', "/");
+        self.0.iter().any(|m| m.matches(&p))
+    }
+
+    /// The files a torrent starts with: every one but padding files and the
+    /// ones it names.
+    pub fn chosen(&self, files: &[mdm_torrent::FileEntry]) -> Vec<bool> {
+        files
+            .iter()
+            .map(|f| !f.padding && !self.excludes(&f.path))
+            .collect()
+    }
+}
+
+/// Why a line can't be one of the excluded file names: one that only leaves
+/// out (it would name every other file) or a regular expression that isn't
+/// valid. None: it can.
+pub fn excluded_line_error(line: &str) -> Option<String> {
+    let l = line.trim();
+    if l.is_empty() {
+        return None;
+    }
+    if l.starts_with(['!', '-']) {
+        return Some(crate::i18n::fmt(
+            crate::i18n::t("Name the files to leave out, without ! or -: {line}"),
+            &[("line", &crate::i18n::ltr(l))],
+        ));
+    }
+    Matcher::new(l).invalid().then(|| {
+        crate::i18n::fmt(
+            crate::i18n::t("Not a valid regular expression: {line}"),
+            &[("line", &crate::i18n::ltr(l))],
+        )
+    })
+}
+
 /// What an empty search box says.
 pub fn hint() -> &'static str {
     // i18n: the hint in the search box over a torrent's files: type part of a name, a pattern such as *.srt, or a regular expression between slashes; keep "*.srt" and "/regex/" as they are
@@ -475,4 +537,41 @@ mod tests {
         assert_eq!(hits("ünïcode/*"), 1);
         assert_eq!(hits("!番組"), 3);
     }
+    /// #2696: excluded file names start unticked; padding files never start
+    /// ticked; a line that leaves out or isn't a valid pattern is refused.
+    #[test]
+    fn excluded_names_untick_their_files() {
+        let lines: Vec<String> = ["*.lnk", " *.EXE ", "*sample*", "", "!*.mkv", "/(/"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let ex = Excluded::new(&lines);
+        let file = |p: &str, padding: bool| mdm_torrent::FileEntry {
+            path: std::path::PathBuf::from(p),
+            size: 1,
+            padding,
+        };
+        let files = [
+            file("Movie.2026.mkv", false),
+            file("Movie.2026.mkv.lnk", false),
+            file("Setup/PLAYER.exe", false),
+            file("Sample/movie-sample.mkv", false),
+            file("Subs\\en.srt", false),
+            file(".pad/0", true),
+        ];
+        assert_eq!(ex.chosen(&files), [true, false, false, false, true, false]);
+        let ex = Excluded::new(&["Subs/*".to_string()]);
+        assert!(ex.excludes(std::path::Path::new("Subs\\en.srt")));
+        assert!(!ex.excludes(std::path::Path::new("en.srt")));
+        assert_eq!(
+            Excluded::default().chosen(&files),
+            [true; 5].iter().copied().chain([false]).collect::<Vec<_>>()
+        );
+        assert!(excluded_line_error("!*.mkv").is_some());
+        assert!(excluded_line_error("-sample").is_some());
+        assert!(excluded_line_error("/(/").is_some());
+        assert!(excluded_line_error("*.lnk").is_none());
+        assert!(excluded_line_error("  ").is_none());
+    }
+
 }

@@ -41,6 +41,7 @@ pub mod siterules;
 pub mod settings;
 pub mod settingsio;
 pub mod startcheck;
+pub mod stats;
 pub mod store;
 pub mod task;
 pub mod torrent;

@@ -439,6 +439,7 @@ fn label(key: &str) -> &'static str {
         "confirm_delete" => "Ask before deleting downloads",
         "delete_for_good" => "Delete files for good instead of moving them to the Trash",
         "launch_on_startup" => "Launch Mister Download Manager on startup",
+        "stats_record" => "Keep download statistics",
         "video_chapters" => "Download video chapters",
         "video_split_chapters" => "Split the video at chapter marks",
         "video_container" => "Video file format",

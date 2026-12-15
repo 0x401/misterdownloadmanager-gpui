@@ -135,6 +135,12 @@ pub struct Settings {
     pub max_active: u32,
     /// Bytes per second for the whole program; 0 is no limit.
     pub speed_limit: u64,
+    /// Options → General → "Keep download statistics" (#2434): each download
+    /// that finishes, fails or is removed before finishing adds a line to the
+    /// statistics record ([`crate::stats`]), which the Statistics page reads.
+    /// On by default.
+    #[serde(default = "on_by_default")]
+    pub stats_record: bool,
     /// Show speeds in bits per second (Kbit/s, Mbit/s, Gbit/s) instead of
     /// KB/s and MB/s (#2674). Speed limits stay in KBytes/s.
     #[serde(default)]
@@ -836,6 +842,7 @@ impl Default for Settings {
             confirm_delete: true,
             delete_for_good: false,
             launch_on_startup: false,
+            stats_record: true,
             speed_bits: false,
             video_chapters: false,
             video_split_chapters: false,
@@ -1271,6 +1278,7 @@ impl Settings {
             // `archive_passwords` is a keychain reference in the original's
             // file, but plain text here: writing ours would break its lookup,
             // and reading its as ours would put a reference in the UI.
+            "stats_record" => self.stats_record,
             "torrent_keep_sharing" => self.torrent_keep_sharing,
             "torrent_share_asked" => self.torrent_share_asked,
             "torrent_upload_auto" => self.torrent_upload_auto,
@@ -1422,6 +1430,7 @@ impl Settings {
             "test_archives_gb" => test_archives_gb,
             "extract_subfolder" => extract_subfolder,
             "seven_zip_path" => seven_zip_path,
+            "stats_record" => stats_record,
             "torrent_keep_sharing" => torrent_keep_sharing,
             "torrent_share_asked" => torrent_share_asked,
             "torrent_upload_auto" => torrent_upload_auto,
@@ -1702,6 +1711,7 @@ mod tests {
             confirm_delete: false,
             delete_for_good: true,
             launch_on_startup: true,
+            stats_record: false,
             speed_bits: true,
             video_chapters: true,
             video_split_chapters: true,

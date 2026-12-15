@@ -574,8 +574,9 @@ impl Shell {
             return;
         }
         let before = self.row_ids();
-        let id = self.tasks[at].id;
-        let video_id = self.tasks[at].video_id;
+        let removed = self.tasks[at].clone();
+        let id = removed.id;
+        let video_id = removed.video_id;
         let gallery_id = self.tasks[at].gallery_id;
         let torrent_id = self.tasks[at].torrent_id;
         let pos = self.jobs().iter().position(|job| job.id() == id);
@@ -601,6 +602,7 @@ impl Shell {
             hub.remove(torrent_id, false);
         }
         self.tasks.remove(at);
+        self.record_cancelled(&removed);
         let after = self.row_ids();
         self.selection.after_removal(&before, &after);
         if after.is_empty() {
@@ -612,7 +614,16 @@ impl Shell {
     /// Take exactly these rows off the list, whatever the selection holds.
     pub(crate) fn remove_rows(&mut self, ids: &[u64], cx: &mut Context<Self>) {
         let before = self.row_ids();
+        let removed: Vec<Task> = self
+            .tasks
+            .iter()
+            .filter(|task| ids.contains(&task.id))
+            .cloned()
+            .collect();
         self.tasks.retain(|task| !ids.contains(&task.id));
+        for task in &removed {
+            self.record_cancelled(task);
+        }
         let after = self.row_ids();
         self.selection.after_removal(&before, &after);
         self.persist();
@@ -1365,15 +1376,19 @@ impl Shell {
         let mut failed = false;
         let mut completed: Vec<(u64, String)> = Vec::new();
         let mut completed_ids: Vec<u64> = Vec::new();
+        let mut failed_ids: Vec<u64> = Vec::new();
         for (task_id, progress) in updates {
             let Some(slot) = self.tasks.iter_mut().find(|t| t.id == task_id) else {
                 continue;
             };
+            let was = slot.status;
             let status = match progress.state {
                 mdm_core::video::State::Running => Status::Running,
                 mdm_core::video::State::Done(path) => {
-                    completed.push((task_id, path.to_string_lossy().into_owned()));
-                    completed_ids.push(task_id);
+                    if was != Status::Done {
+                        completed.push((task_id, path.to_string_lossy().into_owned()));
+                        completed_ids.push(task_id);
+                    }
                     Status::Done
                 }
                 mdm_core::video::State::Failed(why) => {
@@ -1387,6 +1402,7 @@ impl Shell {
                 changed = true;
                 if status == Status::Failed {
                     failed = true;
+                    failed_ids.push(task_id);
                 }
                 slot.status = status;
             }
@@ -1400,6 +1416,7 @@ impl Shell {
                 slot.size = progress.total;
             }
         }
+        self.record_stats(&completed_ids, &failed_ids);
         if failed {
             self.play_event_sound(mdm_core::settings::SoundEvent::Failed);
         }
@@ -1447,15 +1464,19 @@ impl Shell {
         let mut failed = false;
         let mut done = false;
         let mut done_ids: Vec<u64> = Vec::new();
+        let mut failed_ids: Vec<u64> = Vec::new();
         for (task_id, progress) in updates {
             let Some(slot) = self.tasks.iter_mut().find(|t| t.id == task_id) else {
                 continue;
             };
+            let was = slot.status;
             let status = match progress.state {
                 mdm_core::gallery::State::Running => Status::Running,
                 mdm_core::gallery::State::Done(_) => {
-                    done = true;
-                    done_ids.push(task_id);
+                    if was != Status::Done {
+                        done = true;
+                        done_ids.push(task_id);
+                    }
                     Status::Done
                 }
                 mdm_core::gallery::State::Failed(why) => {
@@ -1469,6 +1490,7 @@ impl Shell {
                 changed = true;
                 if status == Status::Failed {
                     failed = true;
+                    failed_ids.push(task_id);
                 }
                 slot.status = status;
             }
@@ -1482,6 +1504,7 @@ impl Shell {
                 slot.size = progress.total;
             }
         }
+        self.record_stats(&done_ids, &failed_ids);
         if failed {
             self.play_event_sound(mdm_core::settings::SoundEvent::Failed);
         }
@@ -1630,6 +1653,7 @@ impl Shell {
         let mut share_gone: Vec<(u64, Option<u64>)> = Vec::new();
         // Finished torrents waiting for "Keep sharing?" (#2577).
         let mut asking_ids: Vec<u64> = Vec::new();
+        let mut failed_ids: Vec<u64> = Vec::new();
         for (task_id, progress) in updates {
             let Some(slot) = self.tasks.iter_mut().find(|t| t.id == task_id) else {
                 continue;
@@ -1671,6 +1695,7 @@ impl Shell {
                 changed = true;
                 if status == Status::Failed {
                     failed = true;
+                    failed_ids.push(task_id);
                 }
                 if status == Status::Done {
                     completed = true;
@@ -1786,6 +1811,7 @@ impl Shell {
             self.selection.retain(&shown);
             settled = true;
         }
+        self.record_stats(&done_ids, &failed_ids);
         if failed {
             self.play_event_sound(mdm_core::settings::SoundEvent::Failed);
         }
@@ -1872,6 +1898,7 @@ impl Shell {
         let mut failed_later = false;
         let mut done_later = false;
         let mut done_ids: Vec<u64> = Vec::new();
+        let mut failed_ids: Vec<u64> = Vec::new();
         let mut to_extract: Vec<(u64, std::path::PathBuf)> = Vec::new();
         for update in updates {
             match self.tasks.iter_mut().find(|task| task.id == update.id) {
@@ -1967,6 +1994,7 @@ impl Shell {
                         // sound is for one that failed for good.
                         if slot.status == Status::Failed && slot.retry.is_none() {
                             failed_later = true;
+                            failed_ids.push(slot.id);
                         }
                         if slot.status == Status::Done {
                             done_later = true;
@@ -1999,6 +2027,7 @@ impl Shell {
                 }
             }
         }
+        self.record_stats(&done_ids, &failed_ids);
         // Sounds play once the rows are no longer borrowed.
         if failed_later {
             self.play_event_sound(mdm_core::settings::SoundEvent::Failed);

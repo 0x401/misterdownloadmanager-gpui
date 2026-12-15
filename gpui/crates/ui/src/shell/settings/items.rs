@@ -344,6 +344,14 @@ pub(crate) fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
                     .into_any_element()
             },
         ),
+        described_switch_item(
+            entity.clone(),
+            tr("Keep download statistics"),
+            tr("Checked, each download that finishes, fails or is removed before finishing is counted in Downloads → Statistics: its size, time, site name and outcome, kept on this computer only. Unchecked, nothing is counted"),
+            vec![tr("Statistics"), tr("General")],
+            |shell| shell.settings.stats_record,
+            |shell, on| shell.settings.stats_record = on,
+        ),
         switch_item(
             entity.clone(),
             tr("Offer to download links copied to the clipboard"),

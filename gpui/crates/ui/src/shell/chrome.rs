@@ -320,6 +320,15 @@ impl Shell {
                 Route::Scheduler,
                 *t,
             ),
+            nav_item(
+                entity.clone(),
+                "statistics",
+                tr("Statistics"),
+                String::new(),
+                matches!(&self.route, Route::Statistics),
+                Route::Statistics,
+                *t,
+            ),
         ];
         let settings = nav_item(
             entity.clone(),
@@ -396,6 +405,7 @@ impl Shell {
                 .into_any_element(),
             Route::Queues => self.queue_page(t, cx).into_any_element(),
             Route::Scheduler => self.schedule_page(t, cx).into_any_element(),
+            Route::Statistics => self.stats_page(t, cx).into_any_element(),
         }
     }
 }

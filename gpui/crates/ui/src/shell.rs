@@ -55,6 +55,7 @@ mod overlays;
 mod pages;
 mod sendto;
 mod settings;
+mod stats;
 mod widgets;
 
 // What the window itself reaches for, from the modules that own it.
@@ -136,6 +137,7 @@ pub enum Route {
     Settings(Section),
     Queues,
     Scheduler,
+    Statistics,
 }
 
 /// The settings sections: the pages the egui program had, plus the ones this
@@ -552,6 +554,15 @@ pub struct Shell {
     /// The last answer of the global shortcut's registration: another program
     /// holding the combination is said on the General page.
     pub(crate) hotkey_taken_seen: bool,
+    /// Statistics page (#2434): the record as last read, why it couldn't be,
+    /// the reset's note, the period and tab chosen, and whether Reset
+    /// statistics... is asking.
+    pub(crate) stats: mdm_core::stats::Record,
+    pub(crate) stats_error: Option<String>,
+    pub(crate) stats_note: Option<String>,
+    pub(crate) stats_period: mdm_core::stats::Period,
+    pub(crate) stats_tab: usize,
+    pub(crate) stats_reset_ask: bool,
 }
 
 impl Render for Shell {
@@ -1491,6 +1502,12 @@ impl Shell {
             clipboard_seen: None,
             clipboard_poll: 0,
             hotkey_taken_seen: false,
+            stats: mdm_core::stats::Record::default(),
+            stats_error: None,
+            stats_note: None,
+            stats_period: mdm_core::stats::Period::Month,
+            stats_tab: 0,
+            stats_reset_ask: false,
             settings,
             sort: SortKey::Added,
             descending: true,
@@ -1688,6 +1705,9 @@ impl Shell {
         shell
     }
     pub(crate) fn go(&mut self, route: Route, cx: &mut Context<Self>) {
+        if matches!(route, Route::Statistics) {
+            self.load_stats();
+        }
         self.route = route;
         self.sync_selection();
         cx.notify();

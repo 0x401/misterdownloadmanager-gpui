@@ -424,6 +424,11 @@ pub struct Shell {
     pub(crate) login_site: Entity<InputState>,
     pub(crate) login_user: Entity<InputState>,
     pub(crate) login_password: Entity<InputState>,
+    /// Options → Sites Logins → Cookies for video sites (#229, #2691): the
+    /// browser's profile and the person's own cookie file, as typed.
+    pub(crate) video_cookie_profile: Entity<InputState>,
+    pub(crate) video_cookie_file: Entity<InputState>,
+    pub(crate) _video_cookie_subscriptions: Vec<Subscription>,
     pub(crate) debrid_service: usize,
     pub(crate) debrid_secret: Entity<InputState>,
     pub(crate) debrid_user: Entity<InputState>,
@@ -1152,6 +1157,38 @@ impl Shell {
         });
         let login_user = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Username")));
         let login_password = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Password or access token")));
+        let video_cookie_profile = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(tr("Profile (optional):"))
+                .default_value(settings.video_cookies_profile.clone())
+        });
+        let video_cookie_file = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(tr("Choose the cookie file"))
+                .default_value(settings.video_cookies_file.clone())
+        });
+        let mut video_cookie_subscriptions = Vec::new();
+        for (is_profile, input) in [
+            (true, &video_cookie_profile),
+            (false, &video_cookie_file),
+        ] {
+            video_cookie_subscriptions.push(cx.subscribe_in(
+                input,
+                window,
+                move |this: &mut Self, state, event: &InputEvent, _window, cx| {
+                    if matches!(event, InputEvent::Change) {
+                        let value = state.read(cx).value().to_string();
+                        if is_profile {
+                            this.settings.video_cookies_profile = value;
+                        } else {
+                            this.settings.video_cookies_file = value;
+                        }
+                        this.persist_settings();
+                        cx.notify();
+                    }
+                },
+            ));
+        }
         let debrid_secret = cx.new(|cx| InputState::new(window, cx).placeholder(tr("API key, or user:password")));
         let debrid_user = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Account name (optional)")));
         let mut debrid = mdm_core::debrid::DebridHub::new();
@@ -1225,6 +1262,9 @@ impl Shell {
             login_site,
             login_user,
             login_password,
+            video_cookie_profile,
+            video_cookie_file,
+            _video_cookie_subscriptions: video_cookie_subscriptions,
             debrid_service: 0,
             debrid_secret,
             debrid_user,

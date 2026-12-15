@@ -1768,7 +1768,10 @@ pub(crate) fn complex_items(
                             tr("Open magnet links and .torrent files with Mister Download Manager"),
                             shell.settings.torrent_associations,
                             cx,
-                            |this, on| match mdm_core::launch::associate_torrent_types(on) {
+                            |this, on| match mdm_core::launch::set_torrent_handlers(
+                                on,
+                                !this.settings.torrent_no_magnets,
+                            ) {
                                 Ok(()) => {
                                     this.settings.torrent_associations = on;
                                     this.torrent_note.clear();
@@ -1785,6 +1788,25 @@ pub(crate) fn complex_items(
                             )
                         })
                         .into_any_element()
+                },
+            ),
+            // #2669: magnet links go to another program: the add-on leaves them
+            // to the browser, and MDM stops pointing the system at itself for
+            // them while .torrent files stay as the switch above has them.
+            described_switch_item(
+                entity.clone(),
+                tr("Leave magnet links to another program"),
+                tr("Magnet links from the browser and from other apps go to your other torrent program. .torrent files are not affected."),
+                vec![tr("Magnet"), tr("Torrent"), tr("association")],
+                |shell| shell.settings.torrent_no_magnets,
+                |shell, on| {
+                    shell.settings.torrent_no_magnets = on;
+                    if shell.settings.torrent_associations {
+                        match mdm_core::launch::set_torrent_handlers(true, !on) {
+                            Ok(()) => shell.torrent_note.clear(),
+                            Err(why) => shell.torrent_note = why,
+                        }
+                    }
                 },
             ),
             switch_item(

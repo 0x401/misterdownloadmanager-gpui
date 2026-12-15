@@ -104,6 +104,12 @@ pub(crate) fn pick_program_file(prompt: &str) -> Option<String> {
     pick_path(prompt, false)
 }
 
+/// A cookie file picked in the system's own dialog (Options → Sites Logins →
+/// Cookies for video sites → From a file, #2691); None when cancelled.
+pub(crate) fn pick_cookie_file(prompt: &str) -> Option<String> {
+    pick_path(prompt, false)
+}
+
 /// Where the user wants a file written (Torrent → Save .torrent file as...,
 /// #2813): the system's own Save dialog, with `suggested` as its name. None
 /// when it was cancelled or there is no such dialog.

@@ -1800,6 +1800,114 @@ impl Shell {
                     .into_any_element()
             })
             .collect::<Vec<_>>();
+        // Options → Sites Logins → Cookies for video sites (#229, #2691): Off,
+        // one browser's cookies (with an optional profile), or the person's
+        // own cookie file. The helpers read them when the browser's extension
+        // passed none; the file is only ever read.
+        let browsers = mdm_tools::proc::cookie_browsers();
+        let choice = self.settings.video_cookies.clone();
+        let from_file = choice == mdm_core::settings::VIDEO_COOKIES_FILE;
+        let mut cookie_choice = h_flex().gap_1().flex_wrap();
+        cookie_choice = cookie_choice.child(
+            Button::new("cookie-off")
+                .small()
+                .selected(choice.is_empty())
+                .label(tr("Off"))
+                .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                    this.settings.video_cookies.clear();
+                    this.persist_settings();
+                    cx.notify();
+                })),
+        );
+        for browser in &browsers {
+            let name = *browser;
+            cookie_choice = cookie_choice.child(
+                Button::new(ElementId::Name(format!("cookie-browser-{name}").into()))
+                    .small()
+                    .selected(choice == name)
+                    .label(mdm_core::settings::cookie_browser_label(name))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                        this.settings.video_cookies = name.to_owned();
+                        this.persist_settings();
+                        cx.notify();
+                    })),
+            );
+        }
+        cookie_choice = cookie_choice.child(
+            Button::new("cookie-from-file")
+                .small()
+                .selected(from_file)
+                .label(tr("From a file:"))
+                .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                    this.settings.video_cookies =
+                        mdm_core::settings::VIDEO_COOKIES_FILE.to_owned();
+                    this.persist_settings();
+                    cx.notify();
+                })),
+        );
+        let mut cookie_body = v_flex().gap_2().child(cookie_choice);
+        if from_file {
+            cookie_body = cookie_body
+                .child(
+                    h_flex()
+                        .gap_2()
+                        .items_center()
+                        .child(div().flex_1().min_w_0().child(Input::new(&self.video_cookie_file).w_full()))
+                        .child(
+                            Button::new("cookie-file-pick")
+                                .small()
+                                .label(tr("Browse..."))
+                                .on_click(cx.listener(
+                                    |_this, _: &ClickEvent, window, cx| {
+                                        let prompt = tr("Choose the cookie file").to_string();
+                                        cx.spawn_in(window, async move |this, cx| {
+                                            let picked = cx
+                                                .background_executor()
+                                                .spawn(async move {
+                                                    crate::shell::pick_cookie_file(&prompt)
+                                                })
+                                                .await;
+                                            if let Some(path) = picked {
+                                                let _ = this.update_in(cx, |shell, window, cx| {
+                                                    shell.video_cookie_file.update(
+                                                        cx,
+                                                        |state, cx| {
+                                                            state.set_value(&path, window, cx)
+                                                        },
+                                                    );
+                                                    shell.settings.video_cookies_file = path;
+                                                    shell.persist_settings();
+                                                    cx.notify();
+                                                });
+                                            }
+                                        })
+                                        .detach();
+                                    },
+                                )),
+                        ),
+                )
+                .when(self.settings.video_cookies_file.trim().is_empty(), |this| {
+                    this.child(
+                        div()
+                            .text_xs()
+                            .text_color(t.danger)
+                            .child(tr("Choose the cookie file: until then, no cookies are used.")),
+                    )
+                });
+        } else if !choice.is_empty() {
+            cookie_body = cookie_body.child(
+                h_flex()
+                    .gap_2()
+                    .items_center()
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child(tr("From browser:")),
+                    )
+                    .child(div().flex_1().min_w_0().child(Input::new(&self.video_cookie_profile).w_full())),
+            );
+        }
         v_flex()
             .gap_4()
             .child(setting_group(
@@ -1816,6 +1924,11 @@ impl Shell {
                             this.add_site_login(window, cx);
                         }),
                     )),
+            ))
+            .child(setting_group(
+                t,
+                tr("Cookies for video sites"),
+                cookie_body,
             ))
             .into_any_element()
     }

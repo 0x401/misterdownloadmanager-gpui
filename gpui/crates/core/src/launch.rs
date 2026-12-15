@@ -26,6 +26,17 @@ pub fn associations_possible() -> bool {
 /// links and .torrent files, so the system offers it in "Open with". Only a
 /// copy inside an .app bundle can: the declaration lives in its Info.plist.
 pub fn associate_torrent_types(on: bool) -> Result<(), String> {
+    set_torrent_handlers(on, true)
+}
+
+/// Torrent settings' two switches (#2669): `on` whether MDM opens `.torrent`
+/// files and points the system at itself for them, `magnets` whether it also
+/// takes magnet links. `magnets` false leaves MDM out of magnet links' handler
+/// while .torrent files stay as `on` has them, as the original's
+/// `set_torrent_handlers` does: the browser add-on stops offering MDM magnets
+/// through the shared `torrent_no_magnets` setting, and macOS Launch Services
+/// is not pointed at MDM for the `magnet` scheme again.
+pub fn set_torrent_handlers(on: bool, magnets: bool) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
         let exe = std::env::current_exe().map_err(|why| why.to_string())?;
@@ -41,16 +52,98 @@ pub fn associate_torrent_types(on: bool) -> Result<(), String> {
             .arg(bundle)
             .status()
             .map_err(|why| why.to_string())?;
-        if status.success() {
-            Ok(())
-        } else {
-            Err(format!("lsregister exited with {status}"))
+        if !status.success() {
+            return Err(format!("lsregister exited with {status}"));
         }
+        if on {
+            let failed = ls_defaults::set(magnets);
+            if failed != 0 {
+                return Err(format!(
+                    "Launch Services did not take MDM for magnet links ({failed})"
+                ));
+            }
+        }
+        Ok(())
     }
     #[cfg(not(target_os = "macos"))]
     {
         let _ = on;
+        let _ = magnets;
         Err("this system has no way for a program to declare that".to_string())
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+mod ls_defaults {
+    use std::ffi::{c_void, CString};
+
+    #[link(name = "CoreFoundation", kind = "framework")]
+    unsafe extern "C" {
+        fn CFStringCreateWithCString(
+            alloc: *const c_void,
+            string: *const i8,
+            encoding: u32,
+        ) -> *const c_void;
+        fn CFRelease(cf: *const c_void);
+    }
+
+    #[link(name = "CoreServices", kind = "framework")]
+    unsafe extern "C" {
+        fn LSSetDefaultHandlerForURLScheme(
+            scheme: *const c_void,
+            handler: *const c_void,
+        ) -> i32;
+        fn LSSetDefaultRoleHandlerForContentType(
+            content_type: *const c_void,
+            role: u32,
+            handler: *const c_void,
+        ) -> i32;
+    }
+
+    const UTF8: u32 = 0x0800_0100;
+    /// kLSRolesAll: viewer, editor, shell.
+    const ALL_ROLES: u32 = 0xFFFF_FFFF;
+    /// The bundle id Info.plist declares (`package_app.sh`).
+    const BUNDLE_ID: &str = "io.github.anefzaoui.misterdownloadmanager";
+    const TORRENT_TYPE: &str = "org.bittorrent.torrent";
+
+    /// Makes MDM the system's default for `.torrent` files and, when
+    /// `magnets`, for magnet links (upstream's `make_default`, #2669). Returns
+    /// 0 or the first non-zero Launch Services status.
+    #[allow(unsafe_code)]
+    pub fn set(magnets: bool) -> i32 {
+        fn cf(text: &str) -> Option<*const c_void> {
+            let c = CString::new(text).ok()?;
+            // SAFETY: a valid NUL-terminated UTF-8 string; kCFAllocatorDefault is null.
+            let s = unsafe { CFStringCreateWithCString(std::ptr::null(), c.as_ptr(), UTF8) };
+            (!s.is_null()).then_some(s)
+        }
+        let (Some(id), Some(scheme), Some(torrent)) = (
+            cf(BUNDLE_ID),
+            cf("magnet"),
+            cf(TORRENT_TYPE),
+        ) else {
+            return -1;
+        };
+        // SAFETY: all three strings are live CFStringRefs until released below.
+        let (magnet_status, file_status) = unsafe {
+            let m = if magnets {
+                LSSetDefaultHandlerForURLScheme(scheme, id)
+            } else {
+                0
+            };
+            let f = LSSetDefaultRoleHandlerForContentType(torrent, ALL_ROLES, id);
+            CFRelease(id);
+            CFRelease(scheme);
+            CFRelease(torrent);
+            (m, f)
+        };
+        if magnet_status != 0 {
+            magnet_status
+        } else {
+            file_status
+        }
     }
 }
 

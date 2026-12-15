@@ -330,6 +330,18 @@ pub struct Settings {
     /// the browser's quality menu. MP4 when never chosen.
     #[serde(default)]
     pub video_container: mdm_tools::video::Container,
+    /// Options → Sites Logins → Cookies for video sites (#229, #2691): the
+    /// browser whose cookies yt-dlp reads on this computer (its own name:
+    /// `firefox`, `chrome`...; empty: off), its profile (a name or a folder),
+    /// or [`VIDEO_COOKIES_FILE`], the cookie file `video_cookies_file` names.
+    #[serde(default)]
+    pub video_cookies: String,
+    #[serde(default)]
+    pub video_cookies_profile: String,
+    /// The person's own cookie file (Netscape `cookies.txt` or a JSON export),
+    /// only ever read; empty: none.
+    #[serde(default)]
+    pub video_cookies_file: String,
     /// The user's own trackers, added to every new public torrent (#1959).
     #[serde(default)]
     pub torrent_extra_trackers: Vec<String>,
@@ -344,6 +356,13 @@ pub struct Settings {
     /// ships it; off, the next ones go straight into Save to.
     #[serde(default = "on_by_default")]
     pub torrent_create_folder: bool,
+    /// Torrent settings → "Leave magnet links to another program" (#2669):
+    /// off by default. On, the browser add-on leaves magnet links to the
+    /// browser (the shared capture rules read this key) and MDM stops making
+    /// itself the system's magnet handler; .torrent files stay as the switch
+    /// above has them.
+    #[serde(default)]
+    pub torrent_no_magnets: bool,
     /// Ask the router to forward the listening port (UPnP).
     #[serde(default = "on_by_default")]
     pub torrent_upnp: bool,
@@ -750,10 +769,14 @@ impl Default for Settings {
             video_chapters: false,
             video_split_chapters: false,
             video_container: mdm_tools::video::Container::Mp4,
+            video_cookies: String::new(),
+            video_cookies_profile: String::new(),
+            video_cookies_file: String::new(),
             torrent_extra_trackers: Vec::new(),
             torrent_keep_sharing: true,
             torrent_incoming: true,
             torrent_create_folder: true,
+            torrent_no_magnets: false,
             torrent_upnp: true,
             torrent_port: 0,
             torrent_utp: true,
@@ -947,6 +970,23 @@ impl Settings {
         self.video_panel_full = size == VideoPanelSize::Full;
     }
 
+    /// Options → Sites Logins → Cookies for video sites (#229): the browser
+    /// whose cookies yt-dlp reads, with its profile; None for off or a file.
+    pub fn video_cookies(&self) -> Option<mdm_tools::proc::BrowserCookies> {
+        if self.video_cookies == VIDEO_COOKIES_FILE {
+            return None;
+        }
+        mdm_tools::proc::BrowserCookies::new(&self.video_cookies, &self.video_cookies_profile)
+    }
+
+    /// Options → Sites Logins → Cookies for video sites → From a file (#2691):
+    /// the file, when that is the choice and one is named.
+    pub fn video_cookies_file(&self) -> Option<PathBuf> {
+        let file = self.video_cookies_file.trim();
+        (self.video_cookies == VIDEO_COOKIES_FILE && !file.is_empty())
+            .then(|| PathBuf::from(file))
+    }
+
     /// The Sites Logins entry that covers `url`, most specific first.
     pub fn site_login(&self, url: &url::Url) -> Option<&crate::credentials::SiteLogin> {
         crate::credentials::site_login(&self.site_logins, url)
@@ -960,6 +1000,27 @@ impl Settings {
             .max()
             .unwrap_or(0)
             .saturating_add(1)
+    }
+}
+
+/// [`Settings::video_cookies`]'s value for Cookies for video sites → From a
+/// file (#2691).
+pub const VIDEO_COOKIES_FILE: &str = "file";
+
+/// The name a browser goes by in the interface, from yt-dlp's own spelling
+/// (`firefox`, `chrome`...), as upstream's `browser_label` writes it.
+pub fn cookie_browser_label(name: &str) -> &'static str {
+    match name {
+        "firefox" => "Firefox",
+        "chrome" => "Chrome",
+        "edge" => "Edge",
+        "brave" => "Brave",
+        "opera" => "Opera",
+        "vivaldi" => "Vivaldi",
+        "chromium" => "Chromium",
+        "whale" => "Whale",
+        "safari" => "Safari",
+        _ => "?",
     }
 }
 
@@ -1040,6 +1101,9 @@ impl Settings {
             "video_chapters" => self.video_chapters,
             "video_split_chapters" => self.video_split_chapters,
             "video_container" => self.video_container,
+            "video_cookies" => &self.video_cookies,
+            "video_cookies_profile" => &self.video_cookies_profile,
+            "video_cookies_file" => &self.video_cookies_file,
             "debrid_on" => self.debrid_on,
             "auto_types" => &self.auto_types,
             "excluded_sites" => &self.excluded_sites,
@@ -1056,6 +1120,7 @@ impl Settings {
             "torrent_keep_sharing" => self.torrent_keep_sharing,
             "torrent_incoming" => self.torrent_incoming,
             "torrent_create_folder" => self.torrent_create_folder,
+            "torrent_no_magnets" => self.torrent_no_magnets,
             "torrent_upnp" => self.torrent_upnp,
             "torrent_port" => self.torrent_port,
             "torrent_utp" => self.torrent_utp,
@@ -1184,6 +1249,9 @@ impl Settings {
             "video_chapters" => video_chapters,
             "video_split_chapters" => video_split_chapters,
             "video_container" => video_container,
+            "video_cookies" => video_cookies,
+            "video_cookies_profile" => video_cookies_profile,
+            "video_cookies_file" => video_cookies_file,
             "debrid_on" => debrid_on,
             "auto_types" => auto_types,
             "excluded_sites" => excluded_sites,
@@ -1197,6 +1265,7 @@ impl Settings {
             "torrent_keep_sharing" => torrent_keep_sharing,
             "torrent_incoming" => torrent_incoming,
             "torrent_create_folder" => torrent_create_folder,
+            "torrent_no_magnets" => torrent_no_magnets,
             "torrent_upnp" => torrent_upnp,
             "torrent_port" => torrent_port,
             "torrent_utp" => torrent_utp,
@@ -1372,6 +1441,11 @@ pub fn engine_proxy(p: &ProxySettings) -> mdm_engine::Proxy {
 /// when Options says otherwise.
 pub fn share_helpers(settings: &Settings) {
     mdm_tools::proc::set_proxy(engine_proxy(&settings.proxy));
+    // Options → Sites Logins → Cookies for video sites (#229, #2691): the
+    // browser's cookies, or the person's own cookie file, read only by the
+    // helpers' runs (each gets a private site-filtered copy).
+    mdm_tools::proc::set_browser_cookies(settings.video_cookies());
+    mdm_tools::cookiefile::set_chosen(settings.video_cookies_file());
     // The current browsers' User-Agent list and the sites' own picks, kept in
     // the tools folder (#2559): without this, a look-up still tries the
     // built-in list but never remembers what worked, nor refreshes the list.
@@ -1466,10 +1540,14 @@ mod tests {
             video_chapters: true,
             video_split_chapters: true,
             video_container: mdm_tools::video::Container::Mkv,
+            video_cookies: "firefox".into(),
+            video_cookies_profile: "default-release".into(),
+            video_cookies_file: "/tmp/cookies.txt".into(),
             torrent_extra_trackers: vec!["udp://tracker.example.org:6969/announce".into()],
             torrent_keep_sharing: false,
             torrent_incoming: false,
             torrent_create_folder: false,
+            torrent_no_magnets: true,
             torrent_upnp: false,
             torrent_port: 51413,
             torrent_utp: false,
@@ -1821,6 +1899,9 @@ mod tests {
         settings.exit_when_all_done = true;
         settings.duplicate_action = 2;
         settings.user_agent = "Mozilla/5.0 (MDM test)".into();
+        settings.video_cookies = "firefox".into();
+        settings.video_cookies_profile = "default-release".into();
+        settings.video_cookies_file = "/tmp/cookies.txt".into();
 
         let patch = settings.shared_patch(&Map::new());
         for key in [
@@ -1838,6 +1919,9 @@ mod tests {
             "exit_when_all_done",
             "duplicate_action",
             "user_agent",
+            "video_cookies",
+            "video_cookies_profile",
+            "video_cookies_file",
         ] {
             assert!(patch.contains_key(key), "not saved: {key}");
         }
@@ -1856,6 +1940,51 @@ mod tests {
         assert!(back.exit_when_all_done);
         assert_eq!(back.duplicate_action, 2);
         assert_eq!(back.user_agent, "Mozilla/5.0 (MDM test)");
+        assert_eq!(back.video_cookies, "firefox");
+        assert_eq!(back.video_cookies_profile, "default-release");
+        assert_eq!(back.video_cookies_file, "/tmp/cookies.txt");
+    }
+
+    /// #2691: Cookies for video sites reads a browser's cookies or the
+    /// person's own cookie file, never both; "file" with no file named uses
+    /// no cookies at all.
+    #[test]
+    fn video_cookies_choose_a_browser_or_a_file() {
+        let mut settings = Settings::default();
+        assert_eq!(settings.video_cookies(), None);
+        assert_eq!(settings.video_cookies_file(), None);
+
+        settings.video_cookies = "firefox".into();
+        settings.video_cookies_profile = "default-release".into();
+        let browser = settings.video_cookies().expect("a browser");
+        assert_eq!(browser.spec(), "firefox:default-release");
+        assert_eq!(settings.video_cookies_file(), None);
+
+        settings.video_cookies = VIDEO_COOKIES_FILE.into();
+        settings.video_cookies_file = " /tmp/cookies.txt ".into();
+        assert_eq!(settings.video_cookies(), None);
+        assert_eq!(
+            settings.video_cookies_file(),
+            Some(PathBuf::from("/tmp/cookies.txt"))
+        );
+
+        settings.video_cookies_file = "  ".into();
+        assert_eq!(settings.video_cookies_file(), None);
+    }
+
+    /// #2669: "Leave magnet links to another program" is shared with the
+    /// browser add-on under the original's own key, so its capture rules
+    /// leave magnet links to the browser; off by default.
+    #[test]
+    fn leaving_magnet_links_to_another_program_is_shared() {
+        let mut settings = Settings::default();
+        assert!(!settings.torrent_no_magnets);
+        settings.torrent_no_magnets = true;
+        let patch = settings.shared_patch(&Map::new());
+        assert_eq!(patch["torrent_no_magnets"], true);
+        let mut back = Settings::default();
+        back.apply_shared(&patch);
+        assert!(back.torrent_no_magnets);
     }
 
     /// Torrent settings → Encryption (#2654): the three choices keep the

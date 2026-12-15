@@ -197,6 +197,69 @@ pub fn isolate(value: &str) -> String {
     craft_i18n::isolate(value)
 }
 
+/// A file name shown where interface text goes, alone or in a sentence
+/// (#2685), so that its extension follows it as the window reads. In a
+/// left-to-right interface, a left-to-right isolate: an Arabic name reads
+/// right to left inside it and `.mp4` comes after it, on the right (as a
+/// first-strong isolate, [`isolate`], it was laid out right to left and `mp4.`
+/// stood ahead of the name). In a right-to-left interface, craft-i18n's file
+/// name: a first-strong isolate with a left-to-right mark before a short
+/// extension, so an Arabic name's extension comes after it, on its left, and
+/// reads `.mp4` (not `mp4.`), and a Latin name reads left to right.
+pub fn file_name(name: &str) -> String {
+    file_name_in(name, rtl())
+}
+
+/// [`file_name`] in a layout whose direction is given (`rtl`: the interface is
+/// right-to-left).
+pub fn file_name_in(name: &str, rtl: bool) -> String {
+    if rtl {
+        craft_i18n::file_name(name, craft_i18n::Direction::Rtl)
+    } else {
+        craft_i18n::ltr(name)
+    }
+}
+
+/// Whether text `s` is laid out right to left where interface text goes: in a
+/// right-to-left interface, unless every letter it has outside its isolates is
+/// one that reads left to right (#2731). That is text MDM does not translate,
+/// shown alone (an untranslated brand name, a path, an address): it keeps its
+/// own direction instead of the window's.
+pub fn reads_rtl(s: &str) -> bool {
+    reads_rtl_in(s, rtl())
+}
+
+fn reads_rtl_in(s: &str, rtl: bool) -> bool {
+    if !rtl {
+        return false;
+    }
+    const LTR_RANGES: &[(char, char)] = &[
+        ('A', 'Z'),
+        ('a', 'z'),
+        ('\u{00C0}', '\u{024F}'),
+        ('\u{0400}', '\u{04FF}'),
+        ('\u{0E00}', '\u{0E7F}'),
+        ('0', '9'),
+    ];
+    let mut strong_rtl = false;
+    let mut strong_ltr = false;
+    let mut isolate_depth = 0usize;
+    for c in s.chars() {
+        match c {
+            '\u{2066}' | '\u{2067}' | '\u{2068}' => isolate_depth += 1,
+            '\u{2069}' => isolate_depth = isolate_depth.saturating_sub(1),
+            '\u{206A}'..='\u{206C}' | '\u{200E}' | '\u{200F}' | '\u{061C}' => {}
+            _ if isolate_depth > 0 => {}
+            _ if matches!(c, '\u{0590}'..='\u{08FF}' | '\u{FB1D}'..='\u{FDFF}' | '\u{FE70}'..='\u{FEFF}') => {
+                strong_rtl = true;
+            }
+            _ if LTR_RANGES.iter().any(|(a, b)| (*a..=*b).contains(&c)) => strong_ltr = true,
+            _ => {}
+        }
+    }
+    strong_rtl && !strong_ltr
+}
+
 /// A whole number as the interface language writes it (English: plain digits):
 /// `10200`, `10.200`, `10 200`.
 pub fn integer(n: u64) -> String {
@@ -287,6 +350,46 @@ mod tests {
         let us = Region::from_tag("en-US");
         assert_eq!(number_format("de", &us).integer(10_200), "10.200");
         assert_eq!(number_format("hi", &us).integer(10_010_200), "1,00,10,200");
+    }
+
+    /// #2685: a file name in a sentence keeps its extension after it as the
+    /// window reads: right of the name in English, left of it in Arabic and
+    /// still read `.mp4`; a Latin name reads left to right in both.
+    #[test]
+    fn a_file_name_keeps_its_extension_after_it() {
+        let arabic = "\u{633}\u{648}\u{631}\u{629} (1).mp4";
+        // In a left-to-right window it is a left-to-right isolate (not the
+        // first-strong isolate that put `mp4.` ahead of the name).
+        let ltr_shown = file_name_in(arabic, false);
+        assert_eq!(ltr_shown, ltr(arabic));
+        assert!(ltr_shown.ends_with(".mp4\u{2069}"), "{ltr_shown:?}");
+        assert_ne!(ltr_shown, isolate(arabic));
+        // In a right-to-left window the extension still follows the name.
+        let rtl_shown = file_name_in(arabic, true);
+        assert!(rtl_shown.contains(".mp4"), "{rtl_shown:?}");
+        assert_ne!(rtl_shown, isolate(arabic));
+        for rtl in [false, true] {
+            let latin: String = file_name_in("video (1).mp4", rtl)
+                .chars()
+                .filter(|c| !matches!(c, '\u{2066}'..='\u{2069}' | '\u{200E}' | '\u{200F}'))
+                .collect();
+            assert_eq!(latin, "video (1).mp4", "rtl {rtl}");
+        }
+    }
+
+    /// #2731, #2937: untranslated text shown alone in a right-to-left window
+    /// keeps its own direction: a Latin name or a path reads left to right,
+    /// Arabic reads right to left, and an isolate hides what is inside it.
+    #[test]
+    fn untranslated_text_keeps_its_own_direction() {
+        use super::reads_rtl_in;
+        assert!(reads_rtl_in("\u{645}\u{644}\u{641}", true));
+        assert!(!reads_rtl_in("Mister Download Manager", true));
+        assert!(!reads_rtl_in("/Users/me/Downloads", true));
+        assert!(!reads_rtl_in("\u{645}\u{644}\u{641} v2", true));
+        assert!(!reads_rtl_in("\u{645}\u{644}\u{641}", false));
+        let isolated = format!("{}{}", ltr("\u{645}\u{644}\u{641}"), "abc");
+        assert!(!reads_rtl_in(&isolated, true));
     }
 
     /// A text with no row is the English itself, in every language.

@@ -451,7 +451,7 @@ impl TableDelegate for DownloadsTable {
         // of its rows; a click outside it selects the hovered row alone. Work
         // out the targets *before* changing the selection, then open the menu
         // for that set instead of for the row the pointer happens to be over.
-        let (targets, single, done, reveal, has_link, any_idle, is_torrent, any_done, can_share, can_connections, can_request, can_refresh) = {
+        let (targets, single, done, reveal, has_link, any_idle, is_torrent, any_done, can_share, can_connections, can_request, can_refresh, chosen_exportable) = {
             let state = shell.read(cx);
             let targets = menu_targets(state.selection.ids(), row.id);
             let chosen: Vec<&Task> = targets
@@ -480,6 +480,9 @@ impl TableDelegate for DownloadsTable {
             let can_request = single && chosen[0].request_editable();
             // Refresh download address... is for one stopped file download (#1744).
             let can_refresh = single && chosen[0].refreshable();
+            // Export unfinished download... (#2698): one stopped file
+            // download with data on disk.
+            let chosen_exportable = single && mdm_core::partpack::exportable(chosen[0]);
             // Delete Missing looks at the whole list (#2586).
             let any_done = state.tasks.iter().any(|task| task.status == Status::Done);
             (
@@ -495,6 +498,7 @@ impl TableDelegate for DownloadsTable {
                 can_connections,
                 can_request,
                 can_refresh,
+                chosen_exportable,
             )
         };
         let pos = {
@@ -633,6 +637,22 @@ impl TableDelegate for DownloadsTable {
             tr("Import download list backup...").to_owned(),
             true,
             MenuAction::ImportListBackup,
+            targets.clone(),
+            shell.clone(),
+        );
+        let menu = menu_item(
+            menu,
+            tr("Export unfinished download...").to_owned(),
+            single && chosen_exportable,
+            MenuAction::ExportUnfinished,
+            targets.clone(),
+            shell.clone(),
+        );
+        let menu = menu_item(
+            menu,
+            tr("Import unfinished download...").to_owned(),
+            true,
+            MenuAction::ImportUnfinished,
             targets.clone(),
             shell.clone(),
         );

@@ -30,6 +30,7 @@ pub mod launch;
 pub mod listbackup;
 pub mod metered;
 pub mod ownrequest;
+pub mod partpack;
 pub mod queue;
 pub mod refresh;
 pub mod remote;

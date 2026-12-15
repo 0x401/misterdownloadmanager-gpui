@@ -24,6 +24,9 @@ mdm-debrid.workspace = true
 mdm-ipc.workspace = true
 mdm-remote.workspace = true
 mdm-aria2.workspace = true
+# An unfinished download's package (#2698): a ZIP of its description and its
+# data so far (partpack.rs).
+zip = { version = "=9.8.2", default-features = false }
 tokio.workspace = true
 reqwest.workspace = true
 # The interface's language: every English text of the UI is looked up here

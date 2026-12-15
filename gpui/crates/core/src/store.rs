@@ -544,7 +544,7 @@ pub fn stamp(seconds: u64) -> String {
 }
 
 /// The address's host, for the detail panel.
-fn host_of(url: &str) -> String {
+pub(crate) fn host_of(url: &str) -> String {
     url::Url::parse(url)
         .ok()
         .and_then(|url| url.host_str().map(str::to_owned))

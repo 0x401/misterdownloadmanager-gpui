@@ -621,6 +621,16 @@ impl Render for Shell {
             .list_import
             .as_ref()
             .map(|dialog| self.list_import_view(&t, dialog, cx));
+        let unfinished_export = self
+            .surfaces
+            .unfinished_export
+            .as_ref()
+            .map(|dialog| self.unfinished_export_view(&t, dialog, cx));
+        let unfinished_import = self
+            .surfaces
+            .unfinished_import
+            .as_ref()
+            .map(|dialog| self.unfinished_import_view(&t, dialog, cx));
         let settings_dialog = self
             .surfaces
             .settings_dialog
@@ -719,6 +729,8 @@ impl Render for Shell {
             .when_some(refresh_dialog, |this, dialog| this.child(dialog))
             .when_some(clipboard_import, |this, dialog| this.child(dialog))
             .when_some(list_import, |this, dialog| this.child(dialog))
+            .when_some(unfinished_export, |this, dialog| this.child(dialog))
+            .when_some(unfinished_import, |this, dialog| this.child(dialog))
             .when_some(share_ask, |this, dialog| this.child(dialog))
     }
 }
@@ -788,6 +800,12 @@ pub(crate) enum MenuAction {
     /// Tasks → Import → Download list backup... (#3051): a backup file read
     /// into the list, shown before anything is added.
     ImportListBackup,
+    /// Export unfinished download... (#2698, #3117): a stopped download's
+    /// data so far, to go on with it on another computer.
+    ExportUnfinished,
+    /// Import unfinished download... (#2698, #3117): a package written into
+    /// a folder here and added to the list stopped.
+    ImportUnfinished,
     /// Torrent → Save .torrent file as... (#2813): the `.torrent` MDM keeps for
     /// this torrent written where the user chooses.
     SaveTorrent,
@@ -1362,6 +1380,8 @@ impl Shell {
                 share_ask: None,
                 clipboard_import: None,
                 list_import: None,
+                unfinished_export: None,
+                unfinished_import: None,
                 pending_add_queue: std::collections::VecDeque::new(),
                 confirm_dialog: None,
                 settings_dialog: None,

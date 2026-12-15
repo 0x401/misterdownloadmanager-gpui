@@ -637,6 +637,14 @@ impl Shell {
             self.close_list_import(window, cx);
             return true;
         }
+        if self.surfaces.unfinished_export.is_some() {
+            self.close_unfinished_export(window, cx);
+            return true;
+        }
+        if self.surfaces.unfinished_import.is_some() {
+            self.close_unfinished_import(window, cx);
+            return true;
+        }
         if self.surfaces.share_ask.is_some() {
             self.dismiss_share(window, cx);
             return true;
@@ -688,6 +696,14 @@ impl Shell {
         }
         if key == "escape" && self.surfaces.list_import.is_some() {
             self.close_list_import(window, cx);
+            return;
+        }
+        if key == "escape" && self.surfaces.unfinished_export.is_some() {
+            self.close_unfinished_export(window, cx);
+            return;
+        }
+        if key == "escape" && self.surfaces.unfinished_import.is_some() {
+            self.close_unfinished_import(window, cx);
             return;
         }
         if key == "escape" && self.surfaces.share_ask.is_some() {
@@ -2315,6 +2331,12 @@ impl Shell {
             }
             MenuAction::ImportListBackup => {
                 self.import_list_backup(window, cx);
+            }
+            MenuAction::ExportUnfinished => {
+                self.open_unfinished_export(first.id, window, cx);
+            }
+            MenuAction::ImportUnfinished => {
+                self.import_unfinished(window, cx);
             }
             MenuAction::SaveTorrent => {
                 self.save_torrent_file(&first, window, cx);

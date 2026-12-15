@@ -90,7 +90,7 @@ fn without_userinfo(rest: &str, any: bool) -> Option<String> {
 }
 
 /// Every string in `v` with a sign-in in it, without it.
-fn scrub_logins(v: &mut Value, address: bool) {
+pub(crate) fn scrub_logins(v: &mut Value, address: bool) {
     match v {
         Value::String(s) => {
             if let Some(clean) = without_login(s, address) {

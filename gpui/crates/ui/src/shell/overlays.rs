@@ -312,6 +312,12 @@ pub(crate) struct OverlayState {
     /// Tasks → Import → Download list backup... (#3051): what the file holds
     /// and what importing it adds, before anything is added.
     pub(crate) list_import: Option<ListImportDialog>,
+    /// Export unfinished download... (#2698, #3117): what goes in the file
+    /// and whether request headers and cookies go with it.
+    pub(crate) unfinished_export: Option<UnfinishedExport>,
+    /// Import unfinished download... (#2698, #3117): what the package holds,
+    /// before it is written to a folder the person picks.
+    pub(crate) unfinished_import: Option<UnfinishedImport>,
     /// Tasks → Import → From clipboard (#2913): the links found in the
     /// clipboard, shown to check before they are added.
     pub(crate) clipboard_import: Option<ClipboardImport>,
@@ -359,6 +365,21 @@ pub(crate) struct ListImportDialog {
     pub(crate) incoming: mdm_core::listbackup::Incoming,
     pub(crate) plan: mdm_core::listbackup::Plan,
     pub(crate) settings_ticked: bool,
+    pub(crate) focus: FocusHandle,
+}
+
+/// Export unfinished download (#2698, #3117): the download's data so far,
+/// with "Include request headers and cookies" (off until ticked).
+pub(crate) struct UnfinishedExport {
+    pub(crate) src: mdm_core::partpack::Source,
+    pub(crate) private: bool,
+    pub(crate) focus: FocusHandle,
+}
+
+/// Import unfinished download (#2698, #3117): a package read and checked,
+/// waiting for the folder the person picks.
+pub(crate) struct UnfinishedImport {
+    pub(crate) incoming: mdm_core::partpack::Incoming,
     pub(crate) focus: FocusHandle,
 }
 
@@ -4427,6 +4448,420 @@ impl Shell {
                                     .on_click(cx.listener(
                                         |this, _: &ClickEvent, window, cx| {
                                             this.confirm_list_import(window, cx);
+                                        },
+                                    )),
+                            ),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    /// Export unfinished download... (#2698, #3117): opened for one stopped
+    /// download that has data on disk to go on from.
+    pub(crate) fn open_unfinished_export(
+        &mut self,
+        task_id: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(task) = self.tasks.iter().find(|task| task.id == task_id) else {
+            return;
+        };
+        if !mdm_core::partpack::exportable(task) {
+            return;
+        }
+        let src = mdm_core::partpack::Source::of(task);
+        let focus = cx.focus_handle();
+        focus.focus(window, cx);
+        self.surfaces.unfinished_export = Some(UnfinishedExport {
+            src,
+            private: false,
+            focus,
+        });
+        cx.notify();
+    }
+
+    pub(crate) fn close_unfinished_export(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.surfaces.unfinished_export = None;
+        window.focus(&self.focus.clone(), cx);
+        cx.notify();
+    }
+
+    /// Export...: the Save dialog, then the package written beside the
+    /// window; the notice says where and how much of it went in.
+    pub(crate) fn export_unfinished(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(dialog) = self.surfaces.unfinished_export.take() else {
+            return;
+        };
+        window.focus(&self.focus.clone(), cx);
+        let prompt = tr("Export unfinished download").to_string();
+        let suggested = dialog.src.package_name();
+        let src = dialog.src.clone();
+        let private = dialog.private;
+        cx.spawn_in(window, async move |this, cx| {
+            let picked = cx
+                .background_executor()
+                .spawn(async move {
+                    crate::shell::pick_save_path(&prompt, &suggested)
+                })
+                .await;
+            let Some(path) = picked else {
+                return;
+            };
+            let (src2, path2) = (src.clone(), path.clone());
+            let result = cx
+                .background_executor()
+                .spawn(async move {
+                    let copying = mdm_core::partpack::Copying::default();
+                    mdm_core::partpack::export(
+                        &src2,
+                        private,
+                        std::path::Path::new(&path2),
+                        &copying,
+                    )
+                })
+                .await;
+            let _ = this.update_in(cx, |_shell, window, cx| {
+                let title = tr("Export unfinished download");
+                match result {
+                    Ok(_n) => window.push_notification(
+                        Notification::info(mdm_core::partpack::saved_text(
+                            std::path::Path::new(&path),
+                            &src,
+                        ))
+                        .title(title),
+                        cx,
+                    ),
+                    Err(why) => window.push_notification(
+                        Notification::error(why.text()).title(title),
+                        cx,
+                    ),
+                }
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    /// Import unfinished download... (#2698, #3117): the Open dialog, then
+    /// the package read and checked beside the window.
+    pub(crate) fn import_unfinished(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let prompt = tr("Import unfinished download").to_string();
+        cx.spawn_in(window, async move |this, cx| {
+            let read = cx
+                .background_executor()
+                .spawn(async move {
+                    let path = crate::shell::pick_import_file(&prompt)?;
+                    let result =
+                        mdm_core::partpack::read(std::path::Path::new(&path));
+                    Some((path, result))
+                })
+                .await;
+            let Some((_path, result)) = read else {
+                return;
+            };
+            let _ = this.update_in(cx, |shell, window, cx| {
+                let title = tr("Import unfinished download");
+                match result {
+                    Ok(incoming) => {
+                        let focus = cx.focus_handle();
+                        focus.focus(window, cx);
+                        shell.surfaces.unfinished_import = Some(UnfinishedImport {
+                            incoming,
+                            focus,
+                        });
+                        cx.notify();
+                    }
+                    Err(why) => window.push_notification(
+                        Notification::error(why.text()).title(title),
+                        cx,
+                    ),
+                }
+            });
+        })
+        .detach();
+    }
+
+    pub(crate) fn close_unfinished_import(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.surfaces.unfinished_import = None;
+        window.focus(&self.focus.clone(), cx);
+        cx.notify();
+    }
+
+    /// Import: the folder the person picks, then the data written into it
+    /// beside the window and its row added to the list, stopped, so Resume
+    /// goes on from there.
+    pub(crate) fn confirm_unfinished_import(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(dialog) = self.surfaces.unfinished_import.take() else {
+            return;
+        };
+        window.focus(&self.focus.clone(), cx);
+        let inc = dialog.incoming;
+        let prompt = tr("Save the unfinished download to").to_string();
+        cx.spawn_in(window, async move |this, cx| {
+            let done = cx
+                .background_executor()
+                .spawn(async move {
+                    let Some(folder) = crate::shell::pick_folder(&prompt) else {
+                        return None;
+                    };
+                    let copying = mdm_core::partpack::Copying::default();
+                    let result = mdm_core::partpack::take(
+                        &inc,
+                        std::path::Path::new(&folder),
+                        &copying,
+                    );
+                    Some((inc, result))
+                })
+                .await;
+            let Some((inc, result)) = done else {
+                return;
+            };
+            let _ = this.update_in(cx, |shell, window, cx| {
+                let title = tr("Import unfinished download");
+                match result {
+                    Ok(dest) => {
+                        shell.next_id += 1;
+                        let id = shell.next_id;
+                        let task = mdm_core::partpack::task(&inc, id, dest);
+                        shell.tasks.insert(0, task);
+                        shell.selection.set(id);
+                        shell.persist();
+                        window.push_notification(
+                            Notification::info(mdm_core::partpack::imported_text(&inc))
+                                .title(title),
+                            cx,
+                        );
+                    }
+                    Err(why) => window.push_notification(
+                        Notification::error(why.text()).title(title),
+                        cx,
+                    ),
+                }
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    /// Export unfinished download's window (#2698, #3117): what goes in the
+    /// file, the check box for request headers and cookies, Export... and
+    /// Cancel.
+    pub(crate) fn unfinished_export_view(
+        &self,
+        t: &Tokens,
+        dialog: &UnfinishedExport,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let mut lines = v_flex().gap_2();
+        for line in mdm_core::partpack::export_lines(&dialog.src) {
+            lines = lines.child(
+                div()
+                    .text_xs()
+                    .text_color(t.text_secondary)
+                    .child(line),
+            );
+        }
+        let note = mdm_core::partpack::private_note(&dialog.src);
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .bg(t.scrim)
+                    .id("unfinished-export-scrim")
+                    .occlude()
+                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                        this.close_unfinished_export(window, cx);
+                    })),
+            )
+            .child(
+                v_flex()
+                    .w(rems(30.0))
+                    .p_5()
+                    .gap_3()
+                    .rounded(layout::RADIUS_XL)
+                    .bg(t.surface)
+                    .border_1()
+                    .border_color(t.border_strong)
+                    .occlude()
+                    .track_focus(&dialog.focus)
+                    .focus_trap("unfinished-export", &dialog.focus)
+                    .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                        match event.keystroke.key.as_str() {
+                            "escape" => {
+                                cx.stop_propagation();
+                                this.close_unfinished_export(window, cx);
+                            }
+                            "enter" if !event.keystroke.modifiers.platform
+                                && !event.keystroke.modifiers.control =>
+                            {
+                                cx.stop_propagation();
+                                this.export_unfinished(window, cx);
+                            }
+                            _ => {}
+                        }
+                    }))
+                    .child(
+                        div()
+                            .text_sm()
+                            .font_semibold()
+                            .child(tr("Export unfinished download")),
+                    )
+                    .child(lines)
+                    .child(
+                        Checkbox::new("unfinished-export-private")
+                            .label(tr("Include request headers and cookies"))
+                            .checked(dialog.private)
+                            .on_change(cx.listener(|this, next: &bool, _window, cx| {
+                                if let Some(dialog) = &mut this.surfaces.unfinished_export {
+                                    dialog.private = *next;
+                                }
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        div()
+                            .pl(rems(1.5))
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child(note),
+                    )
+                    .child(
+                        h_flex()
+                            .justify_end()
+                            .gap_2()
+                            .child(
+                                Button::new("unfinished-export-cancel")
+                                    .label(tr("Cancel"))
+                                    .ghost()
+                                    .on_click(cx.listener(
+                                        |this, _: &ClickEvent, window, cx| {
+                                            this.close_unfinished_export(window, cx);
+                                        },
+                                    )),
+                            )
+                            .child(
+                                Button::new("unfinished-export-go")
+                                    .label(tr("Export..."))
+                                    .primary()
+                                    .on_click(cx.listener(
+                                        |this, _: &ClickEvent, window, cx| {
+                                            this.export_unfinished(window, cx);
+                                        },
+                                    )),
+                            ),
+                    ),
+            )
+            .into_any_element()
+    }
+
+    /// Import unfinished download's window (#2698, #3117): what the package
+    /// holds, Import and Cancel.
+    pub(crate) fn unfinished_import_view(
+        &self,
+        t: &Tokens,
+        dialog: &UnfinishedImport,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let mut lines = v_flex().gap_2();
+        for line in mdm_core::partpack::import_lines(&dialog.incoming) {
+            lines = lines.child(
+                div()
+                    .text_xs()
+                    .text_color(t.text_secondary)
+                    .child(line),
+            );
+        }
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .bg(t.scrim)
+                    .id("unfinished-import-scrim")
+                    .occlude()
+                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                        this.close_unfinished_import(window, cx);
+                    })),
+            )
+            .child(
+                v_flex()
+                    .w(rems(30.0))
+                    .p_5()
+                    .gap_3()
+                    .rounded(layout::RADIUS_XL)
+                    .bg(t.surface)
+                    .border_1()
+                    .border_color(t.border_strong)
+                    .occlude()
+                    .track_focus(&dialog.focus)
+                    .focus_trap("unfinished-import", &dialog.focus)
+                    .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                        match event.keystroke.key.as_str() {
+                            "escape" => {
+                                cx.stop_propagation();
+                                this.close_unfinished_import(window, cx);
+                            }
+                            "enter" if !event.keystroke.modifiers.platform
+                                && !event.keystroke.modifiers.control =>
+                            {
+                                cx.stop_propagation();
+                                this.confirm_unfinished_import(window, cx);
+                            }
+                            _ => {}
+                        }
+                    }))
+                    .child(
+                        div()
+                            .text_sm()
+                            .font_semibold()
+                            .child(tr("Import unfinished download")),
+                    )
+                    .child(lines)
+                    .child(
+                        h_flex()
+                            .justify_end()
+                            .gap_2()
+                            .child(
+                                Button::new("unfinished-import-cancel")
+                                    .label(tr("Cancel"))
+                                    .ghost()
+                                    .on_click(cx.listener(
+                                        |this, _: &ClickEvent, window, cx| {
+                                            this.close_unfinished_import(window, cx);
+                                        },
+                                    )),
+                            )
+                            .child(
+                                Button::new("unfinished-import-go")
+                                    .label(tr("Import"))
+                                    .primary()
+                                    .on_click(cx.listener(
+                                        |this, _: &ClickEvent, window, cx| {
+                                            this.confirm_unfinished_import(window, cx);
                                         },
                                     )),
                             ),

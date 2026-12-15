@@ -5703,7 +5703,7 @@ dependencies = [
 
 [[package]]
 name = "mdm-core"
-version = "1.0.0-gpui"
+version = "0.6.0"
 dependencies = [
  "base64 0.23.1",
  "brotli 9.1.3",
@@ -5744,7 +5744,7 @@ dependencies = [
 
 [[package]]
 name = "mdm-desktop"
-version = "1.0.0-gpui"
+version = "0.6.0"
 dependencies = [
  "chrono",
  "ctrlc",
@@ -5844,7 +5844,7 @@ dependencies = [
 
 [[package]]
 name = "mdm-jobs"
-version = "1.0.0-gpui"
+version = "0.6.0"
 dependencies = [
  "mdm-core",
  "mdm-engine",
@@ -5942,7 +5942,7 @@ dependencies = [
 
 [[package]]
 name = "mdm-ui"
-version = "1.0.0-gpui"
+version = "0.6.0"
 dependencies = [
  "arboard",
  "chrono",

@@ -447,7 +447,7 @@ impl TableDelegate for DownloadsTable {
         // of its rows; a click outside it selects the hovered row alone. Work
         // out the targets *before* changing the selection, then open the menu
         // for that set instead of for the row the pointer happens to be over.
-        let (targets, single, done, reveal, has_link, any_idle, is_torrent, any_done, can_share) = {
+        let (targets, single, done, reveal, has_link, any_idle, is_torrent, any_done, can_share, can_connections) = {
             let state = shell.read(cx);
             let targets = menu_targets(state.selection.ids(), row.id);
             let chosen: Vec<&Task> = targets
@@ -468,11 +468,23 @@ impl TableDelegate for DownloadsTable {
                     .is_some_and(|hash| mdm_core::torrent::kept_torrent(hash).is_some());
             // Share limits... is for one torrent the session is running (#2738).
             let can_share = single && chosen[0].torrent_id.is_some();
+            // Number of connections... is for one file download that isn't
+            // finished (#2687).
+            let can_connections =
+                single && chosen[0].connections_now(state.settings.connections()).is_some();
             // Delete Missing looks at the whole list (#2586).
             let any_done = state.tasks.iter().any(|task| task.status == Status::Done);
             (
-                targets, single, done, reveal, has_link, any_idle, is_torrent, any_done,
+                targets,
+                single,
+                done,
+                reveal,
+                has_link,
+                any_idle,
+                is_torrent,
+                any_done,
                 can_share,
+                can_connections,
             )
         };
         let pos = {
@@ -530,6 +542,14 @@ impl TableDelegate for DownloadsTable {
             tr("Verify checksum").to_owned(),
             single,
             MenuAction::VerifyChecksum,
+            targets.clone(),
+            shell.clone(),
+        );
+        let menu = menu_item(
+            menu,
+            tr("Number of connections:").to_owned(),
+            can_connections,
+            MenuAction::Connections,
             targets.clone(),
             shell.clone(),
         );

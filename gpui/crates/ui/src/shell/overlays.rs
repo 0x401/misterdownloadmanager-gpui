@@ -197,6 +197,17 @@ pub(crate) struct ChecksumDialog {
     pub(crate) result_for: String,
 }
 
+/// The "Number of connections" dialog on a file download (#2687): a running
+/// one takes the new number at once, and the row keeps it for its next start.
+pub(crate) struct ConnectionsDialog {
+    /// The task's own id: its row can move while the dialog is up.
+    pub(crate) id: u64,
+    pub(crate) input: Entity<InputState>,
+    pub(crate) focus: FocusHandle,
+    /// The most Options allows.
+    pub(crate) max: u32,
+}
+
 /// A download started behind the Add sheet (Options → Downloads → Start
 /// downloading immediately while displaying Download File Info). The sheet's
 /// answer keeps, moves or drops it.
@@ -235,6 +246,8 @@ pub(crate) struct OverlayState {
     pub(crate) _add_dir_subscription: Option<Subscription>,
     pub(crate) _add_query_subscription: Option<Subscription>,
     pub(crate) checksum_dialog: Option<ChecksumDialog>,
+    /// The "Number of connections" dialog (#2687).
+    pub(crate) connections_dialog: Option<ConnectionsDialog>,
     pub(crate) confirm_dialog: Option<ConfirmDialog>,
     /// Options → File types / Save to: the address-list and category dialogs.
     pub(crate) settings_dialog: Option<super::settings::SettingsDialog>,
@@ -2164,6 +2177,153 @@ impl Shell {
             )
             .into_any_element()
     }
+    /// The number of connections typed in the dialog (#2687), if it is one
+    /// from 1 to `limit`.
+    pub(crate) fn wanted_connections(typed: &str, limit: u32) -> Option<u32> {
+        typed
+            .trim()
+            .parse::<u32>()
+            .ok()
+            .filter(|n| (1..=limit).contains(n))
+    }
+
+    /// Opens the "Number of connections" dialog for a file download (#2687).
+    pub(crate) fn open_connections(
+        &mut self,
+        task: &Task,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((now, max)) = task.connections_now(self.settings.connections()) else {
+            return;
+        };
+        let input = cx.new(|cx| InputState::new(window, cx));
+        input.update(cx, |state, cx| state.set_value(now.to_string(), window, cx));
+        let focus = input.read(cx).focus_handle(cx);
+        focus.focus(window, cx);
+        self.surfaces.connections_dialog = Some(ConnectionsDialog {
+            id: task.id,
+            input,
+            focus,
+            max,
+        });
+        cx.notify();
+    }
+
+    /// Saves the typed number of connections: applied at once while the
+    /// download runs, and kept as its own number for its next start (#2687).
+    fn accept_connections(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((id, typed, max)) = self.surfaces.connections_dialog.as_ref().map(|dialog| {
+            (
+                dialog.id,
+                dialog.input.read(cx).value().trim().to_owned(),
+                dialog.max,
+            )
+        }) else {
+            return;
+        };
+        let Some(n) = Self::wanted_connections(&typed, max) else {
+            return;
+        };
+        if let Some(task) = self.tasks.iter_mut().find(|task| task.id == id) {
+            task.own_connections = Some(n);
+            task.connections_max = n.min(u32::from(u16::MAX)) as u16;
+        }
+        if let Some(job) = self.jobs().iter_mut().find(|job| job.id() == id) {
+            job.set_connections(n);
+        }
+        self.persist();
+        self.surfaces.connections_dialog = None;
+        window.focus(&self.focus.clone(), cx);
+        cx.notify();
+    }
+
+    /// The "Number of connections" dialog: the row's number and Options'
+    /// limit, with OK taking a number from 1 to the limit (#2687).
+    pub(crate) fn connections_dialog_view(
+        &self,
+        t: &Tokens,
+        dialog: &ConnectionsDialog,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let text = dialog.input.read(cx).value().to_string();
+        let valid = Self::wanted_connections(&text, dialog.max).is_some();
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .bg(t.scrim)
+                    .id("connections-scrim")
+                    .occlude()
+                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                        this.surfaces.connections_dialog = None;
+                        window.focus(&this.focus.clone(), cx);
+                        cx.notify();
+                    })),
+            )
+            .child(
+                v_flex()
+                    .w(rems(24.0))
+                    .p_5()
+                    .gap_3()
+                    .rounded(layout::RADIUS_XL)
+                    .bg(t.surface)
+                    .border_1()
+                    .border_color(t.border_strong)
+                    .occlude()
+                    .track_focus(&dialog.focus)
+                    .focus_trap("connections-dialog", &dialog.focus)
+                    .child(
+                        div()
+                            .text_size(rems(1.0))
+                            .font_semibold()
+                            .child(tr("Number of connections:")),
+                    )
+                    .child(Input::new(&dialog.input).w_full())
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(if valid { t.text_tertiary } else { t.danger })
+                            .child(format!("1–{}", dialog.max)),
+                    )
+                    .child(
+                        h_flex()
+                            .justify_end()
+                            .gap_2()
+                            .child(
+                                Button::new("connections-cancel")
+                                    .label(tr("Cancel"))
+                                    .ghost()
+                                    .on_click(cx.listener(
+                                        |this, _: &ClickEvent, window, cx| {
+                                            this.surfaces.connections_dialog = None;
+                                            window.focus(&this.focus.clone(), cx);
+                                            cx.notify();
+                                        },
+                                    )),
+                            )
+                            .child(
+                                Button::new("connections-ok")
+                                    .label(tr("OK"))
+                                    .primary()
+                                    .disabled(!valid)
+                                    .on_click(cx.listener(
+                                        |this, _: &ClickEvent, window, cx| {
+                                            this.accept_connections(window, cx);
+                                        },
+                                    )),
+                            ),
+                    ),
+            )
+            .into_any_element()
+    }
+
     /// The checksum dialog: paste a published hash, check the saved file, or
     /// keep it on the task so the engine checks when the download ends.
     pub(crate) fn checksum_dialog_view(
@@ -2354,6 +2514,101 @@ impl Shell {
             )
             .into_any_element()
     }
+    /// The exit countdown (#2487): "Mister Download Manager will exit in {n}
+    /// seconds." with "Exit now" and "Cancel"; Escape cancels, keeping MDM
+    /// open until another download finishes.
+    pub(crate) fn exit_dialog_view(
+        &self,
+        t: &Tokens,
+        left: u64,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let text = fmt(
+            tr("Mister Download Manager will exit in {n} seconds."),
+            &[("n", &data(left))],
+        );
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .bg(t.scrim)
+                    .id("exit-scrim")
+                    .occlude()
+                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                        this.cancel_exit(window, cx);
+                    })),
+            )
+            .child(
+                v_flex()
+                    .w(rems(26.0))
+                    .p_5()
+                    .gap_3()
+                    .rounded(layout::RADIUS_XL)
+                    .bg(t.surface)
+                    .border_1()
+                    .border_color(t.border_strong)
+                    .occlude()
+                    .track_focus(&self.exit_focus)
+                    .focus_trap("exit-dialog", &self.exit_focus)
+                    .capture_key_down(cx.listener(
+                        |this, event: &KeyDownEvent, window, cx| {
+                            if event.keystroke.key.as_str() == "escape" {
+                                cx.stop_propagation();
+                                this.cancel_exit(window, cx);
+                            }
+                        },
+                    ))
+                    .child(
+                        div()
+                            .text_sm()
+                            .font_semibold()
+                            .child(tr("Exit MDM when all downloads finish")),
+                    )
+                    .child(
+                        h_flex()
+                            .w_full()
+                            .gap_2()
+                            .items_start()
+                            .child(Icon::new(IconName::Info).text_color(t.accent))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .text_size(rems(0.875))
+                                    .child(text),
+                            ),
+                    )
+                    .child(
+                        h_flex()
+                            .justify_end()
+                            .gap_2()
+                            .child(
+                                Button::new("exit-cancel")
+                                    .label(tr("Cancel"))
+                                    .ghost()
+                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                        this.cancel_exit(window, cx);
+                                    })),
+                            )
+                            .child(
+                                Button::new("exit-now")
+                                    .label(tr("Exit now"))
+                                    .primary()
+                                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                                        this.exit_now(cx);
+                                    })),
+                            ),
+                    ),
+            )
+            .into_any_element()
+    }
+
     /// Asks before a delete. The panel traps the keyboard while it is up and
     /// gives the list its focus back when it goes.
     pub(crate) fn confirm_delete(
@@ -2809,6 +3064,16 @@ mod tests {
         assert_eq!(sanitize_folder("A/Playlist: 2026"), "A_Playlist_ 2026");
         assert_eq!(sanitize_folder("  ..  "), "playlist");
         assert_eq!(sanitize_folder("正常标题"), "正常标题");
+    }
+
+    #[test]
+    fn the_connections_box_takes_one_to_the_limit_and_nothing_else() {
+        assert_eq!(crate::shell::Shell::wanted_connections("2", 32), Some(2));
+        assert_eq!(crate::shell::Shell::wanted_connections(" 32 ", 32), Some(32));
+        assert_eq!(crate::shell::Shell::wanted_connections("33", 32), None);
+        assert_eq!(crate::shell::Shell::wanted_connections("0", 32), None);
+        assert_eq!(crate::shell::Shell::wanted_connections("", 32), None);
+        assert_eq!(crate::shell::Shell::wanted_connections("100", 128), Some(100));
     }
 
     #[test]

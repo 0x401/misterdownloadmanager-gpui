@@ -18,6 +18,7 @@ pub mod crash;
 pub mod custom_categories;
 pub mod debrid;
 pub mod extension_seen;
+pub mod exitwhen;
 pub mod extract;
 pub mod filematch;
 pub mod freshlink;

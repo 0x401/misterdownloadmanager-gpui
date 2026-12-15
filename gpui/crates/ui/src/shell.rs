@@ -385,6 +385,14 @@ pub struct Shell {
     /// A download finished since anything last started: Options → Downloads →
     /// "Exit MDM when all downloads finish" waits for one of these (#2487).
     pub(crate) all_done_pending: bool,
+    /// The ten-second countdown before "Exit MDM when all downloads finish"
+    /// exits (#2487): a Cancel keeps MDM open.
+    pub(crate) exit_when: mdm_core::exitwhen::ExitWhen,
+    /// Seconds left on the exit countdown, as the dialog shows them; `None`
+    /// while the dialog is closed.
+    pub(crate) exit_left: Option<u64>,
+    /// The exit countdown dialog's handle, for its focus trap and Escape.
+    pub(crate) exit_focus: FocusHandle,
     /// Archives still being unpacked or tested: the same setting waits for
     /// them, like the original's "nothing extracted or tested" (#2487).
     pub(crate) extracts_running: usize,
@@ -583,11 +591,19 @@ impl Render for Shell {
             .checksum_dialog
             .as_ref()
             .map(|dialog| self.checksum_dialog_view(&t, dialog, cx));
+        let connections_dialog = self
+            .surfaces
+            .connections_dialog
+            .as_ref()
+            .map(|dialog| self.connections_dialog_view(&t, dialog, cx));
         let settings_dialog = self
             .surfaces
             .settings_dialog
             .as_ref()
             .map(|dialog| self.settings_dialog_view(&t, dialog, cx));
+        let exit_dialog = self
+            .exit_left
+            .map(|left| self.exit_dialog_view(&t, left, cx));
         v_flex()
             .relative()
             .size_full()
@@ -670,6 +686,10 @@ impl Render for Shell {
             .when_some(confirm_dialog, |this, dialog| this.child(dialog))
             .when_some(sheet, |this, sheet| this.child(sheet))
             .when_some(duplicate, |this, dialog| this.child(dialog))
+            .when_some(connections_dialog, |this, dialog| {
+                this.child(dialog)
+            })
+            .when_some(exit_dialog, |this, dialog| this.child(dialog))
     }
 }
 
@@ -715,7 +735,11 @@ pub(crate) enum MenuAction {
     Reveal,
     CopyLink,
     Redownload,
+    /// Verify checksum...
     VerifyChecksum,
+    /// Number of connections... (#2687): a file download's own number, applied
+    /// at once while it runs.
+    Connections,
     /// Torrent → Save .torrent file as... (#2813): the `.torrent` MDM keeps for
     /// this torrent written where the user chooses.
     SaveTorrent,
@@ -1270,6 +1294,9 @@ impl Shell {
             next_id,
             held_popups: Vec::new(),
             all_done_pending: false,
+            exit_when: mdm_core::exitwhen::ExitWhen::new(),
+            exit_left: None,
+            exit_focus: cx.focus_handle(),
             extracts_running: 0,
             surfaces: OverlayState {
                 pending_add_url: None,
@@ -1281,6 +1308,7 @@ impl Shell {
                 _add_dir_subscription: None,
                 _add_query_subscription: None,
                 checksum_dialog: None,
+                connections_dialog: None,
                 confirm_dialog: None,
                 settings_dialog: None,
             },
@@ -1527,7 +1555,7 @@ impl Shell {
                         shell.tick_durations();
                         shell.publish_snapshot();
                         shell.tick_schedule(cx);
-                        shell.exit_if_all_done(cx);
+                        shell.exit_if_all_done(window, cx);
                         // Options → General: a link copied to the clipboard is
                         // offered for download, about once a second. Only a
                         // changed text is looked at.
@@ -1697,14 +1725,21 @@ impl Shell {
     /// and no scheduled start still to come with something to start — so MDM
     /// exits the way the tray's Exit does. A finished torrent that only shares
     /// doesn't keep it open, and exiting stops its sharing.
-    pub(crate) fn exit_if_all_done(&mut self, cx: &mut Context<Self>) {
-        if !self.settings.exit_when_all_done || !self.all_done_pending {
+    pub(crate) fn exit_if_all_done(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let armed = self.settings.exit_when_all_done && self.all_done_pending;
+        if !armed {
+            self.exit_when.cancel();
+            if self.exit_left.take().is_some() {
+                cx.notify();
+            }
             return;
         }
         // Something started again after the finish that raised the flag: that
         // was not the last download after all.
         if !self.jobs().is_empty() || self.tasks.iter().any(Task::is_downloading) {
             self.all_done_pending = false;
+            self.exit_when.cancel();
+            self.exit_left = None;
             return;
         }
         if self.extracts_running > 0 {
@@ -1716,11 +1751,50 @@ impl Shell {
             (date.year(), date.month(), date.day()),
             now.time().num_seconds_from_midnight(),
         );
-        if !mdm_core::nothing_left(&self.tasks, &self.settings.schedule, Some(clock)) {
-            return;
+        let clear = mdm_core::nothing_left(&self.tasks, &self.settings.schedule, Some(clock));
+        // #2487: ten seconds once nothing runs, with a Cancel that keeps MDM
+        // open; "Exit now" skips the rest.
+        match self
+            .exit_when
+            .tick(std::time::Instant::now(), armed, clear)
+        {
+            mdm_core::exitwhen::ExitStep::Idle => {
+                if self.exit_left.take().is_some() {
+                    cx.notify();
+                }
+            }
+            mdm_core::exitwhen::ExitStep::Counting(left) => {
+                let secs = mdm_core::exitwhen::seconds_left(left);
+                if self.exit_left != Some(secs) {
+                    let opening = self.exit_left.is_none();
+                    self.exit_left = Some(secs);
+                    if opening {
+                        self.exit_focus.focus(window, cx);
+                    }
+                    cx.notify();
+                }
+            }
+            mdm_core::exitwhen::ExitStep::Act => {
+                self.exit_now(cx);
+            }
         }
+    }
+    /// The exit countdown's "Exit now": MDM exits at once.
+    pub(crate) fn exit_now(&mut self, cx: &mut Context<Self>) {
+        self.exit_left = None;
+        self.exit_when.cancel();
+        self.all_done_pending = false;
         self.persist();
         cx.quit();
+    }
+    /// The exit countdown's "Cancel" (or Escape): MDM stays open until another
+    /// download finishes.
+    pub(crate) fn cancel_exit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.exit_left = None;
+        self.exit_when.cancel();
+        self.all_done_pending = false;
+        window.focus(&self.focus.clone(), cx);
+        cx.notify();
     }
     /// Options → Sounds: plays the file chosen for `event`, when it is on.
     pub(crate) fn play_event_sound(&self, event: mdm_core::settings::SoundEvent) {

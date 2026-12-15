@@ -229,6 +229,14 @@ impl Job {
         self.download.set_speed_limit(bytes_per_second);
     }
 
+    /// Changes its number of connections while it runs (#2687): fewer close as
+    /// soon as they have written what they received, more open within what its
+    /// server allows. The row's "open / allowed" then counts towards `n`.
+    pub fn set_connections(&mut self, n: u32) {
+        self.download.set_connections(n);
+        self.connections_max = n.min(u32::from(u16::MAX)) as u16;
+    }
+
     /// Stop it: the connections close and what arrived stays on disk.
     pub fn cancel(&self) {
         self.download.cancel();

@@ -25,6 +25,14 @@ pub(crate) use table::{DownloadsTable, Shared, Snapshot};
 /// A file the system Trash refused: the row's name and the tool's reason.
 pub(crate) type DeleteFailure = (String, String);
 
+/// What a start's look at the disk beside the window found (#3122): a resume
+/// state to continue from, nothing to fetch from, or a fresh start.
+enum StartCheck {
+    Nothing,
+    Resume(Result<mdm_jobs::Job, String>),
+    Queue,
+}
+
 /// The peers / trackers / pieces tabs under a torrent's properties.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum TorrentTab {
@@ -233,7 +241,9 @@ impl Shell {
         cx.notify();
     }
     /// Starts the row at `at`: continues it from its resume state when there is
-    /// one, else puts it back in the queue to start from the beginning.
+    /// one, else puts it back in the queue to start from the beginning. Whether
+    /// the resume state is there is a file read, looked at beside the window
+    /// (#3122), never on its thread.
     pub(crate) fn start_at(&mut self, at: usize, cx: &mut Context<Self>) {
         let Some(task) = self.tasks.get(at).cloned() else {
             return;
@@ -258,38 +268,70 @@ impl Shell {
             cx.notify();
             return;
         }
-        // Nothing to fetch from: the row only says why.
-        if task.source.is_empty() && !mdm_jobs::can_resume(&task.path()) {
-            return;
-        }
-
-        if mdm_jobs::can_resume(&task.path()) {
-            match self
-                .runner
-                .resume(task.id, task.path(), &self.settings.proxy, &task.checksum)
-            {
-                Ok(job) => {
-                    job.set_limit(self.limit_for(&task));
-                    self.jobs().push(job);
-                    if let Some(slot) = self.tasks.get_mut(at) {
-                        slot.status = Status::Connecting;
-                    }
-                }
-                Err(why) => {
-                    eprintln!("could not resume {}: {why}", task.path().display());
-                    if let Some(slot) = self.tasks.get_mut(at) {
-                        slot.status = Status::Failed;
-                        slot.error = Some(why);
-                    }
-                }
-            }
-            return;
-        }
-
+        let id = task.id;
+        let path = task.path();
+        let source_empty = task.source.is_empty();
+        let checksum = task.checksum.clone();
+        let proxy = self.settings.proxy.clone();
+        let limit = self.limit_for(&task);
+        let was = task.status;
+        let runner = self.runner.clone();
+        // Mark the row as starting so a Stop pressed while the disk answers
+        // keeps it stopped: the file read's answer then finds it changed.
         if let Some(slot) = self.tasks.get_mut(at) {
-            slot.status = Status::Queued;
+            slot.status = Status::Connecting;
         }
-        self.pump(cx);
+        cx.spawn(async move |this, cx| {
+            let checked = cx
+                .background_executor()
+                .spawn(async move {
+                    let resume_state = mdm_jobs::can_resume(&path);
+                    if source_empty && !resume_state {
+                        return StartCheck::Nothing;
+                    }
+                    if resume_state {
+                        StartCheck::Resume(runner.resume(id, path, &proxy, &checksum))
+                    } else {
+                        StartCheck::Queue
+                    }
+                })
+                .await;
+            let _ = this.update(cx, |shell, cx| {
+                let Some(at) = shell.tasks.iter().position(|task| task.id == id) else {
+                    return;
+                };
+                if shell.tasks[at].status != Status::Connecting
+                    || shell.jobs().iter().any(|job| job.id() == id)
+                {
+                    return;
+                }
+                match checked {
+                    // Nothing to fetch from: the row only says why, as before.
+                    StartCheck::Nothing => {
+                        shell.tasks[at].status = was;
+                    }
+                    StartCheck::Resume(Ok(job)) => {
+                        job.set_limit(limit);
+                        shell.jobs().push(job);
+                        shell.tasks[at].status = Status::Connecting;
+                    }
+                    StartCheck::Resume(Err(why)) => {
+                        eprintln!(
+                            "could not resume {}: {why}",
+                            shell.tasks[at].path().display()
+                        );
+                        shell.tasks[at].status = Status::Failed;
+                        shell.tasks[at].error = Some(why);
+                    }
+                    StartCheck::Queue => {
+                        shell.tasks[at].status = Status::Queued;
+                        shell.pump(cx);
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
     }
     /// One key on one row: the row under the keyboard.
     pub(crate) fn toggle_at(&mut self, at: usize, cx: &mut Context<Self>) {
@@ -1962,6 +2004,9 @@ impl Shell {
                     result_for: String::new(),
                 });
             }
+            MenuAction::Connections => {
+                self.open_connections(&first, window, cx);
+            }
             MenuAction::SaveTorrent => {
                 self.save_torrent_file(&first, window, cx);
             }
@@ -2801,6 +2846,13 @@ impl Shell {
             );
 
         // The right block: the numbers, three to a row.
+        let connection_text = if active {
+            format!("{} / {}", task.connections, task.connections_max)
+        } else if let Some((now, max)) = task.connections_now(self.settings.connections()) {
+            format!("{now} / {max}")
+        } else {
+            "—".to_string()
+        };
         let mut numbers = v_flex().w(rems(35.0)).flex_shrink_0().gap_1();
         numbers = numbers.child(
             h_flex()
@@ -2808,11 +2860,7 @@ impl Shell {
                 .child(div().flex_1().min_w_0().child(field(
                     t,
                     tr("Connection"),
-                    if active {
-                        format!("{} / {}", task.connections, task.connections_max)
-                    } else {
-                        "—".to_string()
-                    },
+                    connection_text,
                 )))
                 .child(div().flex_1().min_w_0().child(field(
                     t,

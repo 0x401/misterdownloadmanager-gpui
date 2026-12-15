@@ -373,6 +373,25 @@ impl Task {
         }
     }
 
+    /// A file download's number of connections and the most it may have
+    /// (#2687), as its properties show it and its connection box starts from:
+    /// what the row was given (`own_connections`), else Options' number. `None`
+    /// for a download without such a number to change: a torrent, a video's or
+    /// a gallery's helper, an aria2 program's transfer, or a finished one.
+    pub fn connections_now(&self, limit: u32) -> Option<(u32, u32)> {
+        if self.status == Status::Done
+            || self.video_id.is_some()
+            || self.gallery_id.is_some()
+            || self.torrent_id.is_some()
+            || self.aria2_gid.is_some()
+        {
+            return None;
+        }
+        let limit = limit.max(crate::settings::MIN_CONNECTIONS);
+        let now = self.own_connections.unwrap_or(limit).clamp(1, limit);
+        Some((now, limit))
+    }
+
     /// 0…1, or `None` when the size is not known yet (a live stream, a page
     /// that sent no length).
     pub fn progress(&self) -> Option<f32> {
@@ -825,6 +844,38 @@ mod retry_tests {
             Some("Retrying in 5 s (2 of 3)")
         );
         assert!(task.is_pending());
+    }
+
+    /// #2687: a running file download's connections can be changed; a
+    /// finished one, a torrent, a video or gallery helper or an aria2 row's
+    /// has none to change, and the box keeps the number between 1 and Options'
+    /// limit.
+    #[test]
+    fn a_file_download_shows_and_clamps_its_connections() {
+        let mut task = Task::new(1, "a.iso", "/tmp");
+        assert_eq!(task.connections_now(8), Some((8, 8)));
+        task.own_connections = Some(3);
+        assert_eq!(task.connections_now(8), Some((3, 8)));
+        task.own_connections = Some(99);
+        assert_eq!(task.connections_now(8), Some((8, 8)), "never past the limit");
+        task.own_connections = Some(0);
+        assert_eq!(task.connections_now(8), Some((1, 8)), "nor below one");
+        task.own_connections = Some(3);
+
+        task.status = Status::Done;
+        assert_eq!(task.connections_now(8), None, "a finished download");
+        task.status = Status::Paused;
+        task.torrent_id = Some(4);
+        assert_eq!(task.connections_now(8), None, "a torrent");
+        task.torrent_id = None;
+        task.video_id = Some(5);
+        assert_eq!(task.connections_now(8), None, "a video helper");
+        task.video_id = None;
+        task.gallery_id = Some(6);
+        assert_eq!(task.connections_now(8), None, "a gallery helper");
+        task.gallery_id = None;
+        task.aria2_gid = Some("gid".into());
+        assert_eq!(task.connections_now(8), None, "an aria2 transfer");
     }
 }
 

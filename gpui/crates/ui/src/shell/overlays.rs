@@ -307,6 +307,8 @@ pub(crate) struct OverlayState {
     pub(crate) request_dialog: Option<RequestDialog>,
     /// The Refresh download address waiting window (#1744).
     pub(crate) refresh_dialog: Option<RefreshDialog>,
+    /// The "Keep sharing?" question (#2577).
+    pub(crate) share_ask: Option<ShareAsk>,
     pub(crate) confirm_dialog: Option<ConfirmDialog>,
     /// Options → File types / Save to: the address-list and category dialogs.
     pub(crate) settings_dialog: Option<super::settings::SettingsDialog>,
@@ -323,6 +325,15 @@ pub(crate) enum ConfirmKind {
     Delete,
     /// Delete Missing (#2586): finished downloads whose file is gone.
     DeleteMissing,
+}
+
+/// The "Keep sharing?" question (#2577): finished torrents wait, paused and
+/// not shared, for the answer. Answered once, the choice is kept in the
+/// settings; closed unanswered, they stay unshared and the question comes
+/// again next time.
+pub(crate) struct ShareAsk {
+    pub(crate) ids: Vec<u64>,
+    pub(crate) focus: FocusHandle,
 }
 
 pub(crate) struct ConfirmDialog {
@@ -3770,6 +3781,216 @@ impl Shell {
     }
 
     /// Closes the question and returns the keyboard to the downloads list.
+    /// Opens "Keep sharing?" (#2577) about finished torrents waiting for the
+    /// answer, or adds them to the one already open.
+    pub(crate) fn open_share_ask(
+        &mut self,
+        ids: Vec<u64>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if ids.is_empty() {
+            return;
+        }
+        if let Some(ask) = &mut self.surfaces.share_ask {
+            let mut added = false;
+            for id in ids {
+                if !ask.ids.contains(&id) {
+                    ask.ids.push(id);
+                    added = true;
+                }
+            }
+            if added {
+                cx.notify();
+            }
+            return;
+        }
+        let focus = cx.focus_handle();
+        focus.focus(window, cx);
+        self.surfaces.share_ask = Some(ShareAsk { ids, focus });
+        cx.notify();
+    }
+
+    /// "Keep sharing?" answered (#2577): yes keeps finished torrents sharing
+    /// (and shares the waiting ones now); no stops them. The answer is kept
+    /// in Torrent settings too.
+    pub(crate) fn answer_share(
+        &mut self,
+        yes: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.surfaces.share_ask.take().is_none() {
+            return;
+        }
+        self.settings.torrent_keep_sharing = yes;
+        self.settings.torrent_share_asked = true;
+        self.persist_settings();
+        if let Some(hub) = &self.torrent {
+            hub.apply_sharing(&self.settings);
+        }
+        window.focus(&self.focus.clone(), cx);
+        cx.notify();
+    }
+
+    /// "Keep sharing?" closed unanswered (#2577): these torrents aren't
+    /// shared, and the question comes again next time.
+    pub(crate) fn dismiss_share(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.surfaces.share_ask.take().is_some() {
+            if let Some(hub) = &self.torrent {
+                hub.dismiss_asking();
+            }
+        }
+        window.focus(&self.focus.clone(), cx);
+        cx.notify();
+    }
+
+    /// The "Keep sharing?" question in plain words (#2577): what sharing is
+    /// and the guard rails Torrent settings has (the limit it stops at, the
+    /// upload it may use, metered connections), with Yes and No.
+    pub(crate) fn share_ask_view(
+        &self,
+        t: &Tokens,
+        ask: &ShareAsk,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let names: Vec<String> = self
+            .tasks
+            .iter()
+            .filter(|task| ask.ids.contains(&task.id))
+            .map(|task| task.name.clone())
+            .collect();
+        let heading = match names.as_slice() {
+            [one] => fmt(
+                tr("{name} has finished. Keep sharing it?"),
+                &[("name", &i18n::isolate(one))],
+            ),
+            _ => tr("Your torrents have finished. Keep sharing them?").to_owned(),
+        };
+        let mut points: Vec<String> = Vec::new();
+        let limits = mdm_core::torrent::SharingLimits::of(&self.settings);
+        points.push(match (limits.ratio, limits.secs) {
+            (Some(r), _) if (r - 1.0).abs() < 0.005 => tr(
+                "It stops by itself once it has sent as much as you downloaded (a share ratio of 1.00).",
+            )
+            .to_owned(),
+            (Some(r), _) => fmt(
+                tr("It stops by itself at a share ratio of {ratio} (sent ÷ downloaded)."),
+                &[("ratio", &i18n::decimal(r, 2))],
+            ),
+            (None, Some(secs)) => fmt(
+                tr("It stops by itself after sharing for {time}."),
+                &[(
+                    "time",
+                    &mdm_core::task::time_taken(secs.saturating_mul(1_000)),
+                )],
+            ),
+            (None, None) => tr("It goes on until you stop it.").to_owned(),
+        });
+        if self.settings.torrent_upload_auto {
+            points.push(
+                tr("It uses at most half of your upload speed, so browsing and calls stay fast.")
+                    .to_owned(),
+            );
+        } else if let Some(own) = self.settings.torrent_upload_limit() {
+            points.push(fmt(
+                tr("It uploads at most {speed}."),
+                &[("speed", &mdm_core::rate(own))],
+            ));
+        }
+        if self.settings.torrent_metered_pause {
+            points.push(
+                tr("It pauses on mobile data, hotspots and other metered connections.").to_owned(),
+            );
+        }
+        points.push(tr("You can change this any time in Torrent settings.").to_owned());
+        let mut bullets = v_flex().gap_1().pl(rems(0.25));
+        for point in points {
+            bullets = bullets.child(
+                h_flex()
+                    .gap_2()
+                    .items_start()
+                    .w_full()
+                    .child(div().text_color(t.text_tertiary).child("•"))
+                    .child(div().flex_1().min_w_0().child(point)),
+            );
+        }
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .bg(t.scrim)
+                    .id("share-ask-scrim")
+                    .occlude()
+                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                        this.dismiss_share(window, cx);
+                    })),
+            )
+            .child(
+                v_flex()
+                    .w(rems(29.5))
+                    .p_5()
+                    .gap_3()
+                    .rounded(layout::RADIUS_XL)
+                    .bg(t.surface)
+                    .border_1()
+                    .border_color(t.border_strong)
+                    .occlude()
+                    .track_focus(&ask.focus)
+                    .focus_trap("share-ask", &ask.focus)
+                    .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                        if event.keystroke.key.as_str() == "escape" {
+                            cx.stop_propagation();
+                            this.dismiss_share(window, cx);
+                        }
+                    }))
+                    .child(
+                        div()
+                            .text_sm()
+                            .font_semibold()
+                            .child(tr("Sharing torrents")),
+                    )
+                    .child(div().text_size(rems(0.9375)).child(heading))
+                    .child(
+                        div()
+                            .text_size(rems(0.8125))
+                            .text_color(t.text_secondary)
+                            .child(tr(
+                                "Sharing sends pieces of what you downloaded to other people who are downloading the same torrent, the way you got it from them.",
+                            )),
+                    )
+                    .child(bullets)
+                    .child(
+                        h_flex()
+                            .justify_end()
+                            .gap_2()
+                            .child(
+                                Button::new("share-ask-no")
+                                    .label(tr("No, don't share"))
+                                    .ghost()
+                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                        this.answer_share(false, window, cx);
+                                    })),
+                            )
+                            .child(
+                                Button::new("share-ask-yes")
+                                    .label(tr("Yes, keep sharing"))
+                                    .primary()
+                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                        this.answer_share(true, window, cx);
+                                    })),
+                            ),
+                    ),
+            )
+            .into_any_element()
+    }
+
     pub(crate) fn close_confirm(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.surfaces.confirm_dialog = None;
         window.focus(&self.focus.clone(), cx);

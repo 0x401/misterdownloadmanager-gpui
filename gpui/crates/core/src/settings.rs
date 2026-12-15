@@ -373,9 +373,32 @@ pub struct Settings {
     /// instead of Add torrent for each (off by default).
     #[serde(default)]
     pub torrent_watch_quiet: bool,
-    /// Keep sharing a finished torrent (Options → Torrent settings).
+    /// Keep sharing a finished torrent (Options → Torrent settings). Since
+    /// #2577 it applies once the person was asked ([`Self::shares_finished`]).
     #[serde(default = "on_by_default")]
     pub torrent_keep_sharing: bool,
+    /// The question "Keep sharing?" was answered, or sharing was switched in
+    /// Torrent settings (#2577): until then a finished torrent waits, not
+    /// shared, and the question comes up. False in lists saved before it too,
+    /// so everyone is asked once.
+    #[serde(default)]
+    pub torrent_share_asked: bool,
+    /// Torrent settings → "Use at most half of my upload speed" (#2577): the
+    /// upload of all torrents together stays under half the connection's
+    /// measured upload speed ([`crate::sharecap`]). On by default; the
+    /// person's own upload limit, when lower, wins.
+    #[serde(default = "on_by_default")]
+    pub torrent_upload_auto: bool,
+    /// The upload speeds measured, one per network
+    /// ([`crate::sharecap::Measured`]), so a known network isn't measured
+    /// again for a day.
+    #[serde(default)]
+    pub torrent_upload_measured: Vec<crate::sharecap::Measured>,
+    /// Torrent settings → "Pause sharing on metered connections" (#2577):
+    /// mobile data, a phone's hotspot, a Wi-Fi marked as metered. On by
+    /// default; macOS isn't told, so nothing counts as metered there.
+    #[serde(default = "on_by_default")]
+    pub torrent_metered_pause: bool,
     /// Accept connections from other peers.
     #[serde(default = "on_by_default")]
     pub torrent_incoming: bool,
@@ -827,6 +850,10 @@ impl Default for Settings {
             torrent_watch_dir: String::new(),
             torrent_watch_quiet: false,
             torrent_keep_sharing: true,
+            torrent_share_asked: false,
+            torrent_upload_auto: true,
+            torrent_upload_measured: Vec::new(),
+            torrent_metered_pause: true,
             torrent_incoming: true,
             torrent_create_folder: true,
             torrent_no_magnets: false,
@@ -1140,6 +1167,20 @@ impl Settings {
             .collect()
     }
 
+    /// Finished torrents go on sharing by themselves: "Keep sharing" is on
+    /// and the person was asked (#2577), or chose it in Torrent settings.
+    /// Until then a finished torrent waits for the answer, not shared.
+    pub fn shares_finished(&self) -> bool {
+        self.torrent_keep_sharing && self.torrent_share_asked
+    }
+
+    /// Torrent settings' upload limit for all torrents together, bytes/s
+    /// (None: off).
+    pub fn torrent_upload_limit(&self) -> Option<u64> {
+        self.torrent_upload_on
+            .then_some(u64::from(self.torrent_upload_kb.max(1)) * 1024)
+    }
+
     pub fn shared_patch(&self, current: &Map<String, Value>) -> Map<String, Value> {
         let mut out = Map::new();
         macro_rules! put {
@@ -1218,6 +1259,10 @@ impl Settings {
             // file, but plain text here: writing ours would break its lookup,
             // and reading its as ours would put a reference in the UI.
             "torrent_keep_sharing" => self.torrent_keep_sharing,
+            "torrent_share_asked" => self.torrent_share_asked,
+            "torrent_upload_auto" => self.torrent_upload_auto,
+            "torrent_upload_measured" => &self.torrent_upload_measured,
+            "torrent_metered_pause" => self.torrent_metered_pause,
             "torrent_incoming" => self.torrent_incoming,
             "torrent_create_folder" => self.torrent_create_folder,
             "torrent_no_magnets" => self.torrent_no_magnets,
@@ -1365,6 +1410,10 @@ impl Settings {
             "extract_subfolder" => extract_subfolder,
             "seven_zip_path" => seven_zip_path,
             "torrent_keep_sharing" => torrent_keep_sharing,
+            "torrent_share_asked" => torrent_share_asked,
+            "torrent_upload_auto" => torrent_upload_auto,
+            "torrent_upload_measured" => torrent_upload_measured,
+            "torrent_metered_pause" => torrent_metered_pause,
             "torrent_incoming" => torrent_incoming,
             "torrent_create_folder" => torrent_create_folder,
             "torrent_no_magnets" => torrent_no_magnets,
@@ -1659,6 +1708,15 @@ mod tests {
             torrent_watch_quiet: true,
             start_checks_off: vec!["helpers".into()],
             torrent_keep_sharing: false,
+            torrent_share_asked: true,
+            torrent_upload_auto: false,
+            torrent_upload_measured: vec![crate::sharecap::Measured {
+                network: "abc".into(),
+                bps: 1_000_000,
+                at: 10,
+                bounded: false,
+            }],
+            torrent_metered_pause: false,
             torrent_incoming: false,
             torrent_create_folder: false,
             torrent_no_magnets: true,
@@ -2173,5 +2231,45 @@ mod tests {
         // A gpui.json from before the setting: no key, so Prefer.
         let old: Settings = serde_json::from_str("{}").unwrap();
         assert_eq!(old.torrent_encryption, Encryption::Prefer);
+    }
+
+    /// #2577: finished torrents share only once "Keep sharing?" was answered;
+    /// the automatic upload cap and the metered pause are on by default, and
+    /// the measures travel in the original's own file.
+    #[test]
+    fn sharing_waits_for_the_answer_and_measures_are_shared() {
+        let fresh: Settings = serde_json::from_str("{}").unwrap();
+        assert!(fresh.torrent_keep_sharing);
+        assert!(!fresh.torrent_share_asked);
+        assert!(!fresh.shares_finished());
+        assert!(fresh.torrent_upload_auto);
+        assert!(fresh.torrent_metered_pause);
+        assert!(fresh.torrent_upload_measured.is_empty());
+
+        let mut answered = fresh.clone();
+        answered.torrent_share_asked = true;
+        assert!(answered.shares_finished());
+        answered.torrent_keep_sharing = false;
+        assert!(!answered.shares_finished());
+
+        let mut measured = fresh.clone();
+        measured.torrent_upload_measured = vec![crate::sharecap::Measured {
+            network: "home".into(),
+            bps: 2_000_000,
+            at: 1_000,
+            bounded: false,
+        }];
+        let patch = measured.shared_patch(&Map::new());
+        assert_eq!(patch["torrent_upload_measured"][0]["bps"], 2_000_000);
+        let mut back = Settings::default();
+        back.apply_shared(&patch);
+        assert_eq!(back.torrent_upload_measured[0].network, "home");
+
+        let mut own = fresh;
+        own.torrent_upload_on = true;
+        own.torrent_upload_kb = 100;
+        assert_eq!(own.torrent_upload_limit(), Some(100 * 1024));
+        own.torrent_upload_on = false;
+        assert_eq!(own.torrent_upload_limit(), None);
     }
 }

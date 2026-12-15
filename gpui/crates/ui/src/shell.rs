@@ -606,6 +606,11 @@ impl Render for Shell {
             .refresh_dialog
             .as_ref()
             .map(|dialog| self.refresh_dialog_view(&t, dialog, cx));
+        let share_ask = self
+            .surfaces
+            .share_ask
+            .as_ref()
+            .map(|ask| self.share_ask_view(&t, ask, cx));
         let settings_dialog = self
             .surfaces
             .settings_dialog
@@ -702,6 +707,7 @@ impl Render for Shell {
             .when_some(request_dialog, |this, dialog| this.child(dialog))
             .when_some(exit_dialog, |this, dialog| this.child(dialog))
             .when_some(refresh_dialog, |this, dialog| this.child(dialog))
+            .when_some(share_ask, |this, dialog| this.child(dialog))
     }
 }
 
@@ -1329,6 +1335,7 @@ impl Shell {
                 connections_dialog: None,
                 request_dialog: None,
                 refresh_dialog: None,
+                share_ask: None,
                 confirm_dialog: None,
                 settings_dialog: None,
             },

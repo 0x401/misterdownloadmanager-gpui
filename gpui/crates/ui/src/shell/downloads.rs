@@ -629,6 +629,10 @@ impl Shell {
             self.close_checksum(window, cx);
             return true;
         }
+        if self.surfaces.share_ask.is_some() {
+            self.dismiss_share(window, cx);
+            return true;
+        }
         if self.surfaces.confirm_dialog.is_some() {
             self.close_confirm(window, cx);
             return true;
@@ -668,6 +672,10 @@ impl Shell {
         }
         if key == "escape" && self.surfaces.checksum_dialog.is_some() {
             self.close_checksum(window, cx);
+            return;
+        }
+        if key == "escape" && self.surfaces.share_ask.is_some() {
+            self.dismiss_share(window, cx);
             return;
         }
         if key == "escape" && self.surfaces.confirm_dialog.is_some() {
@@ -1460,7 +1468,17 @@ impl Shell {
     /// Copy the torrent session's progress into its rows. Seeding rows stay
     /// active and show the upload speed until a sharing limit is reached.
     pub(crate) fn poll_torrents(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(hub) = &self.torrent else {
+        // Sharing's guard rails (#2577): the automatic upload cap and the
+        // metered gate, once a tick, before the rows are read.
+        let measured = self
+            .torrent
+            .as_ref()
+            .and_then(|hub| hub.share_tick(&self.settings));
+        if let Some(kept) = measured {
+            self.settings.torrent_upload_measured = kept;
+            self.persist_settings();
+        }
+        let Some(hub) = self.torrent.clone() else {
             return;
         };
         // Whatever failed out of sight of a click (#3069): a rename inside a
@@ -1491,6 +1509,8 @@ impl Shell {
         // Rows a torrent's own share limit takes off the list (#2738): the
         // session already let the torrent go, with its files when chosen.
         let mut share_gone: Vec<(u64, Option<u64>)> = Vec::new();
+        // Finished torrents waiting for "Keep sharing?" (#2577).
+        let mut asking_ids: Vec<u64> = Vec::new();
         for (task_id, progress) in updates {
             let Some(slot) = self.tasks.iter_mut().find(|t| t.id == task_id) else {
                 continue;
@@ -1512,11 +1532,7 @@ impl Shell {
             let status = match state {
                 TorrentState::Metadata => Status::Connecting,
                 TorrentState::Running | TorrentState::Seeding => Status::Running,
-                TorrentState::Done => {
-                    completed = true;
-                    done_ids.push(task_id);
-                    Status::Done
-                }
+                TorrentState::Done => Status::Done,
                 TorrentState::Failed(why) => {
                     slot.error = Some(why);
                     Status::Failed
@@ -1524,11 +1540,22 @@ impl Shell {
                 TorrentState::Paused => Status::Paused,
             };
             slot.seeding = seeding;
+            if slot.sharing != progress.sharing {
+                slot.sharing = progress.sharing;
+                changed = true;
+            }
+            if progress.sharing == mdm_core::torrent::ShareNow::Asking {
+                asking_ids.push(task_id);
+            }
             if slot.status != status {
                 settled = true;
                 changed = true;
                 if status == Status::Failed {
                     failed = true;
+                }
+                if status == Status::Done {
+                    completed = true;
+                    done_ids.push(task_id);
                 }
                 slot.status = status;
             }
@@ -1555,6 +1582,38 @@ impl Shell {
             if !progress.name.is_empty() && slot.name != progress.name {
                 changed = true;
                 slot.name = progress.name;
+            }
+        }
+        // "Keep sharing?" (#2577): finished torrents, never asked yet.
+        if !asking_ids.is_empty()
+            && self.settings.torrent_keep_sharing
+            && !self.settings.torrent_share_asked
+        {
+            self.open_share_ask(asking_ids, window, cx);
+        }
+        // The question only stays up about torrents still waiting for it.
+        if self.surfaces.share_ask.is_some() {
+            let still_asking: Vec<u64> = self
+                .tasks
+                .iter()
+                .filter(|task| task.sharing == mdm_core::torrent::ShareNow::Asking)
+                .map(|task| task.id)
+                .collect();
+            let mut closed = false;
+            if let Some(ask) = self.surfaces.share_ask.as_mut() {
+                let before = ask.ids.len();
+                ask.ids.retain(|id| still_asking.contains(id));
+                if ask.ids.len() != before {
+                    changed = true;
+                }
+                if ask.ids.is_empty() {
+                    closed = true;
+                }
+            }
+            if closed {
+                self.surfaces.share_ask = None;
+                window.focus(&self.focus.clone(), cx);
+                cx.notify();
             }
         }
         if self.torrent_details.task_id != selected {
@@ -2271,12 +2330,7 @@ impl Shell {
             TorrentTab::Trackers => self.torrent_trackers(t, cx),
             TorrentTab::Pieces => self::torrent_pieces(t, &self.torrent_details),
             TorrentTab::General => match self.shown() {
-                Some(task) => torrent_general(
-                    t,
-                    task,
-                    &self.torrent_details,
-                    self.settings.torrent_keep_sharing,
-                ),
+                Some(task) => torrent_general(t, task, &self.torrent_details, &self.settings),
                 None => div().into_any_element(),
             },
         };
@@ -3171,7 +3225,7 @@ fn torrent_general(
     t: &Tokens,
     task: &Task,
     detail: &TorrentDetails,
-    keep_sharing: bool,
+    settings: &mdm_core::Settings,
 ) -> AnyElement {
     let swarm = &detail.swarm;
     let have = swarm.pieces.iter().filter(|on| **on).count();
@@ -3217,11 +3271,16 @@ fn torrent_general(
         (tr("Saved in"), task.dir.display().to_string()),
         (
             tr("Sharing"),
-            if keep_sharing {
-                tr("Goes on after the download finishes").to_owned()
-            } else {
-                tr("Stops when the download finishes").to_owned()
-            },
+            mdm_core::torrent::sharing_row(
+                task.sharing,
+                task.size.is_some_and(|size| size > 0 && task.done >= size),
+                settings.shares_finished(),
+                settings.torrent_share_asked,
+                task.torrent_share.map_or(
+                    mdm_core::torrent::SharingLimits::of(settings).ratio,
+                    |share| share.limits().ratio,
+                ),
+            ),
         ),
     ];
     let mut list = v_flex().gap_1();

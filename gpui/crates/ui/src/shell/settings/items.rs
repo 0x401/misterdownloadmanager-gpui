@@ -1707,7 +1707,23 @@ pub(crate) fn complex_items(
                 tr("Keep sharing torrents after they finish"),
                 vec![tr("Seed"), tr("Sharing"), tr("Torrents")],
                 |shell| shell.settings.torrent_keep_sharing,
-                |shell, on| shell.settings.torrent_keep_sharing = on,
+                |shell, on| {
+                    // Switched here: the person chose, and is never asked
+                    // (#2577).
+                    shell.settings.torrent_keep_sharing = on;
+                    shell.settings.torrent_share_asked = true;
+                    shell.surfaces.share_ask = None;
+                    if let Some(hub) = &shell.torrent {
+                        hub.apply_sharing(&shell.settings);
+                    }
+                },
+            ),
+            switch_item(
+                entity.clone(),
+                tr("Pause sharing on metered connections (mobile data, hotspots)"),
+                vec![tr("Metered"), tr("Sharing"), tr("Torrents")],
+                |shell| shell.settings.torrent_metered_pause,
+                |shell, on| shell.settings.torrent_metered_pause = on,
             ),
             row_item(
                 entity.clone(),
@@ -1979,6 +1995,60 @@ pub(crate) fn complex_items(
                             cx,
                             |this, on| this.settings.torrent_upload_on = on,
                         ))
+                        .into_any_element()
+                },
+            ),
+            // #2577: at most half the measured upload speed; on by default.
+            // The line under it says what was measured last.
+            row_item(
+                entity.clone(),
+                tr("Use at most half of my upload speed (measured automatically)"),
+                vec![tr("Upload"), tr("Speed"), tr("Sharing"), tr("Torrents")],
+                |shell, t, cx| {
+                    let on = shell.settings.torrent_upload_auto;
+                    let measured = shell
+                        .settings
+                        .torrent_upload_measured
+                        .iter()
+                        .max_by_key(|m| m.at);
+                    let note = match measured {
+                        Some(m) if m.bounded => fmt(
+                            tr("Measured {speed}, held back by your limit above: your limit applies."),
+                            &[("speed", &mdm_core::rate(m.bps))],
+                        ),
+                        Some(m) => fmt(
+                            tr("Measured: {speed}. Torrents upload at most {cap}."),
+                            &[
+                                ("speed", &mdm_core::rate(m.bps)),
+                                (
+                                    "cap",
+                                    &mdm_core::rate(mdm_core::sharecap::cap_of(m.bps)),
+                                ),
+                            ],
+                        ),
+                        None => tr(
+                            "Measured for 30 seconds the first time a torrent shares on each network.",
+                        )
+                        .to_owned(),
+                    };
+                    v_flex()
+                        .gap_1()
+                        .items_end()
+                        .max_w(rems(24.0))
+                        .child(shell.bool_switch_named(
+                            "torrent-upload-auto",
+                            tr("Use at most half of my upload speed"),
+                            on,
+                            cx,
+                            |this, on| this.settings.torrent_upload_auto = on,
+                        ))
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(t.text_tertiary)
+                                .text_right()
+                                .child(note),
+                        )
                         .into_any_element()
                 },
             ),

@@ -287,6 +287,11 @@ pub struct Task {
     /// again within a tick of a restart (#2487).
     #[serde(skip)]
     pub seeding: bool,
+    /// What a finished torrent's sharing is doing now (#2577), for the
+    /// status column ("Sharing", "Paused (metered)"). Not saved: the hub
+    /// says it again within a tick.
+    #[serde(skip)]
+    pub sharing: crate::torrent::ShareNow,
     /// The GID an aria2 program gave this download, kept so its programs can
     /// find it again after a restart. Downloads of our own use `gid_of(id)`.
     #[serde(default)]
@@ -371,6 +376,7 @@ impl Task {
             torrent_share: None,
             torrent_other_seeds: 0,
             seeding: false,
+            sharing: crate::torrent::ShareNow::Off,
             aria2_gid: None,
             user_agent: None,
             headers: Vec::new(),

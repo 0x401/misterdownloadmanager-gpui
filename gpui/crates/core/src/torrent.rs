@@ -55,6 +55,75 @@ pub struct Progress {
     /// A per-torrent share limit reached with `Remove`/`RemoveWithFiles`
     /// (#2738): the row leaves the list once the session has let it go.
     pub share_end: Option<ShareEnd>,
+    /// What a finished torrent's sharing is doing now (#2577).
+    pub sharing: ShareNow,
+}
+
+/// What a finished torrent's sharing is doing now (#2577), for its row and
+/// its General tab.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum ShareNow {
+    /// Not shared (it stopped, a limit was reached, or sharing is off).
+    #[default]
+    Off,
+    /// Shared, until the share ratio `stops_at` (None: no ratio limit).
+    On { stops_at: Option<f64> },
+    /// Paused while the connection is metered (`crate::metered`).
+    Metered,
+    /// Waiting, not shared, for the answer to "Keep sharing?".
+    Asking,
+}
+
+impl ShareNow {
+    /// The list's status text for a finished torrent (None: "Complete", as
+    /// any download).
+    pub fn text(self) -> Option<String> {
+        match self {
+            ShareNow::Off | ShareNow::Asking => None,
+            ShareNow::On { stops_at: None } => Some(crate::i18n::t("Sharing").to_owned()),
+            ShareNow::On { stops_at: Some(r) } => Some(crate::i18n::fmt(
+                crate::i18n::t("Sharing · stops at {ratio}"),
+                &[("ratio", &crate::i18n::decimal(r, 2))],
+            )),
+            ShareNow::Metered => Some(crate::i18n::t("Paused (metered)").to_owned()),
+        }
+    }
+
+    /// Being shared, or paused for a metered connection: Stop stops it.
+    pub fn stoppable(self) -> bool {
+        matches!(self, ShareNow::On { .. } | ShareNow::Metered)
+    }
+}
+
+/// The General tab's "Sharing" row (#2577): a finished torrent's sharing now;
+/// else what it will do once it finishes (`shares`: Keep sharing on and
+/// answered; `asked`: "Keep sharing?" answered; `stops_at`: the share ratio
+/// limit).
+pub fn sharing_row(
+    now: ShareNow,
+    finished: bool,
+    shares: bool,
+    asked: bool,
+    stops_at: Option<f64>,
+) -> String {
+    let t = |s: &'static str| crate::i18n::t(s).to_owned();
+    if finished {
+        return match now {
+            ShareNow::On { .. } => now.text().unwrap_or_default(),
+            ShareNow::Metered => t("Paused while the connection is metered"),
+            ShareNow::Asking => t("Waiting for your answer"),
+            ShareNow::Off => t("Not sharing"),
+        };
+    }
+    match (shares, asked, stops_at) {
+        (true, _, Some(r)) => crate::i18n::fmt(
+            crate::i18n::t("Goes on after the download finishes, until a share ratio of {ratio}"),
+            &[("ratio", &crate::i18n::decimal(r, 2))],
+        ),
+        (true, _, None) => t("Goes on after the download finishes"),
+        (false, false, _) => t("You are asked when the download finishes"),
+        (false, true, _) => t("Stops when the download finishes"),
+    }
 }
 
 /// When a finished torrent stops being shared. Both limits off: share forever.
@@ -85,7 +154,9 @@ impl SharingLimits {
             seeds: settings
                 .torrent_stop_seeds_on
                 .then(|| settings.torrent_stop_seeds.max(1)),
-            stop_when_done: !settings.torrent_keep_sharing,
+            // Finished torrents go on sharing only once the person answered
+            // "Keep sharing?" (#2577); until then they wait for the answer.
+            stop_when_done: !settings.shares_finished(),
         }
     }
 
@@ -507,6 +578,14 @@ struct Job {
     other_seeds: u32,
     /// Set when a share limit took it off the list (`Remove`/`RemoveWithFiles`).
     share_end: Option<ShareEnd>,
+    /// Finished, paused and not shared, waiting for the answer to "Keep
+    /// sharing?" (#2577).
+    asking: bool,
+    /// Paused because the connection is metered (#2577).
+    metered: bool,
+    /// Started by hand although it was finished: it goes on sharing without
+    /// asking.
+    manual: bool,
 }
 
 /// A metadata lookup in progress, polled by the Add torrent sheet. The engine
@@ -663,6 +742,25 @@ pub struct TorrentHub {
     /// The upload cap the settings ask for, kept so a session started again
     /// after an idle stop has it too.
     upload_cap: Mutex<Option<u64>>,
+    /// The automatic cap's last answer (`crate::sharecap`), for the session's
+    /// effective upload limit.
+    auto_cap: Mutex<Option<u64>>,
+    /// The automatic upload cap's state (#2577).
+    share_cap: Mutex<crate::sharecap::UploadCap>,
+    /// The connection's answer on metered networks (`crate::metered`).
+    metered_watch: crate::metered::Watch,
+    /// Finished torrents paused for a metered connection (#2577).
+    metered_gate: Mutex<crate::metered::Gate>,
+    /// Steady clock for the automatic cap's rate.
+    share_started: Instant,
+    /// "Keep sharing" is on and the person was asked (#2577).
+    shares_finished: AtomicBool,
+    /// "Keep sharing" is on (answered or not yet).
+    keep_sharing: AtomicBool,
+    /// Torrent settings → "Use at most half of my upload speed".
+    upload_auto: AtomicBool,
+    /// Torrent settings → "Pause sharing on metered connections".
+    metered_pause: AtomicBool,
     session: Mutex<Option<Arc<mdm_torrent::Torrents>>>,
     startup_error: Option<String>,
     /// Why the last start of the session failed, when it did: the interface
@@ -736,6 +834,17 @@ impl TorrentHub {
             plan,
             stop_idle: AtomicBool::new(settings.torrent_stop_idle),
             upload_cap: Mutex::new(upload_limit(settings)),
+            auto_cap: Mutex::new(None),
+            share_cap: Mutex::new(crate::sharecap::UploadCap::new(
+                settings.torrent_upload_measured.clone(),
+            )),
+            metered_watch: crate::metered::Watch::default(),
+            metered_gate: Mutex::new(crate::metered::Gate::default()),
+            share_started: Instant::now(),
+            shares_finished: AtomicBool::new(settings.shares_finished()),
+            keep_sharing: AtomicBool::new(settings.torrent_keep_sharing),
+            upload_auto: AtomicBool::new(settings.torrent_upload_auto),
+            metered_pause: AtomicBool::new(settings.torrent_metered_pause),
             session: Mutex::new(session),
             startup_error: startup_error.clone(),
             last_error: Mutex::new(startup_error),
@@ -755,13 +864,28 @@ impl TorrentHub {
         self.stop_idle
             .store(settings.torrent_stop_idle, Ordering::Relaxed);
         *self.limits.lock().unwrap() = SharingLimits::of(settings);
-        *self.upload_cap.lock().unwrap() = upload_limit(settings);
+        self.shares_finished
+            .store(settings.shares_finished(), Ordering::Relaxed);
+        self.keep_sharing
+            .store(settings.torrent_keep_sharing, Ordering::Relaxed);
+        self.upload_auto
+            .store(settings.torrent_upload_auto, Ordering::Relaxed);
+        self.metered_pause
+            .store(settings.torrent_metered_pause, Ordering::Relaxed);
+        let auto = if settings.torrent_upload_auto {
+            *self.auto_cap.lock().unwrap()
+        } else {
+            *self.auto_cap.lock().unwrap() = None;
+            None
+        };
+        let effective = crate::sharecap::combine(settings.torrent_upload_limit(), auto);
+        *self.upload_cap.lock().unwrap() = effective;
         let banned = settings.banned_peers();
         if let Ok(mut list) = self.banned.lock() {
             *list = banned.clone();
         }
         if let Some(session) = self.session() {
-            session.set_upload_limit(upload_limit(settings));
+            session.set_upload_limit(effective);
             // Encryption takes effect on the connections made from now on, so
             // the running session gets it too, not only the next one.
             session.set_encryption(settings.torrent_encryption);
@@ -844,6 +968,204 @@ impl TorrentHub {
         self.upload_cap.lock().ok().and_then(|cap| *cap)
     }
 
+    /// The finished torrents that share right now, and all the bytes every
+    /// job has sent (for the automatic cap and the metered gate, #2577).
+    fn sharing_hashes(&self) -> (Vec<String>, u64) {
+        let mut hashes = Vec::new();
+        let mut sent = 0u64;
+        if let Ok(jobs) = self.jobs.lock() {
+            for job in jobs.values() {
+                sent = sent.saturating_add(job.uploaded_total);
+                if job.finished.is_some()
+                    && !job.asking
+                    && !job.metered
+                    && !job.ended
+                    && !job.paused
+                    && job.last.as_ref().is_some_and(|s| s.phase == Phase::Finished)
+                {
+                    if let Some(hash) = &job.hash {
+                        hashes.push(hash.clone());
+                    }
+                }
+            }
+        }
+        (hashes, sent)
+    }
+
+    /// Every 2 s (#2577): sharing's guard rails. The upload limit for all
+    /// torrents (Torrent settings' own and the automatic cap at half the
+    /// measured upload speed, the lower); sharing paused while the
+    /// connection is metered and going on once it isn't. Returns the
+    /// measures when they changed, to keep in the settings.
+    pub fn share_tick(&self, settings: &Settings) -> Option<Vec<crate::sharecap::Measured>> {
+        let (net, _answered) = self.metered_watch.now();
+        let metered_on =
+            settings.torrent_metered_pause && net.as_ref().is_some_and(|n| n.metered);
+        let own = settings.torrent_upload_limit();
+        let network =
+            crate::metered::network_key(net.as_ref().map_or("", |n| n.network.as_str()));
+        let (sharing_now, sent) = self.sharing_hashes();
+        let changed = if settings.torrent_upload_auto {
+            let unix = i64::try_from(crate::task::now_seconds()).unwrap_or(0);
+            let mut cap = self.share_cap.lock().unwrap();
+            let auto = cap.tick(crate::sharecap::Input {
+                now: self.share_started.elapsed().as_secs_f64(),
+                unix,
+                sent,
+                sharing: !sharing_now.is_empty() && !metered_on,
+                network: &network,
+                own,
+            });
+            *self.auto_cap.lock().unwrap() = auto;
+            cap.take_changed()
+        } else {
+            *self.auto_cap.lock().unwrap() = None;
+            None
+        };
+        let auto = *self.auto_cap.lock().unwrap();
+        let effective = crate::sharecap::combine(own, auto);
+        {
+            let mut limit = self.upload_cap.lock().unwrap();
+            if *limit != effective {
+                *limit = effective;
+                if let Some(session) = self.session() {
+                    session.set_upload_limit(effective);
+                }
+            }
+        }
+        let acts = self
+            .metered_gate
+            .lock()
+            .unwrap()
+            .step(metered_on, &sharing_now);
+        if !acts.pause.is_empty() || !acts.resume.is_empty() {
+            if let Ok(mut jobs) = self.jobs.lock() {
+                for job in jobs.values_mut() {
+                    if let Some(hash) = &job.hash {
+                        if acts.pause.contains(hash) {
+                            job.metered = true;
+                        }
+                        if acts.resume.contains(hash) {
+                            job.metered = false;
+                        }
+                    }
+                }
+            }
+            if let Some(session) = self.session() {
+                for hash in acts.pause {
+                    let (session, hash) = (session.clone(), hash);
+                    self.runtime.handle().spawn(async move {
+                        let _ = session.pause(&hash).await;
+                    });
+                }
+                for hash in acts.resume {
+                    let (session, hash) = (session.clone(), hash);
+                    self.runtime.handle().spawn(async move {
+                        let _ = session.resume(&hash).await;
+                    });
+                }
+            }
+        }
+        changed
+    }
+
+    /// Applies "Keep sharing" as chosen or answered (#2577): finished
+    /// torrents share again (those waiting for the answer go on in the
+    /// session; ones stopped meanwhile start again), or stop sharing.
+    pub fn apply_sharing(&self, settings: &Settings) {
+        self.update_settings(settings);
+        let share = settings.shares_finished();
+        let limits = *self.limits.lock().unwrap();
+        let metered_paused = self
+            .metered_gate
+            .lock()
+            .map(|gate| gate.paused())
+            .unwrap_or(false);
+        let mut resume = Vec::new();
+        let mut pause = Vec::new();
+        if let Ok(mut jobs) = self.jobs.lock() {
+            for job in jobs.values_mut() {
+                let Some(hash) = job.hash.clone() else {
+                    continue;
+                };
+                let complete = job.finished.is_some()
+                    || job
+                        .last
+                        .as_ref()
+                        .is_some_and(|s| s.total > 0 && s.done >= s.total);
+                if !complete || job.share_end.is_some() {
+                    continue;
+                }
+                if share {
+                    let secs = job
+                        .finished
+                        .map(|at| at.elapsed().as_secs())
+                        .unwrap_or(0);
+                    let reached = sharing_limit_reached(
+                        job.share,
+                        job.uploaded_total,
+                        job.done().max(1),
+                        secs,
+                        job.idle_secs,
+                        job.other_seeds,
+                        limits,
+                    );
+                    if (job.asking || job.ended) && reached.is_none() {
+                        job.asking = false;
+                        job.ended = false;
+                        job.metered = false;
+                        resume.push(hash);
+                    }
+                } else if job.asking {
+                    // Waiting for the answer, and the answer is no.
+                    job.asking = false;
+                    job.ended = true;
+                } else if !job.ended {
+                    job.metered = false;
+                    job.ended = true;
+                    pause.push(hash);
+                }
+            }
+        }
+        if let Ok(mut gate) = self.metered_gate.lock() {
+            for hash in &resume {
+                gate.forget(hash);
+            }
+            if share && metered_paused {
+                // They share once the connection isn't metered any more.
+                gate.keep(resume.clone());
+                resume.clear();
+            }
+        }
+        if let Some(session) = self.session() {
+            for hash in resume {
+                let (session, hash) = (session.clone(), hash);
+                self.runtime.handle().spawn(async move {
+                    let _ = session.resume(&hash).await;
+                });
+            }
+            for hash in pause {
+                let (session, hash) = (session.clone(), hash);
+                self.runtime.handle().spawn(async move {
+                    let _ = session.pause(&hash).await;
+                });
+            }
+        }
+    }
+
+    /// "Keep sharing?" closed unanswered (#2577): these torrents aren't
+    /// shared, and the question comes again next time.
+    pub fn dismiss_asking(&self) {
+        if let Ok(mut jobs) = self.jobs.lock() {
+            for job in jobs.values_mut() {
+                if job.asking {
+                    job.asking = false;
+                    job.ended = true;
+                }
+            }
+        }
+    }
+
     /// A torrent the saved session already knows (resume data from last run).
     pub fn has(&self, hash: &str) -> bool {
         self.session().is_some_and(|session| session.has(hash))
@@ -872,6 +1194,9 @@ impl TorrentHub {
             last_tick: None,
             other_seeds: 0,
             share_end: None,
+            asking: false,
+            metered: false,
+            manual: false,
         };
         if let Ok(mut jobs) = self.jobs.lock() {
             jobs.insert(id, job);
@@ -967,6 +1292,9 @@ impl TorrentHub {
             last_tick: None,
             other_seeds: 0,
             share_end: None,
+            asking: false,
+            metered: false,
+            manual: false,
         };
         if let Ok(mut jobs) = self.jobs.lock() {
             jobs.insert(id, job);
@@ -1078,6 +1406,9 @@ impl TorrentHub {
             last_tick: None,
             other_seeds: 0,
             share_end: None,
+            asking: false,
+            metered: false,
+            manual: false,
         };
         if let Ok(mut jobs) = self.jobs.lock() {
             jobs.insert(id, job);
@@ -1126,30 +1457,81 @@ impl TorrentHub {
         let mut jobs = self.jobs.lock().ok()?;
         let job = jobs.get_mut(&id)?;
         let session = self.session();
-        if let (Some(session), Some(hash)) = (session.as_ref(), job.hash.as_deref()) {
-            if let Some(stats) = session.seen(hash) {
-                let now = Instant::now();
-                // Uploads restart at zero on resume; count every new byte.
-                let new_bytes = stats.uploaded.saturating_sub(job.last_uploaded);
-                job.uploaded_total = job.uploaded_total.saturating_add(new_bytes);
-                job.last_uploaded = stats.uploaded;
-                if stats.phase == Phase::Finished && job.finished.is_none() {
-                    job.finished = Some(now);
-                    job.idle_secs = 0;
-                    job.last_tick = Some(now);
-                }
-                if let Some(previous) = job.last_tick {
-                    let elapsed = now.duration_since(previous).as_secs();
-                    if new_bytes == 0 {
-                        job.idle_secs = job.idle_secs.saturating_add(elapsed);
-                    } else {
-                        job.idle_secs = 0;
+        let known = job.hash.clone();
+        let seen = match (&session, known.as_deref()) {
+            (Some(session), Some(hash)) => session.seen(hash),
+            _ => None,
+        };
+        if let Some(stats) = seen {
+            let now = Instant::now();
+            // Uploads restart at zero on resume; count every new byte.
+            let new_bytes = stats.uploaded.saturating_sub(job.last_uploaded);
+            job.uploaded_total = job.uploaded_total.saturating_add(new_bytes);
+            job.last_uploaded = stats.uploaded;
+            if stats.phase == Phase::Finished && job.finished.is_none() {
+                job.finished = Some(now);
+                job.idle_secs = 0;
+                job.last_tick = Some(now);
+                // Never asked yet (#2577): it waits, paused and not shared,
+                // for the answer to "Keep sharing?".
+                let need_ask = self.keep_sharing.load(Ordering::Relaxed)
+                    && !self.shares_finished.load(Ordering::Relaxed)
+                    && !job.manual
+                    && !job.ended;
+                if need_ask && !job.asking {
+                    job.asking = true;
+                    if let (Some(session), Some(hash)) =
+                        (session.as_ref().cloned(), known.as_ref().cloned())
+                    {
+                        self.runtime.handle().spawn(async move {
+                            let _ = session.pause(&hash).await;
+                        });
                     }
-                    job.last_tick = Some(now);
                 }
-                job.other_seeds = stats.other_seeds;
-                job.last = Some(stats);
+            } else if stats.phase == Phase::Paused
+                && !job.paused
+                && job.finished.is_none()
+                && stats.total > 0
+                && stats.done >= stats.total
+            {
+                // A finished torrent restored from the last run (paused in
+                // the session): what its sharing does is decided now.
+                job.finished = Some(now);
+                job.idle_secs = 0;
+                job.last_tick = Some(now);
+                if job.manual || self.shares_finished.load(Ordering::Relaxed) {
+                    let held = known.as_deref().is_some_and(|hash| {
+                        self.metered_gate
+                            .lock()
+                            .map(|gate| gate.holds(hash))
+                            .unwrap_or(false)
+                    });
+                    if held {
+                        job.metered = true;
+                    } else if let (Some(session), Some(hash)) =
+                        (session.as_ref().cloned(), known.as_ref().cloned())
+                    {
+                        self.runtime.handle().spawn(async move {
+                            let _ = session.resume(&hash).await;
+                        });
+                    }
+                } else if self.keep_sharing.load(Ordering::Relaxed) {
+                    job.asking = true;
+                } else {
+                    job.ended = true;
+                }
             }
+            if let Some(previous) = job.last_tick {
+                let elapsed = now.duration_since(previous).as_secs();
+                if new_bytes == 0 {
+                    job.idle_secs = job.idle_secs.saturating_add(elapsed);
+                } else {
+                    job.idle_secs = 0;
+                }
+                job.last_tick = Some(now);
+            }
+            job.other_seeds = stats.other_seeds;
+            job.last = Some(stats);
         }
         let stats = job.last.clone();
         let name = job.name.clone();
@@ -1171,6 +1553,7 @@ impl TorrentHub {
                 peers: 0,
                 other_seeds: job.other_seeds,
                 share_end: job.share_end,
+                sharing: ShareNow::Off,
             });
         }
         if job.hash.is_none() {
@@ -1187,6 +1570,7 @@ impl TorrentHub {
                 peers: 0,
                 other_seeds: job.other_seeds,
                 share_end: job.share_end,
+                sharing: ShareNow::Off,
             });
         }
         let Some(stats) = stats else {
@@ -1203,12 +1587,20 @@ impl TorrentHub {
                 peers: 0,
                 other_seeds: job.other_seeds,
                 share_end: job.share_end,
+                sharing: ShareNow::Off,
             });
         };
         if ended {
-            return Some(snapshot(job, name, State::Done));
+            return Some(snapshot(job, name, State::Done, ShareNow::Off));
         }
-        let state = match stats.phase {
+        let state = if (job.asking || job.metered)
+            && matches!(stats.phase, Phase::Finished | Phase::Paused)
+        {
+            // Waiting for "Keep sharing?", or paused while the connection is
+            // metered: finished, not moving, shown as complete (#2577).
+            State::Done
+        } else {
+            match stats.phase {
             Phase::Error => State::Failed(
                 stats
                     .error
@@ -1218,6 +1610,10 @@ impl TorrentHub {
             Phase::Paused => {
                 if paused {
                     State::Paused
+                } else if job.finished.is_some() {
+                    // Finished, and between a pause and a resume (metered
+                    // connection, restored row): not an error.
+                    State::Done
                 } else {
                     State::Failed(
                         stats
@@ -1243,6 +1639,11 @@ impl TorrentHub {
                 );
                 if reached.is_some() {
                     job.ended = true;
+                    if let Some(hash) = job.hash.as_deref() {
+                        if let Ok(mut gate) = self.metered_gate.lock() {
+                            gate.forget(hash);
+                        }
+                    }
                     let then = share_end(job.share);
                     if then != ShareEnd::Stop {
                         job.share_end = Some(then);
@@ -1267,8 +1668,22 @@ impl TorrentHub {
             }
             _ if paused => State::Paused,
             _ => State::Running,
+            }
         };
-        Some(snapshot(job, name, state))
+        let sharing = if job.ended || job.share_end.is_some() {
+            ShareNow::Off
+        } else if job.asking {
+            ShareNow::Asking
+        } else if job.metered {
+            ShareNow::Metered
+        } else if stats.phase == Phase::Finished {
+            ShareNow::On {
+                stops_at: job.share.map_or(limits.ratio, |s| s.limits().ratio),
+            }
+        } else {
+            ShareNow::Off
+        };
+        Some(snapshot(job, name, state, sharing))
     }
 
     /// The selected torrent's peers, trackers, piece map and files, as last
@@ -1318,6 +1733,8 @@ impl TorrentHub {
                 return;
             };
             job.paused = true;
+            job.asking = false;
+            job.metered = false;
             job.hash.clone()
         };
         if let (Some(session), Some(hash)) = (self.session(), hash) {
@@ -1339,6 +1756,13 @@ impl TorrentHub {
             };
             job.paused = false;
             job.ended = false;
+            job.asking = false;
+            job.metered = false;
+            // A finished torrent started by hand goes on sharing without
+            // asking (#2577).
+            if job.finished.is_some() {
+                job.manual = true;
+            }
             if job.failed.is_some() && job.hash.is_some() {
                 job.failed = None;
             }
@@ -1571,6 +1995,11 @@ impl TorrentHub {
         let Some(job) = job else {
             return;
         };
+        if let Some(hash) = job.hash.as_deref() {
+            if let Ok(mut gate) = self.metered_gate.lock() {
+                gate.forget(hash);
+            }
+        }
         if let (Some(session), Some(hash)) = (self.session(), job.hash) {
             self.runtime.handle().spawn(async move {
                 let _ = session.remove(&hash, delete_files).await;
@@ -1650,7 +2079,7 @@ impl Job {
     }
 }
 
-fn snapshot(job: &Job, name: String, state: State) -> Progress {
+fn snapshot(job: &Job, name: String, state: State, sharing: ShareNow) -> Progress {
     let stats = job.last.as_ref();
     Progress {
         state,
@@ -1665,6 +2094,7 @@ fn snapshot(job: &Job, name: String, state: State) -> Progress {
         peers: stats.map_or(0, |s| s.peers_live),
         other_seeds: job.other_seeds,
         share_end: job.share_end,
+        sharing,
     }
 }
 
@@ -1714,6 +2144,52 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("mdm-gpui-{}-{name}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    /// #2577: the General tab's Sharing row and the list's status say what a
+    /// finished torrent's sharing is doing, or what it will do before the
+    /// question is answered.
+    #[test]
+    fn sharing_text_and_row_say_what_sharing_does() {
+        assert_eq!(ShareNow::Off.text(), None);
+        assert_eq!(ShareNow::Asking.text(), None);
+        assert_eq!(ShareNow::On { stops_at: None }.text().as_deref(), Some("Sharing"));
+        assert!(ShareNow::On { stops_at: Some(1.0) }
+            .text()
+            .unwrap()
+            .contains("1.00"));
+        assert!(ShareNow::Metered
+            .text()
+            .unwrap()
+            .contains("metered"));
+        assert!(ShareNow::On { stops_at: None }.stoppable());
+        assert!(ShareNow::Metered.stoppable());
+        assert!(!ShareNow::Asking.stoppable());
+
+        assert_eq!(
+            sharing_row(ShareNow::Asking, true, false, false, Some(1.0)),
+            crate::i18n::t("Waiting for your answer")
+        );
+        assert_eq!(
+            sharing_row(ShareNow::Off, true, true, true, Some(1.0)),
+            crate::i18n::t("Not sharing")
+        );
+        assert_eq!(
+            sharing_row(ShareNow::Off, false, false, false, Some(1.0)),
+            crate::i18n::t("You are asked when the download finishes")
+        );
+        assert_eq!(
+            sharing_row(ShareNow::Off, false, false, true, None),
+            crate::i18n::t("Stops when the download finishes")
+        );
+        assert_eq!(
+            sharing_row(ShareNow::Off, false, true, true, None),
+            crate::i18n::t("Goes on after the download finishes")
+        );
+        assert_eq!(
+            sharing_row(ShareNow::On { stops_at: None }, true, true, true, None),
+            crate::i18n::t("Sharing")
+        );
     }
 
     /// #2813: the kept `.torrent` copied where the user chose, whole even when

@@ -99,6 +99,9 @@ pub(crate) struct Row {
     /// "Retrying in 16 s (1 of 3)" for a failed download about to start again
     /// by itself (#2694), which takes the status chip's place.
     pub(crate) retry: Option<String>,
+    /// What a finished torrent's sharing is doing now (#2577): its status
+    /// text ("Sharing", "Paused (metered)").
+    pub(crate) sharing: mdm_core::torrent::ShareNow,
 }
 
 impl Row {
@@ -122,6 +125,7 @@ impl Row {
             added: task.added,
             selected,
             retry: task.retry_text(std::time::Instant::now()),
+            sharing: task.sharing,
         }
     }
 }
@@ -787,7 +791,9 @@ fn status_cell(t: &Tokens, row: &Row) -> AnyElement {
     // A failed download that starts again by itself says when, in its status
     // rather than in a lane of its own (#2694).
     let retrying = row.retry.is_some();
-    let (label, bg, fg) = crate::shell::status_look(t, row.status);
+    let (base, bg, fg) = crate::shell::status_look(t, row.status);
+    // A finished torrent that shares says so in its status (#2577).
+    let label = row.sharing.text().unwrap_or_else(|| base.to_owned());
     div()
         .px_2()
         .rounded(layout::RADIUS_SM)
@@ -795,7 +801,7 @@ fn status_cell(t: &Tokens, row: &Row) -> AnyElement {
         .text_color(fg)
         .text_xs()
         .truncate()
-        .child(row.retry.clone().unwrap_or_else(|| label.to_owned()))
+        .child(row.retry.clone().unwrap_or(label))
         .when(retrying, |this| this.flex_shrink_0())
         .into_any_element()
 }

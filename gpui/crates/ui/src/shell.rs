@@ -456,6 +456,15 @@ pub struct Shell {
     pub(crate) sendto_device: Entity<InputState>,
     pub(crate) sendto_link: Entity<InputState>,
     pub(crate) torrent_trackers: Entity<InputState>,
+    /// Options → Torrents → watched folder for .torrent files (#2738).
+    pub(crate) torrent_watch_dir: Entity<InputState>,
+    pub(crate) _torrent_watch_dir_subscription: Subscription,
+    /// The watched folder's .torrent files already handled.
+    pub(crate) torrent_watch: mdm_core::torrentwatch::Watch,
+    /// The start check (#2544) runs once per window, beside the window's thread.
+    pub(crate) start_check_started: bool,
+    /// Its files being looked up to add without asking.
+    pub(crate) watch_probes: Vec<(std::path::PathBuf, mdm_core::torrent::Probe)>,
     pub(crate) torrent_ratio: Entity<InputState>,
     pub(crate) torrent_blocklist: Entity<InputState>,
     pub(crate) torrent_port: Entity<InputState>,
@@ -1016,6 +1025,23 @@ impl Shell {
                 },
             ));
         }
+        let torrent_watch_dir = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(tr("None"))
+                .default_value(settings.torrent_watch_dir.clone())
+        });
+        let torrent_watch_dir_subscription = cx.subscribe_in(
+            &torrent_watch_dir,
+            window,
+            |this: &mut Self, state, event: &InputEvent, _window, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.settings.torrent_watch_dir =
+                        state.read(cx).value().trim().to_owned();
+                    this.persist_settings();
+                    cx.notify();
+                }
+            },
+        );
         let torrent_trackers = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder("udp://tracker.example.org:6969/announce, one per line")
@@ -1290,6 +1316,11 @@ impl Shell {
             sendto_link,
             torrent_trackers,
             _torrent_trackers_subscription: torrent_trackers_subscription,
+            torrent_watch_dir,
+            _torrent_watch_dir_subscription: torrent_watch_dir_subscription,
+            torrent_watch: Default::default(),
+            watch_probes: Vec::new(),
+            start_check_started: false,
             torrent_ratio,
             torrent_blocklist,
             torrent_port,
@@ -1427,6 +1458,10 @@ impl Shell {
                         shell.take_tray_actions(window, cx);
                         shell.open_pending_add(window, cx);
                         shell.poll_remote(cx);
+                        if !shell.start_check_started {
+                            shell.start_check_started = true;
+                            shell.start_start_check(window, cx);
+                        }
                         shell.take_video_events(window, cx);
                         // The helper writes `hello` notes from its own
                         // process; pick them up while the settings page is
@@ -1453,6 +1488,7 @@ impl Shell {
                         shell.poll_videos(window, cx);
                         shell.poll_galleries(window, cx);
                         shell.poll_torrent_probe(cx);
+                        shell.watch_tick(window, cx);
                         shell.poll_aria2(cx);
                         shell.poll_torrents(window, cx);
                         // Options → Torrent settings: with nothing running, the

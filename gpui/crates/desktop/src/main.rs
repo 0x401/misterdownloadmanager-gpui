@@ -72,6 +72,7 @@ fn run_tray_command(cmd: TrayCmd, cx: &mut App) {
             let action = match other {
                 TrayCmd::AddUrl => mdm_ui::TrayAction::AddUrl,
                 TrayCmd::Batch => mdm_ui::TrayAction::Batch,
+                TrayCmd::OpenTorrent => mdm_ui::TrayAction::OpenTorrent,
                 TrayCmd::BatchClipboard => mdm_ui::TrayAction::BatchClipboard,
                 TrayCmd::LimiterOn => mdm_ui::TrayAction::Limiter(true),
                 TrayCmd::LimiterOff => mdm_ui::TrayAction::Limiter(false),
@@ -110,7 +111,11 @@ fn cli_command() -> Option<Result<(), String>> {
 fn link_from_args() -> Option<String> {
     std::env::args().skip(1).find(|arg| {
         let lower = arg.to_ascii_lowercase();
-        lower.starts_with("http://") || lower.starts_with("https://")
+        lower.starts_with("http://")
+            || lower.starts_with("https://")
+            // A .torrent opened with MDM (Finder, another program's "Open
+            // with", the command line) opens the Add torrent sheet (#3077).
+            || (lower.ends_with(".torrent") && std::path::Path::new(arg).is_file())
     })
 }
 

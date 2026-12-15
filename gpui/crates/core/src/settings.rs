@@ -116,6 +116,9 @@ pub struct BuiltinCategoryEdit {
     /// File types as the Options field shows them, when edited.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub types: Option<String>,
+    /// The sites it takes files from, as typed (#385; None: every site).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sites: Option<String>,
     /// Hidden from the sidebar and Options, and takes no new files.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub deleted: bool,
@@ -278,6 +281,10 @@ pub struct Settings {
     /// The window's last place and size: `(x, y, width, height)` in logical
     /// pixels. None until the window has been moved or resized once.
     pub window: Option<(f32, f32, f32, f32)>,
+    /// Start checks the user turned off with "Don't show this again" (#2544):
+    /// a check's id (`helpers`).
+    #[serde(default)]
+    pub start_checks_off: Vec<String>,
     /// Let programs on this computer list and control downloads through the
     /// command channel (the automation API, the CLI and MCP).
     #[serde(default)]
@@ -345,6 +352,14 @@ pub struct Settings {
     /// The user's own trackers, added to every new public torrent (#1959).
     #[serde(default)]
     pub torrent_extra_trackers: Vec<String>,
+    /// Torrent settings → "Watch this folder for .torrent files" (#2738):
+    /// empty (the default): none. Each .torrent new there is added.
+    #[serde(default)]
+    pub torrent_watch_dir: String,
+    /// … "Add them without asking": straight to the save folder, started,
+    /// instead of Add torrent for each (off by default).
+    #[serde(default)]
+    pub torrent_watch_quiet: bool,
     /// Keep sharing a finished torrent (Options → Torrent settings).
     #[serde(default = "on_by_default")]
     pub torrent_keep_sharing: bool,
@@ -762,6 +777,7 @@ impl Default for Settings {
             mark_downloads: default_mark_downloads(),
             proxy: ProxySettings::default(),
             window: None,
+            start_checks_off: Vec::new(),
             confirm_delete: true,
             delete_for_good: false,
             launch_on_startup: false,
@@ -773,6 +789,8 @@ impl Default for Settings {
             video_cookies_profile: String::new(),
             video_cookies_file: String::new(),
             torrent_extra_trackers: Vec::new(),
+            torrent_watch_dir: String::new(),
+            torrent_watch_quiet: false,
             torrent_keep_sharing: true,
             torrent_incoming: true,
             torrent_create_folder: true,
@@ -862,15 +880,42 @@ impl Settings {
             .collect()
     }
 
-    /// Which built-in category a file belongs to after the user's edits.
-    /// Custom categories are checked by their folder in `destination_for`.
+    /// The sites a built-in category is limited to, as Options writes them
+    /// (#385); empty: every site.
+    pub fn builtin_sites(&self, category: Category) -> Vec<String> {
+        self.builtin_edit(category.key())
+            .and_then(|e| e.sites.as_deref())
+            .map(crate::custom_categories::split_sites)
+            .unwrap_or_default()
+    }
+
+    /// Which built-in category a file belongs to after the user's edits, when
+    /// no site is known: categories limited to sites take nothing (`#385`).
     pub fn category_of(&self, name: &str) -> Category {
+        self.category_of_site(name, None)
+    }
+
+    /// Which built-in category a file from `host` belongs to after the user's
+    /// edits: a category limited to sites takes its file types only from
+    /// those hosts, so a category made for one site leaves the same file type
+    /// from another to the category it would have gone to anyway (#385).
+    pub fn category_of_site(&self, name: &str, host: Option<&str>) -> Category {
         let ext = name
             .rsplit_once('.')
             .map(|(_, e)| e.to_ascii_lowercase())
             .unwrap_or_default();
         for category in Category::ALL {
             if self.builtin_deleted(category.key()) {
+                continue;
+            }
+            let sites = self.builtin_sites(category);
+            if !sites.is_empty()
+                && !host.is_some_and(|h| {
+                    sites
+                        .iter()
+                        .any(|pattern| crate::custom_categories::site_matches(pattern, h))
+                })
+            {
                 continue;
             }
             let hit = self.category_types(category).into_iter().any(|pattern| {
@@ -903,20 +948,28 @@ impl Settings {
         self.max_active.clamp(MIN_ACTIVE, MAX_ACTIVE) as usize
     }
 
-    /// Where a file with this name should go: its category's own folder when
-    /// it has one, else the general one.
+    /// Where a file with this name should go when its site isn't known: its
+    /// category's own folder when it has one, else the general one.
     pub fn destination_for(&self, name: &str) -> PathBuf {
+        self.destination_for_site(name, None)
+    }
+
+    /// Where a file from `host` should go (#385): the user's categories first
+    /// (a category limited to sites only matches those), then the built-in
+    /// category's folder, else the general one.
+    pub fn destination_for_site(&self, name: &str, host: Option<&str>) -> PathBuf {
         // One folder for everything: every category's own folder is kept for
         // when the switch is turned off again.
         if self.one_folder {
             return self.save_to.clone();
         }
-        if let Some(custom) = crate::custom_categories::for_name(&self.custom_categories, name)
+        if let Some(custom) =
+            crate::custom_categories::for_name_at(&self.custom_categories, name, host)
             && let Some(folder) = &custom.folder
         {
             return folder.clone();
         }
-        let category = self.category_of(name);
+        let category = self.category_of_site(name, host);
         self.rules
             .iter()
             .find(|rule| rule.category == category)
@@ -1544,6 +1597,9 @@ mod tests {
             video_cookies_profile: "default-release".into(),
             video_cookies_file: "/tmp/cookies.txt".into(),
             torrent_extra_trackers: vec!["udp://tracker.example.org:6969/announce".into()],
+            torrent_watch_dir: "/tmp/watch".into(),
+            torrent_watch_quiet: true,
+            start_checks_off: vec!["helpers".into()],
             torrent_keep_sharing: false,
             torrent_incoming: false,
             torrent_create_folder: false,
@@ -1734,12 +1790,14 @@ mod tests {
             category: "video".into(),
             name: Some("Films".into()),
             types: Some("MKV WEBM".into()),
+            sites: None,
             deleted: false,
         });
         settings.builtin_categories.push(BuiltinCategoryEdit {
             category: "music".into(),
             name: None,
             types: None,
+            sites: None,
             deleted: true,
         });
         assert_eq!(settings.category_name(Category::Video), "Films");
@@ -1755,6 +1813,48 @@ mod tests {
         assert_eq!(loaded.builtin_categories, settings.builtin_categories);
         assert_eq!(loaded.category_of("clip.mkv"), Category::Video);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// #385: a built-in or custom category limited to sites takes its file
+    /// types only from those hosts; another host falls back to the category
+    /// it would have gone to anyway.
+    #[test]
+    fn a_category_can_be_limited_to_sites() {
+        let mut settings = Settings::default();
+        settings.save_to = PathBuf::from("/tmp/all");
+        settings.builtin_categories.push(BuiltinCategoryEdit {
+            category: "video".into(),
+            name: None,
+            types: None,
+            sites: Some("clips.test *.media.test".into()),
+            deleted: false,
+        });
+        assert_eq!(
+            settings.destination_for_site("a.mkv", Some("clips.test")),
+            PathBuf::from("/tmp/all")
+        );
+        assert_eq!(
+            settings.category_of_site("a.mkv", Some("cdn.media.test")),
+            Category::Video
+        );
+        assert_eq!(
+            settings.category_of_site("a.mkv", Some("other.test")),
+            Category::Other
+        );
+        settings.custom_categories.push(crate::custom_categories::CustomCategory {
+            name: "Books".into(),
+            types: vec!["pdf".into()],
+            sites: "books.test".into(),
+            folder: Some(PathBuf::from("/tmp/books")),
+        });
+        assert_eq!(
+            settings.destination_for_site("a.pdf", Some("books.test")),
+            PathBuf::from("/tmp/books")
+        );
+        assert_eq!(
+            settings.destination_for_site("a.pdf", Some("other.test")),
+            PathBuf::from("/tmp/all")
+        );
     }
 
     /// The shared settings round-trip through the original's own spellings,

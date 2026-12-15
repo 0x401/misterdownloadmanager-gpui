@@ -5710,6 +5710,7 @@ dependencies = [
  "brotli-decompressor 6.4.2",
  "chrono",
  "craft-i18n",
+ "libc",
  "mdm-aria2",
  "mdm-debrid",
  "mdm-engine",

@@ -82,6 +82,8 @@ pub fn has_queued_commands() -> bool {
 pub enum TrayAction {
     AddUrl,
     Batch,
+    /// File → "Open torrent file" (#3077): several `.torrent` files at once.
+    OpenTorrent,
     BatchClipboard,
     Limiter(bool),
     Scheduler,

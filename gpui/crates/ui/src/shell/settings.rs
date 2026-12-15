@@ -17,6 +17,9 @@ use gpui_kit::component::Disableable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
+use gpui_kit::component::notification::Notification;
+use gpui_kit::component::scroll::ScrollableElement as _;
+use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::radio::{Radio, RadioGroup};
 use gpui_kit::component::setting::SettingItem;
 use gpui_kit::component::{Sizable as _, h_flex, v_flex};
@@ -68,6 +71,7 @@ pub(crate) enum SettingsDialogKind {
         key: Option<String>,
         name: Entity<InputState>,
         types: Entity<InputState>,
+        sites: Entity<InputState>,
         folder: Entity<InputState>,
         /// A typed name has to re-render OK's enabled state.
         _subscription: Subscription,
@@ -93,6 +97,20 @@ pub(crate) enum SettingsDialogKind {
     /// Options → General → "Test browser integration...": what stands between
     /// a browser and this copy, in the order a connection needs it.
     TestBrowser { checks: Vec<BrowserCheck> },
+    /// Options → Export / Import settings (#1891): what importing a text
+    /// would change, with a box each for the changes to make.
+    Import {
+        incoming: mdm_core::settingsio::Incoming,
+        changes: Vec<mdm_core::settingsio::Change>,
+        ticked: Vec<bool>,
+    },
+    /// What the start check found missing (#2544): the helpers' folder, with
+    /// Check again, Open folder, Help and Not now.
+    StartCheck {
+        text: String,
+        folder: Option<PathBuf>,
+        dont_show: bool,
+    },
 }
 
 /// One line of Test browser integration: what was checked, and how it went.
@@ -141,17 +159,18 @@ fn builtin_entry_mut<'a>(
             category: key.to_owned(),
             name: None,
             types: None,
+            sites: None,
             deleted: false,
         });
     settings.builtin_categories.last_mut().unwrap()
 }
 
-/// An edit that says nothing any more (shipped name and types, not deleted)
-/// goes, just as the original stores only what the user changed.
+/// An edit that says nothing any more (shipped name, types and sites, not
+/// deleted) goes, just as the original stores only what the user changed.
 fn tidy_builtin(settings: &mut mdm_core::settings::Settings) {
     settings
         .builtin_categories
-        .retain(|e| e.name.is_some() || e.types.is_some() || e.deleted);
+        .retain(|e| e.name.is_some() || e.types.is_some() || e.sites.is_some() || e.deleted);
 }
 
 /// Restore the five by-file-type categories as shipped: names, types, folders
@@ -173,7 +192,12 @@ fn upper_types(types: &[String]) -> String {
         .join(" ")
 }
 
-fn custom_category(name: &str, types: &str, folder: &str) -> mdm_core::custom_categories::CustomCategory {
+fn custom_category(
+    name: &str,
+    types: &str,
+    sites: &str,
+    folder: &str,
+) -> mdm_core::custom_categories::CustomCategory {
     mdm_core::custom_categories::CustomCategory {
         name: name.to_owned(),
         types: types
@@ -183,6 +207,7 @@ fn custom_category(name: &str, types: &str, folder: &str) -> mdm_core::custom_ca
                 (!ext.is_empty()).then_some(ext)
             })
             .collect(),
+        sites: mdm_core::custom_categories::split_sites(sites).join(" "),
         folder: (!folder.trim().is_empty()).then(|| PathBuf::from(folder.trim())),
     }
 }
@@ -368,6 +393,46 @@ pub(crate) fn set_save_category_types(
     }
 }
 
+/// The sites a category is limited to, as its box shows them (#385).
+pub(crate) fn category_sites_text(settings: &mdm_core::settings::Settings, key: &str) -> String {
+    if key == "general" {
+        return String::new();
+    }
+    if let Some(category) = category_from_key(key) {
+        return settings.builtin_sites(category).join(" ");
+    }
+    settings
+        .custom_categories
+        .iter()
+        .find(|c| c.name == key)
+        .map(|c| mdm_core::custom_categories::split_sites(&c.sites).join(" "))
+        .unwrap_or_default()
+}
+
+pub(crate) fn set_save_category_sites(
+    settings: &mut mdm_core::settings::Settings,
+    key: &str,
+    value: &str,
+) {
+    if category_readonly(key) {
+        return;
+    }
+    let sites = mdm_core::custom_categories::split_sites(value).join(" ");
+    if let Some(category) = category_from_key(key) {
+        let same = settings.builtin_sites(category).join(" ") == sites;
+        builtin_entry_mut(settings, key).sites = (!same).then_some(sites);
+        tidy_builtin(settings);
+        return;
+    }
+    if let Some(custom) = settings
+        .custom_categories
+        .iter_mut()
+        .find(|c| c.name == key)
+    {
+        custom.sites = sites;
+    }
+}
+
 /// Add a category with a free name, then let its inline fields fill it in.
 pub(crate) fn add_save_category(settings: &mut mdm_core::settings::Settings) -> String {
     let mut name = tr("Add category").to_owned();
@@ -381,7 +446,7 @@ pub(crate) fn add_save_category(settings: &mut mdm_core::settings::Settings) -> 
         name = format!("{} {}", tr("Add category"), n);
         n += 1;
     }
-    settings.custom_categories.push(custom_category(&name, "", ""));
+    settings.custom_categories.push(custom_category(&name, "", "", ""));
     name
 }
 
@@ -563,6 +628,10 @@ impl Shell {
             .as_deref()
             .map(|key| category_types_text(&self.settings, key))
             .unwrap_or_default();
+        let sites = editing
+            .as_deref()
+            .map(|key| category_sites_text(&self.settings, key))
+            .unwrap_or_default();
         let folder = editing
             .as_deref()
             .map(|key| save_category_folder(&self.settings, key))
@@ -570,6 +639,7 @@ impl Shell {
 
         let name = cx.new(|cx| InputState::new(window, cx).default_value(name));
         let types = cx.new(|cx| InputState::new(window, cx).default_value(types));
+        let sites = cx.new(|cx| InputState::new(window, cx).default_value(sites));
         let folder = cx.new(|cx| InputState::new(window, cx).default_value(folder));
 
         // OK greys while the name is empty or another category's, so typing
@@ -588,6 +658,7 @@ impl Shell {
                 key: editing,
                 name,
                 types,
+                sites,
                 folder,
                 _subscription: subscription,
             },
@@ -739,6 +810,23 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if let Some(SettingsDialog {
+            kind: SettingsDialogKind::StartCheck { dont_show, .. },
+            ..
+        }) = self.surfaces.settings_dialog.take()
+        {
+            if dont_show {
+                if !self
+                    .settings
+                    .start_checks_off
+                    .iter()
+                    .any(|id| id == "helpers")
+                {
+                    self.settings.start_checks_off.push("helpers".to_owned());
+                    self.persist_settings();
+                }
+            }
+        }
         self.surfaces.settings_dialog = None;
         window.focus(&self.focus.clone(), cx);
         cx.notify();
@@ -777,17 +865,19 @@ impl Shell {
                 key,
                 name,
                 types,
+                sites,
                 folder,
                 ..
             } => {
                 let value = name.read(cx).value().trim().to_owned();
                 let types = types.read(cx).value().to_string();
+                let sites = sites.read(cx).value().to_string();
                 let folder = folder.read(cx).value().to_string();
                 match key {
                     None => {
                         self.settings
                             .custom_categories
-                            .push(custom_category(&value, &types, &folder));
+                            .push(custom_category(&value, &types, &sites, &folder));
                         self.save_category = value;
                     }
                     Some(key) => {
@@ -796,6 +886,7 @@ impl Shell {
                         if !category_readonly(&old) {
                             key = rename_save_category(&mut self.settings, &key, &value);
                             set_save_category_types(&mut self.settings, &key, &types);
+                            set_save_category_sites(&mut self.settings, &key, &sites);
                         }
                         set_save_category_folder(&mut self.settings, &key, &folder);
                         // A custom category's key is its name: keep the open
@@ -851,6 +942,31 @@ impl Shell {
             }
             // Nothing to save: the checks are read at each opening.
             SettingsDialogKind::TestBrowser { .. } => {}
+            SettingsDialogKind::Import {
+                incoming,
+                changes,
+                ticked,
+            } => {
+                let (next, count) =
+                    mdm_core::settingsio::apply(&self.settings, &incoming, &changes, &ticked);
+                if count > 0 {
+                    self.settings = next;
+                }
+            }
+            SettingsDialogKind::StartCheck {
+                folder,
+                dont_show,
+                ..
+            } => {
+                self.settings
+                    .start_checks_off
+                    .retain(|id| id != "helpers");
+                if dont_show {
+                    self.settings.start_checks_off.push("helpers".to_owned());
+                }
+                self.persist_settings();
+                self.ask_start_check(folder, true, window, cx);
+            }
         }
         self.persist_settings();
         window.focus(&self.focus.clone(), cx);
@@ -873,8 +989,12 @@ impl Shell {
             SettingsDialogKind::Keys { .. } => tr("Keys"),
             SettingsDialogKind::Panels { .. } => tr("Download panels"),
             SettingsDialogKind::TestBrowser { .. } => tr("Test browser integration"),
+            SettingsDialogKind::Import { .. } => tr("Import settings"),
+            SettingsDialogKind::StartCheck { .. } => tr("Helpers' folder"),
         };
         let mut disabled = false;
+        let mut ok_label: Option<String> = None;
+        let mut cancel_label: Option<&'static str> = None;
         let body: AnyElement = match &dialog.kind {
             SettingsDialogKind::Addresses { input } => v_flex()
                 .gap_3()
@@ -884,6 +1004,7 @@ impl Shell {
                 key,
                 name,
                 types,
+                sites,
                 folder,
                 ..
             } => {
@@ -934,6 +1055,22 @@ impl Shell {
                             .text_color(t.text_tertiary)
                             .child(tr(
                                 "Extensions separated by spaces, for example MP4 MKV R0*",
+                            )),
+                    )
+                    .child(row(
+                        "Sites:",
+                        Input::new(sites)
+                            .w_full()
+                            .disabled(readonly)
+                            .into_any_element(),
+                    ))
+                    .child(
+                        div()
+                            .pl(rems(5.5))
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child(tr(
+                                "Addresses separated by spaces, for example a.com *.a.com; empty takes files from every site",
                             )),
                     )
                     .child(row(
@@ -1155,6 +1292,132 @@ impl Shell {
                         .child(div().flex_1().min_w_0().text_sm().child(check.text.clone()))
                 }))
                 .into_any_element(),
+            SettingsDialogKind::Import {
+                changes,
+                ticked,
+                ..
+            } => {
+                let total = changes.len();
+                let count = ticked.iter().filter(|on| **on).count();
+                disabled = count == 0;
+                ok_label = Some(fmt(
+                    tr("Apply {n} of {total}"),
+                    &[("n", &count.to_string()), ("total", &total.to_string())],
+                ));
+                let mut list = v_flex().gap_2().max_h(rems(18.0)).overflow_y_scrollbar();
+                for (ix, change) in changes.iter().enumerate() {
+                    let on = ticked.get(ix).copied().unwrap_or(false);
+                    let mut row = v_flex().gap_0p5().child(
+                        Checkbox::new(("import-change", ix as u32))
+                            .label(change.label.clone())
+                            .checked(on)
+                            .disabled(change.unreadable)
+                            .on_click(cx.listener(move |this, checked: &bool, _window, cx| {
+                                if let Some(dialog) = this.surfaces.settings_dialog.as_mut()
+                                    && let SettingsDialogKind::Import { ticked, .. } = &mut dialog.kind
+                                    && let Some(slot) = ticked.get_mut(ix)
+                                {
+                                    *slot = *checked;
+                                }
+                                cx.notify();
+                            })),
+                    );
+                    let mut detail = format!(
+                        "{}  →  {}",
+                        i18n::ltr(&change.before),
+                        i18n::ltr(&change.after)
+                    );
+                    if change.unreadable {
+                        detail.push_str(" · ");
+                        detail.push_str(tr("Can't be read here: left as it is"));
+                    }
+                    row = row.child(
+                        div()
+                            .pl(rems(1.5))
+                            .text_xs()
+                            .text_color(t.text_secondary)
+                            .child(detail),
+                    );
+                    list = list.child(row);
+                }
+                v_flex()
+                    .gap_3()
+                    .child(
+                        div().text_sm().child(i18n::tn(
+                            count as u64,
+                            "This import changes {n} setting. Check it, then choose Apply.",
+                            "This import changes {n} settings. Check them, then choose Apply.",
+                        )),
+                    )
+                    .when(
+                        matches!(&dialog.kind, SettingsDialogKind::Import { incoming, .. } if incoming.newer()),
+                        |this| {
+                            this.child(
+                                div().text_xs().text_color(t.text_secondary).child(tr(
+                                    "They come from a newer Mister Download Manager: what this version doesn't know is kept for when it is updated.",
+                                )),
+                            )
+                        },
+                    )
+                    .child(list)
+                    .into_any_element()
+            }
+            SettingsDialogKind::StartCheck {
+                text,
+                folder,
+                dont_show,
+            } => {
+                ok_label = Some(tr("Check again").to_owned());
+                cancel_label = Some(tr("Not now"));
+                let opened = folder.clone();
+                v_flex()
+                    .gap_3()
+                    .child(div().text_sm().child(text.clone()))
+                    .child(
+                        Checkbox::new("start-check-dont-show")
+                            .label(tr("Don't show this again"))
+                            .checked(*dont_show)
+                            .on_click(cx.listener(|this, checked: &bool, _window, cx| {
+                                if let Some(dialog) = this.surfaces.settings_dialog.as_mut()
+                                    && let SettingsDialogKind::StartCheck { dont_show, .. } =
+                                        &mut dialog.kind
+                                {
+                                    *dont_show = *checked;
+                                }
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        h_flex()
+                            .gap_2()
+                            .when_some(opened, |this, folder| {
+                                this.child(
+                                    Button::new("start-check-open-folder")
+                                        .label(tr("Open folder"))
+                                        .small()
+                                        .on_click(cx.listener(move |_this, _: &ClickEvent, _w, _cx| {
+                                            let mut path = folder.as_path();
+                                            while !path.exists() {
+                                                match path.parent() {
+                                                    Some(parent) if parent != path => path = parent,
+                                                    _ => break,
+                                                }
+                                            }
+                                            crate::shell::open_with(path, false);
+                                        })),
+                                )
+                            })
+                            .child(
+                                Button::new("start-check-help")
+                                    .label(tr("Help"))
+                                    .small()
+                                    .on_click(cx.listener(|_this, _: &ClickEvent, _w, _cx| {
+                                        crate::shell::open_url(mdm_core::startcheck::HELP_URL);
+                                    })),
+                            ),
+                    )
+                    .into_any_element()
+            }
         };
         div()
             .absolute()
@@ -1193,7 +1456,7 @@ impl Shell {
                             .gap_2()
                             .child(
                                 Button::new("settings-dialog-cancel")
-                                    .label(tr("Cancel"))
+                                    .label(cancel_label.unwrap_or_else(|| tr("Cancel")))
                                     .ghost()
                                     .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                                         this.close_settings_dialog(window, cx);
@@ -1201,7 +1464,9 @@ impl Shell {
                             )
                             .child(
                                 Button::new("settings-dialog-ok")
-                                    .label(if deleting { tr("Delete") } else { tr("OK") })
+                                    .label(ok_label.unwrap_or_else(|| {
+                                        if deleting { tr("Delete") } else { tr("OK") }.to_owned()
+                                    }))
                                     .primary()
                                     .disabled(disabled)
                                     .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
@@ -1211,6 +1476,236 @@ impl Shell {
                     ),
             )
             .into_any_element()
+    }
+
+    /// The start check (#2544): asks the helpers' folder off the window's
+    /// thread, then shows what is missing. Turned off with "Don't show this
+    /// again", it isn't asked.
+    pub(crate) fn start_start_check(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self
+            .settings
+            .start_checks_off
+            .iter()
+            .any(|id| id == "helpers")
+        {
+            return;
+        }
+        self.ask_start_check(None, false, window, cx);
+    }
+
+    fn ask_start_check(
+        &mut self,
+        folder: Option<PathBuf>,
+        still: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        cx.spawn_in(window, async move |this, cx| {
+            let (found, dir) = cx
+                .background_executor()
+                .spawn(async { mdm_core::startcheck::check_helpers() })
+                .await;
+            let _ = this.update_in(cx, |shell, window, cx| {
+                let folder = dir.or(folder);
+                match found {
+                    mdm_core::startcheck::Found::Ok(_) | mdm_core::startcheck::Found::Skipped(_) => {
+                        if still {
+                            shell.close_settings_dialog(window, cx);
+                        }
+                    }
+                    mdm_core::startcheck::Found::Missing(lack) => {
+                        let Some((_, text)) =
+                            mdm_core::startcheck::explain_helpers(&lack, folder.as_deref())
+                        else {
+                            return;
+                        };
+                        let text = if still {
+                            format!("{}\n\n{}", text, tr("MDM checked again: it is still so."))
+                        } else {
+                            text
+                        };
+                        let kept = matches!(
+                            shell.surfaces.settings_dialog.as_ref().map(|d| &d.kind),
+                            Some(SettingsDialogKind::StartCheck { dont_show: true, .. })
+                        );
+                        let focus = cx.focus_handle();
+                        window.focus(&focus, cx);
+                        shell.surfaces.settings_dialog = Some(SettingsDialog {
+                            kind: SettingsDialogKind::StartCheck {
+                                text,
+                                folder,
+                                dont_show: kept,
+                            },
+                            focus,
+                        });
+                        cx.notify();
+                    }
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Options → General → "Export to a file...": saves the settings as text
+    /// in the file picked (#1891).
+    pub(crate) fn export_settings_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let prompt = tr("Export settings").to_string();
+        cx.spawn_in(window, async move |this, cx| {
+            let picked = cx
+                .background_executor()
+                .spawn(async move {
+                    crate::shell::pick_save_path(&prompt, mdm_core::settingsio::FILE_NAME)
+                })
+                .await;
+            let Some(path) = picked else {
+                return;
+            };
+            let _ = this.update_in(cx, |shell, window, cx| {
+                let title = tr("Export settings");
+                let text = mdm_core::settingsio::export(&shell.settings);
+                match std::fs::write(&path, text) {
+                    Ok(()) => {
+                        let file = std::path::Path::new(&path)
+                            .file_name()
+                            .map(|n| n.to_string_lossy().into_owned())
+                            .unwrap_or_else(|| path.clone());
+                        window.push_notification(
+                            Notification::info(fmt(
+                                tr("Saved to {file}."),
+                                &[("file", &data(file))],
+                            ))
+                            .title(title),
+                            cx,
+                        );
+                    }
+                    Err(e) => window.push_notification(
+                        Notification::error(fmt(
+                            tr("The settings could not be saved: {error}"),
+                            &[("error", &data(e))],
+                        ))
+                        .title(title),
+                        cx,
+                    ),
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Options → General → "Copy as text": puts the settings on the clipboard.
+    pub(crate) fn copy_settings_text(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let title = tr("Export settings");
+        let text = mdm_core::settingsio::export(&self.settings);
+        let copied = arboard::Clipboard::new()
+            .ok()
+            .is_some_and(|mut clipboard| clipboard.set_text(text).is_ok());
+        if copied {
+            window.push_notification(
+                Notification::info(tr(
+                    "Copied. Paste them in the other MDM with Paste text.",
+                ))
+                .title(title),
+                cx,
+            );
+        } else {
+            window.push_notification(
+                Notification::error(tr("The clipboard is busy: try again.")).title(title),
+                cx,
+            );
+        }
+        let _ = cx;
+    }
+
+    /// Options → General → "Import from a file...": reads the file picked and
+    /// shows what it would change (#1891).
+    pub(crate) fn import_settings_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let prompt = tr("Import settings").to_string();
+        cx.spawn_in(window, async move |this, cx| {
+            let picked = cx
+                .background_executor()
+                .spawn(async move {
+                    let path = crate::shell::pick_import_file(&prompt)?;
+                    Some(mdm_core::settingsio::read_file(std::path::Path::new(&path)))
+                })
+                .await;
+            let Some(result) = picked else {
+                return;
+            };
+            let _ = this.update_in(cx, |shell, window, cx| {
+                let title = tr("Import settings");
+                match result {
+                    Ok(text) => shell.start_import_text(text, window, cx),
+                    Err(e) => window.push_notification(
+                        Notification::error(fmt(
+                            tr("The file could not be read: {error}"),
+                            &[("error", &data(e))],
+                        ))
+                        .title(title),
+                        cx,
+                    ),
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Options → General → "Paste text": reads settings copied from another
+    /// MDM on the clipboard.
+    pub(crate) fn paste_settings_text(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match crate::shell::read_clipboard() {
+            Some(text) if !text.trim().is_empty() => self.start_import_text(text, window, cx),
+            _ => {
+                let title = tr("Import settings");
+                window.push_notification(
+                    Notification::error(tr(
+                        "The clipboard holds no text. Copy the settings first.",
+                    ))
+                    .title(title),
+                    cx,
+                );
+            }
+        }
+    }
+
+    /// Takes the text an import came from, works out what it changes and shows
+    /// the review; says so when nothing would or the text isn't settings.
+    pub(crate) fn start_import_text(
+        &mut self,
+        text: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let title = tr("Import settings");
+        let incoming = match mdm_core::settingsio::read(&text) {
+            Ok(incoming) => incoming,
+            Err(refused) => {
+                window.push_notification(
+                    Notification::error(refused.text()).title(title),
+                    cx,
+                );
+                return;
+            }
+        };
+        let review = mdm_core::settingsio::review(&self.settings, &incoming);
+        if review.is_empty() {
+            window.push_notification(
+                Notification::info(tr("These settings are already the same here.")).title(title),
+                cx,
+            );
+            return;
+        }
+        let ticked = review.changes.iter().map(|c| !c.unreadable).collect();
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
+        self.surfaces.settings_dialog = Some(SettingsDialog {
+            kind: SettingsDialogKind::Import {
+                incoming,
+                changes: review.changes,
+                ticked,
+            },
+            focus,
+        });
+        cx.notify();
     }
 
     /// The settings window: gpui-kit's Settings component supplies the

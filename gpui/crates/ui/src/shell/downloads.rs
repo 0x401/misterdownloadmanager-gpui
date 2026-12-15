@@ -685,8 +685,11 @@ impl Shell {
         self.next_id += 1;
         let id = self.next_id;
         let hint = name.unwrap_or_else(|| file_hint(&url));
-        // The browser's folder wins; otherwise the category rules decide.
-        let dir = dir.unwrap_or_else(|| self.settings.destination_for(&hint));
+        // The browser's folder wins; otherwise the category rules decide,
+        // taking the page the file comes from into account (#385).
+        let site = mdm_core::custom_categories::site_host(None, referer.as_deref(), &url);
+        let dir = dir
+            .unwrap_or_else(|| self.settings.destination_for_site(&hint, site.as_deref()));
 
         // The row exists before anything is fetched, so the list shows it at once.
         let mut row = Task::new(id, hint, dir);
@@ -828,6 +831,134 @@ impl Shell {
         self.persist();
         self.surfaces.add = None;
         cx.notify();
+    }
+
+    /// Torrent settings' watched folder (#2738): each .torrent new there opens
+    /// Add torrent, or, with "Add them without asking", is looked up and added
+    /// straight away. Called once a tick; the folder is looked at every 5 s.
+    pub(crate) fn watch_tick(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let mut finished = Vec::new();
+        let mut pending = std::mem::take(&mut self.watch_probes);
+        pending.retain(|(path, probe)| match probe.take() {
+            Some(answer) => {
+                finished.push((path.clone(), answer));
+                false
+            }
+            None => true,
+        });
+        self.watch_probes = pending;
+        for (path, answer) in finished {
+            self.watch_add(&path, answer, window, cx);
+        }
+        let dir = self.settings.torrent_watch_dir.trim().to_owned();
+        if dir.is_empty() {
+            return;
+        }
+        let state = mdm_core::store::data_dir().join("torrent");
+        let found = self.torrent_watch.due(
+            std::path::Path::new(&dir),
+            Some(&state),
+            std::time::Instant::now(),
+        );
+        for path in found {
+            if !self.settings.torrent_watch_quiet {
+                self.open_add_url(path.display().to_string(), window, cx);
+                continue;
+            }
+            let name = path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let file = i18n::isolate(&name);
+            let failure = match self.torrent.as_ref() {
+                None => Some(super::overlays::torrent_start_failure(None)),
+                Some(hub) => match mdm_core::torrent::TorrentHub::file_source(&path.display().to_string()) {
+                    None => Some(tr("Torrent files could not be read.").to_owned()),
+                    Some(source) => match hub.probe(source) {
+                        Some(probe) => {
+                            self.watch_probes.push((path.clone(), probe));
+                            None
+                        }
+                        None => Some(super::overlays::torrent_start_failure(Some(hub))),
+                    },
+                },
+            };
+            if let Some(why) = failure {
+                let text = fmt(
+                    tr("{file} was not added: {error}"),
+                    &[("file", &file), ("error", &data(&why))],
+                );
+                window.push_notification(
+                    Notification::error(text).title(tr("Watched folder")),
+                    cx,
+                );
+            }
+        }
+    }
+
+    /// A watched folder's .torrent, looked up, added without asking: every
+    /// file, to the save folder, started. Not when the list has it, or files of
+    /// its names are already in the folder (nothing is written into them
+    /// unasked); what stops it is said.
+    fn watch_add(
+        &mut self,
+        path: &std::path::Path,
+        answer: Result<mdm_core::torrent::Meta, String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let file = i18n::isolate(&name);
+        let why = match answer {
+            Err(e) => e,
+            Ok(meta) => {
+                if self
+                    .tasks
+                    .iter()
+                    .any(|task| task.torrent_hash.as_deref() == Some(meta.info_hash.as_str()))
+                {
+                    return;
+                }
+                let dir = self.settings.save_to.clone();
+                if meta.existing_in(&dir).is_empty() {
+                    let row_name = meta.name.clone();
+                    self.start_torrent_meta(
+                        meta,
+                        path.display().to_string(),
+                        dir,
+                        row_name,
+                        true,
+                        None,
+                        false,
+                        cx,
+                    );
+                    window.push_notification(
+                        Notification::info(fmt(
+                            tr("Added from the watched folder ({file})"),
+                            &[("file", &file)],
+                        ))
+                        .title(tr("Watched folder")),
+                        cx,
+                    );
+                    return;
+                }
+                fmt(
+                    tr("files of its names are already in {folder}"),
+                    &[("folder", &i18n::ltr(&dir.display().to_string()))],
+                )
+            }
+        };
+        let text = fmt(
+            tr("{file} was not added: {error}"),
+            &[("file", &file), ("error", &data(&why))],
+        );
+        window.push_notification(
+            Notification::error(text).title(tr("Watched folder")),
+            cx,
+        );
     }
 
     /// Starts waiting downloads while there is room to run them. Called whenever

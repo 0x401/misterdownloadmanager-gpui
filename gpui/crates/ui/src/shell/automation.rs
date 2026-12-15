@@ -34,6 +34,25 @@ impl Shell {
                     self.surfaces.pending_add_url = Some(String::new());
                     self.surfaces.pending_add_context = None;
                 }
+                crate::TrayAction::OpenTorrent => {
+                    // Several .torrent files at once (#3077): their Add
+                    // torrent sheets open one after the other.
+                    let prompt = tr("Open torrent file").to_string();
+                    cx.spawn_in(window, async move |this, cx| {
+                        let picked = cx
+                            .background_executor()
+                            .spawn(async move {
+                                crate::shell::pick_torrent_files(&prompt)
+                            })
+                            .await;
+                        let _ = this.update_in(cx, |shell, window, cx| {
+                            for path in picked {
+                                shell.open_add_url(path, window, cx);
+                            }
+                        });
+                    })
+                    .detach();
+                }
                 crate::TrayAction::Batch | crate::TrayAction::BatchClipboard => {
                     let added = self.queue_clipboard_links();
                     // Options → Downloads → "Show queue selection panel on

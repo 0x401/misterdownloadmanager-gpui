@@ -110,6 +110,51 @@ pub(crate) fn pick_cookie_file(prompt: &str) -> Option<String> {
     pick_path(prompt, false)
 }
 
+/// A settings file picked to import (Options → Export / Import settings,
+/// #1891); None when cancelled.
+pub(crate) fn pick_import_file(prompt: &str) -> Option<String> {
+    pick_path(prompt, false)
+}
+
+/// Several `.torrent` files picked at once (Open torrent file, #3077): the
+/// paths in the order the dialog lists them; empty when cancelled or when the
+/// system has no such dialog.
+pub(crate) fn pick_torrent_files(prompt: &str) -> Vec<String> {
+    let quoted = prompt.replace('\\', "\\\\").replace('"', "\\\"");
+    #[cfg(target_os = "macos")]
+    let output = {
+        let script = format!(
+            "set out to \"\"\nrepeat with f in (choose file with prompt \"{quoted}\" of type {{\"public.torrent\"}} with multiple selections allowed)\nset out to out & POSIX path of f & linefeed\nend repeat\nreturn out"
+        );
+        std::process::Command::new("osascript")
+            .arg("-e")
+            .arg(script)
+            .output()
+            .ok()
+    };
+    #[cfg(not(target_os = "macos"))]
+    let output = std::process::Command::new("zenity")
+        .arg("--file-selection")
+        .arg("--multiple")
+        .arg("--separator=\n")
+        .arg(format!("--title={prompt}"))
+        .arg("--file-filter=Torrent files | *.torrent *.TORRENT")
+        .output()
+        .ok();
+    let Some(output) = output else {
+        return Vec::new();
+    };
+    if !output.status.success() {
+        return Vec::new();
+    }
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
 /// Where the user wants a file written (Torrent → Save .torrent file as...,
 /// #2813): the system's own Save dialog, with `suggested` as its name. None
 /// when it was cancelled or there is no such dialog.
@@ -210,6 +255,14 @@ pub(crate) fn rank(status: Status) -> u8 {
 /// Serialize a browser answer to the one JSON line its helper expects.
 pub(crate) fn json_line<T: serde::Serialize>(answer: &T) -> String {
     serde_json::to_string(answer).unwrap_or_else(|_| "{}".into())
+}
+
+/// Opens an address in the system's browser (the start check's Help page).
+pub(crate) fn open_url(url: &str) {
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("open").arg(url).spawn();
+    #[cfg(not(target_os = "macos"))]
+    let _ = std::process::Command::new("xdg-open").arg(url).spawn();
 }
 
 pub(crate) fn open_with(path: &std::path::Path, reveal: bool) {

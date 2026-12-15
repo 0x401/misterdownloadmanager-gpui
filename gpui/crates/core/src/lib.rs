@@ -31,9 +31,12 @@ pub mod schedule;
 pub mod selection;
 pub mod siterules;
 pub mod settings;
+pub mod settingsio;
+pub mod startcheck;
 pub mod store;
 pub mod task;
 pub mod torrent;
+pub mod torrentwatch;
 pub mod video;
 
 pub use i18n::{mark, t, tc, tn};

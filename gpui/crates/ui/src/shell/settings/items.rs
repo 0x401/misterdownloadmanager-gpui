@@ -440,7 +440,78 @@ pub(crate) fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
         keys_item(entity.clone()),
         menu_items_item(entity.clone()),
         panels_item(entity.clone()),
+        transfer_item(entity),
     ]
+}
+
+/// Options → Export / Import settings (#1891): export to a file or the
+/// clipboard, import from a file or the clipboard, and what never goes in it.
+fn transfer_item(entity: Entity<Shell>) -> SettingItem {
+    block_item(
+        entity,
+        tr("Export / Import settings"),
+        vec![
+            tr("Export settings"),
+            tr("Import settings"),
+            tr("Export to a file..."),
+            tr("Copy as text"),
+            tr("Import from a file..."),
+            tr("Paste text"),
+        ],
+        |_shell, t, cx| {
+            v_flex()
+                .gap_3()
+                .child(
+                    h_flex()
+                        .gap_2()
+                        .child(
+                            Button::new("settings-export-file")
+                                .label(tr("Export to a file..."))
+                                .small()
+                                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                    this.export_settings_file(window, cx);
+                                })),
+                        )
+                        .child(
+                            Button::new("settings-copy-text")
+                                .label(tr("Copy as text"))
+                                .small()
+                                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                    this.copy_settings_text(window, cx);
+                                })),
+                        ),
+                )
+                .child(
+                    h_flex()
+                        .gap_2()
+                        .child(
+                            Button::new("settings-import-file")
+                                .label(tr("Import from a file..."))
+                                .small()
+                                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                    this.import_settings_file(window, cx);
+                                })),
+                        )
+                        .child(
+                            Button::new("settings-paste-text")
+                                .label(tr("Paste text"))
+                                .small()
+                                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                    this.paste_settings_text(window, cx);
+                                })),
+                        ),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(t.text_tertiary)
+                        .child(tr(
+                            "Never included: passwords and sign-ins (they stay in the system's keychain), addresses that carry a sign-in or a private key, the download list, and what belongs to this computer, such as window positions and trusted certificates.",
+                        )),
+                )
+                .into_any_element()
+        },
+    )
 }
 
 /// "Shortcut to show or hide window:" with its box, which records the next
@@ -1291,11 +1362,35 @@ pub(crate) fn complex_items(
             )
             .disabled(readonly)
             .keywords([tr("Save to"), tr("File types:")]);
+            let sites_getter = entity.clone();
+            let sites_setter = entity.clone();
+            let sites_item = SettingItem::new(
+                tr("Sites:"),
+                SettingField::input(
+                    move |app: &App| {
+                        app.read_entity(&sites_getter, |shell, _| {
+                            super::category_sites_text(&shell.settings, &shell.save_category)
+                                .into()
+                        })
+                    },
+                    move |value: gpui_kit::SharedString, app: &mut App| {
+                        app.update_entity(&sites_setter, |shell, cx| {
+                            let key = shell.save_category.clone();
+                            super::set_save_category_sites(&mut shell.settings, &key, &value);
+                            shell.persist_settings();
+                            cx.notify();
+                        });
+                    },
+                ),
+            )
+            .disabled(readonly)
+            .keywords([tr("Save to"), tr("Sites:")]);
             let category = save_cat_label;
             vec![
                 category_tabs,
                 name_item,
                 types_item,
+                sites_item,
                 {
                     let getter = entity.clone();
                     SettingItem::render(move |_options, window, app| {
@@ -1869,13 +1964,73 @@ pub(crate) fn complex_items(
                 },
             ),
             row_item(
-                entity,
+                entity.clone(),
                 tr("Custom trackers"),
                 vec![tr("Trackers"), tr("Torrents"), tr("Public")],
                 |shell, _t, _cx| {
                     Input::new(&shell.torrent_trackers)
                         .small()
                         .w(rems(18.0))
+                        .into_any_element()
+                },
+            ),
+            row_item(
+                entity.clone(),
+                tr("Add the .torrent files saved in this folder:"),
+                vec![tr("Watched folder"), ".torrent", "watch"],
+                |shell, _t, cx| {
+                    h_flex()
+                        .gap_2()
+                        .items_center()
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .child(Input::new(&shell.torrent_watch_dir).w_full()),
+                        )
+                        .child(
+                            Button::new("torrent-watch-browse")
+                                .small()
+                                .label(tr("Browse"))
+                                .on_click(cx.listener(|_this, _: &ClickEvent, window, cx| {
+                                    let prompt = tr("Watched folder for .torrent files").to_string();
+                                    cx.spawn_in(window, async move |this, cx| {
+                                        let picked = cx
+                                            .background_executor()
+                                            .spawn(async move { crate::shell::pick_folder(&prompt) })
+                                            .await;
+                                        if let Some(path) = picked {
+                                            let _ = this.update_in(cx, |shell, window, cx| {
+                                                shell.torrent_watch_dir.update(cx, |state, cx| {
+                                                    state.set_value(&path, window, cx)
+                                                });
+                                                shell.settings.torrent_watch_dir = path;
+                                                shell.persist_settings();
+                                                cx.notify();
+                                            });
+                                        }
+                                    })
+                                    .detach();
+                                })),
+                        )
+                        .into_any_element()
+                },
+            ),
+            row_item(
+                entity,
+                tr("Add them without asking (every file, to the Torrents folder)"),
+                vec![tr("Watched folder"), ".torrent", "watch"],
+                |shell, _t, cx| {
+                    h_flex()
+                        .gap_3()
+                        .items_center()
+                        .child(shell.bool_switch_named(
+                            "torrent-watch-quiet",
+                            tr("Add them without asking (every file, to the Torrents folder)"),
+                            shell.settings.torrent_watch_quiet,
+                            cx,
+                            |this, on| this.settings.torrent_watch_quiet = on,
+                        ))
                         .into_any_element()
                 },
             ),
@@ -1942,6 +2097,7 @@ pub(crate) fn section_keywords(section: Section) -> Vec<&'static str> {
             "private",
             "delete confirmation",
             "General",
+            "Export / Import settings",
         ],
         Section::FileTypes => vec![
             "File types",
@@ -1954,6 +2110,7 @@ pub(crate) fn section_keywords(section: Section) -> Vec<&'static str> {
             "Category",
             "New",
             "Edit...",
+            "Sites:",
             "Folder",
             "Browse",
             "General",
@@ -2016,6 +2173,8 @@ pub(crate) fn section_keywords(section: Section) -> Vec<&'static str> {
             "Port",
             "LSD",
             "trackers",
+            "Watched folder",
+            ".torrent",
         ],
         Section::Remote => vec!["Remote control", "remote", "pairing", "port", "phone"],
     }

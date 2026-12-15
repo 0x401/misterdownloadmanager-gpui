@@ -27,6 +27,7 @@ pub enum TrayCmd {
     Click(Option<(i32, i32)>),
     AddUrl,
     Batch,
+    OpenTorrent,
     BatchClipboard,
     LimiterOn,
     LimiterOff,
@@ -82,6 +83,7 @@ impl Tray {
         add(&menu, "Add new download", TrayCmd::AddUrl);
         add(&menu, "Add batch download", TrayCmd::Batch);
         add(&menu, "Add batch download from clipboard", TrayCmd::BatchClipboard);
+        add(&menu, "Open torrent file", TrayCmd::OpenTorrent);
         let downloads_label = "Downloads in progress";
         let downloads = Submenu::new(tr(downloads_label), false);
         menu.append(&downloads).ok();

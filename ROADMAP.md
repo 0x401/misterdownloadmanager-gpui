@@ -86,7 +86,6 @@ Everything below ships together, in version 0.5.0.
   translations, marked for review; a person's rows untouched)
 - ✅ The texts added since then (the phone app, torrents, Windows 7, the video helpers) translated
   into every language, about 190 per language (machine translations, marked for review)
-- ✅ The texts added for 0.6 (Statistics, torrents, the link grabber, delete options) translated into every language, 250 to 300 per language (machine translations, marked for review); the release workflow now stops when any language lacks a text
 - ✅ The translation tool moved to a current model after its old one was retired, so new texts keep
   reaching every language
 - ✅ Weblate counts machine translations as translated (waiting for review) and a person's checks
@@ -3526,6 +3525,10 @@ These ship in a later version, when they're ready.
 
 ### Being built
 
+- ✅ The texts added for 0.6 (Statistics, torrents, the link grabber, delete options) translated
+  into every language, 250 to 300 per language (machine translations, marked for review); the
+  release workflow now stops when any language lacks a text
+  ([#3256](https://github.com/anefzaoui/misterdownloadmanager/issues/3256))
 - ✅ Help: what a download's error means and what to do (403 Forbidden, 404, an expired link, a
   busy server, a missing drive), why a download starts before Start Download, the two windows a
   download opens, and one Download complete window for many downloads

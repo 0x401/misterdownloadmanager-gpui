@@ -701,6 +701,7 @@ impl Shell {
         self.video_state.clear();
         self.video_install = false;
         self.video_runtime_missing = false;
+        self.video_outdated = false;
         if self.surfaces.add.as_ref().is_some_and(|sheet| sheet.gallery) {
             return;
         }
@@ -1482,6 +1483,49 @@ impl Shell {
                         cx.notify();
                     })),
             );
+        }
+        if self.video_outdated {
+            // #2973: the look-up failed with words meaning the system's
+            // yt-dlp is out of date (MDM never updates that copy); offer
+            // MDM's own copy, kept up to date, and the help page.
+            let help = mdm_core::browser_reply::helper_updates_help(i18n::code());
+            column = column.child(
+                h_flex()
+                    .gap_2()
+                    .items_center()
+                    .flex_wrap()
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child(tr("Your system's yt-dlp may be out of date; MDM updates its own copy.")),
+                    )
+                    .child(
+                        Button::new("video-outdated-help")
+                            .label(tr("How to fix it"))
+                            .ghost()
+                            .small()
+                            .on_click(cx.listener(move |_this, _: &ClickEvent, _window, cx| {
+                                super::open_url(&help);
+                                cx.notify();
+                            })),
+                    ),
+            );
+            if mdm_core::video::can_install_own_ytdlp() {
+                column = column.child(
+                    Button::new("use-mdm-ytdlp")
+                        .label(tr("Use MDM's own copy"))
+                        .primary()
+                        .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                            if let Some(hub) = &this.video {
+                                hub.install(&this.settings.proxy);
+                                this.video_state = tr("Installing the video tool…").into();
+                                this.video_outdated = false;
+                            }
+                            cx.notify();
+                        })),
+                );
+            }
         }
         if let Some(lookup) = &self.video_lookup {
             column = column.child(

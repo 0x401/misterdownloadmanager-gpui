@@ -287,6 +287,48 @@ pub fn lookup_error(e: &str, cookies: bool, private: bool) -> String {
     format!("{e}\n\n{}", crate::i18n::t(advice))
 }
 
+/// Why a look-up failed, in words, and whether it is the failure of an
+/// outdated system yt-dlp that MDM's own copy can replace (#2973).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LookupFailure {
+    pub message: String,
+    /// The error looks like an outdated yt-dlp, MDM ran the system's copy
+    /// (which MDM never updates itself), and helpers aren't frozen.
+    pub outdated_system_ytdlp: bool,
+}
+
+impl LookupFailure {
+    /// A failure that says nothing about the tool's age (a playlist, a
+    /// panicked thread).
+    fn plain(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            outdated_system_ytdlp: false,
+        }
+    }
+
+    /// `e` is yt-dlp's own failure text; `system_ytdlp` whether the look-up
+    /// ran the system's copy. A missing JavaScript runtime keeps its own
+    /// remedy and never counts as outdated.
+    fn of(e: &str, cookies: bool, private: bool, system_ytdlp: bool) -> Self {
+        let runtime_missing = mdm_tools::proc::runtime_missing_failure(e);
+        let outdated_system_ytdlp = !runtime_missing
+            && system_ytdlp
+            && !mdm_tools::helpers_frozen()
+            && mdm_tools::autoupdate::outdated(mdm_tools::autoupdate::Tool::YtDlp, e);
+        Self {
+            message: lookup_error(e, cookies, private),
+            outdated_system_ytdlp,
+        }
+    }
+}
+
+/// The button that installs MDM's own yt-dlp (instead of an outdated system
+/// copy) is only offered where MDM has a build to install (#2973).
+pub fn can_install_own_ytdlp() -> bool {
+    mdm_tools::ytdlp_asset().is_some()
+}
+
 /// What yt-dlp needs from the browser's request, in the engine's own form.
 /// The stock app's `videodlg::from_browser` does the same; that crate isn't a
 /// dependency here, so the small mapping lives in the shared core instead.
@@ -343,10 +385,10 @@ pub fn merge_external_subs(video: &mut mdm_tools::resolve::Video, subs: &[mdm_ip
 /// What the hub tells the UI through its channel.
 #[derive(Clone, Debug)]
 pub enum Event {
-    Lookup(Result<Lookup, String>),
+    Lookup(Result<Lookup, LookupFailure>),
     /// A look-up the browser's quality menu asked for, carrying its token so
     /// the UI can answer the right menu.
-    LookupTagged { token: String, result: Result<Lookup, String> },
+    LookupTagged { token: String, result: Result<Lookup, LookupFailure> },
     /// yt-dlp is missing: the UI offers to install it.
     NeedInstall,
     Installed {
@@ -472,6 +514,7 @@ impl VideoHub {
         };
         let keep = token.is_some();
         let browser_menu = token.is_some();
+        let system_ytdlp = installed.is_system();
         let born = std::time::Instant::now();
         let list_tx = tx.clone();
         self.runtime.spawn(async move {
@@ -486,7 +529,12 @@ impl VideoHub {
                     Err(e) => {
                         let sent = !from.jar.is_empty()
                             || from.cookies.as_deref().is_some_and(|c| !c.trim().is_empty());
-                        return Err(lookup_error(&e.to_string(), sent, from.private));
+                        return Err(LookupFailure::of(
+                            &e.to_string(),
+                            sent,
+                            from.private,
+                            system_ytdlp,
+                        ));
                     }
                 };
                 match looked {
@@ -547,22 +595,21 @@ impl VideoHub {
                         if keep {
                             // The browser's quality menu only offers single
                             // videos; point the person at the app's window.
-                            Err(crate::i18n::t(
+                            Err(LookupFailure::plain(crate::i18n::t(
                                 "This is a playlist: open it in the app to choose its videos",
-                            )
-                            .to_owned())
+                            )))
                         } else {
                             let _ = list_tx.send(Event::ListPage {
                                 title: list.title,
                                 total: list.total,
                             });
-                            Err(String::new())
+                            Err(LookupFailure::plain(String::new()))
                         }
                     }
                 }
             })
             .await
-            .unwrap_or_else(|e| Err(e.to_string()));
+            .unwrap_or_else(|e| Err(LookupFailure::plain(e.to_string())));
             let event = match token {
                 Some(token) => Event::LookupTagged { token, result: answer },
                 None => Event::Lookup(answer),
@@ -948,6 +995,24 @@ mod tests {
         assert!(private.contains("Private-window"));
         let unknown = "some obscure yt-dlp failure";
         assert_eq!(lookup_error(unknown, false, false), unknown);
+    }
+
+    #[test]
+    fn outdated_system_ytdlp_failure_is_recognised() {
+        let reload = "yt-dlp failed: [youtube] aqz-KE-bpKQ: The page needs to be reloaded.";
+        let system = LookupFailure::of(reload, false, false, true);
+        assert!(system.outdated_system_ytdlp, "system yt-dlp outdated failure");
+        assert!(system.message.contains("The page needs to be reloaded"));
+        // MDM's own copy is kept up to date by MDM: no note about the system's.
+        assert!(!LookupFailure::of(reload, false, false, false).outdated_system_ytdlp);
+        // A missing JavaScript runtime keeps its own remedy and takes precedence.
+        let runtime = "yt-dlp failed: [youtube] x: Requested format is not available (no supported JavaScript runtime)";
+        assert!(!LookupFailure::of(runtime, false, false, true).outdated_system_ytdlp);
+        // A refusal a newer yt-dlp can't help (private video).
+        assert!(!LookupFailure::of("yt-dlp failed: [youtube] x: Private video.", false, false, true)
+            .outdated_system_ytdlp);
+        // A plain failure (playlist, thread panic) never claims outdated yt-dlp.
+        assert!(!LookupFailure::plain("This is a playlist").outdated_system_ytdlp);
     }
 
     #[test]

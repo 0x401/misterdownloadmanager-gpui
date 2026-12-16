@@ -90,9 +90,10 @@ pub fn js_runtime_notice() -> VideoNotice {
     }
 }
 
-/// Our help page's address for a JavaScript runtime, in `lang`. English lives
-/// at the root, the other catalogs under their folder, as on the website.
-pub fn js_runtime_help(lang: &str) -> String {
+/// Our help page's address for a section of the video help page, in `lang`.
+/// English lives at the root, the other catalogs under their folder, as on
+/// the website.
+pub fn video_help(lang: &str, section: &str) -> String {
     let folder = match lang.to_ascii_lowercase().as_str() {
         "zh-hans" | "de" | "fr" | "es" | "pt-br" | "ru" | "ar" | "ja" | "ko" | "tr" | "it"
         | "id" | "vi" | "hi" | "fa" | "pl" | "uk" | "nl" | "th" | "bn" => {
@@ -101,7 +102,31 @@ pub fn js_runtime_help(lang: &str) -> String {
         "pt" => "/pt-br".to_owned(),
         _ => String::new(),
     };
-    format!("https://misterdownloadmanager.com{folder}/help/video.html#javascript-runtime")
+    format!("https://misterdownloadmanager.com{folder}/help/video.html#{section}")
+}
+
+/// Our help page's address for a JavaScript runtime, in `lang`.
+pub fn js_runtime_help(lang: &str) -> String {
+    video_help(lang, "javascript-runtime")
+}
+
+/// Our help page's address for how MDM updates its own helpers (#2973).
+pub fn helper_updates_help(lang: &str) -> String {
+    video_help(lang, "helper-updates")
+}
+
+/// The note the browser's quality menu shows when a failed look-up ran the
+/// system's yt-dlp and the error looks like an outdated yt-dlp (#2973), with
+/// its help page.
+pub fn outdated_system_ytdlp_notice() -> VideoNotice {
+    VideoNotice {
+        text: crate::i18n::t(
+            "Your system's yt-dlp may be out of date; MDM updates its own copy.",
+        )
+        .to_owned(),
+        link: crate::i18n::t("How to fix it").to_owned(),
+        url: helper_updates_help(crate::i18n::code()),
+    }
 }
 
 /// What the browser's quality menu asks yt-dlp to look up: the stream its
@@ -241,6 +266,26 @@ mod tests {
         assert_eq!(lookup_target(&lookup, &context), "https://site.test/page");
         context.page_url = None;
         assert_eq!(lookup_target(&lookup, &context), "https://site.test/watch");
+    }
+
+    #[test]
+    fn outdated_system_ytdlp_notice_links_to_the_helper_updates_section() {
+        let notice = outdated_system_ytdlp_notice();
+        assert_eq!(
+            notice.text,
+            "Your system's yt-dlp may be out of date; MDM updates its own copy."
+        );
+        assert!(!notice.link.is_empty());
+        assert!(
+            notice.url.starts_with("https://misterdownloadmanager.com/")
+                && notice.url.ends_with("/help/video.html#helper-updates"),
+            "{}",
+            notice.url
+        );
+        assert_eq!(
+            helper_updates_help("zh-hans"),
+            "https://misterdownloadmanager.com/zh-hans/help/video.html#helper-updates"
+        );
     }
 
     #[test]

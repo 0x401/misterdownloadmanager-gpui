@@ -541,6 +541,10 @@ pub struct Shell {
     /// The look-up said the site needs a JavaScript runtime (#852), so the
     /// Add sheet offers to install one and to look the page up again.
     pub(crate) video_runtime_missing: bool,
+    /// The look-up failed with words meaning yt-dlp is out of date while MDM
+    /// ran the system's copy (#2973), so the Add sheet offers MDM's own copy
+    /// and looks the page up again once it is in.
+    pub(crate) video_outdated: bool,
     /// A playlist being listed for the Add sheet, with the entries ticked to
     /// download. None for a single video or a plain link.
     pub(crate) video_list: Option<PlaylistState>,
@@ -1537,6 +1541,7 @@ impl Shell {
             video_state: String::new(),
             video_install: false,
             video_runtime_missing: false,
+            video_outdated: false,
             video_list: None,
             browser_lookup: None,
             link_batches: std::collections::HashMap::new(),

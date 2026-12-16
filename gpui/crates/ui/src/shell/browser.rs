@@ -239,15 +239,21 @@ impl Shell {
                             slot.state = READY.into();
                             slot.lookup = Some(lookup);
                         }
-                        Err(why) => {
+                        Err(failure) => {
                             slot.state = FAILED.into();
                             slot.reason = Some(ERROR.into());
-                            slot.message = Some(why);
+                            slot.message = Some(failure.message);
+                            // #2973: an outdated system yt-dlp says so in the
+                            // browser's quality menu, with its help link.
+                            slot.notice = failure
+                                .outdated_system_ytdlp
+                                .then(mdm_core::browser_reply::outdated_system_ytdlp_notice);
                         }
                     }
                 }
                 mdm_core::video::Event::Lookup(Ok(lookup)) => {
                     self.video_runtime_missing = lookup.needs_js_runtime;
+                    self.video_outdated = false;
                     if lookup.qualities.is_empty() {
                         self.video_state = tr("No video this can download on that page").into();
                     } else {
@@ -276,9 +282,11 @@ impl Shell {
                         self.video_lookup = Some(lookup);
                     }
                 }
-                mdm_core::video::Event::Lookup(Err(why)) => {
-                    self.video_state = why;
+                mdm_core::video::Event::Lookup(Err(failure)) => {
+                    self.video_state = failure.message;
                     self.video_lookup = None;
+                    self.video_runtime_missing = false;
+                    self.video_outdated = failure.outdated_system_ytdlp;
                 }
                 mdm_core::video::Event::NeedInstall => {
                     self.video_state = tr("yt-dlp is not installed (Tasks → Download video from a page installs it)").into();
@@ -302,9 +310,34 @@ impl Shell {
                         Ok(_version) => {
                             self.helper_error = None;
                             self.video_state.clear();
-                            self.video_install = false;
-                            if kind == mdm_core::helpers::HelperKind::JsRuntime {
+                            // The Add sheet goes back to what it was looking
+                            // up once the remedy it offered has arrived: a
+                            // JavaScript runtime (#852), yt-dlp itself, or
+                            // MDM's own copy replacing an outdated system one
+                            // (#2973).
+                            use mdm_core::helpers::HelperKind;
+                            let redo = match kind {
+                                HelperKind::JsRuntime => self.video_runtime_missing,
+                                HelperKind::YtDlp => self.video_outdated || self.video_install,
+                                _ => false,
+                            };
+                            if kind == HelperKind::JsRuntime {
                                 self.video_runtime_missing = false;
+                            }
+                            if kind == HelperKind::YtDlp {
+                                self.video_outdated = false;
+                            }
+                            self.video_install = false;
+                            if redo {
+                                let url = self
+                                    .surfaces
+                                    .add
+                                    .as_ref()
+                                    .map(|sheet| sheet.url.clone())
+                                    .unwrap_or_default();
+                                if !url.trim().is_empty() {
+                                    self.lookup_video(&url);
+                                }
                             }
                         }
                         Err(why) => {

@@ -2757,6 +2757,10 @@ impl Shell {
         v_flex()
             .w_full()
             .flex_shrink_0()
+            // One fixed height for every selected row and every details tab:
+            // changing tab or window width never resizes the list above it.
+            .h(rems(21.0))
+            .overflow_hidden()
             .border_t_1()
             .border_color(t.border)
             .bg(t.surface)
@@ -2806,12 +2810,21 @@ impl Shell {
             },
         };
         v_flex()
+            .flex_1()
+            .min_h_0()
             .gap_2()
+            .overflow_hidden()
             .border_t_1()
             .border_color(t.border)
             .pt_2()
             .child(tabs)
-            .child(body)
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scrollbar()
+                    .child(body),
+            )
             .into_any_element()
     }
 
@@ -2872,10 +2885,7 @@ impl Shell {
             .child(div().w(rems(7.0)).text_right().child(tr("Size")))
             .child(div().w(rems(7.0)).text_right().child(tr("Done")))
             .child(div().w(rems(6.0)).text_right().child(tr("Priority")));
-        let mut rows = v_flex()
-            .gap_0p5()
-            .max_h(rems(9.0))
-            .overflow_y_scrollbar();
+        let mut rows = v_flex().gap_0p5();
         // Files under no folder first (a single file, or loose files).
         for index in &order {
             if let Some(file) = files.iter().find(|file| file.index == *index && !file.path.contains(['/', '\\'])) {
@@ -3225,7 +3235,15 @@ impl Shell {
                     Checkbox::new(ElementId::Name(
                         format!("torrent-file-{row}-{index}").into(),
                     ))
-                    .label(file.path.clone())
+                    .w_full()
+                    .tooltip(file.path.clone())
+                    .child(
+                        div()
+                            .w_full()
+                            .min_w_0()
+                            .truncate()
+                            .child(file.path.clone()),
+                    )
                     .checked(chosen)
                     .small()
                     .on_change(cx.listener(move |this, on: &bool, window, cx| {
@@ -3523,6 +3541,8 @@ impl Shell {
         let identity = v_flex()
             .flex_1()
             .min_w_0()
+            .h_full()
+            .min_h_0()
             .gap_1()
             .child(
                 div()
@@ -3578,7 +3598,13 @@ impl Shell {
         } else {
             "—".to_string()
         };
-        let mut numbers = v_flex().w(rems(35.0)).flex_shrink_0().gap_1();
+        let mut numbers = v_flex()
+            .w(rems(35.0))
+            .flex_shrink_0()
+            .h_full()
+            .min_h_0()
+            .gap_1()
+            .overflow_y_scrollbar();
         let mut first_row = h_flex()
             .gap_6()
             .child(div().flex_1().min_w_0().child(field(
@@ -3751,6 +3777,8 @@ impl Shell {
             )
         });
         h_flex()
+            .h_full()
+            .min_h_0()
             .items_start()
             .gap_6()
             .child(identity)
@@ -3890,10 +3918,7 @@ impl Shell {
             .child(div().w(rems(5.0)).child(tr("Encrypted")))
             .child(div().flex_1().child(tr("Received")))
             .child(div().w(rems(7.0)).text_right().child(tr("Sent")));
-        let mut rows = v_flex()
-            .gap_0p5()
-            .max_h(rems(9.0))
-            .overflow_y_scrollbar();
+        let mut rows = v_flex().gap_0p5();
         for peer in &swarm.peers {
             let addr = peer.addr.clone();
             let shell = shell.clone();
@@ -4013,10 +4038,7 @@ impl Shell {
                 )
                 .into_any_element();
         }
-        let mut rows = v_flex()
-            .gap_0p5()
-            .max_h(rems(9.0))
-            .overflow_y_scrollbar();
+        let mut rows = v_flex().gap_0p5();
         for tracker in &swarm.trackers {
             let tracker = tracker.clone();
             let shown_tracker = tracker.clone();

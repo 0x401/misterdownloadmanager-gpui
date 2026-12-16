@@ -63,10 +63,6 @@ gpui/tools/package_app.sh           # 同时生成 .app 和 DMG，产物位于 g
 gpui/tools/package_app.sh --no-dmg  # 只生成 .app
 ```
 
-## 浏览器扩展
-
-浏览器扩展使用仓库根目录的 `extension/`，原生消息 host 为 `com.misterdownloadmanager.gpui.host`。要使用自行在浏览器中打开扩展开发者模式，加载未打包的 `extension/` 目录。
-
 ## 许可证
 
 原项目版权归 Ahmed Nefzaoui，遵循 [GPL-3.0-or-later](LICENSE)。本分支在相同许可证下继续开发；

@@ -64,10 +64,6 @@ gpui/tools/package_app.sh           # build both the .app and the DMG under gpui
 gpui/tools/package_app.sh --no-dmg  # build only the .app
 ```
 
-## Browser extension
-
-The browser extension lives in `extension/` at the repository root. Its native messaging host is `com.misterdownloadmanager.gpui.host`. To use it, enable developer mode in your browser and load the unpacked `extension/` directory.
-
 ## License
 
 The original project is copyright Ahmed Nefzaoui and licensed under [GPL-3.0-or-later](LICENSE). This branch continues under the same license. Third-party icons and assets are listed in [ATTRIBUTION.md](ATTRIBUTION.md).

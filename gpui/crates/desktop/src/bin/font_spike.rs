@@ -37,7 +37,7 @@ fn main() {
             ..Default::default()
         };
         gpui_kit::open_window(options, cx, |_window, cx| cx.new(|_| Spike))
-            .expect("could not open the spike window");
+            .detach_and_log_err(cx);
     });
 }
 

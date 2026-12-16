@@ -7,11 +7,12 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
+exclude = ["vendor/craft-i18n"]
 
 [workspace.package]
 version = "0.6.0"
 edition = "2024"
-rust-version = "1.98"
+rust-version = "1.100"
 license = "GPL-3.0-or-later"
 
 [workspace.lints.rust]
@@ -19,9 +20,10 @@ unsafe_code = "deny"
 
 [workspace.dependencies]
 # The whole UI stack in one dependency: gpui + gpui-base + gpui-component + icons.
-# 0.12 makes the engine explicit; `gpui-pre` is required with default features off.
-# `x11` stays off: macOS first, Linux joins with its own feature later.
-gpui-kit = { version = "0.12.0", default-features = false, features = [
+# 1.0 runs on official GPUI 0.3.0; the `gpui-pre` feature keeps its name and
+# selects it, and is required with default features off. `x11` stays off:
+# macOS first, Linux joins with its own feature later.
+gpui-kit = { version = "1.0.0", default-features = false, features = [
     "gpui-pre",
     "component",
     "assets",
@@ -37,9 +39,12 @@ reqwest = { version = "0.13.5", default-features = false, features = [
 ] }
 
 # The translations: craft-i18n reads MDM's catalogs (`i18n/<locale>.tsv`, embedded
-# by mdm-core's build script) and looks the English source text up. The same
-# crate, at the same commit, the egui interface uses (D-003, D-019).
-craft-i18n = { git = "https://github.com/storytold/craft-libs", rev = "3eb5b528b08211844bc5c95c5a4fd169894d52ff" }
+# by mdm-core's build script) and looks the English source text up. It is the
+# crate the egui interface uses at storytold/craft-libs 3eb5b52 (D-003, D-019),
+# copied to `vendor/craft-i18n` with its ICU4X requirements widened to 2.4:
+# gpui-kit 1.0 resolves its optional gpui-fast backend, which needs ICU4X 2.4,
+# while upstream pins `~2.3` for its CLDR data. The crate's tests pass on 2.4.
+craft-i18n = { path = "vendor/craft-i18n" }
 # The catalogs travel packed in the program: brotli at its best in the build
 # script, unpacked once at the first look-up.
 brotli = "9.1"

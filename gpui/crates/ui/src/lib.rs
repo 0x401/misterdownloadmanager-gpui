@@ -19,7 +19,7 @@ pub use tray_state::TraySnapshot;
 
 use gpui_kit::component::TitleBar;
 use gpui_kit::*;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 /// Links handed to us from outside (a second launch, the command line) and
@@ -157,10 +157,14 @@ const WINDOW_MIN_H: f32 = 520.0;
 /// The main window's platform id, 0 when it has no window. The menu-bar icon
 /// and Dock reopen need to tell it from the small downloads panel.
 static MAIN_WINDOW_ID: AtomicU64 = AtomicU64::new(0);
+/// A main window has been asked for but its builder has not run yet:
+/// `open_window` opens asynchronously, so a second request before then would
+/// stack another window unless it counts as open already.
+static MAIN_WINDOW_OPENING: AtomicBool = AtomicBool::new(false);
 
 /// Is the main window open, whether or not another popup has the focus?
 pub fn has_main_window() -> bool {
-    MAIN_WINDOW_ID.load(Ordering::Relaxed) != 0
+    MAIN_WINDOW_ID.load(Ordering::Relaxed) != 0 || MAIN_WINDOW_OPENING.load(Ordering::Relaxed)
 }
 
 /// Forget a window that the platform just closed.
@@ -210,6 +214,9 @@ pub fn has_window(id: u64, cx: &mut App) -> bool {
 
 /// Opens the main window. Call after [`gpui_kit::init`].
 pub fn open_main_window(cx: &mut App) {
+    if has_main_window() {
+        return;
+    }
     // The kit's components paint from its own theme: point it at this design
     // before the first frame, so a menu or an input never flashes the library's
     // greys.
@@ -235,20 +242,31 @@ pub fn open_main_window(cx: &mut App) {
         titlebar: Some(titlebar),
         ..TitleBar::window_options()
     };
-    let (window, view) = gpui_kit::open_window(options, cx, |window, cx| {
-        cx.new(|cx| Shell::new(window, cx))
+    // `open_window` resolves on the foreground executor, so the builder runs
+    // after this call returns: record the window as soon as it exists there,
+    // and give the list the keys before its first frame.
+    MAIN_WINDOW_OPENING.store(true, Ordering::Relaxed);
+    let task = gpui_kit::open_window(options, cx, |window, cx| {
+        let view = cx.new(|cx| Shell::new(window, cx));
+        MAIN_WINDOW_ID.store(
+            window.window_handle().window_id().as_u64(),
+            Ordering::Relaxed,
+        );
+        MAIN_WINDOW_OPENING.store(false, Ordering::Relaxed);
+        // The downloads list takes the keys from the start, as a list view
+        // does — otherwise the first arrow key goes nowhere until the user
+        // clicks a row.
+        let focus = view.read(cx).focus_handle();
+        window.focus(&focus, cx);
+        view
+    });
+    cx.spawn(async move |_| {
+        if let Err(error) = task.await {
+            MAIN_WINDOW_OPENING.store(false, Ordering::Relaxed);
+            eprintln!("could not open the main window: {error}");
+        }
     })
-    .expect("could not open the main window");
-    MAIN_WINDOW_ID.store(window.window_id().as_u64(), Ordering::Relaxed);
-
-    // The downloads list takes the keys from the start, as a list view does —
-    // otherwise the first arrow key goes nowhere until the user clicks a row.
-    window
-        .update(cx, |_, window, cx| {
-            let focus = view.read(cx).focus_handle();
-            window.focus(&focus, cx);
-        })
-        .expect("could not focus the downloads list");
+    .detach();
 }
 
 #[cfg(test)]

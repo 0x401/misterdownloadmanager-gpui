@@ -1,7 +1,7 @@
 //! The small panel over the macOS menu-bar icon: what is downloading now,
 //! with Pause and Cancel, and a way back to the main window.
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
@@ -18,6 +18,9 @@ use crate::{TrayAction, queue_tray_action};
 /// The panel is one window at a time; the tray keeps its id so a second click
 /// closes it instead of stacking another copy.
 static PANEL_ID: AtomicU64 = AtomicU64::new(0);
+/// A panel has been asked for and its builder has not run yet (`open_window`
+/// opens asynchronously): a click in between must not stack a second one.
+static PANEL_OPENING: AtomicBool = AtomicBool::new(false);
 
 const PANEL_W: f32 = 380.0;
 const PANEL_H: f32 = 430.0;
@@ -33,6 +36,9 @@ pub(crate) fn toggle(cx: &mut App, anchor: Option<(f32, f32)>) -> bool {
             .any(|window| window.window_id().as_u64() == id)
     {
         close_window(id, cx);
+        return false;
+    }
+    if PANEL_OPENING.swap(true, Ordering::Relaxed) {
         return false;
     }
     let (x, y) = anchor.unwrap_or_else(|| {
@@ -64,11 +70,22 @@ pub(crate) fn toggle(cx: &mut App, anchor: Option<(f32, f32)>) -> bool {
         show: true,
         ..Default::default()
     };
-    let (window, _) = gpui_kit::open_window(options, cx, |window, cx| {
-        cx.new(|cx| TrayPanel::new(window, cx))
+    let task = gpui_kit::open_window(options, cx, |window, cx| {
+        let view = cx.new(|cx| TrayPanel::new(window, cx));
+        PANEL_ID.store(
+            window.window_handle().window_id().as_u64(),
+            Ordering::Relaxed,
+        );
+        PANEL_OPENING.store(false, Ordering::Relaxed);
+        view
+    });
+    cx.spawn(async move |_| {
+        if let Err(error) = task.await {
+            PANEL_OPENING.store(false, Ordering::Relaxed);
+            eprintln!("could not open the downloads panel: {error}");
+        }
     })
-    .expect("could not open the downloads panel");
-    PANEL_ID.store(window.window_id().as_u64(), Ordering::Relaxed);
+    .detach();
     true
 }
 

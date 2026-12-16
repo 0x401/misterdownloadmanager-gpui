@@ -519,6 +519,16 @@ impl TableDelegate for DownloadsTable {
             shell.select(pick, cx);
         });
 
+        let top_any = done
+            || reveal
+            || has_link
+            || single
+            || can_connections
+            || can_request
+            || can_refresh
+            || is_torrent
+            || can_share
+            || any_done;
         let menu = menu_item(
             menu,
             tc("menu", "Open").to_owned(),
@@ -607,7 +617,7 @@ impl TableDelegate for DownloadsTable {
             targets.clone(),
             shell.clone(),
         );
-        let menu = menu.separator();
+        let menu = if top_any { menu.separator() } else { menu };
         let menu = menu_item(
             menu,
             tr("Copy all addresses to clipboard").to_owned(),
@@ -656,7 +666,7 @@ impl TableDelegate for DownloadsTable {
             targets.clone(),
             shell.clone(),
         );
-        let menu = menu.separator();
+        let menu = if any_idle { menu.separator() } else { menu };
         let menu = menu_item(
             menu,
             shell_tc("menu", "Remove with files").to_owned(),
@@ -733,7 +743,7 @@ fn shell_tc(context: &str, source: &'static str) -> &'static str {
 }
 
 /// One row menu entry: the action runs on every download the menu was opened
-/// for, and is greyed out when it can't be taken.
+/// for, and is left out when it can't be taken.
 fn menu_item(
     menu: PopupMenu,
     label: String,
@@ -742,14 +752,13 @@ fn menu_item(
     targets: Vec<u64>,
     shell: Entity<Shell>,
 ) -> PopupMenu {
-    menu.item(
-        PopupMenuItem::new(label)
-            .disabled(!enabled)
-            .on_click(move |_, window, cx| {
-                let ids = targets.clone();
-                let _ = shell.update(cx, |shell, cx| shell.menu_do(action, ids, window, cx));
-            }),
-    )
+    if !enabled {
+        return menu;
+    }
+    menu.item(PopupMenuItem::new(label).on_click(move |_, window, cx| {
+        let ids = targets.clone();
+        let _ = shell.update(cx, |shell, cx| shell.menu_do(action, ids, window, cx));
+    }))
 }
 
 /// The downloads a right-click acts on: the whole selection when the row is in

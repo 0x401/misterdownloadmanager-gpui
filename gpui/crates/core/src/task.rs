@@ -391,6 +391,10 @@ pub struct Task {
     /// Saved with the list, and cleared as it starts again.
     #[serde(default)]
     pub waits_for_address: bool,
+    /// Bytes per second this row is sending to peers (torrents only; the
+    /// list's "Upload speed" column). Not saved: the session reports it again.
+    #[serde(skip)]
+    pub upload_rate: u64,
     /// Time actually spent downloading, in milliseconds: the "Download
     /// duration" column. Paused and queued time is not counted.
     #[serde(default)]
@@ -454,6 +458,7 @@ impl Task {
             transient: false,
             retry_after: None,
             waits_for_address: false,
+            upload_rate: 0,
             active_ms: 0,
             replace_file: None,
         }

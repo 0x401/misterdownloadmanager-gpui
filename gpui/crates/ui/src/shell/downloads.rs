@@ -259,6 +259,7 @@ impl Shell {
             slot.status = Status::Queued;
             slot.done = 0;
             slot.rate = 0;
+            slot.upload_rate = 0;
             slot.connections = 0;
             slot.segments.clear();
             slot.active_ms = 0;
@@ -313,6 +314,7 @@ impl Shell {
             }
             slot.retried = 0;
             slot.rate = 0;
+            slot.upload_rate = 0;
             slot.connections = 0;
         }
         cx.notify();
@@ -1864,14 +1866,23 @@ impl Shell {
                 slot.status = status;
             }
             let speed = if status == Status::Running {
-                progress.up_speed.max(progress.down_speed) as u64
+                progress.down_speed as u64
             } else {
                 0
             };
-            if slot.done != progress.done || slot.rate != speed {
+            let upload_speed = if status == Status::Running {
+                progress.up_speed as u64
+            } else {
+                0
+            };
+            if slot.done != progress.done
+                || slot.rate != speed
+                || slot.upload_rate != upload_speed
+            {
                 changed = true;
                 slot.done = progress.done;
                 slot.rate = speed;
+                slot.upload_rate = upload_speed;
             }
             if slot.size != Some(progress.total) {
                 changed = true;
@@ -3802,6 +3813,14 @@ fn torrent_general(
                     ("known", &data(swarm.peers_seen)),
                 ],
             ),
+        ),
+        (
+            tr("Upload speed"),
+            if task.upload_rate > 0 {
+                rate(task.upload_rate)
+            } else {
+                "—".to_owned()
+            },
         ),
         (tr("Sent"), bytes(swarm.uploaded)),
         (tr("Share ratio"), ratio),

@@ -366,6 +366,8 @@ pub enum SortKey {
     Duration,
     /// What came in over the active time (#2782).
     AverageSpeed,
+    /// What a torrent sends to peers (#357).
+    UploadSpeed,
 }
 
 pub struct Shell {
@@ -2089,6 +2091,7 @@ impl Shell {
                     .partial_cmp(&b.progress().unwrap_or(0.0))
                     .unwrap_or(std::cmp::Ordering::Equal),
                 SortKey::Status => rank(a.status).cmp(&rank(b.status)),
+                SortKey::UploadSpeed => a.upload_rate.cmp(&b.upload_rate),
                 SortKey::Duration => match (a.active_ms, b.active_ms) {
                     (0, 0) => std::cmp::Ordering::Equal,
                     (0, _) => std::cmp::Ordering::Greater,

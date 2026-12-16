@@ -73,6 +73,12 @@ pub(crate) fn priority_label(priority: mdm_core::torrent::FilePriority) -> Strin
     .to_owned()
 }
 
+/// The narrow numeric lanes of the torrent Files tab: file name takes the
+/// rest (Size, Done, Priority).
+const TORRENT_FILE_SIZE_W: f32 = 4.5;
+const TORRENT_FILE_DONE_W: f32 = 3.5;
+const TORRENT_FILE_PRIORITY_W: f32 = 4.0;
+
 /// The peer's own name when it sent one, else the transport librqbit saw,
 /// said encrypted when its connection is (#2654), as the original's Peers tab
 /// does: a peer whose program is unknown reads "Encrypted" alone.
@@ -2882,9 +2888,24 @@ impl Shell {
             .text_xs()
             .text_color(t.text_tertiary)
             .child(div().flex_1().child(tr("File")))
-            .child(div().w(rems(7.0)).text_right().child(tr("Size")))
-            .child(div().w(rems(7.0)).text_right().child(tr("Done")))
-            .child(div().w(rems(6.0)).text_right().child(tr("Priority")));
+            .child(
+                div()
+                    .w(rems(TORRENT_FILE_SIZE_W))
+                    .text_right()
+                    .child(tr("Size")),
+            )
+            .child(
+                div()
+                    .w(rems(TORRENT_FILE_DONE_W))
+                    .text_right()
+                    .child(tr("Done")),
+            )
+            .child(
+                div()
+                    .w(rems(TORRENT_FILE_PRIORITY_W))
+                    .text_right()
+                    .child(tr("Priority")),
+            );
         let mut rows = v_flex().gap_0p5();
         // Files under no folder first (a single file, or loose files).
         for index in &order {
@@ -3280,15 +3301,20 @@ impl Shell {
             )
             .child(
                 div()
-                    .w(rems(7.0))
+                    .w(rems(TORRENT_FILE_SIZE_W))
                     .text_right()
                     .text_color(t.text_secondary)
                     .child(bytes(file.size)),
             )
-            .child(div().w(rems(7.0)).text_right().child(done))
             .child(
                 div()
-                    .w(rems(6.0))
+                    .w(rems(TORRENT_FILE_DONE_W))
+                    .text_right()
+                    .child(done),
+            )
+            .child(
+                div()
+                    .w(rems(TORRENT_FILE_PRIORITY_W))
                     .text_right()
                     .text_color(if priority == FilePriority::Normal && chosen {
                         t.text_tertiary

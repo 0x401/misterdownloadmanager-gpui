@@ -35,7 +35,7 @@ cargo test  --manifest-path gpui/Cargo.toml --workspace
 
 | 可执行文件 | 用途 |
 |---|---|
-| `misterdownloadmanager-gpui` | 主程序 |
+| `misterdownloadmanager` | 主程序 |
 | `misterdownloadmanager-nmhost` | 浏览器原生消息 host |
 | `misterdownloadmanager-cli` | 命令行 |
 | `misterdownloadmanager-mcp` | MCP server |
@@ -43,9 +43,9 @@ cargo test  --manifest-path gpui/Cargo.toml --workspace
 启动主程序：
 
 ```bash
-gpui/target/debug/misterdownloadmanager-gpui
+gpui/target/debug/misterdownloadmanager
 # 带链接启动；已有实例时会自动唤醒并打开新建下载页
-gpui/target/debug/misterdownloadmanager-gpui 'https://example.com/file.zip'
+gpui/target/debug/misterdownloadmanager 'https://example.com/file.zip'
 ```
 
 ### 发布

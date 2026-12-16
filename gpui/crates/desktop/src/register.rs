@@ -66,11 +66,10 @@ fn run_helper(helper: &std::path::Path, flag: &str) -> Result<String, String> {
 ///
 /// The helper starts `misterdownloadmanager` beside itself
 /// (`crates/nmhost/src/main.rs::deliver`), or the program `app-path` beside it
-/// names. A build that keeps a name of its own — this one is
-/// `misterdownloadmanager-gpui`, and so is every dev build — would otherwise
-/// start whatever copy of the original sits beside it, or nothing. A packaged
-/// copy is named as the original is and writes nothing (the file would sit
-/// inside the bundle, which a signature covers).
+/// names. This program is named `misterdownloadmanager`, so a normal build or
+/// packaged copy writes nothing (the file would sit inside the bundle, which a
+/// signature covers); a test or renamed copy keeps a name of its own and tells
+/// the helper where it is.
 fn point_at_self(helper: &std::path::Path) -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let exe = std::fs::canonicalize(&exe).unwrap_or(exe);

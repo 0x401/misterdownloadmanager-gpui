@@ -26,7 +26,7 @@ esac
 # extension, both interfaces. This build's release output is all the packager
 # needs.
 programs=(
-  misterdownloadmanager-gpui
+  misterdownloadmanager
   misterdownloadmanager-cli
   misterdownloadmanager-mcp
   misterdownloadmanager-nmhost
@@ -45,12 +45,6 @@ for p in "${programs[@]}"; do
   cp "$bin_dir/$p" "$app/Contents/MacOS/$p"
   strip -S -x "$app/Contents/MacOS/$p"
 done
-# The helper starts what a browser hands it: it looks for `app-path` beside
-# itself, else falls back to `misterdownloadmanager` in the same folder. Give
-# our program that name too (a hard link, so the bundle isn't twice the size):
-# no file is written into the signed bundle at run time, wherever it is moved.
-ln "$app/Contents/MacOS/misterdownloadmanager-gpui" \
-   "$app/Contents/MacOS/misterdownloadmanager"
 cp "$repo_root/LICENSE" "$repo_root/ATTRIBUTION.md" "$app/Contents/Resources/"
 
 iconset="$(mktemp -d)/AppIcon.iconset"
@@ -78,7 +72,7 @@ cat > "$app/Contents/Info.plist" <<EOF
   <key>CFBundleVersion</key><string>$short_version</string>
   <key>CFBundleShortVersionString</key><string>$short_version</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleExecutable</key><string>misterdownloadmanager-gpui</string>
+  <key>CFBundleExecutable</key><string>misterdownloadmanager</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundleURLTypes</key>
   <array>
@@ -113,7 +107,7 @@ plutil -lint "$app/Contents/Info.plist" >/dev/null
 # Sign the helpers first, then the app (not --deep: it would re-sign the
 # helpers without their own identity). Ad-hoc signing needs no Apple account;
 # a locally built app opens without Gatekeeper's download quarantine.
-for p in "${programs[@]}" misterdownloadmanager; do
+for p in "${programs[@]}"; do
   codesign --force --sign - "$app/Contents/MacOS/$p"
 done
 codesign --force --sign - "$app"

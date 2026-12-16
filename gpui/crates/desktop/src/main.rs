@@ -1,7 +1,7 @@
 //! Mister Download Manager (GPUI) — the desktop program.
 //!
 //! One copy runs at a time. A second launch hands its command line to the
-//! first and leaves: `misterdownloadmanager-gpui <url>` starts a download in
+//! first and leaves: `misterdownloadmanager <url>` starts a download in
 //! the window that is already open. The platform shell (tray, Dock progress,
 //! Finder events) moves in from the egui program's `unix.rs` during M1.
 

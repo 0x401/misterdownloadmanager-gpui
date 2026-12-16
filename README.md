@@ -36,7 +36,7 @@ The binaries are written to `gpui/target/debug/`:
 
 | Binary | Purpose |
 |---|---|
-| `misterdownloadmanager-gpui` | Main application |
+| `misterdownloadmanager` | Main application |
 | `misterdownloadmanager-nmhost` | Browser native messaging host |
 | `misterdownloadmanager-cli` | Command-line interface |
 | `misterdownloadmanager-mcp` | MCP server |
@@ -44,9 +44,9 @@ The binaries are written to `gpui/target/debug/`:
 Start the main application:
 
 ```bash
-gpui/target/debug/misterdownloadmanager-gpui
+gpui/target/debug/misterdownloadmanager
 # Start with a link; an existing instance is woken and opens the Add download sheet
-gpui/target/debug/misterdownloadmanager-gpui 'https://example.com/file.zip'
+gpui/target/debug/misterdownloadmanager 'https://example.com/file.zip'
 ```
 
 ### Release

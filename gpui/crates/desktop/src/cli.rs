@@ -1,5 +1,5 @@
 //! The GPUI build's command-line launcher, upstream's shape (`crates/cli/src/main.rs`):
-//! the commands live in this build's program, `misterdownloadmanager-gpui --cli <arguments>`
+//! the commands live in this build's program, `misterdownloadmanager --cli <arguments>`
 //! ("one download engine shipped, not two"), and this launcher only starts it from its own
 //! folder, on the same terminal, input and output (a file, a pipe), and ends with its exit
 //! code. It links nothing of the engine but [`mdm_cli::FLAG`], so it stays small.
@@ -14,26 +14,23 @@ fn main() {
     let Some(program) = program() else {
         fail(
             json,
-            "the GPUI program (misterdownloadmanager-gpui) isn't next to misterdownloadmanager-cli",
+            "misterdownloadmanager isn't next to misterdownloadmanager-cli",
         )
     };
     let e = run(&program, args);
     fail(json, &format!("can't start {} ({e})", program.display()))
 }
 
-/// This build's program in the launcher's folder: the GPUI binary itself (the
-/// dev tree, an installer's, a Mac app's Contents/MacOS), or the
-/// `misterdownloadmanager` link the packager puts beside it; started through a
-/// link, in the folder it points into.
+/// The main program in the launcher's folder: `misterdownloadmanager` beside
+/// this launcher (the dev tree, an installer's, a Mac app's Contents/MacOS),
+/// looked up in the launcher's real folder when started through a link.
 fn program() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
+    let name = format!("misterdownloadmanager{}", std::env::consts::EXE_SUFFIX);
     [Some(exe.clone()), std::fs::canonicalize(&exe).ok()]
         .into_iter()
         .flatten()
-        .flat_map(|e| {
-            ["misterdownloadmanager-gpui", "misterdownloadmanager"]
-                .map(|name| e.with_file_name(name))
-        })
+        .map(|e| e.with_file_name(&name))
         .find(|p| p.is_file())
 }
 

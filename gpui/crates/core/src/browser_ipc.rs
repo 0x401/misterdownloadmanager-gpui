@@ -438,7 +438,7 @@ fn main_program() -> Option<std::path::PathBuf> {
         }
     }
     Some(dir.join(format!(
-        "misterdownloadmanager-gpui{}",
+        "misterdownloadmanager{}",
         std::env::consts::EXE_SUFFIX
     )))
 }

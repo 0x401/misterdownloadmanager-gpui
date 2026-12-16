@@ -4118,7 +4118,7 @@ impl Shell {
         cx.notify();
     }
 
-    /// The clipboard import's Add downloads: every link found becomes a
+    /// The clipboard import's Add to queue: every link found becomes a
     /// download (magnet links open an Add sheet in turn), each with what the
     /// text gave of its request context.
     pub(crate) fn confirm_clipboard_import(
@@ -4155,7 +4155,7 @@ impl Shell {
     }
 
     /// The clipboard import dialog (#2913): the links found, one a line, and
-    /// Add downloads / Cancel.
+    /// Add to queue / Cancel.
     pub(crate) fn clipboard_import_view(
         &self,
         t: &Tokens,
@@ -4222,27 +4222,10 @@ impl Shell {
                             _ => {}
                         }
                     }))
-                    .child(
-                        div().text_sm().font_semibold().child(match &dialog.source {
-                            Some(_) => format!("{} ({count})", tr("Import links")),
-                            None => format!("{} ({count})", tr("Import links from clipboard")),
-                        }),
-                    )
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(t.text_tertiary)
-                            .child(match &dialog.source {
-                                Some(source) => fmt(
-                                    tr("Check the links found in {source}, then choose Add downloads."),
-                                    &[("source", &i18n::isolate(source))],
-                                ),
-                                None => tr(
-                                    "Check the links found in the clipboard, then choose Add downloads.",
-                                )
-                                .to_owned(),
-                            }),
-                    )
+                    .child(div().text_sm().font_semibold().child(match &dialog.source {
+                        Some(source) => format!("{} ({count})", source),
+                        None => format!("{} ({count})", tr("Add batch download from clipboard")),
+                    }))
                     .child(list)
                     .child(
                         h_flex()
@@ -4260,7 +4243,7 @@ impl Shell {
                             )
                             .child(
                                 Button::new("clipboard-import-add")
-                                    .label(tr("Add downloads"))
+                                    .label(tr("Add to queue"))
                                     .primary()
                                     .on_click(cx.listener(
                                         |this, _: &ClickEvent, window, cx| {

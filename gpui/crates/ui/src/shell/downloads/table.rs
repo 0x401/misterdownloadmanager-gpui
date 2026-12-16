@@ -628,7 +628,7 @@ impl TableDelegate for DownloadsTable {
         );
         let menu = menu_item(
             menu,
-            tr("Import links from clipboard...").to_owned(),
+            tr("Add batch download from clipboard").to_owned(),
             true,
             MenuAction::ImportClipboard,
             targets.clone(),
@@ -636,7 +636,7 @@ impl TableDelegate for DownloadsTable {
         );
         let menu = menu_item(
             menu,
-            tr("Export download list backup...").to_owned(),
+            tr("Export download list").to_owned(),
             true,
             MenuAction::ExportListBackup,
             targets.clone(),
@@ -644,7 +644,7 @@ impl TableDelegate for DownloadsTable {
         );
         let menu = menu_item(
             menu,
-            tr("Import download list backup...").to_owned(),
+            tr("Import download list").to_owned(),
             true,
             MenuAction::ImportListBackup,
             targets.clone(),

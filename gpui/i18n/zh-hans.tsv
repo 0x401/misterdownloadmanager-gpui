@@ -80,11 +80,3 @@
 	Scale:	比例：
 	Ban this peer	封禁此节点
 	Copy all addresses to clipboard	复制全部地址到剪贴板
-	Import links from clipboard...	从剪贴板导入链接...
-	Import links from clipboard	从剪贴板导入链接
-	Check the links found in the clipboard, then choose Add downloads.	检查剪贴板中找到的链接，然后选择「添加下载」。
-	Add downloads	添加下载
-	Export download list backup...	导出下载列表备份...
-	Import download list backup...	导入下载列表备份...
-	Import links	导入链接
-	Check the links found in {source}, then choose Add downloads.	检查在 {source} 中找到的链接，然后选择「添加下载」。

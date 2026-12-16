@@ -263,24 +263,6 @@ where
     .keywords(std::iter::once(title).chain(keywords))
 }
 
-/// The same switch, with the sentence that explains it under the title: the
-/// original keeps that one in a tooltip, which this interface says as the row's
-/// description instead (#2487).
-pub(crate) fn described_switch_item<F, G>(
-    entity: Entity<Shell>,
-    title: &'static str,
-    description: &'static str,
-    keywords: Vec<&'static str>,
-    get: F,
-    set: G,
-) -> SettingItem
-where
-    F: Fn(&Shell) -> bool + 'static,
-    G: Fn(&mut Shell, bool) + 'static,
-{
-    switch_item(entity, title, keywords, get, set).description(description)
-}
-
 /// The same switch, for a title that includes the category being edited.
 pub(crate) fn named_switch_item<F, G>(
     entity: Entity<Shell>,
@@ -344,10 +326,9 @@ pub(crate) fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
                     .into_any_element()
             },
         ),
-        described_switch_item(
+        switch_item(
             entity.clone(),
             tr("Keep download statistics"),
-            tr("Checked, each download that finishes, fails or is removed before finishing is counted in Downloads → Statistics: its size, time, site name and outcome, kept on this computer only. Unchecked, nothing is counted"),
             vec![tr("Statistics"), tr("General")],
             |shell| shell.settings.stats_record,
             |shell, on| shell.settings.stats_record = on,
@@ -390,19 +371,13 @@ pub(crate) fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
             |shell, on| shell.settings.confirm_delete = on,
         ),
         // #2661: a finished file deleted with its download goes for good
-        // instead of to the system's bin. The question before deleting says
-        // which; the original's tooltip is the row's description here.
-        described_switch_item(
+        // instead of to the system's bin. The question before deleting says which.
+        switch_item(
             entity.clone(),
             if cfg!(windows) {
                 tr("Delete files for good, without the Recycle Bin")
             } else {
                 tr("Delete files for good, without the Trash")
-            },
-            if cfg!(windows) {
-                tr("Checked, a finished file deleted with its download is deleted for good and can't be restored; unchecked, it goes to the Recycle Bin where its drive has one. The question before deleting says which")
-            } else {
-                tr("Checked, a finished file deleted with its download is deleted for good and can't be restored; unchecked, it goes to the Trash where its drive has one. The question before deleting says which")
             },
             vec![tr("Delete"), tr("Trash"), tr("Recycle Bin"), tr("files")],
             |shell| shell.settings.delete_for_good,
@@ -832,13 +807,6 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
                 |shell| shell.settings.hold_popups,
                 |shell, on| shell.settings.hold_popups = on,
             ),
-            // MDM's note under the four switches above (#741).
-            row_item(
-                entity.clone(),
-                tr("Note: These settings don't relate to queue processing"),
-                vec!["queue"],
-                |_shell, _t, _cx| div().into_any_element(),
-            ),
             switch_item(
                 entity.clone(),
                 tr("Start downloading immediately while displaying \"Download File Info\" dialog"),
@@ -869,10 +837,9 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
             ),
             // Options → Downloads → "Exit MDM when all downloads finish"
             // (#2487): the same box the original puts under the one above.
-            described_switch_item(
+            switch_item(
                 entity.clone(),
                 tr("Exit MDM when all downloads finish"),
-                tr("When a download finishes and nothing else is downloading, waiting in a running queue or waiting for a queue's start time, MDM exits. Torrents that are only sharing don't keep it open, and exiting stops their sharing"),
                 vec![tr("exit"), tr("quit"), tr("all downloads"), tr("finish")],
                 |shell| shell.settings.exit_when_all_done,
                 |shell, on| shell.settings.exit_when_all_done = on,
@@ -1503,8 +1470,7 @@ pub(crate) fn complex_items(
                 |shell| shell.settings.connections() as f64,
                 |shell, value| shell.settings.max_connections = value,
             ),
-            // Options → Connection's "Retries when a download fails" (#2694):
-            // the original's tooltip, as the line under the box.
+            // Options → Connection's "Retries when a download fails" (#2694).
             SettingItem::new(
                 tr("Retries when a download fails:"),
                 SettingField::number_input(
@@ -1529,9 +1495,6 @@ pub(crate) fn complex_items(
                     },
                 ),
             )
-            .description(tr(
-                "A download that fails because of the network, a busy or unreachable server or a timeout starts again by itself this many times, a short wait apart, and goes on from where it stopped. It keeps its place in its queue meanwhile. Never for a missing file, a refused password or a full disk. 0: off",
-            ))
             .keywords([
                 tr("Retries when a download fails:"),
                 tr("Connection"),
@@ -1795,7 +1758,7 @@ pub(crate) fn complex_items(
                 entity.clone(),
                 tr("Stop sharing once other seeds reach"),
                 vec![tr("Other seeds"), tr("Seed"), tr("Sharing")],
-                |shell, t, cx| {
+                |shell, _t, cx| {
                     let on = shell.settings.torrent_stop_seeds_on;
                     v_flex()
                         .gap_1()
@@ -1816,14 +1779,6 @@ pub(crate) fn complex_items(
                                     on,
                                     cx,
                                     |this, on| this.settings.torrent_stop_seeds_on = on,
-                                )),
-                        )
-                        .child(
-                            div()
-                                .text_xs()
-                                .text_color(t.text_tertiary)
-                                .child(tr(
-                                    "Seeds are peers that have the whole torrent. MDM counts them from what the trackers report and from the peers it meets.",
                                 )),
                         )
                         .into_any_element()
@@ -1952,10 +1907,9 @@ pub(crate) fn complex_items(
             // #2669: magnet links go to another program: the add-on leaves them
             // to the browser, and MDM stops pointing the system at itself for
             // them while .torrent files stay as the switch above has them.
-            described_switch_item(
+            switch_item(
                 entity.clone(),
                 tr("Leave magnet links to another program"),
-                tr("Magnet links from the browser and from other apps go to your other torrent program. .torrent files are not affected."),
                 vec![tr("Magnet"), tr("Torrent"), tr("association")],
                 |shell| shell.settings.torrent_no_magnets,
                 |shell, on| {
@@ -2060,26 +2014,12 @@ pub(crate) fn complex_items(
                         .into_any_element()
                 },
             ),
-            // A field with what the original writes under it: the address, the
-            // refresh, and when a change lands.
+            // A field with the blocklist's address.
             block_item(
                 entity.clone(),
                 tr("Block the addresses in this list (P2P or eMule format):"),
                 vec!["blocklist", "P2P", "eMule", tr("Torrents")],
-                |shell, t, _cx| {
-                    v_flex()
-                        .gap_2()
-                        .child(Input::new(&shell.torrent_blocklist).w_full())
-                        .child(
-                            div()
-                                .text_xs()
-                                .text_color(t.text_tertiary)
-                                .child(tr(
-                                    "Fetched again every 7 days. Changes apply when no torrent is running.",
-                                )),
-                        )
-                        .into_any_element()
-                },
+                |shell, _t, _cx| Input::new(&shell.torrent_blocklist).w_full().into_any_element(),
             ),
             row_item(
                 entity.clone(),

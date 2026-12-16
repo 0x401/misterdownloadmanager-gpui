@@ -395,6 +395,12 @@ pub struct Task {
     /// duration" column. Paused and queued time is not counted.
     #[serde(default)]
     pub active_ms: u64,
+    /// The file a Redownload is to replace as it completes (#1698): while its
+    /// place is this file, the engine writes the new copy to the part file
+    /// and renames it over this one only when complete; a failed or stopped
+    /// Redownload leaves the old file as it was. Cleared once done.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replace_file: Option<PathBuf>,
 }
 
 impl Task {
@@ -449,6 +455,7 @@ impl Task {
             retry_after: None,
             waits_for_address: false,
             active_ms: 0,
+            replace_file: None,
         }
     }
 
@@ -487,6 +494,21 @@ impl Task {
             && self.torrent_id.is_none()
             && self.aria2_gid.is_none()
             && !self.source.is_empty()
+    }
+
+    /// Can it be downloaded again from the start (Redownload)? Upstream's
+    /// [`Item::can_redownload`]: a file download that isn't running. Not a
+    /// torrent (its pieces are checked against their hashes and its data keeps
+    /// seeding), a video or gallery (their helpers own the files), nor an aria2
+    /// program's transfer.
+    pub fn can_redownload(&self) -> bool {
+        !self.status.is_active()
+            && !self.source.is_empty()
+            && self.video_id.is_none()
+            && self.gallery_id.is_none()
+            && self.torrent_id.is_none()
+            && self.torrent_hash.is_none()
+            && self.aria2_gid.is_none()
     }
 
     /// Whether its own request settings can be edited (Properties →
@@ -1026,5 +1048,39 @@ mod priority_tests {
         rows.sort_by_key(|t| (std::cmp::Reverse(t.priority), t.added, t.id));
         assert_eq!(rows[0].id, 2, "high priority goes first regardless of age");
         assert_eq!(rows[1].id, 1);
+    }
+
+    /// Redownload is for a file download that isn't running: never a torrent,
+    /// a video or gallery helper, an aria2 transfer, or one still moving bytes.
+    #[test]
+    fn redownload_is_only_for_settled_file_downloads() {
+        for status in [Status::Paused, Status::Done, Status::Failed] {
+            let mut task = Task::new(1, "a.bin", "/downloads");
+            task.source = "https://site.test/a.bin".into();
+            task.status = status;
+            assert!(task.can_redownload(), "{status:?}");
+        }
+        let mut running = Task::new(1, "a.bin", "/downloads");
+        running.source = "https://site.test/a.bin".into();
+        running.status = Status::Running;
+        assert!(!running.can_redownload(), "active");
+
+        let mut torrent = Task::new(1, "a.torrent", "/downloads");
+        torrent.source = "magnet:?xt=urn:btih:abc".into();
+        torrent.status = Status::Done;
+        torrent.torrent_hash = Some("abc".into());
+        assert!(!torrent.can_redownload(), "torrent");
+
+        for clear in 0..3 {
+            let mut other = Task::new(1, "a.bin", "/downloads");
+            other.source = "https://site.test/a.bin".into();
+            other.status = Status::Done;
+            match clear {
+                0 => other.video_id = Some(1),
+                1 => other.gallery_id = Some(1),
+                _ => other.aria2_gid = Some("gid".into()),
+            }
+            assert!(!other.can_redownload(), "helper/remote");
+        }
     }
 }

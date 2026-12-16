@@ -337,6 +337,8 @@ pub(crate) enum ConfirmKind {
     Delete,
     /// Delete Missing (#2586): finished downloads whose file is gone.
     DeleteMissing,
+    /// Redownload (#1698): ask before downloading the row again from the start.
+    Redownload(u64),
 }
 
 /// The "Keep sharing?" question (#2577): finished torrents wait, paused and
@@ -4896,6 +4898,12 @@ impl Shell {
         let Some(dialog) = self.surfaces.confirm_dialog.take() else {
             return;
         };
+        if let ConfirmKind::Redownload(id) = dialog.kind {
+            self.redownload_task(id, cx);
+            window.focus(&self.focus.clone(), cx);
+            cx.notify();
+            return;
+        }
         if dialog.dont_show {
             self.settings.confirm_delete = false;
             self.persist();
@@ -4929,7 +4937,10 @@ impl Shell {
         let finished = dialog.finished;
         let dont_show = dialog.dont_show;
         let missing = dialog.kind == ConfirmKind::DeleteMissing;
-        let title = if missing {
+        let redownload = matches!(dialog.kind, ConfirmKind::Redownload(_));
+        let title = if redownload {
+            tr("Redownload")
+        } else if missing {
             tr("Confirm deletion of missing downloads")
         } else {
             tr("Confirm deletion of downloads")
@@ -5000,7 +5011,11 @@ impl Shell {
                             .w_full()
                             .gap_2()
                             .items_start()
-                            .child(Icon::new(IconName::Trash).text_color(t.danger))
+                            .child(if redownload {
+                                Icon::new(IconName::Info).text_color(t.accent)
+                            } else {
+                                Icon::new(IconName::Trash).text_color(t.danger)
+                            })
                             .child(
                                 div()
                                     .flex_1()
@@ -5009,7 +5024,7 @@ impl Shell {
                                     .child(text),
                             ),
                     )
-                    .when(!missing, |this| {
+                    .when(!missing && !redownload, |this| {
                         this.child(
                             Checkbox::new("confirm-delete-files")
                                 .label(file_label)
@@ -5055,14 +5070,20 @@ impl Shell {
                                     })),
                             )
                             .child(
-                                Button::new("confirm-delete")
-                                    .label(tr("Yes"))
-                                    .danger()
-                                    .on_click(cx.listener(
-                                        |this, _: &ClickEvent, window, cx| {
-                                            this.accept_confirm(window, cx);
-                                        },
-                                    )),
+                                if redownload {
+                                    Button::new("confirm-delete")
+                                        .label(tr("Yes"))
+                                        .primary()
+                                } else {
+                                    Button::new("confirm-delete")
+                                        .label(tr("Yes"))
+                                        .danger()
+                                }
+                                .on_click(cx.listener(
+                                    |this, _: &ClickEvent, window, cx| {
+                                        this.accept_confirm(window, cx);
+                                    },
+                                )),
                             ),
                     ),
             )

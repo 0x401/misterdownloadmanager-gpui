@@ -197,6 +197,83 @@ impl Shell {
         self.persist();
         self.pump(cx);
     }
+    /// Upstream's Redownload question: a finished file is replaced when the
+    /// new copy completes; a failure or Stop leaves the old one as it was.
+    pub(crate) fn ask_redownload(
+        &mut self,
+        id: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(task) = self.tasks.iter().find(|task| task.id == id) else {
+            return;
+        };
+        if !task.can_redownload() {
+            return;
+        }
+        let text = fmt(
+            tr("Download \"{name}\" again from the start? A finished file is replaced when the new download completes."),
+            &[("name", &i18n::isolate(&task.name))],
+        );
+        let focus = cx.focus_handle();
+        focus.focus(window, cx);
+        self.surfaces.confirm_dialog = Some(super::overlays::ConfirmDialog {
+            text,
+            ids: vec![id],
+            count: 1,
+            files: false,
+            finished: 0,
+            for_good: false,
+            dont_show: false,
+            kind: ConfirmKind::Redownload(id),
+            focus,
+        });
+        cx.notify();
+    }
+
+    /// Download again from the start in the same row (#1698): clear the old
+    /// partial files and state, reset the row, and queue it again. A finished
+    /// file is replaced only when the new copy completes (or beside it, if it
+    /// cannot be replaced).
+    pub(crate) fn redownload_task(&mut self, id: u64, cx: &mut Context<Self>) {
+        let Some(at) = self.tasks.iter().position(|task| task.id == id) else {
+            return;
+        };
+        if !self.tasks[at].can_redownload() {
+            return;
+        }
+        if let Some(pos) = self.jobs().iter().position(|job| job.id() == id) {
+            let mut jobs = self.jobs();
+            jobs[pos].cancel();
+            jobs.remove(pos);
+        }
+        let path = self.tasks[at].path();
+        // Upstream's deleter clears the part file and resume state before the
+        // fresh start, so it never resumes from them (#1170).
+        let _ = std::fs::remove_file(mdm_jobs::state_path(&path));
+        let _ = std::fs::remove_file(mdm_engine::naming::part_path(&path));
+        if let Some(slot) = self.tasks.get_mut(at) {
+            if slot.status == Status::Done || slot.replace_file.is_some() {
+                slot.replace_file = Some(path);
+            }
+            slot.status = Status::Queued;
+            slot.done = 0;
+            slot.rate = 0;
+            slot.connections = 0;
+            slot.segments.clear();
+            slot.active_ms = 0;
+            slot.error = None;
+            slot.retry = None;
+            slot.retried = 0;
+            slot.transient = false;
+            slot.retry_after = None;
+            slot.waits_for_address = false;
+            slot.extract = None;
+        }
+        self.persist();
+        self.pump(cx);
+        cx.notify();
+    }
     /// Stops the row at `at`: a running download is cancelled (what arrived stays
     /// on disk), a waiting one simply stops waiting.
     pub(crate) fn stop_at(&mut self, at: usize, cx: &mut Context<Self>) {
@@ -295,6 +372,7 @@ impl Shell {
         }
         let id = task.id;
         let path = task.path();
+        let replace = task.replace_file.as_deref() == Some(path.as_path());
         let source_empty = task.source.is_empty();
         let checksum = task.checksum.clone();
         let applied = Self::request_applied(&self.settings, &task);
@@ -332,6 +410,7 @@ impl Shell {
                             cookies.as_deref(),
                             referer.as_deref(),
                             auth,
+                            replace,
                         ))
                     } else {
                         StartCheck::Queue
@@ -1259,17 +1338,21 @@ impl Shell {
             if active >= limit {
                 break;
             }
-            let (id, url, dir, limit, checksum, applied, own, cookies, referer, post, proxy, auth, unlocker, connections) = {
+            let (id, url, dir, replace_at, limit, checksum, applied, own, cookies, referer, post, proxy, auth, unlocker, connections) = {
                 let task = &self.tasks[ix];
                 let url = fetch_url(task);
                 let auth = self.download_auth(&url);
                 let unlocker = self.download_unlocker(&url);
                 let applied = Self::request_applied(&self.settings, task);
                 let proxy = Self::request_proxy(&self.settings, task);
+                let path = task.path();
+                let replace_at = (task.replace_file.as_deref() == Some(path.as_path()))
+                    .then_some(path);
                 (
                     task.id,
                     url,
                     task.dir.clone(),
+                    replace_at,
                     self.limit_for(task),
                     task.checksum.clone(),
                     applied,
@@ -1283,22 +1366,42 @@ impl Shell {
                     self.settings.connections(),
                 )
             };
-            match self.runner.start(
-                id,
-                &url,
-                dir,
-                connections,
-                &proxy,
-                &checksum,
-                &applied,
-                &own,
-                cookies.as_deref(),
-                referer.as_deref(),
-                post.as_deref(),
-                auth,
-                unlocker,
-                self.settings.ignore_mtime,
-            ) {
+            let start_result = match replace_at {
+                Some(replace_at) => self.runner.start_replacing(
+                    id,
+                    &url,
+                    dir,
+                    replace_at,
+                    connections,
+                    &proxy,
+                    &checksum,
+                    &applied,
+                    &own,
+                    cookies.as_deref(),
+                    referer.as_deref(),
+                    post.as_deref(),
+                    auth,
+                    unlocker,
+                    self.settings.ignore_mtime,
+                ),
+                None => self.runner.start(
+                    id,
+                    &url,
+                    dir,
+                    connections,
+                    &proxy,
+                    &checksum,
+                    &applied,
+                    &own,
+                    cookies.as_deref(),
+                    referer.as_deref(),
+                    post.as_deref(),
+                    auth,
+                    unlocker,
+                    self.settings.ignore_mtime,
+                ),
+            };
+            match start_result {
                 Ok(job) => {
                     job.set_limit(limit);
                     self.jobs().push(job);
@@ -1974,6 +2077,7 @@ impl Shell {
                     let own_priority = slot.priority;
                     let own_active_ms = slot.active_ms;
                     let was = slot.status;
+                    let own_replace_file = slot.replace_file.clone();
                     let own_retry = slot.retry;
                     let own_retried = slot.retried;
                     // What the snapshot doesn't carry: the browser's request
@@ -2012,6 +2116,13 @@ impl Shell {
                     slot.own_connections = own_connections;
                     slot.own = own;
                     slot.added = own_added;
+                    // The file a Redownload replaces stays remembered until it
+                    // completes (or the engine saved the new copy beside it).
+                    slot.replace_file = if slot.status == Status::Done {
+                        None
+                    } else {
+                        own_replace_file
+                    };
                     // A dead address of a site whose links expire waits for a
                     // fresh one on its own (#1744); a running row no longer
                     // waits.
@@ -2370,8 +2481,8 @@ impl Shell {
                 }
             }
             MenuAction::Redownload => {
-                for task in tasks.iter().filter(|task| !task.source.is_empty()) {
-                    self.start_download(task.source.clone(), task.checksum.clone(), cx);
+                if let Some(task) = tasks.iter().find(|task| task.can_redownload()) {
+                    self.ask_redownload(task.id, window, cx);
                 }
             }
             MenuAction::VerifyChecksum => {

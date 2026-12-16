@@ -451,7 +451,7 @@ impl TableDelegate for DownloadsTable {
         // of its rows; a click outside it selects the hovered row alone. Work
         // out the targets *before* changing the selection, then open the menu
         // for that set instead of for the row the pointer happens to be over.
-        let (targets, single, done, reveal, has_link, any_idle, is_torrent, any_done, can_share, can_connections, can_request, can_refresh, can_preview, chosen_exportable) = {
+        let (targets, single, done, reveal, has_link, can_redownload, any_idle, is_torrent, any_done, can_share, can_connections, can_request, can_refresh, can_preview, chosen_exportable) = {
             let state = shell.read(cx);
             let targets = menu_targets(state.selection.ids(), row.id);
             let chosen: Vec<&Task> = targets
@@ -462,6 +462,9 @@ impl TableDelegate for DownloadsTable {
             let done = single && chosen[0].status == Status::Done;
             let reveal = single && (done || chosen[0].torrent_id.is_some());
             let has_link = chosen.iter().any(|task| !task.source.is_empty());
+            // Redownload (#1698): only a looked-up file download that isn't
+            // running. Not a torrent, video, gallery or aria2 transfer.
+            let can_redownload = single && chosen[0].can_redownload();
             let any_idle = chosen.iter().any(|task| !task.status.is_active());
             // Save .torrent file as... needs one torrent whose .torrent MDM
             // keeps: its hash is known and the kept copy is on disk (#2813).
@@ -496,6 +499,7 @@ impl TableDelegate for DownloadsTable {
                 done,
                 reveal,
                 has_link,
+                can_redownload,
                 any_idle,
                 is_torrent,
                 any_done,
@@ -571,7 +575,7 @@ impl TableDelegate for DownloadsTable {
         let menu = menu_item(
             menu,
             tr("Redownload").to_owned(),
-            single && has_link,
+            can_redownload,
             MenuAction::Redownload,
             targets.clone(),
             shell.clone(),

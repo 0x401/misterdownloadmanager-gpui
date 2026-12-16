@@ -63,6 +63,70 @@ impl Job {
         unlocker: Option<std::sync::Arc<dyn mdm_engine::Unlocker>>,
         ignore_mtime: bool,
     ) -> Result<Job, String> {
+        Self::start_with(
+            id, url, dir, None, connections, proxy, checksum, applied, own, cookies, referer,
+            post, auth, unlocker, ignore_mtime,
+        )
+    }
+
+    /// Start a download that replaces `replace_at` as it completes (#1698):
+    /// the new copy downloads to its part file and is renamed over the old
+    /// file only when complete, so a failure or Stop leaves the old one.
+    #[allow(clippy::too_many_arguments)]
+    pub fn start_replacing(
+        id: u64,
+        url: &str,
+        dir: PathBuf,
+        replace_at: PathBuf,
+        connections: u32,
+        proxy: &ProxySettings,
+        checksum: &str,
+        applied: &Applied,
+        own: &OwnRequest,
+        cookies: Option<&str>,
+        referer: Option<&str>,
+        post: Option<&str>,
+        auth: Option<(String, String)>,
+        unlocker: Option<std::sync::Arc<dyn mdm_engine::Unlocker>>,
+        ignore_mtime: bool,
+    ) -> Result<Job, String> {
+        Self::start_with(
+            id,
+            url,
+            dir,
+            Some(replace_at),
+            connections,
+            proxy,
+            checksum,
+            applied,
+            own,
+            cookies,
+            referer,
+            post,
+            auth,
+            unlocker,
+            ignore_mtime,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn start_with(
+        id: u64,
+        url: &str,
+        dir: PathBuf,
+        replace_at: Option<PathBuf>,
+        connections: u32,
+        proxy: &ProxySettings,
+        checksum: &str,
+        applied: &Applied,
+        own: &OwnRequest,
+        cookies: Option<&str>,
+        referer: Option<&str>,
+        post: Option<&str>,
+        auth: Option<(String, String)>,
+        unlocker: Option<std::sync::Arc<dyn mdm_engine::Unlocker>>,
+        ignore_mtime: bool,
+    ) -> Result<Job, String> {
         // A site or the clipboard may hand over a bare host or a protocol-relative
         // link. Read it the way a browser would instead of failing on the url
         // crate's "relative URL without a base".
@@ -81,8 +145,20 @@ impl Job {
         let host = mdm_ipc::capture::host_of(parsed.as_str());
 
         let (req, options) = build_request(
-            parsed, dir.clone(), connections, proxy, checksum, applied, own, cookies, referer,
-            post, auth, unlocker, ignore_mtime,
+            parsed,
+            dir.clone(),
+            replace_at.as_deref(),
+            connections,
+            proxy,
+            checksum,
+            applied,
+            own,
+            cookies,
+            referer,
+            post,
+            auth,
+            unlocker,
+            ignore_mtime,
         )?;
         let connections = options.max_connections;
         let download = Download::start(req, options);
@@ -114,6 +190,7 @@ impl Job {
         cookies: Option<&str>,
         referer: Option<&str>,
         auth: Option<(String, String)>,
+        replace_existing: bool,
     ) -> Result<Job, String> {
         let state = mdm_engine::state::state_path(&dest);
         let saved = mdm_engine::state::ResumeState::load(&state).map_err(|why| why)?;
@@ -146,6 +223,7 @@ impl Job {
             proxy: engine_proxy(proxy),
             checksum: mdm_engine::verify::Hash::parse(checksum),
             mirrors: own.mirror_urls(),
+            replace_existing,
             ..Options::default()
         };
         apply_agent(&mut options, applied);
@@ -285,6 +363,7 @@ impl Job {
 fn build_request(
     parsed: url::Url,
     dir: PathBuf,
+    replace_at: Option<&std::path::Path>,
     connections: u32,
     proxy: &ProxySettings,
     checksum: &str,
@@ -315,13 +394,19 @@ fn build_request(
     // Site rules are appended last so they replace a header the browser
     // handed over (a rule's Referer wins over the captured one).
     headers.extend(applied.headers.iter().cloned());
-    let req = Request::with_headers(parsed, Destination::Dir(dir), &headers);
+    let dest = match replace_at {
+        Some(path) => Destination::File(path.to_owned()),
+        None => Destination::Dir(dir),
+    };
+    let req = Request::with_headers(parsed, dest, &headers);
     let connections = applied.connections.unwrap_or(connections);
     let mut options = Options {
         max_connections: connections,
         proxy: engine_proxy(proxy),
         checksum: mdm_engine::verify::Hash::parse(checksum),
         ignore_mtime,
+        // A Redownload keeps the old file until the new copy completes (#1698).
+        replace_existing: replace_at.is_some(),
         // Mirrors (#2429): other addresses of the same file.
         mirrors: own.mirror_urls(),
         ..Options::default()
@@ -510,6 +595,33 @@ impl Runner {
         )
     }
 
+    /// Starts a download that replaces `replace_at` as it completes (#1698).
+    #[allow(clippy::too_many_arguments)]
+    pub fn start_replacing(
+        &self,
+        id: u64,
+        url: &str,
+        dir: PathBuf,
+        replace_at: PathBuf,
+        connections: u32,
+        proxy: &ProxySettings,
+        checksum: &str,
+        applied: &Applied,
+        own: &OwnRequest,
+        cookies: Option<&str>,
+        referer: Option<&str>,
+        post: Option<&str>,
+        auth: Option<(String, String)>,
+        unlocker: Option<std::sync::Arc<dyn mdm_engine::Unlocker>>,
+        ignore_mtime: bool,
+    ) -> Result<Job, String> {
+        let _inside = self.rt.enter();
+        Job::start_replacing(
+            id, url, dir, replace_at, connections, proxy, checksum, applied, own, cookies, referer,
+            post, auth, unlocker, ignore_mtime,
+        )
+    }
+
     /// Continues a stopped download from its state file.
     #[allow(clippy::too_many_arguments)]
     pub fn resume(
@@ -524,10 +636,21 @@ impl Runner {
         cookies: Option<&str>,
         referer: Option<&str>,
         auth: Option<(String, String)>,
+        replace_existing: bool,
     ) -> Result<Job, String> {
         let _inside = self.rt.enter();
         Job::resume(
-            id, dest, proxy, checksum, applied, own, limit, cookies, referer, auth,
+            id,
+            dest,
+            proxy,
+            checksum,
+            applied,
+            own,
+            limit,
+            cookies,
+            referer,
+            auth,
+            replace_existing,
         )
     }
 
@@ -558,8 +681,20 @@ impl Runner {
     ) -> Result<tokio::task::AbortHandle, String> {
         let parsed = mdm_core::address::parse_address(url).map_err(|e| e.to_string())?;
         let (req, options) = build_request(
-            parsed.clone(), dir, connections, proxy, checksum, applied, own, cookies, referer,
-            post, auth, unlocker, ignore_mtime,
+            parsed.clone(),
+            dir,
+            None,
+            connections,
+            proxy,
+            checksum,
+            applied,
+            own,
+            cookies,
+            referer,
+            post,
+            auth,
+            unlocker,
+            ignore_mtime,
         )?;
         let expect = mdm_engine::FreshExpect {
             state_file,
@@ -628,5 +763,74 @@ mod tests {
                 script: "function FindProxyForURL(u, h) { return 'DIRECT'; }".into(),
             }
         );
+    }
+
+    /// Redownload writes the new copy to the part file and replaces the old
+    /// finished file only as it completes (#1698), in the same place and name.
+    #[test]
+    fn replacing_download_keeps_the_old_file_until_complete_then_overwrites_it() {
+        use std::io::{Read, Write};
+        let dir = std::env::temp_dir().join(format!(
+            "mdm-replacing-test-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let dest = dir.join("file.bin");
+        std::fs::write(&dest, b"old").unwrap();
+
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { break };
+                let mut buf = [0u8; 2048];
+                let _ = stream.read(&mut buf);
+                let body = b"new-content";
+                let head = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nContent-Type: application/octet-stream\r\nConnection: close\r\n\r\n",
+                    body.len()
+                );
+                let _ = stream.write_all(head.as_bytes());
+                let _ = stream.write_all(body);
+                let _ = stream.flush();
+            }
+        });
+
+        let runner = Runner::new().unwrap();
+        let mut job = runner
+            .start_replacing(
+                1,
+                &format!("http://{addr}/file.bin"),
+                dir.clone(),
+                dest.clone(),
+                1,
+                &ProxySettings::default(),
+                "",
+                &Applied::default(),
+                &OwnRequest::default(),
+                None,
+                None,
+                None,
+                None,
+                None,
+                false,
+            )
+            .unwrap();
+        let mut done = false;
+        for _ in 0..300 {
+            let task = job.poll();
+            if task.status == Status::Done {
+                done = true;
+                break;
+            }
+            if task.status == Status::Failed {
+                panic!("download failed: {:?}", task.error);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(done, "download did not finish");
+        assert_eq!(std::fs::read(&dest).unwrap(), b"new-content");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

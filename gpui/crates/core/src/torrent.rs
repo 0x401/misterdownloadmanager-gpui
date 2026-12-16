@@ -380,13 +380,17 @@ fn undo_disk(from: &std::path::Path, to: &std::path::Path) {
     }
 }
 
+/// The session's own state folder (piece maps, saved torrents).
+fn session_dir() -> PathBuf {
+    crate::store::data_dir().join("torrent").join("session")
+}
+
 /// The `.torrent` the session keeps for `hash`: librqbit's own state file,
-/// `<data dir>/torrent/<hash>.torrent`. That is the copy upstream's Torrent →
-/// Save .torrent file as... writes out (#2813).
+/// `<data dir>/torrent/session/<hash>.torrent` (#2813). Note it is inside
+/// `session/`, where librqbit's JSON persistence writes and removes it, not
+/// the parent `torrent/` folder (DHT and port files only).
 pub fn kept_torrent_path(hash: &str) -> PathBuf {
-    crate::store::data_dir()
-        .join("torrent")
-        .join(format!("{hash}.torrent"))
+    session_dir().join(format!("{}.torrent", hash.to_ascii_lowercase()))
 }
 
 /// The kept `.torrent`'s bytes, when the session has one: a magnet's arrives
@@ -395,9 +399,81 @@ pub fn kept_torrent(hash: &str) -> Option<Vec<u8>> {
     mdm_torrent::read_file(&kept_torrent_path(hash)).ok()
 }
 
-/// The session's own state folder (piece maps, saved torrents).
-fn session_dir() -> PathBuf {
-    crate::store::data_dir().join("torrent").join("session")
+/// Hash strings of every torrent librqbit saved in `dir`.
+fn saved_session_hashes_in(dir: &std::path::Path) -> Vec<String> {
+    let db = dir.join("session.json");
+    let Ok(raw) = std::fs::read(&db) else {
+        return Vec::new();
+    };
+    let Ok(doc) = serde_json::from_slice::<serde_json::Value>(&raw) else {
+        return Vec::new();
+    };
+    let mut saved: Vec<String> = doc
+        .get("torrents")
+        .and_then(|value| value.as_object())
+        .map(|torrents| {
+            torrents
+                .values()
+                .filter_map(|entry| entry.get("info_hash").and_then(|v| v.as_str()))
+                .map(|hash| hash.to_ascii_lowercase())
+                .collect()
+        })
+        .unwrap_or_default();
+    saved.sort();
+    saved.dedup();
+    saved
+}
+
+/// Take `hash` out of librqbit's saved session list in `dir` and delete its
+/// saved `.torrent`/piece map (#2800 regression): when the session was stopped
+/// while idle, removing a row didn't touch the saved session, so adding the
+/// same torrent again found the old restored torrent and ignored the new
+/// ticks.
+fn forget_saved_at(dir: &std::path::Path, hash: &str) {
+    let hash = hash.to_ascii_lowercase();
+    let db = dir.join("session.json");
+    if let Ok(raw) = std::fs::read(&db)
+        && let Ok(mut doc) = serde_json::from_slice::<serde_json::Value>(&raw)
+        && let Some(torrents) = doc.get_mut("torrents").and_then(|value| value.as_object_mut())
+    {
+        let before = torrents.len();
+        torrents.retain(|_, entry| {
+            !entry
+                .get("info_hash")
+                .and_then(|value| value.as_str())
+                .is_some_and(|saved| saved.eq_ignore_ascii_case(&hash))
+        });
+        if torrents.len() != before
+            && let Ok(out) = serde_json::to_vec(&doc)
+        {
+            let tmp = db.with_extension("json.tmp");
+            if std::fs::write(&tmp, out).is_ok() {
+                let _ = std::fs::rename(&tmp, &db);
+            } else {
+                let _ = std::fs::remove_file(&tmp);
+            }
+        }
+    }
+    for ext in ["torrent", "bitv"] {
+        let _ = std::fs::remove_file(dir.join(format!("{hash}.{ext}")));
+    }
+}
+
+fn forget_saved_session(hash: &str) {
+    forget_saved_at(&session_dir(), hash);
+}
+
+/// Drop saved session torrents whose rows are no longer in the list (#2800
+/// regression) before the engine restores them: an earlier removal while the
+/// engine was idle left them in `session.json`, ready to start again or hijack
+/// the next Add of the same hash.
+pub fn prune_saved_session(keep: &HashSet<String>) {
+    let dir = session_dir();
+    for hash in saved_session_hashes_in(&dir) {
+        if !keep.contains(&hash) {
+            forget_saved_at(&dir, &hash);
+        }
+    }
 }
 
 /// A torrent the session doesn't hold (finished and not shared, or stopped;
@@ -1998,10 +2074,13 @@ impl TorrentHub {
             .filter(|session| session.has(&hash))
             .map(|session| session.seen_swarm(&hash));
         let mut swarm = match live {
-            Some(swarm) => swarm,
+            Some(swarm) if !swarm.files.is_empty() => swarm,
             // Finished and not in the session, or stopped (#2800): what the
-            // kept .torrent and piece map say, as the session would.
-            None => kept_details(&hash, complete, files.as_deref())?.0,
+            // kept .torrent and piece map say, as the session would. Also
+            // while the watch thread hasn't filled the live snapshot yet.
+            other => kept_details(&hash, complete, files.as_deref())
+                .map(|(swarm, _)| swarm)
+                .or(other)?,
         };
         // Seen's stats restart at zero on resume; General shows what it sent in
         // every run, and how long it has shared, as the original window does.
@@ -2349,15 +2428,36 @@ impl TorrentHub {
         let Some(job) = job else {
             return;
         };
-        if let Some(hash) = job.hash.as_deref() {
-            if let Ok(mut gate) = self.metered_gate.lock() {
-                gate.forget(hash);
-            }
+        let Some(hash) = job.hash else {
+            return;
+        };
+        if let Ok(mut gate) = self.metered_gate.lock() {
+            gate.forget(&hash);
         }
-        if let (Some(session), Some(hash)) = (self.session(), job.hash) {
-            self.runtime.handle().spawn(async move {
-                let _ = session.remove(&hash, delete_files).await;
-            });
+        // Do it while the row is being removed, not on a background task
+        // racing a quick re-add of the same torrent: otherwise the old
+        // handle stays managed, add returns AlreadyManaged and keeps its old
+        // ticked files. When the session was stopped while idle there is no
+        // live handle, so clear librqbit's saved session files too.
+        if let Some(session) = self.session() {
+            let _ = self.runtime.block_on(session.remove(&hash, delete_files));
+        }
+        forget_saved_session(&hash);
+    }
+
+    /// Drop saved session torrents whose rows are no longer in the list
+    /// (#2800 regression): an earlier removal while the engine was idle left
+    /// them in `session.json`, ready to hijack the next Add of the same hash.
+    pub fn retain_torrents(&self, keep: &HashSet<String>) {
+        let session = self.session();
+        for hash in saved_session_hashes_in(&session_dir()) {
+            if keep.contains(&hash) {
+                continue;
+            }
+            if let Some(session) = &session {
+                let _ = self.runtime.block_on(session.remove(&hash, false));
+            }
+            forget_saved_session(&hash);
         }
     }
 
@@ -2816,5 +2916,54 @@ mod tests {
             vec![1],
             "the unticked ones and the trailing Normals are left out"
         );
+    }
+
+    /// #2800 regression: the kept .torrent lives inside librqbit's session
+    /// folder, and a deleted row's saved session entry and files go too.
+    #[test]
+    fn kept_torrent_is_in_the_session_folder_and_forget_removes_only_that_hash() {
+        let path = kept_torrent_path("ABC123");
+        assert!(
+            path.ends_with("torrent/session/abc123.torrent"),
+            "got {}",
+            path.display()
+        );
+
+        let dir = std::env::temp_dir().join(format!(
+            "mdm-kept-torrent-test-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let keep = "1111111111111111111111111111111111111111";
+        let gone = "2222222222222222222222222222222222222222";
+        let db = serde_json::json!({
+            "torrents": {
+                "0": { "info_hash": keep, "only_files": [0, 1] },
+                "1": { "info_hash": gone.to_ascii_uppercase(), "only_files": [0, 2] }
+            },
+            "listen_port": 1234
+        });
+        std::fs::write(dir.join("session.json"), serde_json::to_vec(&db).unwrap()).unwrap();
+        std::fs::write(dir.join(format!("{gone}.torrent")), b"t").unwrap();
+        std::fs::write(dir.join(format!("{gone}.bitv")), b"b").unwrap();
+        std::fs::write(dir.join(format!("{keep}.torrent")), b"t").unwrap();
+
+        assert_eq!(
+            saved_session_hashes_in(&dir),
+            vec![keep.to_owned(), gone.to_owned()]
+        );
+        forget_saved_at(&dir, gone);
+
+        let saved: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(dir.join("session.json")).unwrap()).unwrap();
+        let torrents = saved["torrents"].as_object().unwrap();
+        assert_eq!(torrents.len(), 1);
+        assert_eq!(torrents["0"]["info_hash"], keep);
+        assert_eq!(saved["listen_port"], 1234);
+        assert!(!dir.join(format!("{gone}.torrent")).exists());
+        assert!(!dir.join(format!("{gone}.bitv")).exists());
+        assert!(dir.join(format!("{keep}.torrent")).exists());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

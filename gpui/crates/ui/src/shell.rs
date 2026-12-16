@@ -878,6 +878,16 @@ impl Shell {
             eprintln!("the download list could not be read: {why}");
             Vec::new()
         });
+        // Before the engine starts (and restores librqbit's saved session),
+        // drop saved torrents whose rows are gone: a Delete while the engine
+        // was idle used to leave them behind, and they could start again or
+        // hijack the next Add of the same hash (#2800 regression).
+        let keep_torrents: std::collections::HashSet<String> = tasks
+            .iter()
+            .filter_map(|task| task.torrent_hash.as_ref())
+            .map(|hash| hash.to_ascii_lowercase())
+            .collect();
+        mdm_core::torrent::prune_saved_session(&keep_torrents);
         // A video job lives only in the engine while the app runs. After a
         // process restart there is no job to poll, so mark it stopped. On a
         // window reopen the process-wide hub is still running: leave those
@@ -1620,6 +1630,8 @@ impl Shell {
                     task.rate = 0;
                 }
             }
+            // Also clear any orphan from the live session (window reopen).
+            hub.retain_torrents(&keep_torrents);
         }
 
         let _bounds = cx.observe_window_bounds(window, |this, window, cx| {

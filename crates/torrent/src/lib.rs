@@ -1655,21 +1655,50 @@ impl Torrents {
         let peers = self.first_peers(&wanted, peers);
         let opts = AddTorrentOptions {
             paused,
-            only_files: files,
+            only_files: files.clone(),
             file_priorities: self.priorities_of(&wanted),
             output_folder: Some(folder.to_string_lossy().into_owned()),
             // Resuming after a restart finds our own partial files there.
             overwrite: true,
-            initial_peers: (!peers.is_empty()).then_some(peers),
+            initial_peers: (!peers.is_empty()).then_some(peers.clone()),
             ..Default::default()
         };
         // Adds run side by side: librqbit gives each torrent an id of its own (rqbit #711; two
         // adds at once took the same id, and the second got the first's handle, #39).
-        let res = self
+        let mut res = self
             .session
-            .add_torrent(AddTorrent::from_bytes(torrent), Some(opts))
+            .add_torrent(AddTorrent::from_bytes(torrent.clone()), Some(opts))
             .await
             .map_err(engine)?;
+        // A stale or duplicate handle still in the session: librqbit returns
+        // AlreadyManaged and silently keeps its old output folder and ticked
+        // files. Remove it and add again with this call's options.
+        if let AddTorrentResponse::AlreadyManaged(_, handle) = &res {
+            let old_hash = handle.info_hash();
+            let _ = self
+                .readding
+                .lock()
+                .unwrap()
+                .remove(&wanted.to_ascii_lowercase());
+            self.session
+                .delete(TorrentIdOrHash::Hash(old_hash), false)
+                .await
+                .map_err(engine)?;
+            let retry = AddTorrentOptions {
+                paused,
+                only_files: files,
+                file_priorities: self.priorities_of(&wanted),
+                output_folder: Some(folder.to_string_lossy().into_owned()),
+                overwrite: true,
+                initial_peers: (!peers.is_empty()).then_some(peers),
+                ..Default::default()
+            };
+            res = self
+                .session
+                .add_torrent(AddTorrent::from_bytes(torrent), Some(retry))
+                .await
+                .map_err(engine)?;
+        }
         let handle = res
             .into_handle()
             .ok_or_else(|| engine("the torrent was listed instead of started"))?;
@@ -3403,6 +3432,39 @@ mod tests {
             require_authorization: false,
             ..Config::new(state.to_owned())
         }
+    }
+
+    /// A torrent already held by the session must not ignore a later Add's
+    /// ticked files (librqbit's AlreadyManaged kept the old only_files).
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn adding_the_same_torrent_again_uses_the_new_ticked_files() {
+        let tmp = tempfile::tempdir().unwrap();
+        let source = tmp.path().join("source");
+        std::fs::create_dir_all(&source).unwrap();
+        std::fs::write(source.join("a.bin"), vec![1u8; 20_000]).unwrap();
+        std::fs::write(source.join("b.bin"), vec![2u8; 20_000]).unwrap();
+        std::fs::write(source.join("c.bin"), vec![3u8; 20_000]).unwrap();
+        let bytes = make_torrent(&source).await;
+        let t = Torrents::start(offline(&tmp.path().join("state")))
+            .await
+            .unwrap();
+        let out = tmp.path().join("out");
+        let hash = t
+            .add(&bytes, &out, Some(vec![0]), Vec::new(), true)
+            .await
+            .unwrap();
+        assert_eq!(t.files(&hash).unwrap().1, Some(vec![0]));
+        let again = t
+            .add(&bytes, &out, Some(vec![1, 2]), Vec::new(), true)
+            .await
+            .unwrap();
+        assert_eq!(again, hash);
+        assert_eq!(
+            t.files(&hash).unwrap().1,
+            Some(vec![1, 2]),
+            "the second add's ticked files must replace the old handle's"
+        );
+        t.stop().await;
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

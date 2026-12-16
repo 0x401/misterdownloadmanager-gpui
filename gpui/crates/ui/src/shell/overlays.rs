@@ -5117,7 +5117,9 @@ pub(crate) fn delete_warning(finished: u64, for_good: bool) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{delete_warning, is_gallery_link, is_torrent_link, sanitize_folder};
+    use super::{
+        delete_warning, is_gallery_link, is_torrent_link, looks_like_video, sanitize_folder,
+    };
 
     /// #2661: the delete question says where the finished files go, and why:
     /// to the bin, or for good by the user's choice in Options.
@@ -5167,6 +5169,21 @@ mod tests {
         ));
         assert!(!is_gallery_link("https://example.com/files/a.zip"));
         assert!(!is_gallery_link("https://example.com/page"));
+    }
+
+    /// Only video sites' pages and stream playlists go to yt-dlp, as in
+    /// upstream's Add URL: a download endpoint without an extension is a
+    /// plain download whose response names the file (a `.dmg` here).
+    #[test]
+    fn only_video_pages_go_to_the_video_engine() {
+        assert!(looks_like_video(
+            "https://www.youtube.com/watch?v=Tg6byXUo8RU"
+        ));
+        assert!(looks_like_video("https://vimeo.com/76979871"));
+        assert!(looks_like_video("https://cdn.example/hls/master.m3u8"));
+        assert!(!looks_like_video("https://usemagpie.ai/download"));
+        assert!(!looks_like_video("https://example.com/page"));
+        assert!(!looks_like_video("https://example.com/files/a.zip"));
     }
 
     #[test]

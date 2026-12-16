@@ -387,22 +387,14 @@ pub(crate) fn looks_like_link(text: &str) -> bool {
         .any(|scheme| text.starts_with(scheme))
 }
 
-/// Whether a link is worth asking the video engine about. A page URL (a
-/// video site) has no file extension, while a direct file is better handled
-/// by the normal download path.
+/// Whether a link is worth asking the video engine about: the same rule as
+/// upstream's Add URL (`mdm_tools::pages::is_video_page`) — a video site's
+/// page or an HLS/DASH playlist. A link such as `https://site/download`,
+/// whose last segment has no extension yet is not necessarily a video, goes
+/// through the normal download path where the response names the file.
 pub(crate) fn looks_like_video(url: &str) -> bool {
-    let url = url.trim();
-    if !(url.starts_with("http://") || url.starts_with("https://")) {
-        return false;
-    }
-    let last = url
-        .rsplit('/')
-        .next()
-        .unwrap_or("")
-        .split(['?', '#'])
-        .next()
-        .unwrap_or("");
-    !last.contains('.')
+    mdm_core::address::parse_address(url)
+        .is_ok_and(|url| mdm_tools::pages::is_video_page(&url))
 }
 
 /// A file stem safe to use as a name on disk.

@@ -25,30 +25,27 @@ use crate::shell::{self, MenuAction, Shell, SortKey};
 use crate::theme::{Tokens, layout};
 
 /// The columns, in the order they are drawn.
-pub(crate) const COLS: usize = 12;
+pub(crate) const COLS: usize = 11;
 const COL_TYPE: usize = 0;
 const COL_NAME: usize = 1;
 const COL_SIZE: usize = 2;
 const COL_STATUS: usize = 3;
 const COL_PROGRESS: usize = 4;
 const COL_SPEED: usize = 5;
-/// What a torrent sends to peers (#357), right after Transfer rate; blank
-/// for anything but a torrent.
-const COL_UPLOAD: usize = 6;
-const COL_LEFT: usize = 7;
+const COL_LEFT: usize = 6;
 /// The optional "Download duration" column, hidden by default (#2116).
-const COL_DURATION: usize = 8;
+const COL_DURATION: usize = 7;
 /// The optional "Average speed" column, right after it and hidden by default
 /// too (#2782).
-const COL_AVG_SPEED: usize = 9;
-const COL_ADDED: usize = 10;
-const COL_ACTIONS: usize = 11;
+const COL_AVG_SPEED: usize = 8;
+const COL_ADDED: usize = 9;
+const COL_ACTIONS: usize = 10;
 
 /// Every lane except the file name has a fixed width. Their sum plus
 /// [`MIN_NAME_W`] is the narrowest content area that still shows the whole
 /// table; the window's minimum width is derived from it.
 const FIXED_WIDTH: [f32; COLS] = [
-    44., 0., 88., 148., 136., 88., 96., 88., 88., 88., 96., 72.,
+    44., 0., 88., 148., 136., 88., 88., 88., 88., 96., 72.,
 ];
 pub(crate) const MIN_NAME_W: f32 = 180.;
 const DEFAULT_NAME_W: f32 = 280.;
@@ -91,10 +88,6 @@ pub(crate) struct Row {
     pub(crate) progress: Option<f32>,
     pub(crate) size: Option<u64>,
     pub(crate) rate: u64,
-    /// Bytes/s a torrent sends to peers; 0 for other rows.
-    pub(crate) upload_rate: u64,
-    /// Whether the row is a torrent (the Upload speed lane is blank otherwise).
-    pub(crate) is_torrent: bool,
     pub(crate) left: Option<String>,
     /// Active download time, when at least one tick has measured it.
     pub(crate) duration: Option<u64>,
@@ -125,8 +118,6 @@ impl Row {
             progress: task.progress(),
             size: task.size,
             rate: task.rate,
-            upload_rate: task.upload_rate,
-            is_torrent: task.torrent_id.is_some() || task.torrent_hash.is_some(),
             left,
             duration: (task.active_ms > 0).then_some(task.active_ms),
             average: task.average_rate().map(|r| r.round() as u64),
@@ -231,7 +222,6 @@ fn column_name(col_ix: usize) -> &'static str {
         COL_STATUS => tr("Status"),
         COL_PROGRESS => tr("Progress"),
         COL_SPEED => tr("Transfer rate"),
-        COL_UPLOAD => tr("Upload speed"),
         COL_LEFT => tr("Time left"),
         COL_DURATION => tr("Download duration"),
         COL_AVG_SPEED => tc("column", "Average speed"),
@@ -248,7 +238,6 @@ fn column_sort(col_ix: usize) -> Option<SortKey> {
         COL_STATUS => Some(SortKey::Status),
         COL_PROGRESS => Some(SortKey::Progress),
         COL_SIZE => Some(SortKey::Size),
-        COL_UPLOAD => Some(SortKey::UploadSpeed),
         COL_DURATION => Some(SortKey::Duration),
         COL_AVG_SPEED => Some(SortKey::AverageSpeed),
         COL_ADDED => Some(SortKey::Added),
@@ -406,14 +395,6 @@ impl TableDelegate for DownloadsTable {
                     rate(row.rate)
                 } else {
                     "—".to_owned()
-                },
-            ),
-            COL_UPLOAD => text_cell(
-                &t,
-                if row.is_torrent {
-                    rate(row.upload_rate)
-                } else {
-                    String::new()
                 },
             ),
             COL_LEFT => text_cell(&t, row.left.clone().unwrap_or_else(|| "—".to_owned())),
@@ -768,7 +749,6 @@ fn col_key(col_ix: usize) -> &'static str {
         COL_STATUS => "status",
         COL_PROGRESS => "progress",
         COL_SPEED => "speed",
-        COL_UPLOAD => "upload",
         COL_LEFT => "left",
         COL_DURATION => "duration",
         COL_AVG_SPEED => "average",
@@ -1034,11 +1014,10 @@ mod tests {
     // scope, which recurses when it expands. Name only what the tests use.
     use super::{
         COL_ACTIONS, COL_ADDED, COL_AVG_SPEED, COL_DURATION, COL_LEFT, COL_NAME, COL_PROGRESS,
-        COL_SIZE, COL_SPEED, COL_STATUS, COL_TYPE, COL_UPLOAD, FIXED_WIDTH, MIN_NAME_W,
-        fixed_width_total, menu_targets, name_width,
+        COL_SIZE, COL_SPEED, COL_STATUS, COL_TYPE, FIXED_WIDTH, MIN_NAME_W, fixed_width_total,
+        menu_targets, name_width,
     };
     use crate::theme::layout;
-    use mdm_core::Task;
 
     #[test]
     fn the_default_lanes_follow_type_name_size_status_and_progress() {
@@ -1048,12 +1027,11 @@ mod tests {
         assert_eq!(COL_STATUS, 3);
         assert_eq!(COL_PROGRESS, 4);
         assert_eq!(COL_SPEED, 5);
-        assert_eq!(COL_UPLOAD, 6);
-        assert_eq!(COL_LEFT, 7);
-        assert_eq!(COL_DURATION, 8);
-        assert_eq!(COL_AVG_SPEED, 9);
-        assert_eq!(COL_ADDED, 10);
-        assert_eq!(COL_ACTIONS, 11);
+        assert_eq!(COL_LEFT, 6);
+        assert_eq!(COL_DURATION, 7);
+        assert_eq!(COL_AVG_SPEED, 8);
+        assert_eq!(COL_ADDED, 9);
+        assert_eq!(COL_ACTIONS, 10);
     }
 
     #[test]
@@ -1081,20 +1059,6 @@ mod tests {
             crate::WINDOW_MIN_W,
             layout::SIDEBAR_W.as_f32() + min_content
         );
-    }
-
-    /// The Upload speed lane shows a torrent's own sending rate, separate
-    /// from the Transfer rate (download) lane, and stays blank for other rows.
-    #[test]
-    fn upload_speed_is_a_torrent_lane_of_its_own() {
-        let mut task = Task::new(1, "a.bin", "/downloads");
-        task.rate = 120_000;
-        task.upload_rate = 45_000;
-        let row = super::Row::of(&task, 0, false);
-        assert_eq!((row.rate, row.upload_rate), (120_000, 45_000));
-        assert!(!row.is_torrent, "a web download has no upload speed");
-        task.torrent_hash = Some("abc".into());
-        assert!(super::Row::of(&task, 0, false).is_torrent);
     }
 
     #[test]

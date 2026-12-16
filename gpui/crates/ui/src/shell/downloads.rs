@@ -48,7 +48,6 @@ pub(crate) enum TorrentTab {
 /// watch thread; this struct only holds what the current frame draws.
 #[derive(Default)]
 pub(crate) struct TorrentDetails {
-    pub(crate) open: bool,
     pub(crate) tab: TorrentTab,
     pub(crate) task_id: Option<u64>,
     pub(crate) piece_length: u32,
@@ -844,8 +843,7 @@ impl Shell {
         // F2 renames the one picked file or folder, ⌘A picks them all (#3133,
         // #3069). A pick comes first (a click on a row), so the list's keys
         // keep working when nothing in the tab is picked.
-        let files_tab = self.torrent_details.open
-            && self.torrent_details.tab == TorrentTab::Files
+        let files_tab = self.torrent_details.tab == TorrentTab::Files
             && self
                 .shown()
                 .is_some_and(|task| task.torrent_id.is_some() || task.torrent_hash.is_some());
@@ -1939,9 +1937,7 @@ impl Shell {
             self.torrent_details.anchor = None;
             changed = true;
         }
-        if self.torrent_details.open
-            && let Some(id) = selected
-        {
+        if let Some(id) = selected {
             // `seen_swarm` asks the watch thread to keep reading the details.
             // Comparing snapshots keeps a paused torrent from redrawing every
             // tick while its numbers stand still.
@@ -2757,14 +2753,7 @@ impl Shell {
     /// list: what it is and how its segments stand on the left, its numbers in
     /// columns on the right.
     pub(crate) fn detail(&self, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
-        let selected = self.shown();
-        let body = selected.map(|task| self.detail_body(t, task, cx));
-        let inspector = selected
-            .filter(|task| {
-                (task.torrent_id.is_some() || task.torrent_hash.is_some())
-                    && self.torrent_details.open
-            })
-            .map(|_| self.torrent_detail_view(t, cx));
+        let body = self.shown().map(|task| self.detail_body(t, task, cx));
         v_flex()
             .w_full()
             .flex_shrink_0()
@@ -2775,7 +2764,6 @@ impl Shell {
             .py_3()
             .gap_2()
             .when_some(body, |this, body| this.child(body))
-            .when_some(inspector, |this, inspector| this.child(inspector))
     }
     /// The torrent's own tabs, in the same properties area as its size and
     /// speed. `TabBar` owns selection, keyboard navigation and focus; the body
@@ -3522,6 +3510,7 @@ impl Shell {
             task.host.clone()
         };
         let active = task.status.is_active();
+        let is_torrent = task.torrent_id.is_some() || task.torrent_hash.is_some();
         let status = task
             .retry_text(std::time::Instant::now())
             .unwrap_or_else(|| super::widgets::status_look(t, task.status).0.to_owned());
@@ -3575,9 +3564,13 @@ impl Shell {
                                     .bg(t.accent),
                             )
                     }))),
-            );
+            )
+            .when(is_torrent, |this| {
+                this.child(self.torrent_detail_view(t, cx))
+            });
 
-        // The right block: the numbers, three to a row.
+        // The right block: the numbers, three to a row (four for a torrent,
+        // whose upload speed sits beside its download speed).
         let connection_text = if active {
             format!("{} / {}", task.connections, task.connections_max)
         } else if let Some((now, max)) = task.connections_now(self.settings.connections()) {
@@ -3586,29 +3579,39 @@ impl Shell {
             "—".to_string()
         };
         let mut numbers = v_flex().w(rems(35.0)).flex_shrink_0().gap_1();
-        numbers = numbers.child(
-            h_flex()
-                .gap_6()
-                .child(div().flex_1().min_w_0().child(field(
-                    t,
-                    tr("Connection"),
-                    connection_text,
-                )))
-                .child(div().flex_1().min_w_0().child(field(
-                    t,
-                    tr("Transfer rate"),
-                    if active {
-                        rate(task.rate)
-                    } else {
-                        "—".to_string()
-                    },
-                )))
-                .child(div().flex_1().min_w_0().child(field(
-                    t,
-                    tr("Downloaded"),
-                    bytes(task.done),
-                ))),
-        );
+        let mut first_row = h_flex()
+            .gap_6()
+            .child(div().flex_1().min_w_0().child(field(
+                t,
+                tr("Connection"),
+                connection_text,
+            )))
+            .child(div().flex_1().min_w_0().child(field(
+                t,
+                tr("Transfer rate"),
+                if active {
+                    rate(task.rate)
+                } else {
+                    "—".to_string()
+                },
+            )));
+        if is_torrent {
+            first_row = first_row.child(div().flex_1().min_w_0().child(field(
+                t,
+                tr("Upload speed"),
+                if active && task.upload_rate > 0 {
+                    rate(task.upload_rate)
+                } else {
+                    "—".to_string()
+                },
+            )));
+        }
+        first_row = first_row.child(div().flex_1().min_w_0().child(field(
+            t,
+            tr("Downloaded"),
+            bytes(task.done),
+        )));
+        numbers = numbers.child(first_row);
         numbers = numbers.child(
             h_flex()
                 .gap_6()
@@ -3747,22 +3750,6 @@ impl Shell {
                     ),
             )
         });
-        numbers = numbers.when(task.torrent_id.is_some() || task.torrent_hash.is_some(), |this| {
-            this.child(
-                Button::new(("torrent-details", task.id))
-                    .label(if self.torrent_details.open {
-                        tr("<< Hide details")
-                    } else {
-                        tr("Show details >>")
-                    })
-                    .small()
-                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                        this.torrent_details.open = !this.torrent_details.open;
-                        cx.notify();
-                    })),
-            )
-        });
-
         h_flex()
             .items_start()
             .gap_6()

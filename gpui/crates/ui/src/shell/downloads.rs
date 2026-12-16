@@ -1128,7 +1128,7 @@ impl Shell {
     fn request_applied(
         settings: &mdm_core::settings::Settings,
         task: &Task,
-    ) -> mdm_core::siterules::Applied {
+    ) -> mdm_ipc::siterules::Applied {
         Self::request_applied_for(settings, task, &task.source)
     }
 
@@ -1138,8 +1138,10 @@ impl Shell {
         settings: &mdm_core::settings::Settings,
         task: &Task,
         url: &str,
-    ) -> mdm_core::siterules::Applied {
-        let mut applied = mdm_core::siterules::for_url(&settings.site_rules, url);
+    ) -> mdm_ipc::siterules::Applied {
+        let mut applied = mdm_core::address::parse_address(url)
+            .map(|url| settings.site_settings(&url))
+            .unwrap_or_default();
         if applied.user_agent.is_none() {
             applied.user_agent = task.user_agent.clone();
         }

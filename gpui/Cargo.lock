@@ -5850,6 +5850,7 @@ version = "0.6.0"
 dependencies = [
  "mdm-core",
  "mdm-engine",
+ "mdm-ipc",
  "reqwest",
  "tokio",
  "url",

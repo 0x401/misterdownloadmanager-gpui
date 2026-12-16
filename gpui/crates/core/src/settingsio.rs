@@ -130,6 +130,7 @@ fn carried_object(mut o: Map<String, Value>, known: &std::collections::HashSet<S
                         .is_some_and(secret_header)
                 });
             }
+            rule.remove("proxy_pass");
         }
     }
     o
@@ -143,6 +144,9 @@ fn without_secrets(s: &Settings) -> Settings {
     s.site_logins.clear();
     s.debrid_accounts.clear();
     s.proxy.password.clear();
+    for rule in &mut s.site_rules {
+        rule.proxy_pass.clear();
+    }
     s
 }
 

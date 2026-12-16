@@ -20,23 +20,20 @@ use crate::theme::{Tokens, layout};
 
 use super::*;
 
-/// A playlist's title becomes one folder under Save to.
+/// A playlist's title becomes one folder under Save to, made safe by the
+/// engine's own name rule (`mdm_engine::naming::sanitize`), capped at 120
+/// characters so a long title stays one folder component.
 fn sanitize_folder(title: &str) -> String {
-    let name: String = title
-        .chars()
-        .map(|c| {
-            if c.is_control() || r#"<>:"/\|?*"#.contains(c) {
-                '_'
-            } else {
-                c
-            }
-        })
-        .collect();
-    let name = name.trim().trim_end_matches(['.', ' ']);
+    if title.trim().trim_matches(['.', ' ']).is_empty() {
+        return "playlist".to_owned();
+    }
+    let name = mdm_engine::naming::sanitize(title);
+    let name: String = name.chars().take(120).collect();
+    let name = name.trim_end_matches(['.', ' ']);
     if name.is_empty() {
         "playlist".to_owned()
     } else {
-        name.chars().take(120).collect()
+        name.to_owned()
     }
 }
 
@@ -2475,7 +2472,9 @@ impl Shell {
             .connections
             .or(task.own_connections)
             .or_else(|| {
-                mdm_core::siterules::for_url(&self.settings.site_rules, &task.source).connections
+                mdm_core::address::parse_address(&task.source)
+                    .ok()
+                    .and_then(|url| self.settings.site_settings(&url).connections)
             })
             .unwrap_or(max)
             .clamp(1, max);

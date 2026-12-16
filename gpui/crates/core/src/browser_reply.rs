@@ -1,61 +1,57 @@
 //! Answers to the browser helper's questions: the popup's download list and
 //! the quality menu's look-ups.
 //!
-//! The JSON field names match the original program's `mdm-ipc` protocol, and
-//! the answers are sent **as they are**: the stock native host parses the line
-//! itself into `mdm_ipc::api::RecentAnswer` / `VideoLookupAnswer` and wraps it
-//! for the extension. Wrapping it here would make the host read an "older app"
-//! that never answers. The data stays ours: a [`crate::Task`] becomes a
-//! [`DownloadInfo`] here, with no UI or windowing.
+//! The wire shapes are the shared `mdm_ipc::api` types (the original program
+//! and the stock native host parse the same ones); this module only maps this
+//! program's [`Task`] rows into them and adds the interface's wording where
+//! the protocol asks for it.
 
-use serde::Serialize;
+pub use mdm_ipc::RECENT_MAX;
+pub use mdm_ipc::api::{
+    DownloadInfo, RecentActAnswer, RecentAnswer, RecentCounts, VideoChoice, VideoLookupAnswer,
+    VideoNotice, lookup, recent_filter, recent_why,
+};
 
 use crate::task::{Category, Status, Task};
 
-/// The most downloads the popup is answered with.
-pub const RECENT_MAX: usize = 200;
-
-/// One download in the browser popup's list.
-#[derive(Clone, Debug, PartialEq, Serialize)]
-pub struct DownloadInfo {
-    pub id: u64,
-    pub file: String,
-    pub url: String,
-    pub path: String,
-    pub status: &'static str,
-    pub size: Option<u64>,
-    pub downloaded: u64,
-    pub speed: u64,
-    /// The original's stamp for the time it was added. The stock host requires
-    /// this key on every row (it may be null), so it is never skipped.
-    pub added: Option<String>,
-    pub category: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub error: Option<String>,
-}
-
-impl From<&Task> for DownloadInfo {
-    fn from(task: &Task) -> Self {
-        let status = match task.status {
-            Status::Queued | Status::Connecting => "Queued",
-            Status::Running => "Downloading",
-            Status::Paused => "Stopped",
-            Status::Done => "Complete",
-            Status::Failed => "Error",
-        };
-        Self {
-            id: task.id,
-            file: task.name.clone(),
-            url: task.source.clone(),
-            path: task.dir.join(&task.name).to_string_lossy().into_owned(),
-            status,
-            size: task.size,
-            downloaded: task.done,
-            speed: task.rate,
-            added: (task.added > 0).then(|| crate::store::stamp(task.added)),
-            category: category_key(task.category).to_owned(),
-            error: task.error.clone(),
-        }
+/// One download in the browser popup's list, in the protocol's own shape.
+pub fn download_info(task: &Task) -> DownloadInfo {
+    let status = match task.status {
+        Status::Queued | Status::Connecting => "Queued",
+        Status::Running => "Downloading",
+        Status::Paused => "Stopped",
+        Status::Done => "Complete",
+        Status::Failed => "Error",
+    };
+    let path = task.dir.join(&task.name);
+    DownloadInfo {
+        id: task.id,
+        file: task.name.clone(),
+        url: task.source.clone(),
+        path: path.to_string_lossy().into_owned(),
+        status: status.to_owned(),
+        size: task.size,
+        downloaded: task.done,
+        speed: task.rate,
+        added: (task.added > 0).then(|| crate::store::stamp(task.added)),
+        category: category_key(task.category).to_owned(),
+        error: task.error.clone(),
+        left: task.size.and_then(|size| {
+            (task.rate > 0 && task.done < size).then(|| (size - task.done) / task.rate)
+        }),
+        exists: (task.status == Status::Done).then(|| path.exists()),
+        finished: None,
+        kind: if task.video_id.is_some() {
+            Some("video".into())
+        } else if task.gallery_id.is_some() {
+            Some("gallery".into())
+        } else if task.torrent_id.is_some() {
+            Some("torrent".into())
+        } else {
+            None
+        },
+        redownload: task.status == Status::Done || task.status == Status::Failed,
+        icon: None,
     }
 }
 
@@ -71,164 +67,26 @@ fn category_key(category: Category) -> &'static str {
     }
 }
 
-/// Which filter a download with this status belongs to, besides `all`.
-pub fn recent_filter(status: &str) -> Option<&'static str> {
-    match status {
-        "Downloading" | "Queued" => Some("running"),
-        "Complete" => Some("done"),
-        "Error" => Some("failed"),
-        _ => None,
-    }
+/// The popup's answer for `ask`: the shared `RecentAnswer::of` (search,
+/// filter, counts, newest first, limit), with the protocol's size budget.
+pub fn recent_answer(tasks: &[Task], ask: &mdm_ipc::RecentAsk, speed: u64) -> RecentAnswer {
+    let rows: Vec<DownloadInfo> = tasks.iter().map(download_info).collect();
+    let mut answer = RecentAnswer::of(rows, ask, speed);
+    answer.fit(mdm_ipc::api::RECENT_BUDGET);
+    answer
 }
 
-/// Counts of the downloads matching the popup's search, per filter.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
-pub struct RecentCounts {
-    pub all: usize,
-    pub running: usize,
-    pub done: usize,
-    pub failed: usize,
-}
-
-/// The popup's answer: newest matching downloads, the filter counts, and the
-/// current total speed.
-#[derive(Clone, Debug, Default, PartialEq, Serialize)]
-pub struct RecentAnswer {
-    pub downloads: Vec<DownloadInfo>,
-    pub counts: RecentCounts,
-    pub running: usize,
-    pub speed: u64,
-}
-
-impl RecentAnswer {
-    /// Build the answer for `ask` from a list of tasks (any order) and the
-    /// total speed in bytes per second.
-    pub fn of(tasks: &[Task], filter: &str, search: &str, limit: usize, speed: u64) -> Self {
-        let rows: Vec<DownloadInfo> = tasks.iter().map(DownloadInfo::from).collect();
-        let words: Vec<String> = search
-            .to_lowercase()
-            .split_whitespace()
-            .map(str::to_owned)
-            .collect();
-        let found = |d: &DownloadInfo| {
-            let (file, url) = (d.file.to_lowercase(), d.url.to_lowercase());
-            words.iter().all(|w| file.contains(w) || url.contains(w))
-        };
-        let running = rows
-            .iter()
-            .filter(|d| recent_filter(d.status) == Some("running"))
-            .count();
-        let mut matching: Vec<DownloadInfo> = rows.into_iter().filter(found).collect();
-        let mut counts = RecentCounts {
-            all: matching.len(),
-            ..Default::default()
-        };
-        for d in &matching {
-            match recent_filter(d.status) {
-                Some("running") => counts.running += 1,
-                Some("done") => counts.done += 1,
-                Some("failed") => counts.failed += 1,
-                _ => {}
-            }
-        }
-        if matches!(filter, "running" | "done" | "failed") {
-            matching.retain(|d| recent_filter(d.status) == Some(filter));
-        }
-        matching.sort_by_key(|d| std::cmp::Reverse(d.id));
-        matching.truncate(limit.min(RECENT_MAX));
-        Self {
-            downloads: matching,
-            counts,
-            running,
-            speed,
-        }
-    }
-}
-
-/// The answer to one of the popup's buttons.
-#[derive(Clone, Debug, PartialEq, Serialize)]
-pub struct RecentActAnswer {
-    pub done: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub why: Option<&'static str>,
-}
-
-impl RecentActAnswer {
-    pub fn done() -> Self {
-        Self { done: true, why: None }
-    }
-
-    pub fn not(why: &'static str) -> Self {
-        Self { done: false, why: Some(why) }
-    }
-}
-
-/// Why a popup action could not be done.
-pub mod recent_why {
-    pub const GONE: &str = "gone";
-    pub const MISSING: &str = "missing";
-    pub const RUNNING: &str = "running";
-    pub const CANT: &str = "cant";
-    pub const UNSUPPORTED: &str = "unsupported";
-    pub const FAILED: &str = "failed";
-    pub const UNKNOWN: &str = "unknown";
-}
-
-/// The states a browser quality-menu look-up can be in.
-pub mod lookup {
-    pub const PENDING: &str = "pending";
-    pub const READY: &str = "ready";
-    pub const FAILED: &str = "failed";
-    pub const LIST: &str = "list";
-    pub const GONE: &str = "gone";
-    pub const BUSY: &str = "busy";
-    pub const STARTED: &str = "started";
-    pub const USE_WINDOW: &str = "use-window";
-
-    pub const NO_YTDLP: &str = "no-ytdlp";
-    pub const NO_CHOICES: &str = "no-choices";
-    pub const ERROR: &str = "error";
-}
-
-/// One quality offered in the browser menu.
-#[derive(Clone, Debug, PartialEq, Serialize)]
-pub struct VideoChoice {
-    pub label: String,
-    pub ext: String,
-    pub size: Option<u64>,
-    pub audio: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub height: Option<u32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub fps: Option<u32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub codec: Option<String>,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub approx: bool,
-}
-
-/// What the menu says when a look-up lacked something (#852: YouTube without
-/// a JavaScript runtime). Matches the original program's protocol verbatim.
-#[derive(Clone, Debug, Default, PartialEq, Serialize)]
-pub struct VideoNotice {
-    pub text: String,
-    pub link: String,
-    pub url: String,
-}
-
-impl VideoNotice {
-    /// The note a look-up without a JavaScript runtime needs, in the
-    /// interface's language. The extension only opens links on our own site,
-    /// so the help page is built here the way the original program builds it.
-    pub fn js_runtime() -> Self {
-        Self {
-            text: crate::i18n::t(
-                "YouTube needs a JavaScript runtime to list its video qualities: install Node.js or Deno, then look it up again",
-            )
-            .to_owned(),
-            link: crate::i18n::t("How to install one").to_owned(),
-            url: js_runtime_help(crate::i18n::code()),
-        }
+/// The note a look-up without a JavaScript runtime needs, in the interface's
+/// language. The extension only opens links on our own site, so the help page
+/// is built here the way the original program builds it.
+pub fn js_runtime_notice() -> VideoNotice {
+    VideoNotice {
+        text: crate::i18n::t(
+            "YouTube needs a JavaScript runtime to list its video qualities: install Node.js or Deno, then look it up again",
+        )
+        .to_owned(),
+        link: crate::i18n::t("How to install one").to_owned(),
+        url: js_runtime_help(crate::i18n::code()),
     }
 }
 
@@ -246,43 +104,22 @@ pub fn js_runtime_help(lang: &str) -> String {
     format!("https://misterdownloadmanager.com{folder}/help/video.html#javascript-runtime")
 }
 
-#[cfg(test)]
-mod notice_tests {
-    use super::*;
-
-    #[test]
-    fn js_runtime_help_is_on_our_site_in_the_language() {
-        assert_eq!(
-            js_runtime_help(""),
-            "https://misterdownloadmanager.com/help/video.html#javascript-runtime"
-        );
-        assert_eq!(
-            js_runtime_help("zh-hans"),
-            "https://misterdownloadmanager.com/zh-hans/help/video.html#javascript-runtime"
-        );
-        assert_eq!(
-            js_runtime_help("pt"),
-            "https://misterdownloadmanager.com/pt-br/help/video.html#javascript-runtime"
-        );
+/// What the browser's quality menu asks yt-dlp to look up: the stream its
+/// player plays when the browser handed one over, else the page, else the
+/// address itself (the original's `src`, `page`, `address` order).
+pub fn lookup_target(lookup: &mdm_ipc::VideoLookup, context: &mdm_ipc::Command) -> String {
+    for candidate in [
+        context.final_url.as_deref(),
+        context.page_url.as_deref(),
+        Some(lookup.address.as_str()),
+    ] {
+        if let Some(value) = candidate
+            && !value.is_empty()
+        {
+            return value.to_owned();
+        }
     }
-}
-
-/// The answer to a quality-menu question.
-#[derive(Clone, Debug, Default, PartialEq, Serialize)]
-pub struct VideoLookupAnswer {
-    pub state: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub token: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub title: Option<String>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub choices: Vec<VideoChoice>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub reason: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub message: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub notice: Option<VideoNotice>,
+    String::new()
 }
 
 #[cfg(test)]
@@ -297,6 +134,15 @@ mod tests {
         t
     }
 
+    fn ask(filter: &str, search: &str, limit: usize) -> mdm_ipc::RecentAsk {
+        mdm_ipc::RecentAsk {
+            filter: filter.into(),
+            search: search.into(),
+            limit,
+            ..Default::default()
+        }
+    }
+
     #[test]
     fn recent_filters_counts_and_newest_first() {
         let tasks = vec![
@@ -305,18 +151,20 @@ mod tests {
             task(3, "c.zip", Status::Failed, Some("boom".into())),
             task(4, "d.txt", Status::Queued, None),
         ];
-        let all = RecentAnswer::of(&tasks, "all", "", 10, 42);
-        assert_eq!(all.counts, RecentCounts { all: 4, running: 2, done: 1, failed: 1 });
-        assert_eq!(all.running, 2);
+        let all = recent_answer(&tasks, &ask("all", "", 10), 42);
+        // The shared filter counts only rows actually downloading as running
+        // (a queued row is not started yet).
+        assert_eq!(all.counts, RecentCounts { all: 4, running: 1, done: 1, failed: 1 });
+        assert_eq!(all.running, 1);
         assert_eq!(all.speed, 42);
         assert_eq!(
             all.downloads.iter().map(|d| d.id).collect::<Vec<_>>(),
             vec![4, 3, 2, 1]
         );
 
-        let running = RecentAnswer::of(&tasks, "running", "", 10, 0);
-        assert_eq!(running.downloads.len(), 2);
-        assert!(running.downloads.iter().all(|d| d.status == "Downloading" || d.status == "Queued"));
+        let running = recent_answer(&tasks, &ask("running", "", 10), 0);
+        assert_eq!(running.downloads.len(), 1);
+        assert!(running.downloads.iter().all(|d| d.status == "Downloading"));
         // Counts are for the search, before the filter is applied.
         assert_eq!(running.counts.all, 4);
     }
@@ -324,7 +172,7 @@ mod tests {
     #[test]
     fn answer_json_uses_the_protocols_field_names() {
         let t = Task::new(7, "clip.mp4", "/tmp");
-        let info = DownloadInfo::from(&t);
+        let info = download_info(&t);
         let json = serde_json::to_value(&info).unwrap();
         for key in ["id", "file", "url", "path", "status", "size", "downloaded", "speed",
                     "added", "category"] {
@@ -336,10 +184,10 @@ mod tests {
         // DownloadInfo requires it (null is fine).
         let mut unknown = Task::new(8, "no-time.bin", "/tmp");
         unknown.added = 0;
-        let json = serde_json::to_value(&DownloadInfo::from(&unknown)).unwrap();
+        let json = serde_json::to_value(download_info(&unknown)).unwrap();
         assert!(json["added"].is_null(), "the key is never skipped");
 
-        let answer = RecentAnswer::of(std::slice::from_ref(&t), "all", "", 10, 0);
+        let answer = recent_answer(std::slice::from_ref(&t), &ask("all", "", 10), 0);
         let json = serde_json::to_value(&answer).unwrap();
         for key in ["downloads", "counts", "running", "speed"] {
             assert!(json.get(key).is_some(), "missing field {key}");
@@ -370,10 +218,44 @@ mod tests {
             task(1, "alpha.zip", Status::Done, None),
             task(2, "beta.txt", Status::Done, None),
         ];
-        let got = RecentAnswer::of(&tasks, "all", "ALPHA", 10, 0);
+        let got = recent_answer(&tasks, &ask("all", "ALPHA", 10), 0);
         assert_eq!(got.downloads.len(), 1);
         assert_eq!(got.downloads[0].id, 1);
-        let limited = RecentAnswer::of(&tasks, "all", "", 1, 0);
+        let limited = recent_answer(&tasks, &ask("all", "", 1), 0);
         assert_eq!(limited.downloads.len(), 1);
+    }
+
+    #[test]
+    fn a_lookup_prefers_the_stream_then_the_page_then_the_address() {
+        let lookup = mdm_ipc::VideoLookup {
+            address: "https://site.test/watch".into(),
+            ..Default::default()
+        };
+        let mut context = mdm_ipc::Command {
+            page_url: Some("https://site.test/page".into()),
+            final_url: Some("https://cdn.test/v.mp4".into()),
+            ..Default::default()
+        };
+        assert_eq!(lookup_target(&lookup, &context), "https://cdn.test/v.mp4");
+        context.final_url = None;
+        assert_eq!(lookup_target(&lookup, &context), "https://site.test/page");
+        context.page_url = None;
+        assert_eq!(lookup_target(&lookup, &context), "https://site.test/watch");
+    }
+
+    #[test]
+    fn js_runtime_help_is_on_our_site_in_the_language() {
+        assert_eq!(
+            js_runtime_help(""),
+            "https://misterdownloadmanager.com/help/video.html#javascript-runtime"
+        );
+        assert_eq!(
+            js_runtime_help("zh-hans"),
+            "https://misterdownloadmanager.com/zh-hans/help/video.html#javascript-runtime"
+        );
+        assert_eq!(
+            js_runtime_help("pt"),
+            "https://misterdownloadmanager.com/pt-br/help/video.html#javascript-runtime"
+        );
     }
 }

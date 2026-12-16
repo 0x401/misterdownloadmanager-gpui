@@ -29,7 +29,9 @@ impl std::fmt::Debug for SiteLogin {
 }
 
 /// Host matching for a Sites Logins entry: exact host, `*.` subdomains, and a
-/// trailing dot are the same as upstream's `host_matches`.
+/// trailing dot are the same as upstream's `settings::host_matches` (the rule
+/// `settings::site_login` uses). `mdm_ipc::capture::host_matches` is a
+/// different rule (File Types/panel site patterns), so it is not used here.
 fn host_matches(host: &str, pattern: &str) -> bool {
     let host = host.trim_end_matches('.').to_ascii_lowercase();
     let host = host.strip_prefix("www.").unwrap_or(&host);

@@ -398,31 +398,12 @@ pub fn unwrapped(link: &str) -> Wrapped {
         .map_or(Wrapped::Unsupported, Wrapped::Address)
 }
 
-/// A magnet link's torrent hash (`xt=urn:btih:<hash>`), in lower case.
-pub fn magnet_hash(magnet: &str) -> Option<String> {
-    let lower = magnet.to_ascii_lowercase();
-    let query = lower.strip_prefix("magnet:?")?;
-    query.split('&').find_map(|kv| {
-        let hash = kv
-            .strip_prefix("xt=urn:btih:")
-            .or_else(|| kv.strip_prefix("xt=urn:btmh:"))?;
-        (!hash.is_empty()).then(|| hash.to_owned())
-    })
-}
+pub use crate::address::magnet_hash;
 
-/// What makes two found addresses one download: the same torrent for magnet
-/// links, else the same address but for a `#fragment`.
+/// What makes two found addresses one download: the same rule the clipboard
+/// watch uses (`address::download_key`).
 pub fn same_key(address: &str) -> String {
-    if let Some(hash) = magnet_hash(address) {
-        return format!("magnet:{hash}");
-    }
-    match url::Url::parse(address) {
-        Ok(mut u) => {
-            u.set_fragment(None);
-            u.into()
-        }
-        Err(_) => address.to_owned(),
-    }
+    crate::address::download_key(address)
 }
 
 #[cfg(test)]
@@ -518,9 +499,11 @@ mod tests {
                 "magnet:?xt=urn:btih:ABCDEF0123456789ABCDEF0123456789ABCDEF01&dn=Show&tr=udp://t.example:80/announce",
             ]
         );
+        assert_eq!(magnet_hash("MAGNET:?dn=x&xt=urn:btih:ABC"), None);
+        // A base32 hash names the same torrent as its hex spelling.
         assert_eq!(
-            magnet_hash("MAGNET:?dn=x&xt=urn:btih:ABC").as_deref(),
-            Some("abc")
+            magnet_hash("magnet:?xt=urn:btih:AERUKZ4JVPG66AJDIVTYTK6N54ASGRLH").as_deref(),
+            Some("0123456789abcdef0123456789abcdef01234567")
         );
         assert_eq!(found(""), Vec::<String>::new());
         let inner = "https://wrapped.example.org/file.zip";

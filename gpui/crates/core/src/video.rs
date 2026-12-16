@@ -75,12 +75,7 @@ pub fn pick_subtitle(subtitles: &[Subtitle], pref: &LookupSubs) -> usize {
     if want == mdm_tools::video::ALL_UPLOADERS {
         return 1;
     }
-    let base = |c: &str| {
-        c.split(['-', '_'])
-            .next()
-            .unwrap_or(c)
-            .to_ascii_lowercase()
-    };
+    let base = mdm_tools::resolve::base_language;
     subtitles
         .iter()
         .position(|s| s.code == *want && s.automatic == pref.automatic)
@@ -598,7 +593,9 @@ impl VideoHub {
         // ordinary downloads. Site rules win over the page's User-Agent, just
         // as they do for an ordinary request. Without an engine yt-dlp fetches
         // the streams itself.
-        let applied = crate::siterules::for_url(&settings.site_rules, &url);
+        let applied = crate::address::parse_address(&url)
+            .map(|url| settings.site_settings(&url))
+            .unwrap_or_default();
         let mut opts = mdm_engine::Options::default();
         opts.proxy = crate::settings::engine_proxy(&settings.proxy);
         opts.speed_limit = settings.speed_limit_bytes();

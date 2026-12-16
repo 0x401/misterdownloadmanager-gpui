@@ -242,9 +242,14 @@ pub struct Settings {
     /// Edits to the shipped categories: renamed, re-typed or deleted.
     #[serde(default)]
     pub builtin_categories: Vec<BuiltinCategoryEdit>,
-    /// Per-site overrides for connections and User-Agent.
+    /// Per-site overrides for User-Agent, headers, browser-like requests and
+    /// the proxy (`mdm_ipc::siterules::SiteRule`, the shared shape).
     #[serde(default)]
-    pub site_rules: Vec<crate::siterules::SiteRule>,
+    pub site_rules: Vec<mdm_ipc::siterules::SiteRule>,
+    /// Per-server connection counts (Options → Connection → Exceptions),
+    /// matched in order, as upstream keeps them beside the site rules.
+    #[serde(default)]
+    pub conn_exceptions: Vec<(String, u32)>,
     /// Sites Logins: (site/path, user, password/token), most specific wins.
     #[serde(default)]
     pub site_logins: Vec<crate::credentials::SiteLogin>,
@@ -825,6 +830,7 @@ impl Default for Settings {
             custom_categories: Vec::new(),
             builtin_categories: Vec::new(),
             site_rules: Vec::new(),
+            conn_exceptions: Vec::new(),
             site_logins: Vec::new(),
             debrid_on: default_debrid_on(),
             debrid_accounts: Vec::new(),
@@ -1174,10 +1180,13 @@ pub fn downloads_dir() -> PathBuf {
 /// (`settings`); what only this program has — the window's place, the theme,
 /// its own labels' language — lives here, beside it.
 impl Settings {
-    /// The shared values as the original spells them, but only where this
-    /// program's value differs from the one already saved there: an untouched
-    /// setting is never rewritten, so a value of the original's that this
-    /// program has no field for can't be lost.
+    /// What the site rules and connection exceptions give a download from
+    /// `url` (`mdm_ipc::siterules::for_url`, the rule the original and the
+    /// command line use).
+    pub fn site_settings(&self, url: &url::Url) -> mdm_ipc::siterules::Applied {
+        mdm_ipc::siterules::for_url(&self.site_rules, &self.conn_exceptions, url)
+    }
+
     /// The peers banned by hand (Torrent settings → Banned peers), as
     /// addresses; a line that isn't one is left out.
     pub fn banned_peers(&self) -> Vec<std::net::IpAddr> {
@@ -1201,6 +1210,10 @@ impl Settings {
             .then_some(u64::from(self.torrent_upload_kb.max(1)) * 1024)
     }
 
+    /// The shared values as the original spells them, but only where this
+    /// program's value differs from the one already saved there: an untouched
+    /// setting is never rewritten, so a value of the original's that this
+    /// program has no field for can't be lost.
     pub fn shared_patch(&self, current: &Map<String, Value>) -> Map<String, Value> {
         let mut out = Map::new();
         macro_rules! put {
@@ -1309,11 +1322,10 @@ impl Settings {
             "torrent_encryption" => self.torrent_encryption,
             "torrent_extra_trackers" => &self.torrent_extra_trackers,
             "language" => &self.lang,
-            // Site rules are not shared: the original keeps a rule's
-            // connections in `conn_exceptions` and its proxy password in the
-            // keychain, while this program's own rules have a different shape.
-            // Each interface keeps its own in its own file; neither overwrites
-            // the other's.
+            // Site rules and exceptions are kept in this program's own file:
+            // the original stores a rule's proxy password in the keychain,
+            // while this program keeps its rules as plain text, so neither
+            // overwrites the other's.
         );
         // The speed limiter: two keys there, one here (bytes per second, 0 is
         // no limit). With it off, the original's number is kept for later.
@@ -1555,7 +1567,42 @@ pub fn load_from(file: &Path) -> io::Result<Settings> {
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Settings::default()),
         Err(e) => return Err(e),
     };
-    serde_json::from_str(&text).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
+    let mut value: Value = serde_json::from_str(&text)
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+    // Older files kept a rule's number of connections in `site_rules` itself.
+    // The shared shape keeps them in `conn_exceptions`; move them there once.
+    if let Some(obj) = value.as_object_mut() {
+        let mut moved: Vec<(String, u32)> = Vec::new();
+        if let Some(rules) = obj.get_mut("site_rules").and_then(Value::as_array_mut) {
+            for rule in rules.iter_mut() {
+                let Some(map) = rule.as_object_mut() else { continue };
+                let n = map
+                    .remove("connections")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0);
+                if n > 0
+                    && let Some(site) = map.get("site").and_then(Value::as_str)
+                {
+                    moved.push((site.to_owned(), n as u32));
+                }
+            }
+        }
+        if !moved.is_empty() {
+            let list = obj
+                .entry("conn_exceptions")
+                .or_insert_with(|| Value::Array(Vec::new()));
+            if let Some(arr) = list.as_array_mut() {
+                for (site, n) in moved {
+                    if !arr.iter().any(|e| {
+                        e.get(0).and_then(Value::as_str) == Some(site.as_str())
+                    }) {
+                        arr.push(serde_json::json!([site, n]));
+                    }
+                }
+            }
+        }
+    }
+    serde_json::from_value(value).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
 }
 
 /// Writes the settings the same way the list is written: beside, then renamed.
@@ -1695,6 +1742,7 @@ mod tests {
             custom_categories: Vec::new(),
             builtin_categories: Vec::new(),
             site_rules: Vec::new(),
+            conn_exceptions: Vec::new(),
             site_logins: Vec::new(),
             debrid_on: default_debrid_on(),
             debrid_accounts: Vec::new(),

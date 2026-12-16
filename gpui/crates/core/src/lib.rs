@@ -38,7 +38,6 @@ pub mod remote;
 pub mod schedule;
 pub mod selection;
 pub mod sharecap;
-pub mod siterules;
 pub mod settings;
 pub mod settingsio;
 pub mod startcheck;

@@ -397,20 +397,15 @@ pub(crate) fn looks_like_video(url: &str) -> bool {
         .is_ok_and(|url| mdm_tools::pages::is_video_page(&url))
 }
 
-/// A file stem safe to use as a name on disk.
+/// A file stem safe to use as a name on disk, by the engine's own rule
+/// (`mdm_engine::naming::sanitize`: invalid characters, format characters,
+/// length, trailing dots/spaces and Windows reserved names).
 pub(crate) fn safe_stem(title: &str) -> String {
-    let cleaned: String = title
-        .chars()
-        .map(|c| {
-            if c.is_alphanumeric() || c == ' ' || c == '-' || c == '_' || c == '.' {
-                c
-            } else {
-                '_'
-            }
-        })
-        .collect();
-    let cleaned = cleaned.trim().to_string();
-    if cleaned.is_empty() {
+    if title.trim().is_empty() {
+        return "video".into();
+    }
+    let cleaned = mdm_engine::naming::sanitize(title);
+    if cleaned.trim().is_empty() {
         "video".into()
     } else {
         cleaned
@@ -438,15 +433,20 @@ pub(crate) fn suggested_filename(title: &str, ext: &str) -> String {
 /// extension. Older versions stacked `.mp4.mp4.mp3` on every switch, so strip
 /// repeatedly until no known extension is left.
 pub(crate) fn file_stem(name: &str) -> String {
-    const KNOWN: [&str; 12] = [
-        "mp4", "mkv", "webm", "mov", "avi", "flv", "m4a", "mp3", "flac", "aac", "opus", "wav",
-    ];
+    let media = |ext: &str| {
+        mdm_engine::naming::TYPES.iter().any(|(kind, e)| {
+            e.eq_ignore_ascii_case(ext)
+                && (kind.starts_with("video/")
+                    || kind.starts_with("audio/")
+                    || *kind == "application/ogg")
+        })
+    };
     let mut stem = safe_stem(name);
     loop {
         let Some((head, ext)) = stem.rsplit_once('.') else {
             break;
         };
-        if head.is_empty() || !KNOWN.contains(&ext.to_ascii_lowercase().as_str()) {
+        if head.is_empty() || !media(ext) {
             break;
         }
         stem = head.to_string();
@@ -465,22 +465,17 @@ pub(crate) fn quality_size(size: Option<u64>, approx: bool) -> String {
     }
 }
 
-/// The name a URL suggests, before the engine settles the real one.
+/// The name a URL suggests, before the engine settles the real one: the
+/// engine's own address naming (`mdm_engine::naming::file_name`), so a
+/// percent-encoded name, a `?file=` parameter and a site's special link
+/// shape (`/file/<key>/<name>/file`) are read the same way the download is.
 pub(crate) fn file_hint(url: &str) -> String {
-    url.rsplit('/')
-        .next()
-        .filter(|last| !last.is_empty())
-        .map(|last| last.split(['?', '#']).next().unwrap_or(last).to_string())
-        .unwrap_or_else(|| "download".to_string())
+    mdm_core::address::parse_address(url)
+        .map(|url| mdm_engine::naming::file_name(None, &url))
+        .unwrap_or_else(|_| "download".to_string())
 }
 
 /// The host of a URL, for the detail panel's server line.
 pub(crate) fn host_of(url: &str) -> String {
-    url.split("://")
-        .nth(1)
-        .unwrap_or(url)
-        .split(['/', '?', '#'])
-        .next()
-        .unwrap_or_default()
-        .to_string()
+    mdm_ipc::capture::host_of(url)
 }

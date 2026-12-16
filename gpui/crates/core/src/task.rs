@@ -77,18 +77,31 @@ impl Category {
         self != Category::Other
     }
 
-    /// The file types this category takes as shipped, as Options shows them.
+    /// The file types this category takes as shipped, as Options shows them
+    /// (upstream's `Category::shipped_extensions`, #1725's additions included).
     pub fn shipped_types(self) -> &'static [&'static str] {
         match self {
             Category::Compressed => &[
                 "zip", "rar", "r0*", "r1*", "arj", "gz", "sit", "sitx", "sea", "ace", "bz2", "7z",
+                "tar", "xz", "zst", "lz", "lzma", "lz4", "tgz", "tbz2", "txz", "cab", "iso", "img",
+                "vhd", "vhdx", "vmdk", "qcow2", "wim", "esd",
             ],
-            Category::Documents => &["doc", "pdf", "ppt", "pps", "docx", "pptx"],
-            Category::Music => &["mp3", "wav", "wma", "mpa", "ram", "ra", "aac", "aif", "m4a", "tsa"],
-            Category::Programs => &["exe", "msi"],
+            Category::Documents => &[
+                "doc", "pdf", "ppt", "pps", "docx", "pptx", "xls", "xlsx", "odt", "ods", "odp",
+                "csv", "md", "epub", "mobi", "azw3", "djvu",
+            ],
+            Category::Music => &[
+                "mp3", "wav", "wma", "mpa", "ram", "ra", "aac", "aif", "m4a", "tsa", "flac",
+                "opus", "aiff", "m4b",
+            ],
+            Category::Programs => &[
+                "exe", "msi", "msix", "msixbundle", "appx", "appxbundle", "apk", "apks", "xapk",
+                "aab", "ipa", "appimage", "deb", "rpm", "flatpak", "snap", "dmg", "pkg", "run",
+                "jar",
+            ],
             Category::Video => &[
                 "avi", "mpg", "mpe", "mpeg", "asf", "wmv", "mov", "qt", "rm", "mp4", "flv", "m4v",
-                "webm", "ogv", "ogg", "mkv", "ts", "tsv",
+                "webm", "ogv", "ogg", "mkv", "ts", "tsv", "m2ts", "mts",
             ],
             Category::Other => &[],
         }
@@ -107,27 +120,46 @@ impl Category {
         }
     }
 
-    /// The category a file name belongs to, by its extension.
+    /// The category a file name belongs to, by its extension, from the same
+    /// `shipped_types` list (a pattern like `r0*` included), one source for
+    /// Options and the sidebar's filing.
     pub fn of(name: &str) -> Category {
         let ext = name
             .rsplit_once('.')
             .map(|(_, e)| e.to_ascii_lowercase())
             .unwrap_or_default();
-        match ext.as_str() {
-            "mp4" | "mkv" | "avi" | "mov" | "webm" | "flv" | "m4v" | "ts" | "mpg" | "mpeg" => {
-                Category::Video
-            }
-            "mp3" | "flac" | "m4a" | "aac" | "ogg" | "opus" | "wav" | "wma" => Category::Music,
-            "pdf" | "doc" | "docx" | "xls" | "xlsx" | "ppt" | "pptx" | "txt" | "md" | "epub"
-            | "rtf" | "csv" => Category::Documents,
-            "exe" | "msi" | "dmg" | "pkg" | "deb" | "rpm" | "appimage" | "apk" => {
-                Category::Programs
-            }
-            "zip" | "rar" | "7z" | "tar" | "gz" | "xz" | "bz2" | "zst" | "iso" => {
-                Category::Compressed
-            }
-            _ => Category::Other,
+        if ext.is_empty() {
+            return Category::Other;
         }
+        for category in [
+            Category::Compressed,
+            Category::Documents,
+            Category::Music,
+            Category::Programs,
+            Category::Video,
+        ] {
+            if category
+                .shipped_types()
+                .iter()
+                .any(|pattern| extension_matches(pattern, &ext))
+            {
+                return category;
+            }
+        }
+        Category::Other
+    }
+}
+
+/// Whether `ext` (lower case, without its dot) is `pattern` (`mp4`, `r0*`).
+fn extension_matches(pattern: &str, ext: &str) -> bool {
+    let pattern = pattern.to_ascii_lowercase();
+    match pattern.split_once('*') {
+        Some((before, after)) => {
+            ext.len() >= before.len() + after.len()
+                && ext.starts_with(before)
+                && ext.ends_with(after)
+        }
+        None => ext == pattern,
     }
 }
 
@@ -148,10 +180,17 @@ pub struct RetrySoon {
 /// 16 s, then 30 s), a busy server's Retry-After winning, up to a minute.
 pub fn retry_delay(try_no: u32, retry_after: Option<u64>) -> std::time::Duration {
     if let Some(after) = retry_after {
-        return std::time::Duration::from_secs(after.min(60));
+        let busy = mdm_engine::Error::Throttled(
+            reqwest::StatusCode::TOO_MANY_REQUESTS,
+            Some(std::time::Duration::from_secs(after)),
+        );
+        return mdm_engine::download::download_retry_wait(&busy, try_no);
     }
-    let secs = (16u64 << try_no.saturating_sub(1).min(10)).min(30);
-    std::time::Duration::from_secs(secs)
+    let lost = mdm_engine::Error::Net {
+        kind: mdm_engine::download::NetKind::Lost,
+        cause: String::new(),
+    };
+    mdm_engine::download::download_retry_wait(&lost, try_no)
 }
 
 /// [`RetrySoon`] for a download that just failed (#2694): only for a reason

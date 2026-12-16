@@ -104,24 +104,20 @@ impl Into {
     }
 }
 
-/// The folder the archive is unpacked into: its own name, without the suffix.
+/// The folder the archive is unpacked into: its own name, without the suffix,
+/// by the shared rule (`mdm_extract::base_name`, which also names a split
+/// volume after its base). `.tar.bz2` isn't a format upstream extracts; its
+/// own suffix is stripped here for the system-tool fallback.
 pub fn target(path: &Path) -> Option<PathBuf> {
     let parent = path.parent()?;
     let name = path.file_name()?.to_string_lossy();
-    let stem = name
-        .strip_suffix(".tar.gz")
-        .or_else(|| name.strip_suffix(".tar.bz2"))
-        .or_else(|| name.strip_suffix(".tar.xz"))
-        .or_else(|| name.strip_suffix(".tgz"))
-        .or_else(|| name.strip_suffix(".tbz2"))
-        .or_else(|| name.strip_suffix(".txz"))
-        .or_else(|| name.strip_suffix(".zip"))
-        .or_else(|| name.strip_suffix(".7z"))
-        .or_else(|| name.strip_suffix(".rar"))
-        .or_else(|| name.strip_suffix(".gz"))
-        .or_else(|| name.strip_suffix(".xz"))
-        .or_else(|| name.strip_suffix(".tar"))
-        .unwrap_or(&name);
+    let lower = name.to_lowercase();
+    let stem = if lower.ends_with(".tar.bz2") || lower.ends_with(".tbz2") {
+        let ext = if lower.ends_with(".tar.bz2") { ".tar.bz2" } else { ".tbz2" };
+        name[..name.len() - ext.len()].to_owned()
+    } else {
+        mdm_extract::base_name(path)
+    };
     if stem.is_empty() {
         return None;
     }
@@ -129,57 +125,63 @@ pub fn target(path: &Path) -> Option<PathBuf> {
 }
 
 /// Unpack `path` into its sibling folder. Returns the folder on success.
+///
+/// Every format the shared `mdm-extract` crate reads (zip, tar, tar.gz,
+/// tar.xz, gz, xz, 7z and RAR, split volumes included) goes through
+/// `mdm_extract::extract`: path checks, staging and safe placement are the
+/// original's own. Only `.tar.bz2` (which upstream has no reader for) falls
+/// back to the system's `tar`.
 pub fn unpack(path: &Path, options: &Options) -> Result<PathBuf, String> {
-    let into = options.into;
     use crate::i18n::{fmt, isolate, t};
-    let kind = kind(path).ok_or_else(|| t("it is not an archive MDM extracts").to_string())?;
     let name = isolate(&path.file_name().map_or_else(
         || path.to_string_lossy().into_owned(),
         |n| n.to_string_lossy().into_owned(),
     ));
-
-    match kind {
-        Kind::SevenZip | Kind::Rar | Kind::Gz | Kind::Xz => {
-            // No password first, then each saved one in turn: an encrypted
-            // archive asks for it before anything is written.
-            let mut outcome = unpack_with_7zip(path, &options.tool, None, into);
-            if matches!(
+    let format = mdm_extract::Format::detect(path).map_err(|e| {
+        fmt(t("Couldn't extract {name}: {why}"), &[("name", &name), ("why", &e.to_string())])
+    })?;
+    if format.is_none() {
+        if kind(path) == Some(Kind::TarBz2) {
+            return unpack_tar_bz2(path, options.into);
+        }
+        return Err(fmt(
+            t("Couldn't extract {name}: {why}"),
+            &[("name", &name), ("why", &t("it is not an archive MDM extracts").to_string())],
+        ));
+    }
+    let into = options.into;
+    // No password first, then each saved one in turn: an encrypted archive
+    // asks for it before anything is written.
+    let mut outcome = unpack_with_7zip(path, &options.tool, None, into);
+    if matches!(
+        outcome,
+        Err(mdm_extract::Error::NeedsPassword | mdm_extract::Error::WrongPassword)
+    ) {
+        for password in &options.passwords {
+            outcome = unpack_with_7zip(path, &options.tool, Some(password.clone()), into);
+            if !matches!(
                 outcome,
                 Err(mdm_extract::Error::NeedsPassword | mdm_extract::Error::WrongPassword)
             ) {
-                for password in &options.passwords {
-                    outcome = unpack_with_7zip(
-                        path,
-                        &options.tool,
-                        Some(password.clone()),
-                        into,
-                    );
-                    if !matches!(
-                        outcome,
-                        Err(mdm_extract::Error::NeedsPassword | mdm_extract::Error::WrongPassword)
-                    ) {
-                        break;
-                    }
-                }
+                break;
             }
-            let report = outcome.map_err(|e| {
-                let why = match &e {
-                    mdm_extract::Error::NoTool => {
-                        t("7z and RAR archives need 7-Zip, which isn't installed").to_string()
-                    }
-                    mdm_extract::Error::NeedsPassword => t("it needs a password").to_string(),
-                    mdm_extract::Error::WrongPassword => t("the password is wrong").to_string(),
-                    _ => e.to_string(),
-                };
-                fmt(
-                    t("Couldn't extract {name}: {why}"),
-                    &[("name", &name), ("why", &why)],
-                )
-            })?;
-            Ok(report.folder)
         }
-        _ => unpack_with_system_tools(path, kind, into),
     }
+    let report = outcome.map_err(|e| {
+        let why = match &e {
+            mdm_extract::Error::NoTool => {
+                t("7z and RAR archives need 7-Zip, which isn't installed").to_string()
+            }
+            mdm_extract::Error::NeedsPassword => t("it needs a password").to_string(),
+            mdm_extract::Error::WrongPassword => t("the password is wrong").to_string(),
+            _ => e.to_string(),
+        };
+        fmt(
+            t("Couldn't extract {name}: {why}"),
+            &[("name", &name), ("why", &why)],
+        )
+    })?;
+    Ok(report.folder)
 }
 
 /// One attempt with 7-Zip (or without, when none is installed): where the
@@ -333,25 +335,48 @@ fn windows_gui(head: &[u8]) -> bool {
             .is_some_and(|subsystem| subsystem == SUBSYSTEM_WINDOWS_GUI)
 }
 
-/// Reads a downloaded archive back, as Options → Archives asks: the system's
-/// own tester, or 7-Zip's. Err: what the tool said, cut to a row's length.
+/// Reads a downloaded archive back, as Options → Archives asks. ZIP, 7z and
+/// RAR (split volumes too) go through the shared `mdm_extract::check::test`
+/// (in-process for a ZIP, 7-Zip otherwise); the tar/gz/xz family, which the
+/// shared check doesn't read, still uses the system's own tester. Err: what
+/// the tool said, cut to a row's length.
 pub fn verify(path: &Path, tool: Option<&Path>) -> Result<(), String> {
     let Some(kind) = kind(path) else {
         return Ok(());
     };
+    if matches!(kind, Kind::Zip | Kind::SevenZip | Kind::Rar) {
+        let found = tool
+            .map(Path::to_path_buf)
+            .or_else(mdm_extract::find_7zip);
+        let result = mdm_extract::check::test(
+            path,
+            &mdm_extract::check::Test {
+                tool: found.as_deref(),
+                cancel: None,
+                progress: None,
+            },
+        );
+        return match result {
+            Ok(mdm_extract::Verdict::Whole) => Ok(()),
+            Ok(mdm_extract::Verdict::Damaged(damage)) => {
+                let said = if damage.entries.is_empty() {
+                    damage.said
+                } else {
+                    format!("{}: {}", damage.entries.join(", "), damage.said)
+                };
+                Err(said.trim().chars().take(160).collect())
+            }
+            Err(mdm_extract::Error::Unsupported) => Ok(()),
+            Err(e) => Err(e.to_string().trim().chars().take(160).collect()),
+        };
+    }
     let (program, flag): (PathBuf, &str) = match kind {
-        Kind::Zip => (PathBuf::from("unzip"), "-tq"),
         Kind::Gz | Kind::TarGz => (PathBuf::from("gzip"), "-t"),
         Kind::TarBz2 => (PathBuf::from("bzip2"), "-t"),
         Kind::TarXz | Kind::Xz => (PathBuf::from("xz"), "-t"),
         // A plain tar has no checksum to test.
         Kind::Tar => return Ok(()),
-        Kind::SevenZip | Kind::Rar => {
-            let Some(tool) = tool.map(Path::to_path_buf).or_else(mdm_extract::find_7zip) else {
-                return Err(String::new());
-            };
-            (tool, "t")
-        }
+        _ => unreachable!("handled by the shared check"),
     };
     let output = Command::new(&program)
         .arg(flag)
@@ -365,17 +390,16 @@ pub fn verify(path: &Path, tool: Option<&Path>) -> Result<(), String> {
     Err(why.trim().chars().take(160).collect())
 }
 
-/// Zip and tar still use the tools the system already has, as before.
-fn unpack_with_system_tools(path: &Path, kind: Kind, into: Into) -> Result<PathBuf, String> {
+/// `.tar.bz2` isn't a format `mdm-extract` reads: the system's `tar` unpacks
+/// it beside the archive, with the same folder choice as the shared policy.
+fn unpack_tar_bz2(path: &Path, into: Into) -> Result<PathBuf, String> {
     use crate::i18n::{fmt, isolate, t};
     let name = isolate(&path.file_name().map_or_else(
         || path.to_string_lossy().into_owned(),
         |n| n.to_string_lossy().into_owned(),
     ));
-    // A folder of its own only when asked for, or when the archive holds
-    // several things; otherwise the contents land beside it.
-    let own_folder =
-        matches!(into, Into::Folder) || (matches!(into, Into::Smart) && several_things(path, kind));
+    let own_folder = matches!(into, Into::Folder) || (matches!(into, Into::Smart)
+        && several_things(path, Kind::TarBz2));
     let dest = if own_folder {
         target(path).ok_or_else(|| t("The folder to extract into is unclear").to_string())?
     } else {
@@ -397,23 +421,18 @@ fn unpack_with_system_tools(path: &Path, kind: Kind, into: Into) -> Result<PathB
             )
         })?;
     }
-
-    let (mut command, flag, dir_flag): (Command, &str, &str) = match kind {
-        Kind::Zip => (Command::new("unzip"), "-q", "-d"),
-        Kind::Tar => (Command::new("tar"), "-xf", "-C"),
-        Kind::TarGz => (Command::new("tar"), "-xzf", "-C"),
-        Kind::TarBz2 => (Command::new("tar"), "-xjf", "-C"),
-        Kind::TarXz => (Command::new("tar"), "-xJf", "-C"),
-        _ => unreachable!("handled by mdm-extract"),
-    };
-    command.arg(flag).arg(path).arg(dir_flag).arg(&dest);
-
-    let result = command.output().map_err(|e| {
-        fmt(
-            t("Couldn't extract {name}: {why}"),
-            &[("name", &name), ("why", &e.to_string())],
-        )
-    })?;
+    let result = Command::new("tar")
+        .arg("-xjf")
+        .arg(path)
+        .arg("-C")
+        .arg(&dest)
+        .output()
+        .map_err(|e| {
+            fmt(
+                t("Couldn't extract {name}: {why}"),
+                &[("name", &name), ("why", &e.to_string())],
+            )
+        })?;
     if !result.status.success() {
         if own_folder {
             let _ = std::fs::remove_dir_all(&dest);
@@ -421,35 +440,20 @@ fn unpack_with_system_tools(path: &Path, kind: Kind, into: Into) -> Result<PathB
         let why = String::from_utf8_lossy(&result.stderr).trim().to_string();
         return Err(fmt(
             t("Couldn't extract {name}: {why}"),
-            &[
-                ("name", &name),
-                ("why", &why.chars().take(160).collect::<String>()),
-            ],
+            &[("name", &name), ("why", &why.chars().take(160).collect::<String>())],
         ));
     }
     Ok(dest)
 }
 
-/// Does the archive hold more than one thing at its top? A zip or tar is
-/// listed with the system's own tool; when that fails, a folder is made, as
-/// before.
+/// Does the archive hold more than one thing at its top? Only the `.tar.bz2`
+/// fallback needs this (the shared extractor decides it for every format it
+/// reads), listed with `tar`; when that fails, a folder is made, as before.
 fn several_things(path: &Path, kind: Kind) -> bool {
-    let mut command = match kind {
-        Kind::Zip => {
-            let mut c = Command::new("unzip");
-            c.arg("-Z1");
-            c
-        }
-        Kind::Tar => Command::new("tar"),
-        Kind::TarGz => Command::new("tar"),
-        Kind::TarBz2 => Command::new("tar"),
-        Kind::TarXz => Command::new("tar"),
-        _ => return true,
-    };
-    if kind != Kind::Zip {
-        command.arg("-tf");
+    if !matches!(kind, Kind::TarBz2) {
+        return true;
     }
-    let Ok(output) = command.arg(path).output() else {
+    let Ok(output) = Command::new("tar").arg("-tjf").arg(path).output() else {
         return true;
     };
     if !output.status.success() {

@@ -68,10 +68,12 @@ impl Shell {
                     .accessibility_label(tr("Remove site rule"))
                     .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                         if at < this.settings.site_rules.len() {
-                            this.settings.site_rules.remove(at);
+                            let removed = this.settings.site_rules.remove(at);
+                            this.settings
+                                .conn_exceptions
+                                .retain(|(site, _)| *site != removed.site);
                             // Later rows now point at the old indices: rebuild them.
-                            let rules = this.settings.site_rules.clone();
-                            this.rebuild_site_inputs(&rules, window, cx);
+                            this.rebuild_site_inputs(window, cx);
                             this.persist_settings();
                             cx.notify();
                         }
@@ -82,28 +84,38 @@ impl Shell {
     pub(crate) fn add_site_rule(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.settings
             .site_rules
-            .push(mdm_core::siterules::SiteRule {
-                connections: mdm_core::settings::DEFAULT_CONNECTIONS,
-                ..Default::default()
-            });
+            .push(mdm_ipc::siterules::SiteRule::default());
         let at = self.settings.site_rules.len() - 1;
-        let inputs = SiteRuleInputs::new(&self.settings.site_rules[at], at, window, cx);
+        let rule = self.settings.site_rules[at].clone();
+        let connections = mdm_core::settings::DEFAULT_CONNECTIONS;
+        self.settings
+            .conn_exceptions
+            .push((rule.site.clone(), connections));
+        let inputs = SiteRuleInputs::new(&rule, connections, at, window, cx);
         self.site_inputs.push(inputs);
         self.persist_settings();
         cx.notify();
     }
     pub(crate) fn rebuild_site_inputs(
         &mut self,
-        rules: &[mdm_core::siterules::SiteRule],
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         // The removed row's entities must stay alive until new callbacks exist.
         let _old = std::mem::take(&mut self.site_inputs);
+        let rules = self.settings.site_rules.clone();
         self.site_inputs = rules
             .iter()
             .enumerate()
-            .map(|(at, rule)| SiteRuleInputs::new(rule, at, window, cx))
+            .map(|(at, rule)| {
+                let connections = self
+                    .settings
+                    .conn_exceptions
+                    .iter()
+                    .find(|(site, _)| *site == rule.site)
+                    .map_or(0, |(_, n)| *n);
+                SiteRuleInputs::new(rule, connections, at, window, cx)
+            })
             .collect();
     }
 }

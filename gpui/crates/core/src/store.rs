@@ -543,12 +543,10 @@ pub fn stamp(seconds: u64) -> String {
         .unwrap_or_else(|| chrono::Local::now().format(STAMP).to_string())
 }
 
-/// The address's host, for the detail panel.
+/// The address's host, for the detail panel: the shared rule (lower case,
+/// without a port or user name, as a site list spells it).
 pub(crate) fn host_of(url: &str) -> String {
-    url::Url::parse(url)
-        .ok()
-        .and_then(|url| url.host_str().map(str::to_owned))
-        .unwrap_or_default()
+    mdm_ipc::capture::host_of(url)
 }
 
 // ---- settings, which the original keeps in the same file -----------------------------------

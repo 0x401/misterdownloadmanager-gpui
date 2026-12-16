@@ -31,10 +31,8 @@ pub struct CustomCategory {
 /// means when one is known.
 pub fn site_host(page: Option<&str>, referer: Option<&str>, url: &str) -> Option<String> {
     fn host_of(text: &str) -> Option<String> {
-        url::Url::parse(text.trim())
-            .ok()
-            .and_then(|u| u.host_str().map(str::to_ascii_lowercase))
-            .filter(|h| !h.is_empty())
+        let host = mdm_ipc::capture::host_of(text.trim());
+        (!host.is_empty()).then_some(host)
     }
     [page, referer]
         .into_iter()

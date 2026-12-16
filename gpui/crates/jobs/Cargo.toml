@@ -13,6 +13,7 @@ mdm-core = { path = "../core" }
 # a browser" rule. It pulls wreq/BoringSSL's C sources; a build needs CMake,
 # a C compiler and libclang.
 mdm-engine = { path = "../../../crates/engine" }
+mdm-ipc.workspace = true
 reqwest.workspace = true
 tokio = { version = "1", features = ["rt-multi-thread", "time", "net"] }
 url = "2"

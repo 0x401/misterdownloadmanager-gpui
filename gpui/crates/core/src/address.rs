@@ -56,9 +56,14 @@ pub fn same_download(a: &str, b: &str) -> bool {
     download_key(a) == download_key(b)
 }
 
-/// The info hash a magnet link names, lowercased: `btih`'s hex or base32, or
-/// `btmh`'s multihash. None for anything else, links without one included.
-fn magnet_hash(link: &str) -> Option<String> {
+/// The info hash a magnet link names, in the form the torrent session keeps
+/// it: the shared rule (`mdm_torrent::trackers::magnet_hash`) reads `btih`
+/// hex or base32 as 40 lower-case hex digits; `btmh` (multihash) is kept as
+/// written when there is no `btih`.
+pub fn magnet_hash(link: &str) -> Option<String> {
+    if let Some(hash) = mdm_torrent::trackers::magnet_hash(link) {
+        return Some(hash);
+    }
     if !link
         .get(..8)
         .is_some_and(|head| head.eq_ignore_ascii_case("magnet:?"))
@@ -66,10 +71,7 @@ fn magnet_hash(link: &str) -> Option<String> {
         return None;
     }
     link.split(['?', '&'])
-        .find_map(|part| {
-            part.strip_prefix("xt=urn:btih:")
-                .or_else(|| part.strip_prefix("xt=urn:btmh:"))
-        })
+        .find_map(|part| part.strip_prefix("xt=urn:btmh:"))
         .filter(|hash| !hash.is_empty())
         .map(str::to_lowercase)
 }

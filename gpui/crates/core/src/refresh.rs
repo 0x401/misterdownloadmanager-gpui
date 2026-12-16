@@ -5,63 +5,11 @@
 
 use std::path::Path;
 
-use base64::Engine as _;
 use url::Url;
 
 use crate::i18n::{fmt, t};
 
-/// What decoding a wrapped link gave.
-#[derive(Debug, PartialEq, Eq)]
-pub enum Wrapped {
-    /// Not a wrapped link: use the text as it is.
-    No,
-    /// The address inside a `thunder://`, `flashget://` or `qqdl://` link.
-    Address(String),
-    /// A wrapped link with nothing MDM downloads inside.
-    Unsupported,
-}
-
-const WRAPPED_BASE64: base64::engine::GeneralPurpose = base64::engine::GeneralPurpose::new(
-    &base64::alphabet::STANDARD,
-    base64::engine::GeneralPurposeConfig::new()
-        .with_decode_padding_mode(base64::engine::DecodePaddingMode::Indifferent)
-        .with_decode_allow_trailing_bits(true),
-);
-
-fn web_address(cand: &str) -> Option<String> {
-    let cand = cand.replace("&amp;", "&");
-    Url::parse(&cand)
-        .ok()
-        .filter(|u| mdm_engine::supported(u) && u.host_str().is_some_and(|h| !h.is_empty()))
-        .map(String::from)
-}
-
-/// The address inside a `thunder://`, `flashget://` or `qqdl://` link (#1782).
-/// Each is an ordinary address in base64: Thunder writes `AA<address>ZZ`,
-/// FlashGet `[FLASHGET]<address>[FLASHGET]` (and sometimes `&<something>`
-/// after the base64), QQ the address alone. The scheme is read in any case; a
-/// `/` after the base64 is left out.
-pub fn unwrapped(link: &str) -> Wrapped {
-    let link = link.trim();
-    let Some((scheme, rest)) = link.split_once("://") else {
-        return Wrapped::No;
-    };
-    let (head, tail) = match scheme.to_ascii_lowercase().as_str() {
-        "thunder" => ("AA", "ZZ"),
-        "flashget" => ("[FLASHGET]", "[FLASHGET]"),
-        "qqdl" => ("", ""),
-        _ => return Wrapped::No,
-    };
-    let code = rest.split('&').next().unwrap_or(rest).trim();
-    let inside = |code: &str| {
-        let text = String::from_utf8(WRAPPED_BASE64.decode(code).ok()?).ok()?;
-        let inner = text.strip_prefix(head)?.strip_suffix(tail)?.trim();
-        web_address(inner)
-    };
-    inside(code)
-        .or_else(|| code.strip_suffix('/').and_then(inside))
-        .map_or(Wrapped::Unsupported, Wrapped::Address)
-}
+pub use crate::transfer::{Wrapped, unwrapped};
 
 /// `a` and `b` are of the same site (`freshlink::site`): a download's sign-in,
 /// cookies and own headers go to its own site only.
@@ -138,6 +86,7 @@ pub fn rewrite_state(dest: &Path, url: &Url) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use base64::Engine as _;
 
     #[test]
     fn candidate_links_are_plain_or_wrapped() {

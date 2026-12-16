@@ -213,14 +213,15 @@ impl SiteRuleInputs {
     /// Build one row from a saved rule. Each field writes back into the rule
     /// at `at` as it changes, so there is no separate save step.
     pub(crate) fn new(
-        rule: &mdm_core::siterules::SiteRule,
+        rule: &mdm_ipc::siterules::SiteRule,
+        rule_connections: u32,
         at: usize,
         window: &mut Window,
         cx: &mut Context<Shell>,
     ) -> Self {
         let site = cx.new(|cx| InputState::new(window, cx).default_value(rule.site.clone()));
         let connections =
-            cx.new(|cx| InputState::new(window, cx).default_value(rule.connections.to_string()));
+            cx.new(|cx| InputState::new(window, cx).default_value(rule_connections.to_string()));
         let agent = cx.new(|cx| InputState::new(window, cx).default_value(rule.user_agent.clone()));
         let headers = cx.new(|cx| {
             InputState::new(window, cx).default_value(
@@ -239,7 +240,14 @@ impl SiteRuleInputs {
             move |this, state, _event: &InputEvent, _window, cx| {
                 let value = state.read(cx).value().to_string();
                 if let Some(rule) = this.settings.site_rules.get_mut(at) {
-                    rule.site = value;
+                    let old = std::mem::replace(&mut rule.site, value.clone());
+                    // Connections live in the shared `conn_exceptions` list
+                    // beside the rule, under the same pattern.
+                    for (site, _) in this.settings.conn_exceptions.iter_mut() {
+                        if *site == old {
+                            *site = value.clone();
+                        }
+                    }
                     this.persist_settings();
                     cx.notify();
                 }
@@ -259,11 +267,20 @@ impl SiteRuleInputs {
                         mdm_core::settings::MIN_CONNECTIONS,
                         mdm_core::settings::MAX_CONNECTIONS,
                     );
-                if let Some(rule) = this.settings.site_rules.get_mut(at) {
-                    rule.connections = value;
-                    this.persist_settings();
-                    cx.notify();
+                let Some(site) = this.settings.site_rules.get(at).map(|r| r.site.clone()) else {
+                    return;
+                };
+                match this
+                    .settings
+                    .conn_exceptions
+                    .iter_mut()
+                    .find(|(pattern, _)| *pattern == site)
+                {
+                    Some((_, n)) => *n = value,
+                    None => this.settings.conn_exceptions.push((site, value)),
                 }
+                this.persist_settings();
+                cx.notify();
             },
         ));
         subs.push(cx.subscribe_in(
@@ -1348,7 +1365,14 @@ impl Shell {
             .site_rules
             .iter()
             .enumerate()
-            .map(|(at, rule)| SiteRuleInputs::new(rule, at, window, cx))
+            .map(|(at, rule)| {
+                let connections = settings
+                    .conn_exceptions
+                    .iter()
+                    .find(|(site, _)| *site == rule.site)
+                    .map_or(0, |(_, n)| *n);
+                SiteRuleInputs::new(rule, connections, at, window, cx)
+            })
             .collect();
         let mut shell = Self {
             route: start_route(),

@@ -59,7 +59,9 @@ impl GalleryHub {
         opts.proxy = crate::settings::engine_proxy(&settings.proxy);
         opts.speed_limit = settings.speed_limit_bytes();
         opts.max_connections = settings.connections();
-        let applied = crate::siterules::for_url(&settings.site_rules, &url);
+        let applied = crate::address::parse_address(&url)
+            .map(|url| settings.site_settings(&url))
+            .unwrap_or_default();
         if let Some(connections) = applied.connections {
             opts.max_connections = connections;
         }

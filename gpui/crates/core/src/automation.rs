@@ -170,7 +170,7 @@ mod tests {
 
     #[test]
     fn api_categories_use_the_upstream_names() {
-        let mut task = Task::new(4, "notes.txt", "/tmp");
+        let mut task = Task::new(4, "notes.pdf", "/tmp");
         assert_eq!(info(&task, true).category, "Documents");
         task.torrent_id = Some(1);
         assert_eq!(info(&task, true).category, "Torrents");

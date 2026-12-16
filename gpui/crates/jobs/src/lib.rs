@@ -10,7 +10,7 @@ use std::time::Instant;
 
 use mdm_core::ownrequest::OwnRequest;
 use mdm_core::settings::ProxySettings;
-use mdm_core::siterules::Applied;
+use mdm_ipc::siterules::Applied;
 use mdm_core::{Category, Segment, Status, Task};
 use mdm_engine::download::State;
 use mdm_engine::{Destination, Download, Error, Options, Proxy, Request, Snapshot};
@@ -74,13 +74,11 @@ impl Job {
             };
             format!("Not a download link: {url} ({why})")
         })?;
-        let hint = parsed
-            .path_segments()
-            .and_then(|mut s| s.next_back())
-            .filter(|s| !s.is_empty())
-            .unwrap_or("download")
-            .to_string();
-        let host = parsed.host_str().unwrap_or_default().to_string();
+        // The name the address gives, by the engine's own rule (percent
+        // decoding, `?file=` and site link shapes), until the first answer
+        // names the file.
+        let hint = mdm_engine::naming::file_name(None, &parsed);
+        let host = mdm_ipc::capture::host_of(parsed.as_str());
 
         let (req, options) = build_request(
             parsed, dir.clone(), connections, proxy, checksum, applied, own, cookies, referer,

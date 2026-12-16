@@ -64,49 +64,16 @@ struct Endpoint {
     pid: u32,
 }
 
-/// The browser popup's list request: which downloads, and how many.
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
-pub struct RecentAsk {
-    pub filter: String,
-    pub search: String,
-    pub limit: usize,
-}
+pub use mdm_ipc::{LinksPart, RecentAct, RecentAsk, VideoPick};
 
-/// One of the popup's buttons on a download.
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
-pub struct RecentAct {
-    pub act: String,
-    pub id: u64,
-}
-
-/// One part of a long list of links from a page.
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
-pub struct LinksPart {
-    pub batch: String,
-    pub index: usize,
-    pub count: usize,
-}
-
-impl LinksPart {
-    /// A part we can place: a batch name and a position below its count.
-    pub fn valid(&self) -> bool {
-        !self.batch.is_empty()
-            && self.batch.len() <= 64
-            && self.batch.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
-            && self.count > 0
-            && self.index < self.count
-    }
-}
-
-/// A page the browser's quality menu wants looked up.
+/// A page the browser's quality menu wants looked up: the shared
+/// `mdm_ipc::VideoLookup` fields plus the older extension message's extra
+/// fields (`page`, `src`, the page's cookies) that travel inside it.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct VideoLookup {
-    pub address: String,
-    pub title: Option<String>,
+    #[serde(flatten)]
+    pub lookup: mdm_ipc::VideoLookup,
     /// The page the button was on, and the stream its player plays.
     pub page: Option<String>,
     pub src: Option<String>,
@@ -116,15 +83,16 @@ pub struct VideoLookup {
     /// other hosts (a video stream on a different subdomain, for example).
     #[serde(default, alias = "cookieJar")]
     pub cookie_jar: Vec<mdm_ipc::BrowserCookie>,
-    /// The browser's cookie store (Firefox containers): a choice is only
-    /// taken from the same store it looked the page up in.
-    pub store_id: Option<String>,
 }
 
 impl VideoLookup {
     /// yt-dlp looks up the stream when there is one, else the page.
     pub fn target(&self) -> &str {
-        for candidate in [self.src.as_deref(), self.page.as_deref(), Some(self.address.as_str())] {
+        for candidate in [
+            self.src.as_deref(),
+            self.page.as_deref(),
+            Some(self.lookup.address.as_str()),
+        ] {
             if let Some(value) = candidate
                 && !value.is_empty()
             {
@@ -133,15 +101,6 @@ impl VideoLookup {
         }
         ""
     }
-}
-
-/// A choice made in the browser's quality menu.
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
-pub struct VideoPick {
-    pub token: String,
-    pub choice: usize,
-    pub store_id: Option<String>,
 }
 
 /// One request from the helper, already sorted into its kind.
@@ -675,7 +634,7 @@ mod tests {
         let (tx, _rx) = sync_channel(1);
         match classify(env, tx) {
             Some(Request::VideoLookup { lookup, context, .. }) => {
-                assert_eq!(lookup.store_id.as_deref(), Some("work"));
+                assert_eq!(lookup.lookup.store_id.as_deref(), Some("work"));
                 assert!(context.private);
                 assert_eq!(context.user_agent.as_deref(), Some("Browser/2"));
             }

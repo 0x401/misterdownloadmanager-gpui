@@ -96,6 +96,7 @@ impl BrowserLookup {
             reason: self.reason.clone(),
             message: self.message.clone(),
             notice: self.notice.clone(),
+            ..Default::default()
         }
     }
 }
@@ -212,13 +213,13 @@ impl Shell {
                             slot.reason = Some(NO_CHOICES.into());
                             slot.notice = lookup
                                 .needs_js_runtime
-                                .then(mdm_core::browser_reply::VideoNotice::js_runtime);
+                                .then(mdm_core::browser_reply::js_runtime_notice);
                             slot.lookup = Some(lookup);
                         }
                         Ok(lookup) => {
                             slot.notice = lookup
                                 .needs_js_runtime
-                                .then(mdm_core::browser_reply::VideoNotice::js_runtime);
+                                .then(mdm_core::browser_reply::js_runtime_notice);
                             slot.choices = lookup
                                 .qualities
                                 .iter()
@@ -231,6 +232,7 @@ impl Shell {
                                     fps: q.fps,
                                     codec: q.codec.clone(),
                                     approx: q.approx,
+                                    ..Default::default()
                                 })
                                 .collect();
                             slot.title = Some(lookup.title.clone());
@@ -357,34 +359,17 @@ impl Shell {
         // wrapper (that was this program's own, now removed, helper).
 
         if let Some(ask) = &cmd.recent {
-            let answer = mdm_core::browser_reply::RecentAnswer::of(
-                &self.tasks,
-                &ask.filter,
-                &ask.search,
-                ask.limit,
-                self.total_rate(),
-            );
+            let answer =
+                mdm_core::browser_reply::recent_answer(&self.tasks, ask, self.total_rate());
             return Some(json_line(&answer));
         }
         if let Some(act) = &cmd.recent_act {
-            let act = mdm_core::browser_ipc::RecentAct {
-                act: act.act.clone(),
-                id: act.id,
-            };
-            let answer = self.recent_act(&act, window, cx);
+            let answer = self.recent_act(act, window, cx);
             return Some(json_line(&answer));
         }
         if let Some(lookup) = &cmd.video_lookup {
-            let request = mdm_core::browser_ipc::VideoLookup {
-                address: lookup.address.clone(),
-                title: lookup.title.clone(),
-                page: cmd.page_url.clone(),
-                src: cmd.final_url.clone(),
-                cookies: cmd.cookies.clone(),
-                cookie_jar: cmd.cookie_jar.clone(),
-                store_id: lookup.store_id.clone(),
-            };
-            let answer = self.browser_lookup(&request, cmd.clone());
+            let target = mdm_core::browser_reply::lookup_target(lookup, cmd);
+            let answer = self.browser_lookup(lookup, target, cmd.clone());
             return Some(json_line(&answer));
         }
         if let Some(token) = &cmd.video_poll {
@@ -392,21 +377,11 @@ impl Shell {
             return Some(json_line(&answer));
         }
         if let Some(pick) = &cmd.video_pick {
-            let request = mdm_core::browser_ipc::VideoPick {
-                token: pick.token.clone(),
-                choice: pick.choice,
-                store_id: pick.store_id.clone(),
-            };
-            let answer = self.browser_pick(&request, cx);
+            let answer = self.browser_pick(pick, cx);
             return Some(json_line(&answer));
         }
         if !cmd.links.is_empty() || cmd.links_part.is_some() {
-            let part = cmd.links_part.as_ref().map(|part| mdm_core::browser_ipc::LinksPart {
-                batch: part.batch.clone(),
-                index: part.index as usize,
-                count: part.count as usize,
-            });
-            let answer = self.take_link_batch(cmd.links.clone(), part, cx);
+            let answer = self.take_link_batch(cmd.links.clone(), cmd.links_part.clone(), cx);
             return Some(json_line(&answer));
         }
         if let Some(host) = &cmd.panel_hide_site {
@@ -465,7 +440,8 @@ impl Shell {
     /// flight. A new request replaces an expired one; a fresh one is `busy`.
     pub(crate) fn browser_lookup(
         &mut self,
-        req: &mdm_core::browser_ipc::VideoLookup,
+        req: &mdm_ipc::VideoLookup,
+        target: String,
         context: mdm_core::video::VideoContext,
     ) -> mdm_core::browser_reply::VideoLookupAnswer {
         use mdm_core::browser_reply::lookup::{BUSY, PENDING};
@@ -493,7 +469,7 @@ impl Shell {
         let answer = slot.answer();
         self.browser_lookup = Some(slot);
         if let Some(hub) = &self.video {
-            hub.lookup_for_browser(req.target().to_owned(), token, context);
+            hub.lookup_for_browser(target, token, context);
         }
         answer
     }
@@ -521,7 +497,7 @@ impl Shell {
     /// Start the quality the browser menu picked.
     pub(crate) fn browser_pick(
         &mut self,
-        pick: &mdm_core::browser_ipc::VideoPick,
+        pick: &mdm_ipc::VideoPick,
         cx: &mut Context<Self>,
     ) -> mdm_core::browser_reply::VideoLookupAnswer {
         use mdm_core::browser_reply::lookup::{GONE, STARTED};
@@ -582,7 +558,7 @@ impl Shell {
     pub(crate) fn take_link_batch(
         &mut self,
         urls: Vec<String>,
-        part: Option<mdm_core::browser_ipc::LinksPart>,
+        part: Option<mdm_ipc::LinksPart>,
         cx: &mut Context<Self>,
     ) -> serde_json::Value {
         let ready: Vec<String> = match part {
@@ -592,7 +568,7 @@ impl Shell {
             }
             Some(part) => {
                 let entry = self.link_batches.entry(part.batch.clone()).or_insert((
-                    part.count,
+                    part.count as usize,
                     0,
                     Vec::new(),
                 ));
@@ -678,7 +654,10 @@ impl Shell {
                     .settings
                     .excluded_sites
                     .split_whitespace()
-                    .any(|pattern| mdm_core::siterules::matches(url, pattern));
+                    .any(|pattern| {
+                        mdm_core::address::parse_address(url)
+                            .is_ok_and(|url| mdm_ipc::siterules::matches(&url, pattern))
+                    });
             }
             "show-site" | "hide-site" => {}
             _ => {}
@@ -688,7 +667,7 @@ impl Shell {
     /// Act on one download on behalf of the browser popup's buttons.
     pub(crate) fn recent_act(
         &mut self,
-        act: &mdm_core::browser_ipc::RecentAct,
+        act: &mdm_ipc::RecentAct,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> mdm_core::browser_reply::RecentActAnswer {

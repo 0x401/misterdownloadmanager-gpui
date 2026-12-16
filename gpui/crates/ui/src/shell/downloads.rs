@@ -3616,7 +3616,8 @@ impl Shell {
             });
 
         // The right block: the numbers, three to a row (four for a torrent,
-        // whose upload speed sits beside its download speed).
+        // whose upload speed sits beside its download speed), sharing the
+        // panel's width equally with the left block.
         let connection_text = if active {
             format!("{} / {}", task.connections, task.connections_max)
         } else if let Some((now, max)) = task.connections_now(self.settings.connections()) {
@@ -3625,8 +3626,8 @@ impl Shell {
             "—".to_string()
         };
         let mut numbers = v_flex()
-            .w(rems(35.0))
-            .flex_shrink_0()
+            .flex_1()
+            .min_w_0()
             .h_full()
             .min_h_0()
             .gap_1()

@@ -402,6 +402,9 @@ pub struct Shell {
     pub(crate) last_tick: Option<u32>,
     /// Self-opened pop-ups held while this window was full-screen (#1773).
     pub(crate) held_popups: Vec<String>,
+    /// Preview links made for running videos (#3124), by row and final file:
+    /// removed once the video is done so the hidden folder doesn't linger.
+    pub(crate) previews: Vec<(u64, std::path::PathBuf)>,
     /// A download finished since anything last started: Options → Downloads →
     /// "Exit MDM when all downloads finish" waits for one of these (#2487).
     pub(crate) all_done_pending: bool,
@@ -836,6 +839,9 @@ pub(crate) enum MenuAction {
     /// Tasks → Import → Download list backup... (#3051): a backup file read
     /// into the list, shown before anything is added.
     ImportListBackup,
+    /// Preview (#2541, #3124): plays a running stream's part so far, or a
+    /// torrent's playable file, with the system's player.
+    Preview,
     /// Export unfinished download... (#2698, #3117): a stopped download's
     /// data so far, to go on with it on another computer.
     ExportUnfinished,
@@ -1402,6 +1408,7 @@ impl Shell {
             jobs: crate::engine::engine().jobs.clone(),
             next_id,
             held_popups: Vec::new(),
+            previews: Vec::new(),
             all_done_pending: false,
             exit_when: mdm_core::exitwhen::ExitWhen::new(),
             exit_left: None,
@@ -1562,38 +1569,55 @@ impl Shell {
         // restored row to its torrent so its progress keeps updating.
         if let Some(hub) = &shell.torrent {
             for task in &mut shell.tasks {
-                if let Some(hash) = task.torrent_hash.as_deref()
-                    && hub.has(hash)
-                {
-                    // A reopened window finds the job already in the process
-                    // session. Re-bridging would add a second job and leave
-                    // the old progress unpolled.
-                    if task
-                        .torrent_id
-                        .and_then(|id| hub.progress(id))
-                        .is_none()
-                    {
-                        let job = hub.restore(
-                            hash.to_owned(),
+                let Some(hash) = task.torrent_hash.clone() else {
+                    continue;
+                };
+                // A reopened window finds the job already in the process
+                // session. Re-bridging would add a second job and leave the
+                // old progress unpolled.
+                if task.torrent_id.and_then(|id| hub.progress(id)).is_none() {
+                    let job = if hub.has(&hash) {
+                        hub.restore(
+                            hash.clone(),
                             task.name.clone(),
                             task.status == Status::Paused,
                             task.dir.clone(),
-                        );
-                        task.torrent_id = Some(job);
-                        // The files' priorities are the session's only for this
-                        // run (#2738): hand last run's back before a piece is
-                        // asked for.
-                        if !task.torrent_priorities.is_empty() {
-                            hub.set_priorities(job, task.torrent_priorities.clone());
-                        }
-                        // Its own share limits (#2738) outlive a restart too.
-                        hub.set_share_limits(job, task.torrent_share);
+                        )
+                    } else {
+                        // Finished and not shared, or stopped, and the saved
+                        // session doesn't hold it (#2800): the row still gets
+                        // a job, whose details come from the kept .torrent
+                        // and piece map, and whose Resume adds it again.
+                        hub.restore_kept(
+                            hash.clone(),
+                            task.name.clone(),
+                            task.status == Status::Done,
+                            task.dir.clone(),
+                            task.torrent_files.clone(),
+                            task.torrent_priorities.clone(),
+                        )
+                    };
+                    task.torrent_id = Some(job);
+                }
+                if let Some(job) = task.torrent_id {
+                    // The files' choice and priorities are the session's for
+                    // this run (#2738, #2800): hand last run's back before a
+                    // piece is asked for, or before Resume adds it again.
+                    hub.set_files(job, task.torrent_files.clone());
+                    if !task.torrent_priorities.is_empty() {
+                        hub.set_priorities(job, task.torrent_priorities.clone());
                     }
+                    // Its own share limits (#2738) outlive a restart too.
+                    hub.set_share_limits(job, task.torrent_share);
+                }
+                if hub.has(&hash) {
                     task.error = None;
-                } else if task.torrent_id.is_some() {
+                } else if task.status == Status::Running
+                    || task.status == Status::Connecting
+                    || task.status == Status::Queued
+                {
                     task.status = Status::Paused;
                     task.rate = 0;
-                    task.error = Some(tr("Start the torrent again after a restart").into());
                 }
             }
         }

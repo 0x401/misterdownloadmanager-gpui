@@ -451,7 +451,7 @@ impl TableDelegate for DownloadsTable {
         // of its rows; a click outside it selects the hovered row alone. Work
         // out the targets *before* changing the selection, then open the menu
         // for that set instead of for the row the pointer happens to be over.
-        let (targets, single, done, reveal, has_link, any_idle, is_torrent, any_done, can_share, can_connections, can_request, can_refresh, chosen_exportable) = {
+        let (targets, single, done, reveal, has_link, any_idle, is_torrent, any_done, can_share, can_connections, can_request, can_refresh, can_preview, chosen_exportable) = {
             let state = shell.read(cx);
             let targets = menu_targets(state.selection.ids(), row.id);
             let chosen: Vec<&Task> = targets
@@ -480,6 +480,11 @@ impl TableDelegate for DownloadsTable {
             let can_request = single && chosen[0].request_editable();
             // Refresh download address... is for one stopped file download (#1744).
             let can_refresh = single && chosen[0].refreshable();
+            // Preview (#2541, #3124): a running video from a page whose stream
+            // in pieces can be played while it downloads.
+            let can_preview = single
+                && chosen[0].video_id.is_some()
+                && !matches!(chosen[0].status, Status::Done | Status::Failed);
             // Export unfinished download... (#2698): one stopped file
             // download with data on disk.
             let chosen_exportable = single && mdm_core::partpack::exportable(chosen[0]);
@@ -498,6 +503,7 @@ impl TableDelegate for DownloadsTable {
                 can_connections,
                 can_request,
                 can_refresh,
+                can_preview,
                 chosen_exportable,
             )
         };
@@ -526,6 +532,7 @@ impl TableDelegate for DownloadsTable {
             || can_connections
             || can_request
             || can_refresh
+            || can_preview
             || is_torrent
             || can_share
             || any_done;
@@ -542,6 +549,14 @@ impl TableDelegate for DownloadsTable {
             tr("Open folder").to_owned(),
             reveal,
             MenuAction::Reveal,
+            targets.clone(),
+            shell.clone(),
+        );
+        let menu = menu_item(
+            menu,
+            shell_tc("menu", "Preview").to_owned(),
+            can_preview,
+            MenuAction::Preview,
             targets.clone(),
             shell.clone(),
         );

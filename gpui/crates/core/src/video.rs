@@ -176,6 +176,13 @@ pub type LookupSubs = mdm_tools::video::Subs;
 /// so the UI never needs the engine crate).
 pub type Subtitle = mdm_tools::resolve::SubChoice;
 
+/// What Preview can play of a running video (`VideoJob::preview`): the part
+/// file joined so far, how many bytes, and the container those bytes hold
+/// (#2541, #3124). Re-exported so the UI doesn't name upstream types.
+pub use mdm_tools::pieces::{Container as PreviewContainer, Growing as GrowingPreview};
+pub use mdm_tools::streams::Helper as StreamHelper;
+pub use mdm_tools::video::NoPreview;
+
 /// The file a video is saved in (#2667): an MP4 as before, or an MKV, which
 /// takes every stream as it comes (any picture or sound codec, the subtitles
 /// as text tracks), copied, never encoded again. Aliased so the UI never
@@ -739,6 +746,31 @@ impl VideoHub {
                 job.handle.stop();
             }
         }
+    }
+
+    /// What Preview plays of a running video (#2541, #3124): its stream
+    /// joined so far from its start, or why it can't be played yet. Under
+    /// the hood this is upstream's `VideoJob::preview`.
+    pub fn preview(&self, id: u64) -> Result<GrowingPreview, NoPreview> {
+        let Ok(jobs) = self.jobs.lock() else {
+            return Err(NoPreview::NotYet);
+        };
+        let Some(Some(job)) = jobs.get(id as usize) else {
+            return Err(NoPreview::NotYet);
+        };
+        job.handle.preview()
+    }
+
+    /// Part files a player still holds after their stream was made into its
+    /// file, for Preview's leftover cleanup (#3124).
+    pub fn preview_kept(&self, id: u64) -> Vec<PathBuf> {
+        let Ok(jobs) = self.jobs.lock() else {
+            return Vec::new();
+        };
+        jobs.get(id as usize)
+            .and_then(|job| job.as_ref())
+            .map(|job| job.handle.preview_kept())
+            .unwrap_or_default()
     }
 
     /// List a page's videos (a playlist or channel) the way the original

@@ -395,6 +395,81 @@ pub fn kept_torrent(hash: &str) -> Option<Vec<u8>> {
     mdm_torrent::read_file(&kept_torrent_path(hash)).ok()
 }
 
+/// The session's own state folder (piece maps, saved torrents).
+fn session_dir() -> PathBuf {
+    crate::store::data_dir().join("torrent").join("session")
+}
+
+/// A torrent the session doesn't hold (finished and not shared, or stopped;
+/// #2477, #2800): what its kept `.torrent` says, what its piece map says is
+/// there, and its trackers, as the session's own [`Swarm`] would report.
+/// Without a piece map, a `complete` torrent's chosen files are whole. No
+/// peers or live numbers: those belong to a running session. None when the
+/// kept file is gone or isn't this torrent.
+pub fn kept_details(
+    hash: &str,
+    complete: bool,
+    files: Option<&[usize]>,
+) -> Option<(Swarm, u32)> {
+    let bytes = kept_torrent(hash)?;
+    let meta = mdm_torrent::librqbit::torrent_from_bytes(&bytes).ok()?;
+    if !meta.info_hash.as_string().eq_ignore_ascii_case(hash) {
+        return None;
+    }
+    let piece_length = meta.info.data.piece_length;
+    let entries = mdm_torrent::files_from_bytes(&bytes).ok()?;
+    let map = std::fs::read(mdm_torrent::piece_map_file(&session_dir(), hash)).ok();
+    let mapped = map
+        .as_deref()
+        .and_then(|map| mdm_torrent::file_done_from_map(&bytes, map));
+    let total: u64 = entries.iter().map(|entry| entry.size).sum();
+    let pieces: Vec<bool> = match map.as_deref() {
+        Some(map) if mapped.is_some() && piece_length > 0 => (0..total
+            .div_ceil(u64::from(piece_length)))
+            .map(|p| map[(p / 8) as usize] & (0x80 >> (p % 8)) != 0)
+            .collect(),
+        _ => Vec::new(),
+    };
+    let mut done = 0u64;
+    let swarm_files: Vec<SwarmFile> = entries
+        .iter()
+        .enumerate()
+        .filter(|(_, entry)| !entry.padding)
+        .map(|(index, entry)| {
+            let chosen = files.is_none_or(|chosen| chosen.contains(&index));
+            let file_done = match &mapped {
+                Some(mapped) => mapped.get(index).copied().unwrap_or(0).min(entry.size),
+                None if complete && chosen => entry.size,
+                None => 0,
+            };
+            if chosen {
+                done = done.saturating_add(file_done);
+            }
+            SwarmFile {
+                index,
+                path: entry.path.to_string_lossy().into_owned(),
+                size: entry.size,
+                done: file_done,
+                chosen,
+            }
+        })
+        .collect();
+    Some((
+        Swarm {
+            peers: Vec::new(),
+            web_seeds: Vec::new(),
+            trackers: mdm_torrent::trackers::listed(&bytes),
+            pieces,
+            files: swarm_files,
+            uploaded: 0,
+            peers_seen: 0,
+            done,
+            shared_secs: 0,
+        },
+        piece_length,
+    ))
+}
+
 /// The name Save .torrent file as... suggests for the torrent named `name`:
 /// one plain file name ending in `.torrent`.
 pub fn torrent_file_name(name: &str) -> String {
@@ -586,6 +661,22 @@ struct Job {
     /// Started by hand although it was finished: it goes on sharing without
     /// asking.
     manual: bool,
+    /// The files chosen to download (#2800): None: all of them. Kept on the
+    /// job so Resume can add a torrent the session let go with this choice.
+    files: Option<Vec<usize>>,
+    /// Each file's priority levels (#2738), kept to hand to the session when
+    /// a torrent is added again.
+    priorities: Vec<u8>,
+    /// Finished and not in the session (#2800): its row is still Complete and
+    /// its details come from the kept .torrent and piece map until resumed.
+    offline_done: bool,
+    /// Paused because its Files tab got more files ticked (#2800): it stays
+    /// Paused while the session catches up, until Resume is pressed.
+    paused_by_choice: bool,
+    /// Its numbers came from the kept files, not a running session (#2800):
+    /// fall back to these until the session reports again.
+    kept_done: u64,
+    kept_total: u64,
 }
 
 /// A metadata lookup in progress, polled by the Add torrent sheet. The engine
@@ -1171,6 +1262,75 @@ impl TorrentHub {
         self.session().is_some_and(|session| session.has(hash))
     }
 
+    /// A job for a row whose torrent the saved session doesn't hold (#2800):
+    /// a finished torrent kept only as its .torrent and piece map, or a
+    /// stopped one whose files are still on disk. Its details come from the
+    /// kept files; Resume adds it to a session again.
+    pub fn restore_kept(
+        &self,
+        hash: String,
+        name: String,
+        done: bool,
+        folder: PathBuf,
+        files: Option<Vec<usize>>,
+        priorities: Vec<u8>,
+    ) -> u64 {
+        let id = self.next_id.fetch_add(1, Ordering::Relaxed);
+        let (kept_done, kept_total) = kept_details(&hash, done, files.as_deref())
+            .map(|(swarm, _)| {
+                (
+                    swarm.done,
+                    swarm
+                        .files
+                        .iter()
+                        .filter(|file| file.chosen)
+                        .map(|file| file.size)
+                        .sum(),
+                )
+            })
+            .unwrap_or((0, 0));
+        let job = Job {
+            name,
+            hash: Some(hash),
+            folder,
+            dropped: false,
+            paused: !done,
+            ended: true,
+            failed: None,
+            finished: None,
+            uploaded_total: 0,
+            last_uploaded: 0,
+            last: None,
+            share: None,
+            idle_secs: 0,
+            last_tick: None,
+            other_seeds: 0,
+            share_end: None,
+            asking: false,
+            metered: false,
+            manual: false,
+            files,
+            priorities,
+            offline_done: done,
+            paused_by_choice: false,
+            kept_done,
+            kept_total,
+        };
+        if let Ok(mut jobs) = self.jobs.lock() {
+            jobs.insert(id, job);
+        }
+        id
+    }
+
+    /// The files chosen for a job (#2800), kept when a session starts again.
+    pub fn set_files(&self, id: u64, files: Option<Vec<usize>>) {
+        if let Ok(mut jobs) = self.jobs.lock()
+            && let Some(job) = jobs.get_mut(&id)
+        {
+            job.files = files;
+        }
+    }
+
     /// Bridge a row restored from the list back to a torrent in the saved
     /// session. `paused` is the row's state before the restart: a torrent the
     /// person had paused stays paused, not an engine error. Its progress is read
@@ -1197,6 +1357,12 @@ impl TorrentHub {
             asking: false,
             metered: false,
             manual: false,
+            files: None,
+            priorities: Vec::new(),
+            offline_done: false,
+            paused_by_choice: false,
+            kept_done: 0,
+            kept_total: 0,
         };
         if let Ok(mut jobs) = self.jobs.lock() {
             jobs.insert(id, job);
@@ -1295,6 +1461,12 @@ impl TorrentHub {
             asking: false,
             metered: false,
             manual: false,
+            files: files.clone(),
+            priorities: Vec::new(),
+            offline_done: false,
+            paused_by_choice: false,
+            kept_done: 0,
+            kept_total: 0,
         };
         if let Ok(mut jobs) = self.jobs.lock() {
             jobs.insert(id, job);
@@ -1343,24 +1515,88 @@ impl TorrentHub {
         Ok(added)
     }
 
-    /// Change which of the torrent's files are downloaded. `files` indexes
-    /// into the torrent's file list, padding files included, as the Add sheet's
-    /// ticks and the Files tab do.
-    pub fn choose_files(&self, id: u64, files: Vec<usize>) {
-        let Some(session) = self.ensure_session() else {
+    /// Change which of the torrent's files are downloaded (#2738, #2800).
+    /// `files` indexes into the torrent's file list, padding files included;
+    /// `all` stores all files chosen as None, like the original. `reopen`:
+    /// the torrent is finished and gains a file, so a session that holds it
+    /// opens its files again on the new choice, its pieces kept, and waits
+    /// paused until Resume. `pause`: hold it paused after the change.
+    pub fn choose_files(&self, id: u64, files: Vec<usize>, all: bool, reopen: bool, pause: bool) {
+        let Some(session) = (if reopen { self.ensure_session() } else { self.session() }) else {
+            // Without a session the choice lives on the job; Resume uses it.
+            if let Ok(mut jobs) = self.jobs.lock()
+                && let Some(job) = jobs.get_mut(&id)
+            {
+                job.files = if all { None } else { Some(files) };
+                if reopen {
+                    job.offline_done = false;
+                    job.finished = None;
+                    job.paused_by_choice = true;
+                    job.paused = true;
+                    job.ended = true;
+                }
+            }
             return;
         };
-        let hash = self
-            .jobs
-            .lock()
-            .ok()
-            .and_then(|jobs| jobs.get(&id).and_then(|job| job.hash.clone()));
-        let Some(hash) = hash else {
+        let Some((hash, bytes, should_pause)) = self.jobs.lock().ok().and_then(|mut jobs| {
+            let job = jobs.get_mut(&id)?;
+            let hash = job.hash.clone()?;
+            job.files = if all { None } else { Some(files.clone()) };
+            if reopen {
+                // A finished torrent given more files (#2800) isn't finished
+                // any more: it waits paused until Resume.
+                job.offline_done = false;
+                job.finished = None;
+                job.paused_by_choice = true;
+                job.paused = true;
+                job.ended = true;
+            } else if pause {
+                job.paused = true;
+                job.ended = true;
+            }
+            let bytes = if reopen { kept_torrent(&hash) } else { None };
+            Some((hash, bytes, pause || reopen))
+        }) else {
             return;
         };
+        if reopen && bytes.is_none() {
+            return;
+        }
+        if let Some((swarm, _)) =
+            kept_details(&hash, false, if all { None } else { Some(&files) })
+            && let Ok(mut jobs) = self.jobs.lock()
+            && let Some(job) = jobs.get_mut(&id)
+        {
+            job.kept_done = swarm.done;
+            job.kept_total = swarm
+                .files
+                .iter()
+                .filter(|file| file.chosen)
+                .map(|file| file.size)
+                .sum();
+        }
         let chosen: HashSet<usize> = files.into_iter().collect();
+        let active = session.has(&hash);
+        let jobs = self.jobs.clone();
         self.runtime.handle().spawn(async move {
-            let _ = session.choose(&hash, &chosen).await;
+            if active {
+                if reopen {
+                    let _ = session.choose(&hash, &chosen).await;
+                    if let Some(bytes) = bytes {
+                        let _ = session.readd(&hash, &bytes, false).await;
+                    }
+                } else {
+                    let _ = session.choose(&hash, &chosen).await;
+                }
+                // Resume may have been pressed before the session caught up:
+                // then it isn't held paused any more.
+                let still_paused = jobs.lock().ok().is_some_and(|jobs| {
+                    jobs.get(&id).is_some_and(|job| job.paused_by_choice || !reopen && job.paused)
+                });
+                if should_pause && still_paused {
+                    let _ = session.pause(&hash).await;
+                }
+            }
         });
     }
 
@@ -1369,18 +1605,17 @@ impl TorrentHub {
     /// session follows at once, and keeps them for every later add of the
     /// same torrent; `levels` are [`levels_with`]/[`levels_from`]'s.
     pub fn set_priorities(&self, id: u64, levels: Vec<u8>) {
-        let Some(session) = self.session() else {
-            return;
-        };
-        let hash = self
-            .jobs
-            .lock()
-            .ok()
-            .and_then(|jobs| jobs.get(&id).and_then(|job| job.hash.clone()));
+        let hash = self.jobs.lock().ok().and_then(|mut jobs| {
+            let job = jobs.get_mut(&id)?;
+            job.priorities = levels.clone();
+            job.hash.clone()
+        });
         let Some(hash) = hash else {
             return;
         };
-        session.set_priorities(&hash, levels);
+        if let Some(session) = self.session() {
+            session.set_priorities(&hash, levels);
+        }
     }
 
     /// Start a magnet, or a `.torrent` whose bytes are already read, without
@@ -1409,6 +1644,12 @@ impl TorrentHub {
             asking: false,
             metered: false,
             manual: false,
+            files: None,
+            priorities: Vec::new(),
+            offline_done: false,
+            paused_by_choice: false,
+            kept_done: 0,
+            kept_total: 0,
         };
         if let Ok(mut jobs) = self.jobs.lock() {
             jobs.insert(id, job);
@@ -1457,7 +1698,37 @@ impl TorrentHub {
         let mut jobs = self.jobs.lock().ok()?;
         let job = jobs.get_mut(&id)?;
         let session = self.session();
+        let name = job.name.clone();
         let known = job.hash.clone();
+        let in_session = session
+            .as_ref()
+            .zip(known.as_deref())
+            .is_some_and(|(session, hash)| session.has(hash));
+        // Stopped or finished and not in the session (#2800): its row keeps
+        // what the kept files say, not a zeroed session reading.
+        if !in_session && (job.kept_total > 0 || job.offline_done) && job.failed.is_none() {
+            return Some(Progress {
+                state: if job.offline_done {
+                    State::Done
+                } else if job.paused || job.paused_by_choice {
+                    State::Paused
+                } else {
+                    State::Running
+                },
+                name,
+                hash: job.hash.clone(),
+                done: job.kept_done,
+                total: job.kept_total,
+                uploaded: job.uploaded_total,
+                ratio: job.ratio(),
+                down_speed: 0.0,
+                up_speed: 0.0,
+                peers: 0,
+                other_seeds: job.other_seeds,
+                share_end: job.share_end,
+                sharing: ShareNow::Off,
+            });
+        }
         let seen = match (&session, known.as_deref()) {
             (Some(session), Some(hash)) => session.seen(hash),
             _ => None,
@@ -1574,12 +1845,29 @@ impl TorrentHub {
             });
         }
         let Some(stats) = stats else {
+            let state = if job.offline_done || (job.ended && job.finished.is_some()) {
+                State::Done
+            } else if paused || job.paused_by_choice {
+                State::Paused
+            } else {
+                State::Running
+            };
+            let done = if job.last.is_some() {
+                job.done()
+            } else {
+                job.kept_done
+            };
+            let total = if job.last.is_some() {
+                job.total()
+            } else {
+                job.kept_total
+            };
             return Some(Progress {
-                state: if paused { State::Paused } else { State::Running },
+                state,
                 name,
                 hash: job.hash.clone(),
-                done: job.done(),
-                total: job.total(),
+                done,
+                total,
                 uploaded: job.uploaded_total,
                 ratio: job.ratio(),
                 down_speed: 0.0,
@@ -1593,7 +1881,11 @@ impl TorrentHub {
         if ended {
             return Some(snapshot(job, name, State::Done, ShareNow::Off));
         }
-        let state = if (job.asking || job.metered)
+        let state = if job.paused_by_choice {
+            // A finished torrent given more files waits paused for Resume
+            // (#2800), even while the session still reports its old state.
+            State::Paused
+        } else if (job.asking || job.metered)
             && matches!(stats.phase, Phase::Finished | Phase::Paused)
         {
             // Waiting for "Keep sharing?", or paused while the connection is
@@ -1670,7 +1962,7 @@ impl TorrentHub {
             _ => State::Running,
             }
         };
-        let sharing = if job.ended || job.share_end.is_some() {
+        let sharing = if job.paused_by_choice || job.ended || job.share_end.is_some() {
             ShareNow::Off
         } else if job.asking {
             ShareNow::Asking
@@ -1690,16 +1982,27 @@ impl TorrentHub {
     /// read. Upstream's watch thread only gathers these while somebody wants
     /// them; asking keeps them fresh without waiting on librqbit's state lock.
     pub fn swarm(&self, id: u64) -> Option<Swarm> {
-        let (hash, uploaded, shared_secs) = {
+        let (hash, uploaded, shared_secs, files, complete) = {
             let jobs = self.jobs.lock().ok()?;
             let job = jobs.get(&id)?;
             (
                 job.hash.clone()?,
                 job.uploaded_total,
                 job.finished.map(|at| at.elapsed().as_secs()).unwrap_or(0),
+                job.files.clone(),
+                job.offline_done || job.finished.is_some(),
             )
         };
-        let mut swarm = self.session().map(|session| session.seen_swarm(&hash))?;
+        let live = self
+            .session()
+            .filter(|session| session.has(&hash))
+            .map(|session| session.seen_swarm(&hash));
+        let mut swarm = match live {
+            Some(swarm) => swarm,
+            // Finished and not in the session, or stopped (#2800): what the
+            // kept .torrent and piece map say, as the session would.
+            None => kept_details(&hash, complete, files.as_deref())?.0,
+        };
         // Seen's stats restart at zero on resume; General shows what it sent in
         // every run, and how long it has shared, as the original window does.
         swarm.uploaded = uploaded;
@@ -1710,16 +2013,26 @@ impl TorrentHub {
     /// The piece size the session read from the torrent, for the Pieces tab's
     /// summary. Zero until librqbit has opened the torrent.
     pub fn piece_length(&self, id: u64) -> u32 {
-        let hash = {
+        let (hash, files, complete) = {
             let jobs = self.jobs.lock().ok();
-            jobs.and_then(|jobs| jobs.get(&id)?.hash.clone())
-        };
-        let Some(hash) = hash else {
-            return 0;
+            let Some(job) = jobs.as_ref().and_then(|jobs| jobs.get(&id)) else {
+                return 0;
+            };
+            let Some(hash) = job.hash.clone() else {
+                return 0;
+            };
+            (
+                hash,
+                job.files.clone(),
+                job.offline_done || job.finished.is_some(),
+            )
         };
         self.session()
+            .filter(|session| session.has(&hash))
             .and_then(|session| session.seen_files(&hash))
-            .map_or(0, |(_, _, piece)| piece)
+            .map(|(_, _, piece)| piece)
+            .or_else(|| kept_details(&hash, complete, files.as_deref()).map(|(_, piece)| piece))
+            .unwrap_or(0)
     }
 
     /// Stop sharing. The partial files stay on disk and the torrent resumes
@@ -1747,15 +2060,12 @@ impl TorrentHub {
     /// Resume a torrent the user paused. A magnet still fetching metadata
     /// keeps going on its own; there is nothing to resume yet.
     pub fn resume(&self, id: u64) {
-        let hash = {
-            let Ok(mut jobs) = self.jobs.lock() else {
-                return;
-            };
-            let Some(job) = jobs.get_mut(&id) else {
-                return;
-            };
+        let Some((hash, folder, files, priorities)) = self.jobs.lock().ok().and_then(|mut jobs| {
+            let job = jobs.get_mut(&id)?;
             job.paused = false;
             job.ended = false;
+            job.offline_done = false;
+            job.paused_by_choice = false;
             job.asking = false;
             job.metered = false;
             // A finished torrent started by hand goes on sharing without
@@ -1766,13 +2076,57 @@ impl TorrentHub {
             if job.failed.is_some() && job.hash.is_some() {
                 job.failed = None;
             }
-            job.hash.clone()
+            Some((
+                job.hash.clone()?,
+                job.folder.clone(),
+                job.files.clone(),
+                job.priorities.clone(),
+            ))
+        }) else {
+            return;
         };
-        if let (Some(session), Some(hash)) = (self.session(), hash) {
+        let Some(session) = self.ensure_session() else {
+            let why = self
+                .start_error()
+                .unwrap_or_else(|| crate::i18n::t("the torrent isn't running").to_owned());
+            if let Ok(mut jobs) = self.jobs.lock()
+                && let Some(job) = jobs.get_mut(&id)
+            {
+                job.failed = Some(why);
+            }
+            return;
+        };
+        session.set_priorities(&hash, priorities);
+        if session.has(&hash) {
             self.runtime.handle().spawn(async move {
                 let _ = session.resume(&hash).await;
             });
+            return;
         }
+        // The session let it go (finished and not shared, stopped, or the
+        // engine stopped while idle): add it again from its kept .torrent,
+        // with the chosen files and its pieces kept (#2800).
+        let Some(bytes) = kept_torrent(&hash) else {
+            if let Ok(mut jobs) = self.jobs.lock()
+                && let Some(job) = jobs.get_mut(&id)
+            {
+                job.failed = Some(crate::i18n::t("no data folder").to_owned());
+            }
+            return;
+        };
+        let jobs = self.jobs.clone();
+        self.runtime.handle().spawn(async move {
+            if let Err(why) = session
+                .add(&bytes, &folder, files, Vec::new(), false)
+                .await
+            {
+                if let Ok(mut jobs) = jobs.lock()
+                    && let Some(job) = jobs.get_mut(&id)
+                {
+                    job.failed = Some(why.to_string());
+                }
+            }
+        });
     }
 
     /// The hash of a job, when one is known.

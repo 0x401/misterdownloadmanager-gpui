@@ -277,6 +277,13 @@ fn task_of(item: &Map<String, Value>) -> Task {
                     .collect()
             })
             .unwrap_or_default();
+        row.torrent_files = torrent.get("files").and_then(Value::as_array).map(|files| {
+            files
+                .iter()
+                .filter_map(|index| index.as_u64())
+                .map(|index| index as usize)
+                .collect()
+        });
         row.torrent_share = torrent
             .get("share")
             .and_then(|value| serde_json::from_value(value.clone()).ok());
@@ -355,6 +362,7 @@ fn patch(origin: &Map<String, Value>, row: &Task) -> Map<String, Value> {
     if row.torrent_hash.is_some()
         && (row.torrent_hash != before.torrent_hash
             || row.torrent_priorities != before.torrent_priorities
+            || row.torrent_files != before.torrent_files
             || row.torrent_share != before.torrent_share
             || row.torrent_other_seeds != before.torrent_other_seeds)
     {
@@ -377,7 +385,15 @@ fn write_torrent(item: &mut Map<String, Value>, row: &Task) {
     torrent
         .entry("folder")
         .or_insert_with(|| Value::from(dest_text(row)));
-    torrent.entry("files").or_insert(Value::Null);
+    match &row.torrent_files {
+        Some(files) => {
+            let files: Vec<Value> = files.iter().map(|index| Value::from(*index as u64)).collect();
+            torrent.insert("files".into(), Value::Array(files));
+        }
+        None => {
+            torrent.insert("files".into(), Value::Null);
+        }
+    }
     torrent.entry("uploaded").or_insert(Value::from(0));
     if row.torrent_priorities.is_empty() {
         torrent.remove("priorities");
@@ -771,6 +787,22 @@ mod tests {
         save_to(&file, &rows).unwrap();
         let doc: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
         assert!(doc["items"][1]["torrent"].get("priorities").is_none());
+
+        // #2800: only some files ticked, saved as the original's `files`
+        // indexes, and read back so Resume downloads the files ticked later.
+        rows[1].torrent_files = Some(vec![0, 2]);
+        save_to(&file, &rows).unwrap();
+        let doc: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!(doc["items"][1]["torrent"]["files"], serde_json::json!([0, 2]));
+        let back = load_from(&file).unwrap();
+        assert_eq!(back[1].torrent_files, Some(vec![0, 2]));
+
+        // All files again: null, as the original writes it.
+        rows[1].torrent_files = None;
+        save_to(&file, &rows).unwrap();
+        let doc: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!(doc["items"][1]["torrent"]["files"], Value::Null);
+        assert_eq!(load_from(&file).unwrap()[1].torrent_files, None);
         let _ = std::fs::remove_dir_all(file.parent().unwrap());
     }
 

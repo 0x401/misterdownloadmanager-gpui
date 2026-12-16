@@ -120,6 +120,21 @@ impl Category {
         }
     }
 
+    /// Whether `file_name` is a video or a sound file (#1682, #3124):
+    /// Preview opens only what a player can show before it is complete, a
+    /// fixed list never widened by the user's category patterns.
+    pub fn playable(file_name: &str) -> bool {
+        const MEDIA: &[&str] = &[
+            "avi", "mpg", "mpe", "mpeg", "asf", "wmv", "mov", "qt", "rm", "mp4", "flv", "m4v",
+            "webm", "ogv", "ogg", "mkv", "ts", "m2ts", "mts", "mp3", "wav", "wma", "mpa", "ra",
+            "aac", "aif", "aiff", "m4a", "flac", "opus", "m4b",
+        ];
+        let Some((_, ext)) = file_name.rsplit_once('.') else {
+            return false;
+        };
+        MEDIA.iter().any(|m| ext.eq_ignore_ascii_case(m))
+    }
+
     /// The category a file name belongs to, by its extension, from the same
     /// `shipped_types` list (a pattern like `r0*` included), one source for
     /// Options and the sidebar's filing.
@@ -313,6 +328,12 @@ pub struct Task {
     /// object, as the original keeps them.
     #[serde(default)]
     pub torrent_priorities: Vec<u8>,
+    /// The files chosen to download, by their index in the torrent's list:
+    /// None means all of them. Saved as the item's `torrent.files`, as the
+    /// original keeps it, so a stopped or finished torrent knows its choice
+    /// after a restart and Resume downloads files ticked later (#2800).
+    #[serde(default)]
+    pub torrent_files: Option<Vec<usize>>,
     /// Its own share limits (#2738), None: Torrent settings' limits for all
     /// torrents. Saved in the item's torrent object, as the original keeps it.
     #[serde(default)]
@@ -412,6 +433,7 @@ impl Task {
             torrent_id: None,
             torrent_hash: None,
             torrent_priorities: Vec::new(),
+            torrent_files: None,
             torrent_share: None,
             torrent_other_seeds: 0,
             seeding: false,

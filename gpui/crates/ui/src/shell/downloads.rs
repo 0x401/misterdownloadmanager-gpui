@@ -270,6 +270,29 @@ impl Shell {
             cx.notify();
             return;
         }
+        // A restored list entry whose job wasn't bridged yet (a row imported
+        // from a backup): start it from its kept .torrent and choice (#2800).
+        if let Some(hash) = task.torrent_hash.clone()
+            && let Some(hub) = &self.torrent
+        {
+            let job = hub.restore_kept(
+                hash,
+                task.name.clone(),
+                task.status == Status::Done,
+                task.dir.clone(),
+                task.torrent_files.clone(),
+                task.torrent_priorities.clone(),
+            );
+            hub.set_share_limits(job, task.torrent_share);
+            hub.resume(job);
+            if let Some(slot) = self.tasks.get_mut(at) {
+                slot.torrent_id = Some(job);
+                slot.status = Status::Running;
+                slot.error = None;
+            }
+            cx.notify();
+            return;
+        }
         let id = task.id;
         let path = task.path();
         let source_empty = task.source.is_empty();
@@ -744,7 +767,7 @@ impl Shell {
             && self.torrent_details.tab == TorrentTab::Files
             && self
                 .shown()
-                .is_some_and(|task| task.torrent_id.is_some());
+                .is_some_and(|task| task.torrent_id.is_some() || task.torrent_hash.is_some());
         if files_tab && !self.torrent_details.picked.is_empty() {
             match (key, command) {
                 ("space", false) => {
@@ -965,6 +988,7 @@ impl Shell {
         let folder = meta.folder_in_with_subfolder(&dir, create_subfolder);
         let size = meta.total();
         let hash = meta.info_hash.clone();
+        let chosen_files = files.clone();
         let torrent_id = hub.start_meta(meta, dir, create_subfolder, files, paused);
         // Priorities set in Add torrent (#2738): the session takes them with
         // the torrent, and the row keeps them for the next run.
@@ -983,6 +1007,7 @@ impl Shell {
         };
         row.size = Some(size);
         row.torrent_id = Some(torrent_id);
+        row.torrent_files = chosen_files;
         row.torrent_priorities = priorities;
         // The hash the sheet already knows: Torrent → Save .torrent file as...
         // and the restored session's bridge both read it (#2813).
@@ -1433,6 +1458,18 @@ impl Shell {
             }
             self.play_event_sound(mdm_core::settings::SoundEvent::Done);
         }
+        // Preview's hidden links go once their video is made or failed
+        // (#3124), so no `.mdm-preview` folder lingers when it is over.
+        if !completed_ids.is_empty() || !failed_ids.is_empty() {
+            self.previews.retain(|(id, file)| {
+                if completed_ids.contains(id) || failed_ids.contains(id) {
+                    super::files::clear_preview(file);
+                    false
+                } else {
+                    true
+                }
+            });
+        }
         if finished_now {
             // "Exit MDM when all downloads finish" counts from here (#2487).
             self.all_done_pending = true;
@@ -1630,6 +1667,27 @@ impl Shell {
         for notice in hub.take_notices() {
             window.push_notification(Notification::error(notice).title(tr("Rename")), cx);
         }
+        // A torrent row without a job (one just imported from a backup):
+        // bridge it to its kept .torrent so its details and Resume work
+        // (#2800).
+        for task in &mut self.tasks {
+            if task.torrent_id.is_some() {
+                continue;
+            }
+            let Some(hash) = task.torrent_hash.clone() else {
+                continue;
+            };
+            let job = hub.restore_kept(
+                hash,
+                task.name.clone(),
+                task.status == Status::Done,
+                task.dir.clone(),
+                task.torrent_files.clone(),
+                task.torrent_priorities.clone(),
+            );
+            hub.set_share_limits(job, task.torrent_share);
+            task.torrent_id = Some(job);
+        }
         // The inspector follows the row the properties strip describes, not
         // whichever torrent happens to update first this tick.
         let selected = self.shown().and_then(|task| task.torrent_id);
@@ -1641,9 +1699,6 @@ impl Shell {
                     .and_then(|id| hub.progress(id).map(|p| (task.id, p)))
             })
             .collect();
-        if updates.is_empty() {
-            return;
-        }
         use mdm_core::torrent::State as TorrentState;
         let mut changed = false;
         let mut settled = false;
@@ -2286,6 +2341,14 @@ impl Shell {
                     open_with(&task.path(), false);
                 }
             }
+            MenuAction::Preview => {
+                for task in tasks.iter().filter(|task| {
+                    task.video_id.is_some()
+                        && !matches!(task.status, Status::Done | Status::Failed)
+                }) {
+                    self.preview_video(task, window, cx);
+                }
+            }
             MenuAction::Reveal => {
                 for task in tasks
                     .iter()
@@ -2381,6 +2444,124 @@ impl Shell {
         }
         cx.notify();
     }
+    /// Preview a running video from a page (#2541, #3124): its stream in
+    /// pieces (HLS, DASH), joined so far from its start, is opened under a
+    /// second name in `<folder>/.mdm-preview/` with the system's player. When
+    /// it can't be played yet its reason is said in the shared upstream words.
+    fn preview_video(&mut self, task: &Task, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(video_id) = task.video_id else {
+            return;
+        };
+        let Some(hub) = self.video.clone() else {
+            return;
+        };
+        let growing = match hub.preview(video_id) {
+            Ok(growing) => growing,
+            Err(why) => {
+                self.notify_cannot_preview(&task.name, &why, window, cx);
+                return;
+            }
+        };
+        let ext = growing
+            .container
+            .map_or("ts", |container| container.ext());
+        let file = task.path().with_extension(ext);
+        let name = i18n::isolate(&task.name);
+        let title = tr("Preview");
+        if !file
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(mdm_core::Category::playable)
+        {
+            return;
+        }
+        if !growing.part.exists() {
+            window.push_notification(
+                Notification::error(fmt(
+                    tr("{file} isn't there: nothing of it is on the disk yet."),
+                    &[("file", &name)],
+                ))
+                .title(title),
+                cx,
+            );
+            return;
+        }
+        match super::files::preview_link(&growing.part, &file) {
+            Ok(link) => {
+                if !self
+                    .previews
+                    .iter()
+                    .any(|(id, shown)| *id == task.id && *shown == file)
+                {
+                    self.previews.push((task.id, file));
+                }
+                if let Err(error) = super::files::open_file(&link) {
+                    window.push_notification(
+                        Notification::error(fmt(
+                            tr("{file} could not be opened: {error}"),
+                            &[("file", &name), ("error", &data(&error))],
+                        ))
+                        .title(title),
+                        cx,
+                    );
+                }
+            }
+            Err(_) => {
+                window.push_notification(
+                    Notification::error(fmt(
+                        tr("{file} can't be previewed on this drive."),
+                        &[("file", &name)],
+                    ))
+                    .title(title),
+                    cx,
+                );
+            }
+        }
+    }
+
+    /// Say why Preview can't play a running video, in the shared upstream
+    /// words (#2541, #3124).
+    fn notify_cannot_preview(
+        &self,
+        file_name: &str,
+        why: &mdm_core::video::NoPreview,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        use mdm_core::video::{NoPreview, StreamHelper};
+        let name = i18n::isolate(file_name);
+        let reason = match why {
+            NoPreview::NotYet => fmt(
+                tr("{file} isn't there: nothing of it is on the disk yet."),
+                &[("file", &name)],
+            ),
+            NoPreview::Helper(StreamHelper::Live) => fmt(
+                tr("{file} is a live stream being recorded: it can be played once the recording ends."),
+                &[("file", &name)],
+            ),
+            NoPreview::Helper(_) => fmt(
+                tr("{file} is downloaded by the video tool itself: it can be played once it is done."),
+                &[("file", &name)],
+            ),
+            NoPreview::OneFile => fmt(
+                tr("{file} can't be played while it downloads: only a video that comes in pieces (HLS or DASH) is put together from its start as it comes."),
+                &[("file", &name)],
+            ),
+            NoPreview::Unknown => fmt(
+                tr("{file} can't be played while it downloads: its pieces are of a kind players don't open before they are made into a file."),
+                &[("file", &name)],
+            ),
+            NoPreview::Finishing => fmt(
+                tr("{file} is being finished: it can be played once it is done."),
+                &[("file", &name)],
+            ),
+        };
+        window.push_notification(
+            Notification::error(reason).title(tr("Preview")),
+            cx,
+        );
+    }
+
     /// Torrent → Save .torrent file as... (#2813): the `.torrent` MDM keeps for
     /// the torrent, written where the system's save dialog says, named after the
     /// torrent. Upstream keeps the bytes whole in hand, so choosing MDM's own
@@ -2457,7 +2638,10 @@ impl Shell {
         let selected = self.shown();
         let body = selected.map(|task| self.detail_body(t, task, cx));
         let inspector = selected
-            .filter(|task| task.torrent_id.is_some() && self.torrent_details.open)
+            .filter(|task| {
+                (task.torrent_id.is_some() || task.torrent_hash.is_some())
+                    && self.torrent_details.open
+            })
             .map(|_| self.torrent_detail_view(t, cx));
         v_flex()
             .w_full()
@@ -2531,9 +2715,7 @@ impl Shell {
         let Some(task) = self.shown() else {
             return div().into_any_element();
         };
-        let Some(job) = task.torrent_id else {
-            return div().into_any_element();
-        };
+        let job = task.torrent_id.unwrap_or(0);
         let row = task.id;
         let levels = task.torrent_priorities.clone();
         let files = &self.torrent_details.swarm.files;
@@ -2936,7 +3118,7 @@ impl Shell {
                     .label(file.path.clone())
                     .checked(chosen)
                     .small()
-                    .on_change(cx.listener(move |this, on: &bool, _, cx| {
+                    .on_change(cx.listener(move |this, on: &bool, window, cx| {
                         let files = &this.torrent_details.swarm.files;
                         let mut next: Vec<usize> = files
                             .iter()
@@ -2954,20 +3136,17 @@ impl Shell {
                                 // keep the last file ticked.
                                 return;
                             }
+                            this.set_files_levels(row, &[index], FilePriority::Skip);
                         }
-                        if let Some(hub) = &this.torrent {
-                            hub.choose_files(job, next);
-                        }
-                        if !*on {
-                            this.set_files_priority(
-                                row,
-                                job,
-                                &[index],
-                                FilePriority::Skip,
+                        let reopened = this.apply_files_choice(row, next, cx);
+                        if reopened {
+                            window.push_notification(
+                                Notification::info(tr(
+                                    "No longer complete: Resume downloads the files ticked now",
+                                )),
                                 cx,
                             );
                         }
-                        cx.notify();
                     })),
                 ),
             )
@@ -2993,13 +3172,99 @@ impl Shell {
             .into_any_element()
     }
 
+    /// One or more files' priority levels (#2738): only the saved levels and
+    /// the engine's priorities, not which files are chosen.
+    fn set_files_levels(
+        &mut self,
+        row: u64,
+        indexes: &[usize],
+        priority: mdm_core::torrent::FilePriority,
+    ) {
+        let Some(task) = self.tasks.iter_mut().find(|task| task.id == row) else {
+            return;
+        };
+        let levels = mdm_core::torrent::levels_with_many(&task.torrent_priorities, indexes, priority);
+        task.torrent_priorities = levels.clone();
+        let job = task.torrent_id;
+        if let (Some(job), Some(hub)) = (job, &self.torrent) {
+            hub.set_priorities(job, levels);
+        }
+    }
+
+    /// Apply the ticked files from the Files tab (#2738, #2800): save the
+    /// choice on the row and job, tell the session, and when a finished
+    /// torrent gains a file make it wait paused for Resume (upstream #2800).
+    /// Returns whether it was reopened that way.
+    pub(crate) fn apply_files_choice(
+        &mut self,
+        row: u64,
+        next: Vec<usize>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(at) = self.tasks.iter().position(|task| task.id == row) else {
+            return false;
+        };
+        let all = {
+            let files = &self.torrent_details.swarm.files;
+            !files.is_empty() && files.iter().all(|file| next.contains(&file.index))
+        };
+        let before = self.tasks[at].torrent_files.clone();
+        let gains = match &before {
+            None => false,
+            Some(had) => next.iter().any(|index| !had.contains(index)),
+        };
+        let task = &self.tasks[at];
+        let live = task.status.is_active();
+        let complete = task.status == Status::Done || task.seeding;
+        let reopen = complete && gains && !live;
+        let (chosen_size, chosen_done) = {
+            let files = &self.torrent_details.swarm.files;
+            (
+                files
+                    .iter()
+                    .filter(|file| next.contains(&file.index))
+                    .map(|file| file.size)
+                    .sum::<u64>(),
+                files
+                    .iter()
+                    .filter(|file| next.contains(&file.index))
+                    .map(|file| file.done)
+                    .sum::<u64>(),
+            )
+        };
+        self.tasks[at].torrent_files = if all { None } else { Some(next.clone()) };
+        if let (Some(job), Some(hub)) = (self.tasks[at].torrent_id, &self.torrent) {
+            hub.choose_files(job, next.clone(), all, reopen, reopen);
+        }
+        if reopen {
+            // A finished torrent given more files isn't finished any more:
+            // paused, its existing files kept; Resume downloads the new ones.
+            let task = &mut self.tasks[at];
+            task.status = Status::Paused;
+            task.seeding = false;
+            task.rate = 0;
+            task.error = None;
+            task.sharing = mdm_core::torrent::ShareNow::Off;
+            if chosen_size > 0 {
+                task.size = Some(chosen_size);
+                task.done = chosen_done;
+            }
+        }
+        for file in &mut self.torrent_details.swarm.files {
+            file.chosen = next.contains(&file.index);
+        }
+        self.persist();
+        cx.notify();
+        reopen
+    }
+
     /// The priority of several files at once (#2908, #3133): picked rows or
     /// every file of a folder. Skip is the unticked box; any other priority
     /// ticks them.
     pub(crate) fn set_files_priority(
         &mut self,
         row: u64,
-        job: u64,
+        _job: u64,
         indexes: &[usize],
         priority: mdm_core::torrent::FilePriority,
         cx: &mut Context<Self>,
@@ -3030,23 +3295,14 @@ impl Shell {
                 }
             }
         }
-        let Some(task) = self.tasks.iter_mut().find(|task| task.id == row) else {
-            return;
-        };
-        let levels = mdm_core::torrent::levels_with_many(&task.torrent_priorities, indexes, priority);
-        task.torrent_priorities = levels.clone();
-        if let Some(hub) = &self.torrent {
-            hub.set_priorities(job, levels);
-            hub.choose_files(job, chosen);
-        }
-        self.persist();
-        cx.notify();
+        self.set_files_levels(row, indexes, priority);
+        self.apply_files_choice(row, chosen, cx);
     }
 
     /// Space in the Files tab (#3133): tick or untick every picked file at
     /// once; a folder's row picks all its files first.
     pub(crate) fn toggle_picked_files(&mut self, cx: &mut Context<Self>) {
-        let Some(job) = self.shown().and_then(|task| task.torrent_id) else {
+        let Some(row) = self.shown().map(|task| task.id) else {
             return;
         };
         let picked = self.torrent_details.picked.clone();
@@ -3077,10 +3333,7 @@ impl Shell {
                 return;
             }
         }
-        if let Some(hub) = &self.torrent {
-            hub.choose_files(job, chosen);
-        }
-        cx.notify();
+        self.apply_files_choice(row, chosen, cx);
     }
 
     /// ⌘A in the Files tab (#3133): every file picked, once a row is picked.
@@ -3372,7 +3625,7 @@ impl Shell {
                     ),
             )
         });
-        numbers = numbers.when(task.torrent_id.is_some(), |this| {
+        numbers = numbers.when(task.torrent_id.is_some() || task.torrent_hash.is_some(), |this| {
             this.child(
                 Button::new(("torrent-details", task.id))
                     .label(if self.torrent_details.open {

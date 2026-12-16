@@ -275,6 +275,51 @@ pub(crate) fn open_with(path: &std::path::Path, reveal: bool) {
     }
 }
 
+/// Open `path` with the program the desktop associates with its type,
+/// reporting why when it can't be started (#2541, #3124).
+pub(crate) fn open_file(path: &std::path::Path) -> std::io::Result<()> {
+    #[cfg(target_os = "macos")]
+    let mut command = std::process::Command::new("open");
+    #[cfg(not(target_os = "macos"))]
+    let mut command = std::process::Command::new("xdg-open");
+    command.arg(path).spawn().map(|_| ())
+}
+
+/// The hidden folder beside a download where Preview's links live (#3124).
+const PREVIEW_DIR: &str = ".mdm-preview";
+
+/// A second name for the growing part file under the finished file's own
+/// name: `<folder>/.mdm-preview/<name>` (#3124). The player shows the real
+/// name and finds a player by the extension.
+pub(crate) fn preview_link(
+    part: &std::path::Path,
+    file: &std::path::Path,
+) -> std::io::Result<std::path::PathBuf> {
+    let dir = file
+        .parent()
+        .ok_or_else(|| std::io::Error::other("no folder"))?
+        .join(PREVIEW_DIR);
+    std::fs::create_dir_all(&dir)?;
+    let name = file
+        .file_name()
+        .ok_or_else(|| std::io::Error::other("no file name"))?;
+    let link = dir.join(name);
+    let _ = std::fs::remove_file(&link);
+    std::fs::hard_link(part, &link)?;
+    Ok(link)
+}
+
+/// Remove Preview's link for `file`, and its folder once empty (#3124).
+pub(crate) fn clear_preview(file: &std::path::Path) {
+    let Some(link) = file.parent().map(|dir| dir.join(PREVIEW_DIR).join(file.file_name().unwrap_or_default())) else {
+        return;
+    };
+    let _ = std::fs::remove_file(&link);
+    if let Some(dir) = link.parent() {
+        let _ = std::fs::remove_dir(dir);
+    }
+}
+
 /// The AppleScript upstream falls back to when macOS has no `trash` tool: the
 /// Finder moves the file as a person would. Paths are quoted the way
 /// `unix::to_trash` quotes them, so a name with a quote stays one file.

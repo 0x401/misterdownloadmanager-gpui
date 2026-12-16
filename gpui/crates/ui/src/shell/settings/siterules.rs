@@ -49,7 +49,7 @@ impl Shell {
             )
             .child(self.bool_switch_named(
                 ElementId::Name(format!("site-rule-browser-{at}").into()),
-                tr("Browser-like"),
+                tr("Browser-like connection"),
                 on,
                 cx,
                 move |this, on| {
@@ -64,8 +64,8 @@ impl Shell {
                     .xsmall()
                     .ghost()
                     .danger()
-                    .tooltip(tr("Remove site rule"))
-                    .accessibility_label(tr("Remove site rule"))
+                    .tooltip(tr("Remove rule"))
+                    .accessibility_label(tr("Remove rule"))
                     .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                         if at < this.settings.site_rules.len() {
                             let removed = this.settings.site_rules.remove(at);

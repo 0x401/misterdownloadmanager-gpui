@@ -728,10 +728,10 @@ pub fn eta(remaining: u64, rate: u64) -> Option<String> {
         0..=59 => tn(seconds, "{n} second", "{n} seconds"),
         60..=3599 => tn(seconds / 60, "{n} minute", "{n} minutes"),
         3600..=86_399 => fmt(
-            t("{hours} h {minutes} min"),
+            t("{h} h {m} min"),
             &[
-                ("hours", &integer(seconds / 3600)),
-                ("minutes", &integer((seconds % 3600) / 60)),
+                ("h", &integer(seconds / 3600)),
+                ("m", &integer((seconds % 3600) / 60)),
             ],
         ),
         _ => tn(seconds / 86_400, "{n} day", "{n} days"),

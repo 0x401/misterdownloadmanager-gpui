@@ -1540,7 +1540,7 @@ pub(crate) fn complex_items(
             block_item(
                 entity,
                 tr("Site rules"),
-                vec![tr("Headers"), tr("Browser-like"), "User-Agent", tr("site")],
+                vec![tr("Headers"), tr("Browser-like connection"), "User-Agent", tr("site")],
                 |shell, t, cx| {
                     v_flex()
                         .gap_2()

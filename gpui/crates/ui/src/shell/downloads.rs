@@ -3489,7 +3489,7 @@ impl Shell {
             )
             .child(
                 Button::new(("add-peers", id))
-                    .label(tr("Add peers..."))
+                    .label(tr("Add peers"))
                     .small()
                     .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                         this.open_add_peers(id, &name, window, cx);
@@ -3666,7 +3666,7 @@ impl Shell {
                         let edit_tracker = tracker.clone();
                         let remove_tracker = tracker.clone();
                         menu.item(
-                            PopupMenuItem::new(tr("Edit tracker...")).on_click(
+                            PopupMenuItem::new(tr("Edit tracker")).on_click(
                                 move |_, window, app| {
                                     let shell = edit_shell.clone();
                                     let tracker = edit_tracker.clone();

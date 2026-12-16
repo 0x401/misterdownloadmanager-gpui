@@ -4,13 +4,10 @@
 # context	source	translation
 	A portable copy writes nothing outside its folder, so it can't start with the system.	便携模式不写系统目录，无法设置开机启动。
 	Actions	操作
-	Add-on	插件
 	Agent written, but launchctl could not run: {why}	配置已写入，但无法调用 launchctl：{why}
 	Agent written, but launchctl did not load it: {why}	配置已写入，但 launchctl 没有立即加载：{why}
 	Audio {count}	音频 {count}
-column	Average speed	平均速度
 	Browser capture	浏览器捕获
-	Browser-like	仿浏览器
 	Checksum	校验和
 	Choose the folder to save in	选择保存文件夹
 	Choose the quality again after a restart	重启后需重新选择画质下载
@@ -51,7 +48,6 @@ column	Average speed	平均速度
 	site	域名
 	{active} at a time · {waiting} waiting	同时下载 {active} · 排队 {waiting}
 	{active} downloading · {queued} queued	{active} 个下载中 · {queued} 排队
-	{hours} h {minutes} min	{hours} 时 {minutes} 分
 	{shown} shown · {selected} selected	{shown} 项 · 已选 {selected}
 	⌘F to search the settings	⌘F 搜索设置
 @plural	{n} day|{n} days	{n} 天
@@ -61,13 +57,10 @@ column	Average speed	平均速度
 @plural	{n} month ago|{n} months ago	{n} 个月前
 @plural	{n} second|{n} seconds	{n} 秒
 	Toggle priority	切换优先级
-	Remove site rule	移除站点规则
 	Start the gallery again after a restart	重启后请重新开始这个图库下载
 	Start the torrent again after a restart	重启后请重新开始这个种子下载
 	{count} of {total} files	已选择 {count} / {total} 个文件
 	No files selected	未选择文件
-	Disable	停用
-	Enable	启用
 	Account name (optional)	账户名称（可选）
 	API key or user:password	API 密钥或 用户名:密码
 	Check and add	检查并添加
@@ -78,7 +71,6 @@ column	Average speed	平均速度
 	example.com or *.example.com/path	example.com 或 *.example.com/路径
 	Password or access token	密码或访问令牌
 	Allow local programs to control downloads	允许本机程序控制下载
-	Automation API	自动化接口
 	Device forgotten.	设备已移除。
 	Installing Node.js…	正在安装 Node.js…
 	Keep subtitles beside the video	字幕与视频放在一起
@@ -86,43 +78,7 @@ column	Average speed	平均速度
 	Added {count} videos	已添加 {count} 个视频
 	This is a playlist: open it in the app to choose its videos	这是一个播放列表：请在应用中打开以选择视频
 	Scale:	比例：
-	Exit MDM when all downloads finish	全部下载完成后退出 MDM
-	When a download finishes and nothing else is downloading, waiting in a running queue or waiting for a queue's start time, MDM exits. Torrents that are only sharing don't keep it open, and exiting stops their sharing	当某个下载完成、且没有其他下载仍在进行、没有等待运行中的队列或在等队列的启动时间时，MDM 会退出。仅在做种的种子不会让它保持打开，退出会停止做种
-	High	高
-	Maximum	最高
-	Normal	普通
-	Priority	优先级
-	Skip	跳过
-	Video file type	视频文件类型
-	This needs ffmpeg	这需要 ffmpeg
-	Only a video can be saved as MKV: a sound alone and subtitles keep their own files	只有视频能保存为 MKV：纯音频和字幕各自保留自己的文件
-	MKV keeps every sound and subtitle track as it comes, without converting; MP4 plays on more devices	MKV 原样保留每条音轨和字幕轨，不做转码；MP4 能在更多设备上播放
-	Show download speeds in bits per second (Mbit/s)	以比特每秒（Mbit/s）显示下载速度
-	Retries when a download fails:	下载失败时的重试次数：
-	A download that fails because of the network, a busy or unreachable server or a timeout starts again by itself this many times, a short wait apart, and goes on from where it stopped. It keeps its place in its queue meanwhile. Never for a missing file, a refused password or a full disk. 0: off	因网络、服务器繁忙或无响应、超时而失败的下载会自动重试这么多次，两次之间短暂等待，并从断点继续。重试期间它在队列里保留原来的位置。文件不存在、密码被拒绝或磁盘已满时从不重试。0：不重试
-	Retrying in {n} s ({try} of {of})	{n} 秒后重试（第 {try} 次，共 {of} 次）
-	Create a folder for each torrent	为每个种子创建文件夹
-	Encryption:	加密：
-	Prefer encrypted connections	优先使用加密连接
-	Require encrypted connections	仅允许加密连接
-	Off (plain connections only)	关闭（仅明文连接）
-	Encrypted	已加密
-	{client}, encrypted	{client}，已加密
-	Add peers...	添加节点...
 	Ban this peer	封禁此节点
-	Edit tracker...	编辑 Tracker...
-	Remove tracker	移除 Tracker
-	Connection settings	连接设置
-	Connection...	连接...
-	User-Agent:	User-Agent：
-	Empty: the browser's, or the one set in Options	留空：使用浏览器的，或选项里设置的
-	Request headers, one a line (Name: value):	请求头，一行一个（名称: 值）：
-	Number of connections:	连接数：
-	Proxy:	代理：
-	As in Options	与选项相同
-	No proxy	不使用代理
-	This proxy:	使用此代理：
-	Mirrors, other addresses of the same file, one a line:	镜像，同一文件的其他地址，一行一个：
 	Copy all addresses to clipboard	复制全部地址到剪贴板
 	Import links from clipboard...	从剪贴板导入链接...
 	Import links from clipboard	从剪贴板导入链接

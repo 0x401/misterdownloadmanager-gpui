@@ -3,12 +3,10 @@
 # context	source	translation
 	A portable copy writes nothing outside its folder, so it can't start with the system.	A portable copy writes nothing outside its folder, so it can't start with the system.
 	Actions	Actions
-	Add-on	Add-on
 	Agent written, but launchctl could not run: {why}	Agent written, but launchctl could not run: {why}
 	Agent written, but launchctl did not load it: {why}	Agent written, but launchctl did not load it: {why}
 	Audio {count}	Audio {count}
 	Browser capture	Browser capture
-	Browser-like	Browser-like
 	Checksum	Checksum
 	Choose the folder to save in	Choose the folder to save in
 	Choose the quality again after a restart	Choose the quality again after a restart
@@ -49,7 +47,6 @@
 	site	site
 	{active} at a time · {waiting} waiting	{active} at a time · {waiting} waiting
 	{active} downloading · {queued} queued	{active} downloading · {queued} queued
-	{hours} h {minutes} min	{hours} h {minutes} min
 	{shown} shown · {selected} selected	{shown} shown · {selected} selected
 	⌘F to search the settings	⌘F to search the settings
 @plural	{n} day|{n} days	{n} day|{n} days
@@ -59,7 +56,6 @@
 @plural	{n} month ago|{n} months ago	{n} month ago|{n} months ago
 @plural	{n} second|{n} seconds	{n} second|{n} seconds
 	Toggle priority	Toggle priority
-	Remove site rule	Remove site rule
 	Installing Node.js…	Installing Node.js…
 	Keep subtitles beside the video	Keep subtitles beside the video
 	No videos selected	No videos selected
@@ -69,8 +65,6 @@
 	Start the torrent again after a restart	Start the torrent again after a restart
 	{count} of {total} files	{count} of {total} files
 	No files selected	No files selected
-	Disable	Disable
-	Enable	Enable
 	Account name (optional)	Account name (optional)
 	API key or user:password	API key or user:password
 	Check and add	Check and add
@@ -81,6 +75,15 @@
 	example.com or *.example.com/path	example.com or *.example.com/path
 	Password or access token	Password or access token
 	Allow local programs to control downloads	Allow local programs to control downloads
-	Automation API	Automation API
 	Device forgotten.	Device forgotten.
 	Scale:	Scale:
+	Ban this peer	Ban this peer
+	Copy all addresses to clipboard	Copy all addresses to clipboard
+	Import links from clipboard...	Import links from clipboard...
+	Import links from clipboard	Import links from clipboard
+	Check the links found in the clipboard, then choose Add downloads.	Check the links found in the clipboard, then choose Add downloads.
+	Add downloads	Add downloads
+	Export download list backup...	Export download list backup...
+	Import download list backup...	Import download list backup...
+	Import links	Import links
+	Check the links found in {source}, then choose Add downloads.	Check the links found in {source}, then choose Add downloads.

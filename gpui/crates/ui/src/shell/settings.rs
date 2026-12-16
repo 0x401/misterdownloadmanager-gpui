@@ -3472,9 +3472,9 @@ impl Shell {
                     .child(
                         Button::new(ElementId::Name(format!("debrid-toggle-{ix}").into()))
                             .label(if account.enabled {
-                                tr("Disable")
+                                tr("Turn off")
                             } else {
-                                tr("Enable")
+                                tr("Turn on")
                             })
                             .small()
                             .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {

@@ -74,6 +74,13 @@ pub(crate) fn name_width(available: f32, show_duration: bool, show_avg_speed: bo
     (available - fixed_width_total(show_duration, show_avg_speed)).max(MIN_NAME_W)
 }
 
+/// What a drag from a row carries while it is still inside the window: the
+/// row's id. The files it offers the platform are worked out from the shell's
+/// selection when the pointer leaves the window (#3062).
+struct DragRow {
+    id: u64,
+}
+
 /// One row as the cells draw it: what a [`Task`] says, copied out when the
 /// shell renders. The table reads these while it paints, which must not borrow
 /// the shell (it is being rendered at that moment).
@@ -353,6 +360,7 @@ impl TableDelegate for DownloadsTable {
         };
         let t = self.tokens();
         let shell = self.shell.clone();
+        let drag_shell = self.shell.clone();
         let index = row.index;
         let tr = div()
             .id(("row", row.id))
@@ -363,7 +371,22 @@ impl TableDelegate for DownloadsTable {
             .when(row.selected, |this| this.bg(t.accent_soft))
             .on_click(cx.listener(move |_, event: &ClickEvent, window, cx| {
                 handle_click(shell.clone(), index, event, window, cx);
-            }));
+            }))
+            // Dragging a finished row out of the window carries its file (and
+            // the selection's, when the drag starts on a selected row) to the
+            // desktop, a folder or an app, as a copy (#3062).
+            .on_drag(DragRow { id: row.id }, |_, _, _, cx| {
+                cx.new(|_| ExternalPaths::default())
+            })
+            .external_drag_payload(move |drag: &DragRow, _, cx| {
+                let state = drag_shell.read(cx);
+                let selected = state.selection.ids();
+                let paths = mdm_core::task::drag_files(&state.tasks, drag.id, selected);
+                let entries = mdm_core::task::drag_entries(&paths);
+                (!entries.is_empty()).then(|| {
+                    ExternalDragPayload::Files(FileDragPaths::new(entries))
+                })
+            });
         tr
     }
 

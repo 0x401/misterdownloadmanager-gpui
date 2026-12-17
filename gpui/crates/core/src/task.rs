@@ -630,6 +630,40 @@ impl Task {
     }
 }
 
+/// The files a drag out of the download list carries (#3062): the dragged row
+/// and, when it is part of the selection, the rest of the selection too. Only
+/// finished downloads have a file to give; each path is carried once, in the
+/// order `tasks` is given.
+pub fn drag_files(tasks: &[Task], dragged: u64, selected: &[u64]) -> Vec<PathBuf> {
+    let with_selection = selected.contains(&dragged);
+    let mut paths: Vec<PathBuf> = Vec::new();
+    for task in tasks {
+        let picked = task.id == dragged || (with_selection && selected.contains(&task.id));
+        if !picked || task.status != Status::Done {
+            continue;
+        }
+        let path = task.path();
+        if !paths.contains(&path) {
+            paths.push(path);
+        }
+    }
+    paths
+}
+
+/// The carried paths that are still on disk, each with whether it is a folder:
+/// what a native file drag hands the drop target. Files that were moved away
+/// are left out, as upstream's drag does.
+pub fn drag_entries(paths: &[PathBuf]) -> Vec<(PathBuf, bool)> {
+    paths
+        .iter()
+        .filter_map(|path| {
+            std::fs::metadata(path)
+                .ok()
+                .map(|meta| (path.clone(), meta.is_dir()))
+        })
+        .collect()
+}
+
 /// Seconds since the epoch, for the rows' order.
 pub fn now_seconds() -> u64 {
     std::time::SystemTime::now()
@@ -1087,5 +1121,59 @@ mod priority_tests {
             }
             assert!(!other.can_redownload(), "helper/remote");
         }
+    }
+}
+
+#[cfg(test)]
+mod drag_tests {
+    use super::*;
+
+    #[test]
+    fn drag_carries_only_finished_rows_and_follows_the_selection() {
+        let dir = std::path::Path::new("/downloads");
+        let done = |id: u64, name: &str| {
+            let mut task = Task::new(id, name, dir);
+            task.status = Status::Done;
+            task
+        };
+        let mut running = Task::new(3, "half.iso", dir);
+        running.status = Status::Running;
+        let tasks = vec![
+            done(1, "report 2026.pdf"),
+            done(2, "song #1.mp3"),
+            running,
+            done(4, "report 2026.pdf"),
+        ];
+        // Dragging a row that is in the selection carries the whole selection's
+        // finished files, in list order and once each.
+        assert_eq!(
+            drag_files(&tasks, 2, &[1, 2, 3, 4]),
+            vec![dir.join("report 2026.pdf"), dir.join("song #1.mp3")]
+        );
+        // Dragging a row outside the selection carries only that row.
+        assert_eq!(
+            drag_files(&tasks, 1, &[2]),
+            vec![dir.join("report 2026.pdf")]
+        );
+        // An unfinished row carries nothing.
+        assert!(drag_files(&tasks, 3, &[3]).is_empty());
+    }
+
+    #[test]
+    fn drag_entries_keep_only_files_still_on_disk() {
+        let root = std::env::temp_dir().join(format!("mdm-drag-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("folder")).unwrap();
+        std::fs::write(root.join("file.bin"), b"x").unwrap();
+        let entries = drag_entries(&[
+            root.join("file.bin"),
+            root.join("folder"),
+            root.join("gone.bin"),
+        ]);
+        assert_eq!(
+            entries,
+            vec![(root.join("file.bin"), false), (root.join("folder"), true)]
+        );
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

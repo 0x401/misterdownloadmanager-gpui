@@ -7,6 +7,7 @@
 //! Nothing else opens a window.
 
 mod engine;
+mod mini_mode;
 mod shell;
 mod theme;
 mod tray_panel;
@@ -118,6 +119,25 @@ pub fn take_tray_actions() -> Vec<TrayAction> {
         .unwrap_or_default()
 }
 
+/// Take the panel/mini-mode Pause, Resume and Cancel actions, leaving the
+/// rest for a shell. Used while no main window exists.
+pub(crate) fn take_hidden_download_actions() -> Vec<TrayAction> {
+    let mut list = tray_actions().lock().unwrap_or_else(|e| e.into_inner());
+    let mut taken = Vec::new();
+    list.retain(|action| {
+        if matches!(
+            action,
+            TrayAction::Pause(_) | TrayAction::Resume(_) | TrayAction::Cancel(_)
+        ) {
+            taken.push(*action);
+            false
+        } else {
+            true
+        }
+    });
+    taken
+}
+
 /// Publish the list's figures for the menu-bar icon.
 pub fn publish_tray_snapshot(tasks: &[mdm_core::Task], settings: &mdm_core::Settings) {
     tray_state::publish(tasks, settings);
@@ -136,6 +156,44 @@ pub fn poll_hidden_engines() {
 /// Save the list before quitting from the menu.
 pub fn save_tray_snapshot() {
     tray_state::save();
+}
+
+/// Open mini mode (#3056), or bring its window forward when it is open.
+pub fn open_mini_mode(cx: &mut App) {
+    mini_mode::open_mini_mode(cx);
+}
+
+/// Reopen mini mode at startup when it was left open.
+pub fn restore_mini_mode(cx: &mut App) {
+    mini_mode::restore_mini_mode(cx);
+}
+
+/// A window closed by the platform: true when it was mini mode's.
+pub fn mini_window_closed(id: u64) -> bool {
+    mini_mode::mini_window_closed(id)
+}
+
+/// The program is quitting: keep mini mode's open state for the next start.
+pub fn prepare_quit() {
+    mini_mode::app_quit();
+}
+
+/// Show the main window: open it again when it was closed to the menu bar,
+/// else bring the open one to the front.
+pub fn show_main_window(cx: &mut App) {
+    if !has_main_window() {
+        open_main_window(cx);
+    } else {
+        let id = MAIN_WINDOW_ID.load(Ordering::Relaxed);
+        if let Some(handle) = cx
+            .windows()
+            .into_iter()
+            .find(|window| window.window_id().as_u64() == id)
+        {
+            let _ = handle.update(cx, |_, window, _| window.activate_window());
+        }
+    }
+    cx.activate(true);
 }
 
 /// Start the HTTPS remote page on the process-wide download runtime. The

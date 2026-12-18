@@ -23,6 +23,8 @@ const MENU_NAME_MAX: usize = 48;
 pub enum TrayCmd {
     /// The menu's "Open Mister Download Manager" item: always the window.
     Show,
+    /// Mini mode (#3056): the small window of the running downloads.
+    MiniMode,
     /// Left click, with the icon's screen position when the shell gave one.
     Click(Option<(i32, i32)>),
     AddUrl,
@@ -79,6 +81,7 @@ impl Tray {
             item
         };
         add(&menu, "Open Mister Download Manager", TrayCmd::Show);
+        add(&menu, "Mini mode", TrayCmd::MiniMode);
         menu.append(&PredefinedMenuItem::separator()).ok();
         add(&menu, "Add new download", TrayCmd::AddUrl);
         add(&menu, "Add batch download", TrayCmd::Batch);

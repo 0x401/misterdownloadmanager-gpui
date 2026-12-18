@@ -292,6 +292,16 @@ pub struct Settings {
     /// The window's last place and size: `(x, y, width, height)` in logical
     /// pixels. None until the window has been moved or resized once.
     pub window: Option<(f32, f32, f32, f32)>,
+    /// Mini mode (#3056): shown, and opened again at the next start.
+    #[serde(default)]
+    pub mini_mode: bool,
+    /// Mini mode's last place and size, `[x, y, width, height]` in logical
+    /// pixels, as the small window keeps it.
+    #[serde(default)]
+    pub mini_mode_rect: Option<[i32; 4]>,
+    /// Mini mode stays over other windows ("Stay on top", on by default).
+    #[serde(default = "default_mini_on_top")]
+    pub mini_mode_on_top: bool,
     /// Start checks the user turned off with "Don't show this again" (#2544):
     /// a check's id (`helpers`).
     #[serde(default)]
@@ -736,6 +746,11 @@ pub fn default_tray_panel() -> bool {
     true
 }
 
+/// Mini mode (#3056) stays over other windows unless its menu unticks it.
+pub fn default_mini_on_top() -> bool {
+    true
+}
+
 /// Sites the browser keeps by default (system updates and such), as the
 /// shared capture protocol names them.
 pub fn default_excluded_sites() -> String {
@@ -844,6 +859,9 @@ impl Default for Settings {
             mark_downloads: default_mark_downloads(),
             proxy: ProxySettings::default(),
             window: None,
+            mini_mode: false,
+            mini_mode_rect: None,
+            mini_mode_on_top: default_mini_on_top(),
             start_checks_off: Vec::new(),
             confirm_delete: true,
             delete_for_good: false,
@@ -1756,6 +1774,9 @@ mod tests {
             mark_downloads: false,
             proxy: ProxySettings::default(),
             window: Some((100.0, 80.0, 1180.0, 760.0)),
+            mini_mode: true,
+            mini_mode_rect: Some([10, 20, 380, 256]),
+            mini_mode_on_top: false,
             confirm_delete: false,
             delete_for_good: true,
             launch_on_startup: true,
@@ -2233,6 +2254,10 @@ mod tests {
         assert_eq!(back.video_cookies, "firefox");
         assert_eq!(back.video_cookies_profile, "default-release");
         assert_eq!(back.video_cookies_file, "/tmp/cookies.txt");
+        for key in ["mini_mode", "mini_mode_rect", "mini_mode_on_top"] {
+            assert!(!patch.contains_key(key), "mini mode is this computer's: {key}");
+        }
+        assert!(back.mini_mode_on_top, "mini mode stays on top unless told not to");
     }
 
     /// #2691: Cookies for video sites reads a browser's cookies or the

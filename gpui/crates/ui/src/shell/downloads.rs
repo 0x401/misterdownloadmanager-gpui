@@ -134,10 +134,7 @@ impl Shell {
     /// The Authorization header for a download, from a saved Sites Logins
     /// entry. Hugging Face-style hosts take the password as a Bearer token.
     pub(crate) fn download_auth(&self, url: &str) -> Option<(String, String)> {
-        let parsed = mdm_core::address::parse_address(url).ok()?;
-        let login = self.settings.site_login(&parsed)?;
-        let bearer = mdm_engine::hub::takes_token(&parsed);
-        mdm_core::credentials::authorization(Some(login), bearer)
+        mdm_core::request::auth(&self.settings, url)
     }
 
     /// The Debrid unlocker for a download, when an account takes its host.
@@ -1249,40 +1246,7 @@ impl Shell {
         task: &Task,
         url: &str,
     ) -> mdm_ipc::siterules::Applied {
-        let mut applied = mdm_core::address::parse_address(url)
-            .map(|url| settings.site_settings(&url))
-            .unwrap_or_default();
-        if applied.user_agent.is_none() {
-            applied.user_agent = task.user_agent.clone();
-        }
-        for (name, value) in &task.headers {
-            if !applied
-                .headers
-                .iter()
-                .any(|(n, _)| n.eq_ignore_ascii_case(name))
-            {
-                applied.headers.push((name.clone(), value.clone()));
-            }
-        }
-        // Its own settings come last: they replace a site rule's or the
-        // browser's of the same name.
-        let own = &task.own;
-        if let Some(agent) = own.effective_agent() {
-            applied.user_agent = Some(agent);
-            applied
-                .headers
-                .retain(|(name, _)| !name.eq_ignore_ascii_case("user-agent"));
-        }
-        for (name, value) in own.extra_headers() {
-            applied
-                .headers
-                .retain(|(n, _)| !n.eq_ignore_ascii_case(&name));
-            applied.headers.push((name, value));
-        }
-        if let Some(n) = own.connections.or(task.own_connections) {
-            applied.connections = Some(n.clamp(1, settings.connections()));
-        }
-        applied
+        mdm_core::request::applied(settings, task, url)
     }
 
     /// The proxy `task` goes through (#1778): its own choice, else the one the
@@ -1291,24 +1255,7 @@ impl Shell {
         settings: &mdm_core::settings::Settings,
         task: &Task,
     ) -> mdm_core::settings::ProxySettings {
-        if let Some(proxy) = task.own.proxy_settings() {
-            return proxy;
-        }
-        match (&task.proxy, &task.proxy_pac) {
-            (Some(url), _) if !url.is_empty() => mdm_core::settings::ProxySettings {
-                mode: ProxyMode::Manual,
-                url: url.clone(),
-                http: true,
-                https: true,
-                ..Default::default()
-            },
-            (_, Some(pac)) if !pac.is_empty() => mdm_core::settings::ProxySettings {
-                mode: ProxyMode::Pac,
-                script: pac.clone(),
-                ..Default::default()
-            },
-            _ => settings.proxy.clone(),
-        }
+        mdm_core::request::proxy(settings, task)
     }
 
     /// Starts waiting downloads while there is room to run them. Called whenever

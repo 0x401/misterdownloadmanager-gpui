@@ -64,7 +64,10 @@ fn click_tray(anchor: Option<(f32, f32)>, cx: &mut App) {
 fn run_tray_command(cmd: TrayCmd, cx: &mut App) {
     match cmd {
         TrayCmd::Show => wake_window(cx),
+        // Mini mode opens (or comes to the front) without waking the main window.
+        TrayCmd::MiniMode => mdm_ui::open_mini_mode(cx),
         TrayCmd::Exit => {
+            mdm_ui::prepare_quit();
             mdm_ui::save_tray_snapshot();
             cx.quit();
         }
@@ -81,7 +84,10 @@ fn run_tray_command(cmd: TrayCmd, cx: &mut App) {
                 TrayCmd::StopQueue => mdm_ui::TrayAction::StopQueue,
                 TrayCmd::Options => mdm_ui::TrayAction::Options,
                 TrayCmd::ShowDownload(id) => mdm_ui::TrayAction::ShowDownload(id),
-                TrayCmd::Show | TrayCmd::Click(_) | TrayCmd::Exit => unreachable!(),
+                TrayCmd::Show
+                | TrayCmd::MiniMode
+                | TrayCmd::Click(_)
+                | TrayCmd::Exit => unreachable!(),
             };
             wake_window(cx);
             mdm_ui::queue_tray_action(action);
@@ -233,6 +239,9 @@ fn main() {
         // The platform id goes stale when the traffic light closes the window;
         // the Dock and menu bar must then open a fresh one.
         cx.on_window_closed(|cx, id| {
+            if mdm_ui::mini_window_closed(id.as_u64()) {
+                return;
+            }
             if !mdm_ui::clear_main_window(id.as_u64()) {
                 return;
             }
@@ -247,6 +256,7 @@ fn main() {
         .detach();
         // Leave the browser's helper nothing stale to connect to on quit.
         cx.on_app_quit(|_| async {
+            mdm_ui::prepare_quit();
             mdm_ui::save_tray_snapshot();
             mdm_core::remote::stop();
             mdm_core::aria2::stop();
@@ -262,6 +272,8 @@ fn main() {
             }
         }
         mdm_ui::open_main_window(cx);
+        // Mini mode left open last time opens beside the main window (#3056).
+        mdm_ui::restore_mini_mode(cx);
         mdm_ui::start_remote(sink.clone());
         // aria2's RPC is a process listener, like the remote page: it keeps
         // answering while the window is closed. Its questions come back over

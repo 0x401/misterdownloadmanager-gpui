@@ -47,6 +47,10 @@ pub const LEFT_OUT: &[(&str, Left)] = &[
     ("debrid_accounts", Left::Secret),
     // The window as it was left on this computer's screen.
     ("window", Left::Machine),
+    // Mini mode's window on this computer's screen (#3056).
+    ("mini_mode", Left::Machine),
+    ("mini_mode_rect", Left::Machine),
+    ("mini_mode_on_top", Left::Machine),
     // The system's own registration of .torrent files and magnet links.
     ("torrent_associations", Left::Machine),
     // What this copy asked once: its start check's findings.

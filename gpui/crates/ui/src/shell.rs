@@ -40,6 +40,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 // The look-up is `tr`, not `t`: in this crate `t` is the theme's tokens.
 use mdm_core::i18n::{fmt, t as tr, tc};
+use mdm_core::settings::ProxyMode;
 use mdm_core::{Category, Pick, Selection, Settings, Status, Task};
 use mdm_jobs::{Job, Runner};
 use std::sync::Arc;
@@ -1997,16 +1998,7 @@ impl Shell {
         }
         self.sync_remote();
         mdm_core::aria2::apply(&self.settings);
-        // Mini mode's window writes its own fields while this one holds its
-        // copy of the settings: keep what it last saved rather than putting
-        // this window's older values back (#3056).
-        let mut to_save = self.settings.clone();
-        if let Ok(current) = mdm_core::settings::load() {
-            to_save.mini_mode = current.mini_mode;
-            to_save.mini_mode_rect = current.mini_mode_rect;
-            to_save.mini_mode_on_top = current.mini_mode_on_top;
-        }
-        if let Err(why) = mdm_core::settings::save(&to_save) {
+        if let Err(why) = mdm_core::settings::save(&self.settings) {
             eprintln!("the settings could not be written: {why}");
         }
     }

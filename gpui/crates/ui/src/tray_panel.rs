@@ -385,7 +385,7 @@ impl Render for TrayPanel {
     }
 }
 
-pub(crate) fn status_label(status: mdm_core::Status) -> &'static str {
+fn status_label(status: mdm_core::Status) -> &'static str {
     use mdm_core::Status::*;
     match status {
         Queued => tr("Queued"),

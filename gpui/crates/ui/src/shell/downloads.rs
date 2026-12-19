@@ -9,7 +9,8 @@ use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::status_bar::StatusBar;
 use gpui_kit::component::tab::{Tab, TabBar};
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::{Icon, h_flex, v_flex};
 use mdm_core::i18n::{self, fmt, t as tr, tn};
 use mdm_core::{Pick, Status, Task, ago, bytes, duration, eta, rate};
 
@@ -20,6 +21,20 @@ use super::overlays::{ChecksumDialog, ConfirmKind};
 use super::*;
 
 mod list;
+
+/// The 正在下载 tab's heading: Thunder shows the total transfer rate while
+/// bytes are moving ("6.1MB/s") and 已暂停 when nothing is — unless the list is
+/// empty, where the heading is left out.
+pub(crate) fn unfinished_heading(total_rate: u64, has_unfinished: bool) -> Option<String> {
+    if !has_unfinished {
+        return None;
+    }
+    if total_rate > 0 {
+        Some(rate(total_rate).replace(' ', ""))
+    } else {
+        Some(tr("Paused").to_owned())
+    }
+}
 
 /// One grey pill action in the downloads toolbar (全部开始 / 全部暂停 / 按时间排序).
 fn pill_button(
@@ -41,13 +56,60 @@ fn pill_button(
         .rounded(px(8.))
         .bg(t.neutral_soft)
         .text_size(rems(0.8125))
-        .text_color(t.text_primary)
+        .text_color(t.text_label)
         .when(enabled, |this| {
             this.cursor_pointer().hover(move |s| s.bg(t.track))
         })
         .when(!enabled, |this| this.opacity(0.45))
         .child(img(icon).w(px(18.)).h(px(18.)))
         .child(label)
+}
+
+/// One row of the sort dropdown: a blue check on the current choice, then
+/// Thunder's label.
+fn sort_menu_item(
+    shell: Entity<Shell>,
+    key: SortKey,
+    ascending: bool,
+    label: &'static str,
+    checked: bool,
+    t: Tokens,
+) -> AnyElement {
+    let mut row = h_flex()
+        .id(gpui_kit::SharedString::from(format!(
+            "sort-item-{key:?}-{ascending}"
+        )))
+        .h(px(40.))
+        .px(px(16.))
+        .gap(px(8.))
+        .items_center()
+        .cursor_pointer()
+        .rounded(px(6.))
+        .mx(px(6.))
+        .hover(move |s| s.bg(t.neutral_soft))
+        .child(div().w(px(18.)).flex().justify_center().flex_shrink_0().when(checked, |this| {
+            this.child(
+                Icon::new(IconName::Check)
+                    .with_size(gpui_kit::component::Size::Size(px(16.)))
+                    .text_color(t.accent),
+            )
+        }))
+        .child(
+            div()
+                .text_size(rems(0.875))
+                .text_color(t.text_primary)
+                .child(label),
+        )
+        .on_click(move |_, _, cx| {
+            shell.update(cx, |shell, cx| {
+                shell.sort = key;
+                shell.descending = !ascending;
+                shell.sort_menu_open = false;
+                cx.notify();
+            });
+        });
+    row = row.w_full();
+    row.into_any_element()
 }
 
 /// A file the system Trash refused: the row's name and the tool's reason.
@@ -2369,28 +2431,41 @@ impl Shell {
         self.persist();
         cx.notify();
     }
-    /// The Thunder-style downloads page: top tabs (正在下载 / 已完成 / 失败 / 全部),
+    /// The Thunder-style downloads page: top tabs (正在下载 / 已完成 / 回收站),
     /// the action bar, the three column labels, the 66px rows and the status line.
     pub(crate) fn downloads(
         &self,
         t: &Tokens,
         view: View,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let visible = self.visible();
         let searching = !self.query.trim().is_empty();
         let query = self.query.trim().to_owned();
         let tabs = self.download_tabs(t, cx);
+        let bounds = window.bounds().size;
         let toolbar = self.download_toolbar(t, cx);
+        let sort_menu = if self.sort_menu_open {
+            Some(self.sort_menu(t, cx, bounds.width, bounds.height))
+        } else {
+            None
+        };
         let detail = if self.shown().is_some() && self.selection.ids().len() == 1 {
             Some(self.detail(t, cx))
         } else {
             None
         };
         let on_key = cx.listener(Self::on_key);
-        let list = list::element(cx.entity(), visible.clone(), *t, searching, query);
-        let _ = view;
+        let list = list::element(
+            cx.entity(),
+            visible.clone(),
+            *t,
+            searching,
+            query,
+            view,
+            self.dark,
+        );
         v_flex()
             .flex_1()
             .min_w_0()
@@ -2432,7 +2507,10 @@ impl Shell {
                             .h(rems(1.75))
                             .flex_shrink_0()
                             .px_6()
-                            .text_color(t.text_tertiary)
+                            .bg(t.canvas)
+                            .border_t_1()
+                            .border_color(t.border)
+                            .text_color(t.text_secondary)
                             .left(fmt(
                                 tr("{active} downloading · {queued} queued"),
                                 &[
@@ -2469,22 +2547,21 @@ impl Shell {
                             )),
                     ),
             )
+            .when_some(sort_menu, |this, menu| this.child(menu))
     }
-    /// The tab strip: 正在下载 / 已完成 / 失败 / 全部 with their counts, then the
+    /// The tab strip: 正在下载 / 已完成 / 回收站 with their counts, then the
     /// search toggle and the blue "+" button, as Thunder's main window has them.
+    /// 正在下载 holds everything not yet finished, errors included.
     fn download_tabs(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let current = match self.view() {
-            View::Unfinished => 0,
             View::Done => 1,
-            View::Failed => 2,
-            View::All => 3,
-            View::Category(_) | View::Custom(_) => 0,
+            View::Trash => 2,
+            View::Unfinished | View::All | View::Failed | View::Category(_) | View::Custom(_) => 0,
         };
         let views = [
             (View::Unfinished, tr("Downloading")),
             (View::Done, tr("Finished")),
-            (View::Failed, tr("Failed")),
-            (View::All, tr("All")),
+            (View::Trash, tr("Recycle bin")),
         ];
         let entity = cx.entity();
         let tabs = views
@@ -2494,6 +2571,7 @@ impl Shell {
                 let count = match &view {
                     View::Unfinished => self.count(|s| s != Status::Done),
                     View::Done => self.count(|s| s == Status::Done),
+                    View::Trash => String::new(),
                     View::Failed => self.count(|s| s == Status::Failed),
                     View::All => self.tasks.len().to_string(),
                     View::Category(_) | View::Custom(_) => String::new(),
@@ -2530,15 +2608,20 @@ impl Shell {
                                 .flex()
                                 .items_center()
                                 .rounded(px(4.))
-                                .bg(t.neutral_soft)
+                                .bg(t.badge_bg)
                                 .text_size(rems(0.6875))
-                                .text_color(t.text_tertiary)
+                                .text_color(t.text_secondary)
                                 .child(count),
                         )
                     })
             });
         let search_shell = cx.entity();
         let plus_shell = cx.entity();
+        let search_icon = if self.dark {
+            paths::TOOLBAR_SEARCH_LIGHT
+        } else {
+            paths::TOOLBAR_SEARCH
+        };
         h_flex()
             .w_full()
             .pt(px(46.))
@@ -2582,7 +2665,7 @@ impl Shell {
                             cx.notify();
                         });
                     })
-                    .child(img(paths::TOOLBAR_SEARCH).w(px(40.)).h(px(40.))),
+                    .child(img(search_icon).w(px(40.)).h(px(40.))),
             )
             .child(
                 div()
@@ -2600,10 +2683,13 @@ impl Shell {
             )
             .into_any_element()
     }
-    /// The group heading and the three grey pill actions (全部开始 / 全部暂停 /
-    /// 按时间排序) above the column labels.
+    /// The group heading (total speed while downloading, 已暂停 when nothing is
+    /// moving) and the three grey pill actions above the column labels. The
+    /// finished and recycle-bin tabs keep the same height with no actions.
     fn download_toolbar(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let view = self.view();
+        let is_unfinished = matches!(view, View::Unfinished);
+        let show_pills = !matches!(view, View::Done | View::Trash);
         let has_idle = self
             .tasks
             .iter()
@@ -2615,69 +2701,202 @@ impl Shell {
         let start_shell = cx.entity();
         let pause_shell = cx.entity();
         let sort_shell = cx.entity();
-        let sort_arrow = if self.descending { "↓" } else { "↑" };
+        let heading: Option<AnyElement> = if is_unfinished {
+            unfinished_heading(
+                self.total_rate(),
+                self.tasks.iter().any(|task| task.status != Status::Done),
+            )
+            .map(|text| {
+                div()
+                    .text_size(rems(1.75))
+                    .font_semibold()
+                    .text_color(t.text_label)
+                    .child(text)
+                    .into_any_element()
+            })
+        } else if !matches!(view, View::Done | View::Trash) {
+            Some(
+                div()
+                    .text_size(rems(1.75))
+                    .font_semibold()
+                    .text_color(t.text_label)
+                    .child(view.label())
+                    .into_any_element(),
+            )
+        } else {
+            None
+        };
+        let (start_icon, pause_icon, sort_icon) = if self.dark {
+            (
+                paths::TOOLBAR_DOWNLOAD_START_LIGHT,
+                paths::TOOLBAR_DOWNLOAD_PAUSE_LIGHT,
+                paths::TOOLBAR_DOWNLOAD_SORT_LIGHT,
+            )
+        } else {
+            (
+                paths::TOOLBAR_DOWNLOAD_START,
+                paths::TOOLBAR_DOWNLOAD_PAUSE,
+                paths::TOOLBAR_DOWNLOAD_SORT,
+            )
+        };
+        let sort_label = match self.sort {
+            SortKey::Status => tr("Sort by status"),
+            SortKey::Name => tr("Sort by name"),
+            SortKey::Size => tr("Sort by size"),
+            _ => tr("Sort by time"),
+        };
         h_flex()
             .w_full()
-            .pb(px(12.))
+            .h(px(46.))
             .pl(layout::CONTENT_PAD_X)
             .pr(px(24.))
             .items_center()
-            .child(
-                div()
-                    .text_size(rems(1.25))
-                    .font_semibold()
-                    .text_color(t.text_primary)
-                    .child(view.label()),
-            )
+            .when_some(heading, |this, heading| this.child(heading))
             .child(div().flex_1())
-            .child(
-                pill_button(
-                    "download-start-all",
-                    paths::TOOLBAR_DOWNLOAD_START,
-                    tr("Start all"),
-                    has_idle,
-                    t,
+            .when(show_pills, |this| {
+                this.child(
+                    pill_button(
+                        "download-start-all",
+                        start_icon,
+                        tr("Start all"),
+                        has_idle,
+                        t,
+                    )
+                    .on_click(move |_, _, cx| {
+                        start_shell.update(cx, |shell, cx| shell.start_all_visible(cx));
+                    }),
                 )
-                .on_click(move |_, _, cx| {
-                    start_shell.update(cx, |shell, cx| shell.start_all_visible(cx));
-                }),
-            )
-            .child(
-                pill_button(
-                    "download-pause-all",
-                    paths::TOOLBAR_DOWNLOAD_PAUSE,
-                    tr("Pause all"),
-                    has_active,
-                    t,
+                .child(
+                    pill_button(
+                        "download-pause-all",
+                        pause_icon,
+                        tr("Pause all"),
+                        has_active,
+                        t,
+                    )
+                    .on_click(move |_, _, cx| {
+                        pause_shell.update(cx, |shell, cx| shell.pause_all_visible(cx));
+                    }),
                 )
-                .on_click(move |_, _, cx| {
-                    pause_shell.update(cx, |shell, cx| shell.pause_all_visible(cx));
-                }),
-            )
-            .child(
-                pill_button(
-                    "download-sort-time",
-                    paths::TOOLBAR_DOWNLOAD_SORT,
-                    tr("Sort by time"),
-                    true,
-                    t,
+                .child(
+                    pill_button(
+                        "download-sort",
+                        sort_icon,
+                        sort_label,
+                        true,
+                        t,
+                    )
+                    .on_click(move |_, _, cx| {
+                        sort_shell.update(cx, |shell, cx| {
+                            shell.sort_menu_open = !shell.sort_menu_open;
+                            cx.notify();
+                        });
+                    }),
                 )
-                .on_click(move |_, _, cx| {
-                    sort_shell.update(cx, |shell, cx| {
-                        shell.sort = SortKey::Added;
-                        shell.descending = !shell.descending;
-                        cx.notify();
-                    });
-                }),
-            )
-            .child(
-                div()
-                    .ml(px(6.))
-                    .text_size(rems(0.75))
-                    .text_color(t.text_tertiary)
-                    .child(sort_arrow),
-            )
+            })
             .into_any_element()
+    }
+    /// Thunder's sort dropdown, open below the 按时间排序 pill: 按时间 / 按状态 /
+    /// 按名称 / 按大小, a divider, then 升序 / 降序 with a blue check on the
+    /// current choice.
+    fn sort_menu(
+        &self,
+        t: &Tokens,
+        cx: &mut Context<Self>,
+        window_w: Pixels,
+        window_h: Pixels,
+    ) -> AnyElement {
+        let t = *t;
+        let entity = cx.entity();
+        let width = px(208.);
+        let x = window_w - px(24.) - width;
+        let y = px(142.);
+        let mut rows: Vec<AnyElement> = Vec::new();
+        for (key, label) in [
+            (SortKey::Added, tr("By time")),
+            (SortKey::Status, tr("By status")),
+            (SortKey::Name, tr("By name")),
+            (SortKey::Size, tr("By size")),
+        ] {
+            rows.push(sort_menu_item(
+                entity.clone(),
+                key,
+                true,
+                label,
+                self.sort == key,
+                t,
+            ));
+        }
+        let mut last_key = SortKey::Added;
+        for key in [SortKey::Added, SortKey::Status, SortKey::Name, SortKey::Size] {
+            if self.sort == key {
+                last_key = key;
+            }
+        }
+        rows.push(
+            div()
+                .h(px(1.))
+                .mx(px(12.))
+                .my(px(6.))
+                .bg(t.border)
+                .into_any_element(),
+        );
+        for (ascending, label) in [
+            (true, tr("Ascending")),
+            (false, tr("Descending")),
+        ] {
+            rows.push(sort_menu_item(
+                entity.clone(),
+                last_key,
+                ascending,
+                label,
+                self.descending != ascending,
+                t,
+            ));
+        }
+        let panel = v_flex()
+            .w(width)
+            .py(px(10.))
+            .rounded(px(10.))
+            .bg(t.surface)
+            .border_1()
+            .border_color(t.border)
+            .shadow(vec![
+                gpui_kit::BoxShadow::new(
+                    px(0.),
+                    px(8.),
+                    gpui_kit::hsla(0., 0., 0., if self.dark { 0.45 } else { 0.12 }),
+                )
+                .blur_radius(px(24.))
+                .spread_radius(px(0.)),
+            ])
+            .occlude()
+            .children(rows);
+        let close_shell = cx.entity();
+        deferred(
+            anchored().child(
+                div()
+                    .w(window_w)
+                    .h(window_h)
+                    .child(
+                        div()
+                            .size_full()
+                            .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                                close_shell.update(cx, |shell, cx| {
+                                    shell.sort_menu_open = false;
+                                    cx.notify();
+                                });
+                            }),
+                    )
+                    .child(
+                        anchored()
+                            .position(point(x, y))
+                            .anchor(Anchor::TopLeft)
+                            .child(panel),
+                    ),
+            ),
+        )
+        .into_any_element()
     }
     /// Runs a row menu's action on every download it was opened for. A menu
     /// opened inside a multi-selection acts on all of it; single-download
@@ -4418,7 +4637,7 @@ fn torrent_pieces(t: &Tokens, detail: &TorrentDetails) -> AnyElement {
 
 #[cfg(test)]
 mod tests {
-    use super::{Shell, fetch_url, peer_client, piece_columns};
+    use super::{Shell, fetch_url, peer_client, piece_columns, unfinished_heading};
     use mdm_core::Task;
     use mdm_core::torrent::Peer;
 
@@ -4500,5 +4719,14 @@ mod tests {
         assert_eq!(peer_client(&peer), "utp");
         peer.client = Some("qBittorrent".into());
         assert_eq!(peer_client(&peer), "qBittorrent");
+    }
+
+    #[test]
+    fn the_unfinished_heading_shows_speed_while_moving_and_paused_otherwise() {
+        let moving = unfinished_heading(6_100_000, true).unwrap();
+        assert!(moving.starts_with("6.1M"), "speed heading was {moving}");
+        assert!(!moving.contains(' '), "Thunder writes 6.1MB/s with no gap");
+        assert!(unfinished_heading(0, true).is_some(), "paused tasks show 已暂停");
+        assert_eq!(unfinished_heading(0, false), None, "an empty list has no heading");
     }
 }

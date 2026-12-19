@@ -28,6 +28,8 @@ macro_rules! embedded {
 }
 
 embedded! {
+    "thunder/empty.recycle.dark.png",
+    "thunder/empty.recycle.light.png",
     "thunder/empty.task.download.png",
     "thunder/fic_apk.png",
     "thunder/fic_bt.png",
@@ -58,11 +60,15 @@ embedded! {
     "thunder/sidebar.skin.dark.png",
     "thunder/sidebar.skin.light_light.png",
     "thunder/toolbar.download.pause.png",
+    "thunder/toolbar.download.pause_light.png",
     "thunder/toolbar.download.sort.png",
+    "thunder/toolbar.download.sort_light.png",
     "thunder/toolbar.download.start.png",
+    "thunder/toolbar.download.start_light.png",
     "thunder/toolbar.download.trash.png",
     "thunder/toolbar.newTask.png",
     "thunder/toolbar.search.png",
+    "thunder/toolbar.search_light.png",
     "app-icon.png",
 }
 
@@ -88,6 +94,8 @@ impl AssetSource for AppAssets {
 /// Asset paths the shell and the download list draw directly.
 pub mod icon {
     pub const APP_ICON: &str = "app-icon.png";
+    pub const EMPTY_RECYCLE_DARK: &str = "thunder/empty.recycle.dark.png";
+    pub const EMPTY_RECYCLE_LIGHT: &str = "thunder/empty.recycle.light.png";
     pub const EMPTY_TASK_DOWNLOAD: &str = "thunder/empty.task.download.png";
     pub const FIC_APK: &str = "thunder/fic_apk.png";
     pub const FIC_BT: &str = "thunder/fic_bt.png";
@@ -118,9 +126,13 @@ pub mod icon {
     pub const SIDEBAR_SKIN_DARK: &str = "thunder/sidebar.skin.dark.png";
     pub const SIDEBAR_SKIN_LIGHT_LIGHT: &str = "thunder/sidebar.skin.light_light.png";
     pub const TOOLBAR_DOWNLOAD_PAUSE: &str = "thunder/toolbar.download.pause.png";
+    pub const TOOLBAR_DOWNLOAD_PAUSE_LIGHT: &str = "thunder/toolbar.download.pause_light.png";
     pub const TOOLBAR_DOWNLOAD_SORT: &str = "thunder/toolbar.download.sort.png";
+    pub const TOOLBAR_DOWNLOAD_SORT_LIGHT: &str = "thunder/toolbar.download.sort_light.png";
     pub const TOOLBAR_DOWNLOAD_START: &str = "thunder/toolbar.download.start.png";
+    pub const TOOLBAR_DOWNLOAD_START_LIGHT: &str = "thunder/toolbar.download.start_light.png";
     pub const TOOLBAR_DOWNLOAD_TRASH: &str = "thunder/toolbar.download.trash.png";
     pub const TOOLBAR_NEWTASK: &str = "thunder/toolbar.newTask.png";
     pub const TOOLBAR_SEARCH: &str = "thunder/toolbar.search.png";
+    pub const TOOLBAR_SEARCH_LIGHT: &str = "thunder/toolbar.search_light.png";
 }

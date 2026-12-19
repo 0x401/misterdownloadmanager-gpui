@@ -71,6 +71,9 @@ pub enum View {
     Unfinished,
     Done,
     Failed,
+    /// Thunder's 回收站 tab. Removed downloads are not kept yet, so it holds
+    /// nothing; the view exists so the tab strip and empty state match.
+    Trash,
     /// One of the six built-in categories, with the user's name if renamed.
     Category(Category),
     /// A category created in Options → Save to, by its stable name.
@@ -84,6 +87,7 @@ impl View {
             View::Unfinished => tr("Unfinished").to_owned(),
             View::Done => tr("Finished").to_owned(),
             View::Failed => tc("extension", "Failed").to_owned(),
+            View::Trash => tr("Recycle bin").to_owned(),
             View::Category(category) => category.label().to_owned(),
             View::Custom(name) => name.clone(),
         }
@@ -97,6 +101,7 @@ impl View {
             View::Unfinished => task.status != Status::Done,
             View::Done => task.status == Status::Done,
             View::Failed => task.status == Status::Failed,
+            View::Trash => false,
             View::Category(category) => task.category == *category,
             View::Custom(_) => false,
         }
@@ -106,6 +111,7 @@ impl View {
     pub fn empty_hint(&self) -> &'static str {
         match self {
             View::All => tr("Paste a link, or press “＋ New” at the top right"),
+            View::Trash => tr("The recycle bin is empty"),
             _ => tr("This category or queue holds no downloads yet."),
         }
     }
@@ -118,6 +124,7 @@ impl View {
             View::Unfinished => "nav-view-unfinished".to_owned(),
             View::Done => "nav-view-done".to_owned(),
             View::Failed => "nav-view-failed".to_owned(),
+            View::Trash => "nav-view-trash".to_owned(),
             View::Category(Category::Video) => "nav-category-video".to_owned(),
             View::Category(Category::Music) => "nav-category-music".to_owned(),
             View::Category(Category::Documents) => "nav-category-documents".to_owned(),
@@ -398,6 +405,7 @@ pub struct Shell {
     pub(crate) selection: Selection,
     pub(crate) sort: SortKey,
     pub(crate) descending: bool,
+    pub(crate) sort_menu_open: bool,
     pub(crate) last_tick: Option<u32>,
     /// Self-opened pop-ups held while this window was full-screen (#1773).
     pub(crate) held_popups: Vec<String>,
@@ -1549,6 +1557,7 @@ impl Shell {
             settings,
             sort: SortKey::Added,
             descending: true,
+            sort_menu_open: false,
             last_tick: None,
             bounds_dirty: false,
             bounds_saved: std::time::Instant::now(),
@@ -2188,11 +2197,17 @@ mod tests {
         // The sidebar's element id must not depend on the translated label:
         // changing the language must not change a row's identity.
         let mut keys = std::collections::HashSet::new();
-        let mut views = vec![View::All, View::Unfinished, View::Done, View::Failed];
+        let mut views = vec![
+            View::All,
+            View::Unfinished,
+            View::Done,
+            View::Failed,
+            View::Trash,
+        ];
         views.extend(Category::ALL.into_iter().map(View::Category));
         for view in views {
             assert!(keys.insert(view.key()), "duplicate key for {view:?}");
         }
-        assert_eq!(keys.len(), 10);
+        assert_eq!(keys.len(), 11);
     }
 }

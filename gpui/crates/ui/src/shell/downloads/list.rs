@@ -12,7 +12,7 @@ use mdm_core::i18n::{t as tr, tc};
 use mdm_core::{Category, Pick, Status, Task, bytes};
 
 use crate::assets::icon as paths;
-use crate::shell::{self, MenuAction, Shell};
+use crate::shell::{self, MenuAction, Shell, View};
 use crate::theme::{Tokens, layout};
 
 use super::*;
@@ -87,10 +87,12 @@ pub(crate) fn element(
     t: Tokens,
     searching: bool,
     query: String,
+    view: View,
+    dark: bool,
 ) -> AnyElement {
     let rows = visible.len();
     if rows == 0 {
-        return empty_state(shell, &t, searching, &query).into_any_element();
+        return empty_state(shell, &t, searching, &query, &view, dark).into_any_element();
     }
     let entity = shell;
     uniform_list("download-rows", rows, move |range, _window, cx| {
@@ -118,9 +120,19 @@ pub(crate) fn element(
     .into_any_element()
 }
 
-fn empty_state(shell: Entity<Shell>, t: &Tokens, searching: bool, query: &str) -> AnyElement {
+fn empty_state(
+    shell: Entity<Shell>,
+    t: &Tokens,
+    searching: bool,
+    query: &str,
+    view: &View,
+    dark: bool,
+) -> AnyElement {
     let t = *t;
-    let title = if searching {
+    let trash = matches!(view, View::Trash);
+    let title = if trash {
+        tr("The recycle bin is empty").to_owned()
+    } else if searching {
         fmt(tr("No downloads match “{query}”"), &[("query", query)])
     } else {
         tr("No downloads yet").to_owned()
@@ -130,20 +142,24 @@ fn empty_state(shell: Entity<Shell>, t: &Tokens, searching: bool, query: &str) -
     } else {
         tr("Paste a link, or press “＋ New” at the top right").to_owned()
     };
+    let picture = if trash {
+        if dark {
+            paths::EMPTY_RECYCLE_DARK
+        } else {
+            paths::EMPTY_RECYCLE_LIGHT
+        }
+    } else {
+        paths::EMPTY_TASK_DOWNLOAD
+    };
     v_flex()
         .size_full()
         .items_center()
         .justify_center()
         .gap_2()
-        .child(
-            img(paths::EMPTY_TASK_DOWNLOAD)
-                .w(px(100.))
-                .h(px(100.))
-                .flex_shrink_0(),
-        )
+        .child(img(picture).w(px(160.)).h(px(160.)).flex_shrink_0())
         .child(div().text_color(t.text_secondary).child(title))
-        .child(div().text_xs().text_color(t.text_tertiary).child(hint))
-        .when(!searching, |this| {
+        .when(!trash, |this| this.child(div().text_xs().text_color(t.text_tertiary).child(hint)))
+        .when(!searching && !trash, |this| {
             this.child(
                 div()
                     .id("empty-new")

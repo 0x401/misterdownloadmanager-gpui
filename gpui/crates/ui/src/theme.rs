@@ -16,12 +16,22 @@ pub struct Tokens {
     pub surface: Rgba,
     /// A recessed surface: the sidebar, the settings section column.
     pub surface_sunken: Rgba,
+    /// A sidebar row under the pointer: Thunder darkens it a step instead of
+    /// lightening it, so it never turns white on the grey column.
+    pub sidebar_hover: Rgba,
+    /// Sidebar navigation labels (the active row uses `accent`).
+    pub sidebar_fg: Rgba,
     /// Hairlines between regions.
     pub border: Rgba,
     /// The one visible outline: a focused input, a dragged thing.
     pub border_strong: Rgba,
+    /// Names, titles and the active tab.
     pub text_primary: Rgba,
+    /// Toolbar headings and pill-button labels: a step softer than primary.
+    pub text_label: Rgba,
+    /// Secondary values: sizes, statuses, hints.
     pub text_secondary: Rgba,
+    /// Captions, inactive tabs, column labels and counts.
     pub text_tertiary: Rgba,
     /// The platform accent: selection, progress, primary buttons.
     pub accent: Rgba,
@@ -37,8 +47,10 @@ pub struct Tokens {
     pub success_soft: Rgba,
     pub danger: Rgba,
     pub danger_soft: Rgba,
-    /// A neutral chip: waiting, paused.
+    /// A neutral chip, pill button or hovered row.
     pub neutral_soft: Rgba,
+    /// The small count chip beside a download tab.
+    pub badge_bg: Rgba,
     /// The unfilled part of a progress bar.
     pub track: Rgba,
     /// The dimming layer between the window and a modal surface.
@@ -51,50 +63,60 @@ pub fn light() -> Tokens {
     Tokens {
         canvas: rgb(0xffffff),
         surface: rgb(0xffffff),
-        surface_sunken: rgb(0xe4e5e6),
-        border: rgb(0xecedef),
-        border_strong: rgb(0xd0d3d8),
+        surface_sunken: rgb(0xdededf),
+        sidebar_hover: rgb(0xd7d7d9),
+        sidebar_fg: rgb(0x1a1a1a),
+        border: rgb(0xf2f2f2),
+        border_strong: rgb(0xc9cbcf),
         text_primary: rgb(0x1a1a1a),
-        text_secondary: rgb(0x717171),
-        text_tertiary: rgb(0x9a9fa8),
+        text_label: rgb(0x515151),
+        text_secondary: rgb(0x727272),
+        text_tertiary: rgb(0xb4b4b4),
         accent: rgb(0x4e9bff),
         accent_hover: rgb(0x3d8dff),
         accent_active: rgb(0x2c7bef),
-        accent_soft: rgb(0xd7dee9),
+        accent_soft: rgb(0xcfd6e3),
         accent_fg: rgb(0xffffff),
         success: rgb(0x21a45d),
         success_soft: rgb(0xe6f6ec),
         danger: rgb(0xf25555),
         danger_soft: rgb(0xfdecec),
-        neutral_soft: rgb(0xf7f7f8),
-        track: rgb(0xecedef),
+        neutral_soft: rgb(0xf5f5f6),
+        badge_bg: rgb(0xf5f5f6),
+        track: rgb(0xe9eaec),
         scrim: rgba(0x0000004d),
     }
 }
 
-/// Dark: the same structure on a near-black ground; the accent is lifted so
-/// it still reads on dark surfaces.
+/// Dark: Thunder's dark skin — a near-black content ground (#1A1A1A on
+/// screen), a distinctly lighter charcoal sidebar (#555656), and text that is
+/// grey rather than pure white (#BBBBBB names, #919191 values, #6E6E6E
+/// captions). The tokens are the sRGB inputs that land on those screen values.
 pub fn dark() -> Tokens {
     Tokens {
-        canvas: rgb(0x1c1d20),
-        surface: rgb(0x232529),
-        surface_sunken: rgb(0x141518),
-        border: rgb(0x2c2e33),
+        canvas: rgb(0x141414),
+        surface: rgb(0x1a1a1b),
+        surface_sunken: rgb(0x434444),
+        sidebar_hover: rgb(0x464747),
+        sidebar_fg: rgb(0xbec0c0),
+        border: rgb(0x262626),
         border_strong: rgb(0x3a3d44),
-        text_primary: rgb(0xf2f3f5),
-        text_secondary: rgb(0xa6abb4),
-        text_tertiary: rgb(0x6f747d),
+        text_primary: rgb(0xaeaeae),
+        text_label: rgb(0xaeaeae),
+        text_secondary: rgb(0x7f7f7f),
+        text_tertiary: rgb(0x5d5d5d),
         accent: rgb(0x4e9bff),
         accent_hover: rgb(0x6aacff),
         accent_active: rgb(0x3c87ee),
-        accent_soft: rgb(0x2b3a52),
+        accent_soft: rgb(0x434a57),
         accent_fg: rgb(0xffffff),
         success: rgb(0x5bc98a),
         success_soft: rgb(0x1c2c23),
         danger: rgb(0xff7a7a),
         danger_soft: rgb(0x332020),
-        neutral_soft: rgb(0x2b2d31),
-        track: rgb(0x2e3035),
+        neutral_soft: rgb(0x1a1a1b),
+        badge_bg: rgb(0x292929),
+        track: rgb(0x282828),
         scrim: rgba(0x00000080),
     }
 }

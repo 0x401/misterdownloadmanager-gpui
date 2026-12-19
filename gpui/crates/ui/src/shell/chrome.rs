@@ -43,7 +43,7 @@ impl Shell {
                 .into_any_element(),
             NavIcon::Lucide(name) => Icon::new(name)
                 .with_size(gpui_kit::component::Size::Size(px(24.)))
-                .text_color(if active { t.accent } else { t.text_primary })
+                .text_color(if active { t.accent } else { t.sidebar_fg })
                 .into_any_element(),
         };
         h_flex()
@@ -58,7 +58,7 @@ impl Shell {
             .rounded(px(10.))
             .cursor_pointer()
             .when(active, |this| this.bg(t.accent_soft))
-            .when(!active, |this| this.hover(move |s| s.bg(t.neutral_soft)))
+            .when(!active, |this| this.hover(move |s| s.bg(t.sidebar_hover)))
             .on_click(move |_, _, cx| {
                 let route = route.clone();
                 entity.update(cx, |shell, cx| shell.go(route, cx));
@@ -68,8 +68,8 @@ impl Shell {
                 div()
                     .flex_1()
                     .text_size(rems(0.9375))
-                    .when(active, |this| this.font_semibold())
-                    .text_color(if active { t.accent } else { t.text_primary })
+                    .font_semibold()
+                    .text_color(if active { t.accent } else { t.sidebar_fg })
                     .child(label),
             )
             .when(!count.is_empty() && count != "0", |this| {
@@ -112,14 +112,14 @@ impl Shell {
                     .mt(px(10.))
                     .text_size(rems(0.875))
                     .font_semibold()
-                    .text_color(t.text_primary)
+                    .text_color(t.sidebar_fg)
                     .child("Mister Download Manager"),
             )
             .child(
                 div()
                     .mt(px(2.))
                     .text_size(rems(0.75))
-                    .text_color(t.text_tertiary)
+                    .text_color(t.text_secondary)
                     .child(format!("v{}", env!("CARGO_PKG_VERSION"))),
             );
 
@@ -216,7 +216,7 @@ impl Shell {
                     .justify_center()
                     .rounded(px(10.))
                     .cursor_pointer()
-                    .hover(move |s| s.bg(t.neutral_soft))
+                    .hover(move |s| s.bg(t.sidebar_hover))
                     .on_click(move |_, _, cx| {
                         theme_shell.update(cx, |shell, cx| {
                             shell.dark = !shell.dark;
@@ -242,7 +242,7 @@ impl Shell {
                     .rounded(px(10.))
                     .when(settings_active, |this| this.bg(t.accent_soft))
                     .cursor_pointer()
-                    .hover(move |s| s.bg(t.neutral_soft))
+                    .hover(move |s| s.bg(t.sidebar_hover))
                     .on_click(move |_, _, cx| {
                         settings_shell.update(cx, |shell, cx| {
                             shell.go(Route::Settings(Section::General), cx);

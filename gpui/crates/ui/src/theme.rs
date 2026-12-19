@@ -65,6 +65,9 @@ pub struct Tokens {
     pub tooltip_bg: Rgba,
     /// Destructive pill actions (清空回收站): Thunder's orange-red.
     pub danger_action: Rgba,
+    /// A row action button under the pointer, and the hairline between two
+    /// action buttons (Thunder uses the same grey for both).
+    pub row_action_hover: Rgba,
 }
 
 /// Light: Thunder's palette — white canvas, a cool grey sidebar, one blue
@@ -100,6 +103,7 @@ pub fn light() -> Tokens {
         progress_to: rgb(0x4becff),
         tooltip_bg: rgb(0x2b2b2b),
         danger_action: rgb(0xff7a58),
+        row_action_hover: rgb(0xdededf),
     }
 }
 
@@ -138,6 +142,7 @@ pub fn dark() -> Tokens {
         progress_to: rgb(0x4becff),
         tooltip_bg: rgb(0x3a3a3c),
         danger_action: rgb(0xff8a6a),
+        row_action_hover: rgb(0x2e2f30),
     }
 }
 
@@ -165,12 +170,23 @@ pub mod layout {
     pub const SIDEBAR_ROW_H: Pixels = px(48.);
     /// One download row: 66px, the height Thunder gives its task rows.
     pub const TASK_ROW_H: Pixels = px(66.);
-    /// Horizontal inset of the content column's header and list.
-    pub const CONTENT_PAD_X: Pixels = px(39.);
+    /// Horizontal inset of the content column (tabs, toolbar, list text),
+    /// Thunder's measured 40px on both sides of the window.
+    pub const CONTENT_PAD_X: Pixels = px(40.);
+    pub const CONTENT_PAD_R: Pixels = px(40.);
+    /// The list's rules and row hover backgrounds are wider than the text
+    /// column: they start 17px right of the sidebar and stop 40px short of
+    /// the window's right edge (measured on Thunder).
+    pub const LIST_INSET_L: Pixels = px(17.);
+    pub const LIST_INSET_R: Pixels = px(40.);
+    /// Column-label inset inside the bordered list strip.
+    pub const LIST_PAD_L: Pixels = px(23.);
+    /// Row content inset inside the bordered list strip (icon starts here).
+    pub const LIST_ROW_PAD_L: Pixels = px(24.);
     /// The list's size lane (turns into row action buttons on hover) and the
     /// wider status lane that holds the segmented progress bar.
     pub const SIZE_COL_W: Pixels = px(200.);
-    pub const STATUS_COL_W: Pixels = px(300.);
+    pub const STATUS_COL_W: Pixels = px(335.);
     /// The settings section column, beside the sidebar (PLAN.md §2.2).
 
     pub const RADIUS_SM: Pixels = px(4.);

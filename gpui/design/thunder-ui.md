@@ -191,16 +191,16 @@ Nib 是 NIBArchive 二进制，`ibtool` / `plutil` 打不开；要完整对象�
 - 排序：点击「按时间排序」pill 弹出迅雷式下拉菜单（按时间/按状态/按名称/按大小 + 分隔线 + 升序/降序，当前项蓝色 ✓），选择后收起并更新按钮文案与列表顺序；点菜单外任意处收起（已完成 tab 无此按钮）。
 - 下载列表改版（用户最新一轮要求）：
   - 删除独立操作列与底部状态栏（连同旧 `StatusBar`/对应测试）。
-  - 行宽 名称 flex / 大小 200px / 状态 300px，右侧内边距 24px；列头 名称/大小/状态（回收站 tab 第三列为「时间」）。
-  - **hover 时大小栏整体变为操作按钮**（不挤压文字，绝对定位覆盖在大小栏左缘；未 hover 时操作条 `invisible`）。按钮 30×30、圆角 6px、悬停浅灰底、间距 0，按钮间 1×14px 竖分隔线；悬停立即在按钮上方弹出深色小气泡 tooltip（`hover_tip` 状态 + `deferred(anchored)`，非 GPUI 延迟 tooltip）。
+  - **页面与列表内边距**（迅雷 AX + 像素实测）：标签栏/工具栏左右内边距 40px（`CONTENT_PAD_X` / `CONTENT_PAD_R`）；列表规则线、表头下边框、行 hover 背景与行分隔线左右都不抵边——距侧边栏 17px（`LIST_INSET_L`）、距窗口右缘 40px（`LIST_INSET_R`），宽 823px；表头文字距规则线左端 23px（`LIST_PAD_L`，对齐页面内容左边 40px），行图标距规则线左端 24px（`LIST_ROW_PAD_L`）。列宽 名称 flex / 大小 200px / 状态 335px（`STATUS_COL_W`），列头 名称/大小/状态（回收站第三列为「时间」）；行高 66px，行底 1px 分隔线。
+  - **hover 时大小栏整体变为操作按钮**：Shell 用 `hover_row` 记录当前悬停行，悬停时大小栏直接渲染按钮（不再用 absolute 覆盖/透明隐藏，避免遮住命中区）；移出整行清空 `hover_row` 与 `hover_tip`。按钮 30×30、圆角 6px；分隔线为 1×12px 竖线、左右各 `mx(5px)`，即一个按钮占 41px 槽位，悬停背景框与分隔线之间正好留 5px（与迅雷实测一致）。悬停背景与分隔线同用 `row_action_hover`（light `#DEDEDF` → 截图 `#E4E4E5`，dark `#2E2F30`）。悬停立即在按钮上方弹出深色小气泡 tooltip（`hover_tip` 状态 + `deferred(anchored)`，非 GPUI 延迟 tooltip）。
   - 各 tab / 文件类型的按钮（`row_actions`）：
     - 正在下载：`开始任务`（暂停/失败/排队）或 `暂停任务`（活动/排队中）→ 可选 `播放视频`（有 `video_id` 且未完成/失败）→ `打开文件夹` → `放入回收站`；当前测试数据（非视频、无 `video_id`）显示 3 键。
     - 已完成有效行：`播放视频`（视频扩展名或 `video_id`，用 `ROW_PLAY` 图标）或 `打开文件`（其他文件，`ROW_OPEN` 图标）→ `打开文件夹` → `放入回收站`。
     - 已完成失效行（`task.path()` 不存在）：整行变淡（图标 50% 透明、名称/大小/状态用 `text_tertiary`、状态文案「已删除」），仅 1 个扫帚按钮 `删除失效任务`（`ROW_CLEAR`，点击调用 `remove_rows` 移除条目，不动磁盘文件）。
     - 回收站行（暂为空态，按钮逻辑已就绪）：`还原任务`（回退箭头，`ROW_RESTORE[_LIGHT]`）| `删除任务`（蓝色 ✕，`ROW_REMOVE`）。
     - 迅雷资源对应修正：`shortscut.task.remove@2x.png` 才是垃圾桶（放入回收站）；`shortscut.task.delete.press@2x.png` 是蓝色 ✕（回收站删除任务）；`shortscut.task.clear@2x.png` 是扫帚（删除失效任务）；`shortscut.task.delete@2x.png` 只是灰色 ✕，未使用。
-  - **状态列进度条**：仅正在下载 tab 显示（已完成/回收站不显示）。`progress_fill()` 把各 segment 的已下载字节数按占比换算成宽度后首尾相接（无间隔），渲染为 300×3px 圆角 1.5px 的连续条（`progress_track` 半透明轨道，填充 0→宽 线性渐变 `#72AEFF → #4BECFF`，渐变跨度即填充宽度，与迅雷 5% 活动行实测一致）；无 segments 时回退到整文件 `done/size`；任何 >0 的填充最小 2px（暂停 0.07% 也能看到左端 1–2px 小段）；进度条与状态文字间距 6px。
-  - 新 token：`progress_track`（light `rgba(0,0,0,0.03)` / dark `rgba(255,255,255,0.04)`）、`progress_from #72AEFF`、`progress_to #4BECFF`、`tooltip_bg`（light `#2B2B2B` / dark `#3A3A3C`）、`danger_action`（light `#FF7A58` / dark `#FF8A6A`）、`layout::SIZE_COL_W=200`、`layout::STATUS_COL_W=300`。
+  - **状态列进度条**：仅正在下载 tab 显示（已完成/回收站不显示）。`progress_fill()` 把各 segment 的已下载字节数按占比换算成宽度后首尾相接（无间隔），渲染为 310×3px 圆角 1.5px 的连续条（比状态列窄 25px，右缘与迅雷 1055/1080 实测一致；`progress_track` 半透明轨道，填充 0→宽 线性渐变 `#72AEFF → #4BECFF`，渐变跨度即填充宽度，与迅雷 5% 活动行实测一致）；无 segments 时回退到整文件 `done/size`；任何 >0 的填充最小 2px（暂停 0.07% 也能看到左端 1–2px 小段）；进度条与状态文字间距 6px。
+  - 新 token：`progress_track`（light `rgba(0,0,0,0.03)` / dark `rgba(255,255,255,0.04)`）、`progress_from #72AEFF`、`progress_to #4BECFF`、`tooltip_bg`（light `#2B2B2B` / dark `#3A3A3C`）、`danger_action`（light `#FF7A58` / dark `#FF8A6A`）、`row_action_hover`（light `#DEDEDF` / dark `#2E2F30`）、`layout::SIZE_COL_W=200`、`layout::STATUS_COL_W=335`。
   - 其余行能力沿用：66px 行、扩展名→迅雷 `fic_*` 图标、多选、拖拽、右键菜单、底部详情面板。
   - 新增迅雷图标：`assets/thunder/row.{start,stop,play,play_light,open,folder,trash,trash_light,restore,restore_light,remove,clear}.png`、`toolbar.{filter,filter_light,clear,clear_light}.png`（`assets.rs` 由 `gpui/tmp/gen_assets.py` 生成）。
 - 深色模式：搜索、工具栏 pill、行内按钮（播放/还原等）使用 `*_light.png` 变体；暗色行 hover `neutral_soft`、完成失效行 dim 状态、tooltip 深色气泡均实机截图检查。

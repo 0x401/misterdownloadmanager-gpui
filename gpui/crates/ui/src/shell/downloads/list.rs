@@ -110,6 +110,7 @@ pub(crate) fn element(
                 task,
                 index,
                 state.selection.contains(task.id),
+                state.hover_row == Some(task.id),
                 &view,
                 dark,
                 t,
@@ -191,6 +192,7 @@ fn task_row(
     task: &Task,
     index: usize,
     selected: bool,
+    row_hovered: bool,
     view: &View,
     dark: bool,
     t: Tokens,
@@ -239,9 +241,10 @@ fn task_row(
             action_children.push(
                 div()
                     .w(px(1.))
-                    .h(px(14.))
+                    .h(px(12.))
+                    .mx(px(5.))
                     .flex_shrink_0()
-                    .bg(t.border_strong)
+                    .bg(t.row_action_hover)
                     .into_any_element(),
             );
         }
@@ -258,16 +261,19 @@ fn task_row(
     let click_shell = shell.clone();
     let menu_shell = shell.clone();
     let drag_shell = shell.clone();
+    let hover_shell = shell.clone();
 
-    div()
+    let row = div()
         .id(("task-row", id))
         .group("task-row")
         .relative()
         .w_full()
-        .h(layout::TASK_ROW_H)
+        .h_full()
         .flex()
         .items_center()
-        .pr(px(24.))
+        .pl(layout::LIST_ROW_PAD_L)
+        .border_b_1()
+        .border_color(t.border)
         .when(selected, |this| this.bg(t.accent_soft))
         .when(!selected, |this| {
             this.hover(move |s| s.bg(t.neutral_soft))
@@ -285,6 +291,20 @@ fn task_row(
             let entries = mdm_core::task::drag_entries(&paths);
             (!entries.is_empty()).then(|| ExternalDragPayload::Files(FileDragPaths::new(entries)))
         })
+        .on_hover(move |hovered, _window, cx| {
+            hover_shell.update(cx, |shell, cx| {
+                if *hovered {
+                    if shell.hover_row != Some(id) {
+                        shell.hover_row = Some(id);
+                        cx.notify();
+                    }
+                } else if shell.hover_row == Some(id) {
+                    shell.hover_row = None;
+                    shell.hover_tip = None;
+                    cx.notify();
+                }
+            });
+        })
         .context_menu(move |menu, window, cx| {
             let menu_shell = menu_shell.clone();
             menu_shell.update(cx, |shell, cx| shell.context_menu_for(id, menu, window, cx))
@@ -294,7 +314,6 @@ fn task_row(
                 .w(px(34.))
                 .h(px(34.))
                 .flex_shrink_0()
-                .ml(layout::CONTENT_PAD_X)
                 .mr(px(14.))
                 .when(missing, |this| this.opacity(0.5)),
         )
@@ -321,30 +340,20 @@ fn task_row(
         )
         .child(
             h_flex()
-                .relative()
                 .w(layout::SIZE_COL_W)
                 .flex_shrink_0()
                 .items_center()
-                .child(
-                    div()
-                        .w_full()
-                        .text_size(rems(0.875))
-                        .text_color(size_color)
-                        .truncate()
-                        .group_hover("task-row", |s| s.opacity(0.0))
-                        .child(size_text),
-                )
-                .child(
-                    h_flex()
-                        .absolute()
-                        .left(px(0.))
-                        .top(px(0.))
-                        .bottom(px(0.))
-                        .invisible()
-                        .group_hover("task-row", |s| s.visible())
-                        .items_center()
-                        .children(action_children),
-                ),
+                .when(row_hovered, |this| this.children(action_children))
+                .when(!row_hovered, |this| {
+                    this.child(
+                        div()
+                            .w_full()
+                            .text_size(rems(0.875))
+                            .text_color(size_color)
+                            .truncate()
+                            .child(size_text),
+                    )
+                }),
         )
         .child(
             v_flex()
@@ -362,7 +371,14 @@ fn task_row(
                         .truncate()
                         .child(status_label),
                 ),
-        )
+        );
+    div()
+        .w_full()
+        .h(layout::TASK_ROW_H)
+        .flex_shrink_0()
+        .pl(layout::LIST_INSET_L)
+        .pr(layout::LIST_INSET_R)
+        .child(row)
         .into_any_element()
 }
 
@@ -534,7 +550,7 @@ fn row_action_button(
         .justify_center()
         .rounded(px(6.))
         .cursor_pointer()
-        .hover(move |s| s.bg(t.track))
+        .hover(move |s| s.bg(t.row_action_hover))
         .on_hover(move |hovered, window, cx| {
             let tip = tip.to_string();
             hover_shell.update(cx, |shell, cx| {
@@ -584,7 +600,7 @@ fn row_action_button(
 /// reads as one continuous stroke (blue on the left fading to cyan) over a
 /// soft track. The gradient spans the filled part, as Thunder's does. A row
 /// without segments falls back to whole-file progress.
-const PROGRESS_BAR_W: f32 = 300.0;
+const PROGRESS_BAR_W: f32 = 310.0;
 
 /// How much of the 300px progress bar is filled: each segment's downloaded
 /// length laid end to end, so the pieces meet with no gaps between them.
@@ -978,7 +994,7 @@ impl Shell {
 
 #[cfg(test)]
 mod tests {
-    use super::{RowActionKind, is_video_name, progress_fill, row_actions};
+    use super::{PROGRESS_BAR_W, RowActionKind, is_video_name, progress_fill, row_actions};
     use crate::assets::icon as paths;
     use crate::shell::View;
     use mdm_core::{Segment, Status, Task};
@@ -1056,11 +1072,11 @@ mod tests {
                 end: 1000,
             },
         ];
-        assert!((progress_fill(&segmented) - 60.0).abs() < 0.01);
+        assert!((progress_fill(&segmented) - 0.2 * PROGRESS_BAR_W).abs() < 0.01);
 
         let mut whole = task("whole.bin");
         whole.size = Some(1000);
         whole.done = 250;
-        assert!((progress_fill(&whole) - 75.0).abs() < 0.01);
+        assert!((progress_fill(&whole) - 0.25 * PROGRESS_BAR_W).abs() < 0.01);
     }
 }

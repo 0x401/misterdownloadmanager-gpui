@@ -2566,29 +2566,34 @@ impl Shell {
             .child(
                 // Column labels: 名称 sits over the icon column, 大小 and 状态 line
                 // up with the row lanes because both flex over the same span.
-                h_flex()
+                div()
                     .w_full()
-                    .h(px(42.))
                     .flex_shrink_0()
-                    .items_center()
-                    .pl(layout::CONTENT_PAD_X)
-                    .pr(px(24.))
-                    .border_b_1()
-                    .border_color(t.border)
-                    .text_size(rems(0.8125))
-                    .text_color(t.text_tertiary)
-                    .child(div().flex_1().child(tr("Name")))
+                    .pl(layout::LIST_INSET_L)
+                    .pr(layout::LIST_INSET_R)
                     .child(
-                        div()
-                            .w(layout::SIZE_COL_W)
-                            .flex_shrink_0()
-                            .child(tr("Size")),
-                    )
-                    .child(
-                        div()
-                            .w(layout::STATUS_COL_W)
-                            .flex_shrink_0()
-                            .child(status_header),
+                        h_flex()
+                            .w_full()
+                            .h(px(42.))
+                            .items_center()
+                            .pl(layout::LIST_PAD_L)
+                            .border_b_1()
+                            .border_color(t.border)
+                            .text_size(rems(0.8125))
+                            .text_color(t.text_tertiary)
+                            .child(div().flex_1().child(tr("Name")))
+                            .child(
+                                div()
+                                    .w(layout::SIZE_COL_W)
+                                    .flex_shrink_0()
+                                    .child(tr("Size")),
+                            )
+                            .child(
+                                div()
+                                    .w(layout::STATUS_COL_W)
+                                    .flex_shrink_0()
+                                    .child(status_header),
+                            ),
                     ),
             )
             .child(
@@ -2684,7 +2689,7 @@ impl Shell {
             .pt(px(46.))
             .pb(px(16.))
             .pl(layout::CONTENT_PAD_X)
-            .pr(px(24.))
+            .pr(layout::CONTENT_PAD_R)
             .items_center()
             .child(h_flex().items_center().gap(px(36.)).children(tabs))
             .child(div().flex_1())
@@ -2819,7 +2824,7 @@ impl Shell {
             .w_full()
             .h(px(46.))
             .pl(layout::CONTENT_PAD_X)
-            .pr(px(24.))
+            .pr(layout::CONTENT_PAD_R)
             .items_center()
             .when_some(heading, |this, heading| this.child(heading))
             .child(div().flex_1())
@@ -2925,7 +2930,7 @@ impl Shell {
         let t = *t;
         let entity = cx.entity();
         let width = px(208.);
-        let x = window_w - px(24.) - width;
+        let x = window_w - layout::CONTENT_PAD_R - width;
         let y = px(142.);
         let mut rows: Vec<AnyElement> = Vec::new();
         for (key, label) in [
@@ -3021,7 +3026,7 @@ impl Shell {
         let entity = cx.entity();
         let width = px(180.);
         let extra = ((self.done_filter.label().chars().count() as f32) - 2.0).max(0.0) * 13.0;
-        let x = window_w - px(240. + extra);
+        let x = window_w - layout::CONTENT_PAD_R - px(216. + extra);
         let y = px(142.);
         let rows: Vec<AnyElement> = DoneFilter::ALL
             .into_iter()

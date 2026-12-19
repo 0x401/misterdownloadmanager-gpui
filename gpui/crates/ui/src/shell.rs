@@ -462,6 +462,8 @@ pub struct Shell {
     /// The label and pointer position of the row action button under the
     /// pointer, drawn as a small dark bubble over the list.
     pub(crate) hover_tip: Option<(String, Point<Pixels>)>,
+    /// The row under the pointer: its size lane swaps to the action buttons.
+    pub(crate) hover_row: Option<u64>,
     pub(crate) last_tick: Option<u32>,
     /// Self-opened pop-ups held while this window was full-screen (#1773).
     pub(crate) held_popups: Vec<String>,
@@ -1617,6 +1619,7 @@ impl Shell {
             done_filter: DoneFilter::All,
             done_filter_open: false,
             hover_tip: None,
+            hover_row: None,
             last_tick: None,
             bounds_dirty: false,
             bounds_saved: std::time::Instant::now(),
@@ -1834,6 +1837,7 @@ impl Shell {
         self.sort_menu_open = false;
         self.done_filter_open = false;
         self.hover_tip = None;
+        self.hover_row = None;
         self.route = route;
         self.sync_selection();
         cx.notify();

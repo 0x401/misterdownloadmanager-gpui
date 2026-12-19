@@ -2346,6 +2346,9 @@ impl Shell {
             .child(header)
             .child(tabs)
             .child(body)
+            .when(active_tab == PanelTab::Files && is_torrent, |this| {
+                this.child(self.panel_files_footer(t, task, cx))
+            })
             .with_animation(
                 ("torrent-panel-slide", task.id),
                 gpui_kit::Animation::new(std::time::Duration::from_millis(220))
@@ -2748,6 +2751,122 @@ impl Shell {
         body.into_any_element()
     }
 
+    /// The fixed footer of 文件列表, as in Thunder: a white outlined 全选 pill
+    /// with a circle on the left and a solid blue 下载选中文件 pill on the right,
+    /// sitting 24px in from each edge and 16px above the panel bottom.
+    fn panel_files_footer(&self, t: &Tokens, task: &Task, cx: &mut Context<Self>) -> AnyElement {
+        let files = &self.torrent_details.swarm.files;
+        let all_chosen = !files.is_empty() && files.iter().all(|file| file.chosen);
+        let any_files = !files.is_empty();
+        let row = task.id;
+        let all_indices: Vec<usize> = files.iter().map(|file| file.index).collect();
+        let check_border = t.border_strong;
+        let left = h_flex()
+            .id(gpui_kit::SharedString::from(format!("panel-select-all-{row}")))
+            .role(Role::Button)
+            .aria_label(tr("Select all"))
+            .h(px(42.))
+            .px(px(14.))
+            .gap(px(8.))
+            .items_center()
+            .rounded(px(21.))
+            .bg(t.surface)
+            .border_1()
+            .border_color(t.border)
+            .shadow(vec![
+                gpui_kit::BoxShadow::new(
+                    px(0.),
+                    px(2.),
+                    gpui_kit::hsla(0., 0., 0., if self.dark { 0.35 } else { 0.05 }),
+                )
+                .blur_radius(px(6.))
+                .spread_radius(px(0.)),
+            ])
+            .when(any_files && !all_chosen, |this| {
+                this.hover(move |s| s.bg(t.neutral_soft))
+            })
+            .child(
+                div()
+                    .w(px(18.))
+                    .h(px(18.))
+                    .flex_shrink_0()
+                    .rounded_full()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .when(all_chosen, |this| {
+                        this.bg(t.accent).child(
+                            Icon::new(IconName::Check)
+                                .with_size(gpui_kit::component::Size::Size(px(12.)))
+                                .text_color(t.accent_fg),
+                        )
+                    })
+                    .when(!all_chosen, |this| {
+                        this.border_1().border_color(check_border)
+                    }),
+            )
+            .child(
+                div()
+                    .text_size(rems(0.875))
+                    .text_color(t.text_secondary)
+                    .child(tr("Select all")),
+            )
+            .when(any_files && !all_chosen, |this| {
+                this.on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                    if all_indices.is_empty() {
+                        return;
+                    }
+                    this.apply_files_choice(row, all_indices.clone(), cx);
+                }))
+            });
+        let right = h_flex()
+            .id(gpui_kit::SharedString::from(format!("panel-download-selected-{row}")))
+            .role(Role::Button)
+            .aria_label(tr("Download selected files"))
+            .h(px(42.))
+            .px(px(18.))
+            .items_center()
+            .justify_center()
+            .rounded(px(21.))
+            .bg(t.accent)
+            .text_size(rems(0.875))
+            .text_color(t.accent_fg)
+            .when(any_files, |this| {
+                this.on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                    let chosen: Vec<usize> = this
+                        .torrent_details
+                        .swarm
+                        .files
+                        .iter()
+                        .filter(|file| file.chosen)
+                        .map(|file| file.index)
+                        .collect();
+                    if chosen.is_empty() {
+                        return;
+                    }
+                    this.apply_files_choice(row, chosen, cx);
+                    if let Some(at) = this.tasks.iter().position(|task| task.id == row)
+                        && !this.tasks[at].status.is_active()
+                    {
+                        this.start_at(at, cx);
+                    }
+                    cx.notify();
+                }))
+            })
+            .child(tr("Download selected files"));
+        h_flex()
+            .w_full()
+            .h(px(74.))
+            .flex_shrink_0()
+            .px(px(24.))
+            .items_center()
+            .justify_between()
+            .bg(t.surface)
+            .child(left)
+            .child(right)
+            .into_any_element()
+    }
+
     /// 文件列表: Thunder's 62px file rows with circle tick, file-kind icon,
     /// name, done/size percentage and 打开 pill. Clicking a circle ticks or
     /// unticks the file; right-click sets priorities or renames as before.
@@ -2809,7 +2928,6 @@ impl Shell {
                     .flex_shrink_0()
                     .gap(px(12.))
                     .items_center()
-                    .cursor_context_menu()
                     .on_mouse_down(
                         MouseButton::Right,
                         cx.listener(move |this, _: &MouseDownEvent, _window, cx| {
@@ -2896,7 +3014,6 @@ impl Shell {
                             .flex()
                             .items_center()
                             .justify_center()
-                            .cursor_pointer()
                             .when(chosen, |this| {
                                 this.bg(t.accent).child(
                                     Icon::new(IconName::Check)
@@ -4685,9 +4802,7 @@ fn panel_pill(
         .border_color(t.accent)
         .text_size(rems(0.8125))
         .text_color(t.accent)
-        .when(enabled, |this| {
-            this.cursor_pointer().hover(move |s| s.bg(t.accent_soft))
-        })
+        .when(enabled, |this| this.hover(move |s| s.bg(t.accent_soft)))
         .when(!enabled, |this| this.opacity(0.45))
         .child(label)
 }

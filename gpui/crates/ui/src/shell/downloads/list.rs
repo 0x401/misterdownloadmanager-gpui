@@ -374,6 +374,7 @@ fn task_row(
                         .id(("torrent-files", id))
                         .role(Role::Button)
                         .aria_label(label.clone())
+                        .self_start()
                         .cursor_pointer()
                         .text_size(rems(0.8125))
                         .text_color(t.accent)

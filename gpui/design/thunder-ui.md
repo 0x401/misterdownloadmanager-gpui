@@ -231,4 +231,10 @@ Nib 是 NIBArchive 二进制，`ibtool` / `plutil` 打不开；要完整对象�
   - **文件列表 tab 细节**：删除文件行的 `picked` 高亮背景（点击勾选/右键都不再出现蓝色/hover 背景）；「打开」pill 仅在该文件已下完（`file.size > 0 && file.done >= file.size`）时可点击、显示蓝色 hover/指针；未完成文件保持淡蓝描边（opacity 0.45）且不绑定点击与 hover（如 cover.png 100% 可打开，其余 0–95.95% 均置灰不可点）。
   - 验证：`mdm-ui` 22 个单测通过；截图 `gpui/tmp/ui-redesign-shots/{82-select-no-panel,83-row-menu,84-menu-hover,85-task-details-open,86-select-no-panel2,87-files-disabled-open,88-file-click-nohover,89-dark-menu,90-ctrlclick-menu}.png` 核对：选中不弹面板、右键/⌘-click 菜单样式亮暗、hover pill、任务详情打开属性详情、文件列表未完成文件打开置灰、点击文件行无背景。
 
+- 文件列表与文件数链接细节：
+  - **第二行点击区域**：名称列种子文件数链接（`(共 n 个文件)`）加 `.self_start()`，不再被 v_flex 拉伸占满名称列空白区域，点击只在文字本身范围内触发（实机点名称列右侧空白不再打开面板）。
+  - **hover 光标**：文件列表内不再改变鼠标指针样式——移除文件行的 `.cursor_context_menu()`、勾选圆点的 `.cursor_pointer()`，`panel_pill`（查看/复制/打开）与底部按钮均不设置 pointer；保留 `context_menu` 与点击功能。
+  - **底部固定栏**（对照迅雷 `37-filespanel.png` 底部裁剪实测）：文件列表底部固定 74px 高白底栏（`flex_shrink_0`，不做滚动，文件列表滚动区在其上方截断），左右内边距 24px、按钮垂直居中（上下各 16px）。左侧「全选」为 42px 高、圆角 21px 白色描边 pill（`border` 浅灰 + 轻阴影，内容 14px `text_secondary`）：18px 圆点 + `全选`，全部已选时圆点变蓝底白 ✓ 并禁用点击，否则空心灰圈，点击调用 `apply_files_choice` 选中全部文件（至少保留一个文件的约束由核心逻辑保证）。右侧「下载选中文件」为 42px 高、圆角 21px、左右 18px、`t.accent`（#4E9BFF）实心蓝 pill + `accent_fg` 白字（14px），点击将当前勾选列表 `apply_files_choice` 落盘并把暂停/空闲任务 `start_at` 开始；空文件列表时两键不绑定动作。新增 i18n `Download selected files`→下载选中文件。
+  - 验证：`mdm-ui` 22 个单测通过；截图 `gpui/tmp/ui-redesign-shots/{91-link-blank-click,92-files-footer,93-select-all,94-download-selected,95-after-download}.png` 核对链接空白点击无效、底部栏样式、全选后圆点变蓝、下载选中文件后进度推进且完成后对应文件「打开」自动可用。
+
 已知待办：分类筛选/分类右键菜单入口随侧边栏改版暂时移除（`CategoryAction` / `SettingsDialogKind::CategoryEdit|Delete` 用 `allow(dead_code)` 暂留）；回收站还没有真实存储（删除仍是直接删除，回收站行按钮点击暂为 no-op）；「正在下载」计数含失败项；设置页、队列/计划/统计内容页与空状态仍沿用旧视觉，待下一轮对齐迅雷。

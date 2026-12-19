@@ -27,14 +27,12 @@
 
 use crate::theme::{self, Tokens};
 use chrono::{Datelike as _, Timelike as _};
-use downloads::{DownloadsTable, Shared};
 use gpui_kit::StatefulInteractiveElement as _;
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::component::Disableable as _;
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::table::TableState;
 use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -354,6 +352,7 @@ impl Which {
 }
 
 /// How the list is ordered.
+#[allow(dead_code)] // the Thunder-style button sorts by time; the other keys stay for core/tests
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum SortKey {
     /// Newest first: the order the list is read in.
@@ -419,12 +418,6 @@ pub struct Shell {
     /// Archives still being unpacked or tested: the same setting waits for
     /// them, like the original's "nothing extracted or tested" (#2487).
     pub(crate) extracts_running: usize,
-    /// The downloads table, built on the first frame (it needs this shell's
-    /// entity) and kept: its columns remember their widths across frames.
-    pub(crate) table: Option<Entity<TableState<DownloadsTable>>>,
-    /// What the table paints: written here before it paints, read by its
-    /// delegate while it does.
-    pub(crate) table_data: Shared,
 
     // Preferences — the saved settings plus the live inputs and subscriptions
     // that edit them: the two searches, the proxy fields, and the site rules.
@@ -435,6 +428,7 @@ pub struct Shell {
     pub(crate) _save_to_dir_subscription: Subscription,
     pub(crate) general_note: String,
     pub(crate) search: Entity<InputState>,
+    pub(crate) search_open: bool,
     pub(crate) query: String,
     pub(crate) _search_subscription: Subscription,
     pub(crate) section_search: Entity<InputState>,
@@ -592,20 +586,6 @@ pub struct Shell {
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        // The table is built on the first frame: its delegate holds this
-        // shell's entity, which only exists once the shell does.
-        if self.table.is_none() {
-            let shell = cx.entity();
-            let data = self.table_data.clone();
-            self.table = Some(cx.new(|cx| {
-                TableState::new(DownloadsTable::new(shell, data), window, cx)
-                    .sortable(true)
-                    .col_resizable(false)
-                    .col_movable(true)
-                    .row_selectable(false)
-                    .cell_selectable(false)
-            }));
-        }
         let t = self.tokens();
         let confirm_dialog = self
             .surfaces
@@ -750,11 +730,13 @@ impl Render for Shell {
                     this.drop_paths(paths.clone(), window, cx);
                 },
             ))
-            .child(self.title_bar(&t, cx))
+            // Thunder's frame: the sidebar runs the full height of the window
+            // (its top carries the traffic lights) and the content sits beside it.
             .child(
                 h_flex()
                     .flex_1()
                     .min_h_0()
+                    .w_full()
                     .items_stretch()
                     .child(self.sidebar(&t, cx))
                     .child(self.content(&t, window, cx)),
@@ -793,7 +775,7 @@ enum TorrentField {
 /// and a mode with `MDM_DARK=1`; a normal launch starts on the downloads.
 fn start_route() -> Route {
     let Ok(value) = std::env::var("MDM_START_ROUTE") else {
-        return Route::Downloads(View::All);
+        return Route::Downloads(View::Unfinished);
     };
     match value.as_str() {
         "scheduler" => return Route::Scheduler,
@@ -801,16 +783,16 @@ fn start_route() -> Route {
         _ => {}
     }
     let Some((page, name)) = value.split_once(':') else {
-        return Route::Downloads(View::All);
+        return Route::Downloads(View::Unfinished);
     };
     if page != "settings" {
-        return Route::Downloads(View::All);
+        return Route::Downloads(View::Unfinished);
     }
     Section::ALL
         .into_iter()
         .find(|s| format!("{s:?}").eq_ignore_ascii_case(name))
         .map(Route::Settings)
-        .unwrap_or(Route::Downloads(View::All))
+        .unwrap_or(Route::Downloads(View::Unfinished))
 }
 
 /// What a row menu can do.
@@ -868,6 +850,7 @@ pub(crate) enum MenuAction {
 /// What the sidebar's category menu can do (the original's Categories
 /// right-click: Browse, Properties, Add category, Delete).
 #[derive(Clone, Copy, PartialEq, Eq)]
+#[allow(dead_code)] // category menus return with the category filter in a later pass
 pub(crate) enum CategoryAction {
     Browse,
     Properties,
@@ -1455,6 +1438,7 @@ impl Shell {
             _save_to_dir_subscription: save_to_dir_subscription,
             general_note: String::new(),
             search,
+            search_open: false,
             query: String::new(),
             _search_subscription: subscription,
             section_search,
@@ -1571,8 +1555,6 @@ impl Shell {
             tasks,
             active_since: std::collections::HashMap::new(),
             selection,
-            table: None,
-            table_data: std::rc::Rc::new(std::cell::RefCell::new(downloads::Snapshot::default())),
         };
 
         // The kit's components paint from its own theme: the mode this window

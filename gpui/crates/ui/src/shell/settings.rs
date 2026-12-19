@@ -66,6 +66,7 @@ pub(crate) struct SettingsDialog {
     pub(crate) focus: FocusHandle,
 }
 
+#[allow(dead_code)] // CategoryEdit / CategoryDelete wait for the category menu's return
 pub(crate) enum SettingsDialogKind {
     Addresses { input: Entity<TextareaState> },
     /// The sidebar's Properties / Add category: the original's own category
@@ -663,6 +664,7 @@ fn helper_status(
 
 impl Shell {
     /// The sidebar's category right-click, as the original's Categories menu.
+    #[allow(dead_code)]
     pub(crate) fn category_menu_do(
         &mut self,
         action: super::CategoryAction,
@@ -684,6 +686,7 @@ impl Shell {
 
     /// Properties (`key` is a category) and Add category (`key` empty): the
     /// original's category dialog, fields filled from `key`.
+    #[allow(dead_code)]
     pub(crate) fn open_category_edit(
         &mut self,
         key: &str,
@@ -739,6 +742,7 @@ impl Shell {
     }
 
     /// Ask before deleting a category, as the original does.
+    #[allow(dead_code)]
     pub(crate) fn open_category_delete(
         &mut self,
         key: &str,

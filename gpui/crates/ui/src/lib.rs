@@ -6,12 +6,14 @@
 //! `shell::settings` (the preferences pages). [`theme`] holds the tokens.
 //! Nothing else opens a window.
 
+mod assets;
 mod engine;
 mod shell;
 mod theme;
 mod tray_panel;
 mod tray_state;
 
+pub use assets::AppAssets;
 pub use engine::runtime_handle;
 pub use shell::{Route, Section, Shell};
 pub use theme::Tokens;
@@ -146,13 +148,13 @@ pub fn start_remote(sink: mdm_ipc::Sink) {
     mdm_core::remote::start(&runtime_handle(), sink, &settings);
 }
 
-/// The window's default size, in logical pixels.
-const WINDOW_W: f32 = 1180.0;
-const WINDOW_H: f32 = 760.0;
-/// The narrowest window that still shows every download column: the sidebar,
-/// the fixed lanes, and the file name's minimum width.
-pub(crate) const WINDOW_MIN_W: f32 = 1136.0;
-const WINDOW_MIN_H: f32 = 520.0;
+/// The window's default size, in logical pixels: Thunder's 1120x700.
+const WINDOW_W: f32 = 1120.0;
+const WINDOW_H: f32 = 700.0;
+/// The narrowest window that still fits the Thunder-style frame: the 240px
+/// sidebar, the three list columns, and the settings pages.
+pub(crate) const WINDOW_MIN_W: f32 = 1000.0;
+const WINDOW_MIN_H: f32 = 560.0;
 
 /// The main window's platform id, 0 when it has no window. The menu-bar icon
 /// and Dock reopen need to tell it from the small downloads panel.
@@ -234,13 +236,13 @@ pub fn open_main_window(cx: &mut App) {
         }
         _ => Bounds::centered(None, size(px(WINDOW_W), px(WINDOW_H)), cx),
     };
-    let titlebar = TitleBar::title_bar_options();
-
+    // A transparent, native titlebar: the traffic lights sit over the full-height
+    // sidebar and AppKit keeps dragging and double-click zoom on the top strip.
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         window_min_size: Some(size(px(WINDOW_MIN_W), px(WINDOW_MIN_H))),
-        titlebar: Some(titlebar),
-        ..TitleBar::window_options()
+        titlebar: Some(TitleBar::title_bar_options()),
+        ..Default::default()
     };
     // `open_window` resolves on the foreground executor, so the builder runs
     // after this call returns: record the window as soon as it exists there,

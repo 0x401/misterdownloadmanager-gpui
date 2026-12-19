@@ -194,10 +194,9 @@ fn main() {
         eprintln!("the command channel could not open: {why}");
     }
 
-    // The icons are files the kit bundles: without an asset source every
-    // `Icon` and `svg()` draws nothing, and an icon-only button reads as an
-    // empty square.
-    let app = gpui_kit::application().with_assets(gpui_kit::assets::AllAssets);
+    // The icons are files the kit bundles plus this interface's own images:
+    // without an asset source every `Icon`, `svg()` and `img()` draws nothing.
+    let app = gpui_kit::application().with_assets(mdm_ui::AppAssets);
     // The platform calls this on macOS when the Dock icon is clicked with no
     // visible window. Register before run: `on_reopen` is a builder method.
     app.on_reopen(|cx| wake_window(cx));

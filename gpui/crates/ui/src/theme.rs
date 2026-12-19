@@ -45,57 +45,56 @@ pub struct Tokens {
     pub scrim: Rgba,
 }
 
-/// Light: white paper, cool grey structure, one blue accent.
+/// Light: Thunder's palette — white canvas, a cool grey sidebar, one blue
+/// accent (`#4E9BFF`, taken from the reference screenshots).
 pub fn light() -> Tokens {
     Tokens {
         canvas: rgb(0xffffff),
         surface: rgb(0xffffff),
-        surface_sunken: rgb(0xf5f6f8),
-        border: rgb(0xe3e5e9),
-        border_strong: rgb(0xb9bec7),
-        text_primary: rgb(0x16181d),
-        text_secondary: rgb(0x5b6270),
-        text_tertiary: rgb(0x8a909c),
-        accent: rgb(0x185fa5),
-        accent_hover: rgb(0x1470c0),
-        accent_active: rgb(0x0f5494),
-        accent_soft: rgb(0xe6f1fb),
+        surface_sunken: rgb(0xe4e5e6),
+        border: rgb(0xecedef),
+        border_strong: rgb(0xd0d3d8),
+        text_primary: rgb(0x1a1a1a),
+        text_secondary: rgb(0x717171),
+        text_tertiary: rgb(0x9a9fa8),
+        accent: rgb(0x4e9bff),
+        accent_hover: rgb(0x3d8dff),
+        accent_active: rgb(0x2c7bef),
+        accent_soft: rgb(0xd7dee9),
         accent_fg: rgb(0xffffff),
-        success: rgb(0x3b6d11),
-        success_soft: rgb(0xeaf3de),
-        danger: rgb(0xa32d2d),
-        danger_soft: rgb(0xfcebeb),
-        neutral_soft: rgb(0xf0f2f5),
-        track: rgb(0xe8eaee),
-        scrim: rgba(0x00000059),
+        success: rgb(0x21a45d),
+        success_soft: rgb(0xe6f6ec),
+        danger: rgb(0xf25555),
+        danger_soft: rgb(0xfdecec),
+        neutral_soft: rgb(0xf7f7f8),
+        track: rgb(0xecedef),
+        scrim: rgba(0x0000004d),
     }
 }
 
-/// Dark: near-black paper, borders carried by lightness steps, the accent
-/// lifted so it still reads on a dark ground.
+/// Dark: the same structure on a near-black ground; the accent is lifted so
+/// it still reads on dark surfaces.
 pub fn dark() -> Tokens {
     Tokens {
-        canvas: rgb(0x17191e),
-        surface: rgb(0x1b1e24),
-        surface_sunken: rgb(0x14161a),
-        border: rgb(0x2a2e36),
-        border_strong: rgb(0x3d434e),
-        text_primary: rgb(0xeceef2),
-        text_secondary: rgb(0xa2a9b6),
-        text_tertiary: rgb(0x6f7683),
-        accent: rgb(0x4c8dff),
-        accent_hover: rgb(0x6aa1ff),
-        accent_active: rgb(0x3b78db),
-        accent_soft: rgb(0x1b2a44),
+        canvas: rgb(0x1c1d20),
+        surface: rgb(0x232529),
+        surface_sunken: rgb(0x141518),
+        border: rgb(0x2c2e33),
+        border_strong: rgb(0x3a3d44),
+        text_primary: rgb(0xf2f3f5),
+        text_secondary: rgb(0xa6abb4),
+        text_tertiary: rgb(0x6f747d),
+        accent: rgb(0x4e9bff),
+        accent_hover: rgb(0x6aacff),
+        accent_active: rgb(0x3c87ee),
+        accent_soft: rgb(0x2b3a52),
         accent_fg: rgb(0xffffff),
-        success: rgb(0x6ec177),
-        success_soft: rgb(0x1d2b1f),
-        danger: rgb(0xf08080),
-        danger_soft: rgb(0x2e1c1c),
-        neutral_soft: rgb(0x252931),
-        track: rgb(0x2a2e36),
-        // Near-black reads as a dimming layer on a dark ground less than on a
-        // light one, so the same occlusion needs less of it.
+        success: rgb(0x5bc98a),
+        success_soft: rgb(0x1c2c23),
+        danger: rgb(0xff7a7a),
+        danger_soft: rgb(0x332020),
+        neutral_soft: rgb(0x2b2d31),
+        track: rgb(0x2e3035),
         scrim: rgba(0x00000080),
     }
 }
@@ -117,8 +116,15 @@ pub mod layout {
     // the radii feed gpui-kit's theme, whose radius field is Pixels-only, and
     // the chrome widths are the window's fixed anchors. All spacing, control
     // geometry and icon sizes inside the windows use rems instead.
-    /// The unified title bar: traffic lights, search, New.
-    pub const SIDEBAR_W: Pixels = px(196.);
+    /// The full-height sidebar: 240px, Thunder's measured width.
+    pub const SIDEBAR_W: Pixels = px(240.);
+    /// One navigation row in the sidebar: 216x48 (12px inset each side).
+    pub const SIDEBAR_ROW_W: Pixels = px(216.);
+    pub const SIDEBAR_ROW_H: Pixels = px(48.);
+    /// One download row: 66px, the height Thunder gives its task rows.
+    pub const TASK_ROW_H: Pixels = px(66.);
+    /// Horizontal inset of the content column's header and list.
+    pub const CONTENT_PAD_X: Pixels = px(39.);
     /// The settings section column, beside the sidebar (PLAN.md §2.2).
 
     pub const RADIUS_SM: Pixels = px(4.);

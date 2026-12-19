@@ -173,5 +173,17 @@ Nib 是 NIBArchive 二进制，`ibtool` / `plutil` 打不开；要完整对象�
 
 ### 素材使用注意
 
-- 迅雷的专有商标与会员资产（`Thunder.icns`、`SVIP` 徽章、续费广告图、`官网Pro版logo` 等）不要进入 MDM 的发布素材；`gpui/tmp/thunder-ui/` 留在本机。
-- 参考时优先按 `assets.tsv` 的 asset key 取图；正式实现应自己重画图标（或换成自有/可商用图标），尺寸与状态（1x/2x、light/dark）按本清单对齐。
+- 迅雷的会员与广告资产（SVIP 徽章、续费广告图、`Thunder.icns`、`官网Pro版logo` 等）没有进入 MDM：Mac 界面用不到 VIP 提示/会员续费，全部去掉。
+- 图标按用户决定直接取自迅雷（忽略上游 clean-room 条款）：拷贝到 `gpui/crates/ui/assets/thunder/` 的图标经 `assets.rs` 内嵌，原始提取物仍只留在 gitignored 的 `gpui/tmp/thunder-ui/`。侧边栏模板图标（`sidebar.*`）另存浅色变体供深色模式使用。
+
+### 实现进度（Step 2 第一版外壳）
+
+已完成并在隔离数据目录（`MDM_DATA_DIR=gpui/tmp/ui-redesign-data`）运行截图检查：
+
+- `desktop/src/main.rs` 注册 `mdm_ui::AppAssets`；`lib.rs` 默认窗口 1120×700、最小 1000×560，原生透明标题栏。
+- `theme.rs` 换成迅雷实测色板（light / dark 两套）与布局常量（240 侧边栏、48 导航行、66 任务行、39 内容左边距）。
+- `shell/chrome.rs`：整高灰色侧边栏（品牌块用 MDM 图标，不含迅雷头像/会员）、下载/队列/计划任务/统计信息四个导航项、未完成数蓝色徽标、底部主题切换与设置按钮。
+- `shell/downloads.rs` + `shell/downloads/list.rs`：顶部 tab（正在下载/已完成/失败/全部 + 计数）、搜索 toggle、蓝色「+」、工具栏「全部开始/全部暂停/按时间排序」、列头与 `uniform_list` 渲染的 66px 行；行内有 hover 开始/暂停与删除操作，文件类型图标按扩展名映射到迅雷 `fic_*` 图标；右键菜单、拖拽、多选、底部详情面板和状态栏沿用现有逻辑；删除旧 `downloads/table.rs`。
+- 截图：`gpui/tmp/ui-redesign-shots/`（`01-main.png`、`02-hover-row2.png`、`03-completed-tab.png`、`04-queues.png`、`05-dark.png`、`06-settings.png`）。
+
+已知待办：分类筛选/分类右键菜单入口随侧边栏改版暂时移除（`CategoryAction` / `SettingsDialogKind::CategoryEdit|Delete` 用 `allow(dead_code)` 暂留）；列头只保留按时间排序；「正在下载」计数含失败项；设置页、队列/计划/统计内容页与空状态仍沿用旧视觉，待下一轮对齐迅雷。

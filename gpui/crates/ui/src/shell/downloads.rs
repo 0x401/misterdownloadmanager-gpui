@@ -1,26 +1,54 @@
 //! The download list and what keeps it true: the queue pump, the engine
 //! polling, selection, the keyboard, and the properties strip.
 
+use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::input::InputState;
+use gpui_kit::component::checkbox::Checkbox;
+use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::status_bar::StatusBar;
-use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::tab::{Tab, TabBar};
-use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::component::{h_flex, v_flex};
 use mdm_core::i18n::{self, fmt, t as tr, tn};
 use mdm_core::{Pick, Status, Task, ago, bytes, duration, eta, rate};
 
-use self::table::Row;
+use crate::assets::icon as paths;
 use crate::theme::{Tokens, layout};
 
 use super::overlays::{ChecksumDialog, ConfirmKind};
 use super::*;
 
-mod table;
-pub(crate) use table::{DownloadsTable, Shared, Snapshot};
+mod list;
+
+/// One grey pill action in the downloads toolbar (全部开始 / 全部暂停 / 按时间排序).
+fn pill_button(
+    id: &'static str,
+    icon: &'static str,
+    label: &'static str,
+    enabled: bool,
+    t: &Tokens,
+) -> Stateful<Div> {
+    let t = *t;
+    div()
+        .id(id)
+        .h(px(34.))
+        .px(px(14.))
+        .ml(px(8.))
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .rounded(px(8.))
+        .bg(t.neutral_soft)
+        .text_size(rems(0.8125))
+        .text_color(t.text_primary)
+        .when(enabled, |this| {
+            this.cursor_pointer().hover(move |s| s.bg(t.track))
+        })
+        .when(!enabled, |this| this.opacity(0.45))
+        .child(img(icon).w(px(18.)).h(px(18.)))
+        .child(label)
+}
 
 /// A file the system Trash refused: the row's name and the tool's reason.
 pub(crate) type DeleteFailure = (String, String);
@@ -141,7 +169,10 @@ impl Shell {
     }
 
     /// The Debrid unlocker for a download, when an account takes its host.
-    pub(crate) fn download_unlocker(&self, url: &str) -> Option<std::sync::Arc<dyn mdm_engine::Unlocker>> {
+    pub(crate) fn download_unlocker(
+        &self,
+        url: &str,
+    ) -> Option<std::sync::Arc<dyn mdm_engine::Unlocker>> {
         if !self.settings.debrid_on {
             return None;
         }
@@ -204,12 +235,7 @@ impl Shell {
     }
     /// Upstream's Redownload question: a finished file is replaced when the
     /// new copy completes; a failure or Stop leaves the old one as it was.
-    pub(crate) fn ask_redownload(
-        &mut self,
-        id: u64,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn ask_redownload(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
         let Some(task) = self.tasks.iter().find(|task| task.id == id) else {
             return;
         };
@@ -217,7 +243,9 @@ impl Shell {
             return;
         }
         let text = fmt(
-            tr("Download \"{name}\" again from the start? A finished file is replaced when the new download completes."),
+            tr(
+                "Download \"{name}\" again from the start? A finished file is replaced when the new download completes.",
+            ),
             &[("name", &i18n::isolate(&task.name))],
         );
         let focus = cx.focus_handle();
@@ -503,12 +531,16 @@ impl Shell {
         if count == 1 {
             if first.status != Status::Done {
                 // The catalog's source has a literal newline here (TSV `\n`).
-                tr("The selected download is not complete. Are you sure you want to delete\n\
-                   it from Mister Download Manager list of downloads?")
+                tr(
+                    "The selected download is not complete. Are you sure you want to delete\n\
+                   it from Mister Download Manager list of downloads?",
+                )
                 .to_string()
             } else {
                 fmt(
-                    tr("Are you sure you want to delete \"{name}\" from Mister Download Manager list of downloads?"),
+                    tr(
+                        "Are you sure you want to delete \"{name}\" from Mister Download Manager list of downloads?",
+                    ),
                     &[("name", &i18n::isolate(&first.name))],
                 )
             }
@@ -949,8 +981,7 @@ impl Shell {
         // The browser's folder wins; otherwise the category rules decide,
         // taking the page the file comes from into account (#385).
         let site = mdm_core::custom_categories::site_host(None, referer.as_deref(), &url);
-        let dir = dir
-            .unwrap_or_else(|| self.settings.destination_for_site(&hint, site.as_deref()));
+        let dir = dir.unwrap_or_else(|| self.settings.destination_for_site(&hint, site.as_deref()));
 
         // The row exists before anything is fetched, so the list shows it at once.
         let mut row = Task::new(id, hint, dir);
@@ -1027,12 +1058,14 @@ impl Shell {
         context: mdm_core::gallery::GalleryContext,
         cx: &mut Context<Self>,
     ) {
-        let started = self.gallery.as_ref().and_then(|hub| {
-            hub.start(url.clone(), folder.clone(), context, &self.settings)
-        });
+        let started = self
+            .gallery
+            .as_ref()
+            .and_then(|hub| hub.start(url.clone(), folder.clone(), context, &self.settings));
         let Some(gallery_id) = started else {
-            self.video_state = tr("gallery-dl is not installed (Add URL with a gallery's address installs it)")
-                .into();
+            self.video_state =
+                tr("gallery-dl is not installed (Add URL with a gallery's address installs it)")
+                    .into();
             cx.notify();
             return;
         };
@@ -1143,26 +1176,25 @@ impl Shell {
             let file = i18n::isolate(&name);
             let failure = match self.torrent.as_ref() {
                 None => Some(super::overlays::torrent_start_failure(None)),
-                Some(hub) => match mdm_core::torrent::TorrentHub::file_source(&path.display().to_string()) {
-                    None => Some(tr("Torrent files could not be read.").to_owned()),
-                    Some(source) => match hub.probe(source) {
-                        Some(probe) => {
-                            self.watch_probes.push((path.clone(), probe));
-                            None
-                        }
-                        None => Some(super::overlays::torrent_start_failure(Some(hub))),
-                    },
-                },
+                Some(hub) => {
+                    match mdm_core::torrent::TorrentHub::file_source(&path.display().to_string()) {
+                        None => Some(tr("Torrent files could not be read.").to_owned()),
+                        Some(source) => match hub.probe(source) {
+                            Some(probe) => {
+                                self.watch_probes.push((path.clone(), probe));
+                                None
+                            }
+                            None => Some(super::overlays::torrent_start_failure(Some(hub))),
+                        },
+                    }
+                }
             };
             if let Some(why) = failure {
                 let text = fmt(
                     tr("{file} was not added: {error}"),
                     &[("file", &file), ("error", &data(&why))],
                 );
-                window.push_notification(
-                    Notification::error(text).title(tr("Watched folder")),
-                    cx,
-                );
+                window.push_notification(Notification::error(text).title(tr("Watched folder")), cx);
             }
         }
     }
@@ -1227,10 +1259,7 @@ impl Shell {
             tr("{file} was not added: {error}"),
             &[("file", &file), ("error", &data(&why))],
         );
-        window.push_notification(
-            Notification::error(text).title(tr("Watched folder")),
-            cx,
-        );
+        window.push_notification(Notification::error(text).title(tr("Watched folder")), cx);
     }
 
     /// What applies to `task`'s request (#1778, #2429): its site's rule, then
@@ -1344,7 +1373,23 @@ impl Shell {
             if active >= limit {
                 break;
             }
-            let (id, url, dir, replace_at, limit, checksum, applied, own, cookies, referer, post, proxy, auth, unlocker, connections) = {
+            let (
+                id,
+                url,
+                dir,
+                replace_at,
+                limit,
+                checksum,
+                applied,
+                own,
+                cookies,
+                referer,
+                post,
+                proxy,
+                auth,
+                unlocker,
+                connections,
+            ) = {
                 let task = &self.tasks[ix];
                 let url = fetch_url(task);
                 let auth = self.download_auth(&url);
@@ -1352,8 +1397,8 @@ impl Shell {
                 let applied = Self::request_applied(&self.settings, task);
                 let proxy = Self::request_proxy(&self.settings, task);
                 let path = task.path();
-                let replace_at = (task.replace_file.as_deref() == Some(path.as_path()))
-                    .then_some(path);
+                let replace_at =
+                    (task.replace_file.as_deref() == Some(path.as_path())).then_some(path);
                 (
                     task.id,
                     url,
@@ -1433,12 +1478,7 @@ impl Shell {
     /// finished download, unless it was turned off in Options → Downloads.
     /// Under the title it carries the time taken and average speed when they
     /// are known (#2433), as the original's Download complete does.
-    pub(crate) fn notify_done(
-        &mut self,
-        ids: &[u64],
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn notify_done(&mut self, ids: &[u64], window: &mut Window, cx: &mut Context<Self>) {
         if !self.settings.show_complete {
             return;
         }
@@ -1448,9 +1488,7 @@ impl Shell {
                 continue;
             };
             let mut text = tr("Download complete").to_string();
-            if let Some(line) =
-                mdm_core::task::taken_line(task.active_ms, task.average_rate())
-            {
+            if let Some(line) = mdm_core::task::taken_line(task.active_ms, task.average_rate()) {
                 text.push('\n');
                 text.push_str(&line);
             }
@@ -1477,9 +1515,7 @@ impl Shell {
 
     /// Show the pop-ups the full-screen window held, once it is back.
     pub(crate) fn flush_held_popups(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.held_popups.is_empty()
-            || (self.settings.hold_popups && window.is_fullscreen())
-        {
+        if self.held_popups.is_empty() || (self.settings.hold_popups && window.is_fullscreen()) {
             return;
         }
         for text in std::mem::take(&mut self.held_popups) {
@@ -1745,10 +1781,7 @@ impl Shell {
                     Ok(incoming) => {
                         shell.open_list_import(std::path::PathBuf::from(path), incoming, window, cx)
                     }
-                    Err(why) => window.push_notification(
-                        Notification::error(why).title(title),
-                        cx,
-                    ),
+                    Err(why) => window.push_notification(Notification::error(why).title(title), cx),
                 }
             });
         })
@@ -1829,9 +1862,7 @@ impl Shell {
                 settled = true;
                 changed = true;
             }
-            if progress.share_end.is_some()
-                && progress.state == mdm_core::torrent::State::Done
-            {
+            if progress.share_end.is_some() && progress.state == mdm_core::torrent::State::Done {
                 share_gone.push((task_id, slot.torrent_id));
             }
             let state = progress.state.clone();
@@ -1879,9 +1910,7 @@ impl Shell {
             } else {
                 0
             };
-            if slot.done != progress.done
-                || slot.rate != speed
-                || slot.upload_rate != upload_speed
+            if slot.done != progress.done || slot.rate != speed || slot.upload_rate != upload_speed
             {
                 changed = true;
                 slot.done = progress.done;
@@ -1957,7 +1986,9 @@ impl Shell {
                     .iter()
                     .map(|file| file.index)
                     .collect();
-                self.torrent_details.picked.retain(|index| shown.contains(index));
+                self.torrent_details
+                    .picked
+                    .retain(|index| shown.contains(index));
                 if self
                     .torrent_details
                     .anchor
@@ -2146,8 +2177,7 @@ impl Shell {
                     if slot.status.is_active() || slot.status == Status::Done {
                         slot.waits_for_address = false;
                     } else if failed_now {
-                        slot.waits_for_address =
-                            slot.waits_for_address && !own_private && expiring;
+                        slot.waits_for_address = slot.waits_for_address && !own_private && expiring;
                     } else {
                         slot.waits_for_address = own_waits;
                     }
@@ -2265,8 +2295,7 @@ impl Shell {
                         .background_executor()
                         .spawn(async move {
                             let dir = mdm_core::extract::unpack(&to_unpack, &options)?;
-                            let size =
-                                std::fs::metadata(&to_unpack).map(|m| m.len()).unwrap_or(0);
+                            let size = std::fs::metadata(&to_unpack).map(|m| m.len()).unwrap_or(0);
                             let fault = if test && size <= limit {
                                 mdm_core::extract::verify(&to_unpack, options.tool.as_deref()).err()
                             } else {
@@ -2289,10 +2318,7 @@ impl Shell {
                                     task.extract = Some(match fault {
                                         Some(why) => fmt(
                                             tr("Couldn't test {name}: {why}"),
-                                            &[
-                                                ("name", &data(&task.name)),
-                                                ("why", &data(why)),
-                                            ],
+                                            &[("name", &data(&task.name)), ("why", &data(why))],
                                         ),
                                         None => fmt(
                                             tr("Extracted to {folder}"),
@@ -2319,127 +2345,339 @@ impl Shell {
             .detach();
         }
     }
-    /// Hands the table what it draws this frame: the rows `visible` names, the
-    /// tokens and row height, and what the empty state says.
-    pub(crate) fn fill_table(
-        &self,
-        t: &Tokens,
-        view: View,
-        visible: &[usize],
-        name_width: f32,
-    ) {
-        let mut snap = self.table_data.borrow_mut();
-        snap.tokens = *t;
-        snap.show_duration = self.settings.show_duration;
-        snap.show_avg_speed = self.settings.show_avg_speed;
-        snap.name_width = name_width;
-        snap.rows.clear();
-        snap.rows.reserve(visible.len());
-        for &ix in visible {
-            if let Some(task) = self.tasks.get(ix) {
-                snap.rows
-                    .push(Row::of(task, ix, self.selection.contains(task.id)));
+    /// 全部开始: start every stopped or failed download the current view shows.
+    pub(crate) fn start_all_visible(&mut self, cx: &mut Context<Self>) {
+        for ix in self.visible() {
+            if let Some(task) = self.tasks.get(ix)
+                && matches!(task.status, Status::Paused | Status::Failed)
+            {
+                self.start_at(ix, cx);
             }
         }
-        let searching = !self.query.trim().is_empty();
-        snap.empty_title = if searching {
-            fmt(
-                tr("No downloads match “{query}”"),
-                &[("query", &self.query)],
-            )
-        } else {
-            tr("No downloads yet").to_owned()
-        };
-        snap.empty_hint = if searching {
-            tr("Try another word, or clear the search.").to_owned()
-        } else {
-            view.empty_hint().to_owned()
-        };
-        snap.show_new = !searching;
+        self.persist();
+        cx.notify();
     }
+    /// 全部暂停: stop every running or queued download the current view shows.
+    pub(crate) fn pause_all_visible(&mut self, cx: &mut Context<Self>) {
+        for ix in self.visible() {
+            if let Some(task) = self.tasks.get(ix)
+                && (task.status.is_active() || task.status == Status::Queued)
+            {
+                self.stop_at(ix, cx);
+            }
+        }
+        self.persist();
+        cx.notify();
+    }
+    /// The Thunder-style downloads page: top tabs (正在下载 / 已完成 / 失败 / 全部),
+    /// the action bar, the three column labels, the 66px rows and the status line.
     pub(crate) fn downloads(
         &self,
         t: &Tokens,
         view: View,
-        window: &mut Window,
+        _window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let visible = self.visible();
-        let available = window.viewport_size().width.as_f32() - layout::SIDEBAR_W.as_f32();
-        let name_width = self::table::name_width(
-            available,
-            self.settings.show_duration,
-            self.settings.show_avg_speed,
-        );
-        let width_changed = (self.table_data.borrow().name_width - name_width).abs() > 0.5;
-        self.fill_table(t, view, &visible, name_width);
-        // Column widths are cached by the table. Rebuild them only when the
-        // window actually changes the one lane that flexes.
-        if width_changed && let Some(state) = &self.table {
-            state.update(cx, |state, cx| state.refresh(cx));
-        }
-        let table = self.table.clone();
-        v_flex().flex_1().min_w_0().child(
-            v_flex()
-                .flex_1()
-                .min_w_0()
-                .h_full()
-                .track_focus(&self.focus)
-                .on_key_down(cx.listener(Self::on_key))
-                .child(match table {
-                    Some(state) => self::table::element(&state),
-                    None => div().flex_1().into_any_element(),
-                })
-                // The selected download's properties sit under the list, above
-                // the status bar: queue counts, total speed, and the shown /
-                // selected counts all live at the window's bottom edge.
-                // The inspector describes one download. With a multi-selection
-                // there is no single subject, so it stays closed.
-                .when(self.shown().is_some() && self.selection.ids().len() == 1, |this| {
-                    this.child(self.detail(t, cx))
-                })
-                .child(
-                    StatusBar::new()
-                        .h(rems(1.75))
-                        .flex_shrink_0()
-                        .px_4()
-                        .text_color(t.text_tertiary)
-                        .left(fmt(
-                            tr("{active} downloading · {queued} queued"),
-                            &[
-                                (
-                                    "active",
-                                    &data(
-                                        self.tasks
-                                            .iter()
-                                            .filter(|t| t.status.is_active())
-                                            .count(),
+        let searching = !self.query.trim().is_empty();
+        let query = self.query.trim().to_owned();
+        let tabs = self.download_tabs(t, cx);
+        let toolbar = self.download_toolbar(t, cx);
+        let detail = if self.shown().is_some() && self.selection.ids().len() == 1 {
+            Some(self.detail(t, cx))
+        } else {
+            None
+        };
+        let on_key = cx.listener(Self::on_key);
+        let list = list::element(cx.entity(), visible.clone(), *t, searching, query);
+        let _ = view;
+        v_flex()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .bg(t.canvas)
+            .child(tabs)
+            .child(toolbar)
+            .child(
+                // Column labels: 名称 sits over the icon column, 大小 and 状态 line
+                // up with the row lanes because both flex over the same span.
+                h_flex()
+                    .w_full()
+                    .h(px(42.))
+                    .flex_shrink_0()
+                    .items_center()
+                    .pl(layout::CONTENT_PAD_X)
+                    .pr(px(24.))
+                    .border_b_1()
+                    .border_color(t.border)
+                    .text_size(rems(0.8125))
+                    .text_color(t.text_tertiary)
+                    .child(div().flex_1().child(tr("Name")))
+                    .child(div().w(px(200.)).flex_shrink_0().child(tr("Size")))
+                    .child(div().w(px(150.)).flex_shrink_0().child(tr("Status")))
+                    .child(div().w(px(70.)).flex_shrink_0()),
+            )
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .min_h_0()
+                    .w_full()
+                    .track_focus(&self.focus)
+                    .on_key_down(on_key)
+                    .child(list)
+                    .when_some(detail, |this, detail| this.child(detail))
+                    .child(
+                        StatusBar::new()
+                            .h(rems(1.75))
+                            .flex_shrink_0()
+                            .px_6()
+                            .text_color(t.text_tertiary)
+                            .left(fmt(
+                                tr("{active} downloading · {queued} queued"),
+                                &[
+                                    (
+                                        "active",
+                                        &data(
+                                            self.tasks
+                                                .iter()
+                                                .filter(|t| t.status.is_active())
+                                                .count(),
+                                        ),
                                     ),
-                                ),
-                                (
-                                    "queued",
-                                    &data(
-                                        self.tasks
-                                            .iter()
-                                            .filter(|t| t.status == Status::Queued)
-                                            .count(),
+                                    (
+                                        "queued",
+                                        &data(
+                                            self.tasks
+                                                .iter()
+                                                .filter(|t| t.status == Status::Queued)
+                                                .count(),
+                                        ),
                                     ),
-                                ),
-                            ],
-                        ))
-                        .right(fmt(
-                            tr("Total speed ↓ {rate}"),
-                            &[("rate", &data(rate(self.total_rate())))],
-                        ))
-                        .right(fmt(
-                            tr("{shown} shown · {selected} selected"),
-                            &[
-                                ("shown", &data(visible.len())),
-                                ("selected", &data(self.selection.ids().len())),
-                            ],
-                        )),
-                ),
-        )
+                                ],
+                            ))
+                            .right(fmt(
+                                tr("Total speed ↓ {rate}"),
+                                &[("rate", &data(rate(self.total_rate())))],
+                            ))
+                            .right(fmt(
+                                tr("{shown} shown · {selected} selected"),
+                                &[
+                                    ("shown", &data(visible.len())),
+                                    ("selected", &data(self.selection.ids().len())),
+                                ],
+                            )),
+                    ),
+            )
+    }
+    /// The tab strip: 正在下载 / 已完成 / 失败 / 全部 with their counts, then the
+    /// search toggle and the blue "+" button, as Thunder's main window has them.
+    fn download_tabs(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let current = match self.view() {
+            View::Unfinished => 0,
+            View::Done => 1,
+            View::Failed => 2,
+            View::All => 3,
+            View::Category(_) | View::Custom(_) => 0,
+        };
+        let views = [
+            (View::Unfinished, tr("Downloading")),
+            (View::Done, tr("Finished")),
+            (View::Failed, tr("Failed")),
+            (View::All, tr("All")),
+        ];
+        let entity = cx.entity();
+        let tabs = views
+            .into_iter()
+            .enumerate()
+            .map(move |(ix, (view, label))| {
+                let count = match &view {
+                    View::Unfinished => self.count(|s| s != Status::Done),
+                    View::Done => self.count(|s| s == Status::Done),
+                    View::Failed => self.count(|s| s == Status::Failed),
+                    View::All => self.tasks.len().to_string(),
+                    View::Category(_) | View::Custom(_) => String::new(),
+                };
+                let active = ix == current;
+                let target = entity.clone();
+                let route = Route::Downloads(view.clone());
+                h_flex()
+                    .id(gpui_kit::SharedString::from(format!(
+                        "download-tab-{}",
+                        view.key()
+                    )))
+                    .gap(px(8.))
+                    .items_center()
+                    .cursor_pointer()
+                    .text_size(rems(1.25))
+                    .when(active, |this| this.font_semibold())
+                    .text_color(if active {
+                        t.text_primary
+                    } else {
+                        t.text_tertiary
+                    })
+                    .hover(move |s| s.text_color(t.text_primary))
+                    .on_click(move |_, _, cx| {
+                        let route = route.clone();
+                        target.update(cx, |shell, cx| shell.go(route, cx));
+                    })
+                    .child(label)
+                    .when(count != "0" && !count.is_empty(), |this| {
+                        this.child(
+                            div()
+                                .h(px(18.))
+                                .px(px(6.))
+                                .flex()
+                                .items_center()
+                                .rounded(px(4.))
+                                .bg(t.neutral_soft)
+                                .text_size(rems(0.6875))
+                                .text_color(t.text_tertiary)
+                                .child(count),
+                        )
+                    })
+            });
+        let search_shell = cx.entity();
+        let plus_shell = cx.entity();
+        h_flex()
+            .w_full()
+            .pt(px(46.))
+            .pb(px(16.))
+            .pl(layout::CONTENT_PAD_X)
+            .pr(px(24.))
+            .items_center()
+            .child(h_flex().items_center().gap(px(36.)).children(tabs))
+            .child(div().flex_1())
+            .when(self.search_open, |this| {
+                this.child(
+                    h_flex()
+                        .w(px(190.))
+                        .mr(px(10.))
+                        .child(Input::new(&self.search).w_full().small()),
+                )
+            })
+            .child(
+                div()
+                    .id("thunder-search")
+                    .w(px(40.))
+                    .h(px(40.))
+                    .flex_shrink_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .cursor_pointer()
+                    .on_click(move |_, window, cx| {
+                        let open = !search_shell.read(cx).search_open;
+                        search_shell.update(cx, |shell, cx| {
+                            shell.search_open = open;
+                            if open {
+                                let focus = shell.search.read(cx).focus_handle(cx);
+                                window.focus(&focus, cx);
+                            } else {
+                                shell.query.clear();
+                                shell.search.update(cx, |state, cx| {
+                                    state.set_value("", window, cx);
+                                });
+                            }
+                            cx.notify();
+                        });
+                    })
+                    .child(img(paths::TOOLBAR_SEARCH).w(px(40.)).h(px(40.))),
+            )
+            .child(
+                div()
+                    .id("thunder-new-task")
+                    .ml(px(6.))
+                    .w(px(40.))
+                    .h(px(40.))
+                    .flex_shrink_0()
+                    .rounded_full()
+                    .cursor_pointer()
+                    .on_click(move |_, window, cx| {
+                        plus_shell.update(cx, |shell, cx| shell.open_add(window, cx));
+                    })
+                    .child(img(paths::TOOLBAR_NEWTASK).w(px(40.)).h(px(40.))),
+            )
+            .into_any_element()
+    }
+    /// The group heading and the three grey pill actions (全部开始 / 全部暂停 /
+    /// 按时间排序) above the column labels.
+    fn download_toolbar(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let view = self.view();
+        let has_idle = self
+            .tasks
+            .iter()
+            .any(|task| matches!(task.status, Status::Paused | Status::Failed));
+        let has_active = self
+            .tasks
+            .iter()
+            .any(|task| task.status.is_active() || task.status == Status::Queued);
+        let start_shell = cx.entity();
+        let pause_shell = cx.entity();
+        let sort_shell = cx.entity();
+        let sort_arrow = if self.descending { "↓" } else { "↑" };
+        h_flex()
+            .w_full()
+            .pb(px(12.))
+            .pl(layout::CONTENT_PAD_X)
+            .pr(px(24.))
+            .items_center()
+            .child(
+                div()
+                    .text_size(rems(1.25))
+                    .font_semibold()
+                    .text_color(t.text_primary)
+                    .child(view.label()),
+            )
+            .child(div().flex_1())
+            .child(
+                pill_button(
+                    "download-start-all",
+                    paths::TOOLBAR_DOWNLOAD_START,
+                    tr("Start all"),
+                    has_idle,
+                    t,
+                )
+                .on_click(move |_, _, cx| {
+                    start_shell.update(cx, |shell, cx| shell.start_all_visible(cx));
+                }),
+            )
+            .child(
+                pill_button(
+                    "download-pause-all",
+                    paths::TOOLBAR_DOWNLOAD_PAUSE,
+                    tr("Pause all"),
+                    has_active,
+                    t,
+                )
+                .on_click(move |_, _, cx| {
+                    pause_shell.update(cx, |shell, cx| shell.pause_all_visible(cx));
+                }),
+            )
+            .child(
+                pill_button(
+                    "download-sort-time",
+                    paths::TOOLBAR_DOWNLOAD_SORT,
+                    tr("Sort by time"),
+                    true,
+                    t,
+                )
+                .on_click(move |_, _, cx| {
+                    sort_shell.update(cx, |shell, cx| {
+                        shell.sort = SortKey::Added;
+                        shell.descending = !shell.descending;
+                        cx.notify();
+                    });
+                }),
+            )
+            .child(
+                div()
+                    .ml(px(6.))
+                    .text_size(rems(0.75))
+                    .text_color(t.text_tertiary)
+                    .child(sort_arrow),
+            )
+            .into_any_element()
     }
     /// Runs a row menu's action on every download it was opened for. A menu
     /// opened inside a multi-selection acts on all of it; single-download
@@ -2467,8 +2705,7 @@ impl Shell {
             }
             MenuAction::Preview => {
                 for task in tasks.iter().filter(|task| {
-                    task.video_id.is_some()
-                        && !matches!(task.status, Status::Done | Status::Failed)
+                    task.video_id.is_some() && !matches!(task.status, Status::Done | Status::Failed)
                 }) {
                     self.preview_video(task, window, cx);
                 }
@@ -2535,10 +2772,8 @@ impl Shell {
                     && let Ok(mut clipboard) = arboard::Clipboard::new()
                     && clipboard.set_text(text).is_ok()
                 {
-                    window.push_notification(
-                        Notification::info(tr("Copied to the clipboard.")),
-                        cx,
-                    );
+                    window
+                        .push_notification(Notification::info(tr("Copied to the clipboard.")), cx);
                 }
             }
             MenuAction::ImportClipboard => {
@@ -2586,9 +2821,7 @@ impl Shell {
                 return;
             }
         };
-        let ext = growing
-            .container
-            .map_or("ts", |container| container.ext());
+        let ext = growing.container.map_or("ts", |container| container.ext());
         let file = task.path().with_extension(ext);
         let name = i18n::isolate(&task.name);
         let title = tr("Preview");
@@ -2660,19 +2893,27 @@ impl Shell {
                 &[("file", &name)],
             ),
             NoPreview::Helper(StreamHelper::Live) => fmt(
-                tr("{file} is a live stream being recorded: it can be played once the recording ends."),
+                tr(
+                    "{file} is a live stream being recorded: it can be played once the recording ends.",
+                ),
                 &[("file", &name)],
             ),
             NoPreview::Helper(_) => fmt(
-                tr("{file} is downloaded by the video tool itself: it can be played once it is done."),
+                tr(
+                    "{file} is downloaded by the video tool itself: it can be played once it is done.",
+                ),
                 &[("file", &name)],
             ),
             NoPreview::OneFile => fmt(
-                tr("{file} can't be played while it downloads: only a video that comes in pieces (HLS or DASH) is put together from its start as it comes."),
+                tr(
+                    "{file} can't be played while it downloads: only a video that comes in pieces (HLS or DASH) is put together from its start as it comes.",
+                ),
                 &[("file", &name)],
             ),
             NoPreview::Unknown => fmt(
-                tr("{file} can't be played while it downloads: its pieces are of a kind players don't open before they are made into a file."),
+                tr(
+                    "{file} can't be played while it downloads: its pieces are of a kind players don't open before they are made into a file.",
+                ),
                 &[("file", &name)],
             ),
             NoPreview::Finishing => fmt(
@@ -2680,10 +2921,7 @@ impl Shell {
                 &[("file", &name)],
             ),
         };
-        window.push_notification(
-            Notification::error(reason).title(tr("Preview")),
-            cx,
-        );
+        window.push_notification(Notification::error(reason).title(tr("Preview")), cx);
     }
 
     /// Torrent → Save .torrent file as... (#2813): the `.torrent` MDM keeps for
@@ -2758,7 +2996,7 @@ impl Shell {
     /// The selected download's properties, as a strip along the bottom of the
     /// list: what it is and how its segments stand on the left, its numbers in
     /// columns on the right.
-    pub(crate) fn detail(&self, t: &Tokens, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(crate) fn detail(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let body = self.shown().map(|task| self.detail_body(t, task, cx));
         v_flex()
             .w_full()
@@ -2774,6 +3012,7 @@ impl Shell {
             .py_3()
             .gap_2()
             .when_some(body, |this, body| this.child(body))
+            .into_any_element()
     }
     /// The torrent's own tabs, in the same properties area as its size and
     /// speed. `TabBar` owns selection, keyboard navigation and focus; the body
@@ -2824,13 +3063,7 @@ impl Shell {
             .border_color(t.border)
             .pt_2()
             .child(tabs)
-            .child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scrollbar()
-                    .child(body),
-            )
+            .child(div().flex_1().min_h_0().overflow_y_scrollbar().child(body))
             .into_any_element()
     }
 
@@ -2909,7 +3142,10 @@ impl Shell {
         let mut rows = v_flex().gap_0p5();
         // Files under no folder first (a single file, or loose files).
         for index in &order {
-            if let Some(file) = files.iter().find(|file| file.index == *index && !file.path.contains(['/', '\\'])) {
+            if let Some(file) = files
+                .iter()
+                .find(|file| file.index == *index && !file.path.contains(['/', '\\']))
+            {
                 let entry = self.file_row(
                     t, cx, row, job, file, index, &levels, &picked, &order, multiple,
                 );
@@ -2921,7 +3157,10 @@ impl Shell {
             let prefix = format!("{folder}/");
             for file in files {
                 let path = file.path.replace('\\', "/");
-                let parent = path.rsplit_once('/').map(|(parent, _)| parent).unwrap_or("");
+                let parent = path
+                    .rsplit_once('/')
+                    .map(|(parent, _)| parent)
+                    .unwrap_or("");
                 if parent == folder {
                     let entry = self.file_row(
                         t,
@@ -2940,11 +3179,7 @@ impl Shell {
             }
             let _ = prefix;
         }
-        v_flex()
-            .gap_1()
-            .child(head)
-            .child(rows)
-            .into_any_element()
+        v_flex().gap_1().child(head).child(rows).into_any_element()
     }
 
     /// A folder row in the Files tab (#2908, #3069): a click picks every file
@@ -2980,7 +3215,9 @@ impl Shell {
         let shell = cx.entity();
         let folder_owned = folder.to_owned();
         h_flex()
-            .id(ElementId::Name(format!("torrent-folder-{row}-{folder_owned}").into()))
+            .id(ElementId::Name(
+                format!("torrent-folder-{row}-{folder_owned}").into(),
+            ))
             .gap_3()
             .px_2()
             .py_1()
@@ -3055,17 +3292,19 @@ impl Shell {
                 if multiple && let Some(index) = first {
                     let shell = shell.clone();
                     let old = old.clone();
-                    menu = menu.separator().item(
-                        PopupMenuItem::new(tr("Rename...")).on_click(move |_, window, app| {
-                            let shell = shell.clone();
-                            let old = old.clone();
-                            shell.update(app, |shell, cx| {
-                                shell.open_rename_torrent_file(
-                                    job, index, depth, &old, window, cx,
-                                );
-                            });
-                        }),
-                    );
+                    menu = menu
+                        .separator()
+                        .item(PopupMenuItem::new(tr("Rename...")).on_click(
+                            move |_, window, app| {
+                                let shell = shell.clone();
+                                let old = old.clone();
+                                shell.update(app, |shell, cx| {
+                                    shell.open_rename_torrent_file(
+                                        job, index, depth, &old, window, cx,
+                                    );
+                                });
+                            },
+                        ));
                 }
                 menu
             })
@@ -3077,12 +3316,11 @@ impl Shell {
                     .font_semibold()
                     .child(format!("{folder}/")),
             )
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(t.text_tertiary)
-                    .child(tn(members.len() as u64, "{n} file", "{n} files")),
-            )
+            .child(div().text_xs().text_color(t.text_tertiary).child(tn(
+                members.len() as u64,
+                "{n} file",
+                "{n} files",
+            )))
             .into_any_element()
     }
 
@@ -3141,7 +3379,9 @@ impl Shell {
         let picked_owned = picked.to_vec();
         let current_chosen = chosen;
         h_flex()
-            .id(ElementId::Name(format!("torrent-file-row-{row}-{index}").into()))
+            .id(ElementId::Name(
+                format!("torrent-file-row-{row}-{index}").into(),
+            ))
             .gap_3()
             .px_2()
             .py_1()
@@ -3212,8 +3452,7 @@ impl Shell {
                         if each == FilePriority::Skip {
                             !chosen
                         } else {
-                            chosen
-                                && mdm_core::torrent::level_at(&levels_owned, *target) == each
+                            chosen && mdm_core::torrent::level_at(&levels_owned, *target) == each
                         }
                     });
                     let shell = shell.clone();
@@ -3234,8 +3473,9 @@ impl Shell {
                 if can_rename {
                     let shell = shell.clone();
                     let old = old.clone();
-                    menu = menu.separator().item(
-                        PopupMenuItem::new(tr("Rename...")).on_click(
+                    menu = menu
+                        .separator()
+                        .item(PopupMenuItem::new(tr("Rename...")).on_click(
                             move |_, window, app| {
                                 let shell = shell.clone();
                                 let old = old.clone();
@@ -3245,8 +3485,7 @@ impl Shell {
                                     );
                                 });
                             },
-                        ),
-                    );
+                        ));
                 }
                 let _ = current_chosen;
                 menu
@@ -3258,45 +3497,38 @@ impl Shell {
                     ))
                     .w_full()
                     .tooltip(file.path.clone())
-                    .child(
-                        div()
-                            .w_full()
-                            .min_w_0()
-                            .truncate()
-                            .child(file.path.clone()),
-                    )
+                    .child(div().w_full().min_w_0().truncate().child(file.path.clone()))
                     .checked(chosen)
                     .small()
-                    .on_change(cx.listener(move |this, on: &bool, window, cx| {
-                        let files = &this.torrent_details.swarm.files;
-                        let mut next: Vec<usize> = files
-                            .iter()
-                            .filter(|f| f.chosen)
-                            .map(|f| f.index)
-                            .collect();
-                        if *on {
-                            if !next.contains(&index) {
-                                next.push(index);
+                    .on_change(cx.listener(
+                        move |this, on: &bool, window, cx| {
+                            let files = &this.torrent_details.swarm.files;
+                            let mut next: Vec<usize> =
+                                files.iter().filter(|f| f.chosen).map(|f| f.index).collect();
+                            if *on {
+                                if !next.contains(&index) {
+                                    next.push(index);
+                                }
+                            } else {
+                                next.retain(|each| *each != index);
+                                if next.is_empty() {
+                                    // A torrent of nothing can't be downloaded:
+                                    // keep the last file ticked.
+                                    return;
+                                }
+                                this.set_files_levels(row, &[index], FilePriority::Skip);
                             }
-                        } else {
-                            next.retain(|each| *each != index);
-                            if next.is_empty() {
-                                // A torrent of nothing can't be downloaded:
-                                // keep the last file ticked.
-                                return;
+                            let reopened = this.apply_files_choice(row, next, cx);
+                            if reopened {
+                                window.push_notification(
+                                    Notification::info(tr(
+                                        "No longer complete: Resume downloads the files ticked now",
+                                    )),
+                                    cx,
+                                );
                             }
-                            this.set_files_levels(row, &[index], FilePriority::Skip);
-                        }
-                        let reopened = this.apply_files_choice(row, next, cx);
-                        if reopened {
-                            window.push_notification(
-                                Notification::info(tr(
-                                    "No longer complete: Resume downloads the files ticked now",
-                                )),
-                                cx,
-                            );
-                        }
-                    })),
+                        },
+                    )),
                 ),
             )
             .child(
@@ -3306,12 +3538,7 @@ impl Shell {
                     .text_color(t.text_secondary)
                     .child(bytes(file.size)),
             )
-            .child(
-                div()
-                    .w(rems(TORRENT_FILE_DONE_W))
-                    .text_right()
-                    .child(done),
-            )
+            .child(div().w(rems(TORRENT_FILE_DONE_W)).text_right().child(done))
             .child(
                 div()
                     .w(rems(TORRENT_FILE_PRIORITY_W))
@@ -3337,7 +3564,8 @@ impl Shell {
         let Some(task) = self.tasks.iter_mut().find(|task| task.id == row) else {
             return;
         };
-        let levels = mdm_core::torrent::levels_with_many(&task.torrent_priorities, indexes, priority);
+        let levels =
+            mdm_core::torrent::levels_with_many(&task.torrent_priorities, indexes, priority);
         task.torrent_priorities = levels.clone();
         let job = task.torrent_id;
         if let (Some(job), Some(hub)) = (job, &self.torrent) {
@@ -3502,11 +3730,7 @@ impl Shell {
 
     /// F2 in the Files tab (#3069): the one picked file or folder asks for a
     /// new name.
-    pub(crate) fn rename_picked_file(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn rename_picked_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(job) = self.shown().and_then(|task| task.torrent_id) else {
             return;
         };
@@ -3634,11 +3858,12 @@ impl Shell {
             .overflow_y_scrollbar();
         let mut first_row = h_flex()
             .gap_6()
-            .child(div().flex_1().min_w_0().child(field(
-                t,
-                tr("Connection"),
-                connection_text,
-            )))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(field(t, tr("Connection"), connection_text)),
+            )
             .child(div().flex_1().min_w_0().child(field(
                 t,
                 tr("Transfer rate"),
@@ -3668,21 +3893,24 @@ impl Shell {
         numbers = numbers.child(
             h_flex()
                 .gap_6()
-                .child(div().flex_1().min_w_0().child(field(
-                    t,
-                    tr("Status"),
-                    status.to_owned(),
-                )))
-                .child(div().flex_1().min_w_0().child(field(
-                    t,
-                    tr("File size"),
-                    size.clone(),
-                )))
-                .child(div().flex_1().min_w_0().child(field(
-                    t,
-                    tr("Time left"),
-                    left,
-                ))),
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(field(t, tr("Status"), status.to_owned())),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(field(t, tr("File size"), size.clone())),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(field(t, tr("Time left"), left)),
+                ),
         );
         numbers = numbers.child(
             h_flex()
@@ -3729,16 +3957,18 @@ impl Shell {
             numbers = numbers.child(
                 h_flex()
                     .gap_6()
-                    .child(div().flex_1().min_w_0().child(field(
-                        t,
-                        tr("Time taken"),
-                        time,
-                    )))
-                    .child(div().flex_1().min_w_0().child(field(
-                        t,
-                        tr("Average speed"),
-                        average,
-                    ))),
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(field(t, tr("Time taken"), time)),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(field(t, tr("Average speed"), average)),
+                    ),
             );
         }
         numbers = numbers.child(field(
@@ -3831,9 +4061,7 @@ fn torrent_general(
     let rows = vec![
         (
             tr("Info hash"),
-            task.torrent_hash
-                .clone()
-                .unwrap_or_else(|| "—".to_owned()),
+            task.torrent_hash.clone().unwrap_or_else(|| "—".to_owned()),
         ),
         (
             tr("Pieces"),
@@ -3990,7 +4218,13 @@ impl Shell {
                             .text_color(t.text_secondary)
                             .child(if peer.encrypted { tr("Yes") } else { "" }),
                     )
-                    .child(div().flex_1().min_w_0().truncate().child(bytes(peer.fetched)))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .child(bytes(peer.fetched)),
+                    )
                     .child(div().w(rems(7.0)).text_right().child(bytes(peer.uploaded))),
             );
         }
@@ -4084,17 +4318,15 @@ impl Shell {
                         let remove_shell = shell.clone();
                         let edit_tracker = tracker.clone();
                         let remove_tracker = tracker.clone();
-                        menu.item(
-                            PopupMenuItem::new(tr("Edit tracker")).on_click(
-                                move |_, window, app| {
-                                    let shell = edit_shell.clone();
-                                    let tracker = edit_tracker.clone();
-                                    let _ = shell.update(app, |shell, cx| {
-                                        shell.open_edit_tracker(id, &tracker, window, cx);
-                                    });
-                                },
-                            ),
-                        )
+                        menu.item(PopupMenuItem::new(tr("Edit tracker")).on_click(
+                            move |_, window, app| {
+                                let shell = edit_shell.clone();
+                                let tracker = edit_tracker.clone();
+                                let _ = shell.update(app, |shell, cx| {
+                                    shell.open_edit_tracker(id, &tracker, window, cx);
+                                });
+                            },
+                        ))
                         .item(
                             PopupMenuItem::new(tr("Remove tracker")).on_click(
                                 move |_, _window, app| {
@@ -4107,15 +4339,14 @@ impl Shell {
                             ),
                         )
                     })
-                    .child(
-                        div()
-                            .min_w_0()
-                            .truncate()
-                            .child(shown_tracker),
-                    ),
+                    .child(div().min_w_0().truncate().child(shown_tracker)),
             );
         }
-        v_flex().gap_1().child(header).child(rows).into_any_element()
+        v_flex()
+            .gap_1()
+            .child(header)
+            .child(rows)
+            .into_any_element()
     }
 }
 
@@ -4160,13 +4391,7 @@ fn torrent_pieces(t: &Tokens, detail: &TorrentDetails) -> AnyElement {
     let legend_item = |color, label: &'static str| {
         h_flex()
             .gap_1()
-            .child(
-                div()
-                    .w(rems(0.5))
-                    .h(rems(0.5))
-                    .rounded_full()
-                    .bg(color),
-            )
+            .child(div().w(rems(0.5)).h(rems(0.5)).rounded_full().bg(color))
             .child(tr(label))
     };
     v_flex()
@@ -4228,7 +4453,10 @@ mod tests {
     fn an_empty_final_url_falls_back_to_the_source() {
         assert_eq!(fetch_url(&with_final(None)), "https://site.test/a.bin");
         assert_eq!(fetch_url(&with_final(Some(""))), "https://site.test/a.bin");
-        assert_eq!(fetch_url(&with_final(Some("   "))), "https://site.test/a.bin");
+        assert_eq!(
+            fetch_url(&with_final(Some("   "))),
+            "https://site.test/a.bin"
+        );
     }
 
     #[test]

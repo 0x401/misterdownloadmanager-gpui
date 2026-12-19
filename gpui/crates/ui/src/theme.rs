@@ -75,6 +75,10 @@ pub struct Tokens {
     pub progress_paused: Rgba,
     /// The veil over the main content behind the right-hand properties panel.
     pub panel_scrim: Rgba,
+    /// A row in the right-click menu under the pointer (Thunder's #F7F7F7 pill).
+    pub menu_hover: Rgba,
+    /// A disabled row in the right-click menu.
+    pub menu_disabled: Rgba,
 }
 
 /// Light: Thunder's palette — white canvas, a cool grey sidebar, one blue
@@ -114,6 +118,8 @@ pub fn light() -> Tokens {
         row_selected: rgb(0xecf3ff),
         progress_paused: rgb(0xb4b4b4),
         panel_scrim: rgba(0x00000029),
+        menu_hover: rgb(0xf3f3f3),
+        menu_disabled: rgb(0x8b8b8b),
     }
 }
 
@@ -156,6 +162,8 @@ pub fn dark() -> Tokens {
         row_selected: rgb(0x242b37),
         progress_paused: rgb(0x5d5d5d),
         panel_scrim: rgba(0x00000073),
+        menu_hover: rgb(0x2e2f30),
+        menu_disabled: rgb(0x707070),
     }
 }
 

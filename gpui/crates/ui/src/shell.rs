@@ -464,6 +464,10 @@ pub struct Shell {
     pub(crate) hover_tip: Option<(String, Point<Pixels>)>,
     /// The row under the pointer: its size lane swaps to the action buttons.
     pub(crate) hover_row: Option<u64>,
+    /// The task whose right-hand properties panel is open (任务详情 / 文件数 link).
+    pub(crate) detail_panel: Option<u64>,
+    /// The row's right-click menu, drawn in Thunder's compact style.
+    pub(crate) row_menu: Option<RowMenuState>,
     pub(crate) last_tick: Option<u32>,
     /// Self-opened pop-ups held while this window was full-screen (#1773).
     pub(crate) held_popups: Vec<String>,
@@ -864,6 +868,8 @@ fn start_route() -> Route {
 /// What a row menu can do.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum MenuAction {
+    Start,
+    Pause,
     Open,
     Reveal,
     CopyLink,
@@ -911,6 +917,23 @@ pub(crate) enum MenuAction {
     DeleteMissing,
     Trash,
     Remove,
+    /// 任务详情: open the right-hand properties panel on 属性详情.
+    TaskDetails,
+}
+
+/// One entry of the custom Thunder-style row menu; `None` is a separator.
+#[derive(Clone)]
+pub(crate) struct RowMenuEntry {
+    pub(crate) label: String,
+    pub(crate) enabled: bool,
+    pub(crate) action: MenuAction,
+}
+
+#[derive(Clone)]
+pub(crate) struct RowMenuState {
+    pub(crate) targets: Vec<u64>,
+    pub(crate) position: Point<Pixels>,
+    pub(crate) entries: Vec<Option<RowMenuEntry>>,
 }
 
 /// What the sidebar's category menu can do (the original's Categories
@@ -1620,6 +1643,8 @@ impl Shell {
             done_filter_open: false,
             hover_tip: None,
             hover_row: None,
+            detail_panel: None,
+            row_menu: None,
             last_tick: None,
             bounds_dirty: false,
             bounds_saved: std::time::Instant::now(),
@@ -1836,6 +1861,8 @@ impl Shell {
         }
         self.sort_menu_open = false;
         self.done_filter_open = false;
+        self.row_menu = None;
+        self.detail_panel = None;
         self.hover_tip = None;
         self.hover_row = None;
         self.route = route;
@@ -2189,9 +2216,6 @@ impl Shell {
     pub(crate) fn select(&mut self, pick: Pick, cx: &mut Context<Self>) {
         let rows = self.row_ids();
         self.selection.apply(pick, &rows);
-        // Selecting a row opens its 属性详情; only the torrent file-count link
-        // switches the panel to 文件列表.
-        self.torrent_details.panel_tab = downloads::PanelTab::Details;
         cx.notify();
     }
     /// The task the detail panel describes: the focused row when it is in the

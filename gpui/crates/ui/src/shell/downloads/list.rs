@@ -6,7 +6,6 @@
 //! [`handle_click`] into [`Shell::select`], the row menu is built by
 //! [`Shell::context_menu_for`] and dispatches through [`Shell::menu_do`].
 
-use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::component::{h_flex, v_flex};
 use mdm_core::i18n::{fmt, integer, t as tr, tc};
 use mdm_core::{Category, Pick, Status, Task, bytes, rate};
@@ -330,10 +329,15 @@ fn task_row(
                 }
             });
         })
-        .context_menu(move |menu, window, cx| {
-            let menu_shell = menu_shell.clone();
-            menu_shell.update(cx, |shell, cx| shell.context_menu_for(id, menu, window, cx))
-        })
+        .on_mouse_down(
+            MouseButton::Right,
+            move |event: &MouseDownEvent, window, cx| {
+                let position = event.position;
+                menu_shell.update(cx, |shell, cx| {
+                    shell.open_row_menu(id, position, window, cx)
+                });
+            },
+        )
         .child(
             img(icon_for(task))
                 .w(px(34.))
@@ -789,23 +793,26 @@ fn shell_tc(context: &str, source: &'static str) -> &'static str {
     mdm_core::i18n::tc(context, source)
 }
 
-/// One row menu entry: the action runs on every download the menu was opened
-/// for, and is left out when it can't be taken.
-fn menu_item(
-    menu: PopupMenu,
+/// Add one actionable entry to the row menu, skipping it when unavailable.
+fn push_menu_item(
+    entries: &mut Vec<Option<RowMenuEntry>>,
     label: String,
     enabled: bool,
     action: MenuAction,
-    targets: Vec<u64>,
-    shell: Entity<Shell>,
-) -> PopupMenu {
-    if !enabled {
-        return menu;
+) {
+    if enabled {
+        entries.push(Some(RowMenuEntry {
+            label,
+            enabled: true,
+            action,
+        }));
     }
-    menu.item(PopupMenuItem::new(label).on_click(move |_, window, cx| {
-        let ids = targets.clone();
-        let _ = shell.update(cx, |shell, cx| shell.menu_do(action, ids, window, cx));
-    }))
+}
+
+fn push_menu_sep(entries: &mut Vec<Option<RowMenuEntry>>) {
+    if !entries.is_empty() && !matches!(entries.last(), Some(None)) {
+        entries.push(None);
+    }
 }
 
 /// The downloads a right-click acts on: the whole selection when the row is in
@@ -819,81 +826,18 @@ fn menu_targets(ids: &[u64], hovered: u64) -> Vec<u64> {
 }
 
 impl Shell {
-    /// The right-click menu of one download row: the same entries the table
-    /// delegate offered, built against the current selection.
-    pub(crate) fn context_menu_for(
+    /// Right-click on a row: select it (keeping a multi-selection the row is
+    /// already part of), build the Thunder-style menu for it, and show it at
+    /// the pointer.
+    pub(crate) fn open_row_menu(
         &mut self,
         row_id: u64,
-        menu: PopupMenu,
+        position: Point<Pixels>,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> PopupMenu {
+    ) {
         let Some(row_index) = self.tasks.iter().position(|task| task.id == row_id) else {
-            return menu;
-        };
-        let shell = cx.entity();
-        let (
-            targets,
-            single,
-            done,
-            reveal,
-            has_link,
-            can_redownload,
-            any_idle,
-            is_torrent,
-            any_done,
-            can_share,
-            can_connections,
-            can_request,
-            can_refresh,
-            can_preview,
-            chosen_exportable,
-        ) = {
-            let targets = menu_targets(self.selection.ids(), row_id);
-            let chosen: Vec<&Task> = targets
-                .iter()
-                .filter_map(|id| self.tasks.iter().find(|task| task.id == *id))
-                .collect();
-            let single = chosen.len() == 1;
-            let done = single && chosen[0].status == Status::Done;
-            let reveal = single && (done || chosen[0].torrent_id.is_some());
-            let has_link = chosen.iter().any(|task| !task.source.is_empty());
-            let can_redownload = single && chosen[0].can_redownload();
-            let any_idle = chosen.iter().any(|task| !task.status.is_active());
-            let is_torrent = single
-                && chosen[0]
-                    .torrent_hash
-                    .as_deref()
-                    .is_some_and(|hash| mdm_core::torrent::kept_torrent(hash).is_some());
-            let can_share = single && chosen[0].torrent_id.is_some();
-            let can_connections = single
-                && chosen[0]
-                    .connections_now(self.settings.connections())
-                    .is_some();
-            let can_request = single && chosen[0].request_editable();
-            let can_refresh = single && chosen[0].refreshable();
-            let can_preview = single
-                && chosen[0].video_id.is_some()
-                && !matches!(chosen[0].status, Status::Done | Status::Failed);
-            let chosen_exportable = single && mdm_core::partpack::exportable(chosen[0]);
-            let any_done = self.tasks.iter().any(|task| task.status == Status::Done);
-            (
-                targets,
-                single,
-                done,
-                reveal,
-                has_link,
-                can_redownload,
-                any_idle,
-                is_torrent,
-                any_done,
-                can_share,
-                can_connections,
-                can_request,
-                can_refresh,
-                can_preview,
-                chosen_exportable,
-            )
+            return;
         };
         let pos = self
             .visible()
@@ -907,180 +851,197 @@ impl Shell {
             Pick::Only(pos)
         };
         self.select(pick, cx);
+        let targets = menu_targets(self.selection.ids(), row_id);
+        let entries = self.row_menu_entries(&targets);
+        self.row_menu = Some(RowMenuState {
+            targets,
+            position,
+            entries,
+        });
+        cx.notify();
+    }
 
-        let top_any = done
-            || reveal
-            || has_link
-            || single
-            || can_connections
-            || can_request
-            || can_refresh
-            || can_preview
-            || is_torrent
-            || can_share
-            || any_done;
-        let menu = menu_item(
-            menu,
+    /// The entries of one row's menu, in Thunder's order: 开始/暂停任务 at the
+    /// top (the unavailable one greyed), then the file commands, the list
+    /// commands, the recycle/remove pair and 任务详情 last.
+    fn row_menu_entries(&self, targets: &[u64]) -> Vec<Option<RowMenuEntry>> {
+        let chosen: Vec<&Task> = targets
+            .iter()
+            .filter_map(|id| self.tasks.iter().find(|task| task.id == *id))
+            .collect();
+        let single = chosen.len() == 1;
+        let done = single && chosen[0].status == Status::Done;
+        let reveal = single && (done || chosen[0].torrent_id.is_some());
+        let has_link = chosen.iter().any(|task| !task.source.is_empty());
+        let can_redownload = single && chosen[0].can_redownload();
+        let any_idle = chosen.iter().any(|task| !task.status.is_active());
+        let any_active = chosen.iter().any(|task| task.status.is_active());
+        let is_torrent = single
+            && chosen[0]
+                .torrent_hash
+                .as_deref()
+                .is_some_and(|hash| mdm_core::torrent::kept_torrent(hash).is_some());
+        let can_share = single && chosen[0].torrent_id.is_some();
+        let can_connections = single
+            && chosen[0]
+                .connections_now(self.settings.connections())
+                .is_some();
+        let can_request = single && chosen[0].request_editable();
+        let can_refresh = single && chosen[0].refreshable();
+        let can_preview = single
+            && chosen[0].video_id.is_some()
+            && !matches!(chosen[0].status, Status::Done | Status::Failed);
+        let chosen_exportable = single && mdm_core::partpack::exportable(chosen[0]);
+        let any_done = self.tasks.iter().any(|task| task.status == Status::Done);
+
+        let mut entries: Vec<Option<RowMenuEntry>> = Vec::new();
+        entries.push(Some(RowMenuEntry {
+            label: tr("Start task").to_owned(),
+            enabled: any_idle,
+            action: MenuAction::Start,
+        }));
+        entries.push(Some(RowMenuEntry {
+            label: tr("Pause task").to_owned(),
+            enabled: any_active,
+            action: MenuAction::Pause,
+        }));
+        push_menu_sep(&mut entries);
+
+        let before = entries.len();
+        push_menu_item(
+            &mut entries,
             tc("menu", "Open").to_owned(),
             done,
             MenuAction::Open,
-            targets.clone(),
-            shell.clone(),
         );
-        let menu = menu_item(
-            menu,
+        push_menu_item(
+            &mut entries,
             tr("Open folder").to_owned(),
             reveal,
             MenuAction::Reveal,
-            targets.clone(),
-            shell.clone(),
         );
-        let menu = menu_item(
-            menu,
+        push_menu_item(
+            &mut entries,
             shell_tc("menu", "Preview").to_owned(),
             can_preview,
             MenuAction::Preview,
-            targets.clone(),
-            shell.clone(),
         );
-        let menu = menu_item(
-            menu,
+        push_menu_item(
+            &mut entries,
             shell_tc("extension", "Copy link").to_owned(),
             has_link,
             MenuAction::CopyLink,
-            targets.clone(),
-            shell.clone(),
         );
-        let menu = menu_item(
-            menu,
+        push_menu_item(
+            &mut entries,
             tr("Redownload").to_owned(),
             can_redownload,
             MenuAction::Redownload,
-            targets.clone(),
-            shell.clone(),
         );
-        let menu = menu_item(
-            menu,
+        push_menu_item(
+            &mut entries,
             tr("Verify checksum").to_owned(),
             single,
             MenuAction::VerifyChecksum,
-            targets.clone(),
-            shell.clone(),
         );
-        let menu = menu_item(
-            menu,
+        push_menu_item(
+            &mut entries,
             tr("Number of connections:").to_owned(),
             can_connections,
             MenuAction::Connections,
-            targets.clone(),
-            shell.clone(),
         );
-        let menu = menu_item(
-            menu,
+        push_menu_item(
+            &mut entries,
             tr("Connection...").to_owned(),
             can_request,
             MenuAction::RequestSettings,
-            targets.clone(),
-            shell.clone(),
         );
-        let menu = menu_item(
-            menu,
+        push_menu_item(
+            &mut entries,
             tr("Refresh download address").to_owned(),
             can_refresh,
             MenuAction::RefreshAddress,
-            targets.clone(),
-            shell.clone(),
         );
-        let menu = menu_item(
-            menu,
+        push_menu_item(
+            &mut entries,
             shell_tc("menu", "Save .torrent file as...").to_owned(),
             is_torrent,
             MenuAction::SaveTorrent,
-            targets.clone(),
-            shell.clone(),
         );
-        let menu = menu_item(
-            menu,
+        push_menu_item(
+            &mut entries,
             shell_tc("menu", "Share limits...").to_owned(),
             can_share,
             MenuAction::ShareLimits,
-            targets.clone(),
-            shell.clone(),
         );
-        let menu = menu_item(
-            menu,
+        push_menu_item(
+            &mut entries,
             shell_tc("menu", "Delete Missing").to_owned(),
             any_done,
             MenuAction::DeleteMissing,
-            targets.clone(),
-            shell.clone(),
         );
-        let menu = if top_any { menu.separator() } else { menu };
-        let menu = menu_item(
-            menu,
+        if entries.len() > before {
+            push_menu_sep(&mut entries);
+        }
+
+        push_menu_item(
+            &mut entries,
             tr("Copy all addresses to clipboard").to_owned(),
             true,
             MenuAction::CopyAllAddresses,
-            targets.clone(),
-            shell.clone(),
         );
-        let menu = menu_item(
-            menu,
+        push_menu_item(
+            &mut entries,
             tr("Add batch download from clipboard").to_owned(),
             true,
             MenuAction::ImportClipboard,
-            targets.clone(),
-            shell.clone(),
         );
-        let menu = menu_item(
-            menu,
+        push_menu_item(
+            &mut entries,
             tr("Export download list").to_owned(),
             true,
             MenuAction::ExportListBackup,
-            targets.clone(),
-            shell.clone(),
         );
-        let menu = menu_item(
-            menu,
+        push_menu_item(
+            &mut entries,
             tr("Import download list").to_owned(),
             true,
             MenuAction::ImportListBackup,
-            targets.clone(),
-            shell.clone(),
         );
-        let menu = menu_item(
-            menu,
+        push_menu_item(
+            &mut entries,
             tr("Export unfinished download...").to_owned(),
             single && chosen_exportable,
             MenuAction::ExportUnfinished,
-            targets.clone(),
-            shell.clone(),
         );
-        let menu = menu_item(
-            menu,
+        push_menu_item(
+            &mut entries,
             tr("Import unfinished download...").to_owned(),
             true,
             MenuAction::ImportUnfinished,
-            targets.clone(),
-            shell.clone(),
         );
-        let menu = if any_idle { menu.separator() } else { menu };
-        let menu = menu_item(
-            menu,
-            shell_tc("menu", "Remove with files").to_owned(),
-            any_idle,
-            MenuAction::Trash,
-            targets.clone(),
-            shell.clone(),
-        );
-        menu_item(
-            menu,
-            shell_tc("menu", "Remove").to_owned(),
-            any_idle,
-            MenuAction::Remove,
-            targets,
-            shell,
-        )
+        if any_idle {
+            push_menu_sep(&mut entries);
+            push_menu_item(
+                &mut entries,
+                shell_tc("menu", "Remove with files").to_owned(),
+                true,
+                MenuAction::Trash,
+            );
+            push_menu_item(
+                &mut entries,
+                shell_tc("menu", "Remove").to_owned(),
+                true,
+                MenuAction::Remove,
+            );
+        }
+        push_menu_sep(&mut entries);
+        entries.push(Some(RowMenuEntry {
+            label: tr("Task details").to_owned(),
+            enabled: true,
+            action: MenuAction::TaskDetails,
+        }));
+        entries
     }
 }
 

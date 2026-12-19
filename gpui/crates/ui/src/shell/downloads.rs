@@ -973,10 +973,12 @@ impl Shell {
             return;
         }
 
-        if key == "escape"
-            && self.selection.ids().len() == 1
-            && self.shown().is_some()
-        {
+        if key == "escape" && self.row_menu.is_some() {
+            self.row_menu = None;
+            cx.notify();
+            return;
+        }
+        if key == "escape" && self.detail_panel.is_some() {
             self.close_torrent_panel(cx);
             return;
         }
@@ -1027,10 +1029,10 @@ impl Shell {
         // F2 renames the one picked file or folder, ⌘A picks them all (#3133,
         // #3069). A pick comes first (a click on a row), so the list's keys
         // keep working when nothing in the tab is picked.
-        let files_tab = self.selection.ids().len() == 1
+        let files_tab = self.detail_panel.is_some()
             && self.torrent_details.panel_tab == PanelTab::Files
             && self
-                .shown()
+                .panel_task()
                 .is_some_and(|task| task.torrent_id.is_some() || task.torrent_hash.is_some());
         if files_tab && !self.torrent_details.picked.is_empty() {
             match (key, command) {
@@ -1979,7 +1981,12 @@ impl Shell {
         }
         // The inspector follows the row the properties strip describes, not
         // whichever torrent happens to update first this tick.
-        let selected = self.shown().and_then(|task| task.torrent_id);
+        let panel_task = self
+            .detail_panel
+            .and_then(|id| self.tasks.iter().find(|task| task.id == id));
+        let selected = panel_task
+            .or_else(|| self.shown())
+            .and_then(|task| task.torrent_id);
         let updates: Vec<(u64, mdm_core::torrent::Progress)> = self
             .tasks
             .iter()
@@ -2188,6 +2195,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         self.selection.set(task_id);
+        self.detail_panel = Some(task_id);
         self.torrent_details.panel_tab = PanelTab::Files;
         self.torrent_details.info_tab = InfoTab::Peers;
         self.torrent_details.task_id = (job != 0).then_some(job);
@@ -2201,9 +2209,31 @@ impl Shell {
         cx.notify();
     }
 
-    /// Close the properties panel and clear the row it selected.
+    /// 任务详情 from the row menu: open the panel on 属性详情 for that task.
+    pub(crate) fn open_task_details(&mut self, task_id: u64, cx: &mut Context<Self>) {
+        let job = self
+            .tasks
+            .iter()
+            .find(|task| task.id == task_id)
+            .and_then(|task| task.torrent_id);
+        self.selection.set(task_id);
+        self.detail_panel = Some(task_id);
+        self.torrent_details.panel_tab = PanelTab::Details;
+        self.torrent_details.info_tab = InfoTab::Peers;
+        self.torrent_details.task_id = job;
+        self.torrent_details.picked.clear();
+        self.torrent_details.anchor = None;
+        self.torrent_details.swarm = match (job, &self.torrent) {
+            (Some(job), Some(hub)) => hub.swarm(job).unwrap_or_default(),
+            _ => mdm_core::torrent::Swarm::default(),
+        };
+        cx.notify();
+    }
+
+    /// Close the properties panel; the row the user selected stays selected,
+    /// as Thunder leaves it.
     pub(crate) fn close_torrent_panel(&mut self, cx: &mut Context<Self>) {
-        self.selection.retain(&[]);
+        self.detail_panel = None;
         self.torrent_details.panel_tab = PanelTab::Details;
         self.torrent_details.task_id = None;
         self.torrent_details.swarm = mdm_core::torrent::Swarm::default();
@@ -2212,14 +2242,15 @@ impl Shell {
         cx.notify();
     }
 
-    /// The task the right-hand panel describes: the single selected row in
-    /// the current view, and nothing when zero or several rows are marked.
+    /// The task the right-hand panel describes (opened by 任务详情 or the
+    /// torrent file-count link), not simply the selected row.
     fn panel_task(&self) -> Option<&Task> {
-        if self.selection.ids().len() == 1 {
-            self.shown()
-        } else {
-            None
-        }
+        let id = self.detail_panel?;
+        let visible = self.visible();
+        visible
+            .iter()
+            .find(|ix| self.tasks[**ix].id == id)
+            .map(|ix| &self.tasks[*ix])
     }
 
     /// The right-hand slide-out properties panel (属性详情 / 文件列表), with
@@ -2537,6 +2568,7 @@ impl Shell {
                     panel_pill(
                         gpui_kit::SharedString::from(format!("panel-view-{}", task.id)),
                         tr("View").to_owned(),
+                        true,
                         t,
                     )
                     .on_click(move |_, _, _| {
@@ -2570,6 +2602,7 @@ impl Shell {
                         panel_pill(
                             gpui_kit::SharedString::from(format!("panel-copy-{}", task.id)),
                             tr("Copy").to_owned(),
+                            true,
                             t,
                         )
                         .on_click(move |_, window, cx| {
@@ -2746,7 +2779,6 @@ impl Shell {
             let chosen = file.chosen;
             let path = file.path.clone();
             let normalized = path.replace('\\', "/");
-            let is_picked = picked.contains(&index);
             let pct = if file.size > 0 {
                 file.done as f64 / file.size as f64 * 100.0
             } else {
@@ -2761,6 +2793,7 @@ impl Shell {
                 pct
             );
             let full_path = task.dir.join(&path);
+            let can_open = file.size > 0 && file.done >= file.size;
             let leaf_depth = normalized.split('/').count().saturating_sub(1);
             let old_name = normalized.rsplit('/').next().unwrap_or(&normalized).to_owned();
             let files_for_menu = files.clone();
@@ -2776,7 +2809,6 @@ impl Shell {
                     .flex_shrink_0()
                     .gap(px(12.))
                     .items_center()
-                    .when(is_picked, |this| this.bg(t.row_selected))
                     .cursor_context_menu()
                     .on_mouse_down(
                         MouseButton::Right,
@@ -2902,18 +2934,24 @@ impl Shell {
                                     .child(sub),
                             ),
                     )
-                    .child(
-                        panel_pill(
+                    .child({
+                        let open = panel_pill(
                             gpui_kit::SharedString::from(format!(
                                 "panel-open-{row}-{index}"
                             )),
                             tr("Open").to_owned(),
+                            can_open,
                             t,
-                        )
-                        .on_click(move |_, _, _| {
-                            open_with(&full_path, false);
-                        }),
-                    ),
+                        );
+                        if can_open {
+                            open.on_click(move |_, _, _| {
+                                open_with(&full_path, false);
+                            })
+                            .into_any_element()
+                        } else {
+                            open.into_any_element()
+                        }
+                    }),
             );
         }
         list.into_any_element()
@@ -3311,12 +3349,17 @@ impl Shell {
             .hover_tip
             .as_ref()
             .map(|(text, at)| self.hover_tip_view(t, text, *at));
+        let row_menu = if self.row_menu.is_some() {
+            Some(self.row_menu_view(t, cx, bounds.width, bounds.height))
+        } else {
+            None
+        };
         let status_header = if matches!(view, View::Trash) {
             tr("Time")
         } else {
             tr("Status")
         };
-        let panel = if self.selection.ids().len() == 1 && self.shown().is_some() {
+        let panel = if self.panel_task().is_some() {
             Some(self.torrent_panel_overlay(t, cx))
         } else {
             None
@@ -3395,6 +3438,7 @@ impl Shell {
             .when_some(sort_menu, |this, menu| this.child(menu))
             .when_some(filter_menu, |this, menu| this.child(menu))
             .when_some(hover_tip, |this, tip| this.child(tip))
+            .when_some(row_menu, |this, menu| this.child(menu))
             .when_some(panel, |this, panel| this.child(panel))
     }
     /// The tab strip: 正在下载 / 已完成 / 回收站 with their counts, then the
@@ -3869,6 +3913,143 @@ impl Shell {
         .into_any_element()
     }
     /// The little dark bubble naming the row action button under the pointer.
+    /// The right-click menu in Thunder's compact style: 160–200px white card,
+    /// 30px rows, 14px text, 10px-inset rounded grey hover pill, 8px gaps with
+    /// an inset hairline, and greyed-out unavailable items.
+    fn row_menu_view(
+        &self,
+        t: &Tokens,
+        cx: &mut Context<Self>,
+        window_w: Pixels,
+        window_h: Pixels,
+    ) -> AnyElement {
+        let Some(menu) = self.row_menu.as_ref() else {
+            return div().into_any_element();
+        };
+        let t = *t;
+        let item_count = menu.entries.iter().filter(|entry| entry.is_some()).count();
+        let sep_count = menu.entries.iter().filter(|entry| entry.is_none()).count();
+        let est_h = px(10. + item_count as f32 * 30. + sep_count as f32 * 8.);
+        let width = px(200.);
+        let x = (menu.position.x)
+            .min(window_w - width - px(8.))
+            .max(px(8.));
+        let y = (menu.position.y - px(5.))
+            .min(window_h - est_h - px(8.))
+            .max(px(8.));
+        let shell = cx.entity();
+        let close_left = shell.clone();
+        let close_right = shell.clone();
+        let mut children: Vec<AnyElement> = Vec::with_capacity(menu.entries.len());
+        for (ix, entry) in menu.entries.iter().enumerate() {
+            match entry {
+                None => children.push(
+                    div()
+                        .w_full()
+                        .h(px(8.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(
+                            div()
+                                .w_full()
+                                .mx(px(20.))
+                                .h(px(1.))
+                                .bg(t.border),
+                        )
+                        .into_any_element(),
+                ),
+                Some(entry) => {
+                    let label = entry.label.clone();
+                    let enabled = entry.enabled;
+                    let action = entry.action;
+                    let item_shell = shell.clone();
+                    let targets = menu.targets.clone();
+                    let item = h_flex()
+                        .id(gpui_kit::SharedString::from(format!("row-menu-item-{ix}")))
+                        .role(Role::Button)
+                        .aria_label(label.clone())
+                        .relative()
+                        .w_full()
+                        .h(px(30.))
+                        .px(px(7.))
+                        .rounded(px(6.))
+                        .items_center()
+                        .text_size(rems(0.875))
+                        .when(enabled, move |this| {
+                            this.cursor_pointer()
+                                .text_color(t.text_primary)
+                                .hover(move |s| s.bg(t.menu_hover))
+                                .on_click(move |_, window, cx| {
+                                    let targets = targets.clone();
+                                    item_shell.update(cx, |shell, cx| {
+                                        shell.row_menu = None;
+                                        shell.menu_do(action, targets, window, cx);
+                                    });
+                                })
+                        })
+                        .when(!enabled, |this| this.text_color(t.menu_disabled))
+                        .child(label);
+                    children.push(
+                        div()
+                            .w_full()
+                            .px(px(10.))
+                            .child(item)
+                            .into_any_element(),
+                    );
+                }
+            }
+        }
+        let panel = v_flex()
+            .w(width)
+            .py(px(5.))
+            .rounded(px(8.))
+            .bg(t.surface)
+            .border_1()
+            .border_color(t.border)
+            .shadow(vec![
+                gpui_kit::BoxShadow::new(
+                    px(0.),
+                    px(6.),
+                    gpui_kit::hsla(0., 0., 0., if self.dark { 0.45 } else { 0.14 }),
+                )
+                .blur_radius(px(20.))
+                .spread_radius(px(0.)),
+            ])
+            .occlude()
+            .children(children);
+        deferred(
+            anchored().child(
+                div()
+                    .w(window_w)
+                    .h(window_h)
+                    .child(
+                        div()
+                            .size_full()
+                            .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                                close_left.update(cx, |shell, cx| {
+                                    shell.row_menu = None;
+                                    cx.notify();
+                                });
+                            })
+                            .on_mouse_down(MouseButton::Right, move |_, _, cx| {
+                                close_right.update(cx, |shell, cx| {
+                                    shell.row_menu = None;
+                                    cx.notify();
+                                });
+                            }),
+                    )
+                    .child(
+                        anchored()
+                            .position(point(x, y))
+                            .anchor(Anchor::TopLeft)
+                            .child(panel),
+                    ),
+            ),
+        )
+        .into_any_element()
+    }
+
     fn hover_tip_view(&self, t: &Tokens, text: &str, at: Point<Pixels>) -> AnyElement {
         let approx = text
             .chars()
@@ -3915,6 +4096,24 @@ impl Shell {
             return;
         };
         match action {
+            MenuAction::Start => {
+                for id in ids {
+                    if let Some(at) = self.tasks.iter().position(|task| task.id == id)
+                        && !self.tasks[at].status.is_active()
+                    {
+                        self.start_at(at, cx);
+                    }
+                }
+            }
+            MenuAction::Pause => {
+                for id in ids {
+                    if let Some(at) = self.tasks.iter().position(|task| task.id == id)
+                        && self.tasks[at].status.is_active()
+                    {
+                        self.stop_at(at, cx);
+                    }
+                }
+            }
             MenuAction::Open => {
                 for task in tasks.iter().filter(|task| task.status == Status::Done) {
                     open_with(&task.path(), false);
@@ -4017,6 +4216,11 @@ impl Shell {
             MenuAction::DeleteMissing => self.ask_delete_missing(window, cx),
             MenuAction::Trash => self.ask_delete(ids, true, window, cx),
             MenuAction::Remove => self.ask_delete(ids, false, window, cx),
+            MenuAction::TaskDetails => {
+                if let Some(id) = ids.first().copied() {
+                    self.open_task_details(id, cx);
+                }
+            }
         }
         cx.notify();
     }
@@ -4457,8 +4661,14 @@ fn panel_row(t: &Tokens, label: &str, value: impl IntoElement) -> AnyElement {
         .into_any_element()
 }
 
-/// Thunder's blue-outlined pill button in the properties sheet (复制 / 查看).
-fn panel_pill(id: gpui_kit::SharedString, label: String, t: &Tokens) -> gpui_kit::Stateful<Div> {
+/// Thunder's blue-outlined pill button in the properties sheet (复制 / 查看 /
+/// 打开). Disabled pills keep the outline but turn pale and ignore the pointer.
+fn panel_pill(
+    id: gpui_kit::SharedString,
+    label: String,
+    enabled: bool,
+    t: &Tokens,
+) -> gpui_kit::Stateful<Div> {
     let t = *t;
     div()
         .id(id)
@@ -4475,8 +4685,10 @@ fn panel_pill(id: gpui_kit::SharedString, label: String, t: &Tokens) -> gpui_kit
         .border_color(t.accent)
         .text_size(rems(0.8125))
         .text_color(t.accent)
-        .cursor_pointer()
-        .hover(move |s| s.bg(t.accent_soft))
+        .when(enabled, |this| {
+            this.cursor_pointer().hover(move |s| s.bg(t.accent_soft))
+        })
+        .when(!enabled, |this| this.opacity(0.45))
         .child(label)
 }
 

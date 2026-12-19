@@ -2295,7 +2295,8 @@ impl Shell {
                     .text_size(rems(0.875))
                     .font_semibold()
                     .text_color(t.text_primary)
-                    .truncate()
+                    .whitespace_normal()
+                    .line_clamp(2)
                     .child(task.name.clone()),
             );
         let tabs = self.panel_tabs(t, task, is_torrent, active_tab, cx);
@@ -2385,9 +2386,9 @@ impl Shell {
             .border_b_1()
             .border_color(t.border);
         if is_torrent {
-            let live = self.torrent_details.swarm.files.len();
-            let count = if live > 0 {
-                live
+            let live = &self.torrent_details.swarm.files;
+            let count = if !live.is_empty() {
+                live.iter().filter(|file| file.chosen).count()
             } else {
                 task.torrent_files.as_ref().map(Vec::len).unwrap_or(0)
             };
@@ -2758,6 +2759,7 @@ impl Shell {
         let files = &self.torrent_details.swarm.files;
         let all_chosen = !files.is_empty() && files.iter().all(|file| file.chosen);
         let any_files = !files.is_empty();
+        let any_chosen = files.iter().any(|file| file.chosen);
         let row = task.id;
         let all_indices: Vec<usize> = files.iter().map(|file| file.index).collect();
         let check_border = t.border_strong;
@@ -2782,7 +2784,7 @@ impl Shell {
                 .blur_radius(px(6.))
                 .spread_radius(px(0.)),
             ])
-            .when(any_files && !all_chosen, |this| {
+            .when(any_files, |this| {
                 this.hover(move |s| s.bg(t.neutral_soft))
             })
             .child(
@@ -2811,12 +2813,19 @@ impl Shell {
                     .text_color(t.text_secondary)
                     .child(tr("Select all")),
             )
-            .when(any_files && !all_chosen, |this| {
+            .when(any_files, |this| {
+                let all_chosen = all_chosen;
                 this.on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                     if all_indices.is_empty() {
                         return;
                     }
-                    this.apply_files_choice(row, all_indices.clone(), cx);
+                    // 全选 when everything is ticked clears the selection.
+                    let next = if all_chosen {
+                        Vec::new()
+                    } else {
+                        all_indices.clone()
+                    };
+                    this.apply_files_choice(row, next, cx);
                 }))
             });
         let right = h_flex()
@@ -2831,7 +2840,8 @@ impl Shell {
             .bg(t.accent)
             .text_size(rems(0.875))
             .text_color(t.accent_fg)
-            .when(any_files, |this| {
+            .when(!any_chosen, |this| this.opacity(0.45))
+            .when(any_chosen, |this| {
                 this.on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                     let chosen: Vec<usize> = this
                         .torrent_details
@@ -3074,8 +3084,8 @@ impl Shell {
         list.into_any_element()
     }
 
-    /// Tick or untick one file from the panel's 文件列表 tab; the last ticked
-    /// file stays ticked so the torrent never becomes empty.
+    /// Tick or untick one file from the panel's 文件列表 tab; unlike the old
+    /// checkbox, unticking the last file is allowed (全选 toggles to 全不选).
     fn toggle_panel_file(&mut self, row: u64, index: usize, cx: &mut Context<Self>) {
         let files = &self.torrent_details.swarm.files;
         let Some(file) = files.iter().find(|file| file.index == index) else {
@@ -3089,9 +3099,6 @@ impl Shell {
             .collect();
         if chosen {
             next.retain(|each| *each != index);
-            if next.is_empty() {
-                return;
-            }
         } else if !next.contains(&index) {
             next.push(index);
         }
@@ -4643,11 +4650,6 @@ impl Shell {
             .collect();
         if priority == FilePriority::Skip {
             chosen.retain(|each| !indexes.contains(each));
-            if chosen.is_empty() {
-                // A torrent of nothing can't be downloaded: keep the last
-                // file ticked, as the box does.
-                return;
-            }
         } else {
             for index in indexes {
                 if !chosen.contains(index) {
@@ -4689,9 +4691,6 @@ impl Shell {
             }
         } else {
             chosen.retain(|each| !picked.contains(each));
-            if chosen.is_empty() {
-                return;
-            }
         }
         self.apply_files_choice(row, chosen, cx);
     }

@@ -123,3 +123,27 @@
 	Export unfinished download...	导出未完成的下载...
 	Import unfinished download...	导入未完成的下载...
 	Download selected files	下载选中文件
+	Paste one or more links here, one per line	请粘贴下载链接，每行一个
+	New task	新建任务
+	Please enter a download link	请输入下载链接
+	Torrent, video and gallery links can only be added one at a time	种子、视频和图库链接一次只能添加一个
+	Download to local folder:	下载到本地:
+	Select local folder	选择本地目录
+	Folder name:	文件夹名称:
+	File name:	文件名:
+	Add BT	添加 BT
+	Batch add tasks	批量添加任务
+	File	文件
+	Automatically parse torrent and video links in the new task dialog	自动解析新建任务中的种子和视频链接
+	BT task	BT 任务
+@plural	Selected {n} file|Selected {n} files	已选中 {n} 个文件
+@plural	Selected {n} file, {size}|Selected {n} files, {size}	已选中{n}个文件, 共 {size}
+	Image	图片
+	When adding multiple download links, make sure there is only one link per line.	添加多个下载链接时，请确保每行只有一个链接。
+	New BT task	新建BT任务
+	Disk free: {size}	磁盘剩余: {size}
+	Store to local:	存储到本地:
+	Download to local:	下载到本地:
+	File name column	文件名称
+@plural	Selected {n} file, {size} total|Selected {n} files, {size} total	已选中{n}个文件，共{size}
+	File name	文件名

@@ -197,6 +197,9 @@ impl Shell {
                         list.done = done;
                         list.error = error;
                     }
+                    if let Some(sheet) = &mut self.surfaces.add {
+                        sheet.parsing = false;
+                    }
                     cx.notify();
                 }
                 mdm_core::video::Event::LookupTagged { token, result } => {
@@ -275,6 +278,9 @@ impl Shell {
                             sheet.subtitle_index = sub_pick;
                             sheet.embed_subs = sub_embed;
                             sheet.filename = suggested.clone();
+                            sheet.filename_auto = suggested.clone();
+                            sheet.filename_dirty = false;
+                            sheet.parsing = false;
                             let input = sheet.filename_input.clone();
                             input.update(cx, |state, cx| state.set_value(suggested, window, cx));
                         }
@@ -287,10 +293,16 @@ impl Shell {
                     self.video_lookup = None;
                     self.video_runtime_missing = false;
                     self.video_outdated = failure.outdated_system_ytdlp;
+                    if let Some(sheet) = &mut self.surfaces.add {
+                        sheet.parsing = false;
+                    }
                 }
                 mdm_core::video::Event::NeedInstall => {
                     self.video_state = tr("yt-dlp is not installed (Tasks → Download video from a page installs it)").into();
                     self.video_install = true;
+                    if let Some(sheet) = &mut self.surfaces.add {
+                        sheet.parsing = false;
+                    }
                     // A browser quality-menu look-up cannot finish without the
                     // tool either; fail it instead of leaving the menu pending.
                     if let Some(slot) = self.browser_lookup.as_mut()

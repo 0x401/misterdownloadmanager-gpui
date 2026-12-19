@@ -65,6 +65,173 @@ pub(crate) fn is_gallery_link(url: &str) -> bool {
     mdm_core::address::parse_address(url).is_ok_and(|url| mdm_tools::pages::is_gallery_page(&url))
 }
 
+/// The links in the new-task textarea: one per line (or separated by
+/// spaces), only the tokens that look like addresses. With no address at all
+/// the trimmed text is kept as one token so a typed bad link reaches the
+/// engine's own refusal instead of being silently dropped.
+pub(crate) fn add_link_list(text: &str) -> Vec<String> {
+    let mut links: Vec<String> = text
+        .split_whitespace()
+        .filter(|token| looks_like_link(token))
+        .map(str::to_owned)
+        .collect();
+    if links.is_empty() {
+        let trimmed = text.trim();
+        if !trimmed.is_empty() {
+            links.push(trimmed.to_owned());
+        }
+    }
+    links
+}
+
+/// The tiny file-type label the new-task table prints next to a file name.
+pub(crate) fn preview_type(name: &str) -> String {
+    let ext = name
+        .rsplit_once('.')
+        .map(|(_, ext)| ext.trim())
+        .filter(|ext| !ext.is_empty() && ext.len() <= 6 && ext.chars().all(|c| c.is_ascii_alphanumeric()))
+        .unwrap_or("");
+    if ext.is_empty() {
+        "-".to_owned()
+    } else {
+        ext.to_ascii_lowercase()
+    }
+}
+
+/// The file-kind chip a torrent's file belongs to in the BT file list.
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum TorrentKind {
+    #[default]
+    All,
+    Video,
+    Music,
+    Image,
+    Other,
+}
+
+impl TorrentKind {
+    fn of(path: &str) -> Self {
+        let ext = path
+            .rsplit_once('.')
+            .map(|(_, ext)| ext.to_ascii_lowercase())
+            .unwrap_or_default();
+        match ext.as_str() {
+            "mp4" | "mkv" | "avi" | "mov" | "wmv" | "flv" | "webm" | "m4v" | "mpg" | "mpeg"
+            | "rmvb" | "rm" | "ts" | "m2ts" | "3gp" | "m3u8" | "vob" => TorrentKind::Video,
+            "mp3" | "flac" | "wav" | "aac" | "m4a" | "ogg" | "opus" | "wma" | "ape" | "alac"
+            | "aiff" | "dsf" => TorrentKind::Music,
+            "jpg" | "jpeg" | "png" | "gif" | "bmp" | "webp" | "heic" | "heif" | "svg" | "tif"
+            | "tiff" | "ico" | "raw" | "psd" => TorrentKind::Image,
+            _ => TorrentKind::Other,
+        }
+    }
+
+    fn matches(self, path: &str) -> bool {
+        self == TorrentKind::All || TorrentKind::of(path) == self
+    }
+}
+
+/// Thunder's byte labels in the new-task dialogs: two decimals in KB and
+/// above (1.56 GB, 313.01 GB), "0 KB" for nothing.
+fn thunder_size(bytes: u64) -> String {
+    if bytes == 0 {
+        return "0 KB".to_owned();
+    }
+    const UNITS: [&str; 6] = ["B", "KB", "MB", "GB", "TB", "PB"];
+    let mut value = bytes as f64;
+    let mut unit = 0;
+    // Thunder counts KB/MB/GB in decimal hundreds, not 1024s (a 1.56 GB
+    // row is the same file as our binary 1.45 GiB).
+    while value >= 1000.0 && unit < UNITS.len() - 1 {
+        value /= 1000.0;
+        unit += 1;
+    }
+    if unit == 0 {
+        format!("{bytes} B")
+    } else {
+        format!("{value:.2} {}", UNITS[unit])
+    }
+}
+
+/// The Thunder fic_* icon for a torrent file path.
+fn torrent_file_icon(path: &str) -> &'static str {
+    use crate::assets::icon as p;
+    let ext = path
+        .rsplit_once('.')
+        .map(|(_, ext)| ext.to_ascii_lowercase())
+        .unwrap_or_default();
+    match ext.as_str() {
+        "mp4" | "mkv" | "avi" | "mov" | "wmv" | "flv" | "webm" | "m4v" | "mpg" | "mpeg"
+        | "rmvb" | "rm" | "ts" | "m2ts" | "3gp" | "m3u8" | "vob" => p::FIC_VIDEO,
+        "mp3" | "flac" | "wav" | "aac" | "m4a" | "ogg" | "opus" | "wma" | "ape" | "alac" => {
+            p::FIC_MUSIC
+        }
+        "jpg" | "jpeg" | "png" | "bmp" | "webp" | "heic" | "tif" | "tiff" => p::FIC_IMAGE,
+        "gif" => p::FIC_GIF,
+        "zip" | "rar" | "7z" | "tar" | "gz" | "bz2" | "xz" => p::FIC_ZIP,
+        "pdf" => p::FIC_PDF,
+        "txt" | "md" | "log" | "srt" | "ass" => p::FIC_TEXT,
+        "doc" | "docx" | "rtf" => p::FIC_WORD,
+        "xls" | "xlsx" | "csv" => p::FIC_EXCEL,
+        "ppt" | "pptx" => p::FIC_PPT,
+        "html" | "htm" => p::FIC_HTML,
+        "exe" | "msi" => p::FIC_EXE,
+        "dmg" => p::FIC_DMG,
+        "iso" | "img" => p::FIC_ISO,
+        "apk" => p::FIC_APK,
+        "ipa" => p::FIC_IPA,
+        _ => p::FIC_UNKNOWN,
+    }
+}
+
+/// The square tick Thunder's new-task / BT dialogs draw: blue filled with a
+/// white check, outlined when active and unchecked, grey when disabled.
+fn thunder_check_square(checked: bool, enabled: bool, t: &Tokens) -> AnyElement {
+    let mut square = div()
+        .w(px(18.))
+        .h(px(18.))
+        .rounded(px(4.))
+        .flex()
+        .items_center()
+        .justify_center();
+    if checked {
+        square = square.bg(t.dialog_accent).child(
+            Icon::new(IconName::Check)
+                .with_size(gpui_kit::component::Size::Size(px(12.)))
+                .text_color(t.accent_fg),
+        );
+    } else if enabled {
+        square = square
+            .bg(t.surface)
+            .border_1()
+            .border_color(t.dialog_border);
+    } else {
+        square = square.bg(t.dialog_disabled_field);
+    }
+    square.into_any_element()
+}
+
+/// The round tick Thunder's new-task / BT file tables draw.
+fn thunder_check_circle(checked: bool, t: &Tokens) -> AnyElement {
+    let mut circle = div()
+        .w(px(16.))
+        .h(px(16.))
+        .rounded_full()
+        .flex()
+        .items_center()
+        .justify_center();
+    if checked {
+        circle = circle.bg(t.accent).child(
+            Icon::new(IconName::Check)
+                .with_size(gpui_kit::component::Size::Size(px(11.)))
+                .text_color(t.accent_fg),
+        );
+    } else {
+        circle = circle.bg(t.surface).border_1().border_color(t.border_strong);
+    }
+    circle.into_any_element()
+}
+
 fn torrent_status(_status: &mdm_core::torrent::LookupStatus) -> String {
     // Upstream shows one line while a magnet's file list is looked up; the
     // peer counts it keeps for the Peers tab are not part of it.
@@ -133,13 +300,17 @@ pub(crate) fn subs_only_problem(
 
 /// The Add sheet: the link, editable, and where it will land.
 pub(crate) struct AddSheet {
-    pub(crate) input: Entity<InputState>,
+    pub(crate) input: Entity<TextareaState>,
     /// The URL field's handle: the panel traps the keyboard around it while
     /// the sheet is up, so Tab cannot wander into the list behind.
     pub(crate) focus: FocusHandle,
     pub(crate) url: String,
     pub(crate) filename: String,
     pub(crate) filename_input: Entity<InputState>,
+    /// The last name filled in from the link (not typed by the person): a
+    /// changed URL may replace it, a typed name stays.
+    pub(crate) filename_auto: String,
+    pub(crate) filename_dirty: bool,
     pub(crate) dir: std::path::PathBuf,
     /// The Save to box, editable (#3127): its text sets `dir`.
     pub(crate) dir_input: Entity<InputState>,
@@ -172,6 +343,16 @@ pub(crate) struct AddSheet {
     pub(crate) torrent_filter: Rc<mdm_core::filematch::Matcher>,
     pub(crate) torrent_subfolder: bool,
     pub(crate) torrent_status: String,
+    /// Which rows of the main file table are ticked (parallel to the links
+    /// in the textarea); unticked links are not added.
+    pub(crate) link_checked: Vec<bool>,
+    /// The BT header's pencil: the name is an editable box while true.
+    pub(crate) name_editing: bool,
+    /// Thunder's order: torrent and video links are only looked up after
+    /// 立即下载 is pressed, unless Options → Downloads turns auto-parse on.
+    pub(crate) parse_started: bool,
+    /// A look-up is in flight (the dialog shows its status and holds 立即下载).
+    pub(crate) parsing: bool,
     /// The browser's own request for the link, when it handed the download
     /// over: its cookies, Referer, User-Agent, POST body, proxy and private
     /// flag go with the row, so a site's sign-in still works once the sheet's
@@ -403,8 +584,21 @@ pub(crate) struct ConfirmDialog {
 
 impl Shell {
     pub(crate) fn open_add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let (url, error) = clipboard_link();
-        self.open_add_with(url, error, None, window, cx);
+        // Like Thunder's 新建任务 dialog: an empty box when the clipboard has
+        // no link (no red error on opening), the copied link when it has one.
+        let (url, _error) = clipboard_link();
+        self.open_add_with(url, None, None, window, cx);
+    }
+    /// The + menu's 添加 BT: same new-task dialog, with the clipboard's link
+    /// prefilled only when that link is a magnet or a .torrent address.
+    pub(crate) fn open_add_torrent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (url, _error) = clipboard_link();
+        let url = if is_torrent_link(url.trim()) {
+            url.trim().to_owned()
+        } else {
+            String::new()
+        };
+        self.open_add_with(url, None, None, window, cx);
     }
     /// Open the same sheet with a link handed over by another launch. Torrents
     /// arriving this way still wait for the file choice instead of entering
@@ -514,31 +708,11 @@ impl Shell {
             return;
         }
         let input = cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder(tr("Paste or type a link: its file shows here"))
-                .default_value(url.clone())
+            let mut state = TextareaState::new(window, cx)
+                .placeholder(tr("When adding multiple download links, make sure there is only one link per line."));
+            state.set_value(&url, window, cx);
+            state
         });
-        // The field's changes drive the button's state, so they come back here.
-        let subscription = cx.subscribe_in(
-            &input,
-            window,
-            |this: &mut Self, state, event: &InputEvent, _window, cx| {
-                if matches!(event, InputEvent::Change)
-                    && let Some(add) = &mut this.surfaces.add
-                {
-                    add.url = state.read(cx).value().to_string();
-                    // Whatever the clipboard did, the user has taken over.
-                    add.error = None;
-                    add.torrent = is_torrent_link(&add.url);
-                    add.gallery = is_gallery_link(&add.url);
-                    let url = add.url.clone();
-                    this.lookup_video(&url);
-                    this.lookup_torrent(&url);
-                    cx.notify();
-                }
-            },
-        );
-        self.surfaces._add_subscription = Some(subscription);
 
         // The browser's own name for the file it was downloading wins over the
         // one the address suggests: a link ending in `download?id=7` names
@@ -562,15 +736,77 @@ impl Shell {
             &filename_input,
             window,
             |this: &mut Self, state, event: &InputEvent, _window, cx| {
-                if matches!(event, InputEvent::Change)
-                    && let Some(add) = &mut this.surfaces.add
-                {
-                    add.filename = state.read(cx).value().to_string();
-                    cx.notify();
+                if matches!(event, InputEvent::Change) {
+                    let value = state.read(cx).value().to_string();
+                    if let Some(add) = &mut this.surfaces.add {
+                        add.filename_dirty = value != add.filename_auto;
+                        add.filename = value;
+                        cx.notify();
+                    }
                 }
             },
         );
         self.surfaces._add_filename_subscription = Some(filename_subscription);
+
+        // The field's changes drive the button's state, so they come back here.
+        let subscription = cx.subscribe_in(
+            &input,
+            window,
+            |this: &mut Self, state, event: &InputEvent, window, cx| {
+                if !matches!(event, InputEvent::Change) {
+                    return;
+                }
+                let text = state.read(cx).value().to_string();
+                let links = add_link_list(&text);
+                let primary = links.first().cloned().unwrap_or_default();
+                let auto = this.settings.add_auto_parse;
+                let single = links.len() <= 1 && !primary.is_empty();
+                let mut auto_name: Option<String> = None;
+                if let Some(add) = &mut this.surfaces.add {
+                    add.url = text.trim().to_string();
+                    // Whatever the clipboard did, the user has taken over.
+                    add.error = None;
+                    add.parsing = false;
+                    add.torrent = is_torrent_link(&primary);
+                    add.gallery = is_gallery_link(&primary);
+                    add.parse_started = auto;
+                    add.torrent_probe = None;
+                    add.torrent_meta = None;
+                    add.torrent_checked.clear();
+                    add.torrent_priorities.clear();
+                    add.torrent_status.clear();
+                    add.link_checked = vec![true; links.len()];
+                    if !add.filename_dirty && single {
+                        let hint = file_hint(&primary);
+                        if !hint.is_empty() && hint != "download" {
+                            let name: String =
+                                hint.chars().take(SUGGESTED_STEM_MAX + 8).collect();
+                            add.filename_auto = name.clone();
+                            add.filename = name.clone();
+                            auto_name = Some(name);
+                        }
+                    }
+                }
+                if let Some(name) = auto_name {
+                    let field = this.surfaces.add.as_ref().map(|add| add.filename_input.clone());
+                    if let Some(field) = field {
+                        field.update(cx, |state, cx| state.set_value(name, window, cx));
+                    }
+                }
+                this.video_lookup = None;
+                this.video_list = None;
+                this.video_state.clear();
+                this.video_install = false;
+                this.video_runtime_missing = false;
+                this.video_outdated = false;
+                if auto && single {
+                    this.lookup_video(&primary);
+                    this.lookup_torrent(&primary);
+                }
+                cx.notify();
+            },
+        );
+        self.surfaces._add_subscription = Some(subscription);
 
         // The folder and the file name in two boxes (#3127): the Save to box
         // takes a path typed or pasted, and Browse fills it in.
@@ -625,6 +861,8 @@ impl Shell {
             url: url.clone(),
             filename: filename.clone(),
             filename_input,
+            filename_auto: filename.clone(),
+            filename_dirty: false,
             dir: dir.clone(),
             dir_input,
             error,
@@ -645,6 +883,10 @@ impl Shell {
             // left for a torrent of several files (#3083).
             torrent_subfolder: self.settings.torrent_create_folder,
             torrent_status: String::new(),
+            link_checked: vec![true; add_link_list(&url).len()],
+            name_editing: false,
+            parse_started: false,
+            parsing: false,
             context: context.clone(),
             early: None,
         });
@@ -652,6 +894,8 @@ impl Shell {
         // displaying Download File Info": start behind the sheet with its
         // first name and folder, and let the answer keep, move or drop it.
         if self.settings.start_immediately
+            && !url.trim().is_empty()
+            && add_link_list(&url).len() == 1
             && !is_torrent_link(&url)
             && !is_gallery_link(&url)
             && !looks_like_video(&url)
@@ -685,8 +929,19 @@ impl Shell {
         self.video_lookup = None;
         self.video_list = None;
         self.video_state.clear();
-        self.lookup_video(&url);
-        self.lookup_torrent(&url);
+        self.video_install = false;
+        self.video_runtime_missing = false;
+        self.video_outdated = false;
+        if self.settings.add_auto_parse {
+            if let Some(sheet) = self.surfaces.add.as_mut() {
+                sheet.parse_started = true;
+            }
+            let primary = add_link_list(&url).into_iter().next().unwrap_or_default();
+            if !primary.is_empty() {
+                self.lookup_video(&primary);
+                self.lookup_torrent(&primary);
+            }
+        }
         cx.notify();
     }
     /// Ask the video engine about a page. Only video-ish links are worth the
@@ -716,6 +971,9 @@ impl Shell {
                 .unwrap_or_default();
             hub.lookup_with(url.to_string(), context);
             self.video_state = i18n::tc("extension", "Looking up the qualities…").into();
+            if let Some(sheet) = self.surfaces.add.as_mut() {
+                sheet.parsing = true;
+            }
         }
     }
     /// Ask the torrent session for the files before creating a row. The answer
@@ -728,7 +986,10 @@ impl Shell {
         sheet.torrent_probe = None;
         sheet.torrent_meta = None;
         sheet.torrent_checked.clear();
+        sheet.torrent_priorities.clear();
         sheet.torrent_status.clear();
+        sheet.parsing = false;
+        sheet.name_editing = false;
         sheet.torrent = is_torrent_link(url);
         if !sheet.torrent {
             return;
@@ -748,6 +1009,7 @@ impl Shell {
                     tr("Reading the torrent...").into()
                 };
                 sheet.torrent_probe = Some(probe);
+                sheet.parsing = true;
             }
             None => {
                 sheet.torrent_status = torrent_start_failure(Some(hub)).into();
@@ -756,7 +1018,7 @@ impl Shell {
     }
     /// Move a finished metadata lookup into the sheet. Polled from the shell's
     /// tick so the window never waits on the swarm.
-    pub(crate) fn poll_torrent_probe(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn poll_torrent_probe(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let probe = self
             .surfaces
             .add
@@ -767,9 +1029,11 @@ impl Shell {
         };
         let mut changed = false;
         if let Some(answer) = probe.take() {
+            let mut auto_name: Option<String> = None;
             if let Some(sheet) = self.surfaces.add.as_mut() {
                 sheet.torrent_probe = None;
                 sheet.torrent_status.clear();
+                sheet.parsing = false;
                 match answer {
                     Ok(meta) => {
                         // Excluded names (#2696) start unticked.
@@ -778,9 +1042,21 @@ impl Shell {
                         );
                         sheet.torrent_checked = excluded.chosen(&meta.files);
                         sheet.torrent_priorities.clear();
+                        if !sheet.filename_dirty {
+                            let name = meta.name.clone();
+                            sheet.filename = name.clone();
+                            sheet.filename_auto = name.clone();
+                            auto_name = Some(name);
+                        }
                         sheet.torrent_meta = Some(meta);
                     }
                     Err(why) => sheet.torrent_status = why,
+                }
+            }
+            if let Some(name) = auto_name {
+                let field = self.surfaces.add.as_ref().map(|add| add.filename_input.clone());
+                if let Some(field) = field {
+                    field.update(cx, |state, cx| state.set_value(name, window, cx));
                 }
             }
             changed = true;
@@ -934,8 +1210,82 @@ impl Shell {
         let Some(mut sheet) = self.surfaces.add.take() else {
             return;
         };
-        if sheet.url.is_empty() {
+        let all_links = add_link_list(&sheet.url);
+        if all_links.is_empty() {
+            sheet.error = Some(tr("Please enter a download link").into());
             self.surfaces.add = Some(sheet);
+            cx.notify();
+            return;
+        }
+        let links: Vec<String> = all_links
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| sheet.link_checked.get(*index).copied().unwrap_or(true))
+            .map(|(_, link)| link.clone())
+            .collect();
+        if links.is_empty() {
+            sheet.error = Some(tr("No files selected").into());
+            self.surfaces.add = Some(sheet);
+            cx.notify();
+            return;
+        }
+        // Several plain links in the box become several downloads, like
+        // Thunder's file table; torrent / video / gallery links each need
+        // their own choice screen and are added one at a time.
+        if links.len() > 1 {
+            if links
+                .iter()
+                .any(|link| is_torrent_link(link) || looks_like_video(link) || is_gallery_link(link))
+            {
+                sheet.error = Some(
+                    tr("Torrent, video and gallery links can only be added one at a time").into(),
+                );
+                self.surfaces.add = Some(sheet);
+                cx.notify();
+                return;
+            }
+            let browser = sheet.context.clone().unwrap_or_default();
+            let dir = sheet.dir.clone();
+            for link in links {
+                self.add_plain(
+                    link,
+                    None,
+                    dir.clone(),
+                    browser.clone(),
+                    None,
+                    paused,
+                    window,
+                    cx,
+                );
+            }
+            self.close_add(window, cx);
+            return;
+        }
+        let url = links[0].clone();
+        let torrent = is_torrent_link(&url);
+        let video = looks_like_video(&url);
+        sheet.torrent = torrent;
+        sheet.gallery = is_gallery_link(&url);
+        sheet.url = url.clone();
+        sheet.error = None;
+        // Thunder's order: the first 立即下载 on a torrent or video link only
+        // starts its look-up and brings up the choice screen; the next one
+        // adds the download. Options → Downloads can parse as it is typed.
+        if !sheet.parse_started && (torrent || video) {
+            sheet.parse_started = true;
+            sheet.parsing = true;
+            self.surfaces.add = Some(sheet);
+            if torrent {
+                self.lookup_torrent(&url);
+            } else {
+                self.lookup_video(&url);
+            }
+            cx.notify();
+            return;
+        }
+        if sheet.parsing {
+            self.surfaces.add = Some(sheet);
+            cx.notify();
             return;
         }
         // A playlist adds one download per ticked video, all with one quality.
@@ -1141,251 +1491,454 @@ impl Shell {
         sheet: &AddSheet,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        if !sheet.torrent {
-            return v_flex().into_any_element();
-        }
-        let mut column = v_flex().gap_1();
-        if let Some(meta) = &sheet.torrent_meta {
-            column = column.child(
-                div()
-                    .text_xs()
-                    .text_color(t.text_secondary)
-                    .child(meta.name.clone()),
-            );
-            // The search (#2814): the files it shows keep their folders in the
-            // path each row carries, so a match stays where it lives.
-            column = column.child(Input::new(&sheet.torrent_query).small().w_full());
-            column = column.child(
-                div()
-                    .text_xs()
-                    .text_color(if sheet.torrent_filter.invalid() {
-                        t.danger
-                    } else {
-                        t.text_tertiary
-                    })
-                    .child(if sheet.torrent_filter.invalid() {
-                        mdm_core::filematch::invalid_text().to_string()
-                    } else {
-                        mdm_core::filematch::help().to_string()
-                    }),
-            );
-            let shown: Vec<usize> = meta
-                .files
-                .iter()
-                .enumerate()
-                .filter(|(_, file)| !file.padding)
-                .filter(|(_, file)| {
-                    sheet
-                        .torrent_filter
-                        .matches(&file.path.to_string_lossy().replace('\\', "/"))
+        let t = *t;
+        let Some(meta) = sheet.torrent_meta.as_ref() else {
+            let status = if !sheet.torrent_status.is_empty() {
+                sheet.torrent_status.clone()
+            } else if sheet.parsing {
+                tr("Reading the torrent...").to_owned()
+            } else {
+                String::new()
+            };
+            return v_flex()
+                .w_full()
+                .pt(px(12.))
+                .items_center()
+                .when(!status.is_empty(), |this| {
+                    this.child(
+                        div()
+                            .text_size(rems(0.8125))
+                            .text_color(t.text_secondary)
+                            .child(status),
+                    )
                 })
-                .map(|(index, _)| index)
-                .collect();
-            let total = shown.len();
-            let picked = shown
-                .iter()
-                .filter(|i| sheet.torrent_checked.get(**i).copied().unwrap_or(false))
-                .count();
-            let all = picked == total;
-            column = column.child(
-                div()
-                    .text_xs()
-                    .child(fmt(
-                        tr("{count} of {total} files"),
-                        &[
-                            ("count", &data(picked)),
-                            ("total", &data(total)),
-                        ],
-                    )),
-            );
-            if !sheet.torrent_filter.is_empty() {
-                column = column.child(div().text_xs().text_color(t.text_tertiary).child(tn(
-                    total as u64,
-                    "{n} file matches",
-                    "{n} files match",
-                )));
-            }
-            let mut buttons = h_flex().gap_2();
-            let every = shown.clone();
-            buttons = buttons.child(
-                Button::new("toggle-all-torrent-files")
-                    .label(if all {
-                        tr("Select none")
-                    } else {
-                        tr("Select all")
-                    })
-                    .ghost()
-                    .small()
-                    .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                        if let Some(sheet) = &mut this.surfaces.add {
-                            for index in &every {
-                                if let Some(on) = sheet.torrent_checked.get_mut(*index) {
-                                    *on = !all;
-                                }
-                            }
+                .into_any_element();
+        };
+        let files: Vec<usize> = meta
+            .files
+            .iter()
+            .enumerate()
+            .filter(|(_, file)| !file.padding)
+            .map(|(index, _)| index)
+            .collect();
+        let total = files.len();
+        let picked = files
+            .iter()
+            .filter(|index| sheet.torrent_checked.get(**index).copied().unwrap_or(false))
+            .count();
+        let selected_size: u64 = files
+            .iter()
+            .filter(|index| sheet.torrent_checked.get(**index).copied().unwrap_or(false))
+            .filter_map(|index| meta.files.get(*index))
+            .map(|file| file.size)
+            .sum();
+        let display_name = if sheet.filename.trim().is_empty() {
+            meta.name.clone()
+        } else {
+            sheet.filename.trim().to_owned()
+        };
+        let mut body = v_flex().w_full();
+
+        // Name row: BT folder icon, two-line torrent name, blue pencil.
+        let name_area: AnyElement = if sheet.name_editing {
+            div()
+                .flex_1()
+                .min_w_0()
+                .h(px(30.))
+                .rounded(px(4.))
+                .border_1()
+                .border_color(t.dialog_border)
+                .bg(t.surface)
+                .px(px(8.))
+                .flex()
+                .items_center()
+                .child(
+                    Input::new(&sheet.filename_input)
+                        .small()
+                        .appearance(false)
+                        .bordered(false)
+                        .w_full(),
+                )
+                .into_any_element()
+        } else {
+            div()
+                .flex_1()
+                .min_w_0()
+                .text_size(rems(0.9375))
+                .text_color(t.text_primary)
+                .whitespace_normal()
+                .line_clamp(2)
+                .child(display_name)
+                .into_any_element()
+        };
+        let edit_shell = cx.entity();
+        let pencil = div()
+            .id("bt-name-edit")
+            .w(px(24.))
+            .h(px(24.))
+            .flex_shrink_0()
+            .rounded(px(4.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .cursor_pointer()
+            .hover(move |s| s.bg(t.neutral_soft))
+            .on_click(move |_, window, cx| {
+                edit_shell.update(cx, |shell, cx| {
+                    if let Some(sheet) = &mut shell.surfaces.add {
+                        sheet.name_editing = !sheet.name_editing;
+                        if sheet.name_editing {
+                            let focus = sheet.filename_input.read(cx).focus_handle(cx);
+                            window.focus(&focus, cx);
                         }
-                        cx.notify();
-                    })),
-            );
-            // Excluded names (#2696): the file names whose files start unticked
-            // in every torrent added from now on.
-            buttons = buttons.child(
-                Button::new("torrent-excluded-names")
-                    .label(tr("Excluded names..."))
-                    .ghost()
-                    .small()
-                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                        this.open_excluded_names(window, cx);
-                    })),
-            );
-            if !sheet.torrent_filter.is_empty() {
-                // What the search shows, all at once: the original's two
-                // buttons over the file tree.
-                for (id, label, on) in [
-                    ("select-matching-torrent-files", tr("Select these"), true),
-                    ("leave-matching-torrent-files", tr("Leave these out"), false),
-                ] {
-                    let matching = shown.clone();
-                    buttons = buttons.child(
-                        Button::new(id)
-                            .label(label)
-                            .ghost()
-                            .small()
-                            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                                if let Some(sheet) = &mut this.surfaces.add {
-                                    for index in &matching {
-                                        if let Some(ticked) = sheet.torrent_checked.get_mut(*index)
-                                        {
-                                            *ticked = on;
-                                        }
-                                    }
-                                }
-                                cx.notify();
-                            })),
-                    );
-                }
-            }
-            column = column.child(buttons);
-            let mut rows = v_flex()
-                .gap_1()
-                .max_h(rems(13.75))
-                .overflow_y_scrollbar();
-            for index in shown {
-                let file = &meta.files[index];
-                let checked = sheet.torrent_checked.get(index).copied().unwrap_or(false);
-                let priority = mdm_core::torrent::level_at(&sheet.torrent_priorities, index);
-                let label = format!("{}  {}", file.path.display(), mdm_core::bytes(file.size));
-                let priority_text = if checked {
-                    super::downloads::priority_label(priority)
+                    }
+                    cx.notify();
+                });
+            })
+            .child(
+                Icon::new(if sheet.name_editing {
+                    IconName::Check
                 } else {
-                    tr("Skip").to_owned()
-                };
-                let shell = cx.entity();
-                rows = rows.child(
-                    h_flex()
-                        .items_center()
-                        .justify_between()
-                        .gap_2()
-                        .cursor_context_menu()
-                        .context_menu(move |menu, _window, _app| {
-                            use mdm_core::torrent::FilePriority;
-                            let mut menu = menu;
-                            for each in FilePriority::ALL {
-                                let shell = shell.clone();
-                                menu = menu.item(
-                                    PopupMenuItem::new(super::downloads::priority_label(each))
-                                        .checked(if each == FilePriority::Skip {
-                                            !checked
-                                        } else {
-                                            checked && each == priority
-                                        })
-                                        .on_click(move |_, _, app| {
-                                            let shell = shell.clone();
-                                            app.update_entity(&shell, |shell, cx| {
-                                                if let Some(sheet) = &mut shell.surfaces.add {
-                                                    let skip = each == FilePriority::Skip;
-                                                    sheet.torrent_priorities =
-                                                        mdm_core::torrent::levels_with_many(
-                                                            &sheet.torrent_priorities,
-                                                            &[index],
-                                                            each,
-                                                        );
-                                                    if let Some(on) =
-                                                        sheet.torrent_checked.get_mut(index)
-                                                    {
-                                                        *on = !skip;
-                                                    }
-                                                }
-                                                cx.notify();
-                                            });
-                                        }),
+                    IconName::Pencil
+                })
+                .with_size(gpui_kit::component::Size::Size(px(18.)))
+                .text_color(t.dialog_accent),
+            );
+        body = body.child(
+            h_flex()
+                .w_full()
+                .items_center()
+                .gap(px(8.))
+                .pl(px(19.))
+                .pr(px(19.))
+                .child(
+                    img(crate::assets::icon::FIC_BTFOLDER)
+                        .w(px(34.))
+                        .h(px(34.))
+                        .flex_shrink_0(),
+                )
+                .child(name_area)
+                .child(pencil),
+        );
+
+        let header = h_flex()
+            .w_full()
+            .h(px(28.))
+            .flex_shrink_0()
+            .items_center()
+            .border_b_1()
+            .border_color(t.dialog_border)
+            .text_size(rems(0.875))
+            .text_color(t.text_primary)
+            .child(
+                div()
+                    .w(px(327.))
+                    .h_full()
+                    .flex()
+                    .items_center()
+                    .pl(px(12.))
+                    .child(tr("File name column")),
+            )
+            .child(
+                div()
+                    .w(px(62.))
+                    .h_full()
+                    .flex()
+                    .items_center()
+                    .pl(px(6.))
+                    .border_l_1()
+                    .border_color(t.dialog_border)
+                    .child(tr("Type")),
+            )
+            .child(
+                div()
+                    .w(px(89.))
+                    .h_full()
+                    .flex()
+                    .items_center()
+                    .pl(px(6.))
+                    .border_l_1()
+                    .border_color(t.dialog_border)
+                    .child(tr("Size")),
+            )
+            .child(div().flex_1());
+        let mut rows = v_flex().w_full();
+        for index in &files {
+            let index = *index;
+            let file = &meta.files[index];
+            let checked = sheet.torrent_checked.get(index).copied().unwrap_or(false);
+            let priority = mdm_core::torrent::level_at(&sheet.torrent_priorities, index);
+            let path = file.path.to_string_lossy().replace('\\', "/");
+            let type_label = preview_type(&path);
+            let size_label = thunder_size(file.size);
+            let name_label = file.path.to_string_lossy().to_string();
+            let icon = torrent_file_icon(&path);
+            let shell = cx.entity();
+            let row = h_flex()
+                .id(gpui_kit::SharedString::from(format!("torrent-row-{index}")))
+                .role(Role::Button)
+                .aria_label(name_label.clone())
+                .w_full()
+                .h(px(26.))
+                .items_center()
+                .hover(move |s| s.bg(t.neutral_soft))
+                .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                    if let Some(sheet) = &mut this.surfaces.add {
+                        if let Some(on) = sheet.torrent_checked.get_mut(index) {
+                            *on = !*on;
+                            if !*on {
+                                sheet.torrent_priorities = mdm_core::torrent::levels_with(
+                                    &sheet.torrent_priorities,
+                                    index,
+                                    mdm_core::torrent::FilePriority::Skip,
                                 );
                             }
-                            menu
-                        })
-                        .child(
-                            div().flex_1().min_w_0().child(
-                                Checkbox::new(("torrent-file", index as u32))
-                                    .label(label)
-                                    .checked(checked)
-                                    .small()
-                                    .on_change(cx.listener(
-                                        move |this, next: &bool, _window, cx| {
-                                            if let Some(sheet) = &mut this.surfaces.add {
-                                                if let Some(on) =
-                                                    sheet.torrent_checked.get_mut(index)
-                                                {
-                                                    *on = *next;
-                                                }
-                                                if !*next {
-                                                    sheet.torrent_priorities =
-                                                        mdm_core::torrent::levels_with(
-                                                            &sheet.torrent_priorities,
-                                                            index,
-                                                            mdm_core::torrent::FilePriority::Skip,
-                                                        );
-                                                }
+                        }
+                    }
+                    cx.notify();
+                }))
+                .context_menu(move |menu, _window, _app| {
+                    use mdm_core::torrent::FilePriority;
+                    let mut menu = menu;
+                    for each in FilePriority::ALL {
+                        let shell = shell.clone();
+                        menu = menu.item(
+                            PopupMenuItem::new(super::downloads::priority_label(each))
+                                .checked(if each == FilePriority::Skip {
+                                    !checked
+                                } else {
+                                    checked && each == priority
+                                })
+                                .on_click(move |_, _, app| {
+                                    let shell = shell.clone();
+                                    app.update_entity(&shell, |shell, cx| {
+                                        if let Some(sheet) = &mut shell.surfaces.add {
+                                            let skip = each == FilePriority::Skip;
+                                            sheet.torrent_priorities =
+                                                mdm_core::torrent::levels_with_many(
+                                                    &sheet.torrent_priorities,
+                                                    &[index],
+                                                    each,
+                                                );
+                                            if let Some(on) = sheet.torrent_checked.get_mut(index) {
+                                                *on = !skip;
                                             }
-                                            cx.notify();
-                                        },
-                                    )),
-                            ),
-                        )
+                                        }
+                                        cx.notify();
+                                    });
+                                }),
+                        );
+                    }
+                    menu
+                })
+                .child(
+                    h_flex()
+                        .w(px(327.))
+                        .h_full()
+                        .items_center()
+                        .pl(px(8.))
+                        .gap(px(6.))
                         .child(
                             div()
-                                .w(rems(5.5))
-                                .text_right()
-                                .text_xs()
-                                .text_color(if checked && priority == mdm_core::torrent::FilePriority::Normal {
-                                    t.text_tertiary
-                                } else {
-                                    t.text_secondary
-                                })
-                                .child(priority_text),
+                                .w(px(18.))
+                                .flex()
+                                .justify_center()
+                                .child(thunder_check_square(checked, true, &t)),
+                        )
+                        .child(img(icon).w(px(18.)).h(px(18.)).flex_shrink_0())
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .truncate()
+                                .text_size(rems(0.875))
+                                .text_color(t.text_primary)
+                                .child(name_label),
                         ),
+                )
+                .child(
+                    div()
+                        .w(px(62.))
+                        .pl(px(6.))
+                        .text_size(rems(0.875))
+                        .text_color(t.text_primary)
+                        .child(type_label),
+                )
+                .child(
+                    div()
+                        .w(px(89.))
+                        .pl(px(6.))
+                        .text_size(rems(0.875))
+                        .text_color(t.text_primary)
+                        .child(size_label),
+                )
+                .child(div().flex_1());
+            rows = rows.child(row);
+        }
+        let table = div()
+            .w(px(480.))
+            .h(px(260.))
+            .mx(px(20.))
+            .mt(px(29.))
+            .flex()
+            .flex_col()
+            .rounded(px(4.))
+            .border_1()
+            .border_color(t.dialog_border)
+            .bg(t.surface)
+            .overflow_hidden()
+            .child(header)
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scrollbar()
+                    .when(total == 0, |this| {
+                        this.child(
+                            div()
+                                .w_full()
+                                .pt(px(24.))
+                                .flex()
+                                .justify_center()
+                                .text_size(rems(0.8125))
+                                .text_color(t.text_tertiary)
+                                .child(tr("No files")),
+                        )
+                    })
+                    .child(rows),
+            );
+        body = body.child(table);
+
+        // 全选 / 视频 / 音乐 / 图片 / 其他 are type toggles, as Thunder's
+        // AXCheckBox titles are: a type with no files is greyed and inert.
+        let mut cats = h_flex().items_center().gap(px(3.));
+        for (kind, key, label) in [
+            (TorrentKind::All, "all", tr("Select all")),
+            (TorrentKind::Video, "video", tr("Video")),
+            (TorrentKind::Music, "music", tr("Music")),
+            (TorrentKind::Image, "image", tr("Image")),
+            (TorrentKind::Other, "other", tr("Other")),
+        ] {
+            let members: Vec<usize> = if kind == TorrentKind::All {
+                files.clone()
+            } else {
+                files
+                    .iter()
+                    .copied()
+                    .filter(|index| {
+                        let path = meta.files[*index].path.to_string_lossy();
+                        TorrentKind::of(&path) == kind
+                    })
+                    .collect()
+            };
+            let enabled = !members.is_empty();
+            let checked = enabled
+                && members
+                    .iter()
+                    .all(|index| sheet.torrent_checked.get(*index).copied().unwrap_or(false));
+            let shell = cx.entity();
+            let click_members = members.clone();
+            let mut item = h_flex()
+                .id(gpui_kit::SharedString::from(format!("bt-kind-{key}")))
+                .w(px(50.))
+                .h(px(18.))
+                .flex_shrink_0()
+                .items_center()
+                .gap(px(3.))
+                .when(enabled, |this| this.cursor_pointer())
+                .child(thunder_check_square(checked, enabled, &t))
+                .child(
+                    div()
+                        .text_size(rems(0.8125))
+                        .text_color(if enabled {
+                            t.text_primary
+                        } else {
+                            t.text_tertiary
+                        })
+                        .child(label),
                 );
-            }
-            column = column.child(rows).child(
-                Checkbox::new("torrent-subfolder")
-                    .label(tr("Create a folder for this torrent"))
-                    .checked(sheet.torrent_subfolder)
-                    .small()
-                    .on_change(cx.listener(|this, next: &bool, _window, cx| {
-                        if let Some(sheet) = &mut this.surfaces.add {
-                            sheet.torrent_subfolder = *next;
+            if enabled {
+                item = item.on_click(move |_, _, cx| {
+                    shell.update(cx, |shell, cx| {
+                        if let Some(sheet) = &mut shell.surfaces.add {
+                            let turn_on = !click_members.iter().all(|index| {
+                                sheet.torrent_checked.get(*index).copied().unwrap_or(false)
+                            });
+                            for index in &click_members {
+                                if let Some(on) = sheet.torrent_checked.get_mut(*index) {
+                                    *on = turn_on;
+                                }
+                                if !turn_on {
+                                    sheet.torrent_priorities = mdm_core::torrent::levels_with(
+                                        &sheet.torrent_priorities,
+                                        *index,
+                                        mdm_core::torrent::FilePriority::Skip,
+                                    );
+                                }
+                            }
                         }
                         cx.notify();
-                    })),
+                    });
+                });
+            }
+            cats = cats.child(item);
+        }
+        let summary = fmt(
+            &tn(
+                picked as u64,
+                "Selected {n} file, {size} total",
+                "Selected {n} files, {size} total",
+            ),
+            &[
+                ("n", &data(picked as u64)),
+                ("size", &data(thunder_size(selected_size))),
+            ],
+        );
+        body = body.child(
+            h_flex()
+                .w_full()
+                .items_center()
+                .justify_between()
+                .px(px(19.))
+                .mt(px(36.))
+                .child(cats)
+                .child(
+                    div()
+                        .text_size(rems(0.8125))
+                        .text_color(t.text_secondary)
+                        .child(summary),
+                ),
+        );
+        if let Some(free) = mdm_core::startcheck::free_space(&sheet.dir) {
+            let text = fmt(
+                tr("Disk free: {size}"),
+                &[("size", &data(thunder_size(free)))],
             );
-        } else if !sheet.torrent_status.is_empty() {
-            column = column.child(
+            body = body.child(
+                h_flex()
+                    .w_full()
+                    .justify_end()
+                    .px(px(20.))
+                    .pt(px(4.))
+                    .child(
+                        div()
+                            .text_size(rems(0.8125))
+                            .text_color(t.text_secondary)
+                            .child(text),
+                    ),
+            );
+        }
+        if !sheet.torrent_status.is_empty() {
+            body = body.child(
                 div()
-                    .text_xs()
-                    .text_color(t.text_tertiary)
+                    .px(px(24.))
+                    .pt(px(8.))
+                    .text_size(rems(0.75))
+                    .text_color(t.danger)
                     .child(sheet.torrent_status.clone()),
             );
         }
-        column.into_any_element()
+        body.into_any_element()
     }
 
     /// The screenshots' chips for the Subtitles list: None, All the
@@ -1437,7 +1990,7 @@ impl Shell {
         sheet: &AddSheet,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let mut column = v_flex().gap_1();
+        let mut column = v_flex().w_full().gap_1();
         if !self.video_state.is_empty() {
             column = column.child(
                 div()
@@ -1906,7 +2459,7 @@ impl Shell {
         let Some(list) = &self.video_list else {
             return v_flex().into_any_element();
         };
-        let mut column = v_flex().gap_1();
+        let mut column = v_flex().w_full().gap_1();
         let count = list.entries.len();
         let picked = list.checked.iter().filter(|on| **on).count();
         let status = match (list.total, list.done) {
@@ -2141,21 +2694,585 @@ impl Shell {
         column.into_any_element()
     }
 
-    /// The Add sheet: a link from the clipboard, the folder it lands in, and
-    /// two buttons. It covers the window; Escape closes it, Enter starts it.
+    /// Opens the folder picker for the new-task dialog's save row.
+    fn browse_add_dir(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let receiver = cx.prompt_for_paths(gpui_kit::PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some(tr("Choose the folder to save in").into()),
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            if let Ok(Ok(Some(paths))) = receiver.await
+                && let Some(dir) = paths.into_iter().next()
+            {
+                let _ = this.update_in(cx, |this, window, cx| {
+                    if let Some(sheet) = &mut this.surfaces.add {
+                        sheet.dir = dir.clone();
+                        let input = sheet.dir_input.clone();
+                        input.update(cx, |state, cx| {
+                            state.set_value(dir.display().to_string(), window, cx)
+                        });
+                    }
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
+    }
+
+    /// Thunder's save row: blue tick + label (下载到本地: / 存储到本地:) +
+    /// grey folder field (folder icon, base name, blue chevrons) + grey
+    /// 选择本地目录 button.
+    fn add_save_row(
+        &self,
+        t: &Tokens,
+        sheet: &AddSheet,
+        label: &str,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let t = *t;
+        let folder = sheet
+            .dir
+            .file_name()
+            .map(|name| name.to_string_lossy().to_string())
+            .filter(|name| !name.is_empty())
+            .unwrap_or_else(|| sheet.dir.display().to_string());
+        h_flex()
+            .w_full()
+            .h(px(30.))
+            .px(px(24.))
+            .items_center()
+            .child(thunder_check_square(true, true, &t))
+            .child(
+                div()
+                    .ml(px(7.))
+                    .w(px(72.))
+                    .flex_shrink_0()
+                    .whitespace_nowrap()
+                    .text_size(rems(0.8125))
+                    .text_color(t.text_secondary)
+                    .child(label.to_owned()),
+            )
+            .child(
+                div()
+                    .id("add-dir-field")
+                    .ml(px(12.))
+                    .flex_1()
+                    .min_w_0()
+                    .h(px(30.))
+                    .rounded(px(6.))
+                    .bg(t.dialog_field)
+                    .px(px(8.))
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .cursor_pointer()
+                    .on_click(cx.listener(|this: &mut Self, _: &ClickEvent, window, cx| {
+                        this.browse_add_dir(window, cx);
+                    }))
+                    .child(
+                        img(crate::assets::icon::CREATE_DOWNLOAD_PATH)
+                            .w(px(20.))
+                            .h(px(20.))
+                            .flex_shrink_0(),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .text_size(rems(0.875))
+                            .text_color(t.text_primary)
+                            .child(folder),
+                    )
+                    .child(
+                        v_flex()
+                            .items_center()
+                            .text_size(rems(0.625))
+                            .line_height(rems(0.5))
+                            .text_color(t.dialog_accent)
+                            .child("⌃")
+                            .child("⌄"),
+                    ),
+            )
+            .child(
+                div()
+                    .id("add-browse-dir")
+                    .ml(px(13.))
+                    .w(px(103.))
+                    .h(px(30.))
+                    .flex_shrink_0()
+                    .rounded(px(6.))
+                    .bg(t.dialog_field)
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .cursor_pointer()
+                    .hover(move |s| s.bg(t.track))
+                    .text_size(rems(0.875))
+                    .text_color(t.text_label)
+                    .on_click(cx.listener(|this: &mut Self, _: &ClickEvent, window, cx| {
+                        this.browse_add_dir(window, cx);
+                    }))
+                    .child(tr("Select local folder")),
+            )
+            .into_any_element()
+    }
+
+    /// Step 1 of the new-task dialog: the 548×189 link box and Thunder's
+    /// 548×240 file table (文件名 / 类型 / 大小, summary inside its bottom
+    /// right), with a single plain link's name editable.
+    fn thunder_link_step(
+        &self,
+        t: &Tokens,
+        sheet: &AddSheet,
+        links: &[String],
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let t = *t;
+        let mut column = v_flex().w_full().child(
+            div()
+                .w_full()
+                .h(px(189.))
+                .rounded(px(6.))
+                .border_1()
+                .border_color(t.dialog_border)
+                .bg(t.surface)
+                .child(
+                    Textarea::new(&sheet.input)
+                        .appearance(false)
+                        .bordered(false)
+                        .w_full()
+                        .h(px(187.)),
+                ),
+        );
+        let primary = links.first().cloned().unwrap_or_default();
+        let plain: Vec<(usize, &String)> = links
+            .iter()
+            .enumerate()
+            .filter(|(_, link)| !is_torrent_link(link))
+            .collect();
+        if !plain.is_empty() {
+            let editable = plain.len() == 1
+                && !looks_like_video(&primary)
+                && !is_gallery_link(&primary);
+            let mut rows = v_flex().w_full();
+            for (ix, link) in &plain {
+                let ix = *ix;
+                let checked = sheet.link_checked.get(ix).copied().unwrap_or(true);
+                let name = file_hint(link);
+                let type_label = preview_type(&name);
+                let name_cell: AnyElement = if editable {
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .flex()
+                        .items_center()
+                        .child(
+                            Input::new(&sheet.filename_input)
+                                .small()
+                                .appearance(false)
+                                .bordered(false)
+                                .ml(px(-10.))
+                                .h(px(24.))
+                                .w_full(),
+                        )
+                        .into_any_element()
+                } else {
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .text_size(rems(0.875))
+                        .text_color(t.text_primary)
+                        .child(name)
+                        .into_any_element()
+                };
+                rows = rows.child(
+                    h_flex()
+                        .w_full()
+                        .h(px(27.))
+                        .items_center()
+                        .hover(move |s| s.bg(t.neutral_soft))
+                        .child(
+                            h_flex()
+                                .w(px(267.))
+                                .h_full()
+                                .flex_shrink_0()
+                                .items_center()
+                                .pl(px(8.))
+                                .gap(px(4.))
+                                .child(
+                                    div()
+                                        .id(gpui_kit::SharedString::from(format!(
+                                            "add-link-check-{ix}"
+                                        )))
+                                        .w(px(18.))
+                                        .h(px(18.))
+                                        .flex_shrink_0()
+                                        .cursor_pointer()
+                                        .on_click(cx.listener(
+                                            move |this, _: &ClickEvent, _, cx| {
+                                                if let Some(sheet) = &mut this.surfaces.add {
+                                                    if let Some(on) =
+                                                        sheet.link_checked.get_mut(ix)
+                                                    {
+                                                        *on = !*on;
+                                                    }
+                                                }
+                                                cx.notify();
+                                            },
+                                        ))
+                                        .child(thunder_check_square(checked, true, &t)),
+                                )
+                                .child(name_cell),
+                        )
+                        .child(
+                            div()
+                                .w(px(45.))
+                                .flex_shrink_0()
+                                .pl(px(4.))
+                                .text_size(rems(0.875))
+                                .text_color(t.text_primary)
+                                .child(type_label),
+                        )
+                        .child(
+                            div()
+                                .w(px(48.))
+                                .flex_shrink_0()
+                                .pl(px(2.))
+                                .text_size(rems(0.875))
+                                .text_color(t.text_primary)
+                                .child("-"),
+                        )
+                        .child(div().flex_1()),
+                );
+            }
+            let header = h_flex()
+                .w_full()
+                .h(px(28.))
+                .flex_shrink_0()
+                .items_center()
+                .border_b_1()
+                .border_color(t.dialog_border)
+                .text_size(rems(0.875))
+                .text_color(t.text_primary)
+                .child(
+                    div()
+                        .w(px(267.))
+                        .h_full()
+                        .flex()
+                        .items_center()
+                        .pl(px(12.))
+                        .child(tr("File name")),
+                )
+                .child(
+                    div()
+                        .w(px(45.))
+                        .h_full()
+                        .flex()
+                        .items_center()
+                        .pl(px(4.))
+                        .border_l_1()
+                        .border_color(t.dialog_border)
+                        .child(tr("Type")),
+                )
+                .child(
+                    div()
+                        .w(px(48.))
+                        .h_full()
+                        .flex()
+                        .items_center()
+                        .pl(px(2.))
+                        .border_l_1()
+                        .border_color(t.dialog_border)
+                        .child(tr("Size")),
+                )
+                .child(div().flex_1());
+            let picked = plain
+                .iter()
+                .filter(|(ix, _)| sheet.link_checked.get(*ix).copied().unwrap_or(true))
+                .count();
+            let summary = fmt(
+                &tn(
+                    picked as u64,
+                    "Selected {n} file, {size}",
+                    "Selected {n} files, {size}",
+                ),
+                &[("n", &data(picked as u64)), ("size", &data("0 KB"))],
+            );
+            let table = div()
+                .w_full()
+                .h(px(240.))
+                .mt(px(16.))
+                .rounded(px(4.))
+                .border_1()
+                .border_color(t.dialog_border)
+                .bg(t.surface)
+                .overflow_hidden()
+                .flex()
+                .flex_col()
+                .child(header)
+                .child(
+                    div()
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_y_scrollbar()
+                        .child(rows),
+                )
+                .child(
+                    h_flex()
+                        .w_full()
+                        .h(px(24.))
+                        .flex_shrink_0()
+                        .items_center()
+                        .justify_end()
+                        .pr(px(18.))
+                        .text_size(rems(0.8125))
+                        .text_color(t.text_secondary)
+                        .child(summary),
+                );
+            column = column.child(table);
+        }
+        // The look-up's own status: "正在查找节点..." / "正在读取种子..." /
+        // the video tool's line, or why a look-up failed.
+        let status = if sheet.parsing {
+            if sheet.torrent {
+                if sheet.torrent_status.is_empty() {
+                    tr("Reading the torrent...").to_owned()
+                } else {
+                    sheet.torrent_status.clone()
+                }
+            } else if self.video_state.is_empty() {
+                tr("Looking for peers...").to_owned()
+            } else {
+                self.video_state.clone()
+            }
+        } else if sheet.torrent
+            && sheet.parse_started
+            && sheet.torrent_meta.is_none()
+            && !sheet.torrent_status.is_empty()
+        {
+            sheet.torrent_status.clone()
+        } else if looks_like_video(&primary)
+            && self.video_lookup.is_none()
+            && !self.video_list.is_some()
+            && !self.video_state.is_empty()
+        {
+            self.video_state.clone()
+        } else {
+            String::new()
+        };
+        if !status.is_empty() {
+            let failed = !sheet.parsing
+                && ((sheet.torrent && sheet.torrent_meta.is_none())
+                    || (looks_like_video(&primary) && self.video_lookup.is_none()));
+            column = column.child(
+                div()
+                    .pt(px(8.))
+                    .text_size(rems(0.75))
+                    .text_color(if failed { t.danger } else { t.text_secondary })
+                    .child(status),
+            );
+        }
+        let _ = cx;
+        column.into_any_element()
+    }
+
+    /// Step 2 for a video page: the file name and the existing quality /
+    /// subtitle picker, restyled only at the shell level.
+    fn thunder_video_step(
+        &self,
+        t: &Tokens,
+        sheet: &AddSheet,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let t = *t;
+        let mut body = v_flex().w_full().gap(px(10.)).child(
+            h_flex()
+                .w_full()
+                .items_center()
+                .gap(px(12.))
+                .child(
+                    div()
+                        .w(px(70.))
+                        .flex_shrink_0()
+                        .text_size(rems(0.875))
+                        .text_color(t.text_secondary)
+                        .child(tr("File name:")),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .h(px(30.))
+                        .rounded(px(6.))
+                        .border_1()
+                        .border_color(t.dialog_border)
+                        .bg(t.surface)
+                        .px(px(8.))
+                        .flex()
+                        .items_center()
+                        .child(
+                            Input::new(&sheet.filename_input)
+                                .small()
+                                .appearance(false)
+                                .bordered(false)
+                                .w_full(),
+                        ),
+                ),
+        );
+        if self.video_list.is_some() {
+            body = body.child(div().w_full().child(self.playlist_picker(&t, cx)));
+        } else {
+            body = body.child(div().w_full().child(self.video_picker(&t, sheet, cx)));
+        }
+        body.into_any_element()
+    }
+
+    /// Thunder's 新建任务 dialog (596 wide) and, once a torrent is parsed,
+    /// its 新建BT任务 file-selection dialog (520 wide): #FAFAFA rounded card
+    /// over the dimmed window, centered 20px title, close X, Thunder's
+    /// controls and 立即下载 at the bottom right.
     pub(crate) fn add_sheet(
         &self,
         t: &Tokens,
         sheet: &AddSheet,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let has_link = !sheet.url.is_empty();
-        let torrent = sheet.torrent;
-        let torrent_waiting = torrent && sheet.torrent_meta.is_none();
+        let t = *t;
+        let links = add_link_list(&sheet.url);
+        let has_link = !links.is_empty();
+        let has_table = links.iter().any(|link| !is_torrent_link(link));
+        let torrent_ready = sheet.torrent_meta.is_some();
+        let video_ready = self.video_lookup.is_some() || self.video_list.is_some();
         let subs_problem = self
             .video_lookup
             .as_ref()
             .and_then(|lookup| subs_only_problem(lookup, sheet));
+        let can_start = has_link
+            && !sheet.parsing
+            && subs_problem.is_none()
+            && (!sheet.torrent || !sheet.parse_started || torrent_ready);
+        let title = if torrent_ready {
+            tr("New BT task")
+        } else {
+            tr("New task")
+        };
+        let mut body = v_flex()
+            .w_full()
+            .min_h_0()
+            .max_h(px(560.))
+            .overflow_y_scrollbar()
+            .flex()
+            .flex_col();
+        if torrent_ready {
+            body = body.child(self.torrent_picker(&t, sheet, cx)).child(
+                div()
+                    .w_full()
+                    .mt(px(32.))
+                    .child(self.add_save_row(&t, sheet, tr("Store to local:"), cx)),
+            );
+        } else {
+            let mut content = v_flex()
+                .w_full()
+                .px(px(24.))
+                .gap(px(0.))
+                .child(self.thunder_link_step(&t, sheet, &links, cx).into_any_element());
+            if video_ready {
+                content = content.child(self.thunder_video_step(&t, sheet, cx).into_any_element());
+            }
+            if sheet.gallery && links.len() == 1 {
+                content = content.child(
+                    div()
+                        .pt(px(6.))
+                        .text_size(rems(0.75))
+                        .text_color(t.text_secondary)
+                        .child(tr("gallery-dl can download this gallery's files.")),
+                );
+            }
+            body = body.child(content);
+            let gap = if video_ready {
+                px(12.)
+            } else if has_table {
+                px(33.)
+            } else {
+                px(49.)
+            };
+            body = body.child(
+                div()
+                    .w_full()
+                    .mt(gap)
+                    .child(self.add_save_row(&t, sheet, tr("Download to local:"), cx)),
+            );
+        }
+        if sheet.gallery && links.len() == 1 && torrent_ready {
+            body = body.child(
+                div()
+                    .px(px(24.))
+                    .pt(px(6.))
+                    .text_size(rems(0.75))
+                    .text_color(t.text_secondary)
+                    .child(tr("gallery-dl can download this gallery's files.")),
+            );
+        }
+        if let Some(error) = sheet.error.clone() {
+            body = body.child(
+                div()
+                    .px(px(24.))
+                    .pt(px(8.))
+                    .text_size(rems(0.75))
+                    .text_color(t.danger)
+                    .child(error),
+            );
+        }
+        if let Some(problem) = subs_problem.clone() {
+            body = body.child(
+                div()
+                    .px(px(24.))
+                    .pt(px(8.))
+                    .text_size(rems(0.75))
+                    .text_color(t.danger)
+                    .child(problem),
+            );
+        }
+        let primary = div()
+            .id("add-start")
+            .w(px(90.))
+            .h(px(28.))
+            .rounded(px(6.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .text_size(rems(0.875))
+            .text_color(if can_start {
+                t.accent_fg
+            } else {
+                t.text_tertiary
+            })
+            .bg(if can_start {
+                t.dialog_accent
+            } else {
+                t.dialog_disabled_bg
+            })
+            .when(can_start, |this| {
+                this.cursor_pointer()
+                    .hover(move |s| s.bg(t.accent_hover))
+                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                        this.confirm_add(window, cx);
+                    }))
+            })
+            .child(tr("Download Now"));
+        let footer = h_flex()
+            .w_full()
+            .flex_shrink_0()
+            .px(px(22.))
+            .pt(if torrent_ready { px(16.) } else { px(29.) })
+            .pb(if torrent_ready { px(23.) } else { px(22.) })
+            .items_center()
+            .justify_end()
+            .child(primary);
         div()
             .absolute()
             .inset_0()
@@ -2166,21 +3283,30 @@ impl Shell {
             .occlude()
             .child(
                 v_flex()
-                    .w(rems(30.0))
-                    .p_5()
-                    .gap_3()
+                    .w(if torrent_ready { px(520.) } else { px(596.) })
+                    .max_h(px(640.))
                     .occlude()
+                    .rounded(px(12.))
+                    .bg(t.dialog_card)
+                    .when(self.dark, |this| {
+                        this.border_1().border_color(t.dialog_border)
+                    })
+                    .shadow(vec![
+                        gpui_kit::BoxShadow::new(
+                            px(0.),
+                            px(18.),
+                            gpui_kit::hsla(0., 0., 0., if self.dark { 0.55 } else { 0.22 }),
+                        )
+                        .blur_radius(px(48.))
+                        .spread_radius(px(0.)),
+                    ])
                     .track_focus(&sheet.focus)
                     .focus_trap("add-sheet", &sheet.focus)
-                    // Enter presses the sheet's button wherever the focus is,
-                    // a check box included: taken before the control sees it,
-                    // so it never just ticks the box (#3182).
                     .capture_key_down(cx.listener(
                         |this, event: &KeyDownEvent, window, cx| {
-                            if event.keystroke.key.as_str() == "enter"
-                                && !event.keystroke.modifiers.platform
-                                && !event.keystroke.modifiers.control
-                            {
+                            let command = event.keystroke.modifiers.platform
+                                || event.keystroke.modifiers.control;
+                            if event.keystroke.key.as_str() == "enter" && command {
                                 cx.stop_propagation();
                                 this.confirm_add(window, cx);
                             }
@@ -2188,170 +3314,63 @@ impl Shell {
                     ))
                     .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                         if event.keystroke.key.as_str() == "escape" {
+                            cx.stop_propagation();
                             this.close_add(window, cx);
                         }
                     }))
-                    .rounded(layout::RADIUS_XL)
-                    .bg(t.surface)
-                    .border_1()
-                    .border_color(t.border_strong)
                     .child(
-                        h_flex()
-                            .justify_between()
+                        div()
+                            .relative()
+                            .w_full()
+                            .h(px(47.))
+                            .flex_shrink_0()
+                            .flex()
                             .items_center()
+                            .justify_center()
                             .child(
                                 div()
-                                    .text_size(rems(1.0))
+                                    .text_size(rems(1.25))
                                     .font_semibold()
-                                    .child(tr("Add new download")),
+                                    .text_color(t.text_primary)
+                                    .child(title),
                             )
-                            .child(
-                                Button::new("reload-clipboard")
-                                    .label(tr("Paste"))
-                                    .ghost()
-                                    .small()
-                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                                        this.open_add(window, cx);
-                                    })),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(t.text_tertiary)
-                            .child(tr("Link")),
-                    )
-                    .child(Input::new(&sheet.input).w_full())
-                    .child(if torrent {
-                        self.torrent_picker(t, sheet, cx)
-                    } else if self.video_list.is_some() {
-                        self.playlist_picker(t, cx)
-                    } else {
-                        self.video_picker(t, sheet, cx)
-                    })
-                    .when(!torrent && sheet.gallery, |this| {
-                        // Recognised from the address, as the original opens
-                        // its own "Download a gallery" window for one: no
-                        // button to turn it on, just what gallery-dl will do.
-                        this.child(
-                            div()
-                                .text_xs()
-                                .text_color(t.text_secondary)
-                                .child(tr("gallery-dl can download this gallery's files.")),
-                        )
-                    })
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(t.text_tertiary)
-                            .child(tr("File name")),
-                    )
-                    .child(Input::new(&sheet.filename_input).w_full())
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(t.text_tertiary)
-                            .child(tr("Save to")),
-                    )
-                    .child(
-                        h_flex()
-                            .gap_2()
-                            .items_center()
                             .child(
                                 div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .child(Input::new(&sheet.dir_input).w_full()),
-                            )
-                            .child(
-                                Button::new("add-browse-dir")
-                                    .label(tr("Browse..."))
-                                    .ghost()
-                                    .small()
-                                    .on_click(cx.listener(
-                                        |_this: &mut Self, _: &ClickEvent, window, cx| {
-                                            let receiver =
-                                                cx.prompt_for_paths(gpui_kit::PathPromptOptions {
-                                                    files: false,
-                                                    directories: true,
-                                                    multiple: false,
-                                                    prompt: Some(
-                                                        tr("Choose the folder to save in").into(),
-                                                    ),
-                                                });
-                                            cx.spawn_in(window, async move |this, cx| {
-                                                if let Ok(Ok(Some(paths))) = receiver.await
-                                                    && let Some(dir) = paths.into_iter().next()
-                                                {
-                                                    let _ = this.update_in(cx, |this, window, cx| {
-                                                        if let Some(sheet) = &mut this.surfaces.add
-                                                        {
-                                                            sheet.dir = dir.clone();
-                                                            let input = sheet.dir_input.clone();
-                                                            input.update(
-                                                                cx,
-                                                                |state, cx| {
-                                                                    state.set_value(
-                                                                        dir.display().to_string(),
-                                                                        window,
-                                                                        cx,
-                                                                    )
-                                                                },
-                                                            );
-                                                        }
-                                                        cx.notify();
-                                                    });
-                                                }
-                                            })
-                                            .detach();
-                                        },
-                                    )),
+                                    .absolute()
+                                    .right(px(14.))
+                                    .top(px(14.))
+                                    .child(
+                                        div()
+                                            .id("add-close")
+                                            .w(px(28.))
+                                            .h(px(28.))
+                                            .rounded(px(6.))
+                                            .flex()
+                                            .items_center()
+                                            .justify_center()
+                                            .cursor_pointer()
+                                            .hover(move |s| s.bg(t.neutral_soft))
+                                            .on_click(cx.listener(
+                                                |this, _: &ClickEvent, window, cx| {
+                                                    this.close_add(window, cx);
+                                                },
+                                            ))
+                                            .child(
+                                                Icon::new(IconName::X)
+                                                    .with_size(
+                                                        gpui_kit::component::Size::Size(px(18.)),
+                                                    )
+                                                    .text_color(t.text_primary),
+                                            ),
+                                    ),
                             ),
                     )
-                    .when_some(sheet.error.clone(), |this, error| {
-                        this.child(div().text_xs().text_color(t.danger).child(error))
-                    })
-                    .child(
-                        h_flex()
-                            .justify_end()
-                            .gap_2()
-                            .child(
-                                Button::new("add-cancel")
-                                    .label(tr("Cancel"))
-                                    .ghost()
-                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                                        this.close_add(window, cx);
-                                    })),
-                            )
-                            .child(
-                                Button::new("add-start")
-                                    .label(if torrent {
-                                        tr("Download Now")
-                                    } else {
-                                        tr("Start Download")
-                                    })
-                                    .primary()
-                                    .disabled(
-                                        !has_link || torrent_waiting || subs_problem.is_some(),
-                                    )
-                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                                        this.confirm_add(window, cx);
-                                    })),
-                            )
-                            .when(torrent && !torrent_waiting, |this| {
-                                this.child(
-                                    Button::new("add-later")
-                                        .label(tr("Later"))
-                                        .ghost()
-                                        .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                                            this.confirm_add_later(window, cx);
-                                        })),
-                                )
-                            }),
-                    ),
+                    .child(body)
+                    .child(footer),
             )
             .into_any_element()
     }
+
     /// The number of connections typed in the dialog (#2687), if it is one
     /// from 1 to `limit`.
     pub(crate) fn wanted_connections(typed: &str, limit: u32) -> Option<u32> {

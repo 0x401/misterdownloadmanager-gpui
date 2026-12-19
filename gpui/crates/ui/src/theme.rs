@@ -81,6 +81,18 @@ pub struct Tokens {
     pub menu_disabled: Rgba,
     /// The 1px outline around floating menus (Thunder's #EDEDED light card edge).
     pub menu_border: Rgba,
+    /// Thunder's 新建任务 card: a very light grey (#FAFAFA) with white fields.
+    pub dialog_card: Rgba,
+    /// The grey filled controls in the new-task / BT dialogs (#E0E0E0).
+    pub dialog_field: Rgba,
+    /// The thin field/table outline in those dialogs (#E5E5E5).
+    pub dialog_border: Rgba,
+    /// Thunder's bright dialog blue (#0A81FF): checkboxes and 立即下载.
+    pub dialog_accent: Rgba,
+    /// A disabled 立即下载 button background in the dialogs (#EDEDED).
+    pub dialog_disabled_bg: Rgba,
+    /// A disabled type checkbox in the BT dialog (#EDEDED).
+    pub dialog_disabled_field: Rgba,
 }
 
 /// Light: Thunder's palette — white canvas, a cool grey sidebar, one blue
@@ -123,6 +135,12 @@ pub fn light() -> Tokens {
         menu_hover: rgb(0xf3f3f3),
         menu_disabled: rgb(0x8b8b8b),
         menu_border: rgb(0xededed),
+        dialog_card: rgb(0xfafafa),
+        dialog_field: rgb(0xe0e0e0),
+        dialog_border: rgb(0xe5e5e5),
+        dialog_accent: rgb(0x0a81ff),
+        dialog_disabled_bg: rgb(0xededed),
+        dialog_disabled_field: rgb(0xededed),
     }
 }
 
@@ -168,6 +186,12 @@ pub fn dark() -> Tokens {
         menu_hover: rgb(0x2e2f30),
         menu_disabled: rgb(0x707070),
         menu_border: rgb(0x2f2f30),
+        dialog_card: rgb(0x202021),
+        dialog_field: rgb(0x2f2f30),
+        dialog_border: rgb(0x3a3b3d),
+        dialog_accent: rgb(0x0a81ff),
+        dialog_disabled_bg: rgb(0x2c2c2d),
+        dialog_disabled_field: rgb(0x2c2c2d),
     }
 }
 

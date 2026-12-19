@@ -167,6 +167,11 @@ pub struct Settings {
     /// and folder are known (MDM's own; off on Android).
     #[serde(default = "on_by_default")]
     pub start_immediately: bool,
+    /// MDM's own: parse torrent and video links while they are typed or
+    /// pasted into the new-task dialog. Off by default (Thunder parses after
+    /// 立即下载 is pressed); on brings the old automatic parsing back.
+    #[serde(default)]
+    pub add_auto_parse: bool,
     /// The original's queue-panel choices: this build has no separate panel,
     /// but the choices are kept for its own `downloads.json`.
     #[serde(default = "on_by_default")]
@@ -808,6 +813,7 @@ impl Default for Settings {
             hold_popups: true,
             only_add_to_queue: false,
             start_immediately: true,
+            add_auto_parse: false,
             queue_panel_later: true,
             queue_panel_batch: true,
             ignore_mtime: false,
@@ -1234,6 +1240,7 @@ impl Settings {
             "hold_popups" => self.hold_popups,
             "only_add_to_queue" => self.only_add_to_queue,
             "start_immediately" => self.start_immediately,
+            "add_auto_parse" => self.add_auto_parse,
             "queue_panel_later" => self.queue_panel_later,
             "queue_panel_batch" => self.queue_panel_batch,
             "ignore_mtime" => self.ignore_mtime,
@@ -1392,6 +1399,7 @@ impl Settings {
             "hold_popups" => hold_popups,
             "only_add_to_queue" => only_add_to_queue,
             "start_immediately" => start_immediately,
+            "add_auto_parse" => add_auto_parse,
             "queue_panel_later" => queue_panel_later,
             "queue_panel_batch" => queue_panel_batch,
             "ignore_mtime" => ignore_mtime,

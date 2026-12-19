@@ -28,6 +28,7 @@ macro_rules! embedded {
 }
 
 embedded! {
+    "thunder/createTask.download.path.png",
     "thunder/empty.recycle.dark.png",
     "thunder/empty.recycle.light.png",
     "thunder/empty.task.download.png",
@@ -52,6 +53,9 @@ embedded! {
     "thunder/fic_videom3u8.png",
     "thunder/fic_word.png",
     "thunder/fic_zip.png",
+    "thunder/menu.item.batchTask.png",
+    "thunder/menu.item.btTask.png",
+    "thunder/menu.item.link.png",
     "thunder/row.clear.png",
     "thunder/row.folder.png",
     "thunder/row.open.png",
@@ -110,6 +114,7 @@ impl AssetSource for AppAssets {
 /// Asset paths the shell and the download list draw directly.
 pub mod icon {
     pub const APP_ICON: &str = "app-icon.png";
+    pub const CREATE_DOWNLOAD_PATH: &str = "thunder/createTask.download.path.png";
     pub const EMPTY_RECYCLE_DARK: &str = "thunder/empty.recycle.dark.png";
     pub const EMPTY_RECYCLE_LIGHT: &str = "thunder/empty.recycle.light.png";
     pub const EMPTY_TASK_DOWNLOAD: &str = "thunder/empty.task.download.png";
@@ -153,6 +158,9 @@ pub mod icon {
     pub const SIDEBAR_SETTINGS_LIGHT: &str = "thunder/sidebar.settings_light.png";
     pub const SIDEBAR_SKIN_DARK: &str = "thunder/sidebar.skin.dark.png";
     pub const SIDEBAR_SKIN_LIGHT_LIGHT: &str = "thunder/sidebar.skin.light_light.png";
+    pub const MENU_ITEM_BATCH: &str = "thunder/menu.item.batchTask.png";
+    pub const MENU_ITEM_BT: &str = "thunder/menu.item.btTask.png";
+    pub const MENU_ITEM_LINK: &str = "thunder/menu.item.link.png";
     pub const TOOLBAR_CLEAR: &str = "thunder/toolbar.clear.png";
     pub const TOOLBAR_CLEAR_LIGHT: &str = "thunder/toolbar.clear_light.png";
     pub const TOOLBAR_DOWNLOAD_PAUSE: &str = "thunder/toolbar.download.pause.png";

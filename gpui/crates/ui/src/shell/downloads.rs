@@ -973,6 +973,11 @@ impl Shell {
             return;
         }
 
+        if key == "escape" && self.plus_menu_open {
+            self.plus_menu_open = false;
+            cx.notify();
+            return;
+        }
         if key == "escape" && self.row_menu.is_some() {
             self.row_menu = None;
             cx.notify();
@@ -1015,11 +1020,12 @@ impl Shell {
             return;
         }
 
-        // While the Add sheet is open it owns the keys.
+        // While the new-task dialog is open it owns Escape; the textarea
+        // keeps plain Enter for new lines, ⌘/Ctrl+Enter starts the download.
         if self.surfaces.add.is_some() {
             match key {
                 "escape" => self.close_add(window, cx),
-                "enter" => self.confirm_add(window, cx),
+                "enter" if command => self.confirm_add(window, cx),
                 _ => {}
             }
             return;
@@ -3464,6 +3470,11 @@ impl Shell {
         } else {
             None
         };
+        let plus_menu = if self.plus_menu_open {
+            Some(self.plus_menu_view(t, cx, bounds.width, bounds.height))
+        } else {
+            None
+        };
         let filter_menu = if self.done_filter_open && matches!(view, View::Done) {
             Some(self.done_filter_menu(t, cx, bounds.width))
         } else {
@@ -3560,6 +3571,7 @@ impl Shell {
                     .child(list),
             )
             .when_some(sort_menu, |this, menu| this.child(menu))
+            .when_some(plus_menu, |this, menu| this.child(menu))
             .when_some(filter_menu, |this, menu| this.child(menu))
             .when_some(hover_tip, |this, tip| this.child(tip))
             .when_some(row_menu, |this, menu| this.child(menu))
@@ -3633,6 +3645,7 @@ impl Shell {
             });
         let search_shell = cx.entity();
         let plus_shell = cx.entity();
+        let plus_bounds = self.plus_button_bounds.clone();
         let search_icon = if self.dark {
             paths::TOOLBAR_SEARCH_LIGHT
         } else {
@@ -3685,17 +3698,32 @@ impl Shell {
             )
             .child(
                 div()
-                    .id("thunder-new-task")
+                    .relative()
                     .ml(px(6.))
-                    .w(px(40.))
-                    .h(px(40.))
-                    .flex_shrink_0()
-                    .rounded_full()
-                    .cursor_pointer()
-                    .on_click(move |_, window, cx| {
-                        plus_shell.update(cx, |shell, cx| shell.open_add(window, cx));
+                    .on_children_prepainted(move |bounds, _window, _cx| {
+                        if let Some(bounds) = bounds.first() {
+                            plus_bounds.set(Some(*bounds));
+                        }
                     })
-                    .child(img(paths::TOOLBAR_NEWTASK).w(px(40.)).h(px(40.))),
+                    .child(
+                        div()
+                            .id("thunder-new-task")
+                            .w(px(40.))
+                            .h(px(40.))
+                            .flex_shrink_0()
+                            .rounded_full()
+                            .cursor_pointer()
+                            .on_click(move |_, _window, cx| {
+                                plus_shell.update(cx, |shell, cx| {
+                                    shell.plus_menu_open = !shell.plus_menu_open;
+                                    shell.sort_menu_open = false;
+                                    shell.done_filter_open = false;
+                                    shell.row_menu = None;
+                                    cx.notify();
+                                });
+                            })
+                            .child(img(paths::TOOLBAR_NEWTASK).w(px(40.)).h(px(40.))),
+                    ),
             )
             .into_any_element()
     }
@@ -3892,6 +3920,130 @@ impl Shell {
                 )
             })
             .into_any_element()
+    }
+    /// Thunder's + dropdown: 添加链接 / 添加 BT / 批量添加任务, right-aligned
+    /// to the + button, 6px under it (measured from Thunder's own popup:
+    /// 146px card, 32px rows, 24px menu icons, #EDEDED outline).
+    fn plus_menu_view(
+        &self,
+        t: &Tokens,
+        cx: &mut Context<Self>,
+        window_w: Pixels,
+        window_h: Pixels,
+    ) -> AnyElement {
+        let t = *t;
+        let width = px(146.);
+        let (x, y) = match self.plus_button_bounds.get() {
+            Some(bounds) => (
+                bounds.origin.x + bounds.size.width - width,
+                bounds.origin.y + bounds.size.height + px(6.),
+            ),
+            None => (
+                window_w - layout::CONTENT_PAD_R - width,
+                px(112.),
+            ),
+        };
+        let shell = cx.entity();
+        let close_left = shell.clone();
+        let close_right = shell.clone();
+        let mut children: Vec<AnyElement> = Vec::new();
+        for (id, icon, label, action) in [
+            ("plus-add-link", paths::MENU_ITEM_LINK, tr("Add link"), 0u8),
+            ("plus-add-bt", paths::MENU_ITEM_BT, tr("Add BT"), 1u8),
+            (
+                "plus-add-batch",
+                paths::MENU_ITEM_BATCH,
+                tr("Batch add tasks"),
+                2u8,
+            ),
+        ] {
+            let item_shell = shell.clone();
+            let item = h_flex()
+                .id(gpui_kit::SharedString::from(id))
+                .role(Role::Button)
+                .aria_label(label.to_owned())
+                .w_full()
+                .h(px(32.))
+                .px(px(10.))
+                .gap(px(8.))
+                .items_center()
+                .rounded(px(6.))
+                .text_size(rems(0.875))
+                .text_color(t.text_primary)
+                .cursor_pointer()
+                .hover(move |s| s.bg(t.menu_hover))
+                .on_click(move |_, window, cx| {
+                    item_shell.update(cx, |shell, cx| {
+                        shell.plus_menu_open = false;
+                        match action {
+                            0 => shell.open_add(window, cx),
+                            1 => shell.open_add_torrent(window, cx),
+                            _ => {
+                                let text = crate::shell::read_clipboard();
+                                shell.open_clipboard_import(text, window, cx);
+                            }
+                        }
+                        cx.notify();
+                    });
+                })
+                .child(img(icon).w(px(24.)).h(px(24.)).flex_shrink_0())
+                .child(div().min_w_0().whitespace_nowrap().child(label));
+            children.push(
+                div()
+                    .w_full()
+                    .px(px(6.))
+                    .child(item)
+                    .into_any_element(),
+            );
+        }
+        let panel = v_flex()
+            .w(width)
+            .py(px(8.))
+            .rounded(px(10.))
+            .bg(t.surface)
+            .border_1()
+            .border_color(t.menu_border)
+            .shadow(vec![
+                gpui_kit::BoxShadow::new(
+                    px(0.),
+                    px(6.),
+                    gpui_kit::hsla(0., 0., 0., if self.dark { 0.45 } else { 0.14 }),
+                )
+                .blur_radius(px(20.))
+                .spread_radius(px(0.)),
+            ])
+            .occlude()
+            .children(children);
+        deferred(
+            anchored().child(
+                div()
+                    .w(window_w)
+                    .h(window_h)
+                    .child(
+                        div()
+                            .size_full()
+                            .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                                close_left.update(cx, |shell, cx| {
+                                    shell.plus_menu_open = false;
+                                    cx.notify();
+                                });
+                            })
+                            .on_mouse_down(MouseButton::Right, move |_, _, cx| {
+                                close_right.update(cx, |shell, cx| {
+                                    shell.plus_menu_open = false;
+                                    cx.notify();
+                                });
+                            }),
+                    )
+                    .child(
+                        anchored()
+                            .position(point(x, y))
+                            .anchor(Anchor::TopLeft)
+                            .child(panel),
+                    ),
+            ),
+        )
+        .into_any_element()
     }
     /// Thunder's sort dropdown, open below the 按时间排序 pill: 按时间 / 按状态 /
     /// 按名称 / 按大小, a divider, then 升序 / 降序 with a blue check on the

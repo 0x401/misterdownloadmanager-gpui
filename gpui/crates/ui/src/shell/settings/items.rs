@@ -775,6 +775,15 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
                     mdm_core::task::set_speed_bits(on);
                 },
             ),
+            // MDM's own: Thunder parses a torrent or video link after 立即下载
+            // is pressed; this switch opts back into parsing as it is typed.
+            switch_item(
+                entity.clone(),
+                tr("Automatically parse torrent and video links in the new task dialog"),
+                vec![tr("parse"), tr("torrent"), tr("video"), tr("new task")],
+                |shell| shell.settings.add_auto_parse,
+                |shell, on| shell.settings.add_auto_parse = on,
+            ),
             // The original's own switch: a browser's hand-off waits in the Add
             // sheet instead of joining the list and starting at once.
             switch_item(

@@ -460,6 +460,11 @@ pub struct Shell {
     /// dropdown can match the button's width and sit 6px below it.
     pub(crate) sort_button_bounds:
         std::rc::Rc<std::cell::Cell<Option<gpui_kit::Bounds<gpui_kit::Pixels>>>>,
+    /// The + button's dropdown (添加链接 / 添加 BT / 批量添加任务) and the
+    /// button bounds its card aligns to.
+    pub(crate) plus_menu_open: bool,
+    pub(crate) plus_button_bounds:
+        std::rc::Rc<std::cell::Cell<Option<gpui_kit::Bounds<gpui_kit::Pixels>>>>,
     /// 已完成 tab: the funnel filter and whether its menu is open.
     pub(crate) done_filter: DoneFilter,
     pub(crate) done_filter_open: bool,
@@ -1644,6 +1649,8 @@ impl Shell {
             descending: true,
             sort_menu_open: false,
             sort_button_bounds: std::rc::Rc::new(std::cell::Cell::new(None)),
+            plus_menu_open: false,
+            plus_button_bounds: std::rc::Rc::new(std::cell::Cell::new(None)),
             done_filter: DoneFilter::All,
             done_filter_open: false,
             hover_tip: None,
@@ -1783,7 +1790,7 @@ impl Shell {
                         }
                         shell.poll_videos(window, cx);
                         shell.poll_galleries(window, cx);
-                        shell.poll_torrent_probe(cx);
+                        shell.poll_torrent_probe(window, cx);
                         shell.watch_tick(window, cx);
                         shell.poll_aria2(cx);
                         shell.poll_torrents(window, cx);

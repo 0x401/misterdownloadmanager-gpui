@@ -412,6 +412,7 @@ fn label(key: &str) -> &'static str {
         "hold_popups" => "Hold pop-ups while full-screen",
         "only_add_to_queue" => "Add downloads to the queue pane",
         "start_immediately" => "Start downloading immediately while displaying Download File Info",
+        "add_auto_parse" => "Parse torrent and video links automatically in the new task dialog",
         "ignore_mtime" => "Ignore the server's last-modified time",
         "retry_failed" => "Retry failed downloads automatically",
         "exit_when_all_done" => "Exit MDM when all downloads finish",

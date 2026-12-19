@@ -102,6 +102,38 @@ pub fn mounted_noexec(dir: &Path) -> Option<bool> {
     }
 }
 
+/// Free bytes available to the user on the filesystem holding `dir`, for the
+/// BT dialog's 磁盘剩余 line. `None` when it can't be read.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[allow(unsafe_code)]
+pub fn free_space(dir: &Path) -> Option<u64> {
+    use std::os::unix::ffi::OsStrExt;
+    let path = std::ffi::CString::new(dir.as_os_str().as_bytes()).ok()?;
+    #[cfg(target_os = "linux")]
+    {
+        // SAFETY: a plain C struct, statvfs fills it for the NUL-terminated path.
+        let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
+        if unsafe { libc::statvfs(path.as_ptr(), &mut st) } != 0 {
+            return None;
+        }
+        Some(st.f_bavail as u64 * st.f_frsize as u64)
+    }
+    #[cfg(target_os = "macos")]
+    {
+        // SAFETY: as above, with statfs (macOS's statvfs has no noexec flag).
+        let mut st: libc::statfs = unsafe { std::mem::zeroed() };
+        if unsafe { libc::statfs(path.as_ptr(), &mut st) } != 0 {
+            return None;
+        }
+        Some(st.f_bavail as u64 * st.f_bsize as u64)
+    }
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+pub fn free_space(_dir: &Path) -> Option<u64> {
+    None
+}
+
 /// The words for the helpers' folder missing for `lack`'s cause; `None` for a
 /// cause with no words of its own. `folder`: the folder as the text says it.
 pub fn explain_helpers(lack: &Lack, folder: Option<&Path>) -> Option<(&'static str, String)> {

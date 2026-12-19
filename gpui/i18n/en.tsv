@@ -121,3 +121,27 @@
 	Export unfinished download...	Export unfinished download...
 	Import unfinished download...	Import unfinished download...
 	Download selected files	Download selected files
+	Paste one or more links here, one per line	Paste one or more links here, one per line
+	New task	New task
+	Please enter a download link	Please enter a download link
+	Torrent, video and gallery links can only be added one at a time	Torrent, video and gallery links can only be added one at a time
+	Download to local folder:	Download to local folder:
+	Select local folder	Select local folder
+	Folder name:	Folder name:
+	File name:	File name:
+	Add BT	Add BT
+	Batch add tasks	Batch add tasks
+	File	File
+	Automatically parse torrent and video links in the new task dialog	Automatically parse torrent and video links in the new task dialog
+	BT task	BT task
+@plural	Selected {n} file|Selected {n} files	Selected {n} file|Selected {n} files
+@plural	Selected {n} file, {size}|Selected {n} files, {size}	Selected {n} file, {size}|Selected {n} files, {size}
+	Image	Image
+	When adding multiple download links, make sure there is only one link per line.	When adding multiple download links, make sure there is only one link per line.
+	New BT task	New BT task
+	Disk free: {size}	Disk free: {size}
+	Store to local:	Store to local:
+	Download to local:	Download to local:
+	File name column	File name column
+@plural	Selected {n} file, {size} total|Selected {n} files, {size} total	Selected {n} file, {size} total|Selected {n} files, {size} total
+	File name	File name

@@ -3525,7 +3525,7 @@ These ship in a later version, when they're ready.
 
 ### Being built
 
-- 🔄 GPUI desktop interface: a Thunder-style shell (full-height sidebar, download tabs, 66px rows, Thunder file-kind icons, light and dark themes) on top of the same `mdm-core` / `mdm-jobs` download core
+- 🔄 GPUI desktop interface: a Thunder-style shell (full-height sidebar, download tabs with per-tab toolbars, 66px rows whose size lane swaps to per-tab action buttons on hover with instant tooltips, segmented blue→cyan progress bar, Thunder file-kind icons, light and dark themes) on top of the same `mdm-core` / `mdm-jobs` download core
 - ✅ YouTube: `"The page needs to be reloaded"` is recognised as an out-of-date yt-dlp failure, and
   a Look up that fails on a system yt-dlp says so, offers **Use MDM's own copy** and looks the page
   up again once it is in; the browser's video menu shows the same note

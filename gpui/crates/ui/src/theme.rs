@@ -55,6 +55,16 @@ pub struct Tokens {
     pub track: Rgba,
     /// The dimming layer between the window and a modal surface.
     pub scrim: Rgba,
+    /// The unfilled part of a row's segmented progress bar: a translucent
+    /// neutral that works on white, hovered and dark rows alike.
+    pub progress_track: Rgba,
+    /// A filled piece of that bar: Thunder's blue-to-cyan sweep.
+    pub progress_from: Rgba,
+    pub progress_to: Rgba,
+    /// The dark bubble a row button's name appears in.
+    pub tooltip_bg: Rgba,
+    /// Destructive pill actions (清空回收站): Thunder's orange-red.
+    pub danger_action: Rgba,
 }
 
 /// Light: Thunder's palette — white canvas, a cool grey sidebar, one blue
@@ -85,6 +95,11 @@ pub fn light() -> Tokens {
         badge_bg: rgb(0xf5f5f6),
         track: rgb(0xe9eaec),
         scrim: rgba(0x0000004d),
+        progress_track: rgba(0x00000008),
+        progress_from: rgb(0x72aeff),
+        progress_to: rgb(0x4becff),
+        tooltip_bg: rgb(0x2b2b2b),
+        danger_action: rgb(0xff7a58),
     }
 }
 
@@ -118,6 +133,11 @@ pub fn dark() -> Tokens {
         badge_bg: rgb(0x292929),
         track: rgb(0x282828),
         scrim: rgba(0x00000080),
+        progress_track: rgba(0xffffff0a),
+        progress_from: rgb(0x72aeff),
+        progress_to: rgb(0x4becff),
+        tooltip_bg: rgb(0x3a3a3c),
+        danger_action: rgb(0xff8a6a),
     }
 }
 
@@ -147,6 +167,10 @@ pub mod layout {
     pub const TASK_ROW_H: Pixels = px(66.);
     /// Horizontal inset of the content column's header and list.
     pub const CONTENT_PAD_X: Pixels = px(39.);
+    /// The list's size lane (turns into row action buttons on hover) and the
+    /// wider status lane that holds the segmented progress bar.
+    pub const SIZE_COL_W: Pixels = px(200.);
+    pub const STATUS_COL_W: Pixels = px(300.);
     /// The settings section column, beside the sidebar (PLAN.md §2.2).
 
     pub const RADIUS_SM: Pixels = px(4.);

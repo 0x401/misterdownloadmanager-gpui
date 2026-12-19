@@ -136,6 +136,56 @@ impl View {
     }
 }
 
+/// The 已完成 tab's 全部 filter: Thunder's funnel menu (全部 / 视频 / 软件 /
+/// 种子 / 音乐 / 文档 / 压缩包).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DoneFilter {
+    #[default]
+    All,
+    Video,
+    Programs,
+    Torrents,
+    Music,
+    Documents,
+    Archives,
+}
+
+impl DoneFilter {
+    pub const ALL: [DoneFilter; 7] = [
+        DoneFilter::All,
+        DoneFilter::Video,
+        DoneFilter::Programs,
+        DoneFilter::Torrents,
+        DoneFilter::Music,
+        DoneFilter::Documents,
+        DoneFilter::Archives,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            DoneFilter::All => tr("All"),
+            DoneFilter::Video => Category::Video.label(),
+            DoneFilter::Programs => tr("Software"),
+            DoneFilter::Torrents => tr("Torrents"),
+            DoneFilter::Music => Category::Music.label(),
+            DoneFilter::Documents => Category::Documents.label(),
+            DoneFilter::Archives => tr("Archives"),
+        }
+    }
+
+    pub fn matches(self, task: &Task) -> bool {
+        match self {
+            DoneFilter::All => true,
+            DoneFilter::Video => task.category == Category::Video,
+            DoneFilter::Programs => task.category == Category::Programs,
+            DoneFilter::Torrents => task.torrent_id.is_some() || task.torrent_hash.is_some(),
+            DoneFilter::Music => task.category == Category::Music,
+            DoneFilter::Documents => task.category == Category::Documents,
+            DoneFilter::Archives => task.category == Category::Compressed,
+        }
+    }
+}
+
 /// What the content area shows.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Route {
@@ -406,6 +456,12 @@ pub struct Shell {
     pub(crate) sort: SortKey,
     pub(crate) descending: bool,
     pub(crate) sort_menu_open: bool,
+    /// 已完成 tab: the funnel filter and whether its menu is open.
+    pub(crate) done_filter: DoneFilter,
+    pub(crate) done_filter_open: bool,
+    /// The label and pointer position of the row action button under the
+    /// pointer, drawn as a small dark bubble over the list.
+    pub(crate) hover_tip: Option<(String, Point<Pixels>)>,
     pub(crate) last_tick: Option<u32>,
     /// Self-opened pop-ups held while this window was full-screen (#1773).
     pub(crate) held_popups: Vec<String>,
@@ -1558,6 +1614,9 @@ impl Shell {
             sort: SortKey::Added,
             descending: true,
             sort_menu_open: false,
+            done_filter: DoneFilter::All,
+            done_filter_open: false,
+            hover_tip: None,
             last_tick: None,
             bounds_dirty: false,
             bounds_saved: std::time::Instant::now(),
@@ -1772,6 +1831,9 @@ impl Shell {
         if matches!(route, Route::Statistics) {
             self.load_stats();
         }
+        self.sort_menu_open = false;
+        self.done_filter_open = false;
+        self.hover_tip = None;
         self.route = route;
         self.sync_selection();
         cx.notify();
@@ -2063,11 +2125,14 @@ impl Shell {
     pub(crate) fn visible(&self) -> Vec<usize> {
         let view = self.view();
         let query = self.query.trim().to_lowercase();
+        let done_filter = self.done_filter;
+        let is_done = matches!(view, View::Done);
         let mut rows: Vec<usize> = self
             .tasks
             .iter()
             .enumerate()
             .filter(|(_, task)| view.matches(task))
+            .filter(|(_, task)| !is_done || done_filter.matches(task))
             .filter(|(_, task)| query.is_empty() || task.name.to_lowercase().contains(&query))
             .map(|(ix, _)| ix)
             .collect();

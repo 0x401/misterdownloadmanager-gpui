@@ -184,9 +184,26 @@ Nib 是 NIBArchive 二进制，`ibtool` / `plutil` 打不开；要完整对象�
 - `theme.rs` 按迅雷截图逐像素校准 light / dark 两套色板：浅色侧栏 `#E4E4E5`、hover `#DEDEE0`、选中 `#D7DDE8`、分隔线 `#F5F5F5`、弱化文字 `#C0C0C0`；深色（截图像素）内容底 `#1A1A1A`、侧栏 `#555656`、hover `#58595A`、选中 `#555D6A`、主文字 `#BBBBBB`（不是纯白）、次级 `#919191`、弱化 `#6E6E6E`。
 - `shell/chrome.rs`：整高灰色侧边栏（品牌块用 MDM 图标，不含迅雷头像/会员）、下载/队列/计划任务/统计信息四个导航项、未完成数蓝色徽标、底部主题切换与设置按钮；hover 用 `sidebar_hover`（变深一档，不再是近白的 `neutral_soft`），深色模式侧栏图标换浅色变体。
 - `shell/downloads.rs` + `shell/downloads/list.rs`：顶部 tab 按迅雷为 正在下载（含下载错误任务，计数 = 非 Done）/ 已完成 / 回收站（暂为空态，用迅雷 `empty.recycle.light|dark` 插图；不保留已删除任务）；搜索 toggle、蓝色「+」。
-- 工具栏左侧：正在下载 tab 有任务时显示总网速（如 `6.1MB/s`，`total_rate > 0`）或 `已暂停`（没有活动任务）；已完成/回收站 tab 不显示分组标题与按钮。
-- 排序：点击「按时间排序」pill 弹出迅雷式下拉菜单（按时间/按状态/按名称/按大小 + 分隔线 + 升序/降序，当前项蓝色 ✓），选择后收起并更新按钮文案与列表顺序；点菜单外任意处收起。
-- 其余行渲染：66px 行、按扩展名映射迅雷 `fic_*` 图标、hover 开始/暂停与删除、多选、拖拽、右键菜单、底部详情面板与状态栏沿用现有逻辑（状态栏背景与画布一致，深色下不再发灰）。
-- 深色模式搜索、工具栏 pill 图标新增浅色变体（`*_light.png`）。
+- 工具栏按 tab 切换（迅雷实测）：
+  - **正在下载**：左侧有任务时显示总网速（如 `6.1MB/s`，`total_rate > 0`）或 `已暂停`（没有活动任务）；右侧 `全部开始` / `全部暂停` / `按时间排序`。
+  - **已完成**：无左侧标题；右侧漏斗图标 `全部`（选中后按钮文案变为当前分类：视频/软件/种子/音乐/文档/压缩包）+ `清除失效任务`（扫除磁盘文件已不存在的已完成条目）。`全部` 下拉为迅雷式圆角面板（全部/视频/软件/种子/音乐/文档/压缩包，当前项蓝色 ✓，点外关闭）。
+  - **回收站**：无左侧标题；右侧橙色 `清空回收站`（`#FF7A58` 文字 + 迅雷橙红垃圾桶图标，空态点击提示「回收站是空的」）+ `按时间排序`。
+- 排序：点击「按时间排序」pill 弹出迅雷式下拉菜单（按时间/按状态/按名称/按大小 + 分隔线 + 升序/降序，当前项蓝色 ✓），选择后收起并更新按钮文案与列表顺序；点菜单外任意处收起（已完成 tab 无此按钮）。
+- 下载列表改版（用户最新一轮要求）：
+  - 删除独立操作列与底部状态栏（连同旧 `StatusBar`/对应测试）。
+  - 行宽 名称 flex / 大小 200px / 状态 300px，右侧内边距 24px；列头 名称/大小/状态（回收站 tab 第三列为「时间」）。
+  - **hover 时大小栏整体变为操作按钮**（不挤压文字，绝对定位覆盖在大小栏左缘；未 hover 时操作条 `invisible`）。按钮 30×30、圆角 6px、悬停浅灰底、间距 0，按钮间 1×14px 竖分隔线；悬停立即在按钮上方弹出深色小气泡 tooltip（`hover_tip` 状态 + `deferred(anchored)`，非 GPUI 延迟 tooltip）。
+  - 各 tab / 文件类型的按钮（`row_actions`）：
+    - 正在下载：`开始任务`（暂停/失败/排队）或 `暂停任务`（活动/排队中）→ 可选 `播放视频`（有 `video_id` 且未完成/失败）→ `打开文件夹` → `放入回收站`；当前测试数据（非视频、无 `video_id`）显示 3 键。
+    - 已完成有效行：`播放视频`（视频扩展名或 `video_id`，用 `ROW_PLAY` 图标）或 `打开文件`（其他文件，`ROW_OPEN` 图标）→ `打开文件夹` → `放入回收站`。
+    - 已完成失效行（`task.path()` 不存在）：整行变淡（图标 50% 透明、名称/大小/状态用 `text_tertiary`、状态文案「已删除」），仅 1 个扫帚按钮 `删除失效任务`（`ROW_CLEAR`，点击调用 `remove_rows` 移除条目，不动磁盘文件）。
+    - 回收站行（暂为空态，按钮逻辑已就绪）：`还原任务`（回退箭头，`ROW_RESTORE[_LIGHT]`）| `删除任务`（蓝色 ✕，`ROW_REMOVE`）。
+    - 迅雷资源对应修正：`shortscut.task.remove@2x.png` 才是垃圾桶（放入回收站）；`shortscut.task.delete.press@2x.png` 是蓝色 ✕（回收站删除任务）；`shortscut.task.clear@2x.png` 是扫帚（删除失效任务）；`shortscut.task.delete@2x.png` 只是灰色 ✕，未使用。
+  - **状态列进度条**：仅正在下载 tab 显示（已完成/回收站不显示）。`progress_fill()` 把各 segment 的已下载字节数按占比换算成宽度后首尾相接（无间隔），渲染为 300×3px 圆角 1.5px 的连续条（`progress_track` 半透明轨道，填充 0→宽 线性渐变 `#72AEFF → #4BECFF`，渐变跨度即填充宽度，与迅雷 5% 活动行实测一致）；无 segments 时回退到整文件 `done/size`；任何 >0 的填充最小 2px（暂停 0.07% 也能看到左端 1–2px 小段）；进度条与状态文字间距 6px。
+  - 新 token：`progress_track`（light `rgba(0,0,0,0.03)` / dark `rgba(255,255,255,0.04)`）、`progress_from #72AEFF`、`progress_to #4BECFF`、`tooltip_bg`（light `#2B2B2B` / dark `#3A3A3C`）、`danger_action`（light `#FF7A58` / dark `#FF8A6A`）、`layout::SIZE_COL_W=200`、`layout::STATUS_COL_W=300`。
+  - 其余行能力沿用：66px 行、扩展名→迅雷 `fic_*` 图标、多选、拖拽、右键菜单、底部详情面板。
+  - 新增迅雷图标：`assets/thunder/row.{start,stop,play,play_light,open,folder,trash,trash_light,restore,restore_light,remove,clear}.png`、`toolbar.{filter,filter_light,clear,clear_light}.png`（`assets.rs` 由 `gpui/tmp/gen_assets.py` 生成）。
+- 深色模式：搜索、工具栏 pill、行内按钮（播放/还原等）使用 `*_light.png` 变体；暗色行 hover `neutral_soft`、完成失效行 dim 状态、tooltip 深色气泡均实机截图检查。
+- 验证：`mdm-ui` 单测 22 个通过（新增 `row_actions_depend_on_the_tab_and_the_file_kind` 与 `progress_fill_lays_segments_end_to_end_without_gaps`）；隔离数据目录实机截图验证 light/dark 的列表、hover 按钮、tooltip、已完成/回收站工具栏、筛选下拉、已完成视频 vs 文件 vs 失效行、回收站空态与提示。
 
-已知待办：分类筛选/分类右键菜单入口随侧边栏改版暂时移除（`CategoryAction` / `SettingsDialogKind::CategoryEdit|Delete` 用 `allow(dead_code)` 暂留）；回收站还没有真实存储（删除仍是直接删除）；「正在下载」计数含失败项；设置页、队列/计划/统计内容页与空状态仍沿用旧视觉，待下一轮对齐迅雷。
+已知待办：分类筛选/分类右键菜单入口随侧边栏改版暂时移除（`CategoryAction` / `SettingsDialogKind::CategoryEdit|Delete` 用 `allow(dead_code)` 暂留）；回收站还没有真实存储（删除仍是直接删除，回收站行按钮点击暂为 no-op）；「正在下载」计数含失败项；设置页、队列/计划/统计内容页与空状态仍沿用旧视觉，待下一轮对齐迅雷。

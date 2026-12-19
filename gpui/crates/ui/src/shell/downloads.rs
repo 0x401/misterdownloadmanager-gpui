@@ -7,7 +7,6 @@ use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::component::notification::Notification;
-use gpui_kit::component::status_bar::StatusBar;
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{Icon, h_flex, v_flex};
@@ -63,6 +62,83 @@ fn pill_button(
         .when(!enabled, |this| this.opacity(0.45))
         .child(img(icon).w(px(18.)).h(px(18.)))
         .child(label)
+}
+
+/// A destructive pill action (清空回收站): Thunder writes it in orange-red
+/// while keeping the same grey pill.
+fn pill_danger_button(
+    id: &'static str,
+    icon: &'static str,
+    label: &'static str,
+    t: &Tokens,
+) -> Stateful<Div> {
+    let t = *t;
+    div()
+        .id(id)
+        .h(px(34.))
+        .px(px(14.))
+        .ml(px(8.))
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .rounded(px(8.))
+        .bg(t.neutral_soft)
+        .text_size(rems(0.8125))
+        .text_color(t.danger_action)
+        .cursor_pointer()
+        .hover(move |s| s.bg(t.track))
+        .child(img(icon).w(px(18.)).h(px(18.)))
+        .child(label)
+}
+
+/// One row of the 已完成 tab's 全部 filter dropdown.
+fn done_filter_item(
+    shell: Entity<Shell>,
+    filter: DoneFilter,
+    checked: bool,
+    t: Tokens,
+) -> AnyElement {
+    let mut row = h_flex()
+        .id(gpui_kit::SharedString::from(format!("done-filter-{filter:?}")))
+        .h(px(40.))
+        .px(px(16.))
+        .gap(px(8.))
+        .items_center()
+        .cursor_pointer()
+        .rounded(px(6.))
+        .mx(px(6.))
+        .w_full()
+        .hover(move |s| s.bg(t.neutral_soft))
+        .child(
+            div()
+                .w(px(18.))
+                .flex()
+                .justify_center()
+                .flex_shrink_0()
+                .when(checked, |this| {
+                    this.child(
+                        Icon::new(IconName::Check)
+                            .with_size(gpui_kit::component::Size::Size(px(16.)))
+                            .text_color(t.accent),
+                    )
+                }),
+        )
+        .child(
+            div()
+                .text_size(rems(0.875))
+                .text_color(t.text_primary)
+                .child(filter.label()),
+        )
+        .on_click(move |_, _, cx| {
+            shell.update(cx, |shell, cx| {
+                shell.done_filter = filter;
+                shell.done_filter_open = false;
+                shell.sync_selection();
+                cx.notify();
+            });
+        });
+    row = row.w_full();
+    row.into_any_element()
 }
 
 /// One row of the sort dropdown: a blue check on the current choice, then
@@ -2446,10 +2522,24 @@ impl Shell {
         let tabs = self.download_tabs(t, cx);
         let bounds = window.bounds().size;
         let toolbar = self.download_toolbar(t, cx);
-        let sort_menu = if self.sort_menu_open {
+        let sort_menu = if self.sort_menu_open && !matches!(view, View::Done) {
             Some(self.sort_menu(t, cx, bounds.width, bounds.height))
         } else {
             None
+        };
+        let filter_menu = if self.done_filter_open && matches!(view, View::Done) {
+            Some(self.done_filter_menu(t, cx, bounds.width))
+        } else {
+            None
+        };
+        let hover_tip = self
+            .hover_tip
+            .as_ref()
+            .map(|(text, at)| self.hover_tip_view(t, text, *at));
+        let status_header = if matches!(view, View::Trash) {
+            tr("Time")
+        } else {
+            tr("Status")
         };
         let detail = if self.shown().is_some() && self.selection.ids().len() == 1 {
             Some(self.detail(t, cx))
@@ -2459,7 +2549,7 @@ impl Shell {
         let on_key = cx.listener(Self::on_key);
         let list = list::element(
             cx.entity(),
-            visible.clone(),
+            visible,
             *t,
             searching,
             query,
@@ -2488,9 +2578,18 @@ impl Shell {
                     .text_size(rems(0.8125))
                     .text_color(t.text_tertiary)
                     .child(div().flex_1().child(tr("Name")))
-                    .child(div().w(px(200.)).flex_shrink_0().child(tr("Size")))
-                    .child(div().w(px(150.)).flex_shrink_0().child(tr("Status")))
-                    .child(div().w(px(70.)).flex_shrink_0()),
+                    .child(
+                        div()
+                            .w(layout::SIZE_COL_W)
+                            .flex_shrink_0()
+                            .child(tr("Size")),
+                    )
+                    .child(
+                        div()
+                            .w(layout::STATUS_COL_W)
+                            .flex_shrink_0()
+                            .child(status_header),
+                    ),
             )
             .child(
                 v_flex()
@@ -2501,53 +2600,11 @@ impl Shell {
                     .track_focus(&self.focus)
                     .on_key_down(on_key)
                     .child(list)
-                    .when_some(detail, |this, detail| this.child(detail))
-                    .child(
-                        StatusBar::new()
-                            .h(rems(1.75))
-                            .flex_shrink_0()
-                            .px_6()
-                            .bg(t.canvas)
-                            .border_t_1()
-                            .border_color(t.border)
-                            .text_color(t.text_secondary)
-                            .left(fmt(
-                                tr("{active} downloading · {queued} queued"),
-                                &[
-                                    (
-                                        "active",
-                                        &data(
-                                            self.tasks
-                                                .iter()
-                                                .filter(|t| t.status.is_active())
-                                                .count(),
-                                        ),
-                                    ),
-                                    (
-                                        "queued",
-                                        &data(
-                                            self.tasks
-                                                .iter()
-                                                .filter(|t| t.status == Status::Queued)
-                                                .count(),
-                                        ),
-                                    ),
-                                ],
-                            ))
-                            .right(fmt(
-                                tr("Total speed ↓ {rate}"),
-                                &[("rate", &data(rate(self.total_rate())))],
-                            ))
-                            .right(fmt(
-                                tr("{shown} shown · {selected} selected"),
-                                &[
-                                    ("shown", &data(visible.len())),
-                                    ("selected", &data(self.selection.ids().len())),
-                                ],
-                            )),
-                    ),
+                    .when_some(detail, |this, detail| this.child(detail)),
             )
             .when_some(sort_menu, |this, menu| this.child(menu))
+            .when_some(filter_menu, |this, menu| this.child(menu))
+            .when_some(hover_tip, |this, tip| this.child(tip))
     }
     /// The tab strip: 正在下载 / 已完成 / 回收站 with their counts, then the
     /// search toggle and the blue "+" button, as Thunder's main window has them.
@@ -2684,12 +2741,16 @@ impl Shell {
             .into_any_element()
     }
     /// The group heading (total speed while downloading, 已暂停 when nothing is
-    /// moving) and the three grey pill actions above the column labels. The
-    /// finished and recycle-bin tabs keep the same height with no actions.
+    /// moving) and the action pills above the column labels. Each tab has its
+    /// own set, as Thunder does: 正在下载 has 全部开始 / 全部暂停 / 按时间排序;
+    /// 已完成 has 全部 (funnel filter) / 清除失效任务; 回收站 has 清空回收站 /
+    /// 按时间排序.
     fn download_toolbar(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let view = self.view();
         let is_unfinished = matches!(view, View::Unfinished);
-        let show_pills = !matches!(view, View::Done | View::Trash);
+        let is_done = matches!(view, View::Done);
+        let is_trash = matches!(view, View::Trash);
+        let show_pills = !is_done && !is_trash;
         let has_idle = self
             .tasks
             .iter()
@@ -2698,9 +2759,6 @@ impl Shell {
             .tasks
             .iter()
             .any(|task| task.status.is_active() || task.status == Status::Queued);
-        let start_shell = cx.entity();
-        let pause_shell = cx.entity();
-        let sort_shell = cx.entity();
         let heading: Option<AnyElement> = if is_unfinished {
             unfinished_heading(
                 self.total_rate(),
@@ -2714,7 +2772,7 @@ impl Shell {
                     .child(text)
                     .into_any_element()
             })
-        } else if !matches!(view, View::Done | View::Trash) {
+        } else if !is_done && !is_trash {
             Some(
                 div()
                     .text_size(rems(1.75))
@@ -2739,12 +2797,24 @@ impl Shell {
                 paths::TOOLBAR_DOWNLOAD_SORT,
             )
         };
+        let (filter_icon, clear_icon) = if self.dark {
+            (paths::TOOLBAR_FILTER_LIGHT, paths::TOOLBAR_CLEAR_LIGHT)
+        } else {
+            (paths::TOOLBAR_FILTER, paths::TOOLBAR_CLEAR)
+        };
         let sort_label = match self.sort {
             SortKey::Status => tr("Sort by status"),
             SortKey::Name => tr("Sort by name"),
             SortKey::Size => tr("Sort by size"),
             _ => tr("Sort by time"),
         };
+        let start_shell = cx.entity();
+        let pause_shell = cx.entity();
+        let sort_shell = cx.entity();
+        let filter_shell = cx.entity();
+        let clear_shell = cx.entity();
+        let empty_shell = cx.entity();
+        let trash_sort_shell = cx.entity();
         h_flex()
             .w_full()
             .h(px(46.))
@@ -2779,19 +2849,65 @@ impl Shell {
                     }),
                 )
                 .child(
+                    pill_button("download-sort", sort_icon, sort_label, true, t).on_click(
+                        move |_, _, cx| {
+                            sort_shell.update(cx, |shell, cx| {
+                                shell.sort_menu_open = !shell.sort_menu_open;
+                                cx.notify();
+                            });
+                        },
+                    ),
+                )
+            })
+            .when(is_done, |this| {
+                this.child(
+                    pill_button("done-filter", filter_icon, self.done_filter.label(), true, t).on_click(
+                        move |_, _, cx| {
+                            filter_shell.update(cx, |shell, cx| {
+                                shell.done_filter_open = !shell.done_filter_open;
+                                cx.notify();
+                            });
+                        },
+                    ),
+                )
+                .child(
                     pill_button(
-                        "download-sort",
-                        sort_icon,
-                        sort_label,
+                        "done-clear-invalid",
+                        clear_icon,
+                        tr("Clear invalid tasks"),
                         true,
                         t,
                     )
-                    .on_click(move |_, _, cx| {
-                        sort_shell.update(cx, |shell, cx| {
-                            shell.sort_menu_open = !shell.sort_menu_open;
-                            cx.notify();
-                        });
+                    .on_click(move |_, window, cx| {
+                        clear_shell.update(cx, |shell, cx| shell.ask_delete_missing(window, cx));
                     }),
+                )
+            })
+            .when(is_trash, |this| {
+                this.child(
+                    pill_danger_button(
+                        "trash-empty",
+                        paths::TOOLBAR_DOWNLOAD_TRASH,
+                        tr("Empty recycle bin"),
+                        t,
+                    )
+                    .on_click(move |_, window, cx| {
+                        empty_shell.update(cx, |_shell, _cx| {});
+                        window.push_notification(
+                            Notification::info(tr("The recycle bin is empty")),
+                            cx,
+                        );
+                    }),
+                )
+                .child(
+                    pill_button("trash-sort", sort_icon, sort_label, true, t).on_click(
+                        move |_, _, cx| {
+                            trash_sort_shell.update(cx, |shell, cx| {
+                                shell.sort_menu_open = !shell.sort_menu_open;
+                                cx.notify();
+                            });
+                        },
+                    ),
                 )
             })
             .into_any_element()
@@ -2895,6 +3011,97 @@ impl Shell {
                             .child(panel),
                     ),
             ),
+        )
+        .into_any_element()
+    }
+    /// The 已完成 tab's 全部 dropdown, open under the funnel pill: 全部 / 视频 /
+    /// 软件 / 种子 / 音乐 / 文档 / 压缩包 with a blue check on the choice.
+    fn done_filter_menu(&self, t: &Tokens, cx: &mut Context<Self>, window_w: Pixels) -> AnyElement {
+        let t = *t;
+        let entity = cx.entity();
+        let width = px(180.);
+        let extra = ((self.done_filter.label().chars().count() as f32) - 2.0).max(0.0) * 13.0;
+        let x = window_w - px(240. + extra);
+        let y = px(142.);
+        let rows: Vec<AnyElement> = DoneFilter::ALL
+            .into_iter()
+            .map(|filter| {
+                done_filter_item(
+                    entity.clone(),
+                    filter,
+                    self.done_filter == filter,
+                    t,
+                )
+            })
+            .collect();
+        let panel = v_flex()
+            .w(width)
+            .py(px(10.))
+            .rounded(px(10.))
+            .bg(t.surface)
+            .border_1()
+            .border_color(t.border)
+            .shadow(vec![
+                gpui_kit::BoxShadow::new(
+                    px(0.),
+                    px(8.),
+                    gpui_kit::hsla(0., 0., 0., if self.dark { 0.45 } else { 0.12 }),
+                )
+                .blur_radius(px(24.))
+                .spread_radius(px(0.)),
+            ])
+            .occlude()
+            .children(rows);
+        let close_shell = cx.entity();
+        deferred(
+            anchored().child(
+                div()
+                    .w(window_w)
+                    .child(
+                        div()
+                            .size_full()
+                            .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                                close_shell.update(cx, |shell, cx| {
+                                    shell.done_filter_open = false;
+                                    cx.notify();
+                                });
+                            }),
+                    )
+                    .child(
+                        anchored()
+                            .position(point(x, y))
+                            .anchor(Anchor::TopLeft)
+                            .child(panel),
+                    ),
+            ),
+        )
+        .into_any_element()
+    }
+    /// The little dark bubble naming the row action button under the pointer.
+    fn hover_tip_view(&self, t: &Tokens, text: &str, at: Point<Pixels>) -> AnyElement {
+        let approx = text
+            .chars()
+            .map(|c| if c.is_ascii() { 6.5 } else { 13.0 })
+            .sum::<f32>()
+            + 18.0;
+        let x = (at.x - px(approx / 2.0)).max(px(8.));
+        let y = (at.y - px(42.)).max(px(8.));
+        deferred(
+            anchored()
+                .position(point(x, y))
+                .anchor(Anchor::TopLeft)
+                .child(
+                    div()
+                        .h(px(24.))
+                        .px(px(9.))
+                        .flex()
+                        .items_center()
+                        .rounded(px(4.))
+                        .bg(t.tooltip_bg)
+                        .text_size(rems(0.75))
+                        .text_color(t.accent_fg)
+                        .child(text.to_owned()),
+                ),
         )
         .into_any_element()
     }
@@ -4693,20 +4900,7 @@ mod tests {
         assert_eq!(piece_columns(&[true, false, false, false], 2), vec![1, 0]);
     }
 
-    #[test]
-    fn the_download_status_bar_uses_the_kit_component() {
-        let source = include_str!("downloads.rs");
-        assert!(source.contains("use gpui_kit::component::status_bar::StatusBar;"));
-        assert!(source.contains("StatusBar::new()"));
-        assert!(source.contains(".left(fmt("));
-        assert!(source.contains(".right(fmt("));
-        assert!(source.contains("tr(\"{shown} shown · {selected} selected\")"));
-        // Split the literal so the test's own source is not matched.
-        let old_header = concat!("div().font_semibold().child(", "view.label())");
-        assert!(!source.contains(old_header));
-    }
-
-    #[test]
+        #[test]
     fn a_peer_uses_its_client_or_its_transport() {
         let mut peer = Peer {
             addr: "127.0.0.1:6881".into(),

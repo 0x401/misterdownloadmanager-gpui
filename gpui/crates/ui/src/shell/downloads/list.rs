@@ -110,6 +110,8 @@ pub(crate) fn element(
                 task,
                 index,
                 state.selection.contains(task.id),
+                &view,
+                dark,
                 t,
             ));
         }
@@ -189,11 +191,15 @@ fn task_row(
     task: &Task,
     index: usize,
     selected: bool,
+    view: &View,
+    dark: bool,
     t: Tokens,
 ) -> AnyElement {
     let id = task.id;
-    let active = task.status.is_active() || task.status == Status::Queued;
     let done = task.status == Status::Done;
+    // Thunder dims finished rows whose file is gone (已删除) and offers a
+    // single broom button to drop the stale entry.
+    let missing = matches!(view, View::Done) && !task.path().exists();
 
     let size_text = match (task.size, done) {
         (Some(size), true) => bytes(size),
@@ -203,7 +209,7 @@ fn task_row(
         }
         (None, _) => tr("size unknown").to_owned(),
     };
-    let (status_label, status_color) = match task.status {
+    let (mut status_label, mut status_color) = match task.status {
         Status::Running => (tr("Downloading").to_owned(), t.accent),
         Status::Connecting => (tr("Connecting...").to_owned(), t.accent),
         Status::Done => (tr("Finished").to_owned(), t.text_secondary),
@@ -211,6 +217,10 @@ fn task_row(
         Status::Paused => (tr("Paused").to_owned(), t.text_secondary),
         Status::Failed => (tr("Error").to_owned(), t.danger),
     };
+    if missing {
+        status_label = tr("Deleted").to_owned();
+        status_color = t.text_tertiary;
+    }
     let status_label = task
         .retry_text(std::time::Instant::now())
         .unwrap_or(status_label);
@@ -219,12 +229,35 @@ fn task_row(
     } else {
         task.host.clone()
     };
+    let show_progress = !matches!(view, View::Done | View::Trash);
+    let actions = row_actions(view, task, dark, missing);
+    let name_color = if missing { t.text_tertiary } else { t.text_primary };
+    let size_color = if missing { t.text_tertiary } else { t.text_secondary };
+    let mut action_children: Vec<AnyElement> = Vec::with_capacity(actions.len() * 2);
+    for (ix, def) in actions.into_iter().enumerate() {
+        if ix > 0 {
+            action_children.push(
+                div()
+                    .w(px(1.))
+                    .h(px(14.))
+                    .flex_shrink_0()
+                    .bg(t.border_strong)
+                    .into_any_element(),
+            );
+        }
+        action_children.push(row_action_button(
+            shell.clone(),
+            id,
+            index,
+            task.dir.clone(),
+            def,
+            t,
+        ));
+    }
 
     let click_shell = shell.clone();
     let menu_shell = shell.clone();
     let drag_shell = shell.clone();
-    let toggle_shell = shell.clone();
-    let delete_shell = shell.clone();
 
     div()
         .id(("task-row", id))
@@ -234,8 +267,11 @@ fn task_row(
         .h(layout::TASK_ROW_H)
         .flex()
         .items_center()
+        .pr(px(24.))
         .when(selected, |this| this.bg(t.accent_soft))
-        .when(!selected, |this| this.hover(move |s| s.bg(t.neutral_soft)))
+        .when(!selected, |this| {
+            this.hover(move |s| s.bg(t.neutral_soft))
+        })
         .on_click(move |event: &ClickEvent, window, cx| {
             handle_click(click_shell.clone(), index, event, window, cx);
         })
@@ -259,7 +295,8 @@ fn task_row(
                 .h(px(34.))
                 .flex_shrink_0()
                 .ml(layout::CONTENT_PAD_X)
-                .mr(px(14.)),
+                .mr(px(14.))
+                .when(missing, |this| this.opacity(0.5)),
         )
         .child(
             v_flex()
@@ -270,7 +307,7 @@ fn task_row(
                 .child(
                     div()
                         .text_size(rems(0.9375))
-                        .text_color(t.text_primary)
+                        .text_color(name_color)
                         .truncate()
                         .child(task.name.clone()),
                 )
@@ -283,87 +320,321 @@ fn task_row(
                 ),
         )
         .child(
-            div()
-                .w(px(200.))
-                .flex_shrink_0()
-                .text_size(rems(0.875))
-                .text_color(t.text_secondary)
-                .truncate()
-                .child(size_text),
-        )
-        .child(
-            div()
-                .w(px(150.))
-                .flex_shrink_0()
-                .text_size(rems(0.875))
-                .text_color(status_color)
-                .truncate()
-                .child(status_label),
-        )
-        .child(
             h_flex()
-                .w(px(70.))
+                .relative()
+                .w(layout::SIZE_COL_W)
                 .flex_shrink_0()
-                .justify_end()
-                .gap(px(2.))
-                .pr(px(10.))
-                .invisible()
-                .group_hover("task-row", |s| s.visible())
+                .items_center()
                 .child(
-                    row_action(
-                        ("task-toggle", id),
-                        if active {
-                            paths::TOOLBAR_DOWNLOAD_PAUSE
-                        } else {
-                            paths::TOOLBAR_DOWNLOAD_START
-                        },
-                        if active { tr("Pause") } else { tr("Start") },
-                        t,
-                    )
-                    .on_click(move |_, _window, cx| {
-                        cx.stop_propagation();
-                        toggle_shell.update(cx, |shell, cx| shell.toggle_at(index, cx));
-                    }),
+                    div()
+                        .w_full()
+                        .text_size(rems(0.875))
+                        .text_color(size_color)
+                        .truncate()
+                        .group_hover("task-row", |s| s.opacity(0.0))
+                        .child(size_text),
                 )
-                .when(!done, |this| {
-                    this.child(
-                        row_action(
-                            ("task-remove", id),
-                            paths::TOOLBAR_DOWNLOAD_TRASH,
-                            tr("Remove"),
-                            t,
-                        )
-                        .on_click(move |_, window, cx| {
-                            cx.stop_propagation();
-                            delete_shell.update(cx, |shell, cx| {
-                                shell.ask_delete(vec![id], false, window, cx)
-                            });
-                        }),
-                    )
-                }),
+                .child(
+                    h_flex()
+                        .absolute()
+                        .left(px(0.))
+                        .top(px(0.))
+                        .bottom(px(0.))
+                        .invisible()
+                        .group_hover("task-row", |s| s.visible())
+                        .items_center()
+                        .children(action_children),
+                ),
+        )
+        .child(
+            v_flex()
+                .w(layout::STATUS_COL_W)
+                .flex_shrink_0()
+                .justify_center()
+                .gap(px(6.))
+                .when(show_progress, |this| {
+                    this.child(progress_bar(task, &t))
+                })
+                .child(
+                    div()
+                        .text_size(rems(0.875))
+                        .text_color(status_color)
+                        .truncate()
+                        .child(status_label),
+                ),
         )
         .into_any_element()
 }
 
-fn row_action(
-    id: impl Into<ElementId>,
+/// Which action a row's hover button runs. Thunder swaps the size lane for a
+/// small icon strip whose buttons depend on the tab and the file kind.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum RowActionKind {
+    Toggle,
+    Play,
+    Open,
+    Folder,
+    Trash,
+    Restore,
+    Remove,
+    ClearInvalid,
+}
+
+struct RowActionDef {
+    kind: RowActionKind,
     icon: &'static str,
-    label: &'static str,
+    tip: &'static str,
+}
+
+fn is_video_name(name: &str) -> bool {
+    matches!(
+        name.rsplit_once('.').map(|(_, ext)| ext.to_ascii_lowercase()).as_deref(),
+        Some(
+            "mp4"
+                | "mkv"
+                | "avi"
+                | "mov"
+                | "wmv"
+                | "flv"
+                | "webm"
+                | "ts"
+                | "m4v"
+                | "mpg"
+                | "mpeg"
+                | "rmvb"
+                | "3gp"
+                | "m3u8"
+        )
+    )
+}
+
+/// Thunder's row buttons, by tab:
+/// - 正在下载: 开始/暂停任务 (file kind decides whether 播放视频 is there),
+///   播放视频 (only when MDM can preview it), 打开文件夹, 放入回收站.
+/// - 已完成: 播放视频 (video files) or 打开文件, 打开文件夹, 放入回收站.
+/// - 回收站: 还原任务, 删除任务.
+fn row_actions(view: &View, task: &Task, dark: bool, missing: bool) -> Vec<RowActionDef> {
+    let play_icon = if dark {
+        paths::ROW_PLAY_LIGHT
+    } else {
+        paths::ROW_PLAY
+    };
+    let trash_icon = if dark {
+        paths::ROW_TRASH_LIGHT
+    } else {
+        paths::ROW_TRASH
+    };
+    let restore_icon = if dark {
+        paths::ROW_RESTORE_LIGHT
+    } else {
+        paths::ROW_RESTORE
+    };
+    match view {
+        View::Done if missing => vec![RowActionDef {
+            kind: RowActionKind::ClearInvalid,
+            icon: paths::ROW_CLEAR,
+            tip: tr("Delete invalid task"),
+        }],
+        View::Done => {
+            let video = task.video_id.is_some() || is_video_name(&task.name);
+            vec![
+                RowActionDef {
+                    kind: RowActionKind::Open,
+                    icon: if video { play_icon } else { paths::ROW_OPEN },
+                    tip: if video {
+                        tr("Play video")
+                    } else {
+                        tr("Open file")
+                    },
+                },
+                RowActionDef {
+                    kind: RowActionKind::Folder,
+                    icon: paths::ROW_FOLDER,
+                    tip: tr("Open folder"),
+                },
+                RowActionDef {
+                    kind: RowActionKind::Trash,
+                    icon: trash_icon,
+                    tip: tr("Move to recycle bin"),
+                },
+            ]
+        }
+        View::Trash => vec![
+            RowActionDef {
+                kind: RowActionKind::Restore,
+                icon: restore_icon,
+                tip: tr("Restore task"),
+            },
+            RowActionDef {
+                kind: RowActionKind::Remove,
+                icon: paths::ROW_REMOVE,
+                tip: tr("Delete task"),
+            },
+        ],
+        _ => {
+            let active = task.status.is_active() || task.status == Status::Queued;
+            let mut out = vec![RowActionDef {
+                kind: RowActionKind::Toggle,
+                icon: if active {
+                    paths::ROW_STOP
+                } else {
+                    paths::ROW_START
+                },
+                tip: if active {
+                    tr("Pause task")
+                } else {
+                    tr("Start task")
+                },
+            }];
+            if task.video_id.is_some() && !matches!(task.status, Status::Done | Status::Failed) {
+                out.push(RowActionDef {
+                    kind: RowActionKind::Play,
+                    icon: play_icon,
+                    tip: tr("Play video"),
+                });
+            }
+            out.push(RowActionDef {
+                kind: RowActionKind::Folder,
+                icon: paths::ROW_FOLDER,
+                tip: tr("Open folder"),
+            });
+            out.push(RowActionDef {
+                kind: RowActionKind::Trash,
+                icon: trash_icon,
+                tip: tr("Move to recycle bin"),
+            });
+            out
+        }
+    }
+}
+
+fn row_action_button(
+    shell: Entity<Shell>,
+    id: u64,
+    index: usize,
+    dir: std::path::PathBuf,
+    def: RowActionDef,
     t: Tokens,
-) -> Stateful<Div> {
+) -> AnyElement {
+    let tip = def.tip;
+    let kind = def.kind;
+    let hover_shell = shell.clone();
+    let click_shell = shell;
     div()
-        .id(id)
+        .id(gpui_kit::SharedString::from(format!(
+            "row-action-{id}-{kind:?}"
+        )))
         .role(Role::Button)
-        .aria_label(label)
-        .w(px(28.))
-        .h(px(28.))
+        .aria_label(tip)
+        .w(px(30.))
+        .h(px(30.))
+        .flex_shrink_0()
         .flex()
         .items_center()
         .justify_center()
         .rounded(px(6.))
         .cursor_pointer()
         .hover(move |s| s.bg(t.track))
-        .child(img(icon).w(px(18.)).h(px(18.)))
+        .on_hover(move |hovered, window, cx| {
+            let tip = tip.to_string();
+            hover_shell.update(cx, |shell, cx| {
+                if *hovered {
+                    shell.hover_tip = Some((tip.clone(), window.mouse_position()));
+                } else if shell
+                    .hover_tip
+                    .as_ref()
+                    .is_some_and(|(text, _)| *text == tip)
+                {
+                    shell.hover_tip = None;
+                }
+                cx.notify();
+            });
+        })
+        .on_click(move |_, window, cx| {
+            cx.stop_propagation();
+            match kind {
+                RowActionKind::Toggle => {
+                    click_shell.update(cx, |shell, cx| shell.toggle_at(index, cx))
+                }
+                RowActionKind::Play => click_shell.update(cx, |shell, cx| {
+                    shell.menu_do(MenuAction::Preview, vec![id], window, cx)
+                }),
+                RowActionKind::Open => click_shell.update(cx, |shell, cx| {
+                    shell.menu_do(MenuAction::Open, vec![id], window, cx)
+                }),
+                RowActionKind::Folder => shell::open_with(&dir, true),
+                RowActionKind::Trash => click_shell.update(cx, |shell, cx| {
+                    shell.ask_delete(vec![id], false, window, cx)
+                }),
+                RowActionKind::ClearInvalid => {
+                    click_shell.update(cx, |shell, cx| {
+                        shell.remove_rows(&[id], cx);
+                        cx.notify();
+                    })
+                }
+                RowActionKind::Restore | RowActionKind::Remove => {}
+            }
+        })
+        .child(img(def.icon).w(px(18.)).h(px(18.)))
+        .into_any_element()
+}
+
+/// The thin line over the status text: Thunder's progress bar, built from the
+/// engine's segments laid end to end with no gaps between them, so the bar
+/// reads as one continuous stroke (blue on the left fading to cyan) over a
+/// soft track. The gradient spans the filled part, as Thunder's does. A row
+/// without segments falls back to whole-file progress.
+const PROGRESS_BAR_W: f32 = 300.0;
+
+/// How much of the 300px progress bar is filled: each segment's downloaded
+/// length laid end to end, so the pieces meet with no gaps between them.
+fn progress_fill(task: &Task) -> f32 {
+    let mut fill_w = 0.0f32;
+    if let Some(size) = task.size.filter(|size| *size > 0) {
+        if !task.segments.is_empty() {
+            for seg in &task.segments {
+                if seg.end <= seg.start {
+                    continue;
+                }
+                let done = seg.cursor.clamp(seg.start, seg.end) - seg.start;
+                fill_w += (done as f64 / size as f64 * PROGRESS_BAR_W as f64) as f32;
+            }
+        } else if let Some(progress) = task.progress() {
+            fill_w = progress.clamp(0.0, 1.0) * PROGRESS_BAR_W;
+        }
+    }
+    fill_w.clamp(0.0, PROGRESS_BAR_W)
+}
+
+fn progress_bar(task: &Task, t: &Tokens) -> AnyElement {
+    let fill_w = progress_fill(task);
+    let mut bar = div()
+        .relative()
+        .w(px(PROGRESS_BAR_W))
+        .h(px(3.))
+        .rounded(px(1.5))
+        .overflow_hidden()
+        .bg(t.progress_track);
+    if fill_w > 0.0 {
+        let w = fill_w.clamp(2.0, PROGRESS_BAR_W);
+        let from: gpui_kit::Hsla = t.progress_from.into();
+        let to: gpui_kit::Hsla = t.progress_to.into();
+        bar = bar.child(
+            div()
+                .absolute()
+                .left(px(0.))
+                .top(px(0.))
+                .h(px(3.))
+                .w(px(w))
+                .rounded(px(1.5))
+                .bg(gpui_kit::linear_gradient(
+                    90.,
+                    gpui_kit::linear_color_stop(from, 0.0),
+                    gpui_kit::linear_color_stop(to, 1.0),
+                )),
+        );
+    }
+    bar.into_any_element()
 }
 
 /// A click on a row: the shell's focus, its selection (⌘ toggles, Shift takes
@@ -702,5 +973,94 @@ impl Shell {
             targets,
             shell,
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{RowActionKind, is_video_name, progress_fill, row_actions};
+    use crate::assets::icon as paths;
+    use crate::shell::View;
+    use mdm_core::{Segment, Status, Task};
+
+    fn task(name: &str) -> Task {
+        Task::new(1, name, "/downloads")
+    }
+
+    #[test]
+    fn row_actions_depend_on_the_tab_and_the_file_kind() {
+        let paused = Task {
+            status: Status::Paused,
+            ..task("a.mkv")
+        };
+        let unfinished: Vec<RowActionKind> = row_actions(&View::Unfinished, &paused, false, false)
+            .into_iter()
+            .map(|action| action.kind)
+            .collect();
+        assert_eq!(
+            unfinished,
+            vec![
+                RowActionKind::Toggle,
+                RowActionKind::Folder,
+                RowActionKind::Trash
+            ]
+        );
+        let running = Task {
+            status: Status::Running,
+            ..task("a.mkv")
+        };
+        let actions = row_actions(&View::Unfinished, &running, false, false);
+        assert_eq!(actions[0].icon, paths::ROW_STOP);
+        assert_eq!(actions[0].tip, "暂停任务");
+
+        let video = task("film.mp4");
+        let actions = row_actions(&View::Done, &video, false, false);
+        assert_eq!(actions[0].icon, paths::ROW_PLAY);
+        assert_eq!(actions[0].tip, "播放视频");
+        let document = task("appcast.xml");
+        let actions = row_actions(&View::Done, &document, false, false);
+        assert_eq!(actions[0].icon, paths::ROW_OPEN);
+        assert_eq!(actions[0].tip, "打开文件");
+
+        let removed = row_actions(&View::Done, &document, false, true);
+        assert_eq!(removed.len(), 1);
+        assert_eq!(removed[0].kind, RowActionKind::ClearInvalid);
+        assert_eq!(removed[0].icon, paths::ROW_CLEAR);
+        assert_eq!(removed[0].tip, "删除失效任务");
+
+        let trashed = row_actions(&View::Trash, &document, false, false);
+        let kinds: Vec<RowActionKind> = trashed.into_iter().map(|action| action.kind).collect();
+        assert_eq!(kinds, vec![RowActionKind::Restore, RowActionKind::Remove]);
+        assert!(is_video_name("CLIP.MP4"));
+        assert!(!is_video_name("appcast.xml"));
+    }
+
+    #[test]
+    fn progress_fill_lays_segments_end_to_end_without_gaps() {
+        let mut segmented = task("big.bin");
+        segmented.size = Some(1000);
+        segmented.segments = vec![
+            Segment {
+                start: 0,
+                cursor: 50,
+                end: 100,
+            },
+            Segment {
+                start: 100,
+                cursor: 150,
+                end: 200,
+            },
+            Segment {
+                start: 800,
+                cursor: 900,
+                end: 1000,
+            },
+        ];
+        assert!((progress_fill(&segmented) - 60.0).abs() < 0.01);
+
+        let mut whole = task("whole.bin");
+        whole.size = Some(1000);
+        whole.done = 250;
+        assert!((progress_fill(&whole) - 75.0).abs() < 0.01);
     }
 }

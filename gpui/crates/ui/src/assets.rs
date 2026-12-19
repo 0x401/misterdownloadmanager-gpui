@@ -52,6 +52,18 @@ embedded! {
     "thunder/fic_videom3u8.png",
     "thunder/fic_word.png",
     "thunder/fic_zip.png",
+    "thunder/row.clear.png",
+    "thunder/row.folder.png",
+    "thunder/row.open.png",
+    "thunder/row.play.png",
+    "thunder/row.play_light.png",
+    "thunder/row.remove.png",
+    "thunder/row.restore.png",
+    "thunder/row.restore_light.png",
+    "thunder/row.start.png",
+    "thunder/row.stop.png",
+    "thunder/row.trash.png",
+    "thunder/row.trash_light.png",
     "thunder/sidebar.download.png",
     "thunder/sidebar.download_light.png",
     "thunder/sidebar.download_selected.png",
@@ -59,6 +71,8 @@ embedded! {
     "thunder/sidebar.settings_light.png",
     "thunder/sidebar.skin.dark.png",
     "thunder/sidebar.skin.light_light.png",
+    "thunder/toolbar.clear.png",
+    "thunder/toolbar.clear_light.png",
     "thunder/toolbar.download.pause.png",
     "thunder/toolbar.download.pause_light.png",
     "thunder/toolbar.download.sort.png",
@@ -66,6 +80,8 @@ embedded! {
     "thunder/toolbar.download.start.png",
     "thunder/toolbar.download.start_light.png",
     "thunder/toolbar.download.trash.png",
+    "thunder/toolbar.filter.png",
+    "thunder/toolbar.filter_light.png",
     "thunder/toolbar.newTask.png",
     "thunder/toolbar.search.png",
     "thunder/toolbar.search_light.png",
@@ -118,6 +134,18 @@ pub mod icon {
     pub const FIC_VIDEOM3U8: &str = "thunder/fic_videom3u8.png";
     pub const FIC_WORD: &str = "thunder/fic_word.png";
     pub const FIC_ZIP: &str = "thunder/fic_zip.png";
+    pub const ROW_CLEAR: &str = "thunder/row.clear.png";
+    pub const ROW_FOLDER: &str = "thunder/row.folder.png";
+    pub const ROW_OPEN: &str = "thunder/row.open.png";
+    pub const ROW_PLAY: &str = "thunder/row.play.png";
+    pub const ROW_PLAY_LIGHT: &str = "thunder/row.play_light.png";
+    pub const ROW_REMOVE: &str = "thunder/row.remove.png";
+    pub const ROW_RESTORE: &str = "thunder/row.restore.png";
+    pub const ROW_RESTORE_LIGHT: &str = "thunder/row.restore_light.png";
+    pub const ROW_START: &str = "thunder/row.start.png";
+    pub const ROW_STOP: &str = "thunder/row.stop.png";
+    pub const ROW_TRASH: &str = "thunder/row.trash.png";
+    pub const ROW_TRASH_LIGHT: &str = "thunder/row.trash_light.png";
     pub const SIDEBAR_DOWNLOAD: &str = "thunder/sidebar.download.png";
     pub const SIDEBAR_DOWNLOAD_LIGHT: &str = "thunder/sidebar.download_light.png";
     pub const SIDEBAR_DOWNLOAD_SELECTED: &str = "thunder/sidebar.download_selected.png";
@@ -125,6 +153,8 @@ pub mod icon {
     pub const SIDEBAR_SETTINGS_LIGHT: &str = "thunder/sidebar.settings_light.png";
     pub const SIDEBAR_SKIN_DARK: &str = "thunder/sidebar.skin.dark.png";
     pub const SIDEBAR_SKIN_LIGHT_LIGHT: &str = "thunder/sidebar.skin.light_light.png";
+    pub const TOOLBAR_CLEAR: &str = "thunder/toolbar.clear.png";
+    pub const TOOLBAR_CLEAR_LIGHT: &str = "thunder/toolbar.clear_light.png";
     pub const TOOLBAR_DOWNLOAD_PAUSE: &str = "thunder/toolbar.download.pause.png";
     pub const TOOLBAR_DOWNLOAD_PAUSE_LIGHT: &str = "thunder/toolbar.download.pause_light.png";
     pub const TOOLBAR_DOWNLOAD_SORT: &str = "thunder/toolbar.download.sort.png";
@@ -132,6 +162,8 @@ pub mod icon {
     pub const TOOLBAR_DOWNLOAD_START: &str = "thunder/toolbar.download.start.png";
     pub const TOOLBAR_DOWNLOAD_START_LIGHT: &str = "thunder/toolbar.download.start_light.png";
     pub const TOOLBAR_DOWNLOAD_TRASH: &str = "thunder/toolbar.download.trash.png";
+    pub const TOOLBAR_FILTER: &str = "thunder/toolbar.filter.png";
+    pub const TOOLBAR_FILTER_LIGHT: &str = "thunder/toolbar.filter_light.png";
     pub const TOOLBAR_NEWTASK: &str = "thunder/toolbar.newTask.png";
     pub const TOOLBAR_SEARCH: &str = "thunder/toolbar.search.png";
     pub const TOOLBAR_SEARCH_LIGHT: &str = "thunder/toolbar.search_light.png";

@@ -464,8 +464,6 @@ pub struct Shell {
     pub(crate) hover_tip: Option<(String, Point<Pixels>)>,
     /// The row under the pointer: its size lane swaps to the action buttons.
     pub(crate) hover_row: Option<u64>,
-    /// The task whose right-hand properties panel (Files tab) is open.
-    pub(crate) torrent_panel: Option<u64>,
     pub(crate) last_tick: Option<u32>,
     /// Self-opened pop-ups held while this window was full-screen (#1773).
     pub(crate) held_popups: Vec<String>,
@@ -1622,7 +1620,6 @@ impl Shell {
             done_filter_open: false,
             hover_tip: None,
             hover_row: None,
-            torrent_panel: None,
             last_tick: None,
             bounds_dirty: false,
             bounds_saved: std::time::Instant::now(),
@@ -1841,7 +1838,6 @@ impl Shell {
         self.done_filter_open = false;
         self.hover_tip = None;
         self.hover_row = None;
-        self.torrent_panel = None;
         self.route = route;
         self.sync_selection();
         cx.notify();
@@ -2193,6 +2189,9 @@ impl Shell {
     pub(crate) fn select(&mut self, pick: Pick, cx: &mut Context<Self>) {
         let rows = self.row_ids();
         self.selection.apply(pick, &rows);
+        // Selecting a row opens its 属性详情; only the torrent file-count link
+        // switches the panel to 文件列表.
+        self.torrent_details.panel_tab = downloads::PanelTab::Details;
         cx.notify();
     }
     /// The task the detail panel describes: the focused row when it is in the

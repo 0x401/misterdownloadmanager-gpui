@@ -114,3 +114,8 @@
 	Remaining {m} min {s} sec	剩余{m}分{s}秒
 	Remaining {h} h {m} min {s} sec	剩余{h}时{m}分{s}秒
 	No files	没有文件
+	Details	属性详情
+	Created at	创建时间
+	Storage location	存储位置
+	Resource size	资源大小
+	Torrent details	种子信息

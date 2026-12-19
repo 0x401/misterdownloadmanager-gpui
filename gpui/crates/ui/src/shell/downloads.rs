@@ -3,15 +3,13 @@
 
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::component::notification::Notification;
-use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{Icon, h_flex, v_flex};
 use mdm_core::i18n::{self, fmt, t as tr, tn};
-use mdm_core::{Pick, Status, Task, ago, bytes, duration, eta, rate};
+use mdm_core::{Pick, Status, Task, bytes, duration, eta, rate};
 
 use crate::assets::icon as paths;
 use crate::theme::{Tokens, layout};
@@ -199,22 +197,31 @@ enum StartCheck {
     Queue,
 }
 
-/// The peers / trackers / pieces tabs under a torrent's properties.
+/// The right-hand properties panel's top-level tabs: Thunder's 属性详情 and
+/// 文件列表 (the file list only applies to torrents; its 评论 tab has no data
+/// here and is left out).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) enum TorrentTab {
+pub(crate) enum PanelTab {
     #[default]
+    Details,
     Files,
+}
+
+/// The secondary tabs inside 属性详情 for a torrent's live diagnostics.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum InfoTab {
+    #[default]
     Peers,
     Trackers,
     Pieces,
-    General,
 }
 
 /// The inspector's retained state. The snapshot comes from the session's own
 /// watch thread; this struct only holds what the current frame draws.
 #[derive(Default)]
 pub(crate) struct TorrentDetails {
-    pub(crate) tab: TorrentTab,
+    pub(crate) panel_tab: PanelTab,
+    pub(crate) info_tab: InfoTab,
     pub(crate) task_id: Option<u64>,
     pub(crate) piece_length: u32,
     pub(crate) swarm: mdm_core::torrent::Swarm,
@@ -238,12 +245,6 @@ pub(crate) fn priority_label(priority: mdm_core::torrent::FilePriority) -> Strin
     })
     .to_owned()
 }
-
-/// The narrow numeric lanes of the torrent Files tab: file name takes the
-/// rest (Size, Done, Priority).
-const TORRENT_FILE_SIZE_W: f32 = 4.5;
-const TORRENT_FILE_DONE_W: f32 = 3.5;
-const TORRENT_FILE_PRIORITY_W: f32 = 4.0;
 
 /// The peer's own name when it sent one, else the transport librqbit saw,
 /// said encrypted when its connection is (#2654), as the original's Peers tab
@@ -972,7 +973,10 @@ impl Shell {
             return;
         }
 
-        if key == "escape" && self.torrent_panel.is_some() {
+        if key == "escape"
+            && self.selection.ids().len() == 1
+            && self.shown().is_some()
+        {
             self.close_torrent_panel(cx);
             return;
         }
@@ -1023,7 +1027,8 @@ impl Shell {
         // F2 renames the one picked file or folder, ⌘A picks them all (#3133,
         // #3069). A pick comes first (a click on a row), so the list's keys
         // keep working when nothing in the tab is picked.
-        let files_tab = self.torrent_details.tab == TorrentTab::Files
+        let files_tab = self.selection.ids().len() == 1
+            && self.torrent_details.panel_tab == PanelTab::Files
             && self
                 .shown()
                 .is_some_and(|task| task.torrent_id.is_some() || task.torrent_hash.is_some());
@@ -1974,12 +1979,7 @@ impl Shell {
         }
         // The inspector follows the row the properties strip describes, not
         // whichever torrent happens to update first this tick.
-        let panel_task = self
-            .torrent_panel
-            .and_then(|id| self.tasks.iter().find(|task| task.id == id));
-        let selected = panel_task
-            .or_else(|| self.shown())
-            .and_then(|task| task.torrent_id);
+        let selected = self.shown().and_then(|task| task.torrent_id);
         let updates: Vec<(u64, mdm_core::torrent::Progress)> = self
             .tasks
             .iter()
@@ -2179,7 +2179,7 @@ impl Shell {
         }
     }
 
-    /// Open the right-hand properties panel on a torrent's Files tab, as
+    /// Open the right-hand properties panel on a torrent's 文件列表 tab, as
     /// clicking Thunder's "(共 N 个文件)" link does.
     pub(crate) fn open_torrent_panel(
         &mut self,
@@ -2188,9 +2188,9 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         self.selection.set(task_id);
-        self.torrent_panel = Some(task_id);
-        self.torrent_details.tab = TorrentTab::Files;
-        self.torrent_details.task_id = Some(task_id);
+        self.torrent_details.panel_tab = PanelTab::Files;
+        self.torrent_details.info_tab = InfoTab::Peers;
+        self.torrent_details.task_id = (job != 0).then_some(job);
         self.torrent_details.picked.clear();
         self.torrent_details.anchor = None;
         if job != 0
@@ -2203,8 +2203,8 @@ impl Shell {
 
     /// Close the properties panel and clear the row it selected.
     pub(crate) fn close_torrent_panel(&mut self, cx: &mut Context<Self>) {
-        self.torrent_panel = None;
         self.selection.retain(&[]);
+        self.torrent_details.panel_tab = PanelTab::Details;
         self.torrent_details.task_id = None;
         self.torrent_details.swarm = mdm_core::torrent::Swarm::default();
         self.torrent_details.picked.clear();
@@ -2212,17 +2212,28 @@ impl Shell {
         cx.notify();
     }
 
-    /// The right-hand slide-out properties panel (Files tab), with the dim
-    /// veil Thunder lays over the list while it is open.
+    /// The task the right-hand panel describes: the single selected row in
+    /// the current view, and nothing when zero or several rows are marked.
+    fn panel_task(&self) -> Option<&Task> {
+        if self.selection.ids().len() == 1 {
+            self.shown()
+        } else {
+            None
+        }
+    }
+
+    /// The right-hand slide-out properties panel (属性详情 / 文件列表), with
+    /// the dim veil Thunder lays over the list while it is open.
     fn torrent_panel_overlay(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
-        let Some(task) = self
-            .torrent_panel
-            .and_then(|id| self.tasks.iter().find(|task| task.id == id))
-        else {
+        let Some(task) = self.panel_task() else {
             return div().into_any_element();
         };
-        let files = &self.torrent_details.swarm.files;
-        let count = files.len();
+        let is_torrent = task.torrent_id.is_some() || task.torrent_hash.is_some();
+        let active_tab = if is_torrent {
+            self.torrent_details.panel_tab
+        } else {
+            PanelTab::Details
+        };
         let close_shell = cx.entity();
         let scrim = div()
             .absolute()
@@ -2238,157 +2249,48 @@ impl Shell {
             .px(px(24.))
             .pt(px(24.))
             .pb(px(16.))
-            .gap(px(12.))
+            .gap(px(14.))
             .items_center()
             .child(
                 img(list::icon_for(task))
-                    .w(px(42.))
-                    .h(px(42.))
+                    .w(px(34.))
+                    .h(px(34.))
                     .flex_shrink_0(),
             )
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
-                    .text_size(rems(0.9375))
+                    .text_size(rems(0.875))
                     .font_semibold()
                     .text_color(t.text_primary)
                     .truncate()
                     .child(task.name.clone()),
             );
-        let count_text = mdm_core::i18n::integer(count as u64);
-        let tab_title = fmt(tr("File list ({n})"), &[("n", &count_text)]);
-        let tabs = h_flex()
-            .relative()
-            .w_full()
-            .h(px(44.))
-            .flex_shrink_0()
-            .items_center()
-            .justify_center()
-            .border_b_1()
-            .border_color(t.border)
-            .child(
-                div()
-                    .text_size(rems(0.9375))
-                    .font_semibold()
-                    .text_color(t.text_primary)
-                    .child(tab_title),
-            )
-            .child(
-                div()
-                    .absolute()
-                    .bottom(px(0.))
-                    .w(px(28.))
-                    .h(px(2.))
-                    .rounded(px(1.))
-                    .bg(t.text_primary),
-            );
-        let mut rows: Vec<AnyElement> = Vec::with_capacity(files.len());
-        for file in files {
-            let pct = if file.size > 0 {
-                file.done as f64 / file.size as f64 * 100.0
-            } else {
-                0.0
-            };
-            let icon = list::icon_for_name(&file.path).unwrap_or(paths::FIC_UNKNOWN);
-            let sub = format!(
-                "{}/{} - {} {:.2}%",
-                bytes(file.done),
-                bytes(file.size),
-                tr("Downloaded"),
-                pct
-            );
-            let full_path = task.dir.join(&file.path);
-            rows.push(
-                h_flex()
-                    .w_full()
-                    .h(px(62.))
-                    .flex_shrink_0()
-                    .gap(px(12.))
-                    .items_center()
-                    .child(
-                        div()
-                            .w(px(18.))
-                            .h(px(18.))
-                            .flex_shrink_0()
-                            .rounded_full()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .when(file.chosen, |this| {
-                                this.bg(t.accent).child(
-                                    Icon::new(IconName::Check)
-                                        .with_size(gpui_kit::component::Size::Size(px(12.)))
-                                        .text_color(t.accent_fg),
-                                )
-                            })
-                            .when(!file.chosen, |this| {
-                                this.border_1().border_color(t.border_strong)
-                            }),
-                    )
-                    .child(img(icon).w(px(32.)).h(px(32.)).flex_shrink_0())
-                    .child(
-                        v_flex()
-                            .flex_1()
-                            .min_w_0()
-                            .gap(px(2.))
-                            .child(
-                                div()
-                                    .text_size(rems(0.875))
-                                    .text_color(t.text_primary)
-                                    .truncate()
-                                    .child(file.path.clone()),
-                            )
-                            .child(
-                                div()
-                                    .text_size(rems(0.75))
-                                    .text_color(t.text_secondary)
-                                    .truncate()
-                                    .child(sub),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .id(gpui_kit::SharedString::from(format!(
-                                "panel-open-{}",
-                                file.index
-                            )))
-                            .role(Role::Button)
-                            .aria_label(tr("Open"))
-                            .h(px(28.))
-                            .px(px(14.))
-                            .flex_shrink_0()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .rounded(px(14.))
-                            .border_1()
-                            .border_color(t.accent)
-                            .text_size(rems(0.8125))
-                            .text_color(t.accent)
-                            .cursor_pointer()
-                            .hover(move |s| s.bg(t.neutral_soft))
-                            .child(tr("Open"))
-                            .on_click(move |_, _, _| {
-                                open_with(&full_path, false);
-                            }),
-                    )
-                    .into_any_element(),
-            );
-        }
-        let body = v_flex()
+        let tabs = self.panel_tabs(t, task, is_torrent, active_tab, cx);
+        let content = match active_tab {
+            PanelTab::Files => self.panel_files_tab(t, task, cx),
+            PanelTab::Details => self.panel_details_tab(t, task, is_torrent, cx),
+        };
+        let scroll_id = if active_tab == PanelTab::Files {
+            "panel-scroll-files"
+        } else {
+            "panel-scroll-details"
+        };
+        let body = div()
+            .id(gpui_kit::SharedString::from(scroll_id))
             .w_full()
             .flex_1()
             .min_h_0()
             .overflow_y_scrollbar()
-            .when(files.is_empty(), |this| {
-                this.items_center()
-                    .justify_center()
-                    .child(div().text_color(t.text_tertiary).child(tr("No files")))
-            })
-            .when(!files.is_empty(), |this| {
-                this.child(v_flex().w_full().px(px(20.)).py(px(8.)).children(rows))
-            });
+            .child(
+                div()
+                    .w_full()
+                    .px(px(24.))
+                    .pt(px(18.))
+                    .pb(px(24.))
+                    .child(content),
+            );
         let panel = div()
             .absolute()
             .top_0()
@@ -2414,7 +2316,7 @@ impl Shell {
             .child(tabs)
             .child(body)
             .with_animation(
-                ("torrent-panel-slide", self.torrent_panel.unwrap_or(0)),
+                ("torrent-panel-slide", task.id),
                 gpui_kit::Animation::new(std::time::Duration::from_millis(220))
                     .with_easing(gpui_kit::ease_out_quint()),
                 |this, delta| this.right(px(-440. * (1.0 - delta))),
@@ -2428,6 +2330,619 @@ impl Shell {
             .child(scrim)
             .child(panel)
             .into_any_element()
+    }
+
+    /// Thunder's panel tabs, minus 评论: 文件列表(n) for torrents and 属性详情
+    /// for every task. A non-torrent task shows 属性详情 alone, centred.
+    fn panel_tabs(
+        &self,
+        t: &Tokens,
+        task: &Task,
+        is_torrent: bool,
+        active: PanelTab,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let shell = cx.entity();
+        let mut row = h_flex()
+            .w_full()
+            .h(px(44.))
+            .flex_shrink_0()
+            .items_center()
+            .border_b_1()
+            .border_color(t.border);
+        if is_torrent {
+            let live = self.torrent_details.swarm.files.len();
+            let count = if live > 0 {
+                live
+            } else {
+                task.torrent_files.as_ref().map(Vec::len).unwrap_or(0)
+            };
+            let n = mdm_core::i18n::integer(count as u64);
+            let label = fmt(tr("File list ({n})"), &[("n", &n)]);
+            row = row.child(panel_tab_button(
+                t,
+                shell.clone(),
+                format!("panel-tab-files-{}", task.id),
+                label,
+                active == PanelTab::Files,
+                PanelTab::Files,
+            ));
+        }
+        row = row.child(panel_tab_button(
+            t,
+            shell,
+            format!("panel-tab-details-{}", task.id),
+            tr("Details").to_owned(),
+            active == PanelTab::Details,
+            PanelTab::Details,
+        ));
+        row.into_any_element()
+    }
+
+    /// 属性详情: the old bottom strip's information in Thunder's vertical
+    /// property-sheet layout (size, progress bar, detail rows, copy / view
+    /// pills), followed for torrents by the seed rows and the 节点 / Tracker /
+    /// 分块 diagnostics.
+    fn panel_details_tab(
+        &self,
+        t: &Tokens,
+        task: &Task,
+        is_torrent: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let size = task
+            .size
+            .map(bytes)
+            .unwrap_or_else(|| tr("size unknown").to_owned());
+        let progress = task.progress().unwrap_or(0.0).clamp(0.0, 1.0);
+        let pct = progress * 100.0;
+        let active = task.status.is_active();
+        let status = task
+            .retry_text(std::time::Instant::now())
+            .unwrap_or_else(|| super::widgets::status_look(t, task.status).0.to_owned());
+        let left = task
+            .size
+            .and_then(|size| eta(size.saturating_sub(task.done), task.rate))
+            .unwrap_or_else(|| "—".to_owned());
+        let connection_text = if active {
+            format!("{} / {}", task.connections, task.connections_max)
+        } else if let Some((now, max)) = task.connections_now(self.settings.connections()) {
+            format!("{now} / {max}")
+        } else {
+            "—".to_string()
+        };
+        let created = if task.added == 0 {
+            "—".to_owned()
+        } else {
+            absolute_time(task.added)
+        };
+        let folder_icon = paths::ROW_FOLDER;
+
+        let mut body = v_flex().w_full().gap(px(10.));
+        body = body.child(
+            h_flex()
+                .w_full()
+                .min_h(px(30.))
+                .items_center()
+                .gap(px(8.))
+                .child(panel_label(t, tr("Resource size")))
+                .child(
+                    div()
+                        .text_size(rems(0.875))
+                        .text_color(t.text_primary)
+                        .child(size),
+                ),
+        );
+        body = body.child(
+            v_flex()
+                .w_full()
+                .gap(px(8.))
+                .pt(px(2.))
+                .pb(px(6.))
+                .child(
+                    h_flex()
+                        .w_full()
+                        .justify_between()
+                        .items_center()
+                        .child(panel_caption(t, tr("Download progress")))
+                        .child(
+                            div()
+                                .text_size(rems(0.8125))
+                                .text_color(t.text_secondary)
+                                .child(format!("{pct:.2}%")),
+                        ),
+                )
+                .child(
+                    div()
+                        .w_full()
+                        .h(px(4.))
+                        .rounded(px(2.))
+                        .bg(t.track)
+                        .child(
+                            div()
+                                .h(px(4.))
+                                .rounded(px(2.))
+                                .w(relative(progress))
+                                .bg(t.accent),
+                        ),
+                ),
+        );
+        if let Some(error) = task.error.clone() {
+            body = body.child(
+                div()
+                    .w_full()
+                    .text_size(rems(0.8125))
+                    .text_color(t.danger)
+                    .child(error),
+            );
+        }
+        body = body.child(panel_row(t, tr("Status"), status));
+        body = body.child(panel_row(
+            t,
+            tr("Transfer rate"),
+            if active {
+                rate(task.rate)
+            } else {
+                "—".to_owned()
+            },
+        ));
+        body = body.child(panel_row(t, tr("Time left"), left));
+        body = body.child(panel_row(t, tr("Downloaded"), bytes(task.done)));
+        body = body.child(panel_row(t, tr("Connection"), connection_text));
+        if !is_torrent && !task.host.is_empty() {
+            body = body.child(panel_row(t, tr("Server"), task.host.clone()));
+        }
+        if is_torrent {
+            body = body.child(panel_row(
+                t,
+                tr("Upload speed"),
+                if task.upload_rate > 0 {
+                    rate(task.upload_rate)
+                } else {
+                    "—".to_owned()
+                },
+            ));
+        }
+        body = body.child(panel_row(
+            t,
+            tr("Category"),
+            task.category.label().to_owned(),
+        ));
+        body = body.child(panel_row(t, tr("Created at"), created));
+
+        let dir = task.dir.clone();
+        let leaf = task
+            .dir
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_else(|| task.dir.display().to_string());
+        body = body.child(
+            h_flex()
+                .w_full()
+                .min_h(px(34.))
+                .items_center()
+                .gap(px(8.))
+                .child(panel_label(t, tr("Storage location")))
+                .child(img(folder_icon).w(px(18.)).h(px(18.)).flex_shrink_0())
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .text_size(rems(0.875))
+                        .text_color(t.text_primary)
+                        .child(leaf),
+                )
+                .child(
+                    panel_pill(
+                        gpui_kit::SharedString::from(format!("panel-view-{}", task.id)),
+                        tr("View").to_owned(),
+                        t,
+                    )
+                    .on_click(move |_, _, _| {
+                        open_with(&dir, false);
+                    }),
+                ),
+        );
+
+        if task.source.is_empty() {
+            body = body.child(panel_row(t, tr("Download link"), "—".to_owned()));
+        } else {
+            let source = task.source.clone();
+            let copy_source = task.source.clone();
+            body = body.child(
+                h_flex()
+                    .w_full()
+                    .min_h(px(34.))
+                    .items_center()
+                    .gap(px(8.))
+                    .child(panel_label(t, tr("Download link")))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .text_size(rems(0.875))
+                            .text_color(t.text_primary)
+                            .child(source),
+                    )
+                    .child(
+                        panel_pill(
+                            gpui_kit::SharedString::from(format!("panel-copy-{}", task.id)),
+                            tr("Copy").to_owned(),
+                            t,
+                        )
+                        .on_click(move |_, window, cx| {
+                            cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(
+                                copy_source.clone(),
+                            ));
+                            window.push_notification(
+                                Notification::info(tr("Copied to the clipboard.")),
+                                cx,
+                            );
+                        }),
+                    ),
+            );
+        }
+
+        if task.status == Status::Done
+            && let Some(time) = task.time_taken()
+        {
+            let average = task
+                .average_rate()
+                .map(|bps| rate(bps.round() as u64))
+                .unwrap_or_else(|| "—".to_owned());
+            body = body.child(panel_row(t, tr("Time taken"), time));
+            body = body.child(panel_row(t, tr("Average speed"), average));
+        }
+        body = body.child(panel_row(
+            t,
+            tr("Resume capability"),
+            if task.torrent_id.is_some() {
+                tr("Yes").to_owned()
+            } else {
+                "—".to_owned()
+            },
+        ));
+
+        let limit = if task.speed_limit > 0 {
+            data(format!("{} MB/s", task.speed_limit / 1_000_000))
+        } else {
+            tr("Follow the global limit").to_owned()
+        };
+        body = body.child(
+            v_flex()
+                .w_full()
+                .gap(px(8.))
+                .pt(px(2.))
+                .child(
+                    div()
+                        .text_size(rems(0.8125))
+                        .text_color(t.text_secondary)
+                        .child(fmt(
+                            tr("Speed Limiter: {limit} per download"),
+                            &[("limit", &limit)],
+                        )),
+                )
+                .child(
+                    h_flex().gap(px(6.)).children(
+                        [0, 1_000_000, 5_000_000, 10_000_000]
+                            .into_iter()
+                            .map(|bytes| self.row_limit_choice(t, task.id, bytes, cx))
+                            .collect::<Vec<_>>(),
+                    ),
+                ),
+        );
+        if !task.checksum.is_empty() {
+            body = body.child(panel_row(
+                t,
+                tr("Checksum"),
+                shorten(&task.checksum, 40),
+            ));
+        }
+        if let Some(note) = task.extract.clone() {
+            let color = if note.starts_with(tr("Couldn't extract")) {
+                t.danger
+            } else {
+                t.success
+            };
+            body = body.child(
+                v_flex()
+                    .w_full()
+                    .gap(px(4.))
+                    .child(panel_label(t, tr("Extract")))
+                    .child(
+                        div()
+                            .text_size(rems(0.8125))
+                            .text_color(color)
+                            .child(note),
+                    ),
+            );
+        }
+
+        if is_torrent {
+            body = body.child(
+                div()
+                    .w_full()
+                    .pt(px(8.))
+                    .text_size(rems(0.875))
+                    .font_semibold()
+                    .text_color(t.text_primary)
+                    .child(tr("Torrent details")),
+            );
+            for (label, value) in torrent_general_rows(task, &self.torrent_details, &self.settings) {
+                body = body.child(panel_row(t, &label, value));
+            }
+            let info_tab = self.torrent_details.info_tab;
+            let shell = cx.entity();
+            let info_tabs = h_flex()
+                .w_full()
+                .gap(px(18.))
+                .items_center()
+                .pt(px(8.))
+                .child(info_tab_button(
+                    t,
+                    shell.clone(),
+                    "panel-info-peers".into(),
+                    tr("Peers").to_owned(),
+                    info_tab == InfoTab::Peers,
+                    InfoTab::Peers,
+                ))
+                .child(info_tab_button(
+                    t,
+                    shell.clone(),
+                    "panel-info-trackers".into(),
+                    tr("Trackers").to_owned(),
+                    info_tab == InfoTab::Trackers,
+                    InfoTab::Trackers,
+                ))
+                .child(info_tab_button(
+                    t,
+                    shell,
+                    "panel-info-pieces".into(),
+                    tr("Pieces").to_owned(),
+                    info_tab == InfoTab::Pieces,
+                    InfoTab::Pieces,
+                ));
+            body = body.child(info_tabs);
+            let sub = match info_tab {
+                InfoTab::Peers => self.torrent_peers(t, cx),
+                InfoTab::Trackers => self.torrent_trackers(t, cx),
+                InfoTab::Pieces => torrent_pieces(t, &self.torrent_details),
+            };
+            body = body.child(div().w_full().pt(px(2.)).child(sub));
+        }
+        body.into_any_element()
+    }
+
+    /// 文件列表: Thunder's 62px file rows with circle tick, file-kind icon,
+    /// name, done/size percentage and 打开 pill. Clicking a circle ticks or
+    /// unticks the file; right-click sets priorities or renames as before.
+    fn panel_files_tab(&self, t: &Tokens, task: &Task, cx: &mut Context<Self>) -> AnyElement {
+        let files = self.torrent_details.swarm.files.clone();
+        if files.is_empty() {
+            return v_flex()
+                .w_full()
+                .pt(px(60.))
+                .items_center()
+                .justify_center()
+                .child(
+                    div()
+                        .text_size(rems(0.875))
+                        .text_color(t.text_tertiary)
+                        .child(tr("No files")),
+                )
+                .into_any_element();
+        }
+        let row = task.id;
+        let job = task.torrent_id.unwrap_or(0);
+        let multiple = files.len() > 1;
+        let levels = task.torrent_priorities.clone();
+        let picked = self.torrent_details.picked.clone();
+        let shell = cx.entity();
+        let mut list = v_flex().w_full();
+        for file in &files {
+            let index = file.index;
+            let chosen = file.chosen;
+            let path = file.path.clone();
+            let normalized = path.replace('\\', "/");
+            let is_picked = picked.contains(&index);
+            let pct = if file.size > 0 {
+                file.done as f64 / file.size as f64 * 100.0
+            } else {
+                0.0
+            };
+            let icon = list::icon_for_name(&path).unwrap_or(paths::FIC_UNKNOWN);
+            let sub = format!(
+                "{}/{} - {} {:.2}%",
+                bytes(file.done),
+                bytes(file.size),
+                tr("Downloaded"),
+                pct
+            );
+            let full_path = task.dir.join(&path);
+            let leaf_depth = normalized.split('/').count().saturating_sub(1);
+            let old_name = normalized.rsplit('/').next().unwrap_or(&normalized).to_owned();
+            let files_for_menu = files.clone();
+            let levels_owned = levels.clone();
+            let picked_owned = picked.clone();
+            let menu_shell = shell.clone();
+            let item_id = ElementId::Name(format!("panel-file-row-{row}-{index}").into());
+            list = list.child(
+                h_flex()
+                    .id(item_id)
+                    .w_full()
+                    .h(px(62.))
+                    .flex_shrink_0()
+                    .gap(px(12.))
+                    .items_center()
+                    .when(is_picked, |this| this.bg(t.row_selected))
+                    .cursor_context_menu()
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(move |this, _: &MouseDownEvent, _window, cx| {
+                            if !this.torrent_details.picked.contains(&index) {
+                                this.torrent_details.picked = vec![index];
+                                this.torrent_details.anchor = Some(index);
+                                cx.notify();
+                            }
+                        }),
+                    )
+                    .context_menu(move |menu, _window, _app| {
+                        use mdm_core::torrent::FilePriority;
+                        let mut menu = menu;
+                        let menu_targets = if picked_owned.contains(&index) {
+                            picked_owned.clone()
+                        } else {
+                            vec![index]
+                        };
+                        for each in FilePriority::ALL {
+                            let all_same = menu_targets.iter().all(|target| {
+                                let chosen = files_for_menu
+                                    .iter()
+                                    .find(|file| file.index == *target)
+                                    .is_some_and(|file| file.chosen);
+                                if each == FilePriority::Skip {
+                                    !chosen
+                                } else {
+                                    chosen
+                                        && mdm_core::torrent::level_at(&levels_owned, *target)
+                                            == each
+                                }
+                            });
+                            let update_shell = menu_shell.clone();
+                            let targets = menu_targets.clone();
+                            menu = menu.item(
+                                PopupMenuItem::new(priority_label(each))
+                                    .checked(all_same)
+                                    .on_click(move |_, _, app| {
+                                        let update_shell = update_shell.clone();
+                                        let targets = targets.clone();
+                                        app.update_entity(&update_shell, |shell, cx| {
+                                            shell.set_files_priority(
+                                                row, job, &targets, each, cx,
+                                            )
+                                        });
+                                    }),
+                            );
+                        }
+                        if multiple && menu_targets.len() == 1 {
+                            let rename_shell = menu_shell.clone();
+                            let old = old_name.clone();
+                            menu = menu.separator().item(
+                                PopupMenuItem::new(tr("Rename...")).on_click(
+                                    move |_, window, app| {
+                                        let rename_shell = rename_shell.clone();
+                                        let old = old.clone();
+                                        let _ = rename_shell.update(app, |shell, cx| {
+                                            shell.open_rename_torrent_file(
+                                                job,
+                                                index,
+                                                leaf_depth,
+                                                &old,
+                                                window,
+                                                cx,
+                                            );
+                                        });
+                                    },
+                                ),
+                            );
+                        }
+                        menu
+                    })
+                    .child(
+                        div()
+                            .id(ElementId::Name(
+                                format!("panel-file-toggle-{row}-{index}").into(),
+                            ))
+                            .role(Role::Button)
+                            .aria_label(path.clone())
+                            .w(px(18.))
+                            .h(px(18.))
+                            .flex_shrink_0()
+                            .rounded_full()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .cursor_pointer()
+                            .when(chosen, |this| {
+                                this.bg(t.accent).child(
+                                    Icon::new(IconName::Check)
+                                        .with_size(gpui_kit::component::Size::Size(px(12.)))
+                                        .text_color(t.accent_fg),
+                                )
+                            })
+                            .when(!chosen, |this| {
+                                this.border_1().border_color(t.border_strong)
+                            })
+                            .on_click(cx.listener(
+                                move |this, _: &ClickEvent, _window, cx| {
+                                    this.toggle_panel_file(row, index, cx);
+                                },
+                            )),
+                    )
+                    .child(img(icon).w(px(32.)).h(px(32.)).flex_shrink_0())
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .gap(px(2.))
+                            .child(
+                                div()
+                                    .text_size(rems(0.875))
+                                    .text_color(t.text_primary)
+                                    .truncate()
+                                    .child(path),
+                            )
+                            .child(
+                                div()
+                                    .text_size(rems(0.75))
+                                    .text_color(t.text_secondary)
+                                    .truncate()
+                                    .child(sub),
+                            ),
+                    )
+                    .child(
+                        panel_pill(
+                            gpui_kit::SharedString::from(format!(
+                                "panel-open-{row}-{index}"
+                            )),
+                            tr("Open").to_owned(),
+                            t,
+                        )
+                        .on_click(move |_, _, _| {
+                            open_with(&full_path, false);
+                        }),
+                    ),
+            );
+        }
+        list.into_any_element()
+    }
+
+    /// Tick or untick one file from the panel's 文件列表 tab; the last ticked
+    /// file stays ticked so the torrent never becomes empty.
+    fn toggle_panel_file(&mut self, row: u64, index: usize, cx: &mut Context<Self>) {
+        let files = &self.torrent_details.swarm.files;
+        let Some(file) = files.iter().find(|file| file.index == index) else {
+            return;
+        };
+        let chosen = file.chosen;
+        let mut next: Vec<usize> = files
+            .iter()
+            .filter(|file| file.chosen)
+            .map(|file| file.index)
+            .collect();
+        if chosen {
+            next.retain(|each| *each != index);
+            if next.is_empty() {
+                return;
+            }
+        } else if !next.contains(&index) {
+            next.push(index);
+        }
+        self.torrent_details.picked = vec![index];
+        self.torrent_details.anchor = Some(index);
+        self.apply_files_choice(row, next, cx);
     }
 
     /// The failed downloads whose wait to start again by themselves is over
@@ -2801,15 +3316,7 @@ impl Shell {
         } else {
             tr("Status")
         };
-        let detail = if self.torrent_panel.is_none()
-            && self.shown().is_some()
-            && self.selection.ids().len() == 1
-        {
-            Some(self.detail(t, cx))
-        } else {
-            None
-        };
-        let panel = if self.torrent_panel.is_some() {
+        let panel = if self.selection.ids().len() == 1 && self.shown().is_some() {
             Some(self.torrent_panel_overlay(t, cx))
         } else {
             None
@@ -2883,8 +3390,7 @@ impl Shell {
                     .w_full()
                     .track_focus(&self.focus)
                     .on_key_down(on_key)
-                    .child(list)
-                    .when_some(detail, |this, detail| this.child(detail)),
+                    .child(list),
             )
             .when_some(sort_menu, |this, menu| this.child(menu))
             .when_some(filter_menu, |this, menu| this.child(menu))
@@ -3704,566 +4210,6 @@ impl Shell {
             .filter(|task| !task.path().exists())
             .collect()
     }
-    /// The selected download's properties, as a strip along the bottom of the
-    /// list: what it is and how its segments stand on the left, its numbers in
-    /// columns on the right.
-    pub(crate) fn detail(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
-        let body = self.shown().map(|task| self.detail_body(t, task, cx));
-        v_flex()
-            .w_full()
-            .flex_shrink_0()
-            // One fixed height for every selected row and every details tab:
-            // changing tab or window width never resizes the list above it.
-            .h(rems(21.0))
-            .overflow_hidden()
-            .border_t_1()
-            .border_color(t.border)
-            .bg(t.surface)
-            .px_4()
-            .py_3()
-            .gap_2()
-            .when_some(body, |this, body| this.child(body))
-            .into_any_element()
-    }
-    /// The torrent's own tabs, in the same properties area as its size and
-    /// speed. `TabBar` owns selection, keyboard navigation and focus; the body
-    /// only reads the snapshot the shell refreshed on this tick.
-    fn torrent_detail_view(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
-        let tab = self.torrent_details.tab;
-        let tabs = TabBar::new("torrent-detail-tabs")
-            .outline()
-            .small()
-            .child(Tab::new().small().label(tr("Files")))
-            .child(Tab::new().small().label(tr("Peers")))
-            .child(Tab::new().small().label(tr("Trackers")))
-            .child(Tab::new().small().label(tr("Pieces")))
-            .child(Tab::new().small().label(tr("General")))
-            .selected_index(match tab {
-                TorrentTab::Files => 0,
-                TorrentTab::Peers => 1,
-                TorrentTab::Trackers => 2,
-                TorrentTab::Pieces => 3,
-                TorrentTab::General => 4,
-            })
-            .on_click(cx.listener(|this, ix: &usize, _, cx| {
-                this.torrent_details.tab = match *ix {
-                    1 => TorrentTab::Peers,
-                    2 => TorrentTab::Trackers,
-                    3 => TorrentTab::Pieces,
-                    4 => TorrentTab::General,
-                    _ => TorrentTab::Files,
-                };
-                cx.notify();
-            }));
-        let body = match tab {
-            TorrentTab::Files => self.torrent_files(t, cx),
-            TorrentTab::Peers => self.torrent_peers(t, cx),
-            TorrentTab::Trackers => self.torrent_trackers(t, cx),
-            TorrentTab::Pieces => self::torrent_pieces(t, &self.torrent_details),
-            TorrentTab::General => match self.shown() {
-                Some(task) => torrent_general(t, task, &self.torrent_details, &self.settings),
-                None => div().into_any_element(),
-            },
-        };
-        v_flex()
-            .flex_1()
-            .min_h_0()
-            .gap_2()
-            .overflow_hidden()
-            .border_t_1()
-            .border_color(t.border)
-            .pt_2()
-            .child(tabs)
-            .child(div().flex_1().min_h_0().overflow_y_scrollbar().child(body))
-            .into_any_element()
-    }
-
-    /// The torrent's files, as upstream's Files tab lists them: a tick to
-    /// download one, its size, how much of it is there (or `Skipped`), and its
-    /// priority (#2738). A folder row sets every file in it at once; rows
-    /// pick several files (#3133) — a click, ⌘-click, Shift-click, ⌘A — and
-    /// Space ticks or unticks them all; the right-click menu sets their
-    /// priority and renames a file or folder also on disk (#3069).
-    fn torrent_files(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
-        let Some(task) = self.shown() else {
-            return div().into_any_element();
-        };
-        let job = task.torrent_id.unwrap_or(0);
-        let row = task.id;
-        let levels = task.torrent_priorities.clone();
-        let files = &self.torrent_details.swarm.files;
-        if files.is_empty() {
-            return div().into_any_element();
-        }
-        let picked: Vec<usize> = self.torrent_details.picked.clone();
-        let multiple = files.len() > 1;
-        // The displayed order of the files, for a Shift-click's range.
-        let mut folders: Vec<String> = Vec::new();
-        for file in files {
-            let path = file.path.replace('\\', "/");
-            let parts: Vec<&str> = path.split('/').collect();
-            for depth in 1..parts.len() {
-                let folder = parts[..depth].join("/");
-                if !folders.contains(&folder) {
-                    folders.push(folder);
-                }
-            }
-        }
-        let mut order: Vec<usize> = files
-            .iter()
-            .filter(|file| !file.path.contains(['/', '\\']))
-            .map(|file| file.index)
-            .collect();
-        for folder in &folders {
-            let prefix = format!("{folder}/");
-            for file in files {
-                let path = file.path.replace('\\', "/");
-                if let Some(parent) = path.rsplit_once('/').map(|(parent, _)| parent) {
-                    let _ = &prefix;
-                    if parent == folder {
-                        order.push(file.index);
-                    }
-                }
-            }
-        }
-        let head = h_flex()
-            .gap_3()
-            .px_2()
-            .text_xs()
-            .text_color(t.text_tertiary)
-            .child(div().flex_1().child(tr("File")))
-            .child(
-                div()
-                    .w(rems(TORRENT_FILE_SIZE_W))
-                    .text_right()
-                    .child(tr("Size")),
-            )
-            .child(
-                div()
-                    .w(rems(TORRENT_FILE_DONE_W))
-                    .text_right()
-                    .child(tr("Done")),
-            )
-            .child(
-                div()
-                    .w(rems(TORRENT_FILE_PRIORITY_W))
-                    .text_right()
-                    .child(tr("Priority")),
-            );
-        let mut rows = v_flex().gap_0p5();
-        // Files under no folder first (a single file, or loose files).
-        for index in &order {
-            if let Some(file) = files
-                .iter()
-                .find(|file| file.index == *index && !file.path.contains(['/', '\\']))
-            {
-                let entry = self.file_row(
-                    t, cx, row, job, file, index, &levels, &picked, &order, multiple,
-                );
-                rows = rows.child(entry);
-            }
-        }
-        for folder in &folders {
-            rows = rows.child(self.folder_row(t, cx, row, job, folder, &levels, &picked, multiple));
-            let prefix = format!("{folder}/");
-            for file in files {
-                let path = file.path.replace('\\', "/");
-                let parent = path
-                    .rsplit_once('/')
-                    .map(|(parent, _)| parent)
-                    .unwrap_or("");
-                if parent == folder {
-                    let entry = self.file_row(
-                        t,
-                        cx,
-                        row,
-                        job,
-                        file,
-                        &file.index,
-                        &levels,
-                        &picked,
-                        &order,
-                        multiple,
-                    );
-                    rows = rows.child(entry);
-                }
-            }
-            let _ = prefix;
-        }
-        v_flex().gap_1().child(head).child(rows).into_any_element()
-    }
-
-    /// A folder row in the Files tab (#2908, #3069): a click picks every file
-    /// in it, the menu sets all their priorities or renames the folder on disk.
-    #[allow(clippy::too_many_arguments)]
-    fn folder_row(
-        &self,
-        t: &Tokens,
-        cx: &mut Context<Self>,
-        row: u64,
-        job: u64,
-        folder: &str,
-        levels: &[u8],
-        picked: &[usize],
-        multiple: bool,
-    ) -> AnyElement {
-        use mdm_core::torrent::FilePriority;
-        let files = &self.torrent_details.swarm.files;
-        let names: Vec<(usize, String)> = files
-            .iter()
-            .map(|file| (file.index, file.path.replace('\\', "/")))
-            .collect();
-        let members = mdm_core::torrent::files_in_folder(&names, folder);
-        let all_picked = !members.is_empty() && members.iter().all(|index| picked.contains(index));
-        let members_for_click = members.clone();
-        let members_for_right = members.clone();
-        let first = members.first().copied();
-        let depth = folder.split('/').count().saturating_sub(1);
-        let old = folder.rsplit('/').next().unwrap_or(folder).to_owned();
-        let files_for_menu: Vec<mdm_core::torrent::SwarmFile> = files.clone();
-        let levels_owned = levels.to_vec();
-        let menu_targets = members.clone();
-        let shell = cx.entity();
-        let folder_owned = folder.to_owned();
-        h_flex()
-            .id(ElementId::Name(
-                format!("torrent-folder-{row}-{folder_owned}").into(),
-            ))
-            .gap_3()
-            .px_2()
-            .py_1()
-            .rounded(layout::RADIUS_SM)
-            .when(all_picked, |el| el.bg(t.accent_soft))
-            .cursor_pointer()
-            .on_mouse_down(
-                MouseButton::Right,
-                cx.listener(move |this, _: &MouseDownEvent, _window, cx| {
-                    if !members_for_right
-                        .iter()
-                        .all(|index| this.torrent_details.picked.contains(index))
-                    {
-                        this.torrent_details.picked = members_for_right.clone();
-                        this.torrent_details.anchor = members_for_right.first().copied();
-                        cx.notify();
-                    }
-                }),
-            )
-            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
-                let modifiers = event.modifiers();
-                let toggle = modifiers.platform || modifiers.control;
-                if toggle {
-                    for index in &members_for_click {
-                        if let Some(at) = this
-                            .torrent_details
-                            .picked
-                            .iter()
-                            .position(|each| each == index)
-                        {
-                            this.torrent_details.picked.remove(at);
-                        } else {
-                            this.torrent_details.picked.push(*index);
-                        }
-                    }
-                } else {
-                    this.torrent_details.picked = members_for_click.clone();
-                }
-                this.torrent_details.anchor = members_for_click.first().copied();
-                window.focus(&this.focus, cx);
-                cx.notify();
-            }))
-            .cursor_context_menu()
-            .context_menu(move |menu, _window, _app| {
-                let mut menu = menu;
-                for each in FilePriority::ALL {
-                    let all_same = menu_targets.iter().all(|index| {
-                        let chosen = files_for_menu
-                            .iter()
-                            .find(|file| file.index == *index)
-                            .is_some_and(|file| file.chosen);
-                        if each == FilePriority::Skip {
-                            !chosen
-                        } else {
-                            chosen && mdm_core::torrent::level_at(&levels_owned, *index) == each
-                        }
-                    });
-                    let shell = shell.clone();
-                    let targets = menu_targets.clone();
-                    menu = menu.item(
-                        PopupMenuItem::new(priority_label(each))
-                            .checked(all_same)
-                            .on_click(move |_, _, app| {
-                                let shell = shell.clone();
-                                let targets = targets.clone();
-                                app.update_entity(&shell, |shell, cx| {
-                                    shell.set_files_priority(row, job, &targets, each, cx)
-                                });
-                            }),
-                    );
-                }
-                if multiple && let Some(index) = first {
-                    let shell = shell.clone();
-                    let old = old.clone();
-                    menu = menu
-                        .separator()
-                        .item(PopupMenuItem::new(tr("Rename...")).on_click(
-                            move |_, window, app| {
-                                let shell = shell.clone();
-                                let old = old.clone();
-                                shell.update(app, |shell, cx| {
-                                    shell.open_rename_torrent_file(
-                                        job, index, depth, &old, window, cx,
-                                    );
-                                });
-                            },
-                        ));
-                }
-                menu
-            })
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .font_semibold()
-                    .child(format!("{folder}/")),
-            )
-            .child(div().text_xs().text_color(t.text_tertiary).child(tn(
-                members.len() as u64,
-                "{n} file",
-                "{n} files",
-            )))
-            .into_any_element()
-    }
-
-    /// One file's row in the Files tab (#3133): click picks it (⌘ toggles,
-    /// Shift takes the run), right-click sets the picked files' priority or
-    /// renames the file.
-    #[allow(clippy::too_many_arguments)]
-    fn file_row(
-        &self,
-        t: &Tokens,
-        cx: &mut Context<Self>,
-        row: u64,
-        job: u64,
-        file: &mdm_core::torrent::SwarmFile,
-        index: &usize,
-        levels: &[u8],
-        picked: &[usize],
-        order: &[usize],
-        multiple: bool,
-    ) -> AnyElement {
-        use mdm_core::torrent::FilePriority;
-        let index = *index;
-        let chosen = file.chosen;
-        let priority = mdm_core::torrent::level_at(levels, index);
-        let is_picked = picked.contains(&index);
-        let done = if !chosen {
-            tr("Skipped").to_owned()
-        } else if file.size == 0 {
-            i18n::percent(1.0, 0)
-        } else {
-            i18n::percent(file.done as f64 / file.size as f64, 0)
-        };
-        let label = if chosen {
-            priority_label(priority)
-        } else {
-            tr("Skip").to_owned()
-        };
-        let others: Vec<usize> = self
-            .torrent_details
-            .swarm
-            .files
-            .iter()
-            .enumerate()
-            .filter(|(at, _)| *at != index && file.chosen)
-            .map(|(_, f)| f.index)
-            .collect();
-        let _ = others;
-        let files = &self.torrent_details.swarm.files;
-        let path = file.path.replace('\\', "/");
-        let leaf_depth = path.split('/').count().saturating_sub(1);
-        let old = path.rsplit('/').next().unwrap_or(&path).to_owned();
-        let shell = cx.entity();
-        let files_for_menu = files.clone();
-        let levels_owned = levels.to_vec();
-        let order_owned = order.to_vec();
-        let picked_owned = picked.to_vec();
-        let current_chosen = chosen;
-        h_flex()
-            .id(ElementId::Name(
-                format!("torrent-file-row-{row}-{index}").into(),
-            ))
-            .gap_3()
-            .px_2()
-            .py_1()
-            .rounded(layout::RADIUS_SM)
-            .when(is_picked, |el| el.bg(t.accent_soft))
-            .cursor_pointer()
-            .on_mouse_down(
-                MouseButton::Right,
-                cx.listener(move |this, _: &MouseDownEvent, _window, cx| {
-                    if !this.torrent_details.picked.contains(&index) {
-                        this.torrent_details.picked = vec![index];
-                        this.torrent_details.anchor = Some(index);
-                        cx.notify();
-                    }
-                }),
-            )
-            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
-                let modifiers = event.modifiers();
-                let shift = modifiers.shift;
-                let toggle = modifiers.platform || modifiers.control;
-                let Some(at) = order_owned.iter().position(|each| *each == index) else {
-                    return;
-                };
-                if shift {
-                    let anchor = this
-                        .torrent_details
-                        .anchor
-                        .and_then(|anchor| order_owned.iter().position(|each| *each == anchor))
-                        .unwrap_or(at);
-                    let (lo, hi) = (anchor.min(at), anchor.max(at));
-                    let picked = &mut this.torrent_details.picked;
-                    for each in &order_owned[lo..=hi] {
-                        if !picked.contains(each) {
-                            picked.push(*each);
-                        }
-                    }
-                } else if toggle {
-                    let picked = &mut this.torrent_details.picked;
-                    if let Some(pos) = picked.iter().position(|each| *each == index) {
-                        picked.remove(pos);
-                    } else {
-                        picked.push(index);
-                    }
-                } else {
-                    this.torrent_details.picked = vec![index];
-                }
-                this.torrent_details.anchor.get_or_insert(index);
-                if !shift {
-                    this.torrent_details.anchor = Some(index);
-                }
-                window.focus(&this.focus, cx);
-                cx.notify();
-            }))
-            .cursor_context_menu()
-            .context_menu(move |menu, _window, _app| {
-                let mut menu = menu;
-                let menu_targets = if picked_owned.contains(&index) {
-                    picked_owned.clone()
-                } else {
-                    vec![index]
-                };
-                for each in FilePriority::ALL {
-                    let all_same = menu_targets.iter().all(|target| {
-                        let chosen = files_for_menu
-                            .iter()
-                            .find(|file| file.index == *target)
-                            .is_some_and(|file| file.chosen);
-                        if each == FilePriority::Skip {
-                            !chosen
-                        } else {
-                            chosen && mdm_core::torrent::level_at(&levels_owned, *target) == each
-                        }
-                    });
-                    let shell = shell.clone();
-                    let targets = menu_targets.clone();
-                    menu = menu.item(
-                        PopupMenuItem::new(priority_label(each))
-                            .checked(all_same)
-                            .on_click(move |_, _, app| {
-                                let shell = shell.clone();
-                                let targets = targets.clone();
-                                app.update_entity(&shell, |shell, cx| {
-                                    shell.set_files_priority(row, job, &targets, each, cx)
-                                });
-                            }),
-                    );
-                }
-                let can_rename = multiple && menu_targets.len() == 1;
-                if can_rename {
-                    let shell = shell.clone();
-                    let old = old.clone();
-                    menu = menu
-                        .separator()
-                        .item(PopupMenuItem::new(tr("Rename...")).on_click(
-                            move |_, window, app| {
-                                let shell = shell.clone();
-                                let old = old.clone();
-                                shell.update(app, |shell, cx| {
-                                    shell.open_rename_torrent_file(
-                                        job, index, leaf_depth, &old, window, cx,
-                                    );
-                                });
-                            },
-                        ));
-                }
-                let _ = current_chosen;
-                menu
-            })
-            .child(
-                div().flex_1().min_w_0().child(
-                    Checkbox::new(ElementId::Name(
-                        format!("torrent-file-{row}-{index}").into(),
-                    ))
-                    .w_full()
-                    .tooltip(file.path.clone())
-                    .child(div().w_full().min_w_0().truncate().child(file.path.clone()))
-                    .checked(chosen)
-                    .small()
-                    .on_change(cx.listener(
-                        move |this, on: &bool, window, cx| {
-                            let files = &this.torrent_details.swarm.files;
-                            let mut next: Vec<usize> =
-                                files.iter().filter(|f| f.chosen).map(|f| f.index).collect();
-                            if *on {
-                                if !next.contains(&index) {
-                                    next.push(index);
-                                }
-                            } else {
-                                next.retain(|each| *each != index);
-                                if next.is_empty() {
-                                    // A torrent of nothing can't be downloaded:
-                                    // keep the last file ticked.
-                                    return;
-                                }
-                                this.set_files_levels(row, &[index], FilePriority::Skip);
-                            }
-                            let reopened = this.apply_files_choice(row, next, cx);
-                            if reopened {
-                                window.push_notification(
-                                    Notification::info(tr(
-                                        "No longer complete: Resume downloads the files ticked now",
-                                    )),
-                                    cx,
-                                );
-                            }
-                        },
-                    )),
-                ),
-            )
-            .child(
-                div()
-                    .w(rems(TORRENT_FILE_SIZE_W))
-                    .text_right()
-                    .text_color(t.text_secondary)
-                    .child(bytes(file.size)),
-            )
-            .child(div().w(rems(TORRENT_FILE_DONE_W)).text_right().child(done))
-            .child(
-                div()
-                    .w(rems(TORRENT_FILE_PRIORITY_W))
-                    .text_right()
-                    .text_color(if priority == FilePriority::Normal && chosen {
-                        t.text_tertiary
-                    } else {
-                        t.text_secondary
-                    })
-                    .child(label),
-            )
-            .into_any_element()
-    }
-
     /// One or more files' priority levels (#2738): only the saved levels and
     /// the engine's priorities, not which files are chosen.
     fn set_files_levels(
@@ -4467,301 +4413,188 @@ impl Shell {
         self.open_rename_torrent_file(job, index, depth, &old, window, cx);
     }
 
-    pub(crate) fn detail_body(
-        &self,
-        t: &Tokens,
-        task: &Task,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let size = task
-            .size
-            .map(bytes)
-            .unwrap_or_else(|| tr("size unknown").into());
-        let cells = 12;
-        // Each cell covers one slice of the file. Fill it by how much of that
-        // slice the engine's segments have actually downloaded, so a row with
-        // two fast pieces and two slow ones reads as two full and two short
-        // bars — not as one even block of colour.
-        let fills = task.segment_fills(cells);
-        let host = if task.host.is_empty() {
-            "—".to_string()
-        } else {
-            task.host.clone()
-        };
-        let active = task.status.is_active();
-        let is_torrent = task.torrent_id.is_some() || task.torrent_hash.is_some();
-        let status = task
-            .retry_text(std::time::Instant::now())
-            .unwrap_or_else(|| super::widgets::status_look(t, task.status).0.to_owned());
-        let left = task
-            .size
-            .and_then(|size| eta(size.saturating_sub(task.done), task.rate))
-            .unwrap_or_else(|| "—".to_owned());
-
-        // The left block: what the file is, and how its pieces stand.
-        let identity = v_flex()
-            .flex_1()
-            .min_w_0()
-            .h_full()
-            .min_h_0()
-            .gap_1()
-            .child(
-                div()
-                    .min_w_0()
-                    .truncate()
-                    .font_semibold()
-                    .child(task.name.clone()),
-            )
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(t.text_tertiary)
-                    .child(format!("{size} · {host}")),
-            )
-            .when_some(task.error.clone(), |this, error| {
-                this.child(
-                    div()
-                        .min_w_0()
-                        .truncate()
-                        .text_xs()
-                        .text_color(t.danger)
-                        .child(error),
-                )
-            })
-            .child(
-                v_flex()
-                    .gap_1()
-                    .child(h_flex().gap_0p5().children((0..cells).map(move |i| {
-                        div()
-                            .flex_1()
-                            .h(rems(0.625))
-                            .rounded(layout::RADIUS_SM)
-                            .bg(t.track)
-                            .child(
-                                div()
-                                    .h_full()
-                                    .w(relative(fills[i]))
-                                    .rounded(layout::RADIUS_SM)
-                                    .bg(t.accent),
-                            )
-                    }))),
-            )
-            .when(is_torrent, |this| {
-                this.child(self.torrent_detail_view(t, cx))
-            });
-
-        // The right block: the numbers, three to a row (four for a torrent,
-        // whose upload speed sits beside its download speed), sharing the
-        // panel's width equally with the left block.
-        let connection_text = if active {
-            format!("{} / {}", task.connections, task.connections_max)
-        } else if let Some((now, max)) = task.connections_now(self.settings.connections()) {
-            format!("{now} / {max}")
-        } else {
-            "—".to_string()
-        };
-        let mut numbers = v_flex()
-            .flex_1()
-            .min_w_0()
-            .h_full()
-            .min_h_0()
-            .gap_1()
-            .overflow_y_scrollbar();
-        let mut first_row = h_flex()
-            .gap_6()
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .child(field(t, tr("Connection"), connection_text)),
-            )
-            .child(div().flex_1().min_w_0().child(field(
-                t,
-                tr("Transfer rate"),
-                if active {
-                    rate(task.rate)
-                } else {
-                    "—".to_string()
-                },
-            )));
-        if is_torrent {
-            first_row = first_row.child(div().flex_1().min_w_0().child(field(
-                t,
-                tr("Upload speed"),
-                if active && task.upload_rate > 0 {
-                    rate(task.upload_rate)
-                } else {
-                    "—".to_string()
-                },
-            )));
-        }
-        first_row = first_row.child(div().flex_1().min_w_0().child(field(
-            t,
-            tr("Downloaded"),
-            bytes(task.done),
-        )));
-        numbers = numbers.child(first_row);
-        numbers = numbers.child(
-            h_flex()
-                .gap_6()
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .child(field(t, tr("Status"), status.to_owned())),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .child(field(t, tr("File size"), size.clone())),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .child(field(t, tr("Time left"), left)),
-                ),
-        );
-        numbers = numbers.child(
-            h_flex()
-                .gap_6()
-                .child(div().flex_1().min_w_0().child(field(
-                    t,
-                    tr("Category"),
-                    task.category.label().to_string(),
-                )))
-                .child(div().flex_1().min_w_0().child(field(
-                    t,
-                    i18n::tc("column", "Added"),
-                    if task.added == 0 {
-                        // Written before rows carried a date.
-                        "—".to_string()
-                    } else {
-                        ago(task.added)
-                    },
-                )))
-                .child(div().flex_1().min_w_0().child(field(
-                    t,
-                    tr("Save to"),
-                    task.dir.display().to_string(),
-                ))),
-        );
-        numbers = numbers.child(field(
-            t,
-            tr("Address"),
-            if task.source.is_empty() {
-                "—".to_owned()
-            } else {
-                shorten(&task.source, 72)
-            },
-        ));
-        // A finished download's time taken and average speed (#2433), when
-        // they are known: the properties window's Time taken / Average speed.
-        if task.status == Status::Done
-            && let Some(time) = task.time_taken()
-        {
-            let average = task
-                .average_rate()
-                .map(|bps| rate(bps.round() as u64))
-                .unwrap_or_else(|| "—".to_owned());
-            numbers = numbers.child(
-                h_flex()
-                    .gap_6()
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .child(field(t, tr("Time taken"), time)),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .child(field(t, tr("Average speed"), average)),
-                    ),
-            );
-        }
-        numbers = numbers.child(field(
-            t,
-            tr("Resume capability"),
-            if task.torrent_id.is_some() {
-                tr("Yes").to_owned()
-            } else {
-                "—".to_owned()
-            },
-        ));
-        numbers = numbers.child(
-            v_flex()
-                .gap_1()
-                .child(div().text_xs().text_color(t.text_tertiary).child(fmt(
-                    tr("Speed Limiter: {limit} per download"),
-                    &[(
-                        "limit",
-                        &if task.speed_limit > 0 {
-                            data(format!("{} MB/s", task.speed_limit / 1_000_000))
-                        } else {
-                            tr("Follow the global limit").to_owned()
-                        },
-                    )],
-                )))
-                .child(
-                    h_flex().gap_1().children(
-                        [0, 1_000_000, 5_000_000, 10_000_000]
-                            .into_iter()
-                            .map(|bytes| self.row_limit_choice(t, task.id, bytes, cx))
-                            .collect::<Vec<_>>(),
-                    ),
-                ),
-        );
-        numbers = numbers.when(!task.checksum.is_empty(), |this| {
-            this.child(field(t, tr("Checksum"), shorten(&task.checksum, 40)))
-        });
-        numbers = numbers.when_some(task.extract.clone(), |this, note| {
-            let color = if note.starts_with(tr("Couldn't extract")) {
-                t.danger
-            } else {
-                t.success
-            };
-            this.child(
-                h_flex()
-                    .justify_between()
-                    .gap_3()
-                    .child(
-                        div()
-                            .flex_shrink_0()
-                            .text_xs()
-                            .text_color(t.text_tertiary)
-                            .child(tr("Extract")),
-                    )
-                    .child(
-                        div()
-                            .min_w_0()
-                            .truncate()
-                            .text_xs()
-                            .text_color(color)
-                            .child(note),
-                    ),
-            )
-        });
-        h_flex()
-            .h_full()
-            .min_h_0()
-            .items_start()
-            .gap_6()
-            .child(identity)
-            .child(numbers)
-            .into_any_element()
-    }
 }
 
-/// The torrent's General tab: the properties upstream's window lists.
-fn torrent_general(
+/// A property-sheet label with the language's colon: 资源大小： / Resource size:.
+fn panel_label(t: &Tokens, text: &str) -> Div {
+    let colon = if mdm_core::i18n::cjk() { "：" } else { ": " };
+    div()
+        .flex_shrink_0()
+        .text_size(rems(0.875))
+        .font_semibold()
+        .text_color(t.text_primary)
+        .child(format!("{text}{colon}"))
+}
+
+/// A smaller caption inside the properties sheet (进度 / resource bars).
+fn panel_caption(t: &Tokens, text: &str) -> Div {
+    let colon = if mdm_core::i18n::cjk() { "：" } else { ": " };
+    div()
+        .flex_shrink_0()
+        .text_size(rems(0.8125))
+        .font_semibold()
+        .text_color(t.text_primary)
+        .child(format!("{text}{colon}"))
+}
+
+/// One label + value line of 属性详情.
+fn panel_row(t: &Tokens, label: &str, value: impl IntoElement) -> AnyElement {
+    h_flex()
+        .w_full()
+        .min_h(px(30.))
+        .items_center()
+        .gap(px(8.))
+        .child(panel_label(t, label))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .text_size(rems(0.875))
+                .text_color(t.text_primary)
+                .child(value),
+        )
+        .into_any_element()
+}
+
+/// Thunder's blue-outlined pill button in the properties sheet (复制 / 查看).
+fn panel_pill(id: gpui_kit::SharedString, label: String, t: &Tokens) -> gpui_kit::Stateful<Div> {
+    let t = *t;
+    div()
+        .id(id)
+        .role(Role::Button)
+        .aria_label(label.clone())
+        .h(px(28.))
+        .px(px(14.))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(14.))
+        .border_1()
+        .border_color(t.accent)
+        .text_size(rems(0.8125))
+        .text_color(t.accent)
+        .cursor_pointer()
+        .hover(move |s| s.bg(t.accent_soft))
+        .child(label)
+}
+
+/// 属性详情 / 文件列表 top tab.
+fn panel_tab_button(
     t: &Tokens,
+    shell: Entity<Shell>,
+    id: String,
+    label: String,
+    active: bool,
+    target: PanelTab,
+) -> AnyElement {
+    let t = *t;
+    let underline_color = t.text_primary;
+    div()
+        .id(gpui_kit::SharedString::from(id))
+        .role(Role::Button)
+        .aria_label(label.clone())
+        .relative()
+        .flex_1()
+        .h_full()
+        .flex()
+        .items_center()
+        .justify_center()
+        .cursor_pointer()
+        .text_size(rems(0.9375))
+        .when(active, |this| {
+            this.font_semibold().text_color(t.text_primary)
+        })
+        .when(!active, |this| {
+            this.text_color(t.text_tertiary)
+                .hover(move |s| s.text_color(t.text_secondary))
+        })
+        .child(label)
+        .when(active, move |this| {
+            this.child(
+                div()
+                    .absolute()
+                    .bottom(px(0.))
+                    .w(px(28.))
+                    .h(px(2.))
+                    .rounded(px(1.))
+                    .bg(underline_color),
+            )
+        })
+        .on_click(move |_, _, cx| {
+            shell.update(cx, |shell, cx| {
+                shell.torrent_details.panel_tab = target;
+                cx.notify();
+            });
+        })
+        .into_any_element()
+}
+
+/// Secondary tab inside 属性详情 (节点 / Tracker / 分块).
+fn info_tab_button(
+    t: &Tokens,
+    shell: Entity<Shell>,
+    id: String,
+    label: String,
+    active: bool,
+    target: InfoTab,
+) -> AnyElement {
+    let t = *t;
+    div()
+        .id(gpui_kit::SharedString::from(id))
+        .role(Role::Button)
+        .aria_label(label.clone())
+        .relative()
+        .pb(px(5.))
+        .cursor_pointer()
+        .text_size(rems(0.8125))
+        .when(active, |this| {
+            this.font_semibold().text_color(t.text_primary)
+        })
+        .when(!active, |this| {
+            this.text_color(t.text_secondary)
+                .hover(move |s| s.text_color(t.text_primary))
+        })
+        .child(label)
+        .when(active, move |this| {
+            this.child(
+                div()
+                    .absolute()
+                    .bottom(px(0.))
+                    .left(px(0.))
+                    .right(px(0.))
+                    .h(px(2.))
+                    .rounded(px(1.))
+                    .bg(t.text_primary),
+            )
+        })
+        .on_click(move |_, _, cx| {
+            shell.update(cx, |shell, cx| {
+                shell.torrent_details.info_tab = target;
+                cx.notify();
+            });
+        })
+        .into_any_element()
+}
+
+/// A unix timestamp as Thunder writes 创建时间: 2026-12-19 17:56:59 (local).
+fn absolute_time(seconds: u64) -> String {
+    use chrono::TimeZone as _;
+    chrono::Local
+        .timestamp_opt(seconds as i64, 0)
+        .single()
+        .map(|at| at.format("%Y-%m-%d %H:%M:%S").to_string())
+        .unwrap_or_else(|| "—".to_owned())
+}
+
+/// The torrent-only rows of 属性详情: the old General tab's facts, minus the
+/// rows already shown above (download / upload speed, save location).
+fn torrent_general_rows(
     task: &Task,
     detail: &TorrentDetails,
     settings: &mdm_core::Settings,
-) -> AnyElement {
+) -> Vec<(String, String)> {
     let swarm = &detail.swarm;
     let have = swarm.pieces.iter().filter(|on| **on).count();
     let ratio = if swarm.done > 0 {
@@ -4769,13 +4602,13 @@ fn torrent_general(
     } else {
         "—".to_owned()
     };
-    let rows = vec![
+    vec![
         (
-            tr("Info hash"),
+            tr("Info hash").to_owned(),
             task.torrent_hash.clone().unwrap_or_else(|| "—".to_owned()),
         ),
         (
-            tr("Pieces"),
+            tr("Pieces").to_owned(),
             fmt(
                 tr("{have} of {total} ({size} each)"),
                 &[
@@ -4786,7 +4619,7 @@ fn torrent_general(
             ),
         ),
         (
-            tr("Peers"),
+            tr("Peers").to_owned(),
             fmt(
                 tr("{live} connected, {known} known"),
                 &[
@@ -4795,23 +4628,14 @@ fn torrent_general(
                 ],
             ),
         ),
+        (tr("Sent").to_owned(), bytes(swarm.uploaded)),
+        (tr("Share ratio").to_owned(), ratio),
         (
-            tr("Upload speed"),
-            if task.upload_rate > 0 {
-                rate(task.upload_rate)
-            } else {
-                "—".to_owned()
-            },
-        ),
-        (tr("Sent"), bytes(swarm.uploaded)),
-        (tr("Share ratio"), ratio),
-        (
-            tr("Shared for"),
+            tr("Shared for").to_owned(),
             duration(swarm.shared_secs.saturating_mul(1_000)),
         ),
-        (tr("Saved in"), task.dir.display().to_string()),
         (
-            tr("Sharing"),
+            tr("Sharing").to_owned(),
             mdm_core::torrent::sharing_row(
                 task.sharing,
                 task.size.is_some_and(|size| size > 0 && task.done >= size),
@@ -4823,17 +4647,13 @@ fn torrent_general(
                 ),
             ),
         ),
-    ];
-    let mut list = v_flex().gap_1();
-    for (label, value) in rows {
-        list = list.child(field(t, label, value));
-    }
-    list.into_any_element()
+    ]
 }
 
 impl Shell {
-    /// The peers librqbit is connected to, as upstream's Peers tab shows them,
-    /// with Ban this peer on a row's menu and Add peers... over the list (#3071).
+    /// The peers librqbit is connected to, compact enough for the 440px
+    /// panel: address + client on one line, received / sent on the second,
+    /// with Ban this peer on a row's menu and Add peers... over the list.
     fn torrent_peers(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let Some(task) = self.shown() else {
             return div().into_any_element();
@@ -4844,11 +4664,12 @@ impl Shell {
         let header = h_flex()
             .justify_between()
             .items_center()
+            .gap_2()
             .child(
                 div()
-                    .px_2()
-                    .text_xs()
-                    .text_color(t.text_tertiary)
+                    .text_size(rems(0.8125))
+                    .font_semibold()
+                    .text_color(t.text_primary)
                     .child(tr("Peers")),
             )
             .child(
@@ -4862,42 +4683,48 @@ impl Shell {
         let swarm = &self.torrent_details.swarm;
         if swarm.peers.is_empty() {
             return v_flex()
-                .gap_1()
+                .w_full()
+                .gap(px(6.))
                 .child(header)
                 .child(
                     div()
-                        .px_2()
-                        .text_xs()
+                        .text_size(rems(0.8125))
                         .text_color(t.text_tertiary)
                         .child(tr("No peers yet")),
                 )
                 .into_any_element();
         }
-        let head = h_flex()
-            .gap_3()
-            .px_2()
-            .text_xs()
-            .text_color(t.text_tertiary)
-            .child(div().w(rems(16.0)).child(tr("Address")))
-            .child(div().w(rems(12.0)).child(tr("Client")))
-            // The original's narrow column: Yes, or nothing for a plain connection.
-            .child(div().w(rems(5.0)).child(tr("Encrypted")))
-            .child(div().flex_1().child(tr("Received")))
-            .child(div().w(rems(7.0)).text_right().child(tr("Sent")));
-        let mut rows = v_flex().gap_0p5();
+        let mut rows = v_flex().w_full().gap(px(2.));
         for peer in &swarm.peers {
             let addr = peer.addr.clone();
-            let shell = shell.clone();
+            let client = peer_client(peer);
+            let fetched = bytes(peer.fetched);
+            let uploaded = bytes(peer.uploaded);
+            let encrypted = peer.encrypted;
+            let ban_shell = shell.clone();
+            let ban_addr = addr.clone();
+            let mut detail = h_flex()
+                .w_full()
+                .gap(px(12.))
+                .items_center()
+                .text_size(rems(0.75))
+                .text_color(t.text_tertiary)
+                .child(div().child(format!("↓ {fetched}")))
+                .child(div().child(format!("↑ {uploaded}")));
+            if encrypted {
+                detail = detail.child(div().child(tr("Encrypted")));
+            }
             rows = rows.child(
-                h_flex()
-                    .gap_3()
-                    .px_2()
-                    .py_1()
+                v_flex()
+                    .w_full()
+                    .gap(px(2.))
+                    .px(px(6.))
+                    .py(px(6.))
                     .rounded(layout::RADIUS_SM)
                     .cursor_context_menu()
                     .context_menu(move |menu, _window, _app| {
-                        let shell = shell.clone();
-                        let addr = addr.clone();
+                        let shell = ban_shell.clone();
+                        let addr = ban_addr.clone();
                         menu.item(PopupMenuItem::new(tr("Ban this peer")).on_click(
                             move |_, _window, app| {
                                 let shell = shell.clone();
@@ -4909,42 +4736,33 @@ impl Shell {
                         ))
                     })
                     .child(
-                        div()
-                            .w(rems(16.0))
-                            .min_w_0()
-                            .truncate()
-                            .child(peer.addr.clone()),
+                        h_flex()
+                            .w_full()
+                            .gap(px(8.))
+                            .items_center()
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .truncate()
+                                    .text_size(rems(0.8125))
+                                    .text_color(t.text_primary)
+                                    .child(addr),
+                            )
+                            .child(
+                                div()
+                                    .max_w(px(120.))
+                                    .min_w_0()
+                                    .truncate()
+                                    .text_size(rems(0.75))
+                                    .text_color(t.text_secondary)
+                                    .child(client),
+                            ),
                     )
-                    .child(
-                        div()
-                            .w(rems(12.0))
-                            .min_w_0()
-                            .truncate()
-                            .text_color(t.text_secondary)
-                            .child(peer_client(peer)),
-                    )
-                    .child(
-                        div()
-                            .w(rems(5.0))
-                            .text_color(t.text_secondary)
-                            .child(if peer.encrypted { tr("Yes") } else { "" }),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .child(bytes(peer.fetched)),
-                    )
-                    .child(div().w(rems(7.0)).text_right().child(bytes(peer.uploaded))),
+                    .child(detail),
             );
         }
-        v_flex()
-            .gap_1()
-            .child(header)
-            .child(head)
-            .child(rows)
-            .into_any_element()
+        v_flex().w_full().gap(px(6.)).child(header).child(rows).into_any_element()
     }
 
     /// Ban a peer by the address the Peers tab shows (#3071): its IP joins the
@@ -4983,10 +4801,10 @@ impl Shell {
             .items_center()
             .child(
                 div()
-                    .px_2()
-                    .text_xs()
-                    .text_color(t.text_tertiary)
-                    .child(tr("Tracker")),
+                    .text_size(rems(0.8125))
+                    .font_semibold()
+                    .text_color(t.text_primary)
+                    .child(tr("Trackers")),
             )
             .child(
                 Button::new(("add-trackers", id))
@@ -5003,8 +4821,7 @@ impl Shell {
                 .child(header)
                 .child(
                     div()
-                        .px_2()
-                        .text_xs()
+                        .text_size(rems(0.8125))
                         .text_color(t.text_tertiary)
                         .child(tr("None: peers come from the DHT and other peers")),
                 )
@@ -5020,8 +4837,8 @@ impl Shell {
                     .justify_between()
                     .items_center()
                     .gap_2()
-                    .px_2()
-                    .py_1()
+                    .px(px(6.))
+                    .py(px(6.))
                     .rounded(layout::RADIUS_SM)
                     .cursor_context_menu()
                     .context_menu(move |menu, _window, _app| {
@@ -5050,11 +4867,19 @@ impl Shell {
                             ),
                         )
                     })
-                    .child(div().min_w_0().truncate().child(shown_tracker)),
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .text_size(rems(0.8125))
+                            .text_color(t.text_primary)
+                            .child(shown_tracker),
+                    ),
             );
         }
         v_flex()
-            .gap_1()
+            .w_full()
+            .gap(px(6.))
             .child(header)
             .child(rows)
             .into_any_element()
@@ -5063,7 +4888,7 @@ impl Shell {
 
 /// A compact piece map plus the same have / some / missing distinction the
 /// progress window uses. The bar folds many pieces into each square, so it
-/// stays one readable row even for a large torrent.
+/// stays readable at the 440px panel's width.
 fn torrent_pieces(t: &Tokens, detail: &TorrentDetails) -> AnyElement {
     let pieces = &detail.swarm.pieces;
     let have = pieces.iter().filter(|on| **on).count();
@@ -5075,14 +4900,13 @@ fn torrent_pieces(t: &Tokens, detail: &TorrentDetails) -> AnyElement {
             ("size", &bytes(u64::from(detail.piece_length))),
         ],
     );
-    // Upstream's Pieces tab: a grid about 70 squares wide, filling several
-    // rows before folding more pieces into each square.
-    const COLUMNS: usize = 72;
-    const ROWS: usize = 10;
+    // 48 columns of 6px squares with 2px gaps fit the panel's 392px content.
+    const COLUMNS: usize = 48;
+    const ROWS: usize = 12;
     let states = piece_columns(pieces, COLUMNS * ROWS);
-    let mut grid = v_flex().gap_0p5();
+    let mut grid = v_flex().gap(px(2.));
     for row in states.chunks(COLUMNS) {
-        let mut line = h_flex().gap_0p5();
+        let mut line = h_flex().gap(px(2.));
         for state in row {
             let color = match *state {
                 2 => t.success,
@@ -5091,9 +4915,9 @@ fn torrent_pieces(t: &Tokens, detail: &TorrentDetails) -> AnyElement {
             };
             line = line.child(
                 div()
-                    .w(rems(0.375))
-                    .h(rems(0.375))
-                    .rounded(layout::RADIUS_SM)
+                    .w(px(6.))
+                    .h(px(6.))
+                    .rounded(px(1.))
                     .bg(color),
             );
         }
@@ -5101,29 +4925,30 @@ fn torrent_pieces(t: &Tokens, detail: &TorrentDetails) -> AnyElement {
     }
     let legend_item = |color, label: &'static str| {
         h_flex()
-            .gap_1()
-            .child(div().w(rems(0.5)).h(rems(0.5)).rounded_full().bg(color))
+            .gap(px(4.))
+            .items_center()
+            .child(div().w(px(6.)).h(px(6.)).rounded_full().bg(color))
             .child(tr(label))
     };
     v_flex()
-        .gap_2()
+        .w_full()
+        .gap(px(8.))
         .child(
-            h_flex()
-                .justify_between()
-                .items_center()
-                .gap_3()
-                .child(div().text_xs().text_color(t.text_secondary).child(summary))
-                .child(
-                    h_flex()
-                        .gap_3()
-                        .text_xs()
-                        .text_color(t.text_tertiary)
-                        .child(legend_item(t.success, "Have"))
-                        .child(legend_item(t.accent_soft, "Some"))
-                        .child(legend_item(t.track, "Missing")),
-                ),
+            div()
+                .text_size(rems(0.75))
+                .text_color(t.text_secondary)
+                .child(summary),
         )
         .child(grid)
+        .child(
+            h_flex()
+                .gap(px(16.))
+                .text_size(rems(0.75))
+                .text_color(t.text_tertiary)
+                .child(legend_item(t.success, "Have"))
+                .child(legend_item(t.accent_soft, "Some"))
+                .child(legend_item(t.track, "Missing")),
+        )
         .into_any_element()
 }
 

@@ -3770,6 +3770,8 @@ impl Shell {
         let start_shell = cx.entity();
         let pause_shell = cx.entity();
         let sort_shell = cx.entity();
+        let sort_bounds_pills = self.sort_button_bounds.clone();
+        let sort_bounds_trash = self.sort_button_bounds.clone();
         let filter_shell = cx.entity();
         let clear_shell = cx.entity();
         let empty_shell = cx.entity();
@@ -3808,14 +3810,24 @@ impl Shell {
                     }),
                 )
                 .child(
-                    pill_button("download-sort", sort_icon, sort_label, true, t).on_click(
-                        move |_, _, cx| {
-                            sort_shell.update(cx, |shell, cx| {
-                                shell.sort_menu_open = !shell.sort_menu_open;
-                                cx.notify();
-                            });
-                        },
-                    ),
+                    div()
+                        .relative()
+                        .ml(px(8.))
+                        .on_children_prepainted(move |bounds, _window, _cx| {
+                            if let Some(bounds) = bounds.first() {
+                                sort_bounds_pills.set(Some(*bounds));
+                            }
+                        })
+                        .child(
+                            pill_button("download-sort", sort_icon, sort_label, true, t)
+                                .ml(px(0.))
+                                .on_click(move |_, _, cx| {
+                                    sort_shell.update(cx, |shell, cx| {
+                                        shell.sort_menu_open = !shell.sort_menu_open;
+                                        cx.notify();
+                                    });
+                                }),
+                        ),
                 )
             })
             .when(is_done, |this| {
@@ -3859,14 +3871,24 @@ impl Shell {
                     }),
                 )
                 .child(
-                    pill_button("trash-sort", sort_icon, sort_label, true, t).on_click(
-                        move |_, _, cx| {
-                            trash_sort_shell.update(cx, |shell, cx| {
-                                shell.sort_menu_open = !shell.sort_menu_open;
-                                cx.notify();
-                            });
-                        },
-                    ),
+                    div()
+                        .relative()
+                        .ml(px(8.))
+                        .on_children_prepainted(move |bounds, _window, _cx| {
+                            if let Some(bounds) = bounds.first() {
+                                sort_bounds_trash.set(Some(*bounds));
+                            }
+                        })
+                        .child(
+                            pill_button("trash-sort", sort_icon, sort_label, true, t)
+                                .ml(px(0.))
+                                .on_click(move |_, _, cx| {
+                                    trash_sort_shell.update(cx, |shell, cx| {
+                                        shell.sort_menu_open = !shell.sort_menu_open;
+                                        cx.notify();
+                                    });
+                                }),
+                        ),
                 )
             })
             .into_any_element()
@@ -3883,9 +3905,21 @@ impl Shell {
     ) -> AnyElement {
         let t = *t;
         let entity = cx.entity();
-        let width = px(208.);
-        let x = window_w - layout::CONTENT_PAD_R - width;
-        let y = px(142.);
+        let (width, x, y) = match self.sort_button_bounds.get() {
+            Some(bounds) => (
+                bounds.size.width,
+                bounds.origin.x,
+                bounds.origin.y + bounds.size.height + px(6.),
+            ),
+            None => {
+                let width = px(156.);
+                (
+                    width,
+                    window_w - layout::CONTENT_PAD_R - width,
+                    px(148.),
+                )
+            }
+        };
         let mut rows: Vec<AnyElement> = Vec::new();
         for (key, label) in [
             (SortKey::Added, tr("By time")),
@@ -3935,7 +3969,7 @@ impl Shell {
             .rounded(px(10.))
             .bg(t.surface)
             .border_1()
-            .border_color(t.border)
+            .border_color(t.menu_border)
             .shadow(vec![
                 gpui_kit::BoxShadow::new(
                     px(0.),
@@ -3999,7 +4033,7 @@ impl Shell {
             .rounded(px(10.))
             .bg(t.surface)
             .border_1()
-            .border_color(t.border)
+            .border_color(t.menu_border)
             .shadow(vec![
                 gpui_kit::BoxShadow::new(
                     px(0.),
@@ -4130,7 +4164,7 @@ impl Shell {
             .rounded(px(8.))
             .bg(t.surface)
             .border_1()
-            .border_color(t.border)
+            .border_color(t.menu_border)
             .shadow(vec![
                 gpui_kit::BoxShadow::new(
                     px(0.),

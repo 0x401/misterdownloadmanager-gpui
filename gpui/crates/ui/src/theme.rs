@@ -79,6 +79,8 @@ pub struct Tokens {
     pub menu_hover: Rgba,
     /// A disabled row in the right-click menu.
     pub menu_disabled: Rgba,
+    /// The 1px outline around floating menus (Thunder's #EDEDED light card edge).
+    pub menu_border: Rgba,
 }
 
 /// Light: Thunder's palette — white canvas, a cool grey sidebar, one blue
@@ -120,6 +122,7 @@ pub fn light() -> Tokens {
         panel_scrim: rgba(0x00000029),
         menu_hover: rgb(0xf3f3f3),
         menu_disabled: rgb(0x8b8b8b),
+        menu_border: rgb(0xededed),
     }
 }
 
@@ -164,6 +167,7 @@ pub fn dark() -> Tokens {
         panel_scrim: rgba(0x00000073),
         menu_hover: rgb(0x2e2f30),
         menu_disabled: rgb(0x707070),
+        menu_border: rgb(0x2f2f30),
     }
 }
 

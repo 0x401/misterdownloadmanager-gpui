@@ -456,6 +456,10 @@ pub struct Shell {
     pub(crate) sort: SortKey,
     pub(crate) descending: bool,
     pub(crate) sort_menu_open: bool,
+    /// The 按时间排序 button's window bounds, captured at prepaint so its
+    /// dropdown can match the button's width and sit 6px below it.
+    pub(crate) sort_button_bounds:
+        std::rc::Rc<std::cell::Cell<Option<gpui_kit::Bounds<gpui_kit::Pixels>>>>,
     /// 已完成 tab: the funnel filter and whether its menu is open.
     pub(crate) done_filter: DoneFilter,
     pub(crate) done_filter_open: bool,
@@ -1639,6 +1643,7 @@ impl Shell {
             sort: SortKey::Added,
             descending: true,
             sort_menu_open: false,
+            sort_button_bounds: std::rc::Rc::new(std::cell::Cell::new(None)),
             done_filter: DoneFilter::All,
             done_filter_open: false,
             hover_tip: None,

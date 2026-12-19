@@ -972,6 +972,10 @@ impl Shell {
             return;
         }
 
+        if key == "escape" && self.torrent_panel.is_some() {
+            self.close_torrent_panel(cx);
+            return;
+        }
         if key == "escape" && self.surfaces.refresh_dialog.is_some() {
             self.close_refresh_dialog(window, cx);
             return;
@@ -1970,7 +1974,12 @@ impl Shell {
         }
         // The inspector follows the row the properties strip describes, not
         // whichever torrent happens to update first this tick.
-        let selected = self.shown().and_then(|task| task.torrent_id);
+        let panel_task = self
+            .torrent_panel
+            .and_then(|id| self.tasks.iter().find(|task| task.id == id));
+        let selected = panel_task
+            .or_else(|| self.shown())
+            .and_then(|task| task.torrent_id);
         let updates: Vec<(u64, mdm_core::torrent::Progress)> = self
             .tasks
             .iter()
@@ -2168,6 +2177,257 @@ impl Shell {
         if changed {
             cx.notify();
         }
+    }
+
+    /// Open the right-hand properties panel on a torrent's Files tab, as
+    /// clicking Thunder's "(共 N 个文件)" link does.
+    pub(crate) fn open_torrent_panel(
+        &mut self,
+        task_id: u64,
+        job: u64,
+        cx: &mut Context<Self>,
+    ) {
+        self.selection.set(task_id);
+        self.torrent_panel = Some(task_id);
+        self.torrent_details.tab = TorrentTab::Files;
+        self.torrent_details.task_id = Some(task_id);
+        self.torrent_details.picked.clear();
+        self.torrent_details.anchor = None;
+        if job != 0
+            && let Some(hub) = &self.torrent
+        {
+            self.torrent_details.swarm = hub.swarm(job).unwrap_or_default();
+        }
+        cx.notify();
+    }
+
+    /// Close the properties panel and clear the row it selected.
+    pub(crate) fn close_torrent_panel(&mut self, cx: &mut Context<Self>) {
+        self.torrent_panel = None;
+        self.selection.retain(&[]);
+        self.torrent_details.task_id = None;
+        self.torrent_details.swarm = mdm_core::torrent::Swarm::default();
+        self.torrent_details.picked.clear();
+        self.torrent_details.anchor = None;
+        cx.notify();
+    }
+
+    /// The right-hand slide-out properties panel (Files tab), with the dim
+    /// veil Thunder lays over the list while it is open.
+    fn torrent_panel_overlay(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let Some(task) = self
+            .torrent_panel
+            .and_then(|id| self.tasks.iter().find(|task| task.id == id))
+        else {
+            return div().into_any_element();
+        };
+        let files = &self.torrent_details.swarm.files;
+        let count = files.len();
+        let close_shell = cx.entity();
+        let scrim = div()
+            .absolute()
+            .inset_0()
+            .bg(t.panel_scrim)
+            .occlude()
+            .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                close_shell.update(cx, |shell, cx| shell.close_torrent_panel(cx));
+            });
+        let header = h_flex()
+            .w_full()
+            .flex_shrink_0()
+            .px(px(24.))
+            .pt(px(24.))
+            .pb(px(16.))
+            .gap(px(12.))
+            .items_center()
+            .child(
+                img(list::icon_for(task))
+                    .w(px(42.))
+                    .h(px(42.))
+                    .flex_shrink_0(),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .text_size(rems(0.9375))
+                    .font_semibold()
+                    .text_color(t.text_primary)
+                    .truncate()
+                    .child(task.name.clone()),
+            );
+        let count_text = mdm_core::i18n::integer(count as u64);
+        let tab_title = fmt(tr("File list ({n})"), &[("n", &count_text)]);
+        let tabs = h_flex()
+            .relative()
+            .w_full()
+            .h(px(44.))
+            .flex_shrink_0()
+            .items_center()
+            .justify_center()
+            .border_b_1()
+            .border_color(t.border)
+            .child(
+                div()
+                    .text_size(rems(0.9375))
+                    .font_semibold()
+                    .text_color(t.text_primary)
+                    .child(tab_title),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .bottom(px(0.))
+                    .w(px(28.))
+                    .h(px(2.))
+                    .rounded(px(1.))
+                    .bg(t.text_primary),
+            );
+        let mut rows: Vec<AnyElement> = Vec::with_capacity(files.len());
+        for file in files {
+            let pct = if file.size > 0 {
+                file.done as f64 / file.size as f64 * 100.0
+            } else {
+                0.0
+            };
+            let icon = list::icon_for_name(&file.path).unwrap_or(paths::FIC_UNKNOWN);
+            let sub = format!(
+                "{}/{} - {} {:.2}%",
+                bytes(file.done),
+                bytes(file.size),
+                tr("Downloaded"),
+                pct
+            );
+            let full_path = task.dir.join(&file.path);
+            rows.push(
+                h_flex()
+                    .w_full()
+                    .h(px(62.))
+                    .flex_shrink_0()
+                    .gap(px(12.))
+                    .items_center()
+                    .child(
+                        div()
+                            .w(px(18.))
+                            .h(px(18.))
+                            .flex_shrink_0()
+                            .rounded_full()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .when(file.chosen, |this| {
+                                this.bg(t.accent).child(
+                                    Icon::new(IconName::Check)
+                                        .with_size(gpui_kit::component::Size::Size(px(12.)))
+                                        .text_color(t.accent_fg),
+                                )
+                            })
+                            .when(!file.chosen, |this| {
+                                this.border_1().border_color(t.border_strong)
+                            }),
+                    )
+                    .child(img(icon).w(px(32.)).h(px(32.)).flex_shrink_0())
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .gap(px(2.))
+                            .child(
+                                div()
+                                    .text_size(rems(0.875))
+                                    .text_color(t.text_primary)
+                                    .truncate()
+                                    .child(file.path.clone()),
+                            )
+                            .child(
+                                div()
+                                    .text_size(rems(0.75))
+                                    .text_color(t.text_secondary)
+                                    .truncate()
+                                    .child(sub),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .id(gpui_kit::SharedString::from(format!(
+                                "panel-open-{}",
+                                file.index
+                            )))
+                            .role(Role::Button)
+                            .aria_label(tr("Open"))
+                            .h(px(28.))
+                            .px(px(14.))
+                            .flex_shrink_0()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(14.))
+                            .border_1()
+                            .border_color(t.accent)
+                            .text_size(rems(0.8125))
+                            .text_color(t.accent)
+                            .cursor_pointer()
+                            .hover(move |s| s.bg(t.neutral_soft))
+                            .child(tr("Open"))
+                            .on_click(move |_, _, _| {
+                                open_with(&full_path, false);
+                            }),
+                    )
+                    .into_any_element(),
+            );
+        }
+        let body = v_flex()
+            .w_full()
+            .flex_1()
+            .min_h_0()
+            .overflow_y_scrollbar()
+            .when(files.is_empty(), |this| {
+                this.items_center()
+                    .justify_center()
+                    .child(div().text_color(t.text_tertiary).child(tr("No files")))
+            })
+            .when(!files.is_empty(), |this| {
+                this.child(v_flex().w_full().px(px(20.)).py(px(8.)).children(rows))
+            });
+        let panel = div()
+            .absolute()
+            .top_0()
+            .bottom_0()
+            .right(px(0.))
+            .w(px(440.))
+            .flex()
+            .flex_col()
+            .bg(t.surface)
+            .border_l_1()
+            .border_color(t.border)
+            .shadow(vec![
+                gpui_kit::BoxShadow::new(
+                    px(-6.),
+                    px(0.),
+                    gpui_kit::hsla(0., 0., 0., if self.dark { 0.45 } else { 0.12 }),
+                )
+                .blur_radius(px(24.))
+                .spread_radius(px(0.)),
+            ])
+            .occlude()
+            .child(header)
+            .child(tabs)
+            .child(body)
+            .with_animation(
+                ("torrent-panel-slide", self.torrent_panel.unwrap_or(0)),
+                gpui_kit::Animation::new(std::time::Duration::from_millis(220))
+                    .with_easing(gpui_kit::ease_out_quint()),
+                |this, delta| this.right(px(-440. * (1.0 - delta))),
+            );
+        div()
+            .absolute()
+            .top_0()
+            .bottom_0()
+            .left_0()
+            .right_0()
+            .child(scrim)
+            .child(panel)
+            .into_any_element()
     }
 
     /// The failed downloads whose wait to start again by themselves is over
@@ -2541,8 +2801,16 @@ impl Shell {
         } else {
             tr("Status")
         };
-        let detail = if self.shown().is_some() && self.selection.ids().len() == 1 {
+        let detail = if self.torrent_panel.is_none()
+            && self.shown().is_some()
+            && self.selection.ids().len() == 1
+        {
             Some(self.detail(t, cx))
+        } else {
+            None
+        };
+        let panel = if self.torrent_panel.is_some() {
+            Some(self.torrent_panel_overlay(t, cx))
         } else {
             None
         };
@@ -2557,12 +2825,23 @@ impl Shell {
             self.dark,
         );
         v_flex()
+            .relative()
             .flex_1()
             .min_w_0()
             .h_full()
             .bg(t.canvas)
             .child(tabs)
             .child(toolbar)
+            .child(
+                // The toolbar row's bottom border (全部开始 / 全部暂停 / 排序);
+                // like the header rule it stops short of the window edges.
+                div()
+                    .w_full()
+                    .flex_shrink_0()
+                    .pl(layout::LIST_INSET_L)
+                    .pr(layout::LIST_INSET_R)
+                    .child(div().w_full().h(px(1.)).bg(t.border)),
+            )
             .child(
                 // Column labels: 名称 sits over the icon column, 大小 and 状态 line
                 // up with the row lanes because both flex over the same span.
@@ -2610,6 +2889,7 @@ impl Shell {
             .when_some(sort_menu, |this, menu| this.child(menu))
             .when_some(filter_menu, |this, menu| this.child(menu))
             .when_some(hover_tip, |this, tip| this.child(tip))
+            .when_some(panel, |this, panel| this.child(panel))
     }
     /// The tab strip: 正在下载 / 已完成 / 回收站 with their counts, then the
     /// search toggle and the blue "+" button, as Thunder's main window has them.

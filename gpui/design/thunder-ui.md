@@ -206,4 +206,15 @@ Nib 是 NIBArchive 二进制，`ibtool` / `plutil` 打不开；要完整对象�
 - 深色模式：搜索、工具栏 pill、行内按钮（播放/还原等）使用 `*_light.png` 变体；暗色行 hover `neutral_soft`、完成失效行 dim 状态、tooltip 深色气泡均实机截图检查。
 - 验证：`mdm-ui` 单测 22 个通过（新增 `row_actions_depend_on_the_tab_and_the_file_kind` 与 `progress_fill_lays_segments_end_to_end_without_gaps`）；隔离数据目录实机截图验证 light/dark 的列表、hover 按钮、tooltip、已完成/回收站工具栏、筛选下拉、已完成视频 vs 文件 vs 失效行、回收站空态与提示。
 
+- 最新一轮逐项校准（对照迅雷 5.80.9 截图 `gpui/tmp/thunder-ui/screens/{31-check,35-selected,37-filespanel}.png` 实测）：
+  - **列表规则线**：工具栏（全部开始/全部暂停/排序）下方新增一条 1px 下边框，与表头下边框一样左右内缩 `LIST_INSET_L` / `LIST_INSET_R`，两条线都在（迅雷 raw y404 / y486）。
+  - **选中行**：`row_selected` light `rgb(0xecf3ff)` → 截图实测 `#F0F6FF`（初版 token 偏暗已校准），dark `rgb(0x242b37)`；选中行不再用 `accent_soft`（侧栏选中仍用）。
+  - **名称列**：去掉域名/分类第二行，普通行只显示单行 15px 文件名并垂直居中；种子（BT）行第二行是 13px 蓝色可点击链接 `(共{n}个文件)`（单数/复数额外 i18n 键），文件数来自 `TorrentHub::swarm(job).files.len()`，回退 `task.torrent_files`。点击链接（`cx.stop_propagation()`）调用 `Shell::open_torrent_panel(task_id, job, cx)`：选中该行并从窗口右侧滑出 440px 宽的属性面板 Files tab（`torrent_panel: Option<u64>`；主内容盖 `panel_scrim`，侧栏不遮罩；220ms `AnimationExt::with_animation` + `ease_out_quint` 从右滑入）。
+  - **右侧属性面板（简版 Files tab，参照 `37-filespanel.png`）**：顶部 42px 文件图标 + 任务名；居中激活 tab `文件列表({n})`（i18n `File list ({n})`）+ 2px 短下划线；文件行 62px：圆形勾选标记（chosen 蓝底白 ✓ / 未选空心圆）、按扩展名取 `fic_*` 图标、文件名 14px、次行 `{done}/{size} - 已下载 {pct:.2}%`、右侧蓝色描边「打开」pill（调用系统打开）。空列表显示「没有文件」；亮/暗主题均支持。Esc、点击 scrim 关闭并清空选中；面板打开时隐藏底部旧详情条，`poll_torrents` 优先按 `torrent_panel` 对应任务轮询。迅雷面板的评论/属性详情 tab、底部「全选/下载选中文件」尚未复刻（用户说明整体属性面板后续再对齐）。
+  - **大小列 / 状态列字号**：从 14px 改为 13px（`0.8125rem`），名称保持 15px；大小列拆两段：主值 `done/size` 用 `text_secondary`（`#858585`），百分比 `(85.83%)` 用 `text_tertiary`（`#C0C0C0`），中间 `gap(4px)`；缺失大小仍显示「大小未知」。
+  - **hover 操作图标**：PNG 是 52×52 @2x，之前按 18px 渲染导致 glyph 只有 10 逻辑像素；改为 26px（52/2），实测 glyph 约 15px 与迅雷一致（按钮仍 30×30）。
+  - **下载中状态行**：`Status::Running` 且无重试倒计时时，进度条下方一行显示速度 + 剩余时间（如 `892KB/s  剩余7分28秒`，`gap(8px)`，均 13px `text_secondary`；速度去掉 `rate()` 的空格，剩余时间用 `size-done / rate` 拆 h/m/s，新增 `Remaining {m} min {s} sec` / `Remaining {h} h {m} min {s} sec` i18n 键）；速度为 0 只显示 `0B/s`。暂停/完成/失败等仍显示原状态文案（13px）。
+  - **进度条填充色**：仅 `Status::Running` 用 `#72AEFF → #4BECFF` 渐变；暂停等非活动状态改为纯灰 `progress_paused` light `rgb(0xb4b4b4)`（截图实测 `#C1C1C1`≈`#C0C0C0`）/ dark `rgb(0x5d5d5d)`，各分段仍首尾相接。
+  - 本轮验证：`mdm-ui` 22 个单测通过；隔离数据（`gpui/tmp/ui-redesign-data`，拷贝用户只读 torrent session 元数据使 Florence 任务返回 13 个文件）实机截图 `gpui/tmp/ui-redesign-shots/{62-torrent-link,63-panel,65-running,66-paused-fill,67-selected,69-dark-panel,70-dark-closed,71-selected-final,72-panel-final}.png` 核对：工具栏/表头两条线、选中 `#F0F6FF`、slide-out 面板亮/暗、Esc/点遮罩关闭、运行中速度+剩余时间、暂停灰条、13px 字号与 26px 图标。
+
 已知待办：分类筛选/分类右键菜单入口随侧边栏改版暂时移除（`CategoryAction` / `SettingsDialogKind::CategoryEdit|Delete` 用 `allow(dead_code)` 暂留）；回收站还没有真实存储（删除仍是直接删除，回收站行按钮点击暂为 no-op）；「正在下载」计数含失败项；设置页、队列/计划/统计内容页与空状态仍沿用旧视觉，待下一轮对齐迅雷。

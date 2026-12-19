@@ -8,8 +8,8 @@
 
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::component::{h_flex, v_flex};
-use mdm_core::i18n::{t as tr, tc};
-use mdm_core::{Category, Pick, Status, Task, bytes};
+use mdm_core::i18n::{fmt, integer, t as tr, tc};
+use mdm_core::{Category, Pick, Status, Task, bytes, rate};
 
 use crate::assets::icon as paths;
 use crate::shell::{self, MenuAction, Shell, View};
@@ -24,45 +24,44 @@ struct DragRow {
 
 /// The 34px file-kind picture a row shows. A known extension picks Thunder's
 /// own file icon; the category is the fallback.
+pub(crate) fn icon_for_name(name: &str) -> Option<&'static str> {
+    let ext = name
+        .rsplit_once('.')
+        .map(|(_, ext)| ext.to_ascii_lowercase());
+    let ext = ext.as_deref()?;
+    match ext {
+        "mp4" | "mkv" | "avi" | "mov" | "wmv" | "flv" | "webm" | "ts" | "m4v" | "mpg"
+        | "mpeg" | "rmvb" | "3gp" => Some(paths::FIC_VIDEO),
+        "m3u8" => Some(paths::FIC_VIDEOM3U8),
+        "mp3" | "flac" | "wav" | "aac" | "ogg" | "m4a" | "wma" => Some(paths::FIC_MUSIC),
+        "jpg" | "jpeg" | "png" | "gif" | "webp" | "bmp" | "heic" | "svg" => Some(if ext == "gif" {
+            paths::FIC_GIF
+        } else {
+            paths::FIC_IMAGE
+        }),
+        "pdf" => Some(paths::FIC_PDF),
+        "doc" | "docx" | "rtf" | "odt" => Some(paths::FIC_WORD),
+        "xls" | "xlsx" | "csv" => Some(paths::FIC_EXCEL),
+        "ppt" | "pptx" | "key" => Some(paths::FIC_PPT),
+        "zip" | "rar" | "7z" | "tar" | "gz" | "bz2" | "xz" => Some(paths::FIC_ZIP),
+        "dmg" => Some(paths::FIC_DMG),
+        "iso" | "img" => Some(paths::FIC_ISO),
+        "exe" | "msi" => Some(paths::FIC_EXE),
+        "apk" => Some(paths::FIC_APK),
+        "ipa" => Some(paths::FIC_IPA),
+        "html" | "htm" | "xhtml" => Some(paths::FIC_HTML),
+        "txt" | "md" | "log" | "json" | "xml" | "yaml" | "yml" => Some(paths::FIC_TEXT),
+        "torrent" => Some(paths::FIC_BT),
+        _ => None,
+    }
+}
+
 pub(crate) fn icon_for(task: &Task) -> &'static str {
     if task.torrent_id.is_some() || task.torrent_hash.is_some() {
         return paths::FIC_BTFOLDER;
     }
-    let ext = task
-        .name
-        .rsplit_once('.')
-        .map(|(_, ext)| ext.to_ascii_lowercase());
-    if let Some(ext) = ext.as_deref() {
-        let by_ext = match ext {
-            "mp4" | "mkv" | "avi" | "mov" | "wmv" | "flv" | "webm" | "ts" | "m4v" | "mpg"
-            | "mpeg" | "rmvb" | "3gp" => Some(paths::FIC_VIDEO),
-            "m3u8" => Some(paths::FIC_VIDEOM3U8),
-            "mp3" | "flac" | "wav" | "aac" | "ogg" | "m4a" | "wma" => Some(paths::FIC_MUSIC),
-            "jpg" | "jpeg" | "png" | "gif" | "webp" | "bmp" | "heic" | "svg" => {
-                Some(if ext == "gif" {
-                    paths::FIC_GIF
-                } else {
-                    paths::FIC_IMAGE
-                })
-            }
-            "pdf" => Some(paths::FIC_PDF),
-            "doc" | "docx" | "rtf" | "odt" => Some(paths::FIC_WORD),
-            "xls" | "xlsx" | "csv" => Some(paths::FIC_EXCEL),
-            "ppt" | "pptx" | "key" => Some(paths::FIC_PPT),
-            "zip" | "rar" | "7z" | "tar" | "gz" | "bz2" | "xz" => Some(paths::FIC_ZIP),
-            "dmg" => Some(paths::FIC_DMG),
-            "iso" | "img" => Some(paths::FIC_ISO),
-            "exe" | "msi" => Some(paths::FIC_EXE),
-            "apk" => Some(paths::FIC_APK),
-            "ipa" => Some(paths::FIC_IPA),
-            "html" | "htm" | "xhtml" => Some(paths::FIC_HTML),
-            "txt" | "md" | "log" | "json" | "xml" | "yaml" | "yml" => Some(paths::FIC_TEXT),
-            "torrent" => Some(paths::FIC_BT),
-            _ => None,
-        };
-        if by_ext.is_some() {
-            return by_ext.unwrap();
-        }
+    if let Some(icon) = icon_for_name(&task.name) {
+        return icon;
     }
     if task.video_id.is_some() {
         return paths::FIC_VIDEO;
@@ -105,12 +104,24 @@ pub(crate) fn element(
             let Some(task) = state.tasks.get(index) else {
                 continue;
             };
+            let torrent_info = if task.torrent_id.is_some() || task.torrent_hash.is_some() {
+                let count = task
+                    .torrent_id
+                    .and_then(|job| state.torrent.as_ref().and_then(|hub| hub.swarm(job)))
+                    .map(|swarm| swarm.files.len())
+                    .or_else(|| task.torrent_files.as_ref().map(|files| files.len()))
+                    .unwrap_or(0);
+                Some((task.torrent_id.unwrap_or(0), count))
+            } else {
+                None
+            };
             out.push(task_row(
                 entity.clone(),
                 task,
                 index,
                 state.selection.contains(task.id),
                 state.hover_row == Some(task.id),
+                torrent_info,
                 &view,
                 dark,
                 t,
@@ -193,6 +204,7 @@ fn task_row(
     index: usize,
     selected: bool,
     row_hovered: bool,
+    torrent_info: Option<(u64, usize)>,
     view: &View,
     dark: bool,
     t: Tokens,
@@ -203,17 +215,20 @@ fn task_row(
     // single broom button to drop the stale entry.
     let missing = matches!(view, View::Done) && !task.path().exists();
 
-    let size_text = match (task.size, done) {
-        (Some(size), true) => bytes(size),
+    let (size_main, size_pct): (String, Option<String>) = match (task.size, done) {
+        (Some(size), true) => (bytes(size), None),
         (Some(size), false) => {
             let pct = task.progress().unwrap_or(0.0) as f64 * 100.0;
-            format!("{}/{} ({:.2}%)", bytes(task.done), bytes(size), pct)
+            (
+                format!("{}/{}", bytes(task.done), bytes(size)),
+                Some(format!("({pct:.2}%)")),
+            )
         }
-        (None, _) => tr("size unknown").to_owned(),
+        (None, _) => (tr("size unknown").to_owned(), None),
     };
     let (mut status_label, mut status_color) = match task.status {
-        Status::Running => (tr("Downloading").to_owned(), t.accent),
-        Status::Connecting => (tr("Connecting...").to_owned(), t.accent),
+        Status::Running => (tr("Downloading").to_owned(), t.text_secondary),
+        Status::Connecting => (tr("Connecting...").to_owned(), t.text_secondary),
         Status::Done => (tr("Finished").to_owned(), t.text_secondary),
         Status::Queued => (tr("Queued").to_owned(), t.text_secondary),
         Status::Paused => (tr("Paused").to_owned(), t.text_secondary),
@@ -223,13 +238,23 @@ fn task_row(
         status_label = tr("Deleted").to_owned();
         status_color = t.text_tertiary;
     }
-    let status_label = task
-        .retry_text(std::time::Instant::now())
-        .unwrap_or(status_label);
-    let subline = if task.host.is_empty() {
-        task.category.label().to_owned()
+    let retry = task.retry_text(std::time::Instant::now());
+    let is_running = task.status == Status::Running && !missing && retry.is_none();
+    let status_inner: AnyElement = if let Some(retry) = retry {
+        div().child(retry).into_any_element()
+    } else if is_running {
+        let speed = rate(task.rate).replace(' ', "");
+        let eta = task
+            .size
+            .and_then(|size| remaining_text(size.saturating_sub(task.done), task.rate));
+        h_flex()
+            .gap(px(8.))
+            .items_center()
+            .child(div().child(speed))
+            .when_some(eta, |this, eta| this.child(div().child(eta)))
+            .into_any_element()
     } else {
-        task.host.clone()
+        div().child(status_label).into_any_element()
     };
     let show_progress = !matches!(view, View::Done | View::Trash);
     let actions = row_actions(view, task, dark, missing);
@@ -274,7 +299,7 @@ fn task_row(
         .pl(layout::LIST_ROW_PAD_L)
         .border_b_1()
         .border_color(t.border)
-        .when(selected, |this| this.bg(t.accent_soft))
+        .when(selected, |this| this.bg(t.row_selected))
         .when(!selected, |this| {
             this.hover(move |s| s.bg(t.neutral_soft))
         })
@@ -317,28 +342,49 @@ fn task_row(
                 .mr(px(14.))
                 .when(missing, |this| this.opacity(0.5)),
         )
-        .child(
-            v_flex()
+        .child({
+            let mut name = v_flex()
                 .flex_1()
                 .min_w_0()
                 .pr(layout::LIST_NAME_PAD_R)
                 .justify_center()
-                .gap(px(3.))
+                .gap(px(2.))
                 .child(
                     div()
                         .text_size(rems(0.9375))
                         .text_color(name_color)
                         .truncate()
                         .child(task.name.clone()),
-                )
-                .child(
+                );
+            if let Some((job, count)) = torrent_info.filter(|(_, count)| *count > 0) {
+                let link_shell = shell.clone();
+                let n = integer(count as u64);
+                let template = if count == 1 {
+                    tr("({n} file)")
+                } else {
+                    tr("({n} files)")
+                };
+                let label = fmt(template, &[("n", &n)]);
+                name = name.child(
                     div()
-                        .text_size(rems(0.75))
-                        .text_color(t.text_tertiary)
-                        .truncate()
-                        .child(subline),
-                ),
-        )
+                        .id(("torrent-files", id))
+                        .role(Role::Button)
+                        .aria_label(label.clone())
+                        .cursor_pointer()
+                        .text_size(rems(0.8125))
+                        .text_color(t.accent)
+                        .hover(move |s| s.text_color(t.accent_hover))
+                        .child(label)
+                        .on_click(move |_, _window, cx| {
+                            cx.stop_propagation();
+                            link_shell.update(cx, |shell, cx| {
+                                shell.open_torrent_panel(id, job, cx)
+                            });
+                        }),
+                );
+            }
+            name
+        })
         .child(
             h_flex()
                 .w(layout::SIZE_COL_W)
@@ -347,12 +393,26 @@ fn task_row(
                 .when(row_hovered, |this| this.children(action_children))
                 .when(!row_hovered, |this| {
                     this.child(
-                        div()
+                        h_flex()
                             .w_full()
-                            .text_size(rems(0.875))
-                            .text_color(size_color)
-                            .truncate()
-                            .child(size_text),
+                            .items_center()
+                            .gap(px(4.))
+                            .child(
+                                div()
+                                    .text_size(rems(0.8125))
+                                    .text_color(size_color)
+                                    .truncate()
+                                    .child(size_main),
+                            )
+                            .when_some(size_pct, |this, pct| {
+                                this.child(
+                                    div()
+                                        .text_size(rems(0.8125))
+                                        .text_color(t.text_tertiary)
+                                        .flex_shrink_0()
+                                        .child(pct),
+                                )
+                            }),
                     )
                 }),
         )
@@ -367,10 +427,10 @@ fn task_row(
                 })
                 .child(
                     div()
-                        .text_size(rems(0.875))
+                        .text_size(rems(0.8125))
                         .text_color(status_color)
                         .truncate()
-                        .child(status_label),
+                        .child(status_inner),
                 ),
         );
     div()
@@ -381,6 +441,34 @@ fn task_row(
         .pr(layout::LIST_INSET_R)
         .child(row)
         .into_any_element()
+}
+
+/// Thunder's compact remaining-time text under the progress bar:
+/// 剩余11分25秒 / 11m 25s left.
+fn remaining_text(remaining: u64, speed: u64) -> Option<String> {
+    if speed == 0 || remaining == 0 {
+        return None;
+    }
+    let seconds = remaining / speed;
+    let h = seconds / 3600;
+    let m = (seconds % 3600) / 60;
+    let s = seconds % 60;
+    if h > 0 {
+        let h = integer(h);
+        let m = integer(m);
+        let s = integer(s);
+        Some(fmt(
+            tr("Remaining {h} h {m} min {s} sec"),
+            &[("h", &h), ("m", &m), ("s", &s)],
+        ))
+    } else {
+        let m = integer(m);
+        let s = integer(s);
+        Some(fmt(
+            tr("Remaining {m} min {s} sec"),
+            &[("m", &m), ("s", &s)],
+        ))
+    }
 }
 
 /// Which action a row's hover button runs. Thunder swaps the size lane for a
@@ -592,7 +680,7 @@ fn row_action_button(
                 RowActionKind::Restore | RowActionKind::Remove => {}
             }
         })
-        .child(img(def.icon).w(px(18.)).h(px(18.)))
+        .child(img(def.icon).w(px(26.)).h(px(26.)))
         .into_any_element()
 }
 
@@ -634,22 +722,25 @@ fn progress_bar(task: &Task, t: &Tokens) -> AnyElement {
         .bg(t.progress_track);
     if fill_w > 0.0 {
         let w = fill_w.clamp(2.0, PROGRESS_BAR_W);
-        let from: gpui_kit::Hsla = t.progress_from.into();
-        let to: gpui_kit::Hsla = t.progress_to.into();
-        bar = bar.child(
-            div()
-                .absolute()
-                .left(px(0.))
-                .top(px(0.))
-                .h(px(3.))
-                .w(px(w))
-                .rounded(px(1.5))
-                .bg(gpui_kit::linear_gradient(
-                    90.,
-                    gpui_kit::linear_color_stop(from, 0.0),
-                    gpui_kit::linear_color_stop(to, 1.0),
-                )),
-        );
+        let fill = div()
+            .absolute()
+            .left(px(0.))
+            .top(px(0.))
+            .h(px(3.))
+            .w(px(w))
+            .rounded(px(1.5));
+        let fill = if task.status == Status::Running {
+            let from: gpui_kit::Hsla = t.progress_from.into();
+            let to: gpui_kit::Hsla = t.progress_to.into();
+            fill.bg(gpui_kit::linear_gradient(
+                90.,
+                gpui_kit::linear_color_stop(from, 0.0),
+                gpui_kit::linear_color_stop(to, 1.0),
+            ))
+        } else {
+            fill.bg(t.progress_paused)
+        };
+        bar = bar.child(fill);
     }
     bar.into_any_element()
 }

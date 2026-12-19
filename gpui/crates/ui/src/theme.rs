@@ -68,6 +68,13 @@ pub struct Tokens {
     /// A row action button under the pointer, and the hairline between two
     /// action buttons (Thunder uses the same grey for both).
     pub row_action_hover: Rgba,
+    /// A selected task row: Thunder's very light blue wash (#F0F6FF).
+    pub row_selected: Rgba,
+    /// The filled part of a paused row's progress bar: neutral grey, not the
+    /// blue-to-cyan sweep used while a download is moving.
+    pub progress_paused: Rgba,
+    /// The veil over the main content behind the right-hand properties panel.
+    pub panel_scrim: Rgba,
 }
 
 /// Light: Thunder's palette — white canvas, a cool grey sidebar, one blue
@@ -104,6 +111,9 @@ pub fn light() -> Tokens {
         tooltip_bg: rgb(0x2b2b2b),
         danger_action: rgb(0xff7a58),
         row_action_hover: rgb(0xdededf),
+        row_selected: rgb(0xecf3ff),
+        progress_paused: rgb(0xb4b4b4),
+        panel_scrim: rgba(0x00000029),
     }
 }
 
@@ -143,6 +153,9 @@ pub fn dark() -> Tokens {
         tooltip_bg: rgb(0x3a3a3c),
         danger_action: rgb(0xff8a6a),
         row_action_hover: rgb(0x2e2f30),
+        row_selected: rgb(0x242b37),
+        progress_paused: rgb(0x5d5d5d),
+        panel_scrim: rgba(0x00000073),
     }
 }
 

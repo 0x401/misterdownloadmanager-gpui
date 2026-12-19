@@ -106,3 +106,9 @@
 	Software	Software
 	Delete invalid task	Delete invalid task
 	Deleted	Deleted
+	({n} file)	(1 file)
+	({n} files)	({n} files)
+	File list ({n})	Files ({n})
+	Remaining {m} min {s} sec	{m}m {s}s left
+	Remaining {h} h {m} min {s} sec	{h}h {m}m {s}s left
+	No files	No files

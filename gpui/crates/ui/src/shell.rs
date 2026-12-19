@@ -464,6 +464,8 @@ pub struct Shell {
     pub(crate) hover_tip: Option<(String, Point<Pixels>)>,
     /// The row under the pointer: its size lane swaps to the action buttons.
     pub(crate) hover_row: Option<u64>,
+    /// The task whose right-hand properties panel (Files tab) is open.
+    pub(crate) torrent_panel: Option<u64>,
     pub(crate) last_tick: Option<u32>,
     /// Self-opened pop-ups held while this window was full-screen (#1773).
     pub(crate) held_popups: Vec<String>,
@@ -1620,6 +1622,7 @@ impl Shell {
             done_filter_open: false,
             hover_tip: None,
             hover_row: None,
+            torrent_panel: None,
             last_tick: None,
             bounds_dirty: false,
             bounds_saved: std::time::Instant::now(),
@@ -1838,6 +1841,7 @@ impl Shell {
         self.done_filter_open = false;
         self.hover_tip = None;
         self.hover_row = None;
+        self.torrent_panel = None;
         self.route = route;
         self.sync_selection();
         cx.notify();

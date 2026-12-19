@@ -321,6 +321,7 @@ fn task_row(
             v_flex()
                 .flex_1()
                 .min_w_0()
+                .pr(layout::LIST_NAME_PAD_R)
                 .justify_center()
                 .gap(px(3.))
                 .child(

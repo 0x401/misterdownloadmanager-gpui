@@ -183,6 +183,9 @@ pub mod layout {
     pub const LIST_PAD_L: Pixels = px(23.);
     /// Row content inset inside the bordered list strip (icon starts here).
     pub const LIST_ROW_PAD_L: Pixels = px(24.);
+    /// Right padding inside the name cell: Thunder's truncated file names stop
+    /// about 29px before the size column starts.
+    pub const LIST_NAME_PAD_R: Pixels = px(28.);
     /// The list's size lane (turns into row action buttons on hover) and the
     /// wider status lane that holds the segmented progress bar.
     pub const SIZE_COL_W: Pixels = px(200.);

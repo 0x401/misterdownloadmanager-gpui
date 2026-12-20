@@ -205,6 +205,17 @@ impl Shell {
         let settings_label = tc("extension", "Settings");
         let settings_tip = settings_label.to_owned();
         let settings_active = matches!(&self.route, Route::Settings(_));
+        // Anchor the tooltips to the buttons' own centres, not the pointer:
+        // entering the button from any direction puts the label in the same
+        // place above the icon.
+        let theme_tip_bounds: std::rc::Rc<std::cell::Cell<Option<gpui_kit::Bounds<Pixels>>>> =
+            std::rc::Rc::new(std::cell::Cell::new(None));
+        let theme_bounds_cell = theme_tip_bounds.clone();
+        let theme_hover_bounds = theme_tip_bounds.clone();
+        let theme_click_bounds = theme_tip_bounds.clone();
+        let settings_tip_bounds: std::rc::Rc<std::cell::Cell<Option<gpui_kit::Bounds<Pixels>>>> =
+            std::rc::Rc::new(std::cell::Cell::new(None));
+        let settings_bounds_cell = settings_tip_bounds.clone();
 
         let footer = h_flex()
             .w_full()
@@ -212,6 +223,14 @@ impl Shell {
             .gap(px(38.))
             .pb(px(22.))
             .child(
+                div()
+                    .flex_shrink_0()
+                    .on_children_prepainted(move |bounds, _window, _cx| {
+                        if let Some(bounds) = bounds.first() {
+                            theme_bounds_cell.set(Some(*bounds));
+                        }
+                    })
+                    .child(
                 div()
                     .id("theme-toggle")
                     .role(Role::Button)
@@ -226,10 +245,19 @@ impl Shell {
                     .hover(move |s| s.bg(t.sidebar_hover))
                     .on_hover(move |hovered, window, cx| {
                         let tip = theme_tip.clone();
+                        let bounds = theme_hover_bounds.clone();
                         theme_hover_shell.update(cx, |shell, cx| {
                             if *hovered {
-                                shell.sidebar_tip =
-                                    Some((tip.clone(), window.mouse_position()));
+                                let at = bounds
+                                    .get()
+                                    .map(|bounds| {
+                                        gpui_kit::point(
+                                            bounds.origin.x + bounds.size.width / 2.0,
+                                            bounds.origin.y + bounds.size.height / 2.0,
+                                        )
+                                    })
+                                    .unwrap_or_else(|| window.mouse_position());
+                                shell.sidebar_tip = Some((tip.clone(), at));
                                 cx.notify();
                             } else if shell
                                 .sidebar_tip
@@ -242,6 +270,7 @@ impl Shell {
                         });
                     })
                     .on_click(move |_, window, cx| {
+                        let bounds = theme_click_bounds.clone();
                         theme_shell.update(cx, |shell, cx| {
                             shell.dark = !shell.dark;
                             // The person chose: the system's mode no longer
@@ -256,16 +285,33 @@ impl Shell {
                                 } else {
                                     tr("Switch to dark mode")
                                 };
-                                shell.sidebar_tip =
-                                    Some((next.to_owned(), window.mouse_position()));
+                                let at = bounds
+                                    .get()
+                                    .map(|bounds| {
+                                        gpui_kit::point(
+                                            bounds.origin.x + bounds.size.width / 2.0,
+                                            bounds.origin.y + bounds.size.height / 2.0,
+                                        )
+                                    })
+                                    .unwrap_or_else(|| window.mouse_position());
+                                shell.sidebar_tip = Some((next.to_owned(), at));
                             }
                             shell.persist_settings();
                             cx.notify();
                         });
                     })
                     .child(img(theme_icon).w(px(26.)).h(px(26.))),
+                    ),
             )
             .child(
+                div()
+                    .flex_shrink_0()
+                    .on_children_prepainted(move |bounds, _window, _cx| {
+                        if let Some(bounds) = bounds.first() {
+                            settings_bounds_cell.set(Some(*bounds));
+                        }
+                    })
+                    .child(
                 div()
                     .id("nav-settings-foot")
                     .role(Role::Button)
@@ -283,10 +329,19 @@ impl Shell {
                     .hover(move |s| s.bg(t.sidebar_hover))
                     .on_hover(move |hovered, window, cx| {
                         let tip = settings_tip.clone();
+                        let bounds = settings_tip_bounds.clone();
                         settings_hover_shell.update(cx, |shell, cx| {
                             if *hovered {
-                                shell.sidebar_tip =
-                                    Some((tip.clone(), window.mouse_position()));
+                                let at = bounds
+                                    .get()
+                                    .map(|bounds| {
+                                        gpui_kit::point(
+                                            bounds.origin.x + bounds.size.width / 2.0,
+                                            bounds.origin.y + bounds.size.height / 2.0,
+                                        )
+                                    })
+                                    .unwrap_or_else(|| window.mouse_position());
+                                shell.sidebar_tip = Some((tip.clone(), at));
                                 cx.notify();
                             } else if shell
                                 .sidebar_tip
@@ -304,6 +359,7 @@ impl Shell {
                         });
                     })
                     .child(img(settings_icon).w(px(26.)).h(px(26.))),
+                    ),
             );
 
         v_flex()

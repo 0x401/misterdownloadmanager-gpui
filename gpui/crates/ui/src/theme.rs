@@ -15,14 +15,14 @@ pub fn apply(cx: &mut App, dark: bool) {
 
 /// Main-sidebar frosted tint (app-specific, not part of `gpui-kit-modern`).
 ///
-/// Painted over a blurred macOS window backdrop; sampled so the captured
-/// sidebar lands on Thunder's #DEDEDF light / #434444 dark values while
-/// keeping real translucency over the desktop.
+/// Painted over the blurred macOS window backdrop. Over a black desktop the
+/// light tint resolves to Thunder's sampled #C5C6C7 (197, 198, 199); the dark
+/// tint stays near Thunder's charcoal sidebar over a dark desktop.
 pub fn sidebar_bg(dark: bool) -> Rgba {
     if dark {
-        rgba(0x242626cc)
+        rgba(0x4a4b4cd8)
     } else {
-        rgba(0xeaeaebb8)
+        rgba(0xe9eaebd8)
     }
 }
 
@@ -32,14 +32,11 @@ pub fn sidebar_selected_fg() -> Rgba {
     rgb(0x3f85ff)
 }
 
-/// Selected main-sidebar row wash, sampled from Thunder's active navigation
-/// pill (#CED5E2 light, #434A57 dark).
-pub fn sidebar_selected_bg(dark: bool) -> Rgba {
-    if dark {
-        rgb(0x434a57)
-    } else {
-        rgb(0xced5e2)
-    }
+/// Selected main-sidebar row wash: a 10% blue veil over the frosted sidebar.
+/// Over the light #C5C6C7 sidebar on a black desktop it resolves to Thunder's
+/// sampled #B8BFCD (184, 191, 205).
+pub fn sidebar_selected_bg(_dark: bool) -> Rgba {
+    rgba(0x4185ff1a)
 }
 
 /// The mode forced from outside: `MDM_DARK` set picks dark whatever the system

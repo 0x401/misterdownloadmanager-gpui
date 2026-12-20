@@ -83,7 +83,7 @@ impl Shell {
                         .items_center()
                         .justify_center()
                         .rounded(px(4.))
-                        .bg(t.accent)
+                        .bg(selected_fg)
                         .text_size(rems(0.6875))
                         .text_color(t.accent_fg)
                         .child(count),

@@ -95,6 +95,20 @@ pub struct Tokens {
     pub dialog_disabled_field: Rgba,
     /// The selected row of the save-folder dropdown (macOS/Thunder #44ACFE).
     pub dialog_select: Rgba,
+    /// Thunder confirmation card: the soft grey Cancel pill.
+    pub confirm_cancel_bg: Rgba,
+    pub confirm_cancel_hover: Rgba,
+    pub confirm_cancel_fg: Rgba,
+    /// Thunder confirmation card: the pale red destructive pill.
+    pub confirm_danger_bg: Rgba,
+    pub confirm_danger_hover: Rgba,
+    pub confirm_danger_fg: Rgba,
+    /// Thunder confirmation card: the slate-grey subtitle under the title.
+    pub confirm_subtitle: Rgba,
+    /// Thunder toast pill: white card, hairline edge, slate label.
+    pub toast_bg: Rgba,
+    pub toast_border: Rgba,
+    pub toast_fg: Rgba,
 }
 
 /// Light: Thunder's palette — white canvas, a cool grey sidebar, one blue
@@ -144,6 +158,16 @@ pub fn light() -> Tokens {
         dialog_disabled_bg: rgb(0xededed),
         dialog_disabled_field: rgb(0xededed),
         dialog_select: rgb(0x44acfe),
+        confirm_cancel_bg: rgb(0xf6f6f6),
+        confirm_cancel_hover: rgb(0xededed),
+        confirm_cancel_fg: rgb(0xa1a1a1),
+        confirm_danger_bg: rgb(0xfff2ef),
+        confirm_danger_hover: rgb(0xffe8e3),
+        confirm_danger_fg: rgb(0xf97660),
+        confirm_subtitle: rgb(0x5f5f5f),
+        toast_bg: rgb(0xffffff),
+        toast_border: rgb(0xededed),
+        toast_fg: rgb(0x454d59),
     }
 }
 
@@ -196,6 +220,16 @@ pub fn dark() -> Tokens {
         dialog_disabled_bg: rgb(0x2c2c2d),
         dialog_disabled_field: rgb(0x2c2c2d),
         dialog_select: rgb(0x0a84ff),
+        confirm_cancel_bg: rgb(0x2b2b2c),
+        confirm_cancel_hover: rgb(0x353537),
+        confirm_cancel_fg: rgb(0x9d9d9f),
+        confirm_danger_bg: rgb(0x3a2421),
+        confirm_danger_hover: rgb(0x472a26),
+        confirm_danger_fg: rgb(0xff8d7a),
+        confirm_subtitle: rgb(0x9a9a9a),
+        toast_bg: rgb(0x262627),
+        toast_border: rgb(0x3a3b3d),
+        toast_fg: rgb(0xd0d2d6),
     }
 }
 

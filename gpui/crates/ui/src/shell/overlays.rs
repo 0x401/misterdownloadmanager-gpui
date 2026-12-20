@@ -578,9 +578,7 @@ pub(crate) struct UnfinishedImport {
 pub(crate) struct ConfirmDialog {
     pub(crate) text: String,
     pub(crate) ids: Vec<u64>,
-    pub(crate) count: u64,
     pub(crate) files: bool,
-    pub(crate) finished: u64,
     /// Options → General → "Delete files for good" was ticked when the
     /// question was asked (#2661): the finished files go for good by the
     /// user's choice, not to the Trash.
@@ -5067,9 +5065,9 @@ impl Shell {
         &mut self,
         text: String,
         ids: Vec<u64>,
-        count: u64,
+        _count: u64,
         files: bool,
-        finished: u64,
+        _finished: u64,
         kind: ConfirmKind,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -5079,9 +5077,7 @@ impl Shell {
         self.surfaces.confirm_dialog = Some(ConfirmDialog {
             text,
             ids,
-            count,
             files,
-            finished,
             for_good: self.settings.delete_for_good,
             dont_show: false,
             kind,
@@ -6307,32 +6303,180 @@ impl Shell {
         dialog: &ConfirmDialog,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let t = *t;
         let text = dialog.text.clone();
-        let count = dialog.count;
         let files = dialog.files;
-        let finished = dialog.finished;
-        let dont_show = dialog.dont_show;
-        let missing = dialog.kind == ConfirmKind::DeleteMissing;
         let redownload = matches!(dialog.kind, ConfirmKind::Redownload(_));
+        let missing = dialog.kind == ConfirmKind::DeleteMissing;
+        let show_box = !redownload && !missing;
         let title = if redownload {
+            tr("Redownload").to_owned()
+        } else {
+            tr("Are you sure you want to permanently delete the selected task?").to_owned()
+        };
+        let subtitle = if redownload {
+            text
+        } else {
+            tr("You cannot undo this action").to_owned()
+        };
+        let confirm_label = if redownload {
             tr("Redownload")
-        } else if missing {
-            tr("Confirm deletion of missing downloads")
         } else {
-            tr("Confirm deletion of downloads")
+            tr("Delete now")
         };
-        let file_label = if count == 1 {
-            tr("Also delete the file from disk").to_string()
+        // Enter is the dialog's OK wherever the focus is: on the check box it
+        // would otherwise just tick it (#3182). Taken before the control sees it.
+        let key_listener = cx.listener(|this, event: &KeyDownEvent, window, cx| {
+            if event.keystroke.key.as_str() == "enter"
+                && !event.keystroke.modifiers.platform
+                && !event.keystroke.modifiers.control
+            {
+                cx.stop_propagation();
+                this.accept_confirm(window, cx);
+            }
+        });
+        let icon: AnyElement = if redownload {
+            Icon::new(IconName::Info)
+                .with_size(gpui_kit::component::Size::Size(px(56.)))
+                .text_color(t.accent)
+                .into_any_element()
         } else {
-            fmt(
-                &tn(
-                    count,
-                    "Also delete the {n} file from disk",
-                    "Also delete the {n} files from disk",
-                ),
-                &[("n", &data(count))],
+            img(crate::assets::icon::DIALOG_DELETE)
+                .w(px(68.))
+                .h(px(68.))
+                .flex_shrink_0()
+                .into_any_element()
+        };
+        let mut card = v_flex()
+            .w(px(360.))
+            .h(px(312.))
+            .px(px(27.))
+            .pt(px(30.))
+            .pb(px(20.))
+            .items_center()
+            .rounded(px(20.))
+            .bg(t.surface)
+            .shadow(vec![
+                gpui_kit::BoxShadow::new(
+                    px(0.),
+                    px(10.),
+                    gpui_kit::hsla(0., 0., 0., if self.dark { 0.45 } else { 0.16 }),
+                )
+                .blur_radius(px(36.))
+                .spread_radius(px(0.)),
+            ])
+            .occlude()
+            .track_focus(&dialog.focus)
+            .focus_trap("confirm-dialog", &dialog.focus)
+            .capture_key_down(key_listener)
+            .child(icon)
+            .child(
+                div()
+                    .mt(px(32.))
+                    .text_size(px(18.))
+                    .font_semibold()
+                    .text_color(t.text_primary)
+                    .child(title),
             )
+            .child(
+                div()
+                    .mt(px(3.))
+                    .text_size(px(15.))
+                    .text_color(if redownload {
+                        t.text_secondary
+                    } else {
+                        t.confirm_subtitle
+                    })
+                    .child(subtitle),
+            );
+        if show_box {
+            card = card.child(
+                h_flex()
+                    .id("confirm-delete-files")
+                    .role(Role::Button)
+                    .aria_label(tr("Also delete local files"))
+                    .mt(px(14.))
+                    .gap(px(8.))
+                    .items_center()
+                    .cursor_pointer()
+                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                        if let Some(dialog) = &mut this.surfaces.confirm_dialog {
+                            dialog.files = !dialog.files;
+                        }
+                        cx.notify();
+                    }))
+                    .child(thunder_check_circle(files, &t))
+                    .child(
+                        div()
+                            .text_size(px(13.))
+                            .text_color(t.text_tertiary)
+                            .child(tr("Also delete local files")),
+                    ),
+            );
+        }
+        let cancel_hover = t.confirm_cancel_hover;
+        let danger_hover = if redownload {
+            t.accent_hover
+        } else {
+            t.confirm_danger_hover
         };
+        let confirm_bg = if redownload {
+            t.accent
+        } else {
+            t.confirm_danger_bg
+        };
+        let confirm_fg = if redownload {
+            t.accent_fg
+        } else {
+            t.confirm_danger_fg
+        };
+        card = card.child(div().flex_1()).child(
+            h_flex()
+                .w_full()
+                .gap(px(8.))
+                .child(
+                    div()
+                        .id("confirm-cancel")
+                        .role(Role::Button)
+                        .aria_label(tr("Cancel"))
+                        .flex_1()
+                        .h(px(32.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(6.))
+                        .bg(t.confirm_cancel_bg)
+                        .text_color(t.confirm_cancel_fg)
+                        .text_size(px(14.))
+                        .cursor_pointer()
+                        .hover(move |s| s.bg(cancel_hover))
+                        .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                            this.close_confirm(window, cx);
+                        }))
+                        .child(tr("Cancel")),
+                )
+                .child(
+                    div()
+                        .id("confirm-delete")
+                        .role(Role::Button)
+                        .aria_label(confirm_label)
+                        .flex_1()
+                        .h(px(32.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(6.))
+                        .bg(confirm_bg)
+                        .text_color(confirm_fg)
+                        .text_size(px(14.))
+                        .cursor_pointer()
+                        .hover(move |s| s.bg(danger_hover))
+                        .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                            this.accept_confirm(window, cx);
+                        }))
+                        .child(confirm_label),
+                ),
+        );
         div()
             .absolute()
             .inset_0()
@@ -6350,178 +6494,28 @@ impl Shell {
                         this.close_confirm(window, cx);
                     })),
             )
-            .child(
-                v_flex()
-                    .w(rems(26.0))
-                    .p_5()
-                    .gap_3()
-                    .rounded(layout::RADIUS_XL)
-                    .bg(t.surface)
-                    .border_1()
-                    .border_color(t.border_strong)
-                    .occlude()
-                    .track_focus(&dialog.focus)
-                    .focus_trap("confirm-dialog", &dialog.focus)
-                    // Enter is the dialog's OK wherever the focus is: on a
-                    // check box it would otherwise just tick it, as Windows
-                    // does not (#3182). Taken before the control sees it.
-                    .capture_key_down(cx.listener(
-                        |this, event: &KeyDownEvent, window, cx| {
-                            if event.keystroke.key.as_str() == "enter"
-                                && !event.keystroke.modifiers.platform
-                                && !event.keystroke.modifiers.control
-                            {
-                                cx.stop_propagation();
-                                this.accept_confirm(window, cx);
-                            }
-                        },
-                    ))
-                    .child(
-                        div()
-                            .text_sm()
-                            .font_semibold()
-                            .child(title),
-                    )
-                    .child(
-                        h_flex()
-                            .w_full()
-                            .gap_2()
-                            .items_start()
-                            .child(if redownload {
-                                Icon::new(IconName::Info).text_color(t.accent)
-                            } else {
-                                Icon::new(IconName::Trash).text_color(t.danger)
-                            })
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .text_size(rems(0.875))
-                                    .child(text),
-                            ),
-                    )
-                    .when(!missing && !redownload, |this| {
-                        this.child(
-                            Checkbox::new("confirm-delete-files")
-                                .label(file_label)
-                                .checked(files)
-                                .on_change(cx.listener(|this, next: &bool, _window, cx| {
-                                    if let Some(dialog) = &mut this.surfaces.confirm_dialog {
-                                        dialog.files = *next;
-                                    }
-                                    cx.notify();
-                                })),
-                        )
-                        .when(files && finished > 0, |this| {
-                            this.child(
-                                div()
-                                    .pl(rems(1.5))
-                                    .text_xs()
-                                    .text_color(t.danger)
-                                    .child(delete_warning(finished, dialog.for_good)),
-                            )
-                        })
-                        .child(
-                            Checkbox::new("confirm-delete-dont-show")
-                                .label(tr("Don't show this dialog again"))
-                                .checked(dont_show)
-                                .on_change(cx.listener(|this, next: &bool, _window, cx| {
-                                    if let Some(dialog) = &mut this.surfaces.confirm_dialog {
-                                        dialog.dont_show = *next;
-                                    }
-                                    cx.notify();
-                                })),
-                        )
-                    })
-                    .child(
-                        h_flex()
-                            .justify_end()
-                            .gap_2()
-                            .child(
-                                Button::new("confirm-cancel")
-                                    .label(tr("No"))
-                                    .ghost()
-                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                                        this.close_confirm(window, cx);
-                                    })),
-                            )
-                            .child(
-                                if redownload {
-                                    Button::new("confirm-delete")
-                                        .label(tr("Yes"))
-                                        .primary()
-                                } else {
-                                    Button::new("confirm-delete")
-                                        .label(tr("Yes"))
-                                        .danger()
-                                }
-                                .on_click(cx.listener(
-                                    |this, _: &ClickEvent, window, cx| {
-                                        this.accept_confirm(window, cx);
-                                    },
-                                )),
-                            ),
-                    ),
-            )
+            .child(card)
             .into_any_element()
     }
-
-}
-
-/// The delete question's warning under "Also delete the files from disk"
-/// (#1563, #2661): finished files go to the system's bin, or for good when
-/// Options → General → "Delete files for good" is ticked.
-pub(crate) fn delete_warning(finished: u64, for_good: bool) -> String {
-    let template = if for_good {
-        tn(
-            finished,
-            "This also deletes {n} finished file for good.",
-            "This also deletes {n} finished files for good.",
-        )
-    } else if cfg!(windows) {
-        tn(
-            finished,
-            "This also moves {n} finished file to the Recycle Bin.",
-            "This also moves {n} finished files to the Recycle Bin.",
-        )
-    } else {
-        tn(
-            finished,
-            "This also moves {n} finished file to the Trash.",
-            "This also moves {n} finished files to the Trash.",
-        )
-    };
-    fmt(&template, &[("n", &data(finished))])
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        delete_warning, is_gallery_link, is_torrent_link, looks_like_video, sanitize_folder,
-    };
+    use super::{is_gallery_link, is_torrent_link, looks_like_video, sanitize_folder};
 
-    /// #2661: the delete question says where the finished files go, and why:
-    /// to the bin, or for good by the user's choice in Options.
+    /// The confirmation card follows Thunder's copy and controls.
     #[test]
-    fn the_delete_question_says_where_finished_files_go() {
-        let good1 = delete_warning(1, true);
-        let good2 = delete_warning(2, true);
-        let moved2 = delete_warning(2, false);
-        assert!(good1.contains('1'), "{good1}");
-        assert!(good2.contains('2'), "{good2}");
-        assert!(moved2.contains('2'), "{moved2}");
-        // Ticking "Delete files for good" says so instead of the bin.
-        assert_ne!(good2, moved2);
-        assert_ne!(good1, delete_warning(1, false));
-        // The words are upstream's own.
+    fn the_delete_dialog_uses_thunders_copy_and_controls() {
         let source = include_str!("overlays.rs");
         for text in [
-            "This also deletes {n} finished file for good.",
-            "This also deletes {n} finished files for good.",
-            "This also moves {n} finished file to the Trash.",
-            "This also moves {n} finished files to the Trash.",
+            "Are you sure you want to permanently delete the selected task?",
+            "You cannot undo this action",
+            "Also delete local files",
+            "Delete now",
+            ".child(tr(\"Cancel\"))",
+            "DIALOG_DELETE",
         ] {
-            assert!(source.contains(text), "missing {text:?}");
+            assert!(source.contains(text), "missing {text:?} in the dialog");
         }
     }
 
@@ -6582,18 +6576,4 @@ mod tests {
         assert_eq!(crate::shell::Shell::wanted_connections("100", 128), Some(100));
     }
 
-    #[test]
-    fn the_delete_question_uses_upstreams_words_and_controls() {
-        let source = include_str!("overlays.rs");
-        for text in [
-            "Confirm deletion of downloads",
-            "Also delete the file from disk",
-            "This also deletes {n} finished file for good.",
-            "This also moves {n} finished file to the Trash.",
-            "Don't show this dialog again",
-            ".label(tr(\"Yes\"))",
-        ] {
-            assert!(source.contains(text), "missing {text:?} in the dialog");
-        }
-    }
 }

@@ -392,9 +392,7 @@ impl Shell {
         self.surfaces.confirm_dialog = Some(super::overlays::ConfirmDialog {
             text,
             ids: vec![id],
-            count: 1,
             files: false,
-            finished: 0,
             for_good: false,
             dont_show: false,
             kind: ConfirmKind::Redownload(id),
@@ -909,7 +907,51 @@ impl Shell {
         self.hover_tip = None;
         self.hover_row = None;
         self.persist();
+        self.show_toast(tr("Moved to Recycle Bin"), ToastKind::Success, cx);
         cx.notify();
+    }
+
+    /// Ask before permanently deleting recycle-bin rows, in Thunder's
+    /// confirmation card; the file box starts ticked as in Thunder.
+    pub(crate) fn confirm_trash_delete(
+        &mut self,
+        ids: Vec<u64>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let count = ids.len() as u64;
+        if count == 0 {
+            return;
+        }
+        self.confirm_delete_kind(
+            String::new(),
+            ids,
+            count,
+            true,
+            0,
+            ConfirmKind::Delete,
+            window,
+            cx,
+        );
+    }
+
+    /// 清空回收站: ask first; returns false when there is nothing to clear.
+    pub(crate) fn confirm_empty_trash(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let ids: Vec<u64> = self
+            .tasks
+            .iter()
+            .filter(|task| task.trashed)
+            .map(|task| task.id)
+            .collect();
+        if ids.is_empty() {
+            return false;
+        }
+        self.confirm_trash_delete(ids, window, cx);
+        true
     }
 
     /// 还原任务: take rows out of the software recycle bin. They return to
@@ -917,8 +959,12 @@ impl Shell {
     pub(crate) fn restore_rows(&mut self, ids: &[u64], cx: &mut Context<Self>) {
         let before = self.row_ids();
         let mut changed = false;
+        let mut all_done = true;
         for task in &mut self.tasks {
             if task.trashed && ids.contains(&task.id) {
+                if task.status != Status::Done {
+                    all_done = false;
+                }
                 task.trashed = false;
                 task.trashed_at = 0;
                 changed = true;
@@ -935,23 +981,13 @@ impl Shell {
         self.hover_tip = None;
         self.hover_row = None;
         self.persist();
+        let message = if all_done {
+            tr("Restored to Finished list")
+        } else {
+            tr("Restored to Downloading list")
+        };
+        self.show_toast(message, ToastKind::Success, cx);
         cx.notify();
-    }
-
-    /// 清空回收站: forget every trashed row without touching local files.
-    /// Returns how many rows were cleared.
-    pub(crate) fn empty_trash(&mut self, cx: &mut Context<Self>) -> usize {
-        let ids: Vec<u64> = self
-            .tasks
-            .iter()
-            .filter(|task| task.trashed)
-            .map(|task| task.id)
-            .collect();
-        if ids.is_empty() {
-            return 0;
-        }
-        self.remove_rows(&ids, cx);
-        ids.len()
     }
 
     /// Take the row at `at` out of the list.
@@ -1763,7 +1799,7 @@ impl Shell {
             };
             let mut text = tr("Download complete").to_string();
             if let Some(line) = mdm_core::task::taken_line(task.active_ms, task.average_rate()) {
-                text.push('\n');
+                text.push_str(" · ");
                 text.push_str(&line);
             }
             texts.push(text);
@@ -1779,10 +1815,7 @@ impl Shell {
             if self.settings.hold_popups && window.is_fullscreen() {
                 self.held_popups.push(text);
             } else {
-                window.push_notification(
-                    Notification::info(text).title(tr("Mister Download Manager")),
-                    cx,
-                );
+                self.show_toast(text, ToastKind::Success, cx);
             }
         }
     }
@@ -1793,10 +1826,7 @@ impl Shell {
             return;
         }
         for text in std::mem::take(&mut self.held_popups) {
-            window.push_notification(
-                Notification::info(text).title(tr("Mister Download Manager")),
-                cx,
-            );
+            self.show_toast(text, ToastKind::Success, cx);
         }
     }
 
@@ -2391,6 +2421,7 @@ impl Shell {
             PanelTab::Details
         };
         let close_shell = cx.entity();
+        let panel_shell = cx.entity();
         let scrim = div()
             .absolute()
             .inset_0()
@@ -2427,7 +2458,7 @@ impl Shell {
         let tabs = self.panel_tabs(t, task, is_torrent, active_tab, cx);
         let content = match active_tab {
             PanelTab::Files => self.panel_files_tab(t, task, cx),
-            PanelTab::Details => self.panel_details_tab(t, task, is_torrent, cx),
+            PanelTab::Details => self.panel_details_tab(t, task, is_torrent, panel_shell, cx),
         };
         let scroll_id = if active_tab == PanelTab::Files {
             "panel-scroll-files"
@@ -2548,6 +2579,7 @@ impl Shell {
         t: &Tokens,
         task: &Task,
         is_torrent: bool,
+        shell: Entity<Shell>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let size = task
@@ -2711,6 +2743,7 @@ impl Shell {
         } else {
             let source = task.source.clone();
             let copy_source = task.source.clone();
+            let copy_toast_shell = shell.clone();
             body = body.child(
                 h_flex()
                     .w_full()
@@ -2734,14 +2767,13 @@ impl Shell {
                             true,
                             t,
                         )
-                        .on_click(move |_, window, cx| {
+                        .on_click(move |_, _window, cx| {
                             cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(
                                 copy_source.clone(),
                             ));
-                            window.push_notification(
-                                Notification::info(tr("Copied to the clipboard.")),
-                                cx,
-                            );
+                            copy_toast_shell.update(cx, |shell, cx| {
+                                shell.show_toast(tr("Copied to the clipboard."), ToastKind::Success, cx)
+                            });
                         }),
                     ),
             );
@@ -4010,13 +4042,17 @@ impl Shell {
                         t,
                     )
                     .on_click(move |_, window, cx| {
-                        let removed =
-                            empty_shell.update(cx, |shell, cx| shell.empty_trash(cx));
-                        if removed == 0 {
-                            window.push_notification(
-                                Notification::info(tr("The recycle bin is empty")),
-                                cx,
-                            );
+                        let opened = empty_shell.update(cx, |shell, cx| {
+                            shell.confirm_empty_trash(window, cx)
+                        });
+                        if !opened {
+                            empty_shell.update(cx, |shell, cx| {
+                                shell.show_toast(
+                                    tr("The recycle bin is empty"),
+                                    ToastKind::Failure,
+                                    cx,
+                                )
+                            });
                         }
                     }),
                 )
@@ -4635,8 +4671,7 @@ impl Shell {
                     && let Ok(mut clipboard) = arboard::Clipboard::new()
                     && clipboard.set_text(text).is_ok()
                 {
-                    window
-                        .push_notification(Notification::info(tr("Copied to the clipboard.")), cx);
+                    self.show_toast(tr("Copied to the clipboard."), ToastKind::Success, cx);
                 }
             }
             MenuAction::ImportClipboard => {
@@ -4861,10 +4896,7 @@ impl Shell {
     fn ask_delete_missing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let missing = self.missing_rows();
         if missing.is_empty() {
-            window.push_notification(
-                Notification::info(tr("No missing downloads found.")).title(tr("Delete Missing")),
-                cx,
-            );
+            self.show_toast(tr("No missing downloads found."), ToastKind::Success, cx);
             return;
         }
         let count = missing.len() as u64;

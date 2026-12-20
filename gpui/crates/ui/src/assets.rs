@@ -29,6 +29,7 @@ macro_rules! embedded {
 
 embedded! {
     "thunder/createTask.download.path.png",
+    "thunder/dialog.delete.png",
     "thunder/empty.recycle.dark.png",
     "thunder/empty.recycle.light.png",
     "thunder/empty.task.download.png",
@@ -89,6 +90,8 @@ embedded! {
     "thunder/toolbar.newTask.png",
     "thunder/toolbar.search.png",
     "thunder/toolbar.search_light.png",
+    "thunder/toast.success.png",
+    "thunder/toast.failure.png",
     "app-icon.png",
 }
 
@@ -142,6 +145,9 @@ pub mod icon {
     pub const ROW_CLEAR: &str = "thunder/row.clear.png";
     pub const ROW_FOLDER: &str = "thunder/row.folder.png";
     pub const ROW_OPEN: &str = "thunder/row.open.png";
+    pub const DIALOG_DELETE: &str = "thunder/dialog.delete.png";
+    pub const TOAST_SUCCESS: &str = "thunder/toast.success.png";
+    pub const TOAST_FAILURE: &str = "thunder/toast.failure.png";
     pub const ROW_PLAY: &str = "thunder/row.play.png";
     pub const ROW_PLAY_LIGHT: &str = "thunder/row.play_light.png";
     pub const ROW_REMOVE: &str = "thunder/row.remove.png";

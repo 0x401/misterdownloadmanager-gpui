@@ -725,7 +725,7 @@ fn row_action_button(
                     shell.restore_rows(&[id], cx)
                 }),
                 RowActionKind::Remove => click_shell.update(cx, |shell, cx| {
-                    shell.remove_rows(&[id], cx)
+                    shell.confirm_trash_delete(vec![id], window, cx)
                 }),
             }
         })

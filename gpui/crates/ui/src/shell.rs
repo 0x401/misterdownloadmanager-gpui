@@ -424,6 +424,20 @@ pub enum SortKey {
     AverageSpeed,
 }
 
+/// Thunder's top-centre toast: a white rounded pill with a status glyph.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ToastKind {
+    Success,
+    Failure,
+}
+
+#[derive(Clone)]
+pub(crate) struct ToastState {
+    pub(crate) text: String,
+    pub(crate) kind: ToastKind,
+    pub(crate) seq: u64,
+}
+
 pub struct Shell {
     // Navigation and window chrome — what route is on screen and how it looks.
     pub(crate) route: Route,
@@ -471,6 +485,9 @@ pub struct Shell {
     /// The label and pointer position of the row action button under the
     /// pointer, drawn as a small dark bubble over the list.
     pub(crate) hover_tip: Option<(String, Point<Pixels>)>,
+    /// Thunder-style toast shown briefly under the tab row.
+    pub(crate) toast: Option<ToastState>,
+    pub(crate) toast_seq: u64,
     /// The row under the pointer: its size lane swaps to the action buttons.
     pub(crate) hover_row: Option<u64>,
     /// The task whose right-hand properties panel is open (任务详情 / 文件数 link).
@@ -735,6 +752,10 @@ impl Render for Shell {
         let exit_dialog = self
             .exit_left
             .map(|left| self.exit_dialog_view(&t, left, cx));
+        let toast = self
+            .toast
+            .as_ref()
+            .map(|toast| self.toast_view(&t, toast));
         v_flex()
             .relative()
             .size_full()
@@ -821,6 +842,7 @@ impl Render for Shell {
                     .child(self.sidebar(&t, cx))
                     .child(self.content(&t, window, cx)),
             )
+            .when_some(toast, |this, toast| this.child(toast))
             .when_some(checksum_dialog, |this, dialog| this.child(dialog))
             .when_some(settings_dialog, |this, dialog| this.child(dialog))
             .when_some(confirm_dialog, |this, dialog| this.child(dialog))
@@ -1655,6 +1677,8 @@ impl Shell {
             done_filter: DoneFilter::All,
             done_filter_open: false,
             hover_tip: None,
+            toast: None,
+            toast_seq: 0,
             hover_row: None,
             detail_panel: None,
             row_menu: None,
@@ -2155,6 +2179,80 @@ impl Shell {
         self.persist_settings();
         cx.notify();
     }
+    /// Show Thunder's top-centre toast for a while, replacing any older one.
+    pub(crate) fn show_toast(
+        &mut self,
+        text: impl Into<String>,
+        kind: ToastKind,
+        cx: &mut Context<Self>,
+    ) {
+        self.toast_seq = self.toast_seq.wrapping_add(1);
+        let seq = self.toast_seq;
+        self.toast = Some(ToastState {
+            text: text.into(),
+            kind,
+            seq,
+        });
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(2600))
+                .await;
+            let _ = this.update(cx, |shell, cx| {
+                if shell.toast.as_ref().is_some_and(|toast| toast.seq == seq) {
+                    shell.toast = None;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn toast_view(&self, t: &Tokens, toast: &ToastState) -> AnyElement {
+        let t = *t;
+        let icon = match toast.kind {
+            ToastKind::Success => crate::assets::icon::TOAST_SUCCESS,
+            ToastKind::Failure => crate::assets::icon::TOAST_FAILURE,
+        };
+        div()
+            .absolute()
+            .top(px(82.))
+            .left(px(0.))
+            .right(px(0.))
+            .flex()
+            .justify_center()
+            .child(
+                h_flex()
+                    .h(px(46.))
+                    .pl(px(20.))
+                    .pr(px(22.))
+                    .gap(px(7.))
+                    .items_center()
+                    .rounded_full()
+                    .bg(t.toast_bg)
+                    .border_1()
+                    .border_color(t.toast_border)
+                    .shadow(vec![
+                        gpui_kit::BoxShadow::new(
+                            px(0.),
+                            px(3.),
+                            gpui_kit::hsla(0., 0., 0., if self.dark { 0.35 } else { 0.06 }),
+                        )
+                        .blur_radius(px(10.))
+                        .spread_radius(px(0.)),
+                    ])
+                    .occlude()
+                    .child(img(icon).w(px(24.)).h(px(24.)).flex_shrink_0())
+                    .child(
+                        div()
+                            .text_size(px(16.))
+                            .text_color(t.toast_fg)
+                            .child(toast.text.clone()),
+                    ),
+            )
+            .into_any_element()
+    }
+
     pub(crate) fn tokens(&self) -> Tokens {
         theme::of(self.dark)
     }

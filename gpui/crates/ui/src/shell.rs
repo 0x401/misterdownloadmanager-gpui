@@ -768,7 +768,6 @@ impl Render for Shell {
         v_flex()
             .relative()
             .size_full()
-            .bg(t.canvas)
             .text_color(t.text_primary)
             .text_size(rems(0.8125))
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
@@ -855,7 +854,14 @@ impl Render for Shell {
                     .w_full()
                     .items_stretch()
                     .child(self.sidebar(&t, cx))
-                    .child(self.content(&t, window, cx)),
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .h_full()
+                            .bg(t.canvas)
+                            .child(self.content(&t, window, cx)),
+                    ),
             )
             .when_some(toast, |this, toast| this.child(toast))
             .when_some(checksum_dialog, |this, dialog| this.child(dialog))

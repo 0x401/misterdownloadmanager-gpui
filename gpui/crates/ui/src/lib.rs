@@ -241,6 +241,10 @@ pub fn open_main_window(cx: &mut App) {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         window_min_size: Some(size(px(WINDOW_MIN_W), px(WINDOW_MIN_H))),
         titlebar: Some(gpui_kit_modern::title_bar_options()),
+        // The sidebar paints a translucent tint over this blurred backdrop;
+        // the content column covers its own area with the opaque canvas.
+        #[cfg(target_os = "macos")]
+        window_background: WindowBackgroundAppearance::Blurred,
         ..Default::default()
     };
     // `open_window` resolves on the foreground executor, so the builder runs

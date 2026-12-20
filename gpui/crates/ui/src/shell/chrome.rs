@@ -256,7 +256,7 @@ impl Shell {
             .h_full()
             .flex_shrink_0()
             .items_center()
-            .bg(t.surface_sunken)
+            .bg(t.sidebar_bg)
             .text_color(t.text_primary)
             // The transparent native titlebar covers the top strip; this keeps
             // the brand block below the traffic lights (Thunder's avatar starts

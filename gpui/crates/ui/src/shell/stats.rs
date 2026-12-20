@@ -8,7 +8,7 @@
 
 use gpui_kit::component::button::Button;
 use gpui_kit::component::tab::{Tab, TabBar};
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::base::{h_flex, v_flex};
 use mdm_core::i18n::{fmt, integer, t as tr, tn, percent};
 use mdm_core::stats::{Period, Record, Summary};
 

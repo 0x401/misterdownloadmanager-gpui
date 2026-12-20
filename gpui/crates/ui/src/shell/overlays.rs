@@ -6,14 +6,15 @@ use std::rc::Rc;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::FocusTrapElement as _;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::checkbox::Checkbox;
+use gpui_kit_modern::components::checkbox::Checkbox;
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
-use gpui_kit::component::radio::{Radio, RadioGroup};
+use gpui_kit_modern::components::radio::{Radio, RadioGroup};
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::component::tab::{Tab, TabBar};
-use gpui_kit::component::{Icon, h_flex, v_flex};
+use gpui_kit::base::{h_flex, v_flex};
+use gpui_kit_modern::Icon;
 use gpui_kit_modern::components::input::{Input as ModernInput, Textarea as ModernTextarea};
 use mdm_core::i18n::{self, fmt, t as tr, tn};
 
@@ -199,7 +200,7 @@ fn thunder_check_square(checked: bool, enabled: bool, t: &Tokens) -> AnyElement 
     if checked {
         square = square.bg(t.dialog_accent).child(
             Icon::new(IconName::Check)
-                .with_size(gpui_kit::component::Size::Size(px(12.)))
+                .with_size(px(12.))
                 .text_color(t.accent_fg),
         );
     } else if enabled {
@@ -1588,7 +1589,7 @@ impl Shell {
                 } else {
                     IconName::Pencil
                 })
-                .with_size(gpui_kit::component::Size::Size(px(18.)))
+                .with_size(px(18.))
                 .text_color(t.dialog_accent),
             );
         body = body.child(
@@ -2843,7 +2844,7 @@ impl Shell {
                         .when(selected, |this| {
                             this.child(
                                 Icon::new(IconName::Check)
-                                    .with_size(gpui_kit::component::Size::Size(px(13.)))
+                                    .with_size(px(13.))
                                     .text_color(t.accent_fg),
                             )
                         }),
@@ -3007,7 +3008,7 @@ impl Shell {
                                     .justify_center()
                                     .child(
                                         Icon::new(IconName::ChevronsUpDown)
-                                            .with_size(gpui_kit::component::Size::Size(px(12.)))
+                                            .with_size(px(12.))
                                             .text_color(t.accent_fg),
                                     ),
                             ),
@@ -3576,7 +3577,7 @@ impl Shell {
                                             .child(
                                                 Icon::new(IconName::X)
                                                     .with_size(
-                                                        gpui_kit::component::Size::Size(px(18.)),
+                                                        px(18.),
                                                     )
                                                     .text_color(t.text_primary),
                                             ),
@@ -6244,7 +6245,7 @@ impl Shell {
         });
         let icon: AnyElement = if redownload {
             Icon::new(IconName::Info)
-                .with_size(gpui_kit::component::Size::Size(px(56.)))
+                .with_size(px(56.))
                 .text_color(t.accent)
                 .into_any_element()
         } else {

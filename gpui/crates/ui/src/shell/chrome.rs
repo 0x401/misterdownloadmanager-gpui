@@ -5,8 +5,8 @@
 //! Sidebar's; the content area still switches routes the same way.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::base::{h_flex, v_flex};
+use gpui_kit_modern::Icon;
 use mdm_core::i18n::{t as tr, tc};
 
 use crate::assets::icon as paths;
@@ -42,7 +42,7 @@ impl Shell {
                 .flex_shrink_0()
                 .into_any_element(),
             NavIcon::Lucide(name) => Icon::new(name)
-                .with_size(gpui_kit::component::Size::Size(px(24.)))
+                .with_size(px(24.))
                 .text_color(if active { t.accent } else { t.sidebar_fg })
                 .into_any_element(),
         };

@@ -33,7 +33,9 @@ use gpui_kit::component::Disableable as _;
 use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::{Sizable as _, h_flex, v_flex};
+use gpui_kit::base::{h_flex, v_flex};
+use gpui_kit::component::Sizable as _;
+use gpui_kit_modern::components::toast::{ToastCard, ToastKind as ModernToastKind};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 // The look-up is `tr`, not `t`: in this crate `t` is the theme's tokens.
@@ -2211,11 +2213,14 @@ impl Shell {
         .detach();
     }
 
-    fn toast_view(&self, t: &Tokens, toast: &ToastState) -> AnyElement {
-        let t = *t;
+    fn toast_view(&self, _t: &Tokens, toast: &ToastState) -> AnyElement {
         let icon = match toast.kind {
             ToastKind::Success => crate::assets::icon::TOAST_SUCCESS,
             ToastKind::Failure => crate::assets::icon::TOAST_FAILURE,
+        };
+        let kind = match toast.kind {
+            ToastKind::Success => ModernToastKind::Success,
+            ToastKind::Failure => ModernToastKind::Failure,
         };
         div()
             .absolute()
@@ -2225,33 +2230,8 @@ impl Shell {
             .flex()
             .justify_center()
             .child(
-                h_flex()
-                    .h(px(46.))
-                    .pl(px(20.))
-                    .pr(px(22.))
-                    .gap(px(7.))
-                    .items_center()
-                    .rounded_full()
-                    .bg(t.toast_bg)
-                    .border_1()
-                    .border_color(t.toast_border)
-                    .shadow(vec![
-                        gpui_kit::BoxShadow::new(
-                            px(0.),
-                            px(3.),
-                            gpui_kit::hsla(0., 0., 0., if self.dark { 0.35 } else { 0.06 }),
-                        )
-                        .blur_radius(px(10.))
-                        .spread_radius(px(0.)),
-                    ])
-                    .occlude()
-                    .child(img(icon).w(px(24.)).h(px(24.)).flex_shrink_0())
-                    .child(
-                        div()
-                            .text_size(px(16.))
-                            .text_color(t.toast_fg)
-                            .child(toast.text.clone()),
-                    ),
+                ToastCard::new(toast.text.clone(), kind)
+                    .icon(img(icon).w(px(24.)).h(px(24.)).flex_shrink_0()),
             )
             .into_any_element()
     }

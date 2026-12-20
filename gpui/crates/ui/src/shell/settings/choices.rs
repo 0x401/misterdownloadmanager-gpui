@@ -3,7 +3,7 @@
 
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{Input, InputState};
-use gpui_kit::component::switch::Switch;
+use gpui_kit_modern::components::switch::Switch;
 use mdm_core::i18n::t as tr;
 
 use super::*;

@@ -28,7 +28,7 @@ gpui-kit = { version = "1.0.0", default-features = false, features = [
     "component",
     "assets",
 ] }
-gpui-kit-modern = { path = "../../gpui-kit-modern", version = "0.1.0" }
+gpui-kit-modern = { path = "../../gpui-kit-modern", version = "0.2.0" }
 
 serde = { version = "1", features = ["derive"] }
 

@@ -6,7 +6,7 @@
 //! [`handle_click`] into [`Shell::select`], the row menu is built by
 //! [`Shell::context_menu_for`] and dispatches through [`Shell::menu_do`].
 
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::base::{h_flex, v_flex};
 use mdm_core::i18n::{fmt, integer, t as tr, tc};
 use mdm_core::{Category, Pick, Status, Task, bytes, rate};
 

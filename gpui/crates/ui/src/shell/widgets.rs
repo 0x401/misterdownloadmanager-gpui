@@ -1,8 +1,7 @@
 //! The few pieces several pages share: a key/value line, a status chip, and
 //! the group heading used by the queues page.
 
-use gpui_kit::component::h_flex;
-use gpui_kit::component::label::Label;
+use gpui_kit::base::h_flex;
 use mdm_core::Status;
 use mdm_core::i18n::t as tr;
 
@@ -26,9 +25,10 @@ pub(crate) fn nav_group(t: &Tokens, label: &'static str) -> impl IntoElement {
         .px_2()
         .items_center()
         .child(
-            Label::new(label)
+            div()
                 .id(label)
-                .text_color(t.text_secondary),
+                .text_color(t.text_secondary)
+                .child(label),
         )
 }
 

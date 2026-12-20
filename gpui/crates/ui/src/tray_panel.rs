@@ -6,9 +6,9 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::theme::ActiveTheme as _;
-use gpui_kit::component::label::Label;
 use gpui_kit::component::progress::Progress;
-use gpui_kit::component::{Sizable as _, h_flex, v_flex};
+use gpui_kit::base::{h_flex, v_flex};
+use gpui_kit::component::Sizable as _;
 use gpui_kit::*;
 use mdm_core::i18n::{fmt, t as tr, tn};
 use mdm_core::task::{bytes, eta, rate};
@@ -206,9 +206,10 @@ impl Render for TrayPanel {
                     .items_center()
                     .justify_between()
                     .child(
-                        Label::new(tr("Downloads in progress"))
+                        div()
                             .text_sm()
-                            .text_color(theme.foreground),
+                            .text_color(theme.foreground)
+                            .child(tr("Downloads in progress")),
                     )
                     .child(
                         Button::new("tray-panel-close")

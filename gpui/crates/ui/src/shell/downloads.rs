@@ -7,7 +7,8 @@ use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::component::notification::Notification;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{Icon, h_flex, v_flex};
+use gpui_kit::base::{h_flex, v_flex};
+use gpui_kit_modern::Icon;
 use gpui_kit_modern::components::button::{pill_button, pill_danger_button};
 use mdm_core::i18n::{self, fmt, t as tr, tn};
 use mdm_core::{Pick, Status, Task, bytes, duration, eta, rate};
@@ -2805,7 +2806,7 @@ impl Shell {
                     .when(all_chosen, |this| {
                         this.bg(t.accent).child(
                             Icon::new(IconName::Check)
-                                .with_size(gpui_kit::component::Size::Size(px(12.)))
+                                .with_size(px(12.))
                                 .text_color(t.accent_fg),
                         )
                     })
@@ -3033,7 +3034,7 @@ impl Shell {
                             .when(chosen, |this| {
                                 this.bg(t.accent).child(
                                     Icon::new(IconName::Check)
-                                        .with_size(gpui_kit::component::Size::Size(px(12.)))
+                                        .with_size(px(12.))
                                         .text_color(t.accent_fg),
                                 )
                             })

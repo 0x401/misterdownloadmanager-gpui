@@ -301,6 +301,11 @@ pub struct Settings {
     /// The window's last place and size: `(x, y, width, height)` in logical
     /// pixels. None until the window has been moved or resized once.
     pub window: Option<(f32, f32, f32, f32)>,
+    /// The appearance the person picked with the sidebar's theme button:
+    /// `Some(true)` dark, `Some(false)` light, `None` follow the system.
+    /// Saved in `gpui.json` so the choice survives a restart.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dark_mode: Option<bool>,
     /// Start checks the user turned off with "Don't show this again" (#2544):
     /// a check's id (`helpers`).
     #[serde(default)]
@@ -855,6 +860,7 @@ impl Default for Settings {
             mark_downloads: default_mark_downloads(),
             proxy: ProxySettings::default(),
             window: None,
+            dark_mode: None,
             start_checks_off: Vec::new(),
             confirm_delete: true,
             delete_for_good: false,
@@ -1771,6 +1777,7 @@ mod tests {
             mark_downloads: false,
             proxy: ProxySettings::default(),
             window: Some((100.0, 80.0, 1180.0, 760.0)),
+            dark_mode: Some(true),
             confirm_delete: false,
             delete_for_good: true,
             launch_on_startup: true,

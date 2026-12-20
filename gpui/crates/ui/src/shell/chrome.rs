@@ -199,6 +199,11 @@ impl Shell {
         };
         let theme_shell = cx.entity();
         let settings_shell = cx.entity();
+        let theme_hover_shell = cx.entity();
+        let settings_hover_shell = cx.entity();
+        let theme_tip = theme_label.to_owned();
+        let settings_label = tc("extension", "Settings");
+        let settings_tip = settings_label.to_owned();
         let settings_active = matches!(&self.route, Route::Settings(_));
 
         let footer = h_flex()
@@ -219,13 +224,42 @@ impl Shell {
                     .rounded(px(10.))
                     .cursor_pointer()
                     .hover(move |s| s.bg(t.sidebar_hover))
-                    .on_click(move |_, _, cx| {
+                    .on_hover(move |hovered, window, cx| {
+                        let tip = theme_tip.clone();
+                        theme_hover_shell.update(cx, |shell, cx| {
+                            if *hovered {
+                                shell.sidebar_tip =
+                                    Some((tip.clone(), window.mouse_position()));
+                                cx.notify();
+                            } else if shell
+                                .sidebar_tip
+                                .as_ref()
+                                .is_some_and(|(text, _)| *text == tip)
+                            {
+                                shell.sidebar_tip = None;
+                                cx.notify();
+                            }
+                        });
+                    })
+                    .on_click(move |_, window, cx| {
                         theme_shell.update(cx, |shell, cx| {
                             shell.dark = !shell.dark;
                             // The person chose: the system's mode no longer
-                            // changes this window's (#2529).
+                            // changes this window's (#2529), and the choice is
+                            // saved so the next run opens in that mode.
                             shell.dark_pinned = true;
+                            shell.settings.dark_mode = Some(shell.dark);
                             theme::apply(cx, shell.dark);
+                            if shell.sidebar_tip.is_some() {
+                                let next = if shell.dark {
+                                    tr("Switch to light mode")
+                                } else {
+                                    tr("Switch to dark mode")
+                                };
+                                shell.sidebar_tip =
+                                    Some((next.to_owned(), window.mouse_position()));
+                            }
+                            shell.persist_settings();
                             cx.notify();
                         });
                     })
@@ -235,7 +269,7 @@ impl Shell {
                 div()
                     .id("nav-settings-foot")
                     .role(Role::Button)
-                    .aria_label(tc("extension", "Settings"))
+                    .aria_label(settings_label)
                     .w(px(42.))
                     .h(px(42.))
                     .flex()
@@ -247,6 +281,23 @@ impl Shell {
                     })
                     .cursor_pointer()
                     .hover(move |s| s.bg(t.sidebar_hover))
+                    .on_hover(move |hovered, window, cx| {
+                        let tip = settings_tip.clone();
+                        settings_hover_shell.update(cx, |shell, cx| {
+                            if *hovered {
+                                shell.sidebar_tip =
+                                    Some((tip.clone(), window.mouse_position()));
+                                cx.notify();
+                            } else if shell
+                                .sidebar_tip
+                                .as_ref()
+                                .is_some_and(|(text, _)| *text == tip)
+                            {
+                                shell.sidebar_tip = None;
+                                cx.notify();
+                            }
+                        });
+                    })
                     .on_click(move |_, _, cx| {
                         settings_shell.update(cx, |shell, cx| {
                             shell.go(Route::Settings(Section::General), cx);

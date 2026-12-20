@@ -75,14 +75,14 @@ pub fn appearance_dark(appearance: WindowAppearance) -> bool {
     )
 }
 
-/// The mode the program starts in: the forced one ([`dark_from_env`]), else
-/// the system's look as the window reports it.
-///
-/// Upstream follows the system's Dark Mode and so does this build (#2529): the
-/// window opens in the system's mode and stays with it while it runs, until
-/// the title bar's toggle picks one (see `shell`'s appearance observer).
-pub fn start_dark(window: &Window) -> bool {
-    dark_from_env() || appearance_dark(window.appearance())
+/// The mode the program starts in and whether it is pinned there: the
+/// forced one ([`dark_from_env`]), else the person's saved choice from the
+/// sidebar's theme button, else the window's system look. The sidebar's
+/// button is app-local; its choice is saved in `gpui.json`.
+pub fn start_dark(window: &Window, saved: Option<bool>) -> (bool, bool) {
+    let forced = dark_from_env();
+    let dark = forced || saved.unwrap_or_else(|| appearance_dark(window.appearance()));
+    (dark, forced || saved.is_some())
 }
 
 #[cfg(test)]

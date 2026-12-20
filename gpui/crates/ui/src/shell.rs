@@ -490,6 +490,8 @@ pub struct Shell {
     /// The label and pointer position of the row action button under the
     /// pointer, drawn as a small dark bubble over the list.
     pub(crate) hover_tip: Option<(String, Point<Pixels>)>,
+    /// The same bubble for the sidebar footer's theme and settings buttons.
+    pub(crate) sidebar_tip: Option<(String, Point<Pixels>)>,
     /// Thunder-style toast shown briefly under the tab row.
     pub(crate) toast: Option<ToastState>,
     pub(crate) toast_seq: u64,
@@ -778,6 +780,9 @@ impl Render for Shell {
         } else {
             None
         };
+        let sidebar_tip = self.sidebar_tip.as_ref().map(|(text, at)| {
+            self.hover_tip_view(&t, text, *at, window_size.width)
+        });
         v_flex()
             .relative()
             .size_full()
@@ -882,6 +887,7 @@ impl Render for Shell {
                             .child(self.content(&t, window, cx)),
                     ),
             )
+            .when_some(sidebar_tip, |this, tip| this.child(tip))
             .when_some(search_popup, |this, popup| this.child(popup))
             .when_some(search_tip, |this, tip| this.child(tip))
             .when_some(toast, |this, toast| this.child(toast))
@@ -1549,11 +1555,14 @@ impl Shell {
                 SiteRuleInputs::new(rule, connections, at, window, cx)
             })
             .collect();
+        // A saved choice from the sidebar's theme button (or a forced
+        // `MDM_DARK`) pins the appearance across restarts; without one the
+        // window follows the system.
+        let (dark, dark_pinned) = theme::start_dark(window, settings.dark_mode);
         let mut shell = Self {
             route: start_route(),
-            dark: theme::start_dark(window),
-            // A forced mode (`MDM_DARK`) is not the system's to change.
-            dark_pinned: theme::dark_from_env(),
+            dark,
+            dark_pinned,
             // The system's look, applied as it changes (#2529): while the
             // person has not picked a mode, AppKit's or the desktop's change
             // of Dark Mode repaints in the frame that reports it.
@@ -1730,6 +1739,7 @@ impl Shell {
             done_filter_open: false,
             done_filter_button_bounds: controls::anchor_bounds(),
             hover_tip: None,
+            sidebar_tip: None,
             toast: None,
             toast_seq: 0,
             hover_row: None,

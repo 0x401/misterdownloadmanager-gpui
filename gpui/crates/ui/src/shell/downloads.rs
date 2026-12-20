@@ -14,6 +14,7 @@ use mdm_core::{Pick, Status, Task, bytes, duration, eta, rate};
 use crate::assets::icon as paths;
 use crate::theme::{Tokens, layout};
 
+use super::controls::*;
 use super::overlays::{ChecksumDialog, ConfirmKind};
 use super::*;
 
@@ -90,101 +91,6 @@ fn pill_danger_button(
         .when(!enabled, |this| this.opacity(0.45))
         .child(img(icon).w(px(18.)).h(px(18.)))
         .child(label)
-}
-
-/// One row of the 已完成 tab's 全部 filter dropdown.
-fn done_filter_item(
-    shell: Entity<Shell>,
-    filter: DoneFilter,
-    checked: bool,
-    t: Tokens,
-) -> AnyElement {
-    let mut row = h_flex()
-        .id(gpui_kit::SharedString::from(format!("done-filter-{filter:?}")))
-        .h(px(40.))
-        .px(px(16.))
-        .gap(px(8.))
-        .items_center()
-        .cursor_pointer()
-        .rounded(px(6.))
-        .w_full()
-        .hover(move |s| s.bg(t.neutral_soft))
-        .child(
-            div()
-                .w(px(18.))
-                .flex()
-                .justify_center()
-                .flex_shrink_0()
-                .when(checked, |this| {
-                    this.child(
-                        Icon::new(IconName::Check)
-                            .with_size(gpui_kit::component::Size::Size(px(16.)))
-                            .text_color(t.accent),
-                    )
-                }),
-        )
-        .child(
-            div()
-                .text_size(rems(0.875))
-                .text_color(t.text_primary)
-                .child(filter.label()),
-        )
-        .on_click(move |_, _, cx| {
-            shell.update(cx, |shell, cx| {
-                shell.done_filter = filter;
-                shell.done_filter_open = false;
-                shell.sync_selection();
-                cx.notify();
-            });
-        });
-    row = row.w_full();
-    row.into_any_element()
-}
-
-/// One row of the sort dropdown: a blue check on the current choice, then
-/// Thunder's label.
-fn sort_menu_item(
-    shell: Entity<Shell>,
-    key: SortKey,
-    ascending: bool,
-    label: &'static str,
-    checked: bool,
-    t: Tokens,
-) -> AnyElement {
-    let mut row = h_flex()
-        .id(gpui_kit::SharedString::from(format!(
-            "sort-item-{key:?}-{ascending}"
-        )))
-        .h(px(40.))
-        .px(px(16.))
-        .gap(px(8.))
-        .items_center()
-        .cursor_pointer()
-        .rounded(px(6.))
-        .hover(move |s| s.bg(t.neutral_soft))
-        .child(div().w(px(18.)).flex().justify_center().flex_shrink_0().when(checked, |this| {
-            this.child(
-                Icon::new(IconName::Check)
-                    .with_size(gpui_kit::component::Size::Size(px(16.)))
-                    .text_color(t.accent),
-            )
-        }))
-        .child(
-            div()
-                .text_size(rems(0.875))
-                .text_color(t.text_primary)
-                .child(label),
-        )
-        .on_click(move |_, _, cx| {
-            shell.update(cx, |shell, cx| {
-                shell.sort = key;
-                shell.descending = !ascending;
-                shell.sort_menu_open = false;
-                cx.notify();
-            });
-        });
-    row = row.w_full();
-    row.into_any_element()
 }
 
 /// A file the system Trash refused: the row's name and the tool's reason.
@@ -3635,7 +3541,7 @@ impl Shell {
             .iter()
             .any(|task| !task.trashed && task.status == Status::Done);
         let filter_menu = if self.done_filter_open && matches!(view, View::Done) && has_done {
-            Some(self.done_filter_menu(t, cx, bounds.width))
+            Some(self.done_filter_menu(t, cx, bounds.width, bounds.height))
         } else {
             None
         };
@@ -3856,33 +3762,27 @@ impl Shell {
                     .child(img(search_icon).w(px(40.)).h(px(40.))),
             )
             .child(
-                div()
-                    .relative()
-                    .ml(px(6.))
-                    .on_children_prepainted(move |bounds, _window, _cx| {
-                        if let Some(bounds) = bounds.first() {
-                            plus_bounds.set(Some(*bounds));
-                        }
-                    })
-                    .child(
-                        div()
-                            .id("thunder-new-task")
-                            .w(px(40.))
-                            .h(px(40.))
-                            .flex_shrink_0()
-                            .rounded_full()
-                            .cursor_pointer()
-                            .on_click(move |_, _window, cx| {
-                                plus_shell.update(cx, |shell, cx| {
-                                    shell.plus_menu_open = !shell.plus_menu_open;
-                                    shell.sort_menu_open = false;
-                                    shell.done_filter_open = false;
-                                    shell.row_menu = None;
-                                    cx.notify();
-                                });
-                            })
-                            .child(img(paths::TOOLBAR_NEWTASK).w(px(40.)).h(px(40.))),
-                    ),
+                anchored_trigger(
+                    plus_bounds,
+                    div()
+                        .id("thunder-new-task")
+                        .w(px(40.))
+                        .h(px(40.))
+                        .flex_shrink_0()
+                        .rounded_full()
+                        .cursor_pointer()
+                        .on_click(move |_, _window, cx| {
+                            plus_shell.update(cx, |shell, cx| {
+                                shell.plus_menu_open = !shell.plus_menu_open;
+                                shell.sort_menu_open = false;
+                                shell.done_filter_open = false;
+                                shell.row_menu = None;
+                                cx.notify();
+                            });
+                        })
+                        .child(img(paths::TOOLBAR_NEWTASK).w(px(40.)).h(px(40.))),
+                )
+                .ml(px(6.)),
             )
             .into_any_element()
     }
@@ -3975,6 +3875,7 @@ impl Shell {
         let sort_shell = cx.entity();
         let sort_bounds_pills = self.sort_button_bounds.clone();
         let sort_bounds_trash = self.sort_button_bounds.clone();
+        let done_filter_bounds = self.done_filter_button_bounds.clone();
         let filter_shell = cx.entity();
         let clear_shell = cx.entity();
         let empty_shell = cx.entity();
@@ -4017,39 +3918,38 @@ impl Shell {
                     }),
                 )
                 .child(
-                    div()
-                        .relative()
-                        .ml(px(8.))
-                        .on_children_prepainted(move |bounds, _window, _cx| {
-                            if let Some(bounds) = bounds.first() {
-                                sort_bounds_pills.set(Some(*bounds));
-                            }
-                        })
-                        .child(
-                            pill_button("download-sort", sort_icon, sort_label, has_rows, t)
-                                .ml(px(0.))
-                                .when(has_rows, move |this| {
-                                    this.on_click(move |_, _, cx| {
-                                        sort_shell.update(cx, |shell, cx| {
-                                            shell.sort_menu_open = !shell.sort_menu_open;
-                                            cx.notify();
-                                        });
-                                    })
-                                }),
-                        ),
+                    anchored_trigger(
+                        sort_bounds_pills,
+                        pill_button("download-sort", sort_icon, sort_label, has_rows, t)
+                            .ml(px(0.))
+                            .when(has_rows, move |this| {
+                                this.on_click(move |_, _, cx| {
+                                    sort_shell.update(cx, |shell, cx| {
+                                        shell.sort_menu_open = !shell.sort_menu_open;
+                                        cx.notify();
+                                    });
+                                })
+                            }),
+                    )
+                    .ml(px(8.)),
                 )
             })
             .when(is_done, |this| {
                 this.child(
-                    pill_button("done-filter", filter_icon, self.done_filter.label(), has_done, t)
-                        .when(has_done, move |this| {
-                            this.on_click(move |_, _, cx| {
-                                filter_shell.update(cx, |shell, cx| {
-                                    shell.done_filter_open = !shell.done_filter_open;
-                                    cx.notify();
-                                });
-                            })
-                        }),
+                    anchored_trigger(
+                        done_filter_bounds,
+                        pill_button("done-filter", filter_icon, self.done_filter.label(), has_done, t)
+                            .ml(px(0.))
+                            .when(has_done, move |this| {
+                                this.on_click(move |_, _, cx| {
+                                    filter_shell.update(cx, |shell, cx| {
+                                        shell.done_filter_open = !shell.done_filter_open;
+                                        cx.notify();
+                                    });
+                                })
+                            }),
+                    )
+                    .ml(px(8.)),
                 )
                 .child(
                     pill_button(
@@ -4095,33 +3995,26 @@ impl Shell {
                     }),
                 )
                 .child(
-                    div()
-                        .relative()
-                        .ml(px(8.))
-                        .on_children_prepainted(move |bounds, _window, _cx| {
-                            if let Some(bounds) = bounds.first() {
-                                sort_bounds_trash.set(Some(*bounds));
-                            }
-                        })
-                        .child(
-                            pill_button("trash-sort", sort_icon, sort_label, has_rows, t)
-                                .ml(px(0.))
-                                .when(has_rows, move |this| {
-                                    this.on_click(move |_, _, cx| {
-                                        trash_sort_shell.update(cx, |shell, cx| {
-                                            shell.sort_menu_open = !shell.sort_menu_open;
-                                            cx.notify();
-                                        });
-                                    })
-                                }),
-                        ),
+                    anchored_trigger(
+                        sort_bounds_trash,
+                        pill_button("trash-sort", sort_icon, sort_label, has_rows, t)
+                            .ml(px(0.))
+                            .when(has_rows, move |this| {
+                                this.on_click(move |_, _, cx| {
+                                    trash_sort_shell.update(cx, |shell, cx| {
+                                        shell.sort_menu_open = !shell.sort_menu_open;
+                                        cx.notify();
+                                    });
+                                })
+                            }),
+                    )
+                    .ml(px(8.)),
                 )
             })
             .into_any_element()
     }
     /// Thunder's + dropdown: 添加链接 / 添加 BT / 批量添加任务, right-aligned
-    /// to the + button, 6px under it (measured from Thunder's own popup:
-    /// 146px card, 32px rows, 24px menu icons, #EDEDED outline).
+    /// to the + button, 6px under it (146px card, 32px rows, 24px icons).
     fn plus_menu_view(
         &self,
         t: &Tokens,
@@ -4130,21 +4023,17 @@ impl Shell {
         window_h: Pixels,
     ) -> AnyElement {
         let t = *t;
-        let width = px(146.);
-        let (x, y) = match self.plus_button_bounds.get() {
-            Some(bounds) => (
-                bounds.origin.x + bounds.size.width - width,
-                bounds.origin.y + bounds.size.height + px(6.),
-            ),
-            None => (
-                window_w - layout::CONTENT_PAD_R - width,
-                px(112.),
-            ),
-        };
+        let (width, x, y) = dropdown_box(
+            self.plus_button_bounds.get(),
+            px(146.),
+            window_w - layout::CONTENT_PAD_R - px(146.),
+            px(112.),
+            px(146.),
+            true,
+            window_w,
+        );
         let shell = cx.entity();
-        let close_left = shell.clone();
-        let close_right = shell.clone();
-        let mut children: Vec<AnyElement> = Vec::new();
+        let mut rows: Vec<AnyElement> = Vec::new();
         for (id, icon, label, action) in [
             ("plus-add-link", paths::MENU_ITEM_LINK, tr("Add link"), 0u8),
             ("plus-add-bt", paths::MENU_ITEM_BT, tr("Add BT"), 1u8),
@@ -4156,96 +4045,35 @@ impl Shell {
             ),
         ] {
             let item_shell = shell.clone();
-            let item = h_flex()
-                .id(gpui_kit::SharedString::from(id))
-                .role(Role::Button)
-                .aria_label(label.to_owned())
-                .w_full()
-                .h(px(32.))
-                .px(px(10.))
-                .gap(px(8.))
-                .items_center()
-                .rounded(px(6.))
-                .text_size(rems(0.875))
-                .text_color(t.text_primary)
-                .cursor_pointer()
-                .hover(move |s| s.bg(t.menu_hover))
-                .on_click(move |_, window, cx| {
-                    item_shell.update(cx, |shell, cx| {
-                        shell.plus_menu_open = false;
-                        match action {
-                            0 => shell.open_add(window, cx),
-                            1 => shell.open_add_torrent(window, cx),
-                            _ => {
-                                let text = crate::shell::read_clipboard();
-                                shell.open_clipboard_import(text, window, cx);
-                            }
+            let row = icon_menu_item(
+                gpui_kit::SharedString::from(id),
+                icon,
+                label,
+                &t,
+            )
+            .on_click(move |_, window, cx| {
+                item_shell.update(cx, |shell, cx| {
+                    shell.plus_menu_open = false;
+                    match action {
+                        0 => shell.open_add(window, cx),
+                        1 => shell.open_add_torrent(window, cx),
+                        _ => {
+                            let text = crate::shell::read_clipboard();
+                            shell.open_clipboard_import(text, window, cx);
                         }
-                        cx.notify();
-                    });
-                })
-                .child(img(icon).w(px(24.)).h(px(24.)).flex_shrink_0())
-                .child(div().min_w_0().whitespace_nowrap().child(label));
-            children.push(
-                div()
-                    .w_full()
-                    .px(px(6.))
-                    .child(item)
-                    .into_any_element(),
-            );
+                    }
+                    cx.notify();
+                });
+            });
+            rows.push(menu_inset(row).into_any_element());
         }
-        let panel = v_flex()
-            .w(width)
-            .py(px(8.))
-            .rounded(px(10.))
-            .bg(t.surface)
-            .border_1()
-            .border_color(t.menu_border)
-            .shadow(vec![
-                gpui_kit::BoxShadow::new(
-                    px(0.),
-                    px(6.),
-                    gpui_kit::hsla(0., 0., 0., if self.dark { 0.45 } else { 0.14 }),
-                )
-                .blur_radius(px(20.))
-                .spread_radius(px(0.)),
-            ])
-            .occlude()
-            .children(children);
-        deferred(
-            anchored().child(
-                div()
-                    .w(window_w)
-                    .h(window_h)
-                    .child(
-                        div()
-                            .size_full()
-                            .on_mouse_down(MouseButton::Left, move |_, _, cx| {
-                                close_left.update(cx, |shell, cx| {
-                                    shell.plus_menu_open = false;
-                                    cx.notify();
-                                });
-                            })
-                            .on_mouse_down(MouseButton::Right, move |_, _, cx| {
-                                close_right.update(cx, |shell, cx| {
-                                    shell.plus_menu_open = false;
-                                    cx.notify();
-                                });
-                            }),
-                    )
-                    .child(
-                        anchored()
-                            .position(point(x, y))
-                            .anchor(Anchor::TopLeft)
-                            .child(panel),
-                    ),
-            ),
-        )
-        .into_any_element()
+        let panel = menu_panel(&t, self.dark, width, px(8.), rows);
+        dismissible_menu(shell, window_w, window_h, x, y, panel, |shell: &mut Shell| {
+            shell.plus_menu_open = false;
+        })
     }
-    /// Thunder's sort dropdown, open below the 按时间排序 pill: 按时间 / 按状态 /
-    /// 按名称 / 按大小, a divider, then 升序 / 降序 with a blue check on the
-    /// current choice.
+    /// Thunder's sort dropdown, open 6px below the 按时间排序 pill at the
+    /// pill's width: 按时间 / 按状态 / 按名称 / 按大小, a divider, then 升序 / 降序.
     fn sort_menu(
         &self,
         t: &Tokens,
@@ -4254,22 +4082,16 @@ impl Shell {
         window_h: Pixels,
     ) -> AnyElement {
         let t = *t;
-        let entity = cx.entity();
-        let (width, x, y) = match self.sort_button_bounds.get() {
-            Some(bounds) => (
-                bounds.size.width,
-                bounds.origin.x,
-                bounds.origin.y + bounds.size.height + px(6.),
-            ),
-            None => {
-                let width = px(156.);
-                (
-                    width,
-                    window_w - layout::CONTENT_PAD_R - width,
-                    px(148.),
-                )
-            }
-        };
+        let (width, x, y) = dropdown_box(
+            self.sort_button_bounds.get(),
+            px(156.),
+            window_w - layout::CONTENT_PAD_R - px(156.),
+            px(148.),
+            px(0.),
+            false,
+            window_w,
+        );
+        let shell = cx.entity();
         let mut rows: Vec<AnyElement> = Vec::new();
         for (key, label) in [
             (SortKey::Added, tr("By time")),
@@ -4277,20 +4099,22 @@ impl Shell {
             (SortKey::Name, tr("By name")),
             (SortKey::Size, tr("By size")),
         ] {
-            rows.push(
-                div()
-                    .w_full()
-                    .px(px(6.))
-                    .child(sort_menu_item(
-                        entity.clone(),
-                        key,
-                        true,
-                        label,
-                        self.sort == key,
-                        t,
-                    ))
-                    .into_any_element(),
-            );
+            let row_shell = shell.clone();
+            let row = check_menu_item(
+                gpui_kit::SharedString::from(format!("sort-item-{key:?}-true")),
+                label,
+                self.sort == key,
+                &t,
+            )
+            .on_click(move |_, _, cx| {
+                row_shell.update(cx, |shell, cx| {
+                    shell.sort = key;
+                    shell.descending = false;
+                    shell.sort_menu_open = false;
+                    cx.notify();
+                });
+            });
+            rows.push(menu_inset(row).into_any_element());
         }
         let mut last_key = SortKey::Added;
         for key in [SortKey::Added, SortKey::Status, SortKey::Name, SortKey::Size] {
@@ -4298,143 +4122,89 @@ impl Shell {
                 last_key = key;
             }
         }
-        rows.push(
-            div()
-                .h(px(1.))
-                .mx(px(12.))
-                .my(px(6.))
-                .bg(t.border)
-                .into_any_element(),
-        );
+        rows.push(menu_divider(&t, px(12.)));
         for (ascending, label) in [
             (true, tr("Ascending")),
             (false, tr("Descending")),
         ] {
-            rows.push(
-                div()
-                    .w_full()
-                    .px(px(6.))
-                    .child(sort_menu_item(
-                        entity.clone(),
-                        last_key,
-                        ascending,
-                        label,
-                        self.descending != ascending,
-                        t,
-                    ))
-                    .into_any_element(),
-            );
+            let row_shell = shell.clone();
+            let row = check_menu_item(
+                gpui_kit::SharedString::from(format!("sort-item-{last_key:?}-{ascending}")),
+                label,
+                self.descending != ascending,
+                &t,
+            )
+            .on_click(move |_, _, cx| {
+                row_shell.update(cx, |shell, cx| {
+                    shell.sort = last_key;
+                    shell.descending = !ascending;
+                    shell.sort_menu_open = false;
+                    cx.notify();
+                });
+            });
+            rows.push(menu_inset(row).into_any_element());
         }
-        let panel = v_flex()
-            .w(width)
-            .py(px(10.))
-            .rounded(px(10.))
-            .bg(t.surface)
-            .border_1()
-            .border_color(t.menu_border)
-            .shadow(vec![
-                gpui_kit::BoxShadow::new(
-                    px(0.),
-                    px(8.),
-                    gpui_kit::hsla(0., 0., 0., if self.dark { 0.45 } else { 0.12 }),
-                )
-                .blur_radius(px(24.))
-                .spread_radius(px(0.)),
-            ])
-            .occlude()
-            .children(rows);
-        let close_shell = cx.entity();
-        deferred(
-            anchored().child(
-                div()
-                    .w(window_w)
-                    .h(window_h)
-                    .child(
-                        div()
-                            .size_full()
-                            .on_mouse_down(MouseButton::Left, move |_, _, cx| {
-                                close_shell.update(cx, |shell, cx| {
-                                    shell.sort_menu_open = false;
-                                    cx.notify();
-                                });
-                            }),
-                    )
-                    .child(
-                        anchored()
-                            .position(point(x, y))
-                            .anchor(Anchor::TopLeft)
-                            .child(panel),
-                    ),
-            ),
-        )
-        .into_any_element()
+        let panel = menu_panel(&t, self.dark, width, px(10.), rows);
+        dismissible_menu(shell, window_w, window_h, x, y, panel, |shell: &mut Shell| {
+            shell.sort_menu_open = false;
+        })
     }
-    /// The 已完成 tab's 全部 dropdown, open under the funnel pill: 全部 / 视频 /
-    /// 软件 / 种子 / 音乐 / 文档 / 压缩包 with a blue check on the choice.
-    fn done_filter_menu(&self, t: &Tokens, cx: &mut Context<Self>, window_w: Pixels) -> AnyElement {
+    /// The 已完成 tab's 全部 dropdown, anchored 6px below the funnel pill:
+    /// 全部 / 视频 / 软件 / 种子 / 音乐 / 文档 / 压缩包 with a blue check.
+    fn done_filter_menu(
+        &self,
+        t: &Tokens,
+        cx: &mut Context<Self>,
+        window_w: Pixels,
+        window_h: Pixels,
+    ) -> AnyElement {
         let t = *t;
-        let entity = cx.entity();
-        let width = px(180.);
-        let extra = ((self.done_filter.label().chars().count() as f32) - 2.0).max(0.0) * 13.0;
-        let x = window_w - layout::CONTENT_PAD_R - px(216. + extra);
-        let y = px(142.);
+        let shell = cx.entity();
+        let needed = DoneFilter::ALL
+            .into_iter()
+            .map(|filter| {
+                filter
+                    .label()
+                    .chars()
+                    .map(|c| if c.is_ascii() { 7.5 } else { 13.0 })
+                    .sum::<f32>()
+            })
+            .fold(0.0_f32, f32::max);
+        let min_width = px((70.0 + needed).max(112.0));
+        let (width, x, y) = dropdown_box(
+            self.done_filter_button_bounds.get(),
+            min_width,
+            window_w - layout::CONTENT_PAD_R - min_width,
+            px(148.),
+            min_width,
+            true,
+            window_w,
+        );
         let rows: Vec<AnyElement> = DoneFilter::ALL
             .into_iter()
             .map(|filter| {
-                div()
-                    .w_full()
-                    .px(px(6.))
-                    .child(done_filter_item(
-                        entity.clone(),
-                        filter,
-                        self.done_filter == filter,
-                        t,
-                    ))
-                    .into_any_element()
+                let row_shell = shell.clone();
+                let row = check_menu_item(
+                    gpui_kit::SharedString::from(format!("done-filter-{filter:?}")),
+                    filter.label(),
+                    self.done_filter == filter,
+                    &t,
+                )
+                .on_click(move |_, _, cx| {
+                    row_shell.update(cx, |shell, cx| {
+                        shell.done_filter = filter;
+                        shell.done_filter_open = false;
+                        shell.sync_selection();
+                        cx.notify();
+                    });
+                });
+                menu_inset(row).into_any_element()
             })
             .collect();
-        let panel = v_flex()
-            .w(width)
-            .py(px(10.))
-            .rounded(px(10.))
-            .bg(t.surface)
-            .border_1()
-            .border_color(t.menu_border)
-            .shadow(vec![
-                gpui_kit::BoxShadow::new(
-                    px(0.),
-                    px(8.),
-                    gpui_kit::hsla(0., 0., 0., if self.dark { 0.45 } else { 0.12 }),
-                )
-                .blur_radius(px(24.))
-                .spread_radius(px(0.)),
-            ])
-            .occlude()
-            .children(rows);
-        let close_shell = cx.entity();
-        deferred(
-            anchored().child(
-                div()
-                    .w(window_w)
-                    .child(
-                        div()
-                            .size_full()
-                            .on_mouse_down(MouseButton::Left, move |_, _, cx| {
-                                close_shell.update(cx, |shell, cx| {
-                                    shell.done_filter_open = false;
-                                    cx.notify();
-                                });
-                            }),
-                    )
-                    .child(
-                        anchored()
-                            .position(point(x, y))
-                            .anchor(Anchor::TopLeft)
-                            .child(panel),
-                    ),
-            ),
-        )
-        .into_any_element()
+        let panel = menu_panel(&t, self.dark, width, px(10.), rows);
+        dismissible_menu(shell, window_w, window_h, x, y, panel, |shell: &mut Shell| {
+            shell.done_filter_open = false;
+        })
     }
     /// The little dark bubble naming the row action button under the pointer.
     /// The right-click menu in Thunder's compact style: 160–200px white card,
@@ -4462,8 +4232,6 @@ impl Shell {
             .min(window_h - est_h - px(8.))
             .max(px(8.));
         let shell = cx.entity();
-        let close_left = shell.clone();
-        let close_right = shell.clone();
         let mut children: Vec<AnyElement> = Vec::with_capacity(menu.entries.len());
         for (ix, entry) in menu.entries.iter().enumerate() {
             match entry {
@@ -4514,13 +4282,7 @@ impl Shell {
                         })
                         .when(!enabled, |this| this.text_color(t.menu_disabled))
                         .child(label);
-                    children.push(
-                        div()
-                            .w_full()
-                            .px(px(10.))
-                            .child(item)
-                            .into_any_element(),
-                    );
+                    children.push(menu_inset_with(item, px(10.)).into_any_element());
                 }
             }
         }
@@ -4541,37 +4303,11 @@ impl Shell {
                 .spread_radius(px(0.)),
             ])
             .occlude()
-            .children(children);
-        deferred(
-            anchored().child(
-                div()
-                    .w(window_w)
-                    .h(window_h)
-                    .child(
-                        div()
-                            .size_full()
-                            .on_mouse_down(MouseButton::Left, move |_, _, cx| {
-                                close_left.update(cx, |shell, cx| {
-                                    shell.row_menu = None;
-                                    cx.notify();
-                                });
-                            })
-                            .on_mouse_down(MouseButton::Right, move |_, _, cx| {
-                                close_right.update(cx, |shell, cx| {
-                                    shell.row_menu = None;
-                                    cx.notify();
-                                });
-                            }),
-                    )
-                    .child(
-                        anchored()
-                            .position(point(x, y))
-                            .anchor(Anchor::TopLeft)
-                            .child(panel),
-                    ),
-            ),
-        )
-        .into_any_element()
+            .children(children)
+            .into_any_element();
+        dismissible_menu(shell, window_w, window_h, x, y, panel, |shell: &mut Shell| {
+            shell.row_menu = None;
+        })
     }
 
     fn hover_tip_view(

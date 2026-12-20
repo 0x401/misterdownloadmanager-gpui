@@ -47,6 +47,7 @@ mod aria2;
 mod automation;
 mod browser;
 mod chrome;
+mod controls;
 mod downloads;
 mod drops;
 mod files;
@@ -472,16 +473,17 @@ pub struct Shell {
     pub(crate) sort_menu_open: bool,
     /// The 按时间排序 button's window bounds, captured at prepaint so its
     /// dropdown can match the button's width and sit 6px below it.
-    pub(crate) sort_button_bounds:
-        std::rc::Rc<std::cell::Cell<Option<gpui_kit::Bounds<gpui_kit::Pixels>>>>,
+    pub(crate) sort_button_bounds: controls::AnchorBounds,
     /// The + button's dropdown (添加链接 / 添加 BT / 批量添加任务) and the
     /// button bounds its card aligns to.
     pub(crate) plus_menu_open: bool,
-    pub(crate) plus_button_bounds:
-        std::rc::Rc<std::cell::Cell<Option<gpui_kit::Bounds<gpui_kit::Pixels>>>>,
+    pub(crate) plus_button_bounds: controls::AnchorBounds,
     /// 已完成 tab: the funnel filter and whether its menu is open.
     pub(crate) done_filter: DoneFilter,
     pub(crate) done_filter_open: bool,
+    /// The 已完成 filter pill's window bounds, captured like the sort pill so
+    /// its menu sits 6px below and right-aligns to it.
+    pub(crate) done_filter_button_bounds: controls::AnchorBounds,
     /// The label and pointer position of the row action button under the
     /// pointer, drawn as a small dark bubble over the list.
     pub(crate) hover_tip: Option<(String, Point<Pixels>)>,
@@ -1671,11 +1673,12 @@ impl Shell {
             sort: SortKey::Added,
             descending: true,
             sort_menu_open: false,
-            sort_button_bounds: std::rc::Rc::new(std::cell::Cell::new(None)),
+            sort_button_bounds: controls::anchor_bounds(),
             plus_menu_open: false,
-            plus_button_bounds: std::rc::Rc::new(std::cell::Cell::new(None)),
+            plus_button_bounds: controls::anchor_bounds(),
             done_filter: DoneFilter::All,
             done_filter_open: false,
+            done_filter_button_bounds: controls::anchor_bounds(),
             hover_tip: None,
             toast: None,
             toast_seq: 0,

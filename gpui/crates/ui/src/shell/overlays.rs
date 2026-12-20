@@ -18,6 +18,7 @@ use mdm_core::i18n::{self, fmt, t as tr, tn};
 
 use crate::theme::{Tokens, layout};
 
+use super::controls::*;
 use super::*;
 
 /// A playlist's title becomes one folder under Save to, made safe by the
@@ -209,27 +210,6 @@ fn thunder_check_square(checked: bool, enabled: bool, t: &Tokens) -> AnyElement 
         square = square.bg(t.dialog_disabled_field);
     }
     square.into_any_element()
-}
-
-/// The round tick Thunder's new-task / BT file tables draw.
-fn thunder_check_circle(checked: bool, t: &Tokens) -> AnyElement {
-    let mut circle = div()
-        .w(px(16.))
-        .h(px(16.))
-        .rounded_full()
-        .flex()
-        .items_center()
-        .justify_center();
-    if checked {
-        circle = circle.bg(t.accent).child(
-            Icon::new(IconName::Check)
-                .with_size(gpui_kit::component::Size::Size(px(11.)))
-                .text_color(t.accent_fg),
-        );
-    } else {
-        circle = circle.bg(t.surface).border_1().border_color(t.border_strong);
-    }
-    circle.into_any_element()
 }
 
 fn torrent_status(_status: &mdm_core::torrent::LookupStatus) -> String {
@@ -2812,8 +2792,6 @@ impl Shell {
             None => (px(120.), px(160.)),
         };
         let shell = cx.entity();
-        let close_left = shell.clone();
-        let close_right = shell.clone();
         let mut rows: Vec<AnyElement> = Vec::new();
         for (index, (label, path)) in choices.iter().enumerate() {
             let selected = path == &sheet.dir;
@@ -2893,68 +2871,15 @@ impl Shell {
                         })
                         .child(item_label),
                 );
-            rows.push(
-                div()
-                    .w_full()
-                    .px(px(5.))
-                    .child(row)
-                    .into_any_element(),
-            );
+            rows.push(menu_inset_with(row, px(5.)).into_any_element());
         }
-        let panel = v_flex()
-            .w(width)
-            .py(px(5.))
-            .rounded(px(10.))
-            .bg(t.surface)
-            .border_1()
-            .border_color(t.menu_border)
-            .shadow(vec![
-                gpui_kit::BoxShadow::new(
-                    px(0.),
-                    px(8.),
-                    gpui_kit::hsla(0., 0., 0., if self.dark { 0.5 } else { 0.18 }),
-                )
-                .blur_radius(px(28.))
-                .spread_radius(px(0.)),
-            ])
-            .occlude()
-            .children(rows);
-        deferred(
-            anchored().child(
-                div()
-                    .w(window_w)
-                    .h(window_h)
-                    .child(
-                        div()
-                            .size_full()
-                            .on_mouse_down(MouseButton::Left, move |_, _, cx| {
-                                close_left.update(cx, |shell, cx| {
-                                    if let Some(sheet) = &mut shell.surfaces.add {
-                                        sheet.dir_menu_open = false;
-                                        sheet.dir_menu_opened_at = None;
-                                    }
-                                    cx.notify();
-                                });
-                            })
-                            .on_mouse_down(MouseButton::Right, move |_, _, cx| {
-                                close_right.update(cx, |shell, cx| {
-                                    if let Some(sheet) = &mut shell.surfaces.add {
-                                        sheet.dir_menu_open = false;
-                                        sheet.dir_menu_opened_at = None;
-                                    }
-                                    cx.notify();
-                                });
-                            }),
-                    )
-                    .child(
-                        anchored()
-                            .position(point(x, y))
-                            .anchor(Anchor::TopLeft)
-                            .child(panel),
-                    ),
-            ),
-        )
-        .into_any_element()
+        let panel = menu_panel(&t, self.dark, width, px(5.), rows);
+        dismissible_menu(shell, window_w, window_h, x, y, panel, |shell: &mut Shell| {
+            if let Some(sheet) = &mut shell.surfaces.add {
+                sheet.dir_menu_open = false;
+                sheet.dir_menu_opened_at = None;
+            }
+        })
     }
 
     /// Opens the folder picker for the new-task dialog's save row.
@@ -6304,7 +6229,6 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let t = *t;
-        let text = dialog.text.clone();
         let files = dialog.files;
         let redownload = matches!(dialog.kind, ConfirmKind::Redownload(_));
         let missing = dialog.kind == ConfirmKind::DeleteMissing;
@@ -6315,14 +6239,14 @@ impl Shell {
             tr("Are you sure you want to permanently delete the selected task?").to_owned()
         };
         let subtitle = if redownload {
-            text
+            dialog.text.clone()
         } else {
             tr("You cannot undo this action").to_owned()
         };
         let confirm_label = if redownload {
-            tr("Redownload")
+            tr("Redownload").to_owned()
         } else {
-            tr("Delete now")
+            tr("Delete now").to_owned()
         };
         // Enter is the dialog's OK wherever the focus is: on the check box it
         // would otherwise just tick it (#3182). Taken before the control sees it.
@@ -6347,155 +6271,63 @@ impl Shell {
                 .flex_shrink_0()
                 .into_any_element()
         };
-        let mut card = v_flex()
-            .w(px(360.))
-            .h(px(312.))
-            .px(px(27.))
-            .pt(px(30.))
-            .pb(px(20.))
-            .items_center()
-            .rounded(px(20.))
-            .bg(t.surface)
-            .shadow(vec![
-                gpui_kit::BoxShadow::new(
-                    px(0.),
-                    px(10.),
-                    gpui_kit::hsla(0., 0., 0., if self.dark { 0.45 } else { 0.16 }),
-                )
-                .blur_radius(px(36.))
-                .spread_radius(px(0.)),
-            ])
-            .occlude()
-            .track_focus(&dialog.focus)
-            .focus_trap("confirm-dialog", &dialog.focus)
-            .capture_key_down(key_listener)
-            .child(icon)
-            .child(
-                div()
-                    .mt(px(32.))
-                    .text_size(px(18.))
-                    .font_semibold()
-                    .text_color(t.text_primary)
-                    .child(title),
+        let check_row = show_box.then(|| {
+            confirm_check_row(
+                files,
+                tr("Also delete local files").to_owned(),
+                &t,
             )
-            .child(
-                div()
-                    .mt(px(3.))
-                    .text_size(px(15.))
-                    .text_color(if redownload {
-                        t.text_secondary
-                    } else {
-                        t.confirm_subtitle
-                    })
-                    .child(subtitle),
-            );
-        if show_box {
-            card = card.child(
-                h_flex()
-                    .id("confirm-delete-files")
-                    .role(Role::Button)
-                    .aria_label(tr("Also delete local files"))
-                    .mt(px(14.))
-                    .gap(px(8.))
-                    .items_center()
-                    .cursor_pointer()
-                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
-                        if let Some(dialog) = &mut this.surfaces.confirm_dialog {
-                            dialog.files = !dialog.files;
-                        }
-                        cx.notify();
-                    }))
-                    .child(thunder_check_circle(files, &t))
-                    .child(
-                        div()
-                            .text_size(px(13.))
-                            .text_color(t.text_tertiary)
-                            .child(tr("Also delete local files")),
-                    ),
-            );
-        }
-        let cancel_hover = t.confirm_cancel_hover;
-        let danger_hover = if redownload {
-            t.accent_hover
-        } else {
-            t.confirm_danger_hover
-        };
-        let confirm_bg = if redownload {
-            t.accent
-        } else {
-            t.confirm_danger_bg
-        };
-        let confirm_fg = if redownload {
-            t.accent_fg
-        } else {
-            t.confirm_danger_fg
-        };
-        card = card.child(div().flex_1()).child(
-            h_flex()
-                .w_full()
-                .gap(px(8.))
-                .child(
-                    div()
-                        .id("confirm-cancel")
-                        .role(Role::Button)
-                        .aria_label(tr("Cancel"))
-                        .flex_1()
-                        .h(px(32.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded(px(6.))
-                        .bg(t.confirm_cancel_bg)
-                        .text_color(t.confirm_cancel_fg)
-                        .text_size(px(14.))
-                        .cursor_pointer()
-                        .hover(move |s| s.bg(cancel_hover))
-                        .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                            this.close_confirm(window, cx);
-                        }))
-                        .child(tr("Cancel")),
-                )
-                .child(
-                    div()
-                        .id("confirm-delete")
-                        .role(Role::Button)
-                        .aria_label(confirm_label)
-                        .flex_1()
-                        .h(px(32.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded(px(6.))
-                        .bg(confirm_bg)
-                        .text_color(confirm_fg)
-                        .text_size(px(14.))
-                        .cursor_pointer()
-                        .hover(move |s| s.bg(danger_hover))
-                        .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                            this.accept_confirm(window, cx);
-                        }))
-                        .child(confirm_label),
-                ),
-        );
-        div()
-            .absolute()
-            .inset_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .bg(t.scrim)
-                    .id("confirm-scrim")
-                    .occlude()
-                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                        this.close_confirm(window, cx);
-                    })),
-            )
-            .child(card)
+            .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                if let Some(dialog) = &mut this.surfaces.confirm_dialog {
+                    dialog.files = !dialog.files;
+                }
+                cx.notify();
+            }))
             .into_any_element()
+        });
+        let cancel = dialog_button(
+            "confirm-cancel",
+            tr("Cancel").to_owned(),
+            DialogButtonKind::Neutral,
+            &t,
+        )
+        .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+            this.close_confirm(window, cx);
+        }));
+        let confirm_kind = if redownload {
+            DialogButtonKind::Primary
+        } else {
+            DialogButtonKind::Danger
+        };
+        let confirm = dialog_button(
+            "confirm-delete",
+            confirm_label,
+            confirm_kind,
+            &t,
+        )
+        .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+            this.accept_confirm(window, cx);
+        }));
+        let card = confirm_card_layout(
+            &t,
+            self.dark,
+            icon,
+            title,
+            subtitle,
+            check_row,
+            dialog_actions(cancel, confirm),
+        )
+        .track_focus(&dialog.focus)
+        .focus_trap("confirm-dialog", &dialog.focus)
+        .capture_key_down(key_listener);
+        modal_frame(
+            &t,
+            "confirm-scrim",
+            cx.listener(|this, _: &ClickEvent, window, cx| {
+                this.close_confirm(window, cx);
+            }),
+            card,
+        )
     }
 }
 
@@ -6503,7 +6335,8 @@ impl Shell {
 mod tests {
     use super::{is_gallery_link, is_torrent_link, looks_like_video, sanitize_folder};
 
-    /// The confirmation card follows Thunder's copy and controls.
+    /// The confirmation card follows Thunder's copy and is assembled from
+    /// the shared controls (modal frame, card layout, dialog buttons).
     #[test]
     fn the_delete_dialog_uses_thunders_copy_and_controls() {
         let source = include_str!("overlays.rs");
@@ -6512,8 +6345,11 @@ mod tests {
             "You cannot undo this action",
             "Also delete local files",
             "Delete now",
-            ".child(tr(\"Cancel\"))",
             "DIALOG_DELETE",
+            "confirm_card_layout",
+            "dialog_button",
+            "dialog_actions",
+            "modal_frame",
         ] {
             assert!(source.contains(text), "missing {text:?} in the dialog");
         }

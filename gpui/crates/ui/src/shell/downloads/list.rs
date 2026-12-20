@@ -86,14 +86,13 @@ pub(crate) fn element(
     shell: Entity<Shell>,
     visible: Vec<usize>,
     t: Tokens,
-    searching: bool,
-    query: String,
     view: View,
     dark: bool,
+    scroll: UniformListScrollHandle,
 ) -> AnyElement {
     let rows = visible.len();
     if rows == 0 {
-        return empty_state(shell, &t, searching, &query, &view, dark).into_any_element();
+        return empty_state(shell, &t, &view, dark).into_any_element();
     }
     let entity = shell;
     uniform_list("download-rows", rows, move |range, _window, cx| {
@@ -133,33 +132,21 @@ pub(crate) fn element(
         }
         out
     })
+    .track_scroll(&scroll)
     .flex_grow_1()
     .size_full()
     .into_any_element()
 }
 
-fn empty_state(
-    shell: Entity<Shell>,
-    t: &Tokens,
-    searching: bool,
-    query: &str,
-    view: &View,
-    dark: bool,
-) -> AnyElement {
+fn empty_state(shell: Entity<Shell>, t: &Tokens, view: &View, dark: bool) -> AnyElement {
     let t = *t;
     let trash = matches!(view, View::Trash);
     let title = if trash {
         tr("The recycle bin is empty").to_owned()
-    } else if searching {
-        fmt(tr("No downloads match “{query}”"), &[("query", query)])
     } else {
         tr("No downloads yet").to_owned()
     };
-    let hint = if searching {
-        tr("Try another word, or clear the search.").to_owned()
-    } else {
-        tr("Paste a link, or press “＋ New” at the top right").to_owned()
-    };
+    let hint = tr("Paste a link, or press “＋ New” at the top right").to_owned();
     let picture = if trash {
         if dark {
             paths::EMPTY_RECYCLE_DARK
@@ -177,7 +164,7 @@ fn empty_state(
         .child(img(picture).w(px(160.)).h(px(160.)).flex_shrink_0())
         .child(div().text_color(t.text_secondary).child(title))
         .when(!trash, |this| this.child(div().text_xs().text_color(t.text_tertiary).child(hint)))
-        .when(!searching && !trash, |this| {
+        .when(!trash, |this| {
             this.child(
                 div()
                     .id("empty-new")

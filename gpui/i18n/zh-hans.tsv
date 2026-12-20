@@ -163,3 +163,6 @@
 	New image download task	新建图片下载任务
 	Looking up the gallery…	正在解析图库…
 	Automatically parse torrent, video and gallery links in the new task dialog	自动解析新建任务中的种子、视频和图库链接
+	Clear	清空
+	Locate file	定位文件
+	No matching downloads	没有找到相关下载任务

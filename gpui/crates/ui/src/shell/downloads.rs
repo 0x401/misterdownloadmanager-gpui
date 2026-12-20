@@ -3,7 +3,6 @@
 
 use gpui_kit::base::input::InputState;
 use gpui_kit_modern::components::button::Button;
-use gpui_kit_modern::components::input::TextInput as Input;
 use super::notify::Notification;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::{h_flex, v_flex};
@@ -19,7 +18,7 @@ use super::controls::*;
 use super::overlays::{ChecksumDialog, ConfirmKind};
 use super::*;
 
-mod list;
+pub(crate) mod list;
 
 /// The 正在下载 tab's heading: Thunder shows the total transfer rate while
 /// bytes are moving ("6.1MB/s") and 已暂停 when nothing is — unless the list is
@@ -938,6 +937,10 @@ impl Shell {
     /// Close the one thing floating over the list, topmost first: the checksum
     /// dialog, the confirm box, then the Add sheet. False when nothing is open.
     pub(crate) fn close_topmost(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.search_open {
+            self.close_search(window, cx);
+            return true;
+        }
         if self.surfaces.refresh_dialog.is_some() {
             self.close_refresh_dialog(window, cx);
             return true;
@@ -3806,8 +3809,6 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let visible = self.visible();
-        let searching = !self.query.trim().is_empty();
-        let query = self.query.trim().to_owned();
         let tabs = self.download_tabs(t, cx);
         let bounds = window.bounds().size;
         let toolbar = self.download_toolbar(t, cx);
@@ -3857,10 +3858,9 @@ impl Shell {
             cx.entity(),
             visible,
             *t,
-            searching,
-            query,
             view,
             self.dark,
+            self.list_scroll.clone(),
         );
         v_flex()
             .relative()
@@ -4013,14 +4013,6 @@ impl Shell {
             .items_center()
             .child(h_flex().items_center().gap(px(36.)).children(tabs))
             .child(div().flex_1())
-            .when(self.search_open, |this| {
-                this.child(
-                    h_flex()
-                        .w(px(190.))
-                        .mr(px(10.))
-                        .child(Input::new(&self.search).w_full().small()),
-                )
-            })
             .child(
                 div()
                     .id("thunder-search")
@@ -4032,20 +4024,7 @@ impl Shell {
                     .justify_center()
                     .cursor_pointer()
                     .on_click(move |_, window, cx| {
-                        let open = !search_shell.read(cx).search_open;
-                        search_shell.update(cx, |shell, cx| {
-                            shell.search_open = open;
-                            if open {
-                                let focus = shell.search.read(cx).focus_handle(cx);
-                                window.focus(&focus, cx);
-                            } else {
-                                shell.query.clear();
-                                shell.search.update(cx, |state, cx| {
-                                    state.set_value("", window, cx);
-                                });
-                            }
-                            cx.notify();
-                        });
+                        search_shell.update(cx, |shell, cx| shell.open_search(window, cx));
                     })
                     .child(img(search_icon).w(px(40.)).h(px(40.))),
             )
@@ -4598,7 +4577,7 @@ impl Shell {
         })
     }
 
-    fn hover_tip_view(
+    pub(crate) fn hover_tip_view(
         &self,
         t: &Tokens,
         text: &str,

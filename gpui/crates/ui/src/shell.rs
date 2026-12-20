@@ -55,6 +55,7 @@ mod files;
 mod notify;
 mod overlays;
 mod pages;
+mod search;
 mod sendto;
 mod settings;
 mod stats;
@@ -531,8 +532,12 @@ pub struct Shell {
     pub(crate) general_note: String,
     pub(crate) search: Entity<InputState>,
     pub(crate) search_open: bool,
+    pub(crate) search_tab: search::SearchTab,
     pub(crate) query: String,
     pub(crate) _search_subscription: Subscription,
+    /// The download list's scroll position, so a search result can jump to its
+    /// row even when it is off screen.
+    pub(crate) list_scroll: UniformListScrollHandle,
     pub(crate) section_search: Entity<InputState>,
     pub(crate) section_query: String,
     pub(crate) _section_search_subscription: Subscription,
@@ -765,12 +770,26 @@ impl Render for Shell {
         let context_menu = self.context_menu.as_ref().map(|_| {
             self.context_menu_view(&t, cx, window_size.width, window_size.height)
         });
+        let search_popup = self.search_open.then(|| self.search_popup_view(&t, cx));
+        let search_tip = if self.search_open {
+            self.hover_tip.as_ref().map(|(text, at)| {
+                self.hover_tip_view(&t, text, *at, window_size.width)
+            })
+        } else {
+            None
+        };
         v_flex()
             .relative()
             .size_full()
             .text_color(t.text_primary)
             .text_size(rems(0.8125))
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                if event.keystroke.key == "escape" && this.search_open {
+                    this.close_search(window, cx);
+                    cx.stop_propagation();
+                    cx.notify();
+                    return;
+                }
                 if event.keystroke.key == "escape" && this.context_menu.is_some() {
                     this.context_menu = None;
                     cx.stop_propagation();
@@ -863,6 +882,8 @@ impl Render for Shell {
                             .child(self.content(&t, window, cx)),
                     ),
             )
+            .when_some(search_popup, |this, popup| this.child(popup))
+            .when_some(search_tip, |this, tip| this.child(tip))
             .when_some(toast, |this, toast| this.child(toast))
             .when_some(checksum_dialog, |this, dialog| this.child(dialog))
             .when_some(settings_dialog, |this, dialog| this.child(dialog))
@@ -1068,9 +1089,7 @@ impl Shell {
         let selection = Selection::default();
         let next_id = tasks.iter().map(|t| t.id).max().unwrap_or(0);
         let search = cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder(tc("extension", "Search downloads"))
-                .clean_on_escape()
+            InputState::new(window, cx).placeholder(tc("extension", "Search downloads"))
         });
         // Typing has to re-run the filter, so the field's changes wake the shell.
         let subscription = cx.subscribe_in(
@@ -1079,7 +1098,6 @@ impl Shell {
             |this: &mut Self, state, event: &InputEvent, _window, cx| {
                 if matches!(event, InputEvent::Change) {
                     this.query = state.read(cx).value().to_string();
-                    this.sync_selection();
                     cx.notify();
                 }
             },
@@ -1593,6 +1611,7 @@ impl Shell {
             general_note: String::new(),
             search,
             search_open: false,
+            search_tab: search::SearchTab::default(),
             query: String::new(),
             _search_subscription: subscription,
             section_search,
@@ -1721,6 +1740,7 @@ impl Shell {
             bounds_dirty: false,
             bounds_saved: std::time::Instant::now(),
             tasks,
+            list_scroll: UniformListScrollHandle::new(),
             active_since: std::collections::HashMap::new(),
             selection,
         };
@@ -2281,7 +2301,6 @@ impl Shell {
     /// Indices, into `tasks`, of the rows this view shows.
     pub(crate) fn visible(&self) -> Vec<usize> {
         let view = self.view();
-        let query = self.query.trim().to_lowercase();
         let done_filter = self.done_filter;
         let is_done = matches!(view, View::Done);
         let mut rows: Vec<usize> = self
@@ -2290,7 +2309,6 @@ impl Shell {
             .enumerate()
             .filter(|(_, task)| view.matches(task))
             .filter(|(_, task)| !is_done || done_filter.matches(task))
-            .filter(|(_, task)| query.is_empty() || task.name.to_lowercase().contains(&query))
             .map(|(ix, _)| ix)
             .collect();
 

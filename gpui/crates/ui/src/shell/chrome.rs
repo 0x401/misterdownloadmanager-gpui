@@ -34,6 +34,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let t = *t;
+        let selected_fg = theme::sidebar_selected_fg();
         let entity = cx.entity();
         let icon_el: AnyElement = match icon {
             NavIcon::Thunder(path) => img(path)
@@ -43,7 +44,7 @@ impl Shell {
                 .into_any_element(),
             NavIcon::Lucide(name) => Icon::new(name)
                 .with_size(px(24.))
-                .text_color(if active { t.accent } else { t.sidebar_fg })
+                .text_color(if active { selected_fg } else { t.sidebar_fg })
                 .into_any_element(),
         };
         h_flex()
@@ -57,7 +58,7 @@ impl Shell {
             .gap(px(14.))
             .rounded(px(10.))
             .cursor_pointer()
-            .when(active, |this| this.bg(t.accent_soft))
+            .when(active, |this| this.bg(theme::sidebar_selected_bg(self.dark)))
             .when(!active, |this| this.hover(move |s| s.bg(t.sidebar_hover)))
             .on_click(move |_, _, cx| {
                 let route = route.clone();
@@ -69,7 +70,7 @@ impl Shell {
                     .flex_1()
                     .text_size(rems(0.9375))
                     .font_semibold()
-                    .text_color(if active { t.accent } else { t.sidebar_fg })
+                    .text_color(if active { selected_fg } else { t.sidebar_fg })
                     .child(label),
             )
             .when(!count.is_empty() && count != "0", |this| {
@@ -240,7 +241,9 @@ impl Shell {
                     .items_center()
                     .justify_center()
                     .rounded(px(10.))
-                    .when(settings_active, |this| this.bg(t.accent_soft))
+                    .when(settings_active, |this| {
+                        this.bg(theme::sidebar_selected_bg(self.dark))
+                    })
                     .cursor_pointer()
                     .hover(move |s| s.bg(t.sidebar_hover))
                     .on_click(move |_, _, cx| {
@@ -256,7 +259,7 @@ impl Shell {
             .h_full()
             .flex_shrink_0()
             .items_center()
-            .bg(t.sidebar_bg)
+            .bg(theme::sidebar_bg(self.dark))
             .text_color(t.text_primary)
             // The transparent native titlebar covers the top strip; this keeps
             // the brand block below the traffic lights (Thunder's avatar starts

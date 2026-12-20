@@ -304,5 +304,6 @@ Nib 是 NIBArchive 二进制，`ibtool` / `plutil` 打不开；要完整对象�
 
 
 - 侧边栏磨砂半透明：
-  - `gpui-kit-modern` 新增 `Tokens::sidebar_bg`（亮色 `rgba(0xE0E0E2, 0.80)`，暗色 `rgba(0x3A3B3C, 0.88)`），用于磨砂主侧栏；`surface_sunken` 保持不透明，设置分栏、按钮与浮层不受影响。
-  - 主窗口 `WindowOptions` 在 macOS 上设置 `window_background: WindowBackgroundAppearance::Blurred`（GPUI 通过 `NSVisualEffectView` 提供窗口后模糊）；`Shell::render` 根节点不再铺整窗不透明背景，内容列由包裹层铺 `canvas`，仅左侧栏透出模糊背景并叠加半透明色，亮/暗模式下都与迅雷的灰/深灰侧栏一致。验证截图：`231-frosted-real-light.png`、`232-frosted-real-settings.png`（设置页布局正常）、`228-frosted-dark.png`。
+  - 侧边栏专属颜色是 MDM 自身设置，放在 `mdm-ui/src/theme.rs`：`sidebar_bg(dark)`（亮色 `rgba(0xEAEAEB, 0.72)`，暗色 `rgba(0x242626, 0.80)`）、`sidebar_selected_fg()`（`#3F85FF`，亮/暗相同）与 `sidebar_selected_bg(dark)`（亮 `#CED5E2`、暗 `#434A57`）；`gpui-kit-modern` 不内置主侧栏背景色，`surface_sunken` 保持不透明，设置分栏、按钮与浮层不受影响。
+  - 主窗口 `WindowOptions` 在 macOS 上设置 `window_background: WindowBackgroundAppearance::Blurred`（GPUI 通过 `NSVisualEffectView` 提供窗口后模糊）；`Shell::render` 根节点不再铺整窗不透明背景，内容列由包裹层铺 `canvas`，仅左侧栏透出模糊背景并叠加半透明色。
+  - 与迅雷截图交叉取色结果完全一致：亮色侧边栏 `#DEDEDF`、选中底 `#CED5E2`、选中文字/图标 `#3F85FF`；暗色侧边栏 `#434444`、选中底 `#434A57`、选中文字/图标 `#3F85FF`。验证截图：`237-sidebar-final2-light.png`、`238-sidebar-final2-dark.png`。

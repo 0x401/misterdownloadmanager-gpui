@@ -13,6 +13,35 @@ pub fn apply(cx: &mut App, dark: bool) {
     gpui_kit_modern::theme::set_mode(cx, dark);
 }
 
+/// Main-sidebar frosted tint (app-specific, not part of `gpui-kit-modern`).
+///
+/// Painted over a blurred macOS window backdrop; sampled so the captured
+/// sidebar lands on Thunder's #DEDEDF light / #434444 dark values while
+/// keeping real translucency over the desktop.
+pub fn sidebar_bg(dark: bool) -> Rgba {
+    if dark {
+        rgba(0x242626cc)
+    } else {
+        rgba(0xeaeaebb8)
+    }
+}
+
+/// Selected main-sidebar label and Lucide icon color, sampled from Thunder's
+/// selected navigation row (#3F85FF in both light and dark skins).
+pub fn sidebar_selected_fg() -> Rgba {
+    rgb(0x3f85ff)
+}
+
+/// Selected main-sidebar row wash, sampled from Thunder's active navigation
+/// pill (#CED5E2 light, #434A57 dark).
+pub fn sidebar_selected_bg(dark: bool) -> Rgba {
+    if dark {
+        rgb(0x434a57)
+    } else {
+        rgb(0xced5e2)
+    }
+}
+
 /// The mode forced from outside: `MDM_DARK` set picks dark whatever the system
 /// says. The screenshot harness and quick hands-on checks set it. Unset, the
 /// program takes the system's look ([`start_dark`]).

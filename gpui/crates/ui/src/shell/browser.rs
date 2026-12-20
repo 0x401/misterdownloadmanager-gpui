@@ -154,6 +154,15 @@ impl Shell {
                     );
                     let pick = mdm_core::video::pick_subtitle(&subtitles, &self.settings.video_subs);
                     let embed = self.settings.video_subs.embed;
+                    let shown_title = title.clone();
+                    if let Some(sheet) = &mut self.surfaces.add
+                        && !sheet.filename_dirty
+                    {
+                        sheet.filename = shown_title.clone();
+                        sheet.filename_auto = shown_title.clone();
+                        let input = sheet.filename_input.clone();
+                        input.update(cx, |state, cx| state.set_value(shown_title, window, cx));
+                    }
                     self.video_list = Some(PlaylistState {
                         title,
                         total,
@@ -185,7 +194,15 @@ impl Shell {
                 mdm_core::video::Event::List { title, total, entries, done, error } => {
                     if let Some(list) = &mut self.video_list {
                         if !title.is_empty() {
-                            list.title = title;
+                            list.title = title.clone();
+                            if let Some(sheet) = &mut self.surfaces.add
+                                && !sheet.filename_dirty
+                            {
+                                sheet.filename = title.clone();
+                                sheet.filename_auto = title.clone();
+                                let input = sheet.filename_input.clone();
+                                input.update(cx, |state, cx| state.set_value(title, window, cx));
+                            }
                         }
                         if total.is_some() {
                             list.total = total;

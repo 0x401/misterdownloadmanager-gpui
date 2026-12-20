@@ -159,3 +159,7 @@
 	Moved to Recycle Bin	已移动到回收站
 	Restored to Downloading list	已还原到正在下载列表
 	Restored to Finished list	已还原到已完成列表
+	New video download task	新建视频下载任务
+	New image download task	新建图片下载任务
+	Looking up the gallery…	正在解析图库…
+	Automatically parse torrent, video and gallery links in the new task dialog	自动解析新建任务中的种子、视频和图库链接

@@ -10799,6 +10799,7 @@ impl App {
         let ask = mdm_tools::gallery::Ask {
             limit: spec.limit,
             rate,
+            only: None,
         };
         let started = mdm_tools::gallery::GalleryJob::start(
             &tool,

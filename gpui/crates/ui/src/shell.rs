@@ -1840,6 +1840,7 @@ impl Shell {
                         shell.poll_videos(window, cx);
                         shell.poll_galleries(window, cx);
                         shell.poll_torrent_probe(window, cx);
+                        shell.poll_gallery_probe(window, cx);
                         shell.watch_tick(window, cx);
                         shell.poll_aria2(cx);
                         shell.poll_torrents(window, cx);

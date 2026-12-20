@@ -1495,7 +1495,7 @@ async fn run(cmd: Cmd, json: bool, accounts: Option<&dyn Accounts>) -> anyhow::R
             }
             let name = mdm_tools::gallery::name_of(&url::Url::parse(&url)?);
             let folder = output.join(name);
-            let ask = mdm_tools::gallery::Ask { limit, rate: None };
+            let ask = mdm_tools::gallery::Ask { limit, rate: None, only: None };
             let job = mdm_tools::gallery::GalleryJob::start(
                 &tool,
                 &url,

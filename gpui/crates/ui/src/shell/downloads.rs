@@ -1213,18 +1213,28 @@ impl Shell {
         folder: std::path::PathBuf,
         name: String,
         context: mdm_core::gallery::GalleryContext,
+        only: Option<Vec<std::path::PathBuf>>,
         cx: &mut Context<Self>,
-    ) {
-        let started = self
-            .gallery
-            .as_ref()
-            .and_then(|hub| hub.start(url.clone(), folder.clone(), context, &self.settings));
+    ) -> bool {
+        let started = self.gallery.as_ref().and_then(|hub| {
+            hub.start(
+                url.clone(),
+                folder.clone(),
+                context,
+                &self.settings,
+                only,
+            )
+        });
         let Some(gallery_id) = started else {
-            self.video_state =
+            let message: String =
                 tr("gallery-dl is not installed (Add URL with a gallery's address installs it)")
                     .into();
+            self.video_state = message.clone();
+            if let Some(sheet) = self.surfaces.add.as_mut() {
+                sheet.error = Some(message);
+            }
             cx.notify();
-            return;
+            return false;
         };
         self.next_id += 1;
         let id = self.next_id;
@@ -1238,6 +1248,7 @@ impl Shell {
         self.persist();
         self.surfaces.add = None;
         cx.notify();
+        true
     }
 
     /// Start a torrent whose file list the Add sheet already parsed. No second

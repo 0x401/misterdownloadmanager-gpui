@@ -312,6 +312,55 @@ pub fn name_of(page: &url::Url) -> String {
     mdm_engine::naming::sanitize(&name)
 }
 
+/// Whether `tool` can list a gallery's files without downloading them, for the file picker
+/// before a gallery task starts (#58).
+pub fn can_list(tool: &Installed) -> bool {
+    Accepts::of(&tool.version).print
+}
+
+/// One file listed from a gallery page, without downloading it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ListedFile {
+    pub url: url::Url,
+    /// Where the file will be saved, under the gallery's own folder.
+    pub path: PathBuf,
+}
+
+/// List the files `url` holds with gallery-dl, without downloading them. Only a gallery-dl
+/// whose [`Accepts::print`] is true can; call [`can_list`] first.
+pub fn list(
+    tool: &Installed,
+    url: &str,
+    folder: &Path,
+    browser: &FromBrowser,
+) -> Result<Vec<ListedFile>, ProcError> {
+    // gallery-dl prints absolute paths: compare them against the same absolute folder.
+    let folder = crate::workdir::absolute(folder);
+    std::fs::create_dir_all(&folder).map_err(|e| ProcError::Start("gallery-dl".into(), e))?;
+    let (theirs, cookies) = browser.args(url)?;
+    let theirs = browser_args(theirs, Accepts::of(&tool.version));
+    let mut args: Vec<String> = vec![
+        "--directory".into(),
+        folder.to_string_lossy().into_owned(),
+        "--print".into(),
+        LISTED.into(),
+    ];
+    args.extend(theirs);
+    let cmd = proc::gallery_dl(tool, &args, url)?;
+    let out = proc::output(cmd, "gallery-dl", Duration::from_secs(120))?;
+    let _cookies = cookies;
+    let mut files: Vec<ListedFile> = Vec::new();
+    let mut seen: HashSet<PathBuf> = HashSet::new();
+    for line in String::from_utf8_lossy(&out).lines() {
+        if let Some((url, path)) = listed(line, &folder)
+            && seen.insert(path.clone())
+        {
+            files.push(ListedFile { url, path });
+        }
+    }
+    Ok(files)
+}
+
 /// What a gallery download is asked for.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Ask {
@@ -319,6 +368,9 @@ pub struct Ask {
     pub limit: Option<u64>,
     /// Bytes/s, for each file.
     pub rate: Option<u64>,
+    /// Only these files, by their path relative to the gallery's own folder, when the person
+    /// unticked some in the file list. `None`: every file gallery-dl lists.
+    pub only: Option<Vec<PathBuf>>,
 }
 
 /// Paths kept of the files saved (to mark them as downloaded from the web at the end); a
@@ -361,17 +413,29 @@ struct ByEngine<'a> {
     url: &'a str,
     folder: &'a Path,
     list_args: &'a [String],
+    /// The paths (relative to `folder`) the person ticked, if not all of them.
+    only: Option<&'a HashSet<PathBuf>>,
+}
+
+/// Whether `path` (under `folder`) is wanted by `only`: all files when none was picked.
+fn wanted(only: Option<&HashSet<PathBuf>>, folder: &Path, path: &Path) -> bool {
+    only.is_none_or(|set| {
+        path.strip_prefix(folder)
+            .ok()
+            .is_some_and(|relative| set.contains(relative))
+    })
 }
 
 impl ByEngine<'_> {
     /// List the gallery's files with gallery-dl, then download the ones not there yet with the
-    /// engine. What it couldn't have is left for gallery-dl's run after it.
+    /// engine. What it couldn't have is left for gallery-dl's run after it. Returns the files
+    /// listed, or `None` when the job was stopped before listing.
     fn run(
         &self,
         shared: &Mutex<Shared>,
         child: &Mutex<Option<Spawned>>,
         current: &crate::streams::Current,
-    ) {
+    ) -> Option<Vec<(url::Url, PathBuf)>> {
         let note = |s: String| {
             shared
                 .lock()
@@ -383,7 +447,7 @@ impl ByEngine<'_> {
         let stdout = {
             let mut slot = child.lock().unwrap();
             if shared.lock().unwrap().progress.state == State::Stopped {
-                return;
+                return None;
             }
             let spawned = proc::gallery_dl(self.tool, self.list_args, self.url)
                 .and_then(|cmd| proc::spawn(cmd, "gallery-dl"));
@@ -395,7 +459,7 @@ impl ByEngine<'_> {
                 }
                 Err(e) => {
                     note(format!("gallery-dl couldn't list the files: {e}"));
-                    return;
+                    return Some(Vec::new());
                 }
             }
         };
@@ -414,13 +478,16 @@ impl ByEngine<'_> {
         let failure = {
             let mut slot = child.lock().unwrap();
             let Some(mut s) = slot.take() else {
-                return; // stopped
+                return None; // stopped
             };
             let _ = s.child.wait();
             s.failure().to_string()
         };
-        let todo: Vec<(url::Url, PathBuf)> =
-            files.iter().filter(|(_, p)| !p.exists()).cloned().collect();
+        let todo: Vec<(url::Url, PathBuf)> = files
+            .iter()
+            .filter(|(_, p)| !p.exists() && wanted(self.only, self.folder, p))
+            .cloned()
+            .collect();
         note(format!(
             "gallery-dl listed {} files ({} already there)",
             files.len(),
@@ -430,7 +497,7 @@ impl ByEngine<'_> {
             note(format!("gallery-dl listed no files: {failure}"));
         }
         if todo.is_empty() || shared.lock().unwrap().progress.state == State::Stopped {
-            return;
+            return Some(files);
         }
         let mut headers = reqwest::header::HeaderMap::new();
         for (k, v) in [
@@ -507,6 +574,7 @@ impl ByEngine<'_> {
                 sh.files.push(p);
             }
         }
+        Some(files)
     }
 }
 
@@ -608,6 +676,10 @@ impl GalleryJob {
         ours.extend(theirs);
         std::fs::create_dir_all(&folder).map_err(|e| ProcError::Start("gallery-dl".into(), e))?;
         let engine = engine.filter(|_| Accepts::of(&tool.version).print);
+        let only: Option<HashSet<PathBuf>> = ask
+            .only
+            .as_ref()
+            .map(|paths| paths.iter().cloned().collect::<HashSet<_>>());
         // The listing: gallery-dl's own options, no wait between files (nothing is downloaded).
         let list_args: Vec<String> = {
             let mut a = Vec::new();
@@ -648,9 +720,56 @@ impl GalleryJob {
                     url: &url,
                     folder: &folder,
                     list_args: &list_args,
+                    only: only.as_ref(),
                 };
-                by_engine.run(&sh, &ch, &cur);
+                let listed = by_engine.run(&sh, &ch, &cur);
                 if sh.lock().unwrap().progress.state == State::Stopped {
+                    return;
+                }
+                if let Some(picked) = only.as_ref() {
+                    // Only the ticked files were listed for the engine, and the helper would
+                    // fetch every unticked one too: finish here instead of running it.
+                    let listed = listed.unwrap_or_default();
+                    let selected: Vec<PathBuf> = listed
+                        .into_iter()
+                        .map(|(_, p)| p)
+                        .filter(|p| wanted(Some(picked), &folder, p))
+                        .collect();
+                    let missing = selected.iter().filter(|p| !p.exists()).count();
+                    // Mark what the engine saved before saying it is done.
+                    let files = sh.lock().unwrap().files.clone();
+                    if let Some(hook) = saved.as_ref() {
+                        for file in files.iter().filter(|f| f.is_file()) {
+                            (hook.0)(file);
+                        }
+                    }
+                    let mut state = sh.lock().unwrap();
+                    state.progress.speed = 0.0;
+                    state.progress.engine = None;
+                    state.by_engine = files.len() as u64;
+                    state.progress.events.push((
+                        SystemTime::now(),
+                        format!(
+                            "MDM saved {} selected files ({} already there)",
+                            files.len(),
+                            selected.len().saturating_sub(files.len())
+                        ),
+                    ));
+                    if selected.is_empty() {
+                        state.progress.state =
+                            State::Failed("gallery-dl listed no selected files".into());
+                    } else if missing > 0 && files.is_empty() {
+                        state.progress.state =
+                            State::Failed(format!("{missing} selected files could not be downloaded"));
+                    } else {
+                        if missing > 0 {
+                            state.progress.events.push((
+                                SystemTime::now(),
+                                format!("Some selected files failed: {missing}"),
+                            ));
+                        }
+                        state.progress.state = State::Done(folder);
+                    }
                     return;
                 }
             }
@@ -942,6 +1061,19 @@ mod tests {
             sh.known,
             [PathBuf::from("/g/a.jpg"), PathBuf::from("/g/b.jpg"), saved]
         );
+    }
+
+    #[test]
+    fn only_the_ticked_relative_paths_are_wanted() {
+        let folder = Path::new("/gallery/album");
+        let only: HashSet<PathBuf> = [PathBuf::from("a.jpg"), PathBuf::from("sub/b.jpg")]
+            .into_iter()
+            .collect();
+        assert!(wanted(None, folder, Path::new("/gallery/album/c.jpg")));
+        assert!(wanted(Some(&only), folder, Path::new("/gallery/album/a.jpg")));
+        assert!(wanted(Some(&only), folder, Path::new("/gallery/album/sub/b.jpg")));
+        assert!(!wanted(Some(&only), folder, Path::new("/gallery/album/c.jpg")));
+        assert!(!wanted(Some(&only), folder, Path::new("/gallery/other/a.jpg")));
     }
 
     /// A listed file counts only as one of the gallery folder's own (or its subfolders'), each
@@ -1242,6 +1374,7 @@ mod tests {
             let ask = Ask {
                 limit: None,
                 rate: None,
+                only: None,
             };
             let job = GalleryJob::start(
                 &tool,

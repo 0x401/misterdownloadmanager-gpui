@@ -780,8 +780,8 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
             // is pressed; this switch opts back into parsing as it is typed.
             switch_item(
                 entity.clone(),
-                tr("Automatically parse torrent and video links in the new task dialog"),
-                vec![tr("parse"), tr("torrent"), tr("video"), tr("new task")],
+                tr("Automatically parse torrent, video and gallery links in the new task dialog"),
+                vec![tr("parse"), tr("torrent"), tr("video"), tr("gallery"), tr("new task")],
                 |shell| shell.settings.add_auto_parse,
                 |shell, on| shell.settings.add_auto_parse = on,
             ),

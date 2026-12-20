@@ -324,6 +324,11 @@ pub(crate) struct AddSheet {
     pub(crate) torrent_filter: Rc<mdm_core::filematch::Matcher>,
     pub(crate) torrent_subfolder: bool,
     pub(crate) torrent_status: String,
+    /// An image gallery's file list being looked up, the files listed, and which are ticked.
+    pub(crate) gallery_probe: Option<mdm_core::gallery::Probe>,
+    pub(crate) gallery_preview: Option<mdm_core::gallery::Preview>,
+    pub(crate) gallery_checked: Vec<bool>,
+    pub(crate) gallery_status: String,
     /// Which rows of the main file table are ticked (parallel to the links
     /// in the textarea); unticked links are not added.
     pub(crate) link_checked: Vec<bool>,
@@ -762,6 +767,10 @@ impl Shell {
                     add.torrent_checked.clear();
                     add.torrent_priorities.clear();
                     add.torrent_status.clear();
+                    add.gallery_probe = None;
+                    add.gallery_preview = None;
+                    add.gallery_checked.clear();
+                    add.gallery_status.clear();
                     add.dir_menu_open = false;
                     add.link_checked = vec![true; links.len()];
                     if !add.filename_dirty && single {
@@ -790,6 +799,9 @@ impl Shell {
                 if auto && single {
                     this.lookup_video(&primary);
                     this.lookup_torrent(&primary);
+                    if is_gallery_link(&primary) {
+                        this.lookup_gallery(&primary, window, cx);
+                    }
                 }
                 cx.notify();
             },
@@ -871,6 +883,10 @@ impl Shell {
             // left for a torrent of several files (#3083).
             torrent_subfolder: self.settings.torrent_create_folder,
             torrent_status: String::new(),
+            gallery_probe: None,
+            gallery_preview: None,
+            gallery_checked: Vec::new(),
+            gallery_status: String::new(),
             link_checked: vec![true; add_link_list(&url).len()],
             name_editing: false,
             dir_menu_open: false,
@@ -931,6 +947,9 @@ impl Shell {
             if !primary.is_empty() {
                 self.lookup_video(&primary);
                 self.lookup_torrent(&primary);
+                if is_gallery_link(&primary) {
+                    self.lookup_gallery(&primary, window, cx);
+                }
             }
         }
         cx.notify();
@@ -1005,6 +1024,113 @@ impl Shell {
             None => {
                 sheet.torrent_status = torrent_start_failure(Some(hub)).into();
             }
+        }
+    }
+    /// Ask gallery-dl which pictures a gallery page holds, before adding the
+    /// task: the same order as torrents and videos, with a file picker once
+    /// the list arrives. A gallery-dl too old to list keeps the old order (its
+    /// first Download Now starts the gallery).
+    pub(crate) fn lookup_gallery(
+        &mut self,
+        url: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(hub) = self.gallery.as_ref() else {
+            if let Some(sheet) = self.surfaces.add.as_mut() {
+                sheet.gallery_status =
+                    tr("gallery-dl is not installed (Add URL with a gallery's address installs it)")
+                        .into();
+                sheet.parsing = false;
+            }
+            return;
+        };
+        let support = hub.preview_support();
+        let mut auto_name: Option<String> = None;
+        let mut started: Option<mdm_core::gallery::Probe> = None;
+        let mut status = String::new();
+        if let Some(sheet) = self.surfaces.add.as_mut() {
+            sheet.gallery_probe = None;
+            sheet.gallery_preview = None;
+            sheet.gallery_checked.clear();
+            sheet.gallery_status.clear();
+            sheet.parsing = false;
+            sheet.gallery = is_gallery_link(url);
+            if !sheet.gallery {
+                return;
+            }
+            if !sheet.filename_dirty {
+                let name = url::Url::parse(url)
+                    .map(|parsed| mdm_tools::gallery::name_of(&parsed))
+                    .unwrap_or_else(|_| format!("{} gallery", super::files::host_of(url)));
+                sheet.filename = name.clone();
+                sheet.filename_auto = name.clone();
+                auto_name = Some(name);
+            }
+            if support == mdm_core::gallery::PreviewSupport::Ready {
+                let name = if sheet.filename.trim().is_empty() {
+                    format!("{} gallery", super::files::host_of(url))
+                } else {
+                    sheet.filename.trim().to_owned()
+                };
+                let folder = sheet.dir.join(sanitize_folder(&name));
+                match hub.start_preview(
+                    url.to_owned(),
+                    folder,
+                    sheet.context.clone().unwrap_or_default(),
+                ) {
+                    Some(probe) => {
+                        sheet.parsing = true;
+                        started = Some(probe);
+                    }
+                    None => {
+                        status = tr("gallery-dl is not installed (Add URL with a gallery's address installs it)").into();
+                    }
+                }
+            } else if support == mdm_core::gallery::PreviewSupport::Missing {
+                status = tr("gallery-dl is not installed (Add URL with a gallery's address installs it)").into();
+            }
+        }
+        if let Some(name) = auto_name {
+            let field = self.surfaces.add.as_ref().map(|add| add.filename_input.clone());
+            if let Some(field) = field {
+                field.update(cx, |state, cx| state.set_value(name, window, cx));
+            }
+        }
+        if let Some(sheet) = self.surfaces.add.as_mut() {
+            sheet.gallery_probe = started;
+            if !status.is_empty() {
+                sheet.gallery_status = status;
+            }
+        }
+    }
+    /// Take a finished gallery file list into the sheet, polled each frame.
+    pub(crate) fn poll_gallery_probe(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let _ = window;
+        let probe = self
+            .surfaces
+            .add
+            .as_ref()
+            .and_then(|sheet| sheet.gallery_probe.clone());
+        let Some(probe) = probe else {
+            return;
+        };
+        if let Some(answer) = probe.take() {
+            if let Some(sheet) = self.surfaces.add.as_mut() {
+                sheet.gallery_probe = None;
+                sheet.parsing = false;
+                match answer {
+                    Ok(preview) => {
+                        sheet.gallery_checked = vec![true; preview.files.len()];
+                        sheet.gallery_preview = Some(preview);
+                        sheet.gallery_status.clear();
+                    }
+                    Err(why) => {
+                        sheet.gallery_status = why;
+                    }
+                }
+            }
+            cx.notify();
         }
     }
     /// Move a finished metadata lookup into the sheet. Polled from the shell's
@@ -1259,23 +1385,40 @@ impl Shell {
         sheet.gallery = is_gallery_link(&url);
         sheet.url = url.clone();
         sheet.error = None;
-        // Thunder's order: the first 立即下载 on a torrent or video link only
-        // starts its look-up and brings up the choice screen; the next one
-        // adds the download. Options → Downloads can parse as it is typed.
-        if !sheet.parse_started && (torrent || video) {
+        // Thunder's order: the first 立即下载 on a torrent, video or gallery
+        // link only starts its look-up and brings up the choice screen; the
+        // next one adds the download. Options → Downloads can parse as it is
+        // typed. A gallery-dl too old to list keeps the old one-click start.
+        let gallery_preview = sheet.gallery
+            && self
+                .gallery
+                .as_ref()
+                .is_some_and(|hub| hub.preview_support() == mdm_core::gallery::PreviewSupport::Ready);
+        if !sheet.parse_started && (torrent || video || gallery_preview) {
             sheet.parse_started = true;
             sheet.parsing = true;
             self.surfaces.add = Some(sheet);
             if torrent {
                 self.lookup_torrent(&url);
-            } else {
+            } else if video {
                 self.lookup_video(&url);
+            } else {
+                self.lookup_gallery(&url, window, cx);
             }
             cx.notify();
             return;
         }
         if sheet.parsing {
             self.surfaces.add = Some(sheet);
+            cx.notify();
+            return;
+        }
+        if video && self.video_lookup.is_none() && self.video_list.is_none() {
+            // The last look-up failed: try again rather than download the page
+            // itself as a plain file.
+            sheet.parsing = true;
+            self.surfaces.add = Some(sheet);
+            self.lookup_video(&url);
             cx.notify();
             return;
         }
@@ -1388,6 +1531,37 @@ impl Shell {
         }
         // An image gallery is downloaded by gallery-dl into its own folder.
         if sheet.gallery {
+            let mut only: Option<Vec<std::path::PathBuf>> = None;
+            let support = self.gallery.as_ref().map(|hub| hub.preview_support());
+            if support == Some(mdm_core::gallery::PreviewSupport::Ready) {
+                let Some(preview) = sheet.gallery_preview.clone() else {
+                    sheet.parsing = true;
+                    self.surfaces.add = Some(sheet);
+                    self.lookup_gallery(&url, window, cx);
+                    cx.notify();
+                    return;
+                };
+                let picked: Vec<std::path::PathBuf> = preview
+                    .files
+                    .iter()
+                    .enumerate()
+                    .filter(|(ix, _)| sheet.gallery_checked.get(*ix).copied().unwrap_or(false))
+                    .map(|(_, path)| {
+                        path.strip_prefix(&preview.folder)
+                            .unwrap_or(path)
+                            .to_path_buf()
+                    })
+                    .collect();
+                if picked.is_empty() {
+                    sheet.gallery_status = tr("No files selected").into();
+                    self.surfaces.add = Some(sheet);
+                    cx.notify();
+                    return;
+                }
+                if picked.len() != preview.files.len() {
+                    only = Some(picked);
+                }
+            }
             let name = if sheet.filename.trim().is_empty() {
                 format!("{} gallery", super::files::host_of(&sheet.url))
             } else {
@@ -1395,8 +1569,11 @@ impl Shell {
             };
             let folder = sheet.dir.join(sanitize_folder(&name));
             let context = sheet.context.clone().unwrap_or_default();
-            self.start_gallery(sheet.url, folder, name, context, cx);
-            self.close_add(window, cx);
+            if self.start_gallery(sheet.url, folder, name, context, only, cx) {
+                self.close_add(window, cx);
+            } else {
+                cx.notify();
+            }
             return;
         }
         // A video page downloads through the video engine, with the quality
@@ -1977,15 +2154,17 @@ impl Shell {
         row.into_any_element()
     }
 
-    /// The video section of the Add sheet: a lookup status, or the quality
-    /// list when the page turned out to be a video.
+    /// The video section of the video-task dialog: the qualities as rows of
+    /// the same 480-wide file table the BT picker uses, with the file type and
+    /// subtitle choices underneath.
     pub(crate) fn video_picker(
         &self,
         t: &Tokens,
         sheet: &AddSheet,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let mut column = v_flex().w_full().gap_1();
+        let t = *t;
+        let mut column = v_flex().w_full().gap(px(6.));
         if !self.video_state.is_empty() {
             column = column.child(
                 div()
@@ -1994,94 +2173,10 @@ impl Shell {
                     .child(self.video_state.clone()),
             );
         }
-        if self.video_install {
-            column = column.child(
-                Button::new("install-ytdlp")
-                    .label(tr("Install yt-dlp"))
-                    .primary()
-                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
-                        if let Some(hub) = &this.video {
-                            hub.install(&this.settings.proxy);
-                            this.video_state = tr("Installing the video tool…").into();
-                            this.video_install = false;
-                        }
-                        cx.notify();
-                    })),
-            );
-        }
-        if self.video_runtime_missing {
-            column = column.child(
-                div()
-                    .text_xs()
-                    .text_color(t.text_tertiary)
-                    .child(tr("YouTube needs a JavaScript runtime to list its video qualities: install Node.js or Deno, then look it up again")),
-            );
-            column = column.child(
-                Button::new("install-runtime")
-                    .label(tr("Install Node.js"))
-                    .primary()
-                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
-                        if let Some(hub) = &this.video {
-                            hub.install_helper(
-                                mdm_core::helpers::HelperKind::JsRuntime,
-                                &this.settings.proxy,
-                            );
-                            this.video_state = tr("Installing Node.js…").into();
-                        }
-                        cx.notify();
-                    })),
-            );
-        }
-        if self.video_outdated {
-            // #2973: the look-up failed with words meaning the system's
-            // yt-dlp is out of date (MDM never updates that copy); offer
-            // MDM's own copy, kept up to date, and the help page.
-            let help = mdm_core::browser_reply::helper_updates_help(i18n::code());
-            column = column.child(
-                h_flex()
-                    .gap_2()
-                    .items_center()
-                    .flex_wrap()
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(t.text_tertiary)
-                            .child(tr("Your system's yt-dlp may be out of date; MDM updates its own copy.")),
-                    )
-                    .child(
-                        Button::new("video-outdated-help")
-                            .label(tr("How to fix it"))
-                            .ghost()
-                            .small()
-                            .on_click(cx.listener(move |_this, _: &ClickEvent, _window, cx| {
-                                super::open_url(&help);
-                                cx.notify();
-                            })),
-                    ),
-            );
-            if mdm_core::video::can_install_own_ytdlp() {
-                column = column.child(
-                    Button::new("use-mdm-ytdlp")
-                        .label(tr("Use MDM's own copy"))
-                        .primary()
-                        .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
-                            if let Some(hub) = &this.video {
-                                hub.install(&this.settings.proxy);
-                                this.video_state = tr("Installing the video tool…").into();
-                                this.video_outdated = false;
-                            }
-                            cx.notify();
-                        })),
-                );
-            }
+        if let Some(actions) = self.video_helper_actions(&t, cx) {
+            column = column.child(actions);
         }
         if let Some(lookup) = &self.video_lookup {
-            column = column.child(
-                div()
-                    .text_xs()
-                    .text_color(t.text_secondary)
-                    .child(lookup.title.clone()),
-            );
             // Split by whether a line has a picture: the separate sound-only
             // choices are a different thing from a quality, so they get their
             // own tab.
@@ -2092,84 +2187,32 @@ impl Shell {
                 .count();
             let audio_count = lookup.qualities.len() - video_count;
             let tab = sheet.quality_tab;
-            // Tab strip: the count keeps the hidden group discoverable.
-            column = column.child(
-                TabBar::new("quality-tabs")
-                    .outline()
-                    .small()
-                    .child(
-                        Tab::new()
-                            .small()
-                            .label(fmt(tr("Video {count}"), &[("count", &data(video_count))])),
-                    )
-                    .child(
-                        Tab::new()
-                            .small()
-                            .label(fmt(tr("Audio {count}"), &[("count", &data(audio_count))])),
-                    )
-                    .selected_index(if tab == QualityTab::Video { 0 } else { 1 })
-                    .on_click(cx.listener(|this, ix: &usize, window, cx| {
-                        let tab = if *ix == 0 {
-                            QualityTab::Video
-                        } else {
-                            QualityTab::Audio
-                        };
-                        if let Some(sheet) = &mut this.surfaces.add {
-                            sheet.quality_tab = tab;
-                            // Keep the file name's extension in step with the group.
-                            let first = this.video_lookup.as_ref().and_then(|l| {
-                                l.qualities.iter().position(|q| {
-                                    (q.height.is_some()) == (tab == QualityTab::Video)
-                                })
-                            });
-                            if let Some(ix) = first
-                                && let Some(lookup) = &this.video_lookup
-                                && let Some(q) = lookup.qualities.get(ix)
-                            {
-                                sheet.quality_index = Some(ix);
-                                let stem = if sheet.filename.trim().is_empty() {
-                                    "download".to_string()
-                                } else {
-                                    file_stem(&sheet.filename)
-                                };
-                                let ext = saved_ext_for(q, sheet.container);
-                                sheet.filename = format!("{stem}.{ext}");
-                                let input = sheet.filename_input.clone();
-                                input.update(cx, |state, cx| {
-                                    state.set_value(sheet.filename.clone(), window, cx)
-                                });
-                            }
-                        }
-                        cx.notify();
-                    })),
-            );
-            // A capped, scrollable list so a long quality menu never pushes
-            // the sheet's buttons out of the window.
-            let mut list = v_flex().gap_1().max_h(rems(13.75)).overflow_y_scrollbar();
+            let mut rows = v_flex().w_full();
+            let mut shown = 0usize;
             for (index, quality) in lookup.qualities.iter().enumerate() {
                 if (quality.height.is_some()) != (tab == QualityTab::Video) {
                     continue;
                 }
+                shown += 1;
                 let label = quality.text();
                 let selected = sheet.quality_index.unwrap_or(0) == index;
                 let ext = saved_ext_for(quality, sheet.container);
-                list = list.child(
-                    div()
-                        .px_2()
-                        .h(rems(1.625))
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .rounded(layout::RADIUS_SM)
-                        .border_1()
-                        .when(selected, |this| {
-                            this.border_color(t.accent).bg(t.accent_soft)
-                        })
-                        .when(!selected, |this| {
-                            this.border_color(t.border)
-                                .hover(|s| s.bg(t.surface_sunken))
-                        })
+                let icon = if quality.height.is_some() {
+                    crate::assets::icon::FIC_VIDEO
+                } else {
+                    crate::assets::icon::FIC_MUSIC
+                };
+                let type_label = quality.ext.to_ascii_uppercase();
+                let size_label = quality_size(quality.size, quality.approx);
+                rows = rows.child(
+                    h_flex()
                         .id(("video-quality", index as u32))
+                        .role(Role::Button)
+                        .aria_label(label.clone())
+                        .w_full()
+                        .h(px(26.))
+                        .items_center()
+                        .hover(move |s| s.bg(t.neutral_soft))
                         .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                             // Choosing a quality only selects it; the single
                             // Download button starts the download. Keep the
@@ -2190,16 +2233,178 @@ impl Shell {
                             });
                             cx.notify();
                         }))
-                        .child(div().text_xs().child(label))
+                        .child(
+                            h_flex()
+                                .w(px(327.))
+                                .h_full()
+                                .items_center()
+                                .pl(px(8.))
+                                .gap(px(6.))
+                                .child(
+                                    div()
+                                        .w(px(18.))
+                                        .flex()
+                                        .justify_center()
+                                        .child(thunder_check_square(selected, true, &t)),
+                                )
+                                .child(img(icon).w(px(18.)).h(px(18.)).flex_shrink_0())
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .truncate()
+                                        .text_size(rems(0.875))
+                                        .text_color(t.text_primary)
+                                        .child(label),
+                                ),
+                        )
                         .child(
                             div()
-                                .text_xs()
-                                .text_color(t.text_tertiary)
-                                .child(quality_size(quality.size, quality.approx)),
-                        ),
+                                .w(px(62.))
+                                .pl(px(6.))
+                                .text_size(rems(0.875))
+                                .text_color(t.text_primary)
+                                .child(type_label),
+                        )
+                        .child(
+                            div()
+                                .w(px(89.))
+                                .pl(px(6.))
+                                .text_size(rems(0.875))
+                                .text_color(t.text_primary)
+                                .child(size_label),
+                        )
+                        .child(div().flex_1()),
                 );
             }
-            column = column.child(list);
+            let table = div()
+                .w_full()
+                .h(px(260.))
+                .mt(px(4.))
+                .flex()
+                .flex_col()
+                .rounded(px(4.))
+                .border_1()
+                .border_color(t.dialog_border)
+                .bg(t.surface)
+                .overflow_hidden()
+                .child(self.picker_table_header(&t))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_y_scrollbar()
+                        .when(shown == 0, |this| {
+                            this.child(
+                                div()
+                                    .w_full()
+                                    .pt(px(24.))
+                                    .flex()
+                                    .justify_center()
+                                    .text_size(rems(0.8125))
+                                    .text_color(t.text_tertiary)
+                                    .child(tr("No files")),
+                            )
+                        })
+                        .child(rows),
+                );
+            column = column.child(table);
+
+            // Bottom row, as the BT file table's: the Video / Audio groups on
+            // the left and the chosen quality's size on the right.
+            let chosen = lookup.qualities.get(
+                sheet
+                    .quality_index
+                    .unwrap_or(0)
+                    .min(lookup.qualities.len().saturating_sub(1)),
+            );
+            let selected_size = chosen
+                .map(|q| quality_size(q.size, q.approx))
+                .unwrap_or_else(|| "-".to_owned());
+            let summary = fmt(
+                &tn(
+                    1u64,
+                    "Selected {n} file, {size} total",
+                    "Selected {n} files, {size} total",
+                ),
+                &[("n", &data(1u64)), ("size", &data(selected_size))],
+            );
+            let tabs = TabBar::new("quality-tabs")
+                .outline()
+                .small()
+                .child(
+                    Tab::new()
+                        .small()
+                        .label(fmt(tr("Video {count}"), &[("count", &data(video_count))])),
+                )
+                .child(
+                    Tab::new()
+                        .small()
+                        .label(fmt(tr("Audio {count}"), &[("count", &data(audio_count))])),
+                )
+                .selected_index(if tab == QualityTab::Video { 0 } else { 1 })
+                .on_click(cx.listener(|this, ix: &usize, window, cx| {
+                    let tab = if *ix == 0 {
+                        QualityTab::Video
+                    } else {
+                        QualityTab::Audio
+                    };
+                    if let Some(sheet) = &mut this.surfaces.add {
+                        sheet.quality_tab = tab;
+                        // Keep the file name's extension in step with the group.
+                        let first = this.video_lookup.as_ref().and_then(|l| {
+                            l.qualities.iter().position(|q| {
+                                (q.height.is_some()) == (tab == QualityTab::Video)
+                            })
+                        });
+                        if let Some(ix) = first
+                            && let Some(lookup) = &this.video_lookup
+                            && let Some(q) = lookup.qualities.get(ix)
+                        {
+                            sheet.quality_index = Some(ix);
+                            let stem = if sheet.filename.trim().is_empty() {
+                                "download".to_string()
+                            } else {
+                                file_stem(&sheet.filename)
+                            };
+                            let ext = saved_ext_for(q, sheet.container);
+                            sheet.filename = format!("{stem}.{ext}");
+                            let input = sheet.filename_input.clone();
+                            input.update(cx, |state, cx| {
+                                state.set_value(sheet.filename.clone(), window, cx)
+                            });
+                        }
+                    }
+                    cx.notify();
+                }));
+            column = column.child(
+                h_flex()
+                    .w_full()
+                    .items_center()
+                    .justify_between()
+                    .mt(px(12.))
+                    .child(tabs)
+                    .child(
+                        div()
+                            .text_size(rems(0.8125))
+                            .text_color(t.text_secondary)
+                            .child(summary),
+                    ),
+            );
+            if let Some(free) = mdm_core::startcheck::free_space(&sheet.dir) {
+                let text = fmt(
+                    tr("Disk free: {size}"),
+                    &[("size", &data(thunder_size(free)))],
+                );
+                column = column.child(
+                    h_flex().w_full().justify_end().pt(px(2.)).child(
+                        div()
+                            .text_size(rems(0.8125))
+                            .text_color(t.text_secondary)
+                            .child(text),
+                    ),
+                );
+            }
 
             // The file a video is saved in (#2667): MP4 as before, or an MKV,
             // which keeps every sound and subtitle track as it comes. Only a
@@ -2332,7 +2537,7 @@ impl Shell {
                             .text_color(t.text_tertiary)
                             .child(tr("Subtitles")),
                     )
-                    .child(self.subtitle_choice_row(t, options, sheet.subtitle_index, cx));
+                    .child(self.subtitle_choice_row(&t, options, sheet.subtitle_index, cx));
                 if alone {
                     // "Subtitles only" saves them as files, never into a
                     // video (#2542).
@@ -2376,7 +2581,12 @@ impl Shell {
     /// quality, into a folder named after the list. The entries' own pages are
     /// downloaded (not the playlist address), with the browser's context.
     fn add_playlist(&mut self, list: &super::browser::PlaylistState, sheet: &AddSheet, cx: &mut Context<Self>) {
-        let folder = sheet.dir.join(sanitize_folder(&list.title));
+        let folder_name = if sheet.filename.trim().is_empty() {
+            list.title.clone()
+        } else {
+            sheet.filename.trim().to_owned()
+        };
+        let folder = sheet.dir.join(sanitize_folder(&folder_name));
         // The best quality for every video, merged when ffmpeg can join the
         // streams; otherwise a single stream yt-dlp can save as-is.
         let merge = mdm_core::helpers::status(mdm_core::helpers::HelperKind::Ffmpeg).is_some();
@@ -3072,12 +3282,12 @@ impl Shell {
         let plain: Vec<(usize, &String)> = links
             .iter()
             .enumerate()
-            .filter(|(_, link)| !is_torrent_link(link))
+            .filter(|(_, link)| {
+                !is_torrent_link(link) && !looks_like_video(link) && !is_gallery_link(link)
+            })
             .collect();
         if !plain.is_empty() {
-            let editable = plain.len() == 1
-                && !looks_like_video(&primary)
-                && !is_gallery_link(&primary);
+            let editable = plain.len() == 1;
             let mut rows = v_flex().w_full();
             for (ix, link) in &plain {
                 let ix = *ix;
@@ -3259,6 +3469,12 @@ impl Shell {
                 } else {
                     sheet.torrent_status.clone()
                 }
+            } else if sheet.gallery {
+                if sheet.gallery_status.is_empty() {
+                    tr("Looking up the gallery…").to_owned()
+                } else {
+                    sheet.gallery_status.clone()
+                }
             } else if self.video_state.is_empty() {
                 tr("Looking for peers...").to_owned()
             } else {
@@ -3270,9 +3486,11 @@ impl Shell {
             && !sheet.torrent_status.is_empty()
         {
             sheet.torrent_status.clone()
+        } else if sheet.gallery && !sheet.gallery_status.is_empty() {
+            sheet.gallery_status.clone()
         } else if looks_like_video(&primary)
             && self.video_lookup.is_none()
-            && !self.video_list.is_some()
+            && self.video_list.is_none()
             && !self.video_state.is_empty()
         {
             self.video_state.clone()
@@ -3282,6 +3500,7 @@ impl Shell {
         if !status.is_empty() {
             let failed = !sheet.parsing
                 && ((sheet.torrent && sheet.torrent_meta.is_none())
+                    || (sheet.gallery && sheet.gallery_preview.is_none())
                     || (looks_like_video(&primary) && self.video_lookup.is_none()));
             column = column.child(
                 div()
@@ -3295,49 +3514,541 @@ impl Shell {
         column.into_any_element()
     }
 
-    /// Step 2 for a video page: the file name and the existing quality /
-    /// subtitle picker, restyled only at the shell level.
-    fn thunder_video_step(
+    /// The next-dialog header shared by the BT, video and image file pickers:
+    /// a 34×34 file-type icon, the name (editable through the pencil) and the
+    /// blue pencil, exactly as the BT task's top row.
+    fn picker_name_row(
+        &self,
+        t: &Tokens,
+        sheet: &AddSheet,
+        icon: &'static str,
+        display_name: &str,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let t = *t;
+        let name_area: AnyElement = if sheet.name_editing {
+            div()
+                .flex_1()
+                .min_w_0()
+                .h(px(30.))
+                .rounded(px(4.))
+                .border_1()
+                .border_color(t.dialog_border)
+                .bg(t.surface)
+                .px(px(8.))
+                .flex()
+                .items_center()
+                .child(ModernInput::new(&sheet.filename_input).w_full())
+                .into_any_element()
+        } else {
+            div()
+                .flex_1()
+                .min_w_0()
+                .text_size(rems(0.9375))
+                .text_color(t.text_primary)
+                .whitespace_normal()
+                .line_clamp(2)
+                .child(display_name.to_owned())
+                .into_any_element()
+        };
+        let edit_shell = cx.entity();
+        let pencil = div()
+            .id("bt-name-edit")
+            .w(px(24.))
+            .h(px(24.))
+            .flex_shrink_0()
+            .rounded(px(4.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .cursor_pointer()
+            .hover(move |s| s.bg(t.neutral_soft))
+            .on_click(move |_, window, cx| {
+                edit_shell.update(cx, |shell, cx| {
+                    if let Some(sheet) = &mut shell.surfaces.add {
+                        sheet.name_editing = !sheet.name_editing;
+                        if sheet.name_editing {
+                            let focus = sheet.filename_input.read(cx).focus_handle(cx);
+                            window.focus(&focus, cx);
+                        }
+                    }
+                    cx.notify();
+                });
+            })
+            .child(
+                Icon::new(if sheet.name_editing {
+                    IconName::Check
+                } else {
+                    IconName::Pencil
+                })
+                .with_size(px(18.))
+                .text_color(t.dialog_accent),
+            );
+        h_flex()
+            .w_full()
+            .items_center()
+            .gap(px(8.))
+            .pl(px(19.))
+            .pr(px(19.))
+            .child(img(icon).w(px(34.)).h(px(34.)).flex_shrink_0())
+            .child(name_area)
+            .child(pencil)
+            .into_any_element()
+    }
+
+    /// The 480-wide file table header shared by the BT, video and image pickers.
+    fn picker_table_header(&self, t: &Tokens) -> AnyElement {
+        let t = *t;
+        h_flex()
+            .w_full()
+            .h(px(28.))
+            .flex_shrink_0()
+            .items_center()
+            .border_b_1()
+            .border_color(t.dialog_border)
+            .text_size(rems(0.875))
+            .text_color(t.text_primary)
+            .child(
+                div()
+                    .w(px(327.))
+                    .h_full()
+                    .flex()
+                    .items_center()
+                    .pl(px(12.))
+                    .child(tr("File name column")),
+            )
+            .child(
+                div()
+                    .w(px(62.))
+                    .h_full()
+                    .flex()
+                    .items_center()
+                    .pl(px(6.))
+                    .border_l_1()
+                    .border_color(t.dialog_border)
+                    .child(tr("Type")),
+            )
+            .child(
+                div()
+                    .w(px(89.))
+                    .h_full()
+                    .flex()
+                    .items_center()
+                    .pl(px(6.))
+                    .border_l_1()
+                    .border_color(t.dialog_border)
+                    .child(tr("Size")),
+            )
+            .child(div().flex_1())
+            .into_any_element()
+    }
+
+    /// Install and remedy buttons for the video look-up (yt-dlp, Node.js, an
+    /// outdated system copy): shown on the first step when a look-up failed
+    /// before a file list could open.
+    fn video_helper_actions(&self, t: &Tokens, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let t = *t;
+        let mut any = false;
+        let mut col = v_flex().w_full().gap(px(8.)).items_start();
+        if self.video_install {
+            any = true;
+            col = col.child(
+                Button::new("install-ytdlp")
+                    .label(tr("Install yt-dlp"))
+                    .primary()
+                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                        if let Some(hub) = &this.video {
+                            hub.install(&this.settings.proxy);
+                            this.video_state = tr("Installing the video tool…").into();
+                            this.video_install = false;
+                        }
+                        cx.notify();
+                    })),
+            );
+        }
+        if self.video_runtime_missing {
+            any = true;
+            col = col.child(
+                div()
+                    .whitespace_normal()
+                    .text_xs()
+                    .text_color(t.text_tertiary)
+                    .child(tr("YouTube needs a JavaScript runtime to list its video qualities: install Node.js or Deno, then look it up again")),
+            );
+            col = col.child(
+                Button::new("install-runtime")
+                    .label(tr("Install Node.js"))
+                    .primary()
+                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                        if let Some(hub) = &this.video {
+                            hub.install_helper(
+                                mdm_core::helpers::HelperKind::JsRuntime,
+                                &this.settings.proxy,
+                            );
+                            this.video_state = tr("Installing Node.js…").into();
+                        }
+                        cx.notify();
+                    })),
+            );
+        }
+        if self.video_outdated {
+            any = true;
+            let help = mdm_core::browser_reply::helper_updates_help(i18n::code());
+            col = col.child(
+                h_flex()
+                    .gap_2()
+                    .items_center()
+                    .flex_wrap()
+                    .child(
+                        div()
+                            .whitespace_normal()
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child(tr("Your system's yt-dlp may be out of date; MDM updates its own copy.")),
+                    )
+                    .child(
+                        Button::new("video-outdated-help")
+                            .label(tr("How to fix it"))
+                            .ghost()
+                            .small()
+                            .on_click(cx.listener(move |_this, _: &ClickEvent, _window, cx| {
+                                super::open_url(&help);
+                                cx.notify();
+                            })),
+                    ),
+            );
+            if mdm_core::video::can_install_own_ytdlp() {
+                col = col.child(
+                    Button::new("use-mdm-ytdlp")
+                        .label(tr("Use MDM's own copy"))
+                        .primary()
+                        .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                            if let Some(hub) = &this.video {
+                                hub.install(&this.settings.proxy);
+                                this.video_state = tr("Installing the video tool…").into();
+                                this.video_outdated = false;
+                            }
+                            cx.notify();
+                        })),
+                );
+            }
+        }
+        any.then(|| col.into_any_element())
+    }
+
+    /// The second dialog for a video page: the BT file-picker shell (520 wide,
+    /// file icon and matched file name on top, Store to: below) holding the
+    /// video's qualities, container and subtitle choices.
+    fn video_task_picker(
         &self,
         t: &Tokens,
         sheet: &AddSheet,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let t = *t;
-        let mut body = v_flex().w_full().gap(px(10.)).child(
-            h_flex()
+        let fallback = if let Some(lookup) = &self.video_lookup {
+            let ext = lookup
+                .qualities
+                .first()
+                .map(|q| q.ext.as_str())
+                .unwrap_or("mp4");
+            suggested_filename(&lookup.title, ext)
+        } else if let Some(list) = &self.video_list {
+            list.title.clone()
+        } else {
+            String::new()
+        };
+        let display_name = if sheet.filename.trim().is_empty() {
+            fallback
+        } else {
+            sheet.filename.trim().to_owned()
+        };
+        let mut body = v_flex().w_full();
+        body = body.child(self.picker_name_row(
+            &t,
+            sheet,
+            crate::assets::icon::FIC_VIDEO,
+            &display_name,
+            cx,
+        ));
+        if self.video_list.is_some() {
+            body = body.child(
+                div()
+                    .w_full()
+                    .px(px(20.))
+                    .pt(px(16.))
+                    .child(self.playlist_picker(&t, cx)),
+            );
+        } else {
+            body = body.child(
+                div()
+                    .w_full()
+                    .px(px(20.))
+                    .pt(px(16.))
+                    .child(self.video_picker(&t, sheet, cx)),
+            );
+        }
+        body.into_any_element()
+    }
+
+    /// The second dialog for an image gallery: the BT file-picker shell with
+    /// the pictures gallery-dl listed, tickable one by one or by type.
+    fn gallery_picker(
+        &self,
+        t: &Tokens,
+        sheet: &AddSheet,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let t = *t;
+        let Some(preview) = sheet.gallery_preview.as_ref() else {
+            return v_flex().into_any_element();
+        };
+        let paths: Vec<(usize, String)> = preview
+            .files
+            .iter()
+            .enumerate()
+            .map(|(index, path)| {
+                (
+                    index,
+                    path.strip_prefix(&preview.folder)
+                        .unwrap_or(path)
+                        .to_string_lossy()
+                        .replace('\\', "/"),
+                )
+            })
+            .collect();
+        let total = paths.len();
+        let picked = paths
+            .iter()
+            .filter(|(index, _)| sheet.gallery_checked.get(*index).copied().unwrap_or(false))
+            .count();
+        let fallback = format!("{} gallery", super::files::host_of(&sheet.url));
+        let display_name = if sheet.filename.trim().is_empty() {
+            fallback
+        } else {
+            sheet.filename.trim().to_owned()
+        };
+        let icon = if total == 1 {
+            crate::assets::icon::FIC_IMAGE
+        } else {
+            crate::assets::icon::FIC_BTFOLDER
+        };
+        let mut body = v_flex().w_full();
+        body = body.child(self.picker_name_row(&t, sheet, icon, &display_name, cx));
+        let mut rows = v_flex().w_full();
+        for (index, name) in &paths {
+            let index = *index;
+            let checked = sheet.gallery_checked.get(index).copied().unwrap_or(false);
+            let type_label = preview_type(name);
+            let file_icon = torrent_file_icon(name);
+            let row = h_flex()
+                .id(gpui_kit::SharedString::from(format!("gallery-row-{index}")))
+                .role(Role::Button)
+                .aria_label(name.clone())
                 .w_full()
+                .h(px(26.))
                 .items_center()
-                .gap(px(12.))
+                .hover(move |s| s.bg(t.neutral_soft))
+                .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                    if let Some(sheet) = &mut this.surfaces.add {
+                        if let Some(on) = sheet.gallery_checked.get_mut(index) {
+                            *on = !*on;
+                        }
+                        sheet.gallery_status.clear();
+                    }
+                    cx.notify();
+                }))
                 .child(
-                    div()
-                        .w(px(70.))
-                        .flex_shrink_0()
-                        .text_size(rems(0.875))
-                        .text_color(t.text_secondary)
-                        .child(tr("File name:")),
+                    h_flex()
+                        .w(px(327.))
+                        .h_full()
+                        .items_center()
+                        .pl(px(8.))
+                        .gap(px(6.))
+                        .child(
+                            div()
+                                .w(px(18.))
+                                .flex()
+                                .justify_center()
+                                .child(thunder_check_square(checked, true, &t)),
+                        )
+                        .child(img(file_icon).w(px(18.)).h(px(18.)).flex_shrink_0())
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .truncate()
+                                .text_size(rems(0.875))
+                                .text_color(t.text_primary)
+                                .child(name.clone()),
+                        ),
                 )
                 .child(
                     div()
-                        .flex_1()
-                        .min_w_0()
-                        .h(px(30.))
-                        .rounded(px(6.))
-                        .border_1()
-                        .border_color(t.dialog_border)
-                        .bg(t.surface)
-                        .px(px(8.))
-                        .flex()
-                        .items_center()
-                        .child(
-                            ModernInput::new(&sheet.filename_input).w_full(),
-                        ),
+                        .w(px(62.))
+                        .pl(px(6.))
+                        .text_size(rems(0.875))
+                        .text_color(t.text_primary)
+                        .child(type_label),
+                )
+                .child(
+                    div()
+                        .w(px(89.))
+                        .pl(px(6.))
+                        .text_size(rems(0.875))
+                        .text_color(t.text_primary)
+                        .child("-"),
+                )
+                .child(div().flex_1());
+            rows = rows.child(row);
+        }
+        let table = div()
+            .w(px(480.))
+            .h(px(260.))
+            .mx(px(20.))
+            .mt(px(16.))
+            .flex()
+            .flex_col()
+            .rounded(px(4.))
+            .border_1()
+            .border_color(t.dialog_border)
+            .bg(t.surface)
+            .overflow_hidden()
+            .child(self.picker_table_header(&t))
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scrollbar()
+                    .when(total == 0, |this| {
+                        this.child(
+                            div()
+                                .w_full()
+                                .pt(px(24.))
+                                .flex()
+                                .justify_center()
+                                .text_size(rems(0.8125))
+                                .text_color(t.text_tertiary)
+                                .child(tr("No files")),
+                        )
+                    })
+                    .child(rows),
+            );
+        body = body.child(table);
+
+        let mut cats = h_flex().items_center().gap(px(3.));
+        for (kind, key, label) in [
+            (TorrentKind::All, "all", tr("Select all")),
+            (TorrentKind::Video, "video", tr("Video")),
+            (TorrentKind::Music, "music", tr("Music")),
+            (TorrentKind::Image, "image", tr("Image")),
+            (TorrentKind::Other, "other", tr("Other")),
+        ] {
+            let members: Vec<usize> = if kind == TorrentKind::All {
+                paths.iter().map(|(index, _)| *index).collect()
+            } else {
+                paths
+                    .iter()
+                    .filter(|(_, name)| TorrentKind::of(name) == kind)
+                    .map(|(index, _)| *index)
+                    .collect()
+            };
+            let enabled = !members.is_empty();
+            let checked = enabled
+                && members
+                    .iter()
+                    .all(|index| sheet.gallery_checked.get(*index).copied().unwrap_or(false));
+            let shell = cx.entity();
+            let click_members = members.clone();
+            let mut item = h_flex()
+                .id(gpui_kit::SharedString::from(format!("gallery-kind-{key}")))
+                .w(px(50.))
+                .h(px(18.))
+                .flex_shrink_0()
+                .items_center()
+                .gap(px(3.))
+                .when(enabled, |this| this.cursor_pointer())
+                .child(thunder_check_square(checked, enabled, &t))
+                .child(
+                    div()
+                        .text_size(rems(0.8125))
+                        .text_color(if enabled {
+                            t.text_primary
+                        } else {
+                            t.text_tertiary
+                        })
+                        .child(label),
+                );
+            if enabled {
+                item = item.on_click(move |_, _, cx| {
+                    shell.update(cx, |shell, cx| {
+                        if let Some(sheet) = &mut shell.surfaces.add {
+                            let turn_on = !click_members.iter().all(|index| {
+                                sheet.gallery_checked.get(*index).copied().unwrap_or(false)
+                            });
+                            if sheet.gallery_checked.len() < total {
+                                sheet.gallery_checked.resize(total, false);
+                            }
+                            for index in &click_members {
+                                if let Some(on) = sheet.gallery_checked.get_mut(*index) {
+                                    *on = turn_on;
+                                }
+                            }
+                            sheet.gallery_status.clear();
+                        }
+                        cx.notify();
+                    });
+                });
+            }
+            cats = cats.child(item);
+        }
+        let summary = fmt(
+            &tn(picked as u64, "Selected {n} file", "Selected {n} files"),
+            &[("n", &data(picked as u64))],
+        );
+        body = body.child(
+            h_flex()
+                .w_full()
+                .items_center()
+                .justify_between()
+                .px(px(19.))
+                .mt(px(36.))
+                .child(cats)
+                .child(
+                    div()
+                        .text_size(rems(0.8125))
+                        .text_color(t.text_secondary)
+                        .child(summary),
                 ),
         );
-        if self.video_list.is_some() {
-            body = body.child(div().w_full().child(self.playlist_picker(&t, cx)));
-        } else {
-            body = body.child(div().w_full().child(self.video_picker(&t, sheet, cx)));
+        if let Some(free) = mdm_core::startcheck::free_space(&sheet.dir) {
+            let text = fmt(
+                tr("Disk free: {size}"),
+                &[("size", &data(thunder_size(free)))],
+            );
+            body = body.child(
+                h_flex()
+                    .w_full()
+                    .justify_end()
+                    .px(px(20.))
+                    .pt(px(4.))
+                    .child(
+                        div()
+                            .text_size(rems(0.8125))
+                            .text_color(t.text_secondary)
+                            .child(text),
+                    ),
+            );
+        }
+        if !sheet.gallery_status.is_empty() {
+            body = body.child(
+                div()
+                    .px(px(24.))
+                    .pt(px(8.))
+                    .text_size(rems(0.75))
+                    .text_color(t.danger)
+                    .child(sheet.gallery_status.clone()),
+            );
         }
         body.into_any_element()
     }
@@ -3357,19 +4068,30 @@ impl Shell {
         let t = *t;
         let links = add_link_list(&sheet.url);
         let has_link = !links.is_empty();
-        let has_table = links.iter().any(|link| !is_torrent_link(link));
+        let has_table = links.iter().any(|link| {
+            !is_torrent_link(link) && !looks_like_video(link) && !is_gallery_link(link)
+        });
         let torrent_ready = sheet.torrent_meta.is_some();
         let video_ready = self.video_lookup.is_some() || self.video_list.is_some();
-        let subs_problem = self
-            .video_lookup
-            .as_ref()
-            .and_then(|lookup| subs_only_problem(lookup, sheet));
+        let gallery_ready = sheet.gallery_preview.is_some();
+        let next_ready = torrent_ready || video_ready || gallery_ready;
+        let subs_problem = if video_ready {
+            self.video_lookup
+                .as_ref()
+                .and_then(|lookup| subs_only_problem(lookup, sheet))
+        } else {
+            None
+        };
         let can_start = has_link
             && !sheet.parsing
             && subs_problem.is_none()
             && (!sheet.torrent || !sheet.parse_started || torrent_ready);
         let title = if torrent_ready {
             tr("New BT task")
+        } else if video_ready {
+            tr("New video download task")
+        } else if gallery_ready {
+            tr("New image download task")
         } else {
             tr("New task")
         };
@@ -3387,16 +4109,38 @@ impl Shell {
                     .mt(px(32.))
                     .child(self.add_save_row(&t, sheet, tr("Store to:"), cx)),
             );
+        } else if video_ready {
+            body = body.child(self.video_task_picker(&t, sheet, cx)).child(
+                div()
+                    .w_full()
+                    .mt(px(28.))
+                    .child(self.add_save_row(&t, sheet, tr("Store to:"), cx)),
+            );
+        } else if gallery_ready {
+            body = body.child(self.gallery_picker(&t, sheet, cx)).child(
+                div()
+                    .w_full()
+                    .mt(px(32.))
+                    .child(self.add_save_row(&t, sheet, tr("Store to:"), cx)),
+            );
         } else {
             let mut content = v_flex()
                 .w_full()
                 .px(px(24.))
                 .gap(px(0.))
                 .child(self.thunder_link_step(&t, sheet, &links, cx).into_any_element());
-            if video_ready {
-                content = content.child(self.thunder_video_step(&t, sheet, cx).into_any_element());
+            if let Some(primary) = links.first()
+                && looks_like_video(primary)
+                && let Some(actions) = self.video_helper_actions(&t, cx)
+            {
+                content = content.child(
+                    div()
+                        .w_full()
+                        .pt(px(8.))
+                        .child(actions),
+                );
             }
-            if sheet.gallery && links.len() == 1 {
+            if sheet.gallery && links.len() == 1 && !sheet.parse_started {
                 content = content.child(
                     div()
                         .pt(px(6.))
@@ -3406,28 +4150,12 @@ impl Shell {
                 );
             }
             body = body.child(content);
-            let gap = if video_ready {
-                px(12.)
-            } else if has_table {
-                px(33.)
-            } else {
-                px(49.)
-            };
+            let gap = if has_table { px(33.) } else { px(49.) };
             body = body.child(
                 div()
                     .w_full()
                     .mt(gap)
                     .child(self.add_save_row(&t, sheet, tr("Download to:"), cx)),
-            );
-        }
-        if sheet.gallery && links.len() == 1 && torrent_ready {
-            body = body.child(
-                div()
-                    .px(px(24.))
-                    .pt(px(6.))
-                    .text_size(rems(0.75))
-                    .text_color(t.text_secondary)
-                    .child(tr("gallery-dl can download this gallery's files.")),
             );
         }
         if let Some(error) = sheet.error.clone() {
@@ -3481,8 +4209,8 @@ impl Shell {
             .w_full()
             .flex_shrink_0()
             .px(px(22.))
-            .pt(if torrent_ready { px(16.) } else { px(29.) })
-            .pb(if torrent_ready { px(23.) } else { px(22.) })
+            .pt(if next_ready { px(16.) } else { px(29.) })
+            .pb(if next_ready { px(23.) } else { px(22.) })
             .items_center()
             .justify_end()
             .child(primary);
@@ -3501,7 +4229,7 @@ impl Shell {
             .occlude()
             .child(
                 v_flex()
-                    .w(if torrent_ready { px(520.) } else { px(596.) })
+                    .w(if next_ready { px(520.) } else { px(596.) })
                     .max_h(px(640.))
                     .occlude()
                     .rounded(px(12.))

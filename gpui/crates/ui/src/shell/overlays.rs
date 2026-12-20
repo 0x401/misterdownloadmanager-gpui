@@ -348,6 +348,14 @@ pub(crate) struct AddSheet {
     pub(crate) link_checked: Vec<bool>,
     /// The BT header's pencil: the name is an editable box while true.
     pub(crate) name_editing: bool,
+    /// The save-folder dropdown is open above the folder field.
+    pub(crate) dir_menu_open: bool,
+    /// When the dropdown opened: a click that opens it must not also pick
+    /// the row under the pointer (the menu covers the field like Thunder's).
+    pub(crate) dir_menu_opened_at: Option<std::time::Instant>,
+    /// The folder field's window bounds, for placing the dropdown.
+    pub(crate) dir_field_bounds:
+        std::rc::Rc<std::cell::Cell<Option<gpui_kit::Bounds<gpui_kit::Pixels>>>>,
     /// Thunder's order: torrent and video links are only looked up after
     /// 立即下载 is pressed, unless Options → Downloads turns auto-parse on.
     pub(crate) parse_started: bool,
@@ -775,6 +783,7 @@ impl Shell {
                     add.torrent_checked.clear();
                     add.torrent_priorities.clear();
                     add.torrent_status.clear();
+                    add.dir_menu_open = false;
                     add.link_checked = vec![true; links.len()];
                     if !add.filename_dirty && single {
                         let hint = file_hint(&primary);
@@ -885,6 +894,9 @@ impl Shell {
             torrent_status: String::new(),
             link_checked: vec![true; add_link_list(&url).len()],
             name_editing: false,
+            dir_menu_open: false,
+            dir_menu_opened_at: None,
+            dir_field_bounds: Rc::new(std::cell::Cell::new(None)),
             parse_started: false,
             parsing: false,
             context: context.clone(),
@@ -2694,6 +2706,259 @@ impl Shell {
         column.into_any_element()
     }
 
+    /// Remembers a folder chosen in the new-task dialog's save dropdown or
+    /// folder picker, newest first, and persists the settings.
+    fn remember_add_dir(&mut self, dir: &std::path::Path) {
+        // The common folders are always listed first; don't let picking them
+        // push a custom recent folder out of the list.
+        if let Some(home) = std::env::var_os("HOME").map(std::path::PathBuf::from) {
+            let common = [
+                home.clone(),
+                home.join("Downloads"),
+                home.join("Desktop"),
+                home.join("Movies"),
+                home.join("Music"),
+                home.join("Pictures"),
+                home.join("Documents"),
+            ];
+            if common.iter().any(|path| path == dir) {
+                return;
+            }
+        }
+        let dir = dir.to_path_buf();
+        self.settings.recent_add_dirs.retain(|kept| kept != &dir);
+        self.settings.recent_add_dirs.insert(0, dir);
+        self.settings.recent_add_dirs.truncate(6);
+        self.persist_settings();
+    }
+
+    /// A folder's label in the save dropdown: its base name ("V2", "0x400").
+    fn save_dir_label(path: &std::path::Path) -> String {
+        path.file_name()
+            .map(|name| name.to_string_lossy().to_string())
+            .filter(|name| !name.is_empty())
+            .unwrap_or_else(|| path.display().to_string())
+    }
+
+    /// Thunder's save-folder dropdown choices: the common folders (下载,
+    /// 用户目录, 桌面, 影片, 音乐, 图片, 文稿), then recently used folders,
+    /// then the current folder if it isn't one of those yet.
+    fn save_dir_choices(&self, sheet: &AddSheet) -> Vec<(String, std::path::PathBuf)> {
+        let mut choices: Vec<(String, std::path::PathBuf)> = Vec::new();
+        let mut push = |label: String, path: std::path::PathBuf| {
+            if path.is_dir() && !choices.iter().any(|(_, kept)| kept == &path) {
+                choices.push((label, path));
+            }
+        };
+        if let Some(home) = std::env::var_os("HOME").map(std::path::PathBuf::from) {
+            push(tr("Downloads").to_owned(), home.join("Downloads"));
+            let home_label = home
+                .file_name()
+                .map(|name| name.to_string_lossy().to_string())
+                .filter(|name| !name.is_empty())
+                .unwrap_or_else(|| tr("Home").to_owned());
+            push(home_label, home.clone());
+            push(tr("Desktop").to_owned(), home.join("Desktop"));
+            push(tr("Movies").to_owned(), home.join("Movies"));
+            push(tr("Music").to_owned(), home.join("Music"));
+            push(tr("Pictures").to_owned(), home.join("Pictures"));
+            push(tr("Documents").to_owned(), home.join("Documents"));
+        }
+        for path in &self.settings.recent_add_dirs {
+            if path.is_dir() && !choices.iter().any(|(_, kept)| kept == path) {
+                choices.push((Self::save_dir_label(path), path.clone()));
+            }
+        }
+        if sheet.dir.is_dir() && !choices.iter().any(|(_, kept)| kept == &sheet.dir) {
+            choices.push((Self::save_dir_label(&sheet.dir), sheet.dir.clone()));
+        }
+        choices
+    }
+
+    /// The save-folder dropdown above the folder field: a macOS-style white
+    /// rounded menu, 24px rows with a 16px folder icon; the current folder is
+    /// a blue row (#44ACFE) with a white check and white label.
+    fn save_dir_menu(
+        &self,
+        t: &Tokens,
+        sheet: &AddSheet,
+        window_w: Pixels,
+        window_h: Pixels,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let t = *t;
+        let choices = self.save_dir_choices(sheet);
+        let field = sheet.dir_field_bounds.get();
+        // Like Thunder's native popup menu: slightly narrower than the field,
+        // shifted a little left and covering the field down to its bottom edge
+        // so the blue arrow button stays visible on the right.
+        let width = field
+            .map(|bounds| (bounds.size.width - px(14.)).max(px(220.)))
+            .unwrap_or(px(332.));
+        let height = px(choices.len() as f32 * 24. + 10.);
+        let (x, y) = match field {
+            Some(bounds) => {
+                let mut x = bounds.origin.x - px(12.);
+                if x < px(8.) {
+                    x = px(8.);
+                }
+                let max_x = window_w - width - px(8.);
+                if max_x > px(8.) && x > max_x {
+                    x = max_x;
+                }
+                (
+                    x,
+                    (bounds.origin.y + bounds.size.height - height).max(px(8.)),
+                )
+            }
+            None => (px(120.), px(160.)),
+        };
+        let shell = cx.entity();
+        let close_left = shell.clone();
+        let close_right = shell.clone();
+        let mut rows: Vec<AnyElement> = Vec::new();
+        for (index, (label, path)) in choices.iter().enumerate() {
+            let selected = path == &sheet.dir;
+            let item_shell = shell.clone();
+            let item_path = path.clone();
+            let item_label = label.clone();
+            let row = h_flex()
+                .id(gpui_kit::SharedString::from(format!("save-dir-{index}")))
+                .role(Role::Button)
+                .aria_label(label.clone())
+                .w_full()
+                .h(px(24.))
+                .rounded(px(6.))
+                .items_center()
+                .when(selected, |this| this.bg(t.dialog_select))
+                .when(!selected, |this| {
+                    this.hover(move |style| style.bg(t.menu_hover))
+                })
+                .cursor_pointer()
+                .on_click(move |_, window, cx| {
+                    item_shell.update(cx, |shell, cx| {
+                        let just_opened = shell.surfaces.add.as_ref().is_some_and(|sheet| {
+                            sheet.dir_menu_open
+                                && sheet.dir_menu_opened_at.is_some_and(|opened| {
+                                    opened.elapsed()
+                                        < std::time::Duration::from_millis(200)
+                                })
+                        });
+                        if just_opened {
+                            return;
+                        }
+                        if let Some(sheet) = &mut shell.surfaces.add {
+                            sheet.dir = item_path.clone();
+                            sheet.dir_menu_open = false;
+                            sheet.dir_menu_opened_at = None;
+                            let input = sheet.dir_input.clone();
+                            input.update(cx, |state, cx| {
+                                state.set_value(item_path.display().to_string(), window, cx)
+                            });
+                        }
+                        shell.remember_add_dir(&item_path);
+                        cx.notify();
+                    });
+                })
+                .child(
+                    div()
+                        .w(px(24.))
+                        .h_full()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .when(selected, |this| {
+                            this.child(
+                                Icon::new(IconName::Check)
+                                    .with_size(gpui_kit::component::Size::Size(px(13.)))
+                                    .text_color(t.accent_fg),
+                            )
+                        }),
+                )
+                .child(
+                    img(crate::assets::icon::CREATE_DOWNLOAD_PATH)
+                        .w(px(16.))
+                        .h(px(16.))
+                        .flex_shrink_0(),
+                )
+                .child(
+                    div()
+                        .ml(px(8.))
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .text_size(rems(0.9375))
+                        .text_color(if selected {
+                            t.accent_fg
+                        } else {
+                            t.text_primary
+                        })
+                        .child(item_label),
+                );
+            rows.push(
+                div()
+                    .w_full()
+                    .px(px(5.))
+                    .child(row)
+                    .into_any_element(),
+            );
+        }
+        let panel = v_flex()
+            .w(width)
+            .py(px(5.))
+            .rounded(px(10.))
+            .bg(t.surface)
+            .border_1()
+            .border_color(t.menu_border)
+            .shadow(vec![
+                gpui_kit::BoxShadow::new(
+                    px(0.),
+                    px(8.),
+                    gpui_kit::hsla(0., 0., 0., if self.dark { 0.5 } else { 0.18 }),
+                )
+                .blur_radius(px(28.))
+                .spread_radius(px(0.)),
+            ])
+            .occlude()
+            .children(rows);
+        deferred(
+            anchored().child(
+                div()
+                    .w(window_w)
+                    .h(window_h)
+                    .child(
+                        div()
+                            .size_full()
+                            .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                                close_left.update(cx, |shell, cx| {
+                                    if let Some(sheet) = &mut shell.surfaces.add {
+                                        sheet.dir_menu_open = false;
+                                        sheet.dir_menu_opened_at = None;
+                                    }
+                                    cx.notify();
+                                });
+                            })
+                            .on_mouse_down(MouseButton::Right, move |_, _, cx| {
+                                close_right.update(cx, |shell, cx| {
+                                    if let Some(sheet) = &mut shell.surfaces.add {
+                                        sheet.dir_menu_open = false;
+                                        sheet.dir_menu_opened_at = None;
+                                    }
+                                    cx.notify();
+                                });
+                            }),
+                    )
+                    .child(
+                        anchored()
+                            .position(point(x, y))
+                            .anchor(Anchor::TopLeft)
+                            .child(panel),
+                    ),
+            ),
+        )
+        .into_any_element()
+    }
+
     /// Opens the folder picker for the new-task dialog's save row.
     fn browse_add_dir(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let receiver = cx.prompt_for_paths(gpui_kit::PathPromptOptions {
@@ -2709,11 +2974,13 @@ impl Shell {
                 let _ = this.update_in(cx, |this, window, cx| {
                     if let Some(sheet) = &mut this.surfaces.add {
                         sheet.dir = dir.clone();
+                        sheet.dir_menu_open = false;
                         let input = sheet.dir_input.clone();
                         input.update(cx, |state, cx| {
                             state.set_value(dir.display().to_string(), window, cx)
                         });
                     }
+                    this.remember_add_dir(&dir);
                     cx.notify();
                 });
             }
@@ -2721,9 +2988,9 @@ impl Shell {
         .detach();
     }
 
-    /// Thunder's save row: blue tick + label (下载到本地: / 存储到本地:) +
-    /// grey folder field (folder icon, base name, blue chevrons) + grey
-    /// 选择本地目录 button.
+    /// Thunder's save row: label (下载到: / 存储到:) + grey dropdown folder
+    /// field (folder icon, base name, blue default double-arrow button) +
+    /// grey 选择本地目录 button. No checkbox: local saving is the only choice.
     fn add_save_row(
         &self,
         t: &Tokens,
@@ -2732,22 +2999,24 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let t = *t;
-        let folder = sheet
-            .dir
-            .file_name()
-            .map(|name| name.to_string_lossy().to_string())
-            .filter(|name| !name.is_empty())
-            .unwrap_or_else(|| sheet.dir.display().to_string());
+        // Use the dropdown's own label for common folders (下载, 桌面, 影片…)
+        // and the base name for any other folder (V2); the field and list
+        // then always read the same.
+        let folder = self
+            .save_dir_choices(sheet)
+            .into_iter()
+            .find(|(_, path)| path == &sheet.dir)
+            .map(|(label, _)| label)
+            .unwrap_or_else(|| Self::save_dir_label(&sheet.dir));
+        let bounds_cell = sheet.dir_field_bounds.clone();
         h_flex()
             .w_full()
             .h(px(30.))
             .px(px(24.))
             .items_center()
-            .child(thunder_check_square(true, true, &t))
             .child(
                 div()
-                    .ml(px(7.))
-                    .w(px(72.))
+                    .w(px(70.))
                     .flex_shrink_0()
                     .whitespace_nowrap()
                     .text_size(rems(0.8125))
@@ -2756,44 +3025,72 @@ impl Shell {
             )
             .child(
                 div()
-                    .id("add-dir-field")
                     .ml(px(12.))
                     .flex_1()
                     .min_w_0()
-                    .h(px(30.))
-                    .rounded(px(6.))
-                    .bg(t.dialog_field)
-                    .px(px(8.))
-                    .flex()
-                    .items_center()
-                    .gap(px(6.))
-                    .cursor_pointer()
-                    .on_click(cx.listener(|this: &mut Self, _: &ClickEvent, window, cx| {
-                        this.browse_add_dir(window, cx);
-                    }))
-                    .child(
-                        img(crate::assets::icon::CREATE_DOWNLOAD_PATH)
-                            .w(px(20.))
-                            .h(px(20.))
-                            .flex_shrink_0(),
-                    )
+                    .on_children_prepainted(move |bounds, _window, _cx| {
+                        if let Some(bounds) = bounds.first() {
+                            bounds_cell.set(Some(*bounds));
+                        }
+                    })
                     .child(
                         div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .text_size(rems(0.875))
-                            .text_color(t.text_primary)
-                            .child(folder),
-                    )
-                    .child(
-                        v_flex()
+                            .id("add-dir-field")
+                            .w_full()
+                            .h(px(30.))
+                            .rounded(px(6.))
+                            .bg(t.dialog_field)
+                            .pl(px(8.))
+                            .pr(px(6.))
+                            .flex()
                             .items_center()
-                            .text_size(rems(0.625))
-                            .line_height(rems(0.5))
-                            .text_color(t.dialog_accent)
-                            .child("⌃")
-                            .child("⌄"),
+                            .gap(px(6.))
+                            .cursor_pointer()
+                            .hover(move |s| s.bg(t.track))
+                            .on_click(cx.listener(
+                                |this: &mut Self, _: &ClickEvent, _window, cx| {
+                                    if let Some(sheet) = &mut this.surfaces.add {
+                                        sheet.dir_menu_open = !sheet.dir_menu_open;
+                                        sheet.dir_menu_opened_at = if sheet.dir_menu_open {
+                                            Some(std::time::Instant::now())
+                                        } else {
+                                            None
+                                        };
+                                    }
+                                    cx.notify();
+                                },
+                            ))
+                            .child(
+                                img(crate::assets::icon::CREATE_DOWNLOAD_PATH)
+                                    .w(px(20.))
+                                    .h(px(20.))
+                                    .flex_shrink_0(),
+                            )
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .truncate()
+                                    .text_size(rems(0.875))
+                                    .text_color(t.text_primary)
+                                    .child(folder),
+                            )
+                            .child(
+                                div()
+                                    .w(px(18.))
+                                    .h(px(18.))
+                                    .flex_shrink_0()
+                                    .rounded(px(4.))
+                                    .bg(t.dialog_accent)
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .child(
+                                        Icon::new(IconName::ChevronsUpDown)
+                                            .with_size(gpui_kit::component::Size::Size(px(12.)))
+                                            .text_color(t.accent_fg),
+                                    ),
+                            ),
                     ),
             )
             .child(
@@ -3139,6 +3436,8 @@ impl Shell {
         &self,
         t: &Tokens,
         sheet: &AddSheet,
+        window_w: Pixels,
+        window_h: Pixels,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let t = *t;
@@ -3172,7 +3471,7 @@ impl Shell {
                 div()
                     .w_full()
                     .mt(px(32.))
-                    .child(self.add_save_row(&t, sheet, tr("Store to local:"), cx)),
+                    .child(self.add_save_row(&t, sheet, tr("Store to:"), cx)),
             );
         } else {
             let mut content = v_flex()
@@ -3204,7 +3503,7 @@ impl Shell {
                 div()
                     .w_full()
                     .mt(gap)
-                    .child(self.add_save_row(&t, sheet, tr("Download to local:"), cx)),
+                    .child(self.add_save_row(&t, sheet, tr("Download to:"), cx)),
             );
         }
         if sheet.gallery && links.len() == 1 && torrent_ready {
@@ -3273,6 +3572,11 @@ impl Shell {
             .items_center()
             .justify_end()
             .child(primary);
+        let dir_menu = if sheet.dir_menu_open {
+            Some(self.save_dir_menu(&t, sheet, window_w, window_h, cx))
+        } else {
+            None
+        };
         div()
             .absolute()
             .inset_0()
@@ -3315,6 +3619,14 @@ impl Shell {
                     .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                         if event.keystroke.key.as_str() == "escape" {
                             cx.stop_propagation();
+                            if let Some(sheet) = &mut this.surfaces.add
+                                && sheet.dir_menu_open
+                            {
+                                sheet.dir_menu_open = false;
+                                sheet.dir_menu_opened_at = None;
+                                cx.notify();
+                                return;
+                            }
                             this.close_add(window, cx);
                         }
                     }))
@@ -3368,6 +3680,7 @@ impl Shell {
                     .child(body)
                     .child(footer),
             )
+            .when_some(dir_menu, |this, menu| this.child(menu))
             .into_any_element()
     }
 

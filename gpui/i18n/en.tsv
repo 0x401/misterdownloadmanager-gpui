@@ -145,3 +145,8 @@
 	File name column	File name column
 @plural	Selected {n} file, {size} total|Selected {n} files, {size} total	Selected {n} file, {size} total|Selected {n} files, {size} total
 	File name	File name
+	Download to:	Download to:
+	Store to:	Store to:
+	Desktop	Desktop
+	Movies	Movies
+	Documents	Documents

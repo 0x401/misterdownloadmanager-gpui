@@ -147,3 +147,8 @@
 	File name column	文件名称
 @plural	Selected {n} file, {size} total|Selected {n} files, {size} total	已选中{n}个文件，共{size}
 	File name	文件名
+	Download to:	下载到:
+	Store to:	存储到:
+	Desktop	桌面
+	Movies	影片
+	Documents	文稿

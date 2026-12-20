@@ -666,6 +666,7 @@ pub struct Shell {
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = self.tokens();
+        let window_size = window.bounds().size;
         let confirm_dialog = self
             .surfaces
             .confirm_dialog
@@ -675,7 +676,7 @@ impl Render for Shell {
             .surfaces
             .add
             .as_ref()
-            .map(|s| self.add_sheet(&t, s, cx));
+            .map(|s| self.add_sheet(&t, s, window_size.width, window_size.height, cx));
         let duplicate = self
             .surfaces
             .duplicate

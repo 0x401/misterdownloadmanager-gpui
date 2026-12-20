@@ -93,6 +93,8 @@ pub struct Tokens {
     pub dialog_disabled_bg: Rgba,
     /// A disabled type checkbox in the BT dialog (#EDEDED).
     pub dialog_disabled_field: Rgba,
+    /// The selected row of the save-folder dropdown (macOS/Thunder #44ACFE).
+    pub dialog_select: Rgba,
 }
 
 /// Light: Thunder's palette — white canvas, a cool grey sidebar, one blue
@@ -141,6 +143,7 @@ pub fn light() -> Tokens {
         dialog_accent: rgb(0x0a81ff),
         dialog_disabled_bg: rgb(0xededed),
         dialog_disabled_field: rgb(0xededed),
+        dialog_select: rgb(0x44acfe),
     }
 }
 
@@ -192,6 +195,7 @@ pub fn dark() -> Tokens {
         dialog_accent: rgb(0x0a81ff),
         dialog_disabled_bg: rgb(0x2c2c2d),
         dialog_disabled_field: rgb(0x2c2c2d),
+        dialog_select: rgb(0x0a84ff),
     }
 }
 

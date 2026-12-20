@@ -172,6 +172,10 @@ pub struct Settings {
     /// 立即下载 is pressed); on brings the old automatic parsing back.
     #[serde(default)]
     pub add_auto_parse: bool,
+    /// The new-task dialog's save folder dropdown: recently used folders,
+    /// newest first (MDM's own; Thunder shows common and recent locations).
+    #[serde(default)]
+    pub recent_add_dirs: Vec<PathBuf>,
     /// The original's queue-panel choices: this build has no separate panel,
     /// but the choices are kept for its own `downloads.json`.
     #[serde(default = "on_by_default")]
@@ -814,6 +818,7 @@ impl Default for Settings {
             only_add_to_queue: false,
             start_immediately: true,
             add_auto_parse: false,
+            recent_add_dirs: Vec::new(),
             queue_panel_later: true,
             queue_panel_batch: true,
             ignore_mtime: false,
@@ -1728,6 +1733,8 @@ mod tests {
             hold_popups: false,
             only_add_to_queue: true,
             start_immediately: false,
+            add_auto_parse: false,
+            recent_add_dirs: vec![PathBuf::from("/tmp/somewhere-else")],
             queue_panel_later: false,
             queue_panel_batch: false,
             ignore_mtime: true,

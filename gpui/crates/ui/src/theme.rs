@@ -20,9 +20,29 @@ pub fn apply(cx: &mut App, dark: bool) {
 /// tint stays near Thunder's charcoal sidebar over a dark desktop.
 pub fn sidebar_bg(dark: bool) -> Rgba {
     if dark {
-        rgba(0x4a4b4cd8)
+        rgba(0x28292ad8)
     } else {
         rgba(0xe9eaebd8)
+    }
+}
+
+/// Unselected main-sidebar label and Lucide icon color: #1A1A1A on the light
+/// frosted sidebar, #B2B2B3 on the dark one (sampled from Thunder over black).
+pub fn sidebar_fg(dark: bool) -> Rgba {
+    if dark {
+        rgb(0xb2b2b3)
+    } else {
+        rgb(0x1a1a1a)
+    }
+}
+
+/// Brand heading in the main sidebar: dark ink in light mode, Thunder's
+/// near-white #ECF6FF in dark mode (unselected rows use [`sidebar_fg`]).
+pub fn sidebar_brand_fg(dark: bool) -> Rgba {
+    if dark {
+        rgb(0xecf6ff)
+    } else {
+        rgb(0x1a1a1a)
     }
 }
 

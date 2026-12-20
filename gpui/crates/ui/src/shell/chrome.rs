@@ -35,6 +35,7 @@ impl Shell {
     ) -> Stateful<Div> {
         let t = *t;
         let selected_fg = theme::sidebar_selected_fg();
+        let idle_fg = theme::sidebar_fg(self.dark);
         let entity = cx.entity();
         let icon_el: AnyElement = match icon {
             NavIcon::Thunder(path) => img(path)
@@ -44,7 +45,7 @@ impl Shell {
                 .into_any_element(),
             NavIcon::Lucide(name) => Icon::new(name)
                 .with_size(px(24.))
-                .text_color(if active { selected_fg } else { t.sidebar_fg })
+                .text_color(if active { selected_fg } else { idle_fg })
                 .into_any_element(),
         };
         h_flex()
@@ -70,7 +71,7 @@ impl Shell {
                     .flex_1()
                     .text_size(rems(0.9375))
                     .font_semibold()
-                    .text_color(if active { selected_fg } else { t.sidebar_fg })
+                    .text_color(if active { selected_fg } else { idle_fg })
                     .child(label),
             )
             .when(!count.is_empty() && count != "0", |this| {
@@ -113,7 +114,7 @@ impl Shell {
                     .mt(px(10.))
                     .text_size(rems(0.875))
                     .font_semibold()
-                    .text_color(t.sidebar_fg)
+                    .text_color(theme::sidebar_brand_fg(self.dark))
                     .child("Mister Download Manager"),
             )
             .child(

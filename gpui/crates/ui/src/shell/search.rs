@@ -93,9 +93,10 @@ fn matches_query(task: &Task, query: &str) -> bool {
     if query.is_empty() {
         return true;
     }
+    // Only the visible task name counts as a hit: matching the stored source
+    // URL or host made every URL with an "s" (or "http") show up for queries
+    // whose keyword never appeared in the list at all.
     task.name.to_lowercase().contains(&query)
-        || task.host.to_lowercase().contains(&query)
-        || task.source.to_lowercase().contains(&query)
 }
 
 /// Byte ranges of every case-insensitive occurrence of `query` in `text`,
@@ -237,10 +238,17 @@ impl Shell {
             .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                 close_shell.update(cx, |shell, cx| shell.close_search(window, cx));
             });
-        let card = v_flex()
+        let has_query = !self.query.trim().is_empty();
+        let mut card = v_flex()
             .relative()
             .w(px(POPUP_WIDTH))
-            .h(px(POPUP_HEIGHT))
+            // Thunder's search window is just the input row until something
+            // is typed; clearing the text collapses it back to that row.
+            .h(px(if has_query {
+                POPUP_HEIGHT
+            } else {
+                HEADER_HEIGHT
+            }))
             .rounded(px(18.))
             .bg(t.surface)
             .overflow_hidden()
@@ -254,17 +262,20 @@ impl Shell {
                 .blur_radius(px(48.))
                 .spread_radius(px(0.)),
             ])
-            .child(self.search_header(t, cx))
-            .child(
-                div()
-                    .w_full()
-                    .flex_shrink_0()
-                    .pl(px(EDGE_PAD))
-                    .pr(px(EDGE_PAD))
-                    .child(div().w_full().h(px(1.)).bg(t.border)),
-            )
-            .child(self.search_tabs(t, cx))
-            .child(self.search_body(t, cx));
+            .child(self.search_header(t, cx));
+        if has_query {
+            card = card
+                .child(
+                    div()
+                        .w_full()
+                        .flex_shrink_0()
+                        .pl(px(EDGE_PAD))
+                        .pr(px(EDGE_PAD))
+                        .child(div().w_full().h(px(1.)).bg(t.border)),
+                )
+                .child(self.search_tabs(t, cx))
+                .child(self.search_body(t, cx));
+        }
         div()
             .absolute()
             .inset_0()
@@ -392,9 +403,6 @@ impl Shell {
     /// The results area: empty prompt or sections of 正在下载 / 已完成 / 回收站.
     fn search_body(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let query = self.query.trim().to_owned();
-        if query.is_empty() {
-            return self.search_empty(t, tr("Search downloads"));
-        }
         let sections = self.search_sections(&query);
         if sections.is_empty() {
             return self.search_empty(t, tr("No matching downloads"));
@@ -581,8 +589,18 @@ impl Shell {
 
 #[cfg(test)]
 mod tests {
-    use super::{highlight_ranges, SearchTab};
-    use mdm_core::Category;
+    use super::{highlight_ranges, matches_query, SearchTab};
+    use mdm_core::{Category, Task};
+
+    #[test]
+    fn search_matches_only_the_visible_task_name() {
+        let mut task = Task::new(1, "report.pdf", "/tmp");
+        task.host = "example.com".into();
+        task.source = "https://example.com/path?sid=s".into();
+        assert!(matches_query(&task, "PDF"));
+        assert!(!matches_query(&task, "example"));
+        assert!(!matches_query(&task, "s"));
+    }
 
     #[test]
     fn highlight_ranges_find_every_occurrence() {

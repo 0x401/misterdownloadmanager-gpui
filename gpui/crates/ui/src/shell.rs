@@ -71,8 +71,8 @@ pub enum View {
     Unfinished,
     Done,
     Failed,
-    /// Thunder's 回收站 tab. Removed downloads are not kept yet, so it holds
-    /// nothing; the view exists so the tab strip and empty state match.
+    /// Thunder's 回收站 tab: rows put in the software recycle bin, still in
+    /// the list and restorable, with their files untouched.
     Trash,
     /// One of the six built-in categories, with the user's name if renamed.
     Category(Category),
@@ -97,12 +97,12 @@ impl View {
     /// custom one is for the sidebar's own list, so it matches nothing here.
     pub fn matches(&self, task: &Task) -> bool {
         match self {
-            View::All => true,
-            View::Unfinished => task.status != Status::Done,
-            View::Done => task.status == Status::Done,
-            View::Failed => task.status == Status::Failed,
-            View::Trash => false,
-            View::Category(category) => task.category == *category,
+            View::All => !task.trashed,
+            View::Unfinished => !task.trashed && task.status != Status::Done,
+            View::Done => !task.trashed && task.status == Status::Done,
+            View::Failed => !task.trashed && task.status == Status::Failed,
+            View::Trash => task.trashed,
+            View::Category(category) => !task.trashed && task.category == *category,
             View::Custom(_) => false,
         }
     }
@@ -1970,7 +1970,7 @@ impl Shell {
             Some(mdm_core::Action::Start) => {
                 // The whole queue may go: everything stopped or waiting starts.
                 for at in 0..self.tasks.len() {
-                    if !self.tasks[at].status.is_active() {
+                    if !self.tasks[at].trashed && !self.tasks[at].status.is_active() {
                         if let Some(slot) = self.tasks.get_mut(at) {
                             slot.status = Status::Queued;
                         }
@@ -2247,7 +2247,7 @@ impl Shell {
     pub(crate) fn total_rate(&self) -> u64 {
         self.tasks
             .iter()
-            .filter(|t| t.status.is_active())
+            .filter(|t| !t.trashed && t.status.is_active())
             .map(|t| t.rate)
             .sum()
     }

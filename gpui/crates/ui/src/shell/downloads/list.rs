@@ -209,6 +209,7 @@ fn task_row(
     t: Tokens,
 ) -> AnyElement {
     let id = task.id;
+    let in_trash = matches!(view, View::Trash);
     let done = task.status == Status::Done;
     // Thunder dims finished rows whose file is gone (已删除) and offers a
     // single broom button to drop the stale entry.
@@ -237,8 +238,26 @@ fn task_row(
         status_label = tr("Deleted").to_owned();
         status_color = t.text_tertiary;
     }
-    let retry = task.retry_text(std::time::Instant::now());
-    let is_running = task.status == Status::Running && !missing && retry.is_none();
+    if in_trash {
+        let deleted = tr("Deleted");
+        status_label = if task.trashed_at > 0 {
+            use chrono::TimeZone as _;
+            match chrono::Local.timestamp_opt(task.trashed_at as i64, 0).single() {
+                Some(at) => format!("{} {deleted}", at.format("%Y/%m/%d %H:%M")),
+                None => deleted.to_owned(),
+            }
+        } else {
+            deleted.to_owned()
+        };
+        status_color = t.text_secondary;
+    }
+    let retry = if in_trash {
+        None
+    } else {
+        task.retry_text(std::time::Instant::now())
+    };
+    let is_running =
+        task.status == Status::Running && !missing && !in_trash && retry.is_none();
     let status_inner: AnyElement = if let Some(retry) = retry {
         div().child(retry).into_any_element()
     } else if is_running {
@@ -277,6 +296,7 @@ fn task_row(
             id,
             index,
             task.dir.clone(),
+            task.reveal_target(),
             def,
             t,
         ));
@@ -623,6 +643,7 @@ fn row_action_button(
     id: u64,
     index: usize,
     dir: std::path::PathBuf,
+    reveal: std::path::PathBuf,
     def: RowActionDef,
     t: Tokens,
 ) -> AnyElement {
@@ -630,7 +651,10 @@ fn row_action_button(
     let kind = def.kind;
     let hover_shell = shell.clone();
     let click_shell = shell;
-    div()
+    let tip_bounds: std::rc::Rc<std::cell::Cell<Option<gpui_kit::Bounds<Pixels>>>> =
+        std::rc::Rc::new(std::cell::Cell::new(None));
+    let bounds_cell = tip_bounds.clone();
+    let button = div()
         .id(gpui_kit::SharedString::from(format!(
             "row-action-{id}-{kind:?}"
         )))
@@ -649,7 +673,16 @@ fn row_action_button(
             let tip = tip.to_string();
             hover_shell.update(cx, |shell, cx| {
                 if *hovered {
-                    shell.hover_tip = Some((tip.clone(), window.mouse_position()));
+                    let at = tip_bounds
+                        .get()
+                        .map(|bounds| {
+                            gpui_kit::point(
+                                bounds.origin.x + bounds.size.width / 2.0,
+                                bounds.origin.y + bounds.size.height / 2.0,
+                            )
+                        })
+                        .unwrap_or_else(|| window.mouse_position());
+                    shell.hover_tip = Some((tip.clone(), at));
                 } else if shell
                     .hover_tip
                     .as_ref()
@@ -672,9 +705,15 @@ fn row_action_button(
                 RowActionKind::Open => click_shell.update(cx, |shell, cx| {
                     shell.menu_do(MenuAction::Open, vec![id], window, cx)
                 }),
-                RowActionKind::Folder => shell::open_with(&dir, true),
+                RowActionKind::Folder => {
+                    // Single-file rows locate the file itself; folder rows
+                    // (torrents, galleries) locate their folder. Fall back to
+                    // the folder while a file does not exist yet.
+                    let target = if reveal.exists() { &reveal } else { &dir };
+                    shell::open_with(target, true);
+                }
                 RowActionKind::Trash => click_shell.update(cx, |shell, cx| {
-                    shell.ask_delete(vec![id], false, window, cx)
+                    shell.move_to_trash(&[id], cx)
                 }),
                 RowActionKind::ClearInvalid => {
                     click_shell.update(cx, |shell, cx| {
@@ -682,10 +721,23 @@ fn row_action_button(
                         cx.notify();
                     })
                 }
-                RowActionKind::Restore | RowActionKind::Remove => {}
+                RowActionKind::Restore => click_shell.update(cx, |shell, cx| {
+                    shell.restore_rows(&[id], cx)
+                }),
+                RowActionKind::Remove => click_shell.update(cx, |shell, cx| {
+                    shell.remove_rows(&[id], cx)
+                }),
             }
         })
-        .child(img(def.icon).w(px(26.)).h(px(26.)))
+        .child(img(def.icon).w(px(26.)).h(px(26.)));
+    div()
+        .flex_shrink_0()
+        .on_children_prepainted(move |bounds, _window, _cx| {
+            if let Some(bounds) = bounds.first() {
+                bounds_cell.set(Some(*bounds));
+            }
+        })
+        .child(button)
         .into_any_element()
 }
 
@@ -766,6 +818,7 @@ fn handle_click(
         if double {
             if let Some(task) = shell.tasks.get(index)
                 && task.status == Status::Done
+                && !task.trashed
             {
                 shell::open_with(&task.path(), false);
             }

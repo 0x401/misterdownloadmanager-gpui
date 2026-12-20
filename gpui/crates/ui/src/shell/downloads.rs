@@ -499,6 +499,9 @@ impl Shell {
         let Some(task) = self.tasks.get(at).cloned() else {
             return;
         };
+        if task.trashed {
+            return;
+        }
         // Started by hand: it no longer waits to start again by itself (#2694),
         // nor for a new address: this try tells if the old one still fails (#1744).
         if let Some(slot) = self.tasks.get_mut(at) {
@@ -633,6 +636,9 @@ impl Shell {
         let Some(task) = self.tasks.get(at) else {
             return;
         };
+        if task.trashed {
+            return;
+        }
         if task.status.is_active() || task.status == Status::Queued {
             self.stop_at(at, cx);
         } else {
@@ -661,7 +667,17 @@ impl Shell {
     /// ⌘O / ⌘R: open the focused file, or show it in its folder.
     pub(crate) fn open_selected(&mut self, reveal: bool) {
         if let Some(task) = self.shown() {
-            open_with(&task.path(), reveal);
+            if reveal {
+                let target = task.reveal_target();
+                let target = if target.exists() {
+                    target
+                } else {
+                    task.dir.clone()
+                };
+                open_with(&target, true);
+            } else {
+                open_with(&task.path(), false);
+            }
         }
     }
     /// Upstream's question: one download, a named download, or many, with the
@@ -848,6 +864,96 @@ impl Shell {
         }
         window.push_notification(Notification::error(text).title(tr("Delete")), cx);
     }
+    /// 放入回收站: stop the row without deleting any local file, flag it as
+    /// trashed so only the recycle-bin tab shows it, and persist. No
+    /// confirmation is asked and nothing on disk is touched.
+    pub(crate) fn move_to_trash(&mut self, ids: &[u64], cx: &mut Context<Self>) {
+        let before = self.row_ids();
+        let mut changed = false;
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|elapsed| elapsed.as_secs())
+            .unwrap_or(0);
+        for &id in ids {
+            let Some(at) = self
+                .tasks
+                .iter()
+                .position(|task| task.id == id && !task.trashed)
+            else {
+                continue;
+            };
+            // Stop engines/share without removing files. Done rows keep their
+            // status (and still show under 已完成 once restored).
+            self.stop_at(at, cx);
+            if let Some(task) = self.tasks.get_mut(at) {
+                task.trashed = true;
+                task.trashed_at = now;
+                task.retry = None;
+                task.rate = 0;
+                task.upload_rate = 0;
+                task.connections = 0;
+            }
+            if self.detail_panel == Some(id) {
+                self.detail_panel = None;
+            }
+            changed = true;
+        }
+        if !changed {
+            return;
+        }
+        let after = self.row_ids();
+        self.selection.after_removal(&before, &after);
+        if after.is_empty() {
+            self.selection = Selection::default();
+        }
+        self.hover_tip = None;
+        self.hover_row = None;
+        self.persist();
+        cx.notify();
+    }
+
+    /// 还原任务: take rows out of the software recycle bin. They return to
+    /// 已完成 or 正在下载 by their kept status; stopped rows stay paused.
+    pub(crate) fn restore_rows(&mut self, ids: &[u64], cx: &mut Context<Self>) {
+        let before = self.row_ids();
+        let mut changed = false;
+        for task in &mut self.tasks {
+            if task.trashed && ids.contains(&task.id) {
+                task.trashed = false;
+                task.trashed_at = 0;
+                changed = true;
+            }
+        }
+        if !changed {
+            return;
+        }
+        let after = self.row_ids();
+        self.selection.after_removal(&before, &after);
+        if after.is_empty() {
+            self.selection = Selection::default();
+        }
+        self.hover_tip = None;
+        self.hover_row = None;
+        self.persist();
+        cx.notify();
+    }
+
+    /// 清空回收站: forget every trashed row without touching local files.
+    /// Returns how many rows were cleared.
+    pub(crate) fn empty_trash(&mut self, cx: &mut Context<Self>) -> usize {
+        let ids: Vec<u64> = self
+            .tasks
+            .iter()
+            .filter(|task| task.trashed)
+            .map(|task| task.id)
+            .collect();
+        if ids.is_empty() {
+            return 0;
+        }
+        self.remove_rows(&ids, cx);
+        ids.len()
+    }
+
     /// Take the row at `at` out of the list.
     pub(crate) fn remove_at(&mut self, at: usize, cx: &mut Context<Self>) {
         if at >= self.tasks.len() {
@@ -888,6 +994,8 @@ impl Shell {
         if after.is_empty() {
             self.selection = Selection::default();
         }
+        self.hover_tip = None;
+        self.hover_row = None;
         self.persist();
         cx.notify();
     }
@@ -906,6 +1014,11 @@ impl Shell {
         }
         let after = self.row_ids();
         self.selection.after_removal(&before, &after);
+        if self.detail_panel.is_some_and(|id| ids.contains(&id)) {
+            self.detail_panel = None;
+        }
+        self.hover_tip = None;
+        self.hover_row = None;
         self.persist();
         cx.notify();
     }
@@ -1085,9 +1198,13 @@ impl Shell {
     pub(crate) fn count(&self, keep: impl Fn(Status) -> bool) -> String {
         self.tasks
             .iter()
-            .filter(|t| keep(t.status))
+            .filter(|t| !t.trashed && keep(t.status))
             .count()
             .to_string()
+    }
+    /// How many rows sit in Mister Download Manager's recycle bin.
+    pub(crate) fn trash_count(&self) -> usize {
+        self.tasks.iter().filter(|t| t.trashed).count()
     }
     /// Adds a download to the list. It runs when a slot is free: the list may
     /// hold more downloads than the settings let run at once.
@@ -1502,7 +1619,7 @@ impl Shell {
         let mut active = self
             .tasks
             .iter()
-            .filter(|task| task.status.is_active())
+            .filter(|task| !task.trashed && task.status.is_active())
             .count();
         if active >= limit {
             return;
@@ -1514,7 +1631,9 @@ impl Shell {
             .tasks
             .iter()
             .enumerate()
-            .filter(|(_, task)| task.status == Status::Queued && !task.source.is_empty())
+            .filter(|(_, task)| {
+                !task.trashed && task.status == Status::Queued && !task.source.is_empty()
+            })
             .filter(|(_, task)| !self.jobs().iter().any(|job| job.id() == task.id))
             .map(|(ix, _)| ix)
             .collect();
@@ -3483,7 +3602,7 @@ impl Shell {
         let hover_tip = self
             .hover_tip
             .as_ref()
-            .map(|(text, at)| self.hover_tip_view(t, text, *at));
+            .map(|(text, at)| self.hover_tip_view(t, text, *at, bounds.width));
         let row_menu = if self.row_menu.is_some() {
             Some(self.row_menu_view(t, cx, bounds.width, bounds.height))
         } else {
@@ -3599,7 +3718,7 @@ impl Shell {
                 let count = match &view {
                     View::Unfinished => self.count(|s| s != Status::Done),
                     View::Done => self.count(|s| s == Status::Done),
-                    View::Trash => String::new(),
+                    View::Trash => self.trash_count().to_string(),
                     View::Failed => self.count(|s| s == Status::Failed),
                     View::All => self.tasks.len().to_string(),
                     View::Category(_) | View::Custom(_) => String::new(),
@@ -3738,18 +3857,18 @@ impl Shell {
         let is_done = matches!(view, View::Done);
         let is_trash = matches!(view, View::Trash);
         let show_pills = !is_done && !is_trash;
-        let has_idle = self
-            .tasks
-            .iter()
-            .any(|task| matches!(task.status, Status::Paused | Status::Failed));
-        let has_active = self
-            .tasks
-            .iter()
-            .any(|task| task.status.is_active() || task.status == Status::Queued);
+        let has_idle = self.tasks.iter().any(|task| {
+            !task.trashed && matches!(task.status, Status::Paused | Status::Failed)
+        });
+        let has_active = self.tasks.iter().any(|task| {
+            !task.trashed && (task.status.is_active() || task.status == Status::Queued)
+        });
         let heading: Option<AnyElement> = if is_unfinished {
             unfinished_heading(
                 self.total_rate(),
-                self.tasks.iter().any(|task| task.status != Status::Done),
+                self.tasks
+                    .iter()
+                    .any(|task| !task.trashed && task.status != Status::Done),
             )
             .map(|text| {
                 div()
@@ -3891,11 +4010,14 @@ impl Shell {
                         t,
                     )
                     .on_click(move |_, window, cx| {
-                        empty_shell.update(cx, |_shell, _cx| {});
-                        window.push_notification(
-                            Notification::info(tr("The recycle bin is empty")),
-                            cx,
-                        );
+                        let removed =
+                            empty_shell.update(cx, |shell, cx| shell.empty_trash(cx));
+                        if removed == 0 {
+                            window.push_notification(
+                                Notification::info(tr("The recycle bin is empty")),
+                                cx,
+                            );
+                        }
                     }),
                 )
                 .child(
@@ -4360,14 +4482,23 @@ impl Shell {
         .into_any_element()
     }
 
-    fn hover_tip_view(&self, t: &Tokens, text: &str, at: Point<Pixels>) -> AnyElement {
+    fn hover_tip_view(
+        &self,
+        t: &Tokens,
+        text: &str,
+        at: Point<Pixels>,
+        window_w: Pixels,
+    ) -> AnyElement {
+        // Centred on the hovered action icon's own centre (not the mouse
+        // pointer), sitting a fixed 6px above its 30px button.
         let approx = text
             .chars()
-            .map(|c| if c.is_ascii() { 6.5 } else { 13.0 })
+            .map(|c| if c.is_ascii() { 6.5 } else { 12.0 })
             .sum::<f32>()
             + 18.0;
-        let x = (at.x - px(approx / 2.0)).max(px(8.));
-        let y = (at.y - px(42.)).max(px(8.));
+        let max_x = (window_w - px(approx + 8.)).max(px(8.));
+        let x = (at.x - px(approx / 2.0)).max(px(8.)).min(max_x);
+        let y = (at.y - px(45.)).max(px(8.));
         deferred(
             anchored()
                 .position(point(x, y))
@@ -4439,9 +4570,15 @@ impl Shell {
             MenuAction::Reveal => {
                 for task in tasks
                     .iter()
-                    .filter(|task| task.status == Status::Done || task.torrent_id.is_some())
+                    .filter(|task| task.status == Status::Done || task.is_folder_download())
                 {
-                    open_with(&task.path(), true);
+                    let target = task.reveal_target();
+                    let target = if target.exists() {
+                        target
+                    } else {
+                        task.dir.clone()
+                    };
+                    open_with(&target, true);
                 }
             }
             MenuAction::CopyLink => {
@@ -4524,8 +4661,46 @@ impl Shell {
                 self.open_share_limits(first.id, window, cx);
             }
             MenuAction::DeleteMissing => self.ask_delete_missing(window, cx),
-            MenuAction::Trash => self.ask_delete(ids, true, window, cx),
-            MenuAction::Remove => self.ask_delete(ids, false, window, cx),
+            MenuAction::Trash => {
+                let live: Vec<u64> = ids
+                    .iter()
+                    .copied()
+                    .filter(|id| {
+                        self.tasks
+                            .iter()
+                            .any(|task| task.id == *id && !task.trashed)
+                    })
+                    .collect();
+                if !live.is_empty() {
+                    self.ask_delete(live, true, window, cx);
+                }
+            }
+            MenuAction::Remove => {
+                let trashed: Vec<u64> = ids
+                    .iter()
+                    .copied()
+                    .filter(|id| {
+                        self.tasks
+                            .iter()
+                            .any(|task| task.id == *id && task.trashed)
+                    })
+                    .collect();
+                if !trashed.is_empty() {
+                    self.remove_rows(&trashed, cx);
+                }
+                let live: Vec<u64> = ids
+                    .iter()
+                    .copied()
+                    .filter(|id| {
+                        self.tasks
+                            .iter()
+                            .any(|task| task.id == *id && !task.trashed)
+                    })
+                    .collect();
+                if !live.is_empty() {
+                    self.ask_delete(live, false, window, cx);
+                }
+            }
             MenuAction::TaskDetails => {
                 if let Some(id) = ids.first().copied() {
                     self.open_task_details(id, cx);

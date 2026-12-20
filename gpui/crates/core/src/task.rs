@@ -405,6 +405,13 @@ pub struct Task {
     /// Redownload leaves the old file as it was. Cleared once done.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub replace_file: Option<PathBuf>,
+    /// In Mister Download Manager's own recycle bin: hidden from the normal
+    /// lists, stopped, and with its local files left untouched.
+    #[serde(default)]
+    pub trashed: bool,
+    /// When the row was put in that recycle bin, in Unix seconds (0 = unset).
+    #[serde(default)]
+    pub trashed_at: u64,
 }
 
 impl Task {
@@ -461,6 +468,8 @@ impl Task {
             upload_rate: 0,
             active_ms: 0,
             replace_file: None,
+            trashed: false,
+            trashed_at: 0,
         }
     }
 
@@ -554,6 +563,25 @@ impl Task {
     /// The path the file will have when it is done.
     pub fn path(&self) -> PathBuf {
         self.dir.join(&self.name)
+    }
+
+    /// Whether this row stands for a folder (a torrent or a gallery) rather
+    /// than one file. "Open folder" reveals that folder for these rows and
+    /// the single file itself for everything else.
+    pub fn is_folder_download(&self) -> bool {
+        self.torrent_id.is_some()
+            || self.torrent_hash.is_some()
+            || self.gallery_id.is_some()
+    }
+
+    /// What "Open folder" reveals in the file manager: the row's own folder
+    /// for a folder download, else the single file's path.
+    pub fn reveal_target(&self) -> PathBuf {
+        if self.is_folder_download() {
+            self.dir.clone()
+        } else {
+            self.path()
+        }
     }
 
     /// Is this row still bringing bytes in? A finished torrent that is only
@@ -1175,5 +1203,26 @@ mod drag_tests {
             vec![(root.join("file.bin"), false), (root.join("folder"), true)]
         );
         let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+#[cfg(test)]
+mod reveal_tests {
+    use super::*;
+
+    #[test]
+    fn single_file_reveals_the_file_and_torrents_reveal_the_folder() {
+        let file = Task::new(1, "clip.mp4", "/Users/x/Downloads");
+        assert!(!file.is_folder_download());
+        assert_eq!(file.reveal_target(), PathBuf::from("/Users/x/Downloads/clip.mp4"));
+
+        let mut torrent = Task::new(2, "Show", "/Users/x/Downloads/Show");
+        torrent.torrent_id = Some(7);
+        assert!(torrent.is_folder_download());
+        assert_eq!(torrent.reveal_target(), PathBuf::from("/Users/x/Downloads/Show"));
+
+        let mut by_hash = Task::new(3, "Release", "/Users/x/Downloads/Release");
+        by_hash.torrent_hash = Some("abc".into());
+        assert_eq!(by_hash.reveal_target(), PathBuf::from("/Users/x/Downloads/Release"));
     }
 }

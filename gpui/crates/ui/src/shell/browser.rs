@@ -276,7 +276,11 @@ impl Shell {
                     self.video_outdated = false;
                     if lookup.qualities.is_empty() {
                         self.video_state = tr("No video this can download on that page").into();
+                        if let Some(sheet) = &mut self.surfaces.add {
+                            sheet.video_checked.clear();
+                        }
                     } else {
+                        let quality_count = lookup.qualities.len();
                         // The best match comes first. Name the file after the
                         // page title with that format's extension, and select
                         // it so the single Download button knows what to get.
@@ -292,6 +296,10 @@ impl Shell {
                         let sub_embed = self.settings.video_subs.embed;
                         if let Some(sheet) = &mut self.surfaces.add {
                             sheet.quality_index = Some(0);
+                            sheet.video_checked = vec![false; quality_count];
+                            if let Some(first) = sheet.video_checked.first_mut() {
+                                *first = true;
+                            }
                             sheet.subtitle_index = sub_pick;
                             sheet.embed_subs = sub_embed;
                             sheet.filename = suggested.clone();
@@ -308,6 +316,9 @@ impl Shell {
                 mdm_core::video::Event::Lookup(Err(failure)) => {
                     self.video_state = failure.message;
                     self.video_lookup = None;
+                    if let Some(sheet) = &mut self.surfaces.add {
+                        sheet.video_checked.clear();
+                    }
                     self.video_runtime_missing = false;
                     self.video_outdated = failure.outdated_system_ytdlp;
                     if let Some(sheet) = &mut self.surfaces.add {

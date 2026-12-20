@@ -68,6 +68,7 @@ fn pill_danger_button(
     id: &'static str,
     icon: &'static str,
     label: &'static str,
+    enabled: bool,
     t: &Tokens,
 ) -> Stateful<Div> {
     let t = *t;
@@ -83,8 +84,10 @@ fn pill_danger_button(
         .bg(t.neutral_soft)
         .text_size(rems(0.8125))
         .text_color(t.danger_action)
-        .cursor_pointer()
-        .hover(move |s| s.bg(t.track))
+        .when(enabled, |this| {
+            this.cursor_pointer().hover(move |s| s.bg(t.track))
+        })
+        .when(!enabled, |this| this.opacity(0.45))
         .child(img(icon).w(px(18.)).h(px(18.)))
         .child(label)
 }
@@ -104,7 +107,6 @@ fn done_filter_item(
         .items_center()
         .cursor_pointer()
         .rounded(px(6.))
-        .mx(px(6.))
         .w_full()
         .hover(move |s| s.bg(t.neutral_soft))
         .child(
@@ -159,7 +161,6 @@ fn sort_menu_item(
         .items_center()
         .cursor_pointer()
         .rounded(px(6.))
-        .mx(px(6.))
         .hover(move |s| s.bg(t.neutral_soft))
         .child(div().w(px(18.)).flex().justify_center().flex_shrink_0().when(checked, |this| {
             this.child(
@@ -3616,7 +3617,10 @@ impl Shell {
         let tabs = self.download_tabs(t, cx);
         let bounds = window.bounds().size;
         let toolbar = self.download_toolbar(t, cx);
-        let sort_menu = if self.sort_menu_open && !matches!(view, View::Done) {
+        let sort_menu = if self.sort_menu_open
+            && !matches!(view, View::Done)
+            && !self.visible().is_empty()
+        {
             Some(self.sort_menu(t, cx, bounds.width, bounds.height))
         } else {
             None
@@ -3626,7 +3630,11 @@ impl Shell {
         } else {
             None
         };
-        let filter_menu = if self.done_filter_open && matches!(view, View::Done) {
+        let has_done = self
+            .tasks
+            .iter()
+            .any(|task| !task.trashed && task.status == Status::Done);
+        let filter_menu = if self.done_filter_open && matches!(view, View::Done) && has_done {
             Some(self.done_filter_menu(t, cx, bounds.width))
         } else {
             None
@@ -3889,12 +3897,28 @@ impl Shell {
         let is_done = matches!(view, View::Done);
         let is_trash = matches!(view, View::Trash);
         let show_pills = !is_done && !is_trash;
-        let has_idle = self.tasks.iter().any(|task| {
-            !task.trashed && matches!(task.status, Status::Paused | Status::Failed)
+        let visible = self.visible();
+        let has_rows = !visible.is_empty();
+        let has_idle = visible.iter().any(|ix| {
+            self.tasks.get(*ix).is_some_and(|task| {
+                !task.trashed && matches!(task.status, Status::Paused | Status::Failed)
+            })
         });
-        let has_active = self.tasks.iter().any(|task| {
-            !task.trashed && (task.status.is_active() || task.status == Status::Queued)
+        let has_active = visible.iter().any(|ix| {
+            self.tasks.get(*ix).is_some_and(|task| {
+                !task.trashed
+                    && (task.status.is_active() || task.status == Status::Queued)
+            })
         });
+        // 已完成 keeps its filter usable even when a filter shows nothing, as
+        // long as the tab has completed rows to filter; 清除失效任务 needs at
+        // least one finished row whose file is gone; 回收站 needs rows to clear.
+        let has_done = self
+            .tasks
+            .iter()
+            .any(|task| !task.trashed && task.status == Status::Done);
+        let has_invalid = !self.missing_rows().is_empty();
+        let has_trash = self.trash_count() > 0;
         let heading: Option<AnyElement> = if is_unfinished {
             unfinished_heading(
                 self.total_rate(),
@@ -3972,8 +3996,10 @@ impl Shell {
                         has_idle,
                         t,
                     )
-                    .on_click(move |_, _, cx| {
-                        start_shell.update(cx, |shell, cx| shell.start_all_visible(cx));
+                    .when(has_idle, move |this| {
+                        this.on_click(move |_, _, cx| {
+                            start_shell.update(cx, |shell, cx| shell.start_all_visible(cx));
+                        })
                     }),
                 )
                 .child(
@@ -3984,8 +4010,10 @@ impl Shell {
                         has_active,
                         t,
                     )
-                    .on_click(move |_, _, cx| {
-                        pause_shell.update(cx, |shell, cx| shell.pause_all_visible(cx));
+                    .when(has_active, move |this| {
+                        this.on_click(move |_, _, cx| {
+                            pause_shell.update(cx, |shell, cx| shell.pause_all_visible(cx));
+                        })
                     }),
                 )
                 .child(
@@ -3998,38 +4026,45 @@ impl Shell {
                             }
                         })
                         .child(
-                            pill_button("download-sort", sort_icon, sort_label, true, t)
+                            pill_button("download-sort", sort_icon, sort_label, has_rows, t)
                                 .ml(px(0.))
-                                .on_click(move |_, _, cx| {
-                                    sort_shell.update(cx, |shell, cx| {
-                                        shell.sort_menu_open = !shell.sort_menu_open;
-                                        cx.notify();
-                                    });
+                                .when(has_rows, move |this| {
+                                    this.on_click(move |_, _, cx| {
+                                        sort_shell.update(cx, |shell, cx| {
+                                            shell.sort_menu_open = !shell.sort_menu_open;
+                                            cx.notify();
+                                        });
+                                    })
                                 }),
                         ),
                 )
             })
             .when(is_done, |this| {
                 this.child(
-                    pill_button("done-filter", filter_icon, self.done_filter.label(), true, t).on_click(
-                        move |_, _, cx| {
-                            filter_shell.update(cx, |shell, cx| {
-                                shell.done_filter_open = !shell.done_filter_open;
-                                cx.notify();
-                            });
-                        },
-                    ),
+                    pill_button("done-filter", filter_icon, self.done_filter.label(), has_done, t)
+                        .when(has_done, move |this| {
+                            this.on_click(move |_, _, cx| {
+                                filter_shell.update(cx, |shell, cx| {
+                                    shell.done_filter_open = !shell.done_filter_open;
+                                    cx.notify();
+                                });
+                            })
+                        }),
                 )
                 .child(
                     pill_button(
                         "done-clear-invalid",
                         clear_icon,
                         tr("Clear invalid tasks"),
-                        true,
+                        has_invalid,
                         t,
                     )
-                    .on_click(move |_, window, cx| {
-                        clear_shell.update(cx, |shell, cx| shell.ask_delete_missing(window, cx));
+                    .when(has_invalid, move |this| {
+                        this.on_click(move |_, window, cx| {
+                            clear_shell.update(cx, |shell, cx| {
+                                shell.ask_delete_missing(window, cx)
+                            });
+                        })
                     }),
                 )
             })
@@ -4039,21 +4074,24 @@ impl Shell {
                         "trash-empty",
                         paths::TOOLBAR_DOWNLOAD_TRASH,
                         tr("Empty recycle bin"),
+                        has_trash,
                         t,
                     )
-                    .on_click(move |_, window, cx| {
-                        let opened = empty_shell.update(cx, |shell, cx| {
-                            shell.confirm_empty_trash(window, cx)
-                        });
-                        if !opened {
-                            empty_shell.update(cx, |shell, cx| {
-                                shell.show_toast(
-                                    tr("The recycle bin is empty"),
-                                    ToastKind::Failure,
-                                    cx,
-                                )
+                    .when(has_trash, move |this| {
+                        this.on_click(move |_, window, cx| {
+                            let opened = empty_shell.update(cx, |shell, cx| {
+                                shell.confirm_empty_trash(window, cx)
                             });
-                        }
+                            if !opened {
+                                empty_shell.update(cx, |shell, cx| {
+                                    shell.show_toast(
+                                        tr("The recycle bin is empty"),
+                                        ToastKind::Failure,
+                                        cx,
+                                    )
+                                });
+                            }
+                        })
                     }),
                 )
                 .child(
@@ -4066,13 +4104,15 @@ impl Shell {
                             }
                         })
                         .child(
-                            pill_button("trash-sort", sort_icon, sort_label, true, t)
+                            pill_button("trash-sort", sort_icon, sort_label, has_rows, t)
                                 .ml(px(0.))
-                                .on_click(move |_, _, cx| {
-                                    trash_sort_shell.update(cx, |shell, cx| {
-                                        shell.sort_menu_open = !shell.sort_menu_open;
-                                        cx.notify();
-                                    });
+                                .when(has_rows, move |this| {
+                                    this.on_click(move |_, _, cx| {
+                                        trash_sort_shell.update(cx, |shell, cx| {
+                                            shell.sort_menu_open = !shell.sort_menu_open;
+                                            cx.notify();
+                                        });
+                                    })
                                 }),
                         ),
                 )
@@ -4237,14 +4277,20 @@ impl Shell {
             (SortKey::Name, tr("By name")),
             (SortKey::Size, tr("By size")),
         ] {
-            rows.push(sort_menu_item(
-                entity.clone(),
-                key,
-                true,
-                label,
-                self.sort == key,
-                t,
-            ));
+            rows.push(
+                div()
+                    .w_full()
+                    .px(px(6.))
+                    .child(sort_menu_item(
+                        entity.clone(),
+                        key,
+                        true,
+                        label,
+                        self.sort == key,
+                        t,
+                    ))
+                    .into_any_element(),
+            );
         }
         let mut last_key = SortKey::Added;
         for key in [SortKey::Added, SortKey::Status, SortKey::Name, SortKey::Size] {
@@ -4264,14 +4310,20 @@ impl Shell {
             (true, tr("Ascending")),
             (false, tr("Descending")),
         ] {
-            rows.push(sort_menu_item(
-                entity.clone(),
-                last_key,
-                ascending,
-                label,
-                self.descending != ascending,
-                t,
-            ));
+            rows.push(
+                div()
+                    .w_full()
+                    .px(px(6.))
+                    .child(sort_menu_item(
+                        entity.clone(),
+                        last_key,
+                        ascending,
+                        label,
+                        self.descending != ascending,
+                        t,
+                    ))
+                    .into_any_element(),
+            );
         }
         let panel = v_flex()
             .w(width)
@@ -4329,12 +4381,16 @@ impl Shell {
         let rows: Vec<AnyElement> = DoneFilter::ALL
             .into_iter()
             .map(|filter| {
-                done_filter_item(
-                    entity.clone(),
-                    filter,
-                    self.done_filter == filter,
-                    t,
-                )
+                div()
+                    .w_full()
+                    .px(px(6.))
+                    .child(done_filter_item(
+                        entity.clone(),
+                        filter,
+                        self.done_filter == filter,
+                        t,
+                    ))
+                    .into_any_element()
             })
             .collect();
         let panel = v_flex()
@@ -4927,7 +4983,7 @@ impl Shell {
     pub(crate) fn missing_rows(&self) -> Vec<&Task> {
         self.tasks
             .iter()
-            .filter(|task| task.status == Status::Done)
+            .filter(|task| !task.trashed && task.status == Status::Done)
             .filter(|task| !task.path().exists())
             .collect()
     }

@@ -33,6 +33,7 @@ use gpui_kit::base::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::base::{h_flex, v_flex};
 use gpui_kit_modern::components::scroll::ScrollableElement as _;
 use gpui_kit_modern::components::toast::{ToastCard, ToastKind as ModernToastKind};
+use gpui_kit_modern::components::tooltip::{HoverTip, tooltip_overlay};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 // The look-up is `tr`, not `t`: in this crate `t` is the theme's tokens.
@@ -487,11 +488,11 @@ pub struct Shell {
     /// The 已完成 filter pill's window bounds, captured like the sort pill so
     /// its menu sits 6px below and right-aligns to it.
     pub(crate) done_filter_button_bounds: controls::AnchorBounds,
-    /// The label and pointer position of the row action button under the
-    /// pointer, drawn as a small dark bubble over the list.
-    pub(crate) hover_tip: Option<(String, Point<Pixels>)>,
+    /// The row action (or search locate) button under the pointer, drawn as a
+    /// small dark bubble above that button with a fixed gap.
+    pub(crate) hover_tip: Option<HoverTip>,
     /// The same bubble for the sidebar footer's theme and settings buttons.
-    pub(crate) sidebar_tip: Option<(String, Point<Pixels>)>,
+    pub(crate) sidebar_tip: Option<HoverTip>,
     /// Thunder-style toast shown briefly under the tab row.
     pub(crate) toast: Option<ToastState>,
     pub(crate) toast_seq: u64,
@@ -774,15 +775,16 @@ impl Render for Shell {
         });
         let search_popup = self.search_open.then(|| self.search_popup_view(&t, cx));
         let search_tip = if self.search_open {
-            self.hover_tip.as_ref().map(|(text, at)| {
-                self.hover_tip_view(&t, text, *at, window_size.width)
-            })
+            self.hover_tip
+                .as_ref()
+                .map(|tip| tooltip_overlay(tip, &t, window_size.width))
         } else {
             None
         };
-        let sidebar_tip = self.sidebar_tip.as_ref().map(|(text, at)| {
-            self.hover_tip_view(&t, text, *at, window_size.width)
-        });
+        let sidebar_tip = self
+            .sidebar_tip
+            .as_ref()
+            .map(|tip| tooltip_overlay(tip, &t, window_size.width));
         v_flex()
             .relative()
             .size_full()

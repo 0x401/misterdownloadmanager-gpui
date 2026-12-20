@@ -7,6 +7,7 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::base::{h_flex, v_flex};
 use gpui_kit_modern::Icon;
+use gpui_kit_modern::components::tooltip::HoverTip;
 use mdm_core::i18n::{t as tr, tc};
 
 use crate::assets::icon as paths;
@@ -248,21 +249,22 @@ impl Shell {
                         let bounds = theme_hover_bounds.clone();
                         theme_hover_shell.update(cx, |shell, cx| {
                             if *hovered {
-                                let at = bounds
+                                let tip = bounds
                                     .get()
-                                    .map(|bounds| {
-                                        gpui_kit::point(
-                                            bounds.origin.x + bounds.size.width / 2.0,
-                                            bounds.origin.y + bounds.size.height / 2.0,
+                                    .map(|bounds| HoverTip::new(tip.clone(), bounds))
+                                    .unwrap_or_else(|| {
+                                        HoverTip::at_pointer(
+                                            tip.clone(),
+                                            window.mouse_position(),
+                                            42.0,
                                         )
-                                    })
-                                    .unwrap_or_else(|| window.mouse_position());
-                                shell.sidebar_tip = Some((tip.clone(), at));
+                                    });
+                                shell.sidebar_tip = Some(tip);
                                 cx.notify();
                             } else if shell
                                 .sidebar_tip
                                 .as_ref()
-                                .is_some_and(|(text, _)| *text == tip)
+                                .is_some_and(|hover| hover.text.as_ref() == tip)
                             {
                                 shell.sidebar_tip = None;
                                 cx.notify();
@@ -285,16 +287,17 @@ impl Shell {
                                 } else {
                                     tr("Switch to dark mode")
                                 };
-                                let at = bounds
+                                let tip = bounds
                                     .get()
-                                    .map(|bounds| {
-                                        gpui_kit::point(
-                                            bounds.origin.x + bounds.size.width / 2.0,
-                                            bounds.origin.y + bounds.size.height / 2.0,
+                                    .map(|bounds| HoverTip::new(next.to_owned(), bounds))
+                                    .unwrap_or_else(|| {
+                                        HoverTip::at_pointer(
+                                            next.to_owned(),
+                                            window.mouse_position(),
+                                            42.0,
                                         )
-                                    })
-                                    .unwrap_or_else(|| window.mouse_position());
-                                shell.sidebar_tip = Some((next.to_owned(), at));
+                                    });
+                                shell.sidebar_tip = Some(tip);
                             }
                             shell.persist_settings();
                             cx.notify();
@@ -332,21 +335,22 @@ impl Shell {
                         let bounds = settings_tip_bounds.clone();
                         settings_hover_shell.update(cx, |shell, cx| {
                             if *hovered {
-                                let at = bounds
+                                let tip = bounds
                                     .get()
-                                    .map(|bounds| {
-                                        gpui_kit::point(
-                                            bounds.origin.x + bounds.size.width / 2.0,
-                                            bounds.origin.y + bounds.size.height / 2.0,
+                                    .map(|bounds| HoverTip::new(tip.clone(), bounds))
+                                    .unwrap_or_else(|| {
+                                        HoverTip::at_pointer(
+                                            tip.clone(),
+                                            window.mouse_position(),
+                                            42.0,
                                         )
-                                    })
-                                    .unwrap_or_else(|| window.mouse_position());
-                                shell.sidebar_tip = Some((tip.clone(), at));
+                                    });
+                                shell.sidebar_tip = Some(tip);
                                 cx.notify();
                             } else if shell
                                 .sidebar_tip
                                 .as_ref()
-                                .is_some_and(|(text, _)| *text == tip)
+                                .is_some_and(|hover| hover.text.as_ref() == tip)
                             {
                                 shell.sidebar_tip = None;
                                 cx.notify();

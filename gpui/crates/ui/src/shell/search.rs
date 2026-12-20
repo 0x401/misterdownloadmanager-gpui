@@ -11,8 +11,9 @@
 use std::ops::Range;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::base::{h_flex, v_flex};
+use gpui_kit::base::{ElementExt as _, h_flex, v_flex};
 use gpui_kit_modern::components::input::Input as BareInput;
+use gpui_kit_modern::components::tooltip::HoverTip;
 use gpui_kit_modern::Icon;
 use mdm_core::i18n::t as tr;
 use mdm_core::{Category, Status, Task};
@@ -525,6 +526,9 @@ impl Shell {
         let hover_shell = locate_shell.clone();
         let tip_text = tr("Locate file").to_owned();
         let tip_clear = tip_text.clone();
+        let locate_bounds: std::rc::Rc<std::cell::Cell<Option<gpui_kit::Bounds<Pixels>>>> =
+            std::rc::Rc::new(std::cell::Cell::new(None));
+        let locate_bounds_cell = locate_bounds.clone();
         h_flex()
             .id(ElementId::Name(format!("search-row-{task_id}").into()))
             .w_full()
@@ -564,18 +568,31 @@ impl Shell {
                     .rounded(px(8.))
                     .cursor_pointer()
                     .hover(move |s| s.bg(t.neutral_soft))
+                    .on_prepaint(move |bounds, _window, _cx| {
+                        locate_bounds_cell.set(Some(bounds));
+                    })
                     .on_hover(move |hovered, window, cx| {
                         let tip_text = tip_text.clone();
                         let tip_clear = tip_clear.clone();
+                        let locate_bounds = locate_bounds.clone();
                         hover_shell.update(cx, |shell, cx| {
                             if *hovered {
-                                shell.hover_tip =
-                                    Some((tip_text.clone(), window.mouse_position()));
+                                let tip = locate_bounds
+                                    .get()
+                                    .map(|bounds| HoverTip::new(tip_text.clone(), bounds))
+                                    .unwrap_or_else(|| {
+                                        HoverTip::at_pointer(
+                                            tip_text,
+                                            window.mouse_position(),
+                                            30.0,
+                                        )
+                                    });
+                                shell.hover_tip = Some(tip);
                                 cx.notify();
                             } else if shell
                                 .hover_tip
                                 .as_ref()
-                                .is_some_and(|(text, _)| *text == tip_clear)
+                                .is_some_and(|hover| hover.text.as_ref() == tip_clear)
                             {
                                 shell.hover_tip = None;
                                 cx.notify();

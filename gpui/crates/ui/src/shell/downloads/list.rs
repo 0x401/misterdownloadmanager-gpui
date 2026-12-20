@@ -7,6 +7,7 @@
 //! [`Shell::context_menu_for`] and dispatches through [`Shell::menu_do`].
 
 use gpui_kit::base::{h_flex, v_flex};
+use gpui_kit_modern::components::tooltip::HoverTip;
 use mdm_core::i18n::{fmt, integer, t as tr, tc};
 use mdm_core::{Category, Pick, Status, Task, bytes, rate};
 
@@ -680,20 +681,17 @@ fn row_action_button(
             let tip = tip.to_string();
             hover_shell.update(cx, |shell, cx| {
                 if *hovered {
-                    let at = tip_bounds
+                    let tip = tip_bounds
                         .get()
-                        .map(|bounds| {
-                            gpui_kit::point(
-                                bounds.origin.x + bounds.size.width / 2.0,
-                                bounds.origin.y + bounds.size.height / 2.0,
-                            )
-                        })
-                        .unwrap_or_else(|| window.mouse_position());
-                    shell.hover_tip = Some((tip.clone(), at));
+                        .map(|bounds| HoverTip::new(tip.clone(), bounds))
+                        .unwrap_or_else(|| {
+                            HoverTip::at_pointer(tip.clone(), window.mouse_position(), 30.0)
+                        });
+                    shell.hover_tip = Some(tip);
                 } else if shell
                     .hover_tip
                     .as_ref()
-                    .is_some_and(|(text, _)| *text == tip)
+                    .is_some_and(|hover| hover.text.as_ref() == tip)
                 {
                     shell.hover_tip = None;
                 }

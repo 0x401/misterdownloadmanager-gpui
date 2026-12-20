@@ -3837,7 +3837,7 @@ impl Shell {
         let hover_tip = self
             .hover_tip
             .as_ref()
-            .map(|(text, at)| self.hover_tip_view(t, text, *at, bounds.width));
+            .map(|tip| gpui_kit_modern::components::tooltip::tooltip_overlay(tip, t, bounds.width));
         let row_menu = if self.row_menu.is_some() {
             Some(self.row_menu_view(t, cx, bounds.width, bounds.height))
         } else {
@@ -4579,42 +4579,6 @@ impl Shell {
         })
     }
 
-    pub(crate) fn hover_tip_view(
-        &self,
-        t: &Tokens,
-        text: &str,
-        at: Point<Pixels>,
-        window_w: Pixels,
-    ) -> AnyElement {
-        // Centred on the hovered action icon's own centre (not the mouse
-        // pointer), sitting a fixed 6px above its 30px button.
-        let approx = text
-            .chars()
-            .map(|c| if c.is_ascii() { 6.5 } else { 12.0 })
-            .sum::<f32>()
-            + 18.0;
-        let max_x = (window_w - px(approx + 8.)).max(px(8.));
-        let x = (at.x - px(approx / 2.0)).max(px(8.)).min(max_x);
-        let y = (at.y - px(45.)).max(px(8.));
-        deferred(
-            anchored()
-                .position(point(x, y))
-                .anchor(Anchor::TopLeft)
-                .child(
-                    div()
-                        .h(px(24.))
-                        .px(px(9.))
-                        .flex()
-                        .items_center()
-                        .rounded(px(4.))
-                        .bg(t.tooltip_bg)
-                        .text_size(rems(0.75))
-                        .text_color(t.accent_fg)
-                        .child(text.to_owned()),
-                ),
-        )
-        .into_any_element()
-    }
     /// Runs a row menu's action on every download it was opened for. A menu
     /// opened inside a multi-selection acts on all of it; single-download
     /// commands stay on the right-click's subject when there is only one.

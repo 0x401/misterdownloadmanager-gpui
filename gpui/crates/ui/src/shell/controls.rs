@@ -13,7 +13,7 @@ pub(crate) use gpui_kit_modern::components::dialog::{
 use gpui_kit_modern::components::menu::dismissible_menu as dismissible_menu_overlay;
 pub(crate) use gpui_kit_modern::components::menu::{
     AnchorBounds, anchor_bounds, anchored_trigger, check_menu_item, dropdown_box, icon_menu_item,
-    menu_divider, menu_inset, menu_inset_with, menu_panel,
+    menu_divider, menu_panel,
 };
 
 /// Binds the reusable menu backdrop to a shell entity update.

@@ -7,7 +7,6 @@ use std::rc::Rc;
 use gpui_kit::base::{h_flex, v_flex};
 use gpui_kit::assets::IconName;
 use gpui_kit_modern::Icon;
-use gpui_kit_modern::components::menu::menu_inset_with;
 
 use super::controls::dismissible_menu;
 use super::*;
@@ -81,7 +80,7 @@ impl Shell {
             .iter()
             .filter(|row| matches!(row, ContextMenuRow::Separator))
             .count();
-        let est_h = px(10. + item_count as f32 * 30. + sep_count as f32 * 8.);
+        let est_h = px(12. + item_count as f32 * 30. + sep_count as f32 * 8.);
         let needed = menu
             .rows
             .iter()
@@ -168,13 +167,13 @@ impl Shell {
                             });
                             action(event, window, cx);
                         });
-                    children.push(menu_inset_with(row, px(10.)).into_any_element());
+                    children.push(row.into_any_element());
                 }
             }
         }
         let panel = v_flex()
             .w(width)
-            .py(px(5.))
+            .p(px(6.))
             .rounded(px(8.))
             .bg(t.surface)
             .border_1()

@@ -4007,9 +4007,9 @@ impl Shell {
                     cx.notify();
                 });
             });
-            rows.push(menu_inset(row).into_any_element());
+            rows.push(row.into_any_element());
         }
-        let panel = menu_panel(&t, self.dark, width, px(8.), rows);
+        let panel = menu_panel(&t, self.dark, width, px(6.), rows);
         dismissible_menu(shell, window_w, window_h, x, y, panel, |shell: &mut Shell| {
             shell.plus_menu_open = false;
         })
@@ -4056,7 +4056,7 @@ impl Shell {
                     cx.notify();
                 });
             });
-            rows.push(menu_inset(row).into_any_element());
+            rows.push(row.into_any_element());
         }
         let mut last_key = SortKey::Added;
         for key in [SortKey::Added, SortKey::Status, SortKey::Name, SortKey::Size] {
@@ -4084,9 +4084,9 @@ impl Shell {
                     cx.notify();
                 });
             });
-            rows.push(menu_inset(row).into_any_element());
+            rows.push(row.into_any_element());
         }
-        let panel = menu_panel(&t, self.dark, width, px(10.), rows);
+        let panel = menu_panel(&t, self.dark, width, px(6.), rows);
         dismissible_menu(shell, window_w, window_h, x, y, panel, |shell: &mut Shell| {
             shell.sort_menu_open = false;
         })
@@ -4140,18 +4140,18 @@ impl Shell {
                         cx.notify();
                     });
                 });
-                menu_inset(row).into_any_element()
+                row.into_any_element()
             })
             .collect();
-        let panel = menu_panel(&t, self.dark, width, px(10.), rows);
+        let panel = menu_panel(&t, self.dark, width, px(6.), rows);
         dismissible_menu(shell, window_w, window_h, x, y, panel, |shell: &mut Shell| {
             shell.done_filter_open = false;
         })
     }
     /// The little dark bubble naming the row action button under the pointer.
     /// The right-click menu in Thunder's compact style: 160–200px white card,
-    /// 30px rows, 14px text, 10px-inset rounded grey hover pill, 8px gaps with
-    /// an inset hairline, and greyed-out unavailable items.
+    /// 30px rows, 14px text, a rounded grey hover pill inset 6px on every
+    /// side, 8px gaps with an inset hairline, and greyed-out unavailable items.
     fn row_menu_view(
         &self,
         t: &Tokens,
@@ -4165,7 +4165,7 @@ impl Shell {
         let t = *t;
         let item_count = menu.entries.iter().filter(|entry| entry.is_some()).count();
         let sep_count = menu.entries.iter().filter(|entry| entry.is_none()).count();
-        let est_h = px(10. + item_count as f32 * 30. + sep_count as f32 * 8.);
+        let est_h = px(12. + item_count as f32 * 30. + sep_count as f32 * 8.);
         let width = px(200.);
         let x = (menu.position.x)
             .min(window_w - width - px(8.))
@@ -4224,13 +4224,13 @@ impl Shell {
                         })
                         .when(!enabled, |this| this.text_color(t.menu_disabled))
                         .child(label);
-                    children.push(menu_inset_with(item, px(10.)).into_any_element());
+                    children.push(item.into_any_element());
                 }
             }
         }
         let panel = v_flex()
             .w(width)
-            .py(px(5.))
+            .p(px(6.))
             .rounded(px(8.))
             .bg(t.surface)
             .border_1()

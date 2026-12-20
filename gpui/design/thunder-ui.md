@@ -307,3 +307,8 @@ Nib 是 NIBArchive 二进制，`ibtool` / `plutil` 打不开；要完整对象�
   - 侧边栏专属颜色是 MDM 自身设置，放在 `mdm-ui/src/theme.rs`：`sidebar_bg(dark)`（亮色 `rgba(0xE9EAEB, 0.847)`，暗色 `rgba(0x28292A, 0.847)`）、`sidebar_selected_fg()`（`#3F85FF`，亮/暗相同，选中文字、Lucide 图标与计数徽章统一使用）、`sidebar_selected_bg(dark)`（`rgba(0x4185FF, 0.102)` 蓝色薄纱，叠在磨砂侧栏上）、`sidebar_fg(dark)`（亮 `#1A1A1A`，暗 `#B2B2B3`，未选中导航文字与 Lucide 图标）与 `sidebar_brand_fg(dark)`（亮 `#1A1A1A`，暗 `#ECF6FF`，品牌标题）；`gpui-kit-modern` 不内置主侧栏背景色，`surface_sunken` 保持不透明，设置分栏、按钮与浮层不受影响。
   - 主窗口 `WindowOptions` 在 macOS 上设置 `window_background: WindowBackgroundAppearance::Blurred`（GPUI 通过 `NSVisualEffectView` 提供窗口后模糊）；`Shell::render` 根节点不再铺整窗不透明背景，内容列由包裹层铺 `canvas`，仅左侧栏透出模糊背景并叠加半透明色。
   - 以纯黑背景并排实测为准（窗口级截图会带入 BlurredView 占位灰底，不能代表真实桌面叠色）：迅雷亮色侧边栏 `#C5C6C7`（197,198,199）、选中底 `#B8BFCC`（184,191,204）、选中文字/图标/徽章 `#3F85FF`、未选中文字 `#1A1A1A`；暗色侧边栏 `#222324`（34,35,36）、选中底 `#252D3A`（37,45,58）、选中文字/图标/徽章 `#3F85FF`、未选中文字 `#B2B2B3`、品牌标题 `#ECF6FF`。MDM 的叠色结果：亮色 `sidebar_bg` → 黑底 `(197,198,199)`，选中薄纱 → `(184,191,205)`；暗色 `sidebar_bg` → 黑底 `(34,35,36)`，选中薄纱 → `(37,45,58)`，选中文字/图标/徽章 `#3F85FF`，未选中导航 `#B2B2B3`，品牌标题 `#ECF6FF`。
+
+
+- 菜单四边等距：
+  - 问题来源：`gpui-kit-modern` 的 `menu_panel` 原本只接收纵向 `pad_y`（只设 `.py`），行 hover 的左右缩进由调用方另包 `menu_inset`/`menu_inset_with` 决定，因此容易上下与左右不一致；MDM 此前右键菜单为上下 5px / 左右 10px，排序与筛选下拉为上下 10px / 左右 6px，`+` 菜单为上下 8px / 左右 6px，设置页下拉为上下 5px / 左右 0。
+  - 修复：`gpui-kit-modern::components::menu::menu_panel` 改为单一 `pad` 参数并统一 `.p(pad)`，行直接作为子元素，不再额外包裹横向 `menu_inset`；设置页下拉面板/滚动体改为四边 6px。MDM 所有右键菜单（下载行菜单 `row_menu_view` 与全局 `context_menu`）、排序/筛选/`+` 下拉统一四边 6px，新建任务保存位置弹窗保持原有的四边 5px；不再跟迅雷右键菜单的上下/左右不等边距。验证截图：`243-sort-hover-first.png`、`244-sort-hover-last.png`、`246-context-hover-first.png`、`247-context-hover-last.png`。

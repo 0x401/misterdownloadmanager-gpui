@@ -2876,7 +2876,7 @@ impl Shell {
                         })
                         .child(item_label),
                 );
-            rows.push(menu_inset_with(row, px(5.)).into_any_element());
+            rows.push(row.into_any_element());
         }
         let panel = menu_panel(&t, self.dark, width, px(5.), rows);
         dismissible_menu(shell, window_w, window_h, x, y, panel, |shell: &mut Shell| {

@@ -14,6 +14,7 @@ use gpui_kit::component::radio::{Radio, RadioGroup};
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{Icon, h_flex, v_flex};
+use gpui_kit_modern::components::input::{Input as ModernInput, Textarea as ModernTextarea};
 use mdm_core::i18n::{self, fmt, t as tr, tn};
 
 use crate::theme::{Tokens, layout};
@@ -1543,11 +1544,7 @@ impl Shell {
                 .flex()
                 .items_center()
                 .child(
-                    Input::new(&sheet.filename_input)
-                        .small()
-                        .appearance(false)
-                        .bordered(false)
-                        .w_full(),
+                    ModernInput::new(&sheet.filename_input).w_full(),
                 )
                 .into_any_element()
         } else {
@@ -3060,11 +3057,7 @@ impl Shell {
                 .border_color(t.dialog_border)
                 .bg(t.surface)
                 .child(
-                    Textarea::new(&sheet.input)
-                        .appearance(false)
-                        .bordered(false)
-                        .w_full()
-                        .h(px(187.)),
+                    ModernTextarea::new(&sheet.input).w_full().h(px(187.)),
                 ),
         );
         let primary = links.first().cloned().unwrap_or_default();
@@ -3090,13 +3083,7 @@ impl Shell {
                         .flex()
                         .items_center()
                         .child(
-                            Input::new(&sheet.filename_input)
-                                .small()
-                                .appearance(false)
-                                .bordered(false)
-                                .ml(px(-10.))
-                                .h(px(24.))
-                                .w_full(),
+                            ModernInput::new(&sheet.filename_input).h(px(24.)).w_full(),
                         )
                         .into_any_element()
                 } else {
@@ -3335,11 +3322,7 @@ impl Shell {
                         .flex()
                         .items_center()
                         .child(
-                            Input::new(&sheet.filename_input)
-                                .small()
-                                .appearance(false)
-                                .bordered(false)
-                                .w_full(),
+                            ModernInput::new(&sheet.filename_input).w_full(),
                         ),
                 ),
         );
@@ -6273,6 +6256,7 @@ impl Shell {
         };
         let check_row = show_box.then(|| {
             confirm_check_row(
+                "confirm-delete-files",
                 files,
                 tr("Also delete local files").to_owned(),
                 &t,

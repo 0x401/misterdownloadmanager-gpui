@@ -3728,6 +3728,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "gpui-kit-modern"
+version = "0.1.0"
+dependencies = [
+ "gpui-kit",
+ "gpui-kit-assets",
+]
+
+[[package]]
 name = "gpui-macros"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6281,6 +6289,7 @@ dependencies = [
  "arboard",
  "chrono",
  "gpui-kit",
+ "gpui-kit-modern",
  "mdm-core",
  "mdm-engine",
  "mdm-ipc",

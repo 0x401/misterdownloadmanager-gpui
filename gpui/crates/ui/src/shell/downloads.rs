@@ -8,6 +8,7 @@ use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::component::notification::Notification;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{Icon, h_flex, v_flex};
+use gpui_kit_modern::components::button::{pill_button, pill_danger_button};
 use mdm_core::i18n::{self, fmt, t as tr, tn};
 use mdm_core::{Pick, Status, Task, bytes, duration, eta, rate};
 
@@ -32,65 +33,6 @@ pub(crate) fn unfinished_heading(total_rate: u64, has_unfinished: bool) -> Optio
     } else {
         Some(tr("Paused").to_owned())
     }
-}
-
-/// One grey pill action in the downloads toolbar (全部开始 / 全部暂停 / 按时间排序).
-fn pill_button(
-    id: &'static str,
-    icon: &'static str,
-    label: &'static str,
-    enabled: bool,
-    t: &Tokens,
-) -> Stateful<Div> {
-    let t = *t;
-    div()
-        .id(id)
-        .h(px(34.))
-        .px(px(14.))
-        .ml(px(8.))
-        .flex()
-        .items_center()
-        .gap(px(6.))
-        .rounded(px(8.))
-        .bg(t.neutral_soft)
-        .text_size(rems(0.8125))
-        .text_color(t.text_label)
-        .when(enabled, |this| {
-            this.cursor_pointer().hover(move |s| s.bg(t.track))
-        })
-        .when(!enabled, |this| this.opacity(0.45))
-        .child(img(icon).w(px(18.)).h(px(18.)))
-        .child(label)
-}
-
-/// A destructive pill action (清空回收站): Thunder writes it in orange-red
-/// while keeping the same grey pill.
-fn pill_danger_button(
-    id: &'static str,
-    icon: &'static str,
-    label: &'static str,
-    enabled: bool,
-    t: &Tokens,
-) -> Stateful<Div> {
-    let t = *t;
-    div()
-        .id(id)
-        .h(px(34.))
-        .px(px(14.))
-        .ml(px(8.))
-        .flex()
-        .items_center()
-        .gap(px(6.))
-        .rounded(px(8.))
-        .bg(t.neutral_soft)
-        .text_size(rems(0.8125))
-        .text_color(t.danger_action)
-        .when(enabled, |this| {
-            this.cursor_pointer().hover(move |s| s.bg(t.track))
-        })
-        .when(!enabled, |this| this.opacity(0.45))
-        .child(img(icon).w(px(18.)).h(px(18.)))
-        .child(label)
 }
 
 /// A file the system Trash refused: the row's name and the tool's reason.

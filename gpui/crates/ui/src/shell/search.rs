@@ -276,6 +276,16 @@ impl Shell {
                 .child(self.search_tabs(t, cx))
                 .child(self.search_body(t, cx));
         }
+        // Keep the card's top edge fixed at the full panel's top: the
+        // input-only state must not jump to the middle of the window, and
+        // typing/collapsing results grows and shrinks downward from it.
+        let anchor = div()
+            .w(px(POPUP_WIDTH))
+            .h(px(POPUP_HEIGHT))
+            .flex()
+            .flex_col()
+            .items_start()
+            .child(card);
         div()
             .absolute()
             .inset_0()
@@ -283,7 +293,7 @@ impl Shell {
             .items_center()
             .justify_center()
             .child(scrim)
-            .child(card)
+            .child(anchor)
             .into_any_element()
     }
 

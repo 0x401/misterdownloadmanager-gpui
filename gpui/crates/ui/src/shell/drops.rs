@@ -5,8 +5,7 @@
 //! is looked at beside the window ([`mdm_core::dropread`]); what it holds is
 //! taken on a later frame, the way the original does.
 
-use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::notification::Notification;
+use super::notify::Notification;
 use gpui_kit::*;
 use mdm_core::i18n::{self, fmt, t as tr};
 
@@ -66,7 +65,7 @@ impl Shell {
     ) {
         let app = tr("Mister Download Manager");
         if !found.refused.is_empty() {
-            window.push_notification(
+            self.show_notification(
                 Notification::warning(found.refused.join("\n\n")).title(app),
                 cx,
             );
@@ -80,7 +79,7 @@ impl Shell {
                 .unwrap_or_default();
             match read {
                 mdm_core::transfer::ListRead::Found(links) if links.is_empty() => {
-                    window.push_notification(
+                    self.show_notification(
                         Notification::info(fmt(
                             tr("No web addresses were found in {file}."),
                             &[("file", &i18n::isolate(&name))],
@@ -94,7 +93,7 @@ impl Shell {
                     sources.push(name);
                 }
                 mdm_core::transfer::ListRead::TooBig(size) => {
-                    window.push_notification(
+                    self.show_notification(
                         Notification::info(fmt(
                             tr("{file} is too large to be a list of addresses ({size}). Import reads text files, web pages and .ef2 exports of up to {limit}."),
                             &[
@@ -108,7 +107,7 @@ impl Shell {
                     );
                 }
                 mdm_core::transfer::ListRead::Failed(error) => {
-                    window.push_notification(
+                    self.show_notification(
                         Notification::error(fmt(
                             tr("The file could not be read: {error}"),
                             &[("error", &data(error))],
@@ -148,7 +147,7 @@ impl Shell {
             if super::overlays::is_torrent_link(&s) {
                 self.add_dropped_url(s, window, cx);
             } else {
-                window.push_notification(
+                self.show_notification(
                     Notification::warning(fmt(
                         tr("Nothing to download in {item}: drop links, a .torrent file, or a list of addresses (.txt, .ef2)."),
                         &[("item", &i18n::isolate(&s))],

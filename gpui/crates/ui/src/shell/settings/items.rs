@@ -7,7 +7,7 @@
 
 use gpui_kit_modern::components::checkbox::Checkbox;
 use gpui_kit_modern::components::input::{TextArea as Textarea, TextInput as Input};
-use gpui_kit::component::setting::{SettingField, SettingItem};
+use gpui_kit_modern::components::settings::{NumberFieldOptions, SettingField, SettingItem};
 use gpui_kit_modern::components::switch::Switch;
 use gpui_kit_modern::components::tabs::{Tab, TabBar};
 use mdm_core::i18n::{t as tr, tc};
@@ -162,7 +162,6 @@ where
     F: Fn(&Shell) -> f64 + 'static,
     G: Fn(&mut Shell, u32) + 'static,
 {
-    use gpui_kit::component::setting::NumberFieldOptions;
     let getter = entity.clone();
     let setter = entity.clone();
     SettingItem::new(
@@ -485,6 +484,9 @@ fn transfer_item(entity: Entity<Shell>) -> SettingItem {
                 )
                 .child(
                     div()
+                        .w_full()
+                        .min_w_0()
+                        .whitespace_normal()
                         .text_xs()
                         .text_color(t.text_tertiary)
                         .child(tr(
@@ -1482,7 +1484,7 @@ pub(crate) fn complex_items(
             SettingItem::new(
                 tr("Retries when a download fails:"),
                 SettingField::number_input(
-                    gpui_kit::component::setting::NumberFieldOptions {
+                    NumberFieldOptions {
                         min: 0.0,
                         max: 20.0,
                         step: 1.0,
@@ -1560,6 +1562,7 @@ pub(crate) fn complex_items(
                             Button::new("site-rule-add")
                                 .label(tr("Add a rule"))
                                 .small()
+                                .self_start()
                                 .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                                     this.add_site_rule(window, cx)
                                 })),

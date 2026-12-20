@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use gpui_kit::assets::IconName;
 use gpui_kit_modern::components::button::Button;
-use gpui_kit::component::theme::ActiveTheme as _;
+use gpui_kit_modern::theme::{Theme, layout};
 use gpui_kit_modern::components::progress::Progress;
 use gpui_kit::base::{h_flex, v_flex};
 use gpui_kit::*;
@@ -185,12 +185,12 @@ impl TrayPanel {
 
 impl Render for TrayPanel {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme().clone();
+        let t = Theme::global(cx).tokens;
         let this = cx.entity();
         let mut body = v_flex()
             .size_full()
-            .bg(theme.background)
-            .text_color(theme.foreground)
+            .bg(t.canvas)
+            .text_color(t.text_primary)
             .p_3()
             .gap_2()
             .on_key_down(cx.listener(|_, event: &KeyDownEvent, window, _| {
@@ -207,7 +207,7 @@ impl Render for TrayPanel {
                     .child(
                         div()
                             .text_sm()
-                            .text_color(theme.foreground)
+                            .text_color(t.text_primary)
                             .child(tr("Downloads in progress")),
                     )
                     .child(
@@ -229,7 +229,7 @@ impl Render for TrayPanel {
                     .items_center()
                     .justify_center()
                     .text_sm()
-                    .text_color(theme.muted_foreground)
+                    .text_color(t.text_secondary)
                     .child(tr("No downloads are running")),
             );
         }
@@ -270,8 +270,8 @@ impl Render for TrayPanel {
                 v_flex()
                     .gap_1()
                     .p_2()
-                    .rounded(theme.radius)
-                    .bg(theme.group_box)
+                    .rounded(layout::RADIUS_MD)
+                    .bg(t.surface)
                     .child(
                         h_flex()
                             .gap_2()
@@ -288,7 +288,7 @@ impl Render for TrayPanel {
                             .child(
                                 div()
                                     .text_xs()
-                                    .text_color(theme.muted_foreground)
+                                    .text_color(t.text_secondary)
                                     .child(status_label(task.status)),
                             ),
                     )
@@ -304,7 +304,7 @@ impl Render for TrayPanel {
                                     .min_w_0()
                                     .truncate()
                                     .text_xs()
-                                    .text_color(theme.muted_foreground)
+                                    .text_color(t.text_secondary)
                                     .child(line),
                             )
                             .child(
@@ -357,7 +357,7 @@ impl Render for TrayPanel {
             body = body.child(
                 div()
                     .text_xs()
-                    .text_color(theme.muted_foreground)
+                    .text_color(t.text_secondary)
                     .child(tn(
                         self.extra as u64,
                         "And {n} more",
@@ -372,7 +372,7 @@ impl Render for TrayPanel {
                 .justify_end()
                 .pt_2()
                 .border_t_1()
-                .border_color(theme.border)
+                .border_color(t.border)
                 .child(
                     Button::new("tray-open-main")
                         .small()

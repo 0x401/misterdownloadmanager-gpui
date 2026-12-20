@@ -7,12 +7,10 @@ use gpui_kit::assets::IconName;
 use gpui_kit::base::FocusTrapElement as _;
 use gpui_kit_modern::components::button::Button;
 use gpui_kit_modern::components::checkbox::Checkbox;
-use gpui_kit::component::notification::Notification;
-use gpui_kit::component::WindowExt as _;
+use super::notify::Notification;
 use gpui_kit::base::input::{InputEvent, InputState, TextareaState};
 use gpui_kit_modern::components::input::{TextArea as Textarea, TextInput as Input};
 use gpui_kit_modern::components::radio::{Radio, RadioGroup};
-use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit_modern::components::tabs::{Tab, TabBar};
 use gpui_kit::base::{h_flex, v_flex};
 use gpui_kit_modern::Icon;
@@ -1325,7 +1323,7 @@ impl Shell {
                             ),
                             &[("n", &data(added as u64))],
                         );
-                        window.push_notification(
+                        self.show_notification(
                             Notification::info(text).title(tr("Add trackers")),
                             cx,
                         );
@@ -1662,7 +1660,6 @@ impl Shell {
             let size_label = thunder_size(file.size);
             let name_label = file.path.to_string_lossy().to_string();
             let icon = torrent_file_icon(&path);
-            let shell = cx.entity();
             let row = h_flex()
                 .id(gpui_kit::SharedString::from(format!("torrent-row-{index}")))
                 .role(Role::Button)
@@ -1686,40 +1683,49 @@ impl Shell {
                     }
                     cx.notify();
                 }))
-                .context_menu(move |menu, _window, _app| {
-                    use mdm_core::torrent::FilePriority;
-                    let mut menu = menu;
-                    for each in FilePriority::ALL {
-                        let shell = shell.clone();
-                        menu = menu.item(
-                            PopupMenuItem::new(super::downloads::priority_label(each))
-                                .checked(if each == FilePriority::Skip {
-                                    !checked
-                                } else {
-                                    checked && each == priority
-                                })
-                                .on_click(move |_, _, app| {
-                                    let shell = shell.clone();
-                                    app.update_entity(&shell, |shell, cx| {
-                                        if let Some(sheet) = &mut shell.surfaces.add {
-                                            let skip = each == FilePriority::Skip;
-                                            sheet.torrent_priorities =
-                                                mdm_core::torrent::levels_with_many(
-                                                    &sheet.torrent_priorities,
-                                                    &[index],
-                                                    each,
-                                                );
-                                            if let Some(on) = sheet.torrent_checked.get_mut(index) {
-                                                *on = !skip;
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(move |this, event: &MouseDownEvent, _window, cx| {
+                        use mdm_core::torrent::FilePriority;
+                        let shell = cx.entity();
+                        let mut rows: Vec<ContextMenuRow> = Vec::new();
+                        for each in FilePriority::ALL {
+                            let action_shell = shell.clone();
+                            let is_checked = if each == FilePriority::Skip {
+                                !checked
+                            } else {
+                                checked && each == priority
+                            };
+                            rows.push(ContextMenuRow::Item(
+                                ContextMenuItem::new(
+                                    super::downloads::priority_label(each),
+                                    move |_, _, app| {
+                                        let shell = action_shell.clone();
+                                        app.update_entity(&shell, |shell, cx| {
+                                            if let Some(sheet) = &mut shell.surfaces.add {
+                                                let skip = each == FilePriority::Skip;
+                                                sheet.torrent_priorities =
+                                                    mdm_core::torrent::levels_with_many(
+                                                        &sheet.torrent_priorities,
+                                                        &[index],
+                                                        each,
+                                                    );
+                                                if let Some(on) =
+                                                    sheet.torrent_checked.get_mut(index)
+                                                {
+                                                    *on = !skip;
+                                                }
                                             }
-                                        }
-                                        cx.notify();
-                                    });
-                                }),
-                        );
-                    }
-                    menu
-                })
+                                            cx.notify();
+                                        });
+                                    },
+                                )
+                                .checked(is_checked),
+                            ));
+                        }
+                        this.open_context_menu(event.position, rows, cx);
+                    }),
+                )
                 .child(
                     h_flex()
                         .w(px(327.))
@@ -5346,7 +5352,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         let Some(text) = text.filter(|t| !t.trim().is_empty()) else {
-            window.push_notification(
+            self.show_notification(
                 Notification::info(tr(
                     "The clipboard holds no text. Copy some links, or a text with links in it, and try again.",
                 ))
@@ -5357,7 +5363,7 @@ impl Shell {
         };
         let links = mdm_core::transfer::import(&text);
         if links.is_empty() {
-            window.push_notification(
+            self.show_notification(
                 Notification::info(tr(
                     "No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.",
                 ))
@@ -5611,7 +5617,7 @@ impl Shell {
         }
         if added > 0 || new_categories > 0 {
             self.persist();
-            window.push_notification(
+            self.show_notification(
                 Notification::info(mdm_core::listbackup::imported_text(added, same))
                     .title(tr("Import download list")),
                 cx,
@@ -5822,10 +5828,10 @@ impl Shell {
                     )
                 })
                 .await;
-            let _ = this.update_in(cx, |_shell, window, cx| {
+            let _ = this.update_in(cx, |shell, _window, cx| {
                 let title = tr("Export unfinished download");
                 match result {
-                    Ok(_n) => window.push_notification(
+                    Ok(_n) => shell.show_notification(
                         Notification::info(mdm_core::partpack::saved_text(
                             std::path::Path::new(&path),
                             &src,
@@ -5833,7 +5839,7 @@ impl Shell {
                         .title(title),
                         cx,
                     ),
-                    Err(why) => window.push_notification(
+                    Err(why) => shell.show_notification(
                         Notification::error(why.text()).title(title),
                         cx,
                     ),
@@ -5873,7 +5879,7 @@ impl Shell {
                         });
                         cx.notify();
                     }
-                    Err(why) => window.push_notification(
+                    Err(why) => shell.show_notification(
                         Notification::error(why.text()).title(title),
                         cx,
                     ),
@@ -5926,7 +5932,7 @@ impl Shell {
             let Some((inc, result)) = done else {
                 return;
             };
-            let _ = this.update_in(cx, |shell, window, cx| {
+            let _ = this.update_in(cx, |shell, _window, cx| {
                 let title = tr("Import unfinished download");
                 match result {
                     Ok(dest) => {
@@ -5936,13 +5942,13 @@ impl Shell {
                         shell.tasks.insert(0, task);
                         shell.selection.set(id);
                         shell.persist();
-                        window.push_notification(
+                        shell.show_notification(
                             Notification::info(mdm_core::partpack::imported_text(&inc))
                                 .title(title),
                             cx,
                         );
                     }
-                    Err(why) => window.push_notification(
+                    Err(why) => shell.show_notification(
                         Notification::error(why.text()).title(title),
                         cx,
                     ),

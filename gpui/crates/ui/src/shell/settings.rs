@@ -7,7 +7,7 @@
 
 use std::path::PathBuf;
 
-use super::{Section, Shell, SiteRuleInputs, data, field};
+use super::{Route, Section, Shell, SiteRuleInputs, data, field};
 use crate::theme::{Tokens, layout};
 use gpui_kit::StatefulInteractiveElement as _;
 use gpui_kit::base::FocusTrapElement as _;
@@ -16,11 +16,12 @@ use gpui_kit::base::input::{InputEvent, InputState, TextareaState};
 use gpui_kit_modern::components::button::Button;
 use gpui_kit_modern::components::checkbox::Checkbox;
 use gpui_kit_modern::components::input::{TextArea as Textarea, TextInput as Input};
-use gpui_kit::component::notification::Notification;
-use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::WindowExt as _;
+use super::notify::Notification;
 use gpui_kit_modern::components::radio::{Radio, RadioGroup};
-use gpui_kit::component::setting::SettingItem;
+use gpui_kit_modern::components::settings::{
+    SelectIndex, SettingGroup, SettingItem, SettingPage, Settings as ModernSettings,
+};
+use gpui_kit_modern::components::scroll::scrollbar_overlay;
 use gpui_kit::base::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -47,6 +48,8 @@ pub(crate) fn setting_group(
     control: impl IntoElement,
 ) -> impl IntoElement {
     v_flex()
+        .w_full()
+        .min_w_0()
         .gap_2()
         .p_4()
         .rounded(layout::RADIUS_XL)
@@ -54,7 +57,7 @@ pub(crate) fn setting_group(
         .border_color(t.border)
         .bg(t.surface)
         .child(div().font_semibold().child(title))
-        .child(control)
+        .child(div().w_full().min_w_0().child(control))
 }
 
 /// Options → File types / Save to: the two dialogs the original opens from
@@ -108,6 +111,7 @@ pub(crate) enum SettingsDialogKind {
         incoming: mdm_core::settingsio::Incoming,
         changes: Vec<mdm_core::settingsio::Change>,
         ticked: Vec<bool>,
+        scroll: ScrollHandle,
     },
     /// What the start check found missing (#2544): the helpers' folder, with
     /// Check again, Open folder, Help and Not now.
@@ -1423,6 +1427,7 @@ impl Shell {
                 incoming,
                 changes,
                 ticked,
+                ..
             } => {
                 let (next, count) =
                     mdm_core::settingsio::apply(&self.settings, &incoming, &changes, &ticked);
@@ -1477,7 +1482,7 @@ impl Shell {
                     && let Some(hub) = &self.torrent
                     && let Err(why) = hub.add_trackers_to(id, &list)
                 {
-                    window.push_notification(
+                    self.show_notification(
                         Notification::error(why).title(tr("Add trackers")),
                         cx,
                     );
@@ -1491,7 +1496,7 @@ impl Shell {
                     && let Some(hub) = &self.torrent
                     && let Err(why) = hub.edit_trackers(id, &from, &list)
                 {
-                    window.push_notification(
+                    self.show_notification(
                         Notification::error(why).title(tr("Edit tracker")),
                         cx,
                     );
@@ -1501,7 +1506,7 @@ impl Shell {
                 if let Some(hub) = &self.torrent
                     && let Err(why) = hub.edit_trackers(id, &tracker, &[])
                 {
-                    window.push_notification(
+                    self.show_notification(
                         Notification::error(why).title(tr("Remove tracker")),
                         cx,
                     );
@@ -1512,7 +1517,7 @@ impl Shell {
                     && let Some(hub) = &self.torrent
                     && let Err(why) = hub.add_peers(id, list)
                 {
-                    window.push_notification(Notification::error(why).title(tr("Add peers")), cx);
+                    self.show_notification(Notification::error(why).title(tr("Add peers")), cx);
                 }
             }
             SettingsDialogKind::BannedPeers { input, .. } => {
@@ -1596,7 +1601,7 @@ impl Shell {
                 if let Some(hub) = &self.torrent
                     && let Err(why) = hub.rename_inside(id, index, depth, &name)
                 {
-                    window.push_notification(Notification::error(why).title(tr("Rename")), cx);
+                    self.show_notification(Notification::error(why).title(tr("Rename")), cx);
                 }
             }
         }
@@ -1942,6 +1947,7 @@ impl Shell {
             SettingsDialogKind::Import {
                 changes,
                 ticked,
+                scroll,
                 ..
             } => {
                 let total = changes.len();
@@ -1951,7 +1957,7 @@ impl Shell {
                     tr("Apply {n} of {total}"),
                     &[("n", &count.to_string()), ("total", &total.to_string())],
                 ));
-                let mut list = v_flex().gap_2().max_h(rems(18.0)).overflow_y_scrollbar();
+                let mut rows: Vec<AnyElement> = Vec::with_capacity(changes.len());
                 for (ix, change) in changes.iter().enumerate() {
                     let on = ticked.get(ix).copied().unwrap_or(false);
                     let mut row = v_flex().gap_0p5().child(
@@ -1985,8 +1991,26 @@ impl Shell {
                             .text_color(t.text_secondary)
                             .child(detail),
                     );
-                    list = list.child(row);
+                    rows.push(row.into_any_element());
                 }
+                let list = div()
+                    .relative()
+                    .w_full()
+                    .max_h(rems(18.0))
+                    .child(
+                        v_flex()
+                            .id("settings-import-scroll")
+                            .w_full()
+                            .max_h(rems(18.0))
+                            .gap_2()
+                            .overflow_y_scroll()
+                            .track_scroll(scroll)
+                            .children(rows),
+                    )
+                    .child(scrollbar_overlay(
+                        SharedString::from("settings-import-scrollbar"),
+                        scroll,
+                    ));
                 v_flex()
                     .gap_3()
                     .child(
@@ -2580,7 +2604,7 @@ impl Shell {
             let Some(path) = picked else {
                 return;
             };
-            let _ = this.update_in(cx, |shell, window, cx| {
+            let _ = this.update_in(cx, |shell, _window, cx| {
                 let title = tr("Export settings");
                 let text = mdm_core::settingsio::export(&shell.settings);
                 match std::fs::write(&path, text) {
@@ -2589,7 +2613,7 @@ impl Shell {
                             .file_name()
                             .map(|n| n.to_string_lossy().into_owned())
                             .unwrap_or_else(|| path.clone());
-                        window.push_notification(
+                        shell.show_notification(
                             Notification::info(fmt(
                                 tr("Saved to {file}."),
                                 &[("file", &data(file))],
@@ -2598,7 +2622,7 @@ impl Shell {
                             cx,
                         );
                     }
-                    Err(e) => window.push_notification(
+                    Err(e) => shell.show_notification(
                         Notification::error(fmt(
                             tr("The settings could not be saved: {error}"),
                             &[("error", &data(e))],
@@ -2613,14 +2637,14 @@ impl Shell {
     }
 
     /// Options → General → "Copy as text": puts the settings on the clipboard.
-    pub(crate) fn copy_settings_text(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn copy_settings_text(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
         let title = tr("Export settings");
         let text = mdm_core::settingsio::export(&self.settings);
         let copied = arboard::Clipboard::new()
             .ok()
             .is_some_and(|mut clipboard| clipboard.set_text(text).is_ok());
         if copied {
-            window.push_notification(
+            self.show_notification(
                 Notification::info(tr(
                     "Copied. Paste them in the other MDM with Paste text.",
                 ))
@@ -2628,7 +2652,7 @@ impl Shell {
                 cx,
             );
         } else {
-            window.push_notification(
+            self.show_notification(
                 Notification::error(tr("The clipboard is busy: try again.")).title(title),
                 cx,
             );
@@ -2655,7 +2679,7 @@ impl Shell {
                 let title = tr("Import settings");
                 match result {
                     Ok(text) => shell.start_import_text(text, window, cx),
-                    Err(e) => window.push_notification(
+                    Err(e) => shell.show_notification(
                         Notification::error(fmt(
                             tr("The file could not be read: {error}"),
                             &[("error", &data(e))],
@@ -2676,7 +2700,7 @@ impl Shell {
             Some(text) if !text.trim().is_empty() => self.start_import_text(text, window, cx),
             _ => {
                 let title = tr("Import settings");
-                window.push_notification(
+                self.show_notification(
                     Notification::error(tr(
                         "The clipboard holds no text. Copy the settings first.",
                     ))
@@ -2699,7 +2723,7 @@ impl Shell {
         let incoming = match mdm_core::settingsio::read(&text) {
             Ok(incoming) => incoming,
             Err(refused) => {
-                window.push_notification(
+                self.show_notification(
                     Notification::error(refused.text()).title(title),
                     cx,
                 );
@@ -2708,7 +2732,7 @@ impl Shell {
         };
         let review = mdm_core::settingsio::review(&self.settings, &incoming);
         if review.is_empty() {
-            window.push_notification(
+            self.show_notification(
                 Notification::info(tr("These settings are already the same here.")).title(title),
                 cx,
             );
@@ -2722,6 +2746,7 @@ impl Shell {
                 incoming,
                 changes: review.changes,
                 ticked,
+                scroll: ScrollHandle::default(),
             },
             focus,
         });
@@ -2738,8 +2763,8 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        use gpui_kit::component::setting::{SelectIndex, SettingGroup, SettingPage, Settings};
         let shell = cx.entity();
+        let select_shell = cx.entity();
         let selected = Section::ALL.iter().position(|s| *s == section).unwrap_or(0);
         let proxy_mode = self.settings.proxy.mode;
         let pages = Section::ALL.into_iter().map(|which| {
@@ -2778,11 +2803,21 @@ impl Shell {
                 ),
             )
         });
-        let settings = Settings::new("mdm-settings")
+        let settings = ModernSettings::new("mdm-settings")
             .pages(pages)
-            .default_selected_index(SelectIndex {
+            .selected_index(SelectIndex {
                 page_ix: selected,
                 group_ix: None,
+            })
+            .search_input(&self.section_search)
+            .query(self.section_query.clone())
+            .on_select(move |ix, _window, app| {
+                if let Some(section) = Section::ALL.get(ix).copied() {
+                    let shell = select_shell.clone();
+                    let _ = shell.update(app, |shell, cx| {
+                        shell.go(Route::Settings(section), cx);
+                    });
+                }
             });
         gpui_kit::RenderOnce::render(settings, window, cx)
     }

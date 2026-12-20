@@ -19,16 +19,15 @@ license = "GPL-3.0-or-later"
 unsafe_code = "deny"
 
 [workspace.dependencies]
-# The whole UI stack in one dependency: gpui + gpui-base + gpui-component + icons.
+# The core UI stack: gpui + gpui-base + icons; modern components live in gpui-kit-modern.
 # 1.0 runs on official GPUI 0.3.0; the `gpui-pre` feature keeps its name and
 # selects it, and is required with default features off. `x11` stays off:
 # macOS first, Linux joins with its own feature later.
 gpui-kit = { version = "1.0.0", default-features = false, features = [
     "gpui-pre",
-    "component",
     "assets",
 ] }
-gpui-kit-modern = { path = "../../gpui-kit-modern", version = "0.3.0" }
+gpui-kit-modern = { path = "../../gpui-kit-modern", version = "0.4.0" }
 
 serde = { version = "1", features = ["derive"] }
 

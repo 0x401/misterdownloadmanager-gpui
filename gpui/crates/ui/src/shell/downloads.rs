@@ -1,12 +1,10 @@
 //! The download list and what keeps it true: the queue pump, the engine
 //! polling, selection, the keyboard, and the properties strip.
 
-use gpui_kit::component::WindowExt as _;
 use gpui_kit::base::input::InputState;
 use gpui_kit_modern::components::button::Button;
 use gpui_kit_modern::components::input::TextInput as Input;
-use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
-use gpui_kit::component::notification::Notification;
+use super::notify::Notification;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::{h_flex, v_flex};
 use gpui_kit_modern::Icon;
@@ -687,9 +685,9 @@ impl Shell {
     /// Upstream's `deleter::failures_text`, said in a notification: the first
     /// refusal by name, then how many more there were.
     pub(crate) fn report_delete_failures(
-        &self,
+        &mut self,
         failures: Vec<DeleteFailure>,
-        window: &mut Window,
+        _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let Some((name, error)) = failures.first() else {
@@ -711,7 +709,7 @@ impl Shell {
                 &[("n", &data(more))],
             );
         }
-        window.push_notification(Notification::error(text).title(tr("Delete")), cx);
+        self.show_notification(Notification::error(text).title(tr("Delete")), cx);
     }
     /// 放入回收站: stop the row without deleting any local file, flag it as
     /// trashed so only the recycle-bin tab shows it, and persist. No
@@ -1353,7 +1351,7 @@ impl Shell {
                     tr("{file} was not added: {error}"),
                     &[("file", &file), ("error", &data(&why))],
                 );
-                window.push_notification(Notification::error(text).title(tr("Watched folder")), cx);
+                self.show_notification(Notification::error(text).title(tr("Watched folder")), cx);
             }
         }
     }
@@ -1366,7 +1364,7 @@ impl Shell {
         &mut self,
         path: &std::path::Path,
         answer: Result<mdm_core::torrent::Meta, String>,
-        window: &mut Window,
+        _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let name = path
@@ -1398,7 +1396,7 @@ impl Shell {
                         false,
                         cx,
                     );
-                    window.push_notification(
+                    self.show_notification(
                         Notification::info(fmt(
                             tr("Added from the watched folder ({file})"),
                             &[("file", &file)],
@@ -1418,7 +1416,7 @@ impl Shell {
             tr("{file} was not added: {error}"),
             &[("file", &file), ("error", &data(&why))],
         );
-        window.push_notification(Notification::error(text).title(tr("Watched folder")), cx);
+        self.show_notification(Notification::error(text).title(tr("Watched folder")), cx);
     }
 
     /// What applies to `task`'s request (#1778, #2429): its site's rule, then
@@ -1874,7 +1872,7 @@ impl Shell {
             let Some(path) = picked else {
                 return;
             };
-            let _ = this.update_in(cx, |shell, window, cx| {
+            let _ = this.update_in(cx, |shell, _window, cx| {
                 let title = tr("Export download list");
                 let saved = shell
                     .tasks
@@ -1883,7 +1881,7 @@ impl Shell {
                     .count();
                 let text = mdm_core::listbackup::export(&shell.tasks, &shell.settings);
                 match std::fs::write(&path, text) {
-                    Ok(()) => window.push_notification(
+                    Ok(()) => shell.show_notification(
                         Notification::info(mdm_core::listbackup::saved_text(
                             std::path::Path::new(&path),
                             saved,
@@ -1891,7 +1889,7 @@ impl Shell {
                         .title(title),
                         cx,
                     ),
-                    Err(e) => window.push_notification(
+                    Err(e) => shell.show_notification(
                         Notification::error(fmt(
                             tr("The list could not be saved: {error}"),
                             &[("error", &data(e))],
@@ -1936,7 +1934,7 @@ impl Shell {
                     Ok(incoming) => {
                         shell.open_list_import(std::path::PathBuf::from(path), incoming, window, cx)
                     }
-                    Err(why) => window.push_notification(Notification::error(why).title(title), cx),
+                    Err(why) => shell.show_notification(Notification::error(why).title(title), cx),
                 }
             });
         })
@@ -1962,7 +1960,7 @@ impl Shell {
         // Whatever failed out of sight of a click (#3069): a rename inside a
         // torrent that couldn't finish, said once.
         for notice in hub.take_notices() {
-            window.push_notification(Notification::error(notice).title(tr("Rename")), cx);
+            self.show_notification(Notification::error(notice).title(tr("Rename")), cx);
         }
         // A torrent row without a job (one just imported from a backup):
         // bridge it to its kept .torrent so its details and Resume work
@@ -2948,57 +2946,57 @@ impl Shell {
                     .items_center()
                     .on_mouse_down(
                         MouseButton::Right,
-                        cx.listener(move |this, _: &MouseDownEvent, _window, cx| {
+                        cx.listener(move |this, event: &MouseDownEvent, _window, cx| {
                             if !this.torrent_details.picked.contains(&index) {
                                 this.torrent_details.picked = vec![index];
                                 this.torrent_details.anchor = Some(index);
                                 cx.notify();
                             }
-                        }),
-                    )
-                    .context_menu(move |menu, _window, _app| {
-                        use mdm_core::torrent::FilePriority;
-                        let mut menu = menu;
-                        let menu_targets = if picked_owned.contains(&index) {
-                            picked_owned.clone()
-                        } else {
-                            vec![index]
-                        };
-                        for each in FilePriority::ALL {
-                            let all_same = menu_targets.iter().all(|target| {
-                                let chosen = files_for_menu
-                                    .iter()
-                                    .find(|file| file.index == *target)
-                                    .is_some_and(|file| file.chosen);
-                                if each == FilePriority::Skip {
-                                    !chosen
-                                } else {
-                                    chosen
-                                        && mdm_core::torrent::level_at(&levels_owned, *target)
-                                            == each
-                                }
-                            });
-                            let update_shell = menu_shell.clone();
-                            let targets = menu_targets.clone();
-                            menu = menu.item(
-                                PopupMenuItem::new(priority_label(each))
-                                    .checked(all_same)
-                                    .on_click(move |_, _, app| {
-                                        let update_shell = update_shell.clone();
-                                        let targets = targets.clone();
-                                        app.update_entity(&update_shell, |shell, cx| {
-                                            shell.set_files_priority(
-                                                row, job, &targets, each, cx,
-                                            )
-                                        });
-                                    }),
-                            );
-                        }
-                        if multiple && menu_targets.len() == 1 {
-                            let rename_shell = menu_shell.clone();
-                            let old = old_name.clone();
-                            menu = menu.separator().item(
-                                PopupMenuItem::new(tr("Rename...")).on_click(
+                            use mdm_core::torrent::FilePriority;
+                            let menu_targets = if picked_owned.contains(&index) {
+                                picked_owned.clone()
+                            } else {
+                                vec![index]
+                            };
+                            let mut rows: Vec<ContextMenuRow> = Vec::new();
+                            for each in FilePriority::ALL {
+                                let all_same = menu_targets.iter().all(|target| {
+                                    let chosen = files_for_menu
+                                        .iter()
+                                        .find(|file| file.index == *target)
+                                        .is_some_and(|file| file.chosen);
+                                    if each == FilePriority::Skip {
+                                        !chosen
+                                    } else {
+                                        chosen
+                                            && mdm_core::torrent::level_at(&levels_owned, *target)
+                                                == each
+                                    }
+                                });
+                                let update_shell = menu_shell.clone();
+                                let targets = menu_targets.clone();
+                                rows.push(ContextMenuRow::Item(
+                                    ContextMenuItem::new(
+                                        priority_label(each),
+                                        move |_, _, app| {
+                                            let update_shell = update_shell.clone();
+                                            let targets = targets.clone();
+                                            app.update_entity(&update_shell, |shell, cx| {
+                                                shell.set_files_priority(
+                                                    row, job, &targets, each, cx,
+                                                )
+                                            });
+                                        },
+                                    )
+                                    .checked(all_same),
+                                ));
+                            }
+                            if multiple && menu_targets.len() == 1 {
+                                let rename_shell = menu_shell.clone();
+                                let old = old_name.clone();
+                                rows.push(ContextMenuRow::Separator);
+                                rows.push(ContextMenuRow::Item(ContextMenuItem::new(
+                                    tr("Rename..."),
                                     move |_, window, app| {
                                         let rename_shell = rename_shell.clone();
                                         let old = old.clone();
@@ -3013,11 +3011,11 @@ impl Shell {
                                             );
                                         });
                                     },
-                                ),
-                            );
-                        }
-                        menu
-                    })
+                                )));
+                            }
+                            this.open_context_menu(event.position, rows, cx);
+                        }),
+                    )
                     .child(
                         div()
                             .id(ElementId::Name(
@@ -4510,7 +4508,7 @@ impl Shell {
             return;
         }
         if !growing.part.exists() {
-            window.push_notification(
+            self.show_notification(
                 Notification::error(fmt(
                     tr("{file} isn't there: nothing of it is on the disk yet."),
                     &[("file", &name)],
@@ -4530,7 +4528,7 @@ impl Shell {
                     self.previews.push((task.id, file));
                 }
                 if let Err(error) = super::files::open_file(&link) {
-                    window.push_notification(
+                    self.show_notification(
                         Notification::error(fmt(
                             tr("{file} could not be opened: {error}"),
                             &[("file", &name), ("error", &data(&error))],
@@ -4541,7 +4539,7 @@ impl Shell {
                 }
             }
             Err(_) => {
-                window.push_notification(
+                self.show_notification(
                     Notification::error(fmt(
                         tr("{file} can't be previewed on this drive."),
                         &[("file", &name)],
@@ -4556,10 +4554,10 @@ impl Shell {
     /// Say why Preview can't play a running video, in the shared upstream
     /// words (#2541, #3124).
     fn notify_cannot_preview(
-        &self,
+        &mut self,
         file_name: &str,
         why: &mdm_core::video::NoPreview,
-        window: &mut Window,
+        _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         use mdm_core::video::{NoPreview, StreamHelper};
@@ -4598,14 +4596,14 @@ impl Shell {
                 &[("file", &name)],
             ),
         };
-        window.push_notification(Notification::error(reason).title(tr("Preview")), cx);
+        self.show_notification(Notification::error(reason).title(tr("Preview")), cx);
     }
 
     /// Torrent → Save .torrent file as... (#2813): the `.torrent` MDM keeps for
     /// the torrent, written where the system's save dialog says, named after the
     /// torrent. Upstream keeps the bytes whole in hand, so choosing MDM's own
     /// kept file rewrites it rather than emptying it.
-    fn save_torrent_file(&mut self, task: &Task, window: &mut Window, cx: &mut Context<Self>) {
+    fn save_torrent_file(&mut self, task: &Task, _window: &mut Window, cx: &mut Context<Self>) {
         let Some(hash) = task.torrent_hash.clone() else {
             return;
         };
@@ -4620,7 +4618,7 @@ impl Shell {
                 tr("The .torrent file could not be saved: {error}"),
                 &[("error", &data(&why))],
             );
-            window.push_notification(
+            self.show_notification(
                 Notification::error(text).title(tr("Save .torrent file")),
                 cx,
             );
@@ -5177,19 +5175,25 @@ impl Shell {
                     .py(px(6.))
                     .rounded(layout::RADIUS_SM)
                     .cursor_context_menu()
-                    .context_menu(move |menu, _window, _app| {
-                        let shell = ban_shell.clone();
-                        let addr = ban_addr.clone();
-                        menu.item(PopupMenuItem::new(tr("Ban this peer")).on_click(
-                            move |_, _window, app| {
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(move |this, event: &MouseDownEvent, _window, cx| {
+                            let shell = ban_shell.clone();
+                            let addr = ban_addr.clone();
+                            let row = ContextMenuItem::new(tr("Ban this peer"), move |_, _, app| {
                                 let shell = shell.clone();
                                 let addr = addr.clone();
                                 let _ = shell.update(app, |shell, cx| {
                                     shell.ban_peer_address(id, &addr, cx);
                                 });
-                            },
-                        ))
-                    })
+                            });
+                            this.open_context_menu(
+                                event.position,
+                                vec![ContextMenuRow::Item(row)],
+                                cx,
+                            );
+                        }),
+                    )
                     .child(
                         h_flex()
                             .w_full()
@@ -5296,22 +5300,22 @@ impl Shell {
                     .py(px(6.))
                     .rounded(layout::RADIUS_SM)
                     .cursor_context_menu()
-                    .context_menu(move |menu, _window, _app| {
-                        let edit_shell = shell.clone();
-                        let remove_shell = shell.clone();
-                        let edit_tracker = tracker.clone();
-                        let remove_tracker = tracker.clone();
-                        menu.item(PopupMenuItem::new(tr("Edit tracker")).on_click(
-                            move |_, window, app| {
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(move |this, event: &MouseDownEvent, _window, cx| {
+                            let edit_shell = shell.clone();
+                            let remove_shell = shell.clone();
+                            let edit_tracker = tracker.clone();
+                            let remove_tracker = tracker.clone();
+                            let edit = ContextMenuItem::new(tr("Edit tracker"), move |_, window, app| {
                                 let shell = edit_shell.clone();
                                 let tracker = edit_tracker.clone();
                                 let _ = shell.update(app, |shell, cx| {
                                     shell.open_edit_tracker(id, &tracker, window, cx);
                                 });
-                            },
-                        ))
-                        .item(
-                            PopupMenuItem::new(tr("Remove tracker")).on_click(
+                            });
+                            let remove = ContextMenuItem::new(
+                                tr("Remove tracker"),
                                 move |_, _window, app| {
                                     let shell = remove_shell.clone();
                                     let tracker = remove_tracker.clone();
@@ -5319,9 +5323,14 @@ impl Shell {
                                         shell.open_remove_tracker(id, &tracker, cx);
                                     });
                                 },
-                            ),
-                        )
-                    })
+                            );
+                            this.open_context_menu(
+                                event.position,
+                                vec![ContextMenuRow::Item(edit), ContextMenuRow::Item(remove)],
+                                cx,
+                            );
+                        }),
+                    )
                     .child(
                         div()
                             .min_w_0()

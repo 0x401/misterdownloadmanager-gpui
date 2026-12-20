@@ -30,8 +30,8 @@ use chrono::{Datelike as _, Timelike as _};
 use gpui_kit::StatefulInteractiveElement as _;
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::base::input::{InputEvent, InputState, TextareaState};
-use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::base::{h_flex, v_flex};
+use gpui_kit_modern::components::scroll::ScrollableElement as _;
 use gpui_kit_modern::components::toast::{ToastCard, ToastKind as ModernToastKind};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -46,10 +46,13 @@ mod aria2;
 mod automation;
 mod browser;
 mod chrome;
+mod context_menu;
 mod controls;
+pub(crate) use context_menu::{ContextMenuItem, ContextMenuRow};
 mod downloads;
 mod drops;
 mod files;
+mod notify;
 mod overlays;
 mod pages;
 mod sendto;
@@ -495,6 +498,8 @@ pub struct Shell {
     pub(crate) detail_panel: Option<u64>,
     /// The row's right-click menu, drawn in Thunder's compact style.
     pub(crate) row_menu: Option<RowMenuState>,
+    /// Context menus opened from the details panel or dialog file lists.
+    pub(crate) context_menu: Option<context_menu::ContextMenuState>,
     pub(crate) last_tick: Option<u32>,
     /// Self-opened pop-ups held while this window was full-screen (#1773).
     pub(crate) held_popups: Vec<String>,
@@ -757,6 +762,9 @@ impl Render for Shell {
             .toast
             .as_ref()
             .map(|toast| self.toast_view(&t, toast));
+        let context_menu = self.context_menu.as_ref().map(|_| {
+            self.context_menu_view(&t, cx, window_size.width, window_size.height)
+        });
         v_flex()
             .relative()
             .size_full()
@@ -764,6 +772,12 @@ impl Render for Shell {
             .text_color(t.text_primary)
             .text_size(rems(0.8125))
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                if event.keystroke.key == "escape" && this.context_menu.is_some() {
+                    this.context_menu = None;
+                    cx.stop_propagation();
+                    cx.notify();
+                    return;
+                }
                 // Options → General → the shortcut box: the next combination is
                 // the shortcut. Every key is taken here while it waits, so it
                 // can't also delete a row or tick a switch.
@@ -860,6 +874,7 @@ impl Render for Shell {
             .when_some(unfinished_export, |this, dialog| this.child(dialog))
             .when_some(unfinished_import, |this, dialog| this.child(dialog))
             .when_some(share_ask, |this, dialog| this.child(dialog))
+            .when_some(context_menu, |this, menu| this.child(menu))
     }
 }
 
@@ -1057,7 +1072,7 @@ impl Shell {
         let initial_query = std::env::var("MDM_SETTINGS_QUERY").unwrap_or_default();
         let section_search = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder(tr("⌘F to search the settings"))
+                .placeholder(tr("Search..."))
                 .clean_on_escape()
                 .default_value(initial_query.clone())
         });
@@ -1684,6 +1699,7 @@ impl Shell {
             hover_row: None,
             detail_panel: None,
             row_menu: None,
+            context_menu: None,
             last_tick: None,
             bounds_dirty: false,
             bounds_saved: std::time::Instant::now(),
@@ -1901,6 +1917,7 @@ impl Shell {
         self.sort_menu_open = false;
         self.done_filter_open = false;
         self.row_menu = None;
+        self.context_menu = None;
         self.detail_panel = None;
         self.hover_tip = None;
         self.hover_row = None;

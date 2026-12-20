@@ -8,7 +8,7 @@
 //!
 //! Run: `cargo run -p mdm-desktop --bin font_spike`
 
-use gpui_kit::component::v_flex;
+use gpui_kit::base::v_flex;
 use gpui_kit::*;
 
 const SAMPLES: &[(&str, &str)] = &[
@@ -80,7 +80,7 @@ impl Render for Spike {
 /// One language: its name in Latin on the left, its own script on the right of
 /// a fixed column so a missing glyph is obvious.
 fn h_row(lang: &str, text: String) -> impl IntoElement {
-    gpui_kit::component::h_flex()
+    gpui_kit::base::h_flex()
         .gap_4()
         .items_center()
         .child(

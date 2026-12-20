@@ -2,8 +2,9 @@
 //! polling, selection, the keyboard, and the properties strip.
 
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::button::Button;
-use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::base::input::InputState;
+use gpui_kit_modern::components::button::Button;
+use gpui_kit_modern::components::input::TextInput as Input;
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::component::notification::Notification;
 use gpui_kit::assets::IconName;

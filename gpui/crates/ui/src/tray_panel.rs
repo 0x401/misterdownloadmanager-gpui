@@ -4,11 +4,10 @@
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::Button;
+use gpui_kit_modern::components::button::Button;
 use gpui_kit::component::theme::ActiveTheme as _;
-use gpui_kit::component::progress::Progress;
+use gpui_kit_modern::components::progress::Progress;
 use gpui_kit::base::{h_flex, v_flex};
-use gpui_kit::component::Sizable as _;
 use gpui_kit::*;
 use mdm_core::i18n::{fmt, t as tr, tn};
 use mdm_core::task::{bytes, eta, rate};

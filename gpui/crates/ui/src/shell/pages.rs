@@ -1,8 +1,7 @@
 //! The two pages beside the list: the queue's running order and the
 //! scheduler's times.
 
-use gpui_kit::base::Selectable as _;
-use gpui_kit::component::button::Button;
+use gpui_kit_modern::components::button::Button;
 use gpui_kit::base::{h_flex, v_flex};
 use mdm_core::i18n::{fmt, t as tr};
 use mdm_core::{Status, Task, bytes};

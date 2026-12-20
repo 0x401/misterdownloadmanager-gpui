@@ -6,11 +6,10 @@
 //! own too, so the shared catalogs already hold the translations).
 
 use gpui_kit_modern::components::checkbox::Checkbox;
-use gpui_kit::component::input::Input;
-use gpui_kit::component::input::Textarea;
+use gpui_kit_modern::components::input::{TextArea as Textarea, TextInput as Input};
 use gpui_kit::component::setting::{SettingField, SettingItem};
 use gpui_kit_modern::components::switch::Switch;
-use gpui_kit::component::tab::{Tab, TabBar};
+use gpui_kit_modern::components::tabs::{Tab, TabBar};
 use mdm_core::i18n::{t as tr, tc};
 
 use super::*;

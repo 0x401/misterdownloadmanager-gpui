@@ -1,8 +1,9 @@
 //! The picked-one-of-several controls a settings page draws: segmented
 //! choices, folder picks, step buttons, and the proxy and site-rule fields.
 
-use gpui_kit::component::button::Button;
-use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::base::input::InputState;
+use gpui_kit_modern::components::button::Button;
+use gpui_kit_modern::components::input::TextInput as Input;
 use gpui_kit_modern::components::switch::Switch;
 use mdm_core::i18n::t as tr;
 

@@ -5,14 +5,15 @@ use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::FocusTrapElement as _;
-use gpui_kit::component::button::Button;
+use gpui_kit_modern::components::button::Button;
 use gpui_kit_modern::components::checkbox::Checkbox;
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
+use gpui_kit::base::input::{InputEvent, InputState, TextareaState};
+use gpui_kit_modern::components::input::{TextArea as Textarea, TextInput as Input};
 use gpui_kit_modern::components::radio::{Radio, RadioGroup};
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
-use gpui_kit::component::tab::{Tab, TabBar};
+use gpui_kit_modern::components::tabs::{Tab, TabBar};
 use gpui_kit::base::{h_flex, v_flex};
 use gpui_kit_modern::Icon;
 use gpui_kit_modern::components::input::{Input as ModernInput, Textarea as ModernTextarea};

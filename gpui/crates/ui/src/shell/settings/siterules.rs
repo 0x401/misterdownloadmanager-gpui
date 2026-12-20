@@ -1,7 +1,7 @@
 //! The site-login rules page's rows and their editing state.
 
-use gpui_kit::component::button::Button;
-use gpui_kit::component::input::Input;
+use gpui_kit_modern::components::button::Button;
+use gpui_kit_modern::components::input::TextInput as Input;
 use mdm_core::i18n::t as tr;
 
 use super::*;

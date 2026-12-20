@@ -19,7 +19,6 @@ pub use shell::{Route, Section, Shell};
 pub use theme::Tokens;
 pub use tray_state::TraySnapshot;
 
-use gpui_kit::component::TitleBar;
 use gpui_kit::*;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -241,7 +240,7 @@ pub fn open_main_window(cx: &mut App) {
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         window_min_size: Some(size(px(WINDOW_MIN_W), px(WINDOW_MIN_H))),
-        titlebar: Some(TitleBar::title_bar_options()),
+        titlebar: Some(gpui_kit_modern::title_bar_options()),
         ..Default::default()
     };
     // `open_window` resolves on the foreground executor, so the builder runs

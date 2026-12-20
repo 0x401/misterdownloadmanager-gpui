@@ -1725,6 +1725,30 @@ impl Shell {
                 self.persist_settings();
             }
             let context = sheet.context.clone().unwrap_or_default();
+            if multiple {
+                let parts = specs
+                    .into_iter()
+                    .map(|(selector, _, name, subs, container, _)| {
+                        (selector, name, subs, container)
+                    })
+                    .collect();
+                if self.start_video_group(
+                    lookup.url.clone(),
+                    target_dir,
+                    folder_name,
+                    parts,
+                    context,
+                    lookup.info.clone(),
+                    cx,
+                ) {
+                    self.close_add(window, cx);
+                } else {
+                    sheet.error = Some(tr("The video download could not start").into());
+                    self.surfaces.add = Some(sheet);
+                    cx.notify();
+                }
+                return;
+            }
             for (selector, dir, name, subs, container, _) in specs {
                 self.start_video(
                     lookup.url.clone(),
@@ -3819,14 +3843,17 @@ impl Shell {
         } else {
             sheet.filename.trim().to_owned()
         };
+        let folder = self.video_list.is_some()
+            || self.video_lookup.as_ref().is_some_and(|lookup| {
+                selected_video_indices(lookup, sheet).len() > 1
+            });
+        let icon = if folder {
+            crate::assets::icon::FIC_FOLDER
+        } else {
+            crate::assets::icon::FIC_VIDEO
+        };
         let mut body = v_flex().w_full();
-        body = body.child(self.picker_name_row(
-            &t,
-            sheet,
-            crate::assets::icon::FIC_VIDEO,
-            &display_name,
-            cx,
-        ));
+        body = body.child(self.picker_name_row(&t, sheet, icon, &display_name, cx));
         if self.video_list.is_some() {
             body = body.child(
                 div()
@@ -3887,7 +3914,7 @@ impl Shell {
         let icon = if total == 1 {
             crate::assets::icon::FIC_IMAGE
         } else {
-            crate::assets::icon::FIC_BTFOLDER
+            crate::assets::icon::FIC_FOLDER
         };
         let mut body = v_flex().w_full();
         body = body.child(self.picker_name_row(&t, sheet, icon, &display_name, cx));

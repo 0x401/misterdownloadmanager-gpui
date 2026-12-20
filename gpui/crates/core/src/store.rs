@@ -252,6 +252,10 @@ fn task_of(item: &Map<String, Value>) -> Task {
     row.waits_for_address = flag(item, "waits_for_address");
     row.trashed = flag(item, "trashed");
     row.trashed_at = item.get("trashed_at").and_then(Value::as_u64).unwrap_or(0);
+    row.video_files = item
+        .get("video_files")
+        .and_then(|value| serde_json::from_value(value.clone()).ok())
+        .unwrap_or_default();
     // Its own request settings (#1778, #2429): saved as the item's `own`
     // object; read leniently so a field this version doesn't know is dropped
     // rather than making the row unreadable.
@@ -303,7 +307,10 @@ fn task_of(item: &Map<String, Value>) -> Task {
 fn is_folder(item: &Map<String, Value>) -> bool {
     ["torrent", "gallery", "zip"].iter().any(|key| {
         item.get(*key).is_some_and(|value| !value.is_null())
-    })
+    }) || item
+        .get("video_files")
+        .and_then(Value::as_array)
+        .is_some_and(|files| !files.is_empty())
 }
 
 /// The item as it was, with what this program changed written into it — and
@@ -383,6 +390,11 @@ fn patch(origin: &Map<String, Value>, row: &Task) -> Map<String, Value> {
             || row.torrent_other_seeds != before.torrent_other_seeds)
     {
         write_torrent(&mut item, row);
+    }
+    if row.is_video_group()
+        && let Ok(files) = serde_json::to_value(&row.video_files)
+    {
+        item.insert("video_files".into(), files);
     }
     item
 }
@@ -490,12 +502,17 @@ fn fresh(row: &Task) -> Option<Map<String, Value>> {
     if row.torrent_hash.is_some() {
         write_torrent(&mut item, row);
     }
+    if row.is_video_group()
+        && let Ok(files) = serde_json::to_value(&row.video_files)
+    {
+        item.insert("video_files".into(), files);
+    }
     Some(item)
 }
 
 /// Where the row's file goes: one file's path, or the folder its files land in.
 fn dest_text(row: &Task) -> String {
-    if row.torrent_hash.is_some() {
+    if row.is_folder_download() {
         return row.dir.to_string_lossy().into_owned();
     }
     row.path().to_string_lossy().into_owned()
@@ -957,6 +974,53 @@ mod tests {
         let back = load_from(&file).unwrap();
         assert!(!back[0].trashed);
         assert_eq!(back[0].trashed_at, 0);
+        let _ = std::fs::remove_dir_all(file.parent().unwrap());
+    }
+
+    #[test]
+    fn grouped_video_task_round_trips_as_one_folder_row() {
+        use crate::task::VideoFile;
+        let file = temp("video-group");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let dir = file.parent().unwrap().join("videos");
+        let mut row = Task::new(1, "videos", dir.clone());
+        row.source = "https://example.com/video".into();
+        row.status = Status::Done;
+        row.done = 300;
+        row.size = Some(300);
+        row.video_files = vec![
+            VideoFile {
+                hub_id: Some(7),
+                name: "a.mp4".into(),
+                status: Status::Done,
+                done: 100,
+                size: Some(100),
+                rate: 0,
+                error: None,
+            },
+            VideoFile {
+                hub_id: Some(8),
+                name: "b.mp4".into(),
+                status: Status::Done,
+                done: 200,
+                size: Some(200),
+                rate: 0,
+                error: None,
+            },
+        ];
+        save_to(&file, std::slice::from_ref(&row)).unwrap();
+        let doc: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!(doc["items"][0]["dest"], dir.to_string_lossy().as_ref());
+        assert_eq!(doc["items"][0]["video_files"].as_array().unwrap().len(), 2);
+        assert!(doc["items"][0]["video_files"][0].get("hub_id").is_none());
+
+        let back = load_from(&file).unwrap();
+        assert!(back[0].is_video_group());
+        assert!(back[0].is_folder_download());
+        assert_eq!(back[0].dir, dir);
+        assert_eq!(back[0].reveal_target(), dir);
+        assert_eq!(back[0].video_files[1].name, "b.mp4");
+        assert_eq!(back[0].video_files[1].hub_id, None);
         let _ = std::fs::remove_dir_all(file.parent().unwrap());
     }
 

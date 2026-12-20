@@ -108,6 +108,7 @@ pub fn exportable(task: &Task) -> bool {
     task.torrent_hash.is_none()
         && task.torrent_id.is_none()
         && task.video_id.is_none()
+        && !task.is_video_group()
         && task.gallery_id.is_none()
         && task.aria2_gid.is_none()
         && !task.status.is_active()

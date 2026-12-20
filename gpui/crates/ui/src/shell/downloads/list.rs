@@ -59,6 +59,9 @@ pub(crate) fn icon_for(task: &Task) -> &'static str {
     if task.torrent_id.is_some() || task.torrent_hash.is_some() {
         return paths::FIC_BTFOLDER;
     }
+    if task.is_video_group() {
+        return paths::FIC_FOLDER;
+    }
     if let Some(icon) = icon_for_name(&task.name) {
         return icon;
     }
@@ -111,6 +114,8 @@ pub(crate) fn element(
                     .or_else(|| task.torrent_files.as_ref().map(|files| files.len()))
                     .unwrap_or(0);
                 Some((task.torrent_id.unwrap_or(0), count))
+            } else if task.is_video_group() {
+                Some((0, task.video_files.len()))
             } else {
                 None
             };
@@ -213,7 +218,7 @@ fn task_row(
     let done = task.status == Status::Done;
     // Thunder dims finished rows whose file is gone (已删除) and offers a
     // single broom button to drop the stale entry.
-    let missing = matches!(view, View::Done) && !task.path().exists();
+    let missing = matches!(view, View::Done) && !task.reveal_target().exists();
 
     let (size_main, size_pct): (String, Option<String>) = match (task.size, done) {
         (Some(size), true) => (bytes(size), None),
@@ -566,28 +571,43 @@ fn row_actions(view: &View, task: &Task, dark: bool, missing: bool) -> Vec<RowAc
             tip: tr("Delete invalid task"),
         }],
         View::Done => {
-            let video = task.video_id.is_some() || is_video_name(&task.name);
-            vec![
-                RowActionDef {
-                    kind: RowActionKind::Open,
-                    icon: if video { play_icon } else { paths::ROW_OPEN },
-                    tip: if video {
-                        tr("Play video")
-                    } else {
-                        tr("Open file")
+            if task.is_video_group() {
+                vec![
+                    RowActionDef {
+                        kind: RowActionKind::Folder,
+                        icon: paths::ROW_FOLDER,
+                        tip: tr("Open folder"),
                     },
-                },
-                RowActionDef {
-                    kind: RowActionKind::Folder,
-                    icon: paths::ROW_FOLDER,
-                    tip: tr("Open folder"),
-                },
-                RowActionDef {
-                    kind: RowActionKind::Trash,
-                    icon: trash_icon,
-                    tip: tr("Move to recycle bin"),
-                },
-            ]
+                    RowActionDef {
+                        kind: RowActionKind::Trash,
+                        icon: trash_icon,
+                        tip: tr("Move to recycle bin"),
+                    },
+                ]
+            } else {
+                let video = task.video_id.is_some() || is_video_name(&task.name);
+                vec![
+                    RowActionDef {
+                        kind: RowActionKind::Open,
+                        icon: if video { play_icon } else { paths::ROW_OPEN },
+                        tip: if video {
+                            tr("Play video")
+                        } else {
+                            tr("Open file")
+                        },
+                    },
+                    RowActionDef {
+                        kind: RowActionKind::Folder,
+                        icon: paths::ROW_FOLDER,
+                        tip: tr("Open folder"),
+                    },
+                    RowActionDef {
+                        kind: RowActionKind::Trash,
+                        icon: trash_icon,
+                        tip: tr("Move to recycle bin"),
+                    },
+                ]
+            }
         }
         View::Trash => vec![
             RowActionDef {

@@ -81,7 +81,7 @@ pub fn info(task: &Task, private_view: bool) -> DownloadInfo {
         }),
         exists: (!private_view && task.status == Status::Done).then(|| full_path.exists()),
         finished: None,
-        kind: if task.video_id.is_some() {
+        kind: if task.video_id.is_some() || task.is_video_group() {
             Some("video".into())
         } else if task.gallery_id.is_some() {
             Some("gallery".into())

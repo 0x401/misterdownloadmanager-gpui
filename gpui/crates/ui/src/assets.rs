@@ -40,6 +40,7 @@ embedded! {
     "thunder/fic_document.png",
     "thunder/fic_excel.png",
     "thunder/fic_exe.png",
+    "thunder/fic_folder.png",
     "thunder/fic_gif.png",
     "thunder/fic_html.png",
     "thunder/fic_image.png",
@@ -128,6 +129,7 @@ pub mod icon {
     pub const FIC_DOCUMENT: &str = "thunder/fic_document.png";
     pub const FIC_EXCEL: &str = "thunder/fic_excel.png";
     pub const FIC_EXE: &str = "thunder/fic_exe.png";
+    pub const FIC_FOLDER: &str = "thunder/fic_folder.png";
     pub const FIC_GIF: &str = "thunder/fic_gif.png";
     pub const FIC_HTML: &str = "thunder/fic_html.png";
     pub const FIC_IMAGE: &str = "thunder/fic_image.png";

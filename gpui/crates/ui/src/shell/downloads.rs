@@ -311,6 +311,15 @@ impl Shell {
                 hub.stop(video_id);
             }
         }
+        if !task.video_files.is_empty()
+            && let Some(hub) = &self.video
+        {
+            for part in &task.video_files {
+                if let Some(hub_id) = part.hub_id {
+                    hub.stop(hub_id);
+                }
+            }
+        }
         if let Some(gallery_id) = task.gallery_id {
             if let Some(hub) = &self.gallery {
                 hub.stop(gallery_id);
@@ -335,6 +344,12 @@ impl Shell {
             slot.rate = 0;
             slot.upload_rate = 0;
             slot.connections = 0;
+            for part in &mut slot.video_files {
+                if part.status.is_active() {
+                    part.status = Status::Paused;
+                }
+                part.rate = 0;
+            }
         }
         cx.notify();
     }
@@ -347,6 +362,11 @@ impl Shell {
             return;
         };
         if task.trashed {
+            return;
+        }
+        // A grouped video task's files are owned by the video hub; starting
+        // the row again as an ordinary file would fetch the page instead.
+        if task.is_video_group() {
             return;
         }
         // Started by hand: it no longer waits to start again by itself (#2694),
@@ -848,6 +868,7 @@ impl Shell {
         let removed = self.tasks[at].clone();
         let id = removed.id;
         let video_id = removed.video_id;
+        let video_files = removed.video_files.clone();
         let gallery_id = self.tasks[at].gallery_id;
         let torrent_id = self.tasks[at].torrent_id;
         let pos = self.jobs().iter().position(|job| job.id() == id);
@@ -859,6 +880,13 @@ impl Shell {
         if let Some(video_id) = video_id {
             if let Some(hub) = &self.video {
                 hub.stop(video_id);
+            }
+        }
+        if let Some(hub) = &self.video {
+            for part in &video_files {
+                if let Some(hub_id) = part.hub_id {
+                    hub.stop(hub_id);
+                }
             }
         }
         if let Some(gallery_id) = gallery_id {
@@ -1205,6 +1233,73 @@ impl Shell {
         self.surfaces.add = None;
         cx.notify();
     }
+    /// Start several video qualities as one folder task: one video hub job per
+    /// file, collected in one download row that lists them in its Files panel.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn start_video_group(
+        &mut self,
+        url: String,
+        dir: std::path::PathBuf,
+        folder_name: String,
+        parts: Vec<(
+            String,
+            String,
+            mdm_core::video::LookupSubs,
+            mdm_core::video::VideoContainer,
+        )>,
+        context: mdm_core::video::VideoContext,
+        info: Option<mdm_core::video::LookupInfo>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(hub) = self.video.clone() else {
+            self.video_state = tr("The video download could not start").into();
+            cx.notify();
+            return false;
+        };
+        let mut files: Vec<mdm_core::task::VideoFile> = Vec::new();
+        for (selector, name, subs, container) in parts {
+            if let Some(hub_id) = hub.start(
+                url.clone(),
+                selector,
+                dir.clone(),
+                name.clone(),
+                context.clone(),
+                info.clone(),
+                subs,
+                container,
+                &self.settings,
+            ) {
+                files.push(mdm_core::task::VideoFile {
+                    hub_id: Some(hub_id),
+                    name,
+                    status: Status::Running,
+                    done: 0,
+                    size: None,
+                    rate: 0,
+                    error: None,
+                });
+            }
+        }
+        if files.is_empty() {
+            self.video_state = tr("The video download could not start").into();
+            cx.notify();
+            return false;
+        }
+        self.next_id += 1;
+        let id = self.next_id;
+        let mut row = Task::new(id, folder_name, dir);
+        row.source = url;
+        row.host = host_of(&row.source);
+        row.status = Status::Running;
+        row.video_files = files;
+        self.selection.set(id);
+        self.tasks.insert(0, row);
+        self.persist();
+        self.surfaces.add = None;
+        cx.notify();
+        true
+    }
+
     /// Start a gallery through gallery-dl. Its files land in `folder`; the row
     /// joins the same list and is polled like a video row.
     pub(crate) fn start_gallery(
@@ -1704,7 +1799,26 @@ impl Shell {
                     .and_then(|id| hub.progress(id).map(|p| (task.id, p)))
             })
             .collect();
-        if updates.is_empty() {
+        let group_updates: Vec<(u64, Vec<(usize, mdm_core::video::Progress)>)> = self
+            .tasks
+            .iter()
+            .filter_map(|task| {
+                if task.video_files.is_empty() {
+                    return None;
+                }
+                let parts: Vec<(usize, mdm_core::video::Progress)> = task
+                    .video_files
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(index, part)| {
+                        part.hub_id
+                            .and_then(|id| hub.progress(id).map(|p| (index, p)))
+                    })
+                    .collect();
+                (!parts.is_empty()).then_some((task.id, parts))
+            })
+            .collect();
+        if updates.is_empty() && group_updates.is_empty() {
             return;
         }
         let mut changed = false;
@@ -1752,6 +1866,111 @@ impl Shell {
                 slot.size = progress.total;
             }
         }
+        for (task_id, parts) in group_updates {
+            let Some(slot) = self.tasks.iter_mut().find(|t| t.id == task_id) else {
+                continue;
+            };
+            let was = slot.status;
+            for (index, progress) in parts {
+                let Some(part) = slot.video_files.get_mut(index) else {
+                    continue;
+                };
+                let status = match progress.state {
+                    mdm_core::video::State::Running => Status::Running,
+                    mdm_core::video::State::Done(_) => {
+                        if part.error.take().is_some() {
+                            changed = true;
+                        }
+                        Status::Done
+                    }
+                    mdm_core::video::State::Failed(why) => {
+                        if part.error.as_deref() != Some(why.as_str()) {
+                            part.error = Some(why);
+                            changed = true;
+                        }
+                        Status::Failed
+                    }
+                    mdm_core::video::State::Stopped => Status::Paused,
+                };
+                if part.status != status {
+                    part.status = status;
+                    changed = true;
+                }
+                if part.done != progress.downloaded || part.rate != progress.speed as u64 {
+                    part.done = progress.downloaded;
+                    part.rate = progress.speed as u64;
+                    changed = true;
+                }
+                if part.size != progress.total {
+                    part.size = progress.total;
+                    changed = true;
+                }
+            }
+            let active = slot.video_files.iter().any(|part| part.status.is_active());
+            let all_done = slot
+                .video_files
+                .iter()
+                .all(|part| part.status == Status::Done);
+            let any_failed = slot
+                .video_files
+                .iter()
+                .any(|part| part.status == Status::Failed);
+            let any_paused = slot
+                .video_files
+                .iter()
+                .any(|part| part.status == Status::Paused);
+            let status = if active {
+                Status::Running
+            } else if all_done {
+                Status::Done
+            } else if any_failed {
+                Status::Failed
+            } else if any_paused {
+                Status::Paused
+            } else {
+                slot.status
+            };
+            if slot.status != status {
+                slot.status = status;
+                settled = true;
+                changed = true;
+                if status == Status::Done && was != Status::Done {
+                    completed.push((task_id, slot.dir.to_string_lossy().into_owned()));
+                    completed_ids.push(task_id);
+                }
+                if status == Status::Failed && was != Status::Failed {
+                    failed = true;
+                    failed_ids.push(task_id);
+                }
+            }
+            let done: u64 = slot.video_files.iter().map(|part| part.done).sum();
+            let rate: u64 = slot.video_files.iter().map(|part| part.rate).sum();
+            let size = slot
+                .video_files
+                .iter()
+                .all(|part| part.size.is_some())
+                .then(|| slot.video_files.iter().filter_map(|part| part.size).sum());
+            if slot.done != done {
+                slot.done = done;
+                changed = true;
+            }
+            if slot.rate != rate {
+                slot.rate = rate;
+                changed = true;
+            }
+            if slot.size != size {
+                slot.size = size;
+                changed = true;
+            }
+            let error = slot
+                .video_files
+                .iter()
+                .find_map(|part| part.error.clone());
+            if slot.error != error {
+                slot.error = error;
+                changed = true;
+            }
+        }
         self.record_stats(&completed_ids, &failed_ids);
         if failed {
             self.play_event_sound(mdm_core::settings::SoundEvent::Failed);
@@ -1761,7 +1980,9 @@ impl Shell {
             let slot = self.tasks.iter_mut().find(|t| t.id == id);
             if let Some(slot) = slot {
                 // The engine reports the saved file; keep the row's name honest.
-                if let Some(name) = std::path::Path::new(&path).file_name() {
+                if !slot.is_video_group()
+                    && let Some(name) = std::path::Path::new(&path).file_name()
+                {
                     slot.name = name.to_string_lossy().into_owned();
                 }
             }
@@ -2275,7 +2496,8 @@ impl Shell {
             return div().into_any_element();
         };
         let is_torrent = task.torrent_id.is_some() || task.torrent_hash.is_some();
-        let active_tab = if is_torrent {
+        let has_files = is_torrent || task.is_video_group();
+        let active_tab = if has_files {
             self.torrent_details.panel_tab
         } else {
             PanelTab::Details
@@ -2315,9 +2537,15 @@ impl Shell {
                     .line_clamp(2)
                     .child(task.name.clone()),
             );
-        let tabs = self.panel_tabs(t, task, is_torrent, active_tab, cx);
+        let tabs = self.panel_tabs(t, task, has_files, active_tab, cx);
         let content = match active_tab {
-            PanelTab::Files => self.panel_files_tab(t, task, cx),
+            PanelTab::Files => {
+                if is_torrent {
+                    self.panel_files_tab(t, task, cx)
+                } else {
+                    self.panel_video_files_tab(t, task, cx)
+                }
+            }
             PanelTab::Details => self.panel_details_tab(t, task, is_torrent, panel_shell, cx),
         };
         let scroll_id = if active_tab == PanelTab::Files {
@@ -2383,13 +2611,14 @@ impl Shell {
             .into_any_element()
     }
 
-    /// Thunder's panel tabs, minus 评论: 文件列表(n) for torrents and 属性详情
-    /// for every task. A non-torrent task shows 属性详情 alone, centred.
+    /// Thunder's panel tabs, minus 评论: 文件列表(n) for torrents and grouped
+    /// video tasks, and 属性详情 for every task. A task without a file list
+    /// shows 属性详情 alone, centred.
     fn panel_tabs(
         &self,
         t: &Tokens,
         task: &Task,
-        is_torrent: bool,
+        has_files: bool,
         active: PanelTab,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -2401,12 +2630,16 @@ impl Shell {
             .items_center()
             .border_b_1()
             .border_color(t.border);
-        if is_torrent {
-            let live = &self.torrent_details.swarm.files;
-            let count = if !live.is_empty() {
-                live.iter().filter(|file| file.chosen).count()
+        if has_files {
+            let count = if task.is_video_group() {
+                task.video_files.len()
             } else {
-                task.torrent_files.as_ref().map(Vec::len).unwrap_or(0)
+                let live = &self.torrent_details.swarm.files;
+                if !live.is_empty() {
+                    live.iter().filter(|file| file.chosen).count()
+                } else {
+                    task.torrent_files.as_ref().map(Vec::len).unwrap_or(0)
+                }
             };
             let n = mdm_core::i18n::integer(count as u64);
             let label = fmt(tr("File list ({n})"), &[("n", &n)]);
@@ -2892,6 +3125,108 @@ impl Shell {
             .child(left)
             .child(right)
             .into_any_element()
+    }
+
+    /// 文件列表 for a grouped video task: one Thunder-style row per video file
+    /// the task downloads. Finished files can be opened; unfinished ones keep
+    /// their 打开 pill disabled.
+    fn panel_video_files_tab(
+        &self,
+        t: &Tokens,
+        task: &Task,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        if task.video_files.is_empty() {
+            return v_flex()
+                .w_full()
+                .pt(px(60.))
+                .items_center()
+                .justify_center()
+                .child(
+                    div()
+                        .text_size(rems(0.875))
+                        .text_color(t.text_tertiary)
+                        .child(tr("No files")),
+                )
+                .into_any_element();
+        }
+        let row = task.id;
+        let mut list = v_flex().w_full();
+        for (index, part) in task.video_files.iter().enumerate() {
+            let icon = list::icon_for_name(&part.name).unwrap_or(paths::FIC_VIDEO);
+            let size = part.size.map(bytes).unwrap_or_else(|| "—".to_owned());
+            let pct = part
+                .size
+                .filter(|size| *size > 0)
+                .map(|size| part.done as f64 / size as f64 * 100.0)
+                .unwrap_or(0.0);
+            let sub = format!(
+                "{}/{} - {} {:.2}%",
+                bytes(part.done),
+                size,
+                tr("Downloaded"),
+                pct
+            );
+            let full_path = task.dir.join(&part.name);
+            let can_open = part.status == Status::Done;
+            let _ = cx;
+            let open = panel_pill(
+                gpui_kit::SharedString::from(format!("panel-video-open-{row}-{index}")),
+                tr("Open").to_owned(),
+                can_open,
+                t,
+            );
+            let open = if can_open {
+                open.on_click(move |_, _, _| {
+                    open_with(&full_path, false);
+                })
+                .into_any_element()
+            } else {
+                open.into_any_element()
+            };
+            list = list.child(
+                h_flex()
+                    .id(ElementId::Name(
+                        format!("panel-video-file-row-{row}-{index}").into(),
+                    ))
+                    .w_full()
+                    .h(px(62.))
+                    .flex_shrink_0()
+                    .gap(px(12.))
+                    .items_center()
+                    .child(img(icon).w(px(32.)).h(px(32.)).flex_shrink_0())
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .gap(px(2.))
+                            .child(
+                                div()
+                                    .text_size(rems(0.875))
+                                    .text_color(t.text_primary)
+                                    .truncate()
+                                    .child(part.name.clone()),
+                            )
+                            .child(
+                                div()
+                                    .text_size(rems(0.75))
+                                    .text_color(if part.status == Status::Failed {
+                                        t.danger
+                                    } else {
+                                        t.text_secondary
+                                    })
+                                    .truncate()
+                                    .child(if let Some(error) = &part.error {
+                                        error.clone()
+                                    } else {
+                                        sub
+                                    }),
+                            ),
+                    )
+                    .child(open),
+            );
+        }
+        list.into_any_element()
     }
 
     /// 文件列表: Thunder's 62px file rows with circle tick, file-kind icon,
@@ -4338,7 +4673,11 @@ impl Shell {
             }
             MenuAction::Open => {
                 for task in tasks.iter().filter(|task| task.status == Status::Done) {
-                    open_with(&task.path(), false);
+                    if task.is_video_group() {
+                        open_with(&task.dir, true);
+                    } else {
+                        open_with(&task.path(), false);
+                    }
                 }
             }
             MenuAction::Preview => {

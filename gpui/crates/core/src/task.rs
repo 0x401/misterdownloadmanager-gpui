@@ -238,6 +238,28 @@ pub struct Segment {
     pub end: u64,
 }
 
+/// One file of a grouped video task: a quality/track picked together with
+/// others in the Add sheet, downloaded by its own video hub job into the
+/// group's folder.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct VideoFile {
+    /// The video hub's job id while the job runs in this session. Never
+    /// persisted: a restored task starts without a live hub job.
+    #[serde(skip)]
+    pub hub_id: Option<u64>,
+    /// Its file name inside the group's folder.
+    pub name: String,
+    pub status: Status,
+    #[serde(default)]
+    pub done: u64,
+    #[serde(default)]
+    pub size: Option<u64>,
+    #[serde(default)]
+    pub rate: u64,
+    #[serde(default)]
+    pub error: Option<String>,
+}
+
 /// A row of the download list.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Task {
@@ -311,6 +333,10 @@ pub struct Task {
     /// the ordinary download runner. The id is the hub's job id.
     #[serde(default)]
     pub video_id: Option<u64>,
+    /// Several video qualities ticked together form one folder task, with one
+    /// video hub job per file. Empty for every other row.
+    #[serde(default)]
+    pub video_files: Vec<VideoFile>,
     /// Set when this row is an image-gallery download owned by the gallery
     /// engine. The id is the hub's job id.
     #[serde(default)]
@@ -446,6 +472,7 @@ impl Task {
             connections_max: 32,
             segments: Vec::new(),
             video_id: None,
+            video_files: Vec::new(),
             gallery_id: None,
             torrent_id: None,
             torrent_hash: None,
@@ -481,6 +508,7 @@ impl Task {
     pub fn connections_now(&self, limit: u32) -> Option<(u32, u32)> {
         if self.status == Status::Done
             || self.video_id.is_some()
+            || self.is_video_group()
             || self.gallery_id.is_some()
             || self.torrent_id.is_some()
             || self.aria2_gid.is_some()
@@ -504,6 +532,7 @@ impl Task {
         self.status != Status::Done
             && !self.status.is_active()
             && self.video_id.is_none()
+            && !self.is_video_group()
             && self.gallery_id.is_none()
             && self.torrent_id.is_none()
             && self.aria2_gid.is_none()
@@ -519,6 +548,7 @@ impl Task {
         !self.status.is_active()
             && !self.source.is_empty()
             && self.video_id.is_none()
+            && !self.is_video_group()
             && self.gallery_id.is_none()
             && self.torrent_id.is_none()
             && self.torrent_hash.is_none()
@@ -531,6 +561,7 @@ impl Task {
     pub fn request_editable(&self) -> bool {
         self.status != Status::Done
             && self.video_id.is_none()
+            && !self.is_video_group()
             && self.gallery_id.is_none()
             && self.torrent_id.is_none()
             && self.aria2_gid.is_none()
@@ -572,6 +603,13 @@ impl Task {
         self.torrent_id.is_some()
             || self.torrent_hash.is_some()
             || self.gallery_id.is_some()
+            || self.is_video_group()
+    }
+
+    /// Whether this row groups several video files downloaded together as
+    /// one folder task (several qualities ticked in the Add sheet).
+    pub fn is_video_group(&self) -> bool {
+        !self.video_files.is_empty()
     }
 
     /// What "Open folder" reveals in the file manager: the row's own folder

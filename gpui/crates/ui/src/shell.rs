@@ -1036,12 +1036,23 @@ impl Shell {
                 .is_some_and(|hub| hub.progress(id).is_some())
         };
         for task in &mut tasks {
+            let group_live = task
+                .video_files
+                .iter()
+                .filter_map(|part| part.hub_id)
+                .any(video_live);
             if task.video_id.is_some_and(video_live)
+                || group_live
                 || task.gallery_id.is_some_and(gallery_live)
             {
                 continue;
             }
             if task.video_id.is_some() && task.status.is_active() {
+                task.status = Status::Paused;
+                task.rate = 0;
+                task.error = Some(tr("Choose the quality again after a restart").into());
+            }
+            if task.is_video_group() && task.status.is_active() {
                 task.status = Status::Paused;
                 task.rate = 0;
                 task.error = Some(tr("Choose the quality again after a restart").into());

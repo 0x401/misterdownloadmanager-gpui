@@ -41,7 +41,7 @@ pub fn download_info(task: &Task) -> DownloadInfo {
         }),
         exists: (task.status == Status::Done).then(|| path.exists()),
         finished: None,
-        kind: if task.video_id.is_some() {
+        kind: if task.video_id.is_some() || task.is_video_group() {
             Some("video".into())
         } else if task.gallery_id.is_some() {
             Some("gallery".into())

@@ -101,7 +101,7 @@ impl Entry {
     pub fn of(task: &Task, outcome: Outcome, at: i64) -> Entry {
         let kind = if task.torrent_hash.is_some() || task.torrent_id.is_some() {
             Kind::Torrent
-        } else if task.video_id.is_some() {
+        } else if task.video_id.is_some() || task.is_video_group() {
             Kind::Video
         } else if task.gallery_id.is_some() {
             Kind::Gallery

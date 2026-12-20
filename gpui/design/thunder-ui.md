@@ -312,3 +312,8 @@ Nib 是 NIBArchive 二进制，`ibtool` / `plutil` 打不开；要完整对象�
 - 菜单四边等距：
   - 问题来源：`gpui-kit-modern` 的 `menu_panel` 原本只接收纵向 `pad_y`（只设 `.py`），行 hover 的左右缩进由调用方另包 `menu_inset`/`menu_inset_with` 决定，因此容易上下与左右不一致；MDM 此前右键菜单为上下 5px / 左右 10px，排序与筛选下拉为上下 10px / 左右 6px，`+` 菜单为上下 8px / 左右 6px，设置页下拉为上下 5px / 左右 0。
   - 修复：`gpui-kit-modern::components::menu::menu_panel` 改为单一 `pad` 参数并统一 `.p(pad)`，行直接作为子元素，不再额外包裹横向 `menu_inset`；设置页下拉面板/滚动体改为四边 6px。MDM 所有右键菜单（下载行菜单 `row_menu_view` 与全局 `context_menu`）、排序/筛选/`+` 下拉统一四边 6px，新建任务保存位置弹窗保持原有的四边 5px；不再跟迅雷右键菜单的上下/左右不等边距。验证截图：`243-sort-hover-first.png`、`244-sort-hover-last.png`、`246-context-hover-first.png`、`247-context-hover-last.png`。
+
+
+- 种子文件列表选中闪动修复：
+  - 原因：`TorrentHub::swarm` 直接返回 watch 线程（200ms）缓存快照，`choose_files` 同步写入的 `job.files` 与异步 `session.choose` 更新后的快照之间存在时间差；UI 点击后先本地更新 `chosen`，下一 tick 读回旧快照就被覆盖回去，随后 watch 更新才恢复，表现为选中状态闪动。
+  - 修复：`TorrentHub::swarm` 返回前用 `with_job_choice` 把 `job.files` 的权威选择叠加到 `Swarm.files[*].chosen`（`None` 全部选中、`Some([])` 全部不选），live 与 kept-details 两条路径统一生效；新增单测 `job_choice_overrides_stale_swarm_snapshot_flags`。实机单击取消选中与全选/全不选在 0.15s 与 0.85s 两帧状态一致（截图 `249`/`251`、`252`/`253`、`254`/`255`）。

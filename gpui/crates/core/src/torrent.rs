@@ -2082,6 +2082,11 @@ impl TorrentHub {
                 .map(|(swarm, _)| swarm)
                 .or(other)?,
         };
+        // `job.files` is written synchronously by `choose_files`; the live
+        // watch snapshot (200 ms thread) can still carry the previous choice
+        // for a few ticks. Overlay the job's choice so the Files tab never
+        // flips back to a stale selection after a click.
+        with_job_choice(&mut swarm.files, files.as_deref());
         // Seen's stats restart at zero on resume; General shows what it sent in
         // every run, and how long it has shared, as the original window does.
         swarm.uploaded = uploaded;
@@ -2589,6 +2594,23 @@ fn upload_limit(settings: &Settings) -> Option<u64> {
         .then(|| u64::from(settings.torrent_upload_kb.max(1)) * 1024)
 }
 
+/// Overlay the job's synchronously stored file choice on a swarm snapshot.
+/// `None` means every file is chosen; `Some(list)` lists chosen file indexes.
+fn with_job_choice(files: &mut [SwarmFile], chosen: Option<&[usize]>) {
+    match chosen {
+        Some(list) => {
+            for file in files {
+                file.chosen = list.contains(&file.index);
+            }
+        }
+        None => {
+            for file in files {
+                file.chosen = true;
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2966,4 +2988,30 @@ mod tests {
         assert!(dir.join(format!("{keep}.torrent")).exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
+    /// A stale watch snapshot must not overwrite the job's latest choice on
+    /// the Files tab: `choose_files` writes `job.files` at once while the
+    /// watch thread can still return the previous `chosen` flags.
+    #[test]
+    fn job_choice_overrides_stale_swarm_snapshot_flags() {
+        let file = |index: usize, chosen: bool| SwarmFile {
+            index,
+            path: format!("f{index}"),
+            size: 1,
+            done: 0,
+            chosen,
+        };
+        let mut files = vec![file(0, true), file(1, true), file(2, true)];
+        with_job_choice(&mut files, Some(&[0, 2]));
+        assert_eq!(
+            files.iter().map(|f| f.chosen).collect::<Vec<_>>(),
+            vec![true, false, true]
+        );
+        // Unticking everything is a real state too.
+        with_job_choice(&mut files, Some(&[]));
+        assert!(files.iter().all(|f| !f.chosen));
+        // None means all chosen.
+        with_job_choice(&mut files, None);
+        assert!(files.iter().all(|f| f.chosen));
+    }
+
 }

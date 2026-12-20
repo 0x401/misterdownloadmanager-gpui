@@ -4095,7 +4095,9 @@ impl Shell {
             )
             .map(|text| {
                 div()
-                    .text_size(rems(1.75))
+                    // Thunder's 已暂停 / transfer-rate heading is the same
+                    // size as the 正在下载 tab label (17px glyphs at 2x).
+                    .text_size(rems(1.25))
                     .font_semibold()
                     .text_color(t.text_label)
                     .child(text)
@@ -4104,7 +4106,7 @@ impl Shell {
         } else if !is_done && !is_trash {
             Some(
                 div()
-                    .text_size(rems(1.75))
+                    .text_size(rems(1.25))
                     .font_semibold()
                     .text_color(t.text_label)
                     .child(view.label())

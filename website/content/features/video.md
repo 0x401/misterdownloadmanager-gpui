@@ -43,9 +43,9 @@ Without ffmpeg you still get the qualities that come with their sound.
 Videos protected with DRM, as most paid streaming services use, can't be downloaded, and MDM
 doesn't try. Downloading may be against some sites' terms: checking that is up to you.
 
-Sites change often, and a newer yt-dlp usually fixes a video that stopped working. Until version 0.6, MDM doesn't
-update yt-dlp on its own; [the help](video.md#if-a-video-wont-download) shows how to get the
-newest one.
+Sites change often, and a newer yt-dlp usually fixes a video that stopped working. MDM keeps its
+own yt-dlp up to date by itself; [the help](video.md#if-a-video-wont-download) shows how to get the
+newest one at once.
 
 ## Playlists, subtitles and MP3
 
@@ -57,6 +57,8 @@ newest one.
 - **Playlists and channels**: paste a playlist's or a channel's address and the window lists its
   videos, all ticked. One quality applies to all of them, and they go into a folder named after
   the list. A channel is listed 50 videos at a time, with **Load more**.
+- **A video opened from a playlist**: paste a YouTube link that names both (`watch?v=…&list=…`)
+  and MDM asks first, before looking anything up: **This video**, or **The whole playlist**.
 - **A playlist's file names**: name every video from a template, its number in the list (with
   leading zeros, so the files sort in order), title, channel, upload date and id, such as
   `01 - Title`. The window shows the first file's name as you type.
@@ -64,7 +66,8 @@ newest one.
   the list, saved beside each one or put inside it.
 - **Subtitles**: the uploader's languages first, then the site's automatic captions. They are
   saved beside the video, or put inside an MP4 or MKV file with ffmpeg. **Subtitles only** saves
-  just the subtitle files, without the video.
+  just the subtitle files, without the video, in one click: from the window, where it picks a
+  language for you, or from the browser's video button.
 - **The sound alone**: **Audio only MP3** at its best variable bitrate or at 320, 256, 192 or
   128 kbps, **Audio only OPUS**, and **Audio only FLAC**, with an honest note that FLAC can't
   add quality the site's sound doesn't have.

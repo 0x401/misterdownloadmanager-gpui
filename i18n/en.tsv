@@ -1803,10 +1803,11 @@
 #. text in phonekit.rs; text in a download's progress window
 #. the trailing ... means it is still going on: keep it
 	Connecting...	Connecting...
-#. text in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonesettings.rs
+#. text in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonesettings.rs; text in the Add torrent window
 #. tab title: connection settings
 #. the phone's Home page: the network the phone is on
 #. the phone's browser, the lock's sheet: the connection's protocol and cipher ("TLSv1.3 · TLS_AES_128_GCM_SHA256")
+#. Torrent settings: tab title: how other peers reach MDM (incoming connections, port, proxy)
 	Connection	Connection
 #. text in phonebrowser.rs
 #. the phone's browser: the security indicator: the page came over plain HTTP
@@ -2271,6 +2272,9 @@
 #. text in phonebrowser.rs
 #. the phone's browser: a link's long-press sheet: download it with MDM
 	Download link	Download link
+#. message or event log entry in the main window
+#. title of the notice at the start when the download list was damaged
+	Download list	Download list
 #. text in the Scheduler's download limits
 #. {mb} and {hours} are input boxes, drawn where they stand in the translation; keep the one line break: the second line sits under the first box
 #. {mb} = a number of megabytes; {hours} = a number of hours (keep the braces as they are)
@@ -3077,10 +3081,11 @@
 #. text in countries.rs
 #. a country's name (where a download's server is)
 	Gambia	Gambia
-#. message or event log entry in the main window; text in the download list (sizes, speeds, status); text in the Options window; text in phonesettings.rs; text in phonetorrent.rs; text in a download's progress window
+#. message or event log entry in the main window; text in the download list (sizes, speeds, status); text in the Options window; text in phonesettings.rs; text in phonetorrent.rs; text in a download's progress window; text in the Add torrent window
 #. category name: files of no particular kind
 #. tab title: general settings
 #. tab title: general information
+#. Torrent settings: tab title: what opens magnet links and .torrent files, and a watched folder
 	General	General
 #. text in countries.rs
 #. a country's name (where a download's server is)
@@ -5407,8 +5412,9 @@
 #. message or event log entry in the main window
 #. the phone's empty Unfinished filter: under its title
 	Paused, waiting and failed downloads show here.	Paused, waiting and failed downloads show here.
-#. text in phonetorrent.rs; text in a download's progress window
+#. text in phonetorrent.rs; text in a download's progress window; text in the Add torrent window
 #. tab title: the other computers sharing the torrent
+#. Torrent settings: tab title: finding peers, encryption, blocked and banned peers
 	Peers	Peers
 #. text in the Add torrent window
 #. Add peers: above the box; {name} is the torrent's name
@@ -6553,6 +6559,9 @@
 #. text in a download's progress window
 #. legend: pieces partly downloaded
 	Some	Some
+#. message or event log entry in the main window
+#. event log entry: a finished torrent's files changed or were deleted, so it needed to download again; MDM stopped it instead of downloading unseen, and Resume downloads what is missing
+	Some of its files are missing or changed: stopped, so nothing downloads without you. Resume downloads them again.	Some of its files are missing or changed: stopped, so nothing downloads without you. Resume downloads them again.
 #. text in archtest.rs
 #. why a split archive (in several files, its volumes) isn't tested yet, in "{name} isn't complete ({why})": some of its files are still downloading or waiting in the list
 	some of its volumes are still downloading	some of its volumes are still downloading
@@ -6719,8 +6728,12 @@
 #. the phone's notification while Mister Download Manager, closed, waits a moment for a queue's start time to start it; {queue} = the queue's name
 #. {queue} = a queue name such as "Main queue" (keep the braces as they are)
 	Starting the queue "{queue}" at its start time	Starting the queue "{queue}" at its start time
-#. text in helpers.rs
+#. text in the download list (sizes, speeds, status); text in phonekit.rs
+#. a video download's status once its page is read, while the video tool chooses its streams and the first connection is made, before any byte comes
+	Starting the video's download…	Starting the video's download…
+#. text in helpers.rs; text in the download list (sizes, speeds, status)
 #. the first start's video helpers: a helper's download has started, its size not known yet
+#. a video download's status in the list's narrow Status column, before its first byte (its page read, its streams chosen, the first connection made)
 #. the trailing ... means it is still going on: keep it
 	Starting...	Starting...
 #. text in the Download video window
@@ -7207,9 +7220,17 @@
 	The download limit ({mb} MBytes every {hours} hours) has been reached.	The download limit ({mb} MBytes every {hours} hours) has been reached.
 #. text in errors.rs
 	the download link has expired (refresh the download address)	the download link has expired (refresh the download address)
+#. text in store.rs
+	The download list can't be read. An earlier copy is open; changes aren't saved until it can be.	The download list can't be read. An earlier copy is open; changes aren't saved until it can be.
+#. text in store.rs
+	The download list can't be read. MDM starts with an empty list and doesn't save over the real one.	The download list can't be read. MDM starts with an empty list and doesn't save over the real one.
 #. message or event log entry in the main window
 #. {error} = an error message (keep the braces as they are)
 	The download list could not be saved: {error}. Changes are kept while MDM runs.	The download list could not be saved: {error}. Changes are kept while MDM runs.
+#. text in store.rs
+	The download list was damaged and no earlier copy could be read. MDM starts with an empty list; the damaged one is kept as {file}.	The download list was damaged and no earlier copy could be read. MDM starts with an empty list; the damaged one is kept as {file}.
+#. text in store.rs
+	The download list was damaged. An earlier copy is open; the damaged one is kept as {file}.	The download list was damaged. An earlier copy is open; the damaged one is kept as {file}.
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phoneoptions.rs
 	The download manager you already know, rebuilt to be faster. Free and open source under the GNU GPL, version 3 or later. Videos are found by yt-dlp; torrents run on librqbit.	The download manager you already know, rebuilt to be faster. Free and open source under the GNU GPL, version 3 or later. Videos are found by yt-dlp; torrents run on librqbit.
 #. text in errors.rs
@@ -7634,6 +7655,9 @@
 #. text in phonesystem.rs
 #. the phone's Help page: the user guide's contents (its first page)
 	The whole guide	The whole guide
+#. text in a dialog box
+#. button: download every video of the playlist the pasted link names
+	The whole playlist	The whole playlist
 #. text in errors.rs
 #. why a file can't be taken out of a ZIP on its server (#1775): the ZIP was replaced on the server after its files were listed; Zip preview is the window that lists them
 	the ZIP changed on the server since its files were listed: open its Zip preview again	the ZIP changed on the server since its files were listed: open its Zip preview again
@@ -7817,6 +7841,9 @@
 #. text in settingsio.rs
 #. Options → Export / Import settings: what was pasted or picked is something else than settings copied or exported from Mister Download Manager
 	This isn't Mister Download Manager settings. Copy them with Copy as text, or save them with Export to a file, in the other MDM.	This isn't Mister Download Manager settings. Copy them with Copy as text, or save them with Export to a file, in the other MDM.
+#. text in a dialog box
+#. asked when a pasted YouTube link names a video and the playlist it was opened from: download the one video or every video of the playlist
+	This link opens a video in a playlist. Download only this video, or every video of the playlist?	This link opens a video in a playlist. Download only this video, or every video of the playlist?
 #. text in playlistdlg.rs
 #. in Download video, a playlist or channel that lists no video
 	This list has no videos	This list has no videos
@@ -7908,6 +7935,9 @@
 	This version of Mister Download Manager, from Google Play, doesn't download from {site}.	This version of Mister Download Manager, from Google Play, doesn't download from {site}.
 #. text in errors.rs
 	this version's helpers come with the app and are updated with it	this version's helpers come with the app and are updated with it
+#. text in a dialog box
+#. button: download only the video the pasted link opens, not its playlist
+	This video	This video
 #. text in videophone.rs
 #. the phone's Download video page: why Subtitles can't be chosen: the video has none
 	This video has no subtitles	This video has no subtitles
@@ -8094,8 +8124,9 @@
 #. message or event log entry in the main window
 #. event log entry: Remove tracker; {tracker} is its address
 	Tracker {tracker} removed	Tracker {tracker} removed
-#. text in phonetorrent.rs; text in a download's progress window
+#. text in phonetorrent.rs; text in a download's progress window; text in the Add torrent window
 #. tab title: the servers that list the peers
+#. Torrent settings: tab title: the public tracker list and the user's own trackers
 	Trackers	Trackers
 #. text in the Add torrent window
 #. Add trackers: above the box; {name} is the torrent's name
@@ -8548,6 +8579,9 @@
 #. text in playlistdlg.rs
 #. a field of a playlist's file name template: the video's id on its site
 	Video id	Video id
+#. text in a dialog box
+#. title of the question asked when a pasted YouTube link names a video and its playlist
+	Video in a playlist	Video in a playlist
 #. text in the Download video window
 	Video lookups use yt-dlp (about 23 MB, checked against its signature).	Video lookups use yt-dlp (about 23 MB, checked against its signature).
 #. text in the Download video window
@@ -8958,6 +8992,9 @@
 #. text in a download's progress window
 #. progress window, a video's line: the stream is copy-protected (DRM), left to the helper program yt-dlp, which refuses it
 	yt-dlp downloads it itself: protected (DRM)	yt-dlp downloads it itself: protected (DRM)
+#. text in a download's progress window
+#. progress window, a video's line: the video site's bot check refused MDM's own downloader (and its browser-like connection), so the helper program yt-dlp downloads the video itself
+	yt-dlp downloads it itself: the site refused MDM's connection	yt-dlp downloads it itself: the site refused MDM's connection
 #. text in a download's progress window
 #. progress window, a video's line: {protocol} = a streaming protocol's short name (rtmp, rtsp, mms); MDM's own downloader doesn't speak it, so the helper program yt-dlp downloads it
 	yt-dlp downloads it itself: {protocol}	yt-dlp downloads it itself: {protocol}
@@ -10157,6 +10194,9 @@ extension	Starting...	Starting...
 #. video overlay menu filter label for subtitle track selection
 extension	Subtitles	Subtitles
 #. text in the browser extension
+#. command in the menu of the download button over a video, shown when the video has subtitles: downloads only the video's subtitles (as .srt files), no video and no sound, without opening the app's window; also the short name of that download shown on the button afterwards
+extension	Subtitles only	Subtitles only
+#. text in the browser extension
 #. link at the foot of the toolbar button's popup to the creator's GitHub Sponsors page (MDM is free; this is an optional donation)
 extension	Support MDM	Support MDM
 #. text in the browser extension
@@ -11021,6 +11061,9 @@ menubar	&View	&View
 #. text in preview.rs
 #. noun: title of the side pane beside the download list that shows the selected download's picture and details (#1368)
 pane	Preview	Preview
+#. text in the Add torrent window
+#. Torrent settings: tab title: settings about sharing/seeding (sharing finished torrents, where it stops, and the upload speed); a noun or heading, not the status "sharing now"
+tab	Sharing	Sharing
 #. text in phonesel.rs
 #. the phone's text selection toolbar: take the selected text out to the clipboard
 text selection	Cut	Cut

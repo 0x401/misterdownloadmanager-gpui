@@ -8,8 +8,9 @@
 // bundletool validates it; its manifest (as bundletool reads it) targets API 36, asks for no
 // REQUEST_INSTALL_PACKAGES (nor INSTALL_PACKAGES) and locks no orientation nor resizing; its
 // code calls no package installer (no updater); every ABI carries libmdm.so and the frozen
-// yt-dlp. For the full edition's APKs: each ABI's carries its libraries only, the universal one
-// all of them, none a frozen yt-dlp; aapt2 reads API 36 and the same version as the AAB's.
+// yt-dlp. For the full edition's one APK (universal: no APK per ABI since the release after
+// 0.6.1): every ABI's libraries, no frozen yt-dlp; aapt2 reads API 36 and the same version as
+// the AAB's.
 // Signed (the default), every file's signature verifies and all carry one certificate
 // (--expect-cert: that one). Exit 1 on any failure.
 import fs from "node:fs";
@@ -54,7 +55,7 @@ const files = fs.readdirSync(dir);
 const aabs = files.filter((f) => f.endsWith(".aab"));
 const apks = files.filter((f) => f.endsWith(".apk"));
 check(aabs.length === 1, `one AAB (${aabs.join(", ") || "none"})`);
-check(apks.length >= 1, `${apks.length} APKs`);
+check(apks.length === 1, `one APK (${apks.join(", ") || "none"})`);
 const certs = new Set();
 let version = null;
 
@@ -111,9 +112,8 @@ for (const name of aabs) {
 for (const name of apks) {
   const apk = path.join(dir, name);
   console.log(`\n${name}`);
-  const abi = abiList.length > 1 ? abiList.find((a) => name.includes(`-${a}`)) : null;
   const libs = new Set(entriesOf(apk).filter((e) => e.startsWith("lib/")).map((e) => e.split("/")[1]));
-  const want = abi ? [abi] : abiList;
+  const want = abiList;
   check(want.every((a) => libs.has(a)) && libs.size === want.length, `libraries for ${[...libs].sort().join(", ")}`);
   const entries = entriesOf(apk);
   check(want.every((a) => entries.includes(`lib/${a}/libmdm.so`)), "libmdm.so");
@@ -125,10 +125,16 @@ for (const name of apks) {
   const vname = badging.match(/versionName='([^']+)'/)?.[1];
   check(!version || (code === version.code && vname === version.name), `version ${vname} (${code})`);
   if (!unsigned) {
-    const s = run(apksigner[0], [...apksigner[1], "verify", "--print-certs", "-v", apk], { maxBuffer: 1 << 26 });
+    // --min-sdk-version 23: apksigner checks v1 only for an Android older than 7 (minSdk is 26).
+    const s = run(apksigner[0], [...apksigner[1], "verify", "--print-certs", "-v", "--min-sdk-version", "23", apk], { maxBuffer: 1 << 26 });
     const cert = s.out.match(/certificate SHA-256 digest: ([0-9a-f]+)/)?.[1];
-    const schemes = ["v2", "v3"].filter((v) => new RegExp(`Verified using ${v} scheme \\(APK Signature Scheme ${v}\\): true`).test(s.out));
-    check(s.ok && cert && schemes.length === 2, `apksigner: verified (${schemes.join(", ")}), certificate SHA-256 ${cert}`);
+    // v1 (JAR signing) as well: some phone makers' install checks refuse an APK without it.
+    const schemes = [
+      ["v1", /Verified using v1 scheme \(JAR signing\): true/],
+      ["v2", /Verified using v2 scheme \(APK Signature Scheme v2\): true/],
+      ["v3", /Verified using v3 scheme \(APK Signature Scheme v3\): true/],
+    ].filter(([, re]) => re.test(s.out)).map(([v]) => v);
+    check(s.ok && cert && schemes.length === 3, `apksigner: verified (${schemes.join(", ")}), certificate SHA-256 ${cert}`);
     if (cert) certs.add(cert);
   }
 }

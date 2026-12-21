@@ -3192,10 +3192,11 @@ msgstr "Γίνεται σύνδεση στον καθρέφτη {host}..."
 msgid "Connecting..."
 msgstr "Γίνεται σύνδεση..."
 
-#. text in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonesettings.rs
+#. text in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonesettings.rs; text in the Add torrent window
 #. tab title: connection settings
 #. the phone's Home page: the network the phone is on
 #. the phone's browser, the lock's sheet: the connection's protocol and cipher ("TLSv1.3 · TLS_AES_128_GCM_SHA256")
+#. Torrent settings: tab title: how other peers reach MDM (incoming connections, port, proxy)
 msgid "Connection"
 msgstr "Σύνδεση"
 
@@ -3987,6 +3988,11 @@ msgstr "Όρια λήψης: κάθε"
 #. the phone's browser: a link's long-press sheet: download it with MDM
 msgid "Download link"
 msgstr "Λήψη συνδέσμου"
+
+#. message or event log entry in the main window
+#. title of the notice at the start when the download list was damaged
+msgid "Download list"
+msgstr "Λίστα λήψεων"
 
 #. text in the Scheduler's download limits
 #. {mb} and {hours} are input boxes, drawn where they stand in the translation; keep the one line break: the second line sits under the first box
@@ -5338,10 +5344,11 @@ msgstr "gallery-dl {version}, ενσωματωμένο στην εφαρμογή
 msgid "Gambia"
 msgstr "Γκάμπια"
 
-#. message or event log entry in the main window; text in the download list (sizes, speeds, status); text in the Options window; text in phonesettings.rs; text in phonetorrent.rs; text in a download's progress window
+#. message or event log entry in the main window; text in the download list (sizes, speeds, status); text in the Options window; text in phonesettings.rs; text in phonetorrent.rs; text in a download's progress window; text in the Add torrent window
 #. category name: files of no particular kind
 #. tab title: general settings
 #. tab title: general information
+#. Torrent settings: tab title: what opens magnet links and .torrent files, and a watched folder
 msgid "General"
 msgstr "Γενικά"
 
@@ -9222,8 +9229,9 @@ msgstr "Σε παύση λόγω σύνδεσης ογκοχρέωσης"
 msgid "Paused, waiting and failed downloads show here."
 msgstr "Εδώ εμφανίζονται οι λήψεις σε παύση, σε αναμονή και όσες απέτυχαν."
 
-#. text in phonetorrent.rs; text in a download's progress window
+#. text in phonetorrent.rs; text in a download's progress window; text in the Add torrent window
 #. tab title: the other computers sharing the torrent
+#. Torrent settings: tab title: finding peers, encryption, blocked and banned peers
 msgid "Peers"
 msgstr "Ομότιμοι"
 
@@ -11118,6 +11126,11 @@ msgstr "Σομαλία"
 msgid "Some"
 msgstr "Μερικά"
 
+#. message or event log entry in the main window
+#. event log entry: a finished torrent's files changed or were deleted, so it needed to download again; MDM stopped it instead of downloading unseen, and Resume downloads what is missing
+msgid "Some of its files are missing or changed: stopped, so nothing downloads without you. Resume downloads them again."
+msgstr "Ορισμένα αρχεία του λείπουν ή έχουν αλλάξει: η λήψη διακόπηκε, ώστε να μη γίνει λήψη χωρίς να το γνωρίζετε. Η επιλογή «Συνέχιση» κατεβάζει ξανά τα αρχεία."
+
 #. text in archtest.rs
 #. why a split archive (in several files, its volumes) isn't tested yet, in "{name} isn't complete ({why})": some of its files are still downloading or waiting in the list
 msgid "some of its volumes are still downloading"
@@ -11398,8 +11411,14 @@ msgstr "Ξεκίνησε με yt-dlp {version} ({format})"
 msgid "Starting the queue \"{queue}\" at its start time"
 msgstr "Έναρξη της ουράς «{queue}» στην ώρα έναρξής της"
 
-#. text in helpers.rs
+#. text in the download list (sizes, speeds, status); text in phonekit.rs
+#. a video download's status once its page is read, while the video tool chooses its streams and the first connection is made, before any byte comes
+msgid "Starting the video's download…"
+msgstr ""
+
+#. text in helpers.rs; text in the download list (sizes, speeds, status)
 #. the first start's video helpers: a helper's download has started, its size not known yet
+#. a video download's status in the list's narrow Status column, before its first byte (its page read, its streams chosen, the first connection made)
 #. the trailing ... means it is still going on: keep it
 msgid "Starting..."
 msgstr "Εκκίνηση..."
@@ -12210,10 +12229,26 @@ msgstr "Το όριο λήψης ({mb} MB κάθε {hours} ώρες) έχει ε
 msgid "the download link has expired (refresh the download address)"
 msgstr "η σύνδεση λήψης έχει λήξει (ανανεώστε τη διεύθυνση λήψης)"
 
+#. text in store.rs
+msgid "The download list can't be read. An earlier copy is open; changes aren't saved until it can be."
+msgstr "Δεν είναι δυνατή η ανάγνωση της λίστας λήψεων. Έχει ανοιχτεί ένα παλαιότερο αντίγραφο. Οι αλλαγές δεν αποθηκεύονται μέχρι να καταστεί δυνατή η ανάγνωση."
+
+#. text in store.rs
+msgid "The download list can't be read. MDM starts with an empty list and doesn't save over the real one."
+msgstr "Δεν είναι δυνατή η ανάγνωση της λίστας λήψεων. Το MDM ξεκινά με μια κενή λίστα και δεν αντικαθιστά την πραγματική."
+
 #. message or event log entry in the main window
 #. {error} = an error message (keep the braces as they are)
 msgid "The download list could not be saved: {error}. Changes are kept while MDM runs."
 msgstr "Η λίστα λήψεων δεν μπόρεσε να αποθηκευτεί: {error}. Οι αλλαγές διατηρούνται όσο εκτελείται το MDM."
+
+#. text in store.rs
+msgid "The download list was damaged and no earlier copy could be read. MDM starts with an empty list; the damaged one is kept as {file}."
+msgstr "Η λίστα λήψεων ήταν κατεστραμμένη και δεν ήταν δυνατή η ανάγνωση παλαιότερου αντιγράφου. Το MDM ξεκινά με μια κενή λίστα. Η κατεστραμμένη λίστα διατηρείται ως {file}."
+
+#. text in store.rs
+msgid "The download list was damaged. An earlier copy is open; the damaged one is kept as {file}."
+msgstr "Η λίστα λήψεων ήταν κατεστραμμένη. Έχει ανοιχτεί ένα παλαιότερο αντίγραφο. Η κατεστραμμένη λίστα διατηρείται ως {file}."
 
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phoneoptions.rs
 msgid "The download manager you already know, rebuilt to be faster. Free and open source under the GNU GPL, version 3 or later. Videos are found by yt-dlp; torrents run on librqbit."
@@ -12927,6 +12962,11 @@ msgstr "Η ιστοσελίδα από την οποία αποκτήθηκε α
 msgid "The whole guide"
 msgstr "Ολόκληρος ο οδηγός"
 
+#. text in a dialog box
+#. button: download every video of the playlist the pasted link names
+msgid "The whole playlist"
+msgstr ""
+
 #. text in errors.rs
 #. why a file can't be taken out of a ZIP on its server (#1775): the ZIP was replaced on the server after its files were listed; Zip preview is the window that lists them
 msgid "the ZIP changed on the server since its files were listed: open its Zip preview again"
@@ -13238,6 +13278,11 @@ msgstr "αυτό δεν είναι αρχείο ZIP που το MDM μπορεί
 msgid "This isn't Mister Download Manager settings. Copy them with Copy as text, or save them with Export to a file, in the other MDM."
 msgstr "Αυτές δεν είναι ρυθμίσεις του Mister Download Manager. Αντιγράψτε τις με την επιλογή «Αντιγραφή ως κείμενο» ή αποθηκεύστε τις με την «Εξαγωγή σε αρχείο» στο άλλο MDM."
 
+#. text in a dialog box
+#. asked when a pasted YouTube link names a video and the playlist it was opened from: download the one video or every video of the playlist
+msgid "This link opens a video in a playlist. Download only this video, or every video of the playlist?"
+msgstr ""
+
 #. text in playlistdlg.rs
 #. in Download video, a playlist or channel that lists no video
 msgid "This list has no videos"
@@ -13386,6 +13431,11 @@ msgstr "Αυτή η έκδοση του Mister Download Manager, από το Goo
 #. text in errors.rs
 msgid "this version's helpers come with the app and are updated with it"
 msgstr "οι βοηθοί αυτής της έκδοσης συνοδεύουν την εφαρμογή και ενημερώνονται μαζί της"
+
+#. text in a dialog box
+#. button: download only the video the pasted link opens, not its playlist
+msgid "This video"
+msgstr ""
 
 #. text in videophone.rs
 #. the phone's Download video page: why Subtitles can't be chosen: the video has none
@@ -13697,8 +13747,9 @@ msgstr "Ο ιχνηλάτης {from} άλλαξε σε {to}"
 msgid "Tracker {tracker} removed"
 msgstr "Ο ιχνηλάτης {tracker} καταργήθηκε"
 
-#. text in phonetorrent.rs; text in a download's progress window
+#. text in phonetorrent.rs; text in a download's progress window; text in the Add torrent window
 #. tab title: the servers that list the peers
+#. Torrent settings: tab title: the public tracker list and the user's own trackers
 msgid "Trackers"
 msgstr "Trackers"
 
@@ -14451,6 +14502,11 @@ msgstr "Βοηθητικά προγράμματα βίντεο"
 msgid "Video id"
 msgstr "Αναγνωριστικό βίντεο"
 
+#. text in a dialog box
+#. title of the question asked when a pasted YouTube link names a video and its playlist
+msgid "Video in a playlist"
+msgstr ""
+
 #. text in the Download video window
 msgid "Video lookups use yt-dlp (about 23 MB, checked against its signature)."
 msgstr "Οι αναζητήσεις βίντεο χρησιμοποιούν το yt-dlp (περίπου 23 MB, ελέγχεται έναντι της υπογραφής του)."
@@ -15063,7 +15119,7 @@ msgstr "Οι δικοί σας ιχνηλάτες για νέα δημόσια t
 #. text in the Download video window
 #. in Download video and the browser's video menu: the look-up failed with an error typical of an outdated yt-dlp, and MDM ran the computer's own copy (not MDM's auto-updated copy); yt-dlp is a program name
 msgid "Your system's yt-dlp may be out of date; MDM updates its own copy."
-msgstr ""
+msgstr "Το yt-dlp του συστήματός σας ενδέχεται να μην είναι ενημερωμένο. Το MDM ενημερώνει το δικό του αντίγραφο."
 
 #. text in helpers.rs
 #. Video helpers: {path} = the system's yt-dlp, ffmpeg or gallery-dl
@@ -15124,6 +15180,11 @@ msgstr "Το yt-dlp το κατεβάζει μόνο του: ροή σε κομ�
 #. progress window, a video's line: the stream is copy-protected (DRM), left to the helper program yt-dlp, which refuses it
 msgid "yt-dlp downloads it itself: protected (DRM)"
 msgstr "Το yt-dlp το κατεβάζει μόνο του: προστατευμένο (DRM)"
+
+#. text in a download's progress window
+#. progress window, a video's line: the video site's bot check refused MDM's own downloader (and its browser-like connection), so the helper program yt-dlp downloads the video itself
+msgid "yt-dlp downloads it itself: the site refused MDM's connection"
+msgstr "Το yt-dlp πραγματοποιεί τη λήψη από μόνο του: ο ιστότοπος απέρριψε τη σύνδεση του MDM"
 
 #. text in a download's progress window
 #. progress window, a video's line: {protocol} = a streaming protocol's short name (rtmp, rtsp, mms); MDM's own downloader doesn't speak it, so the helper program yt-dlp downloads it
@@ -17261,6 +17322,12 @@ msgid "Subtitles"
 msgstr "Υπότιτλοι"
 
 #. text in the browser extension
+#. command in the menu of the download button over a video, shown when the video has subtitles: downloads only the video's subtitles (as .srt files), no video and no sound, without opening the app's window; also the short name of that download shown on the button afterwards
+msgctxt "extension"
+msgid "Subtitles only"
+msgstr "Μόνο υπότιτλοι"
+
+#. text in the browser extension
 #. link at the foot of the toolbar button's popup to the creator's GitHub Sponsors page (MDM is free; this is an optional donation)
 msgctxt "extension"
 msgid "Support MDM"
@@ -18937,6 +19004,12 @@ msgstr "&Προβολή"
 msgctxt "pane"
 msgid "Preview"
 msgstr "Προεπισκόπηση"
+
+#. text in the Add torrent window
+#. Torrent settings: tab title: settings about sharing/seeding (sharing finished torrents, where it stops, and the upload speed); a noun or heading, not the status "sharing now"
+msgctxt "tab"
+msgid "Sharing"
+msgstr ""
 
 #. text in phonesel.rs
 #. the phone's text selection toolbar: take the selected text out to the clipboard

@@ -7,17 +7,12 @@ download engine as on a computer and an interface laid out for a finger.
 
 ## Get it
 
-The Android files are on the [Releases](https://github.com/anefzaoui/misterdownloadmanager/releases)
-page, with `android` in their names:
+The Android app is one file on the [Releases](https://github.com/anefzaoui/misterdownloadmanager/releases)
+page, ending in `-android-universal.apk`: it works on any phone or tablet. (0.6.0 and 0.6.1 also
+had a smaller APK for each kind of processor; from the next release there is only the universal
+one.)
 
-| File ending | For |
-|---|---|
-| `-android-universal.apk` | Any phone or tablet: take this one if you're not sure. |
-| `-android-arm64-v8a.apk` | Most phones (2017 and newer), smaller. |
-| `-android-armeabi-v7a.apk` | Older phones. |
-| `-android-x86_64.apk` | Chromebooks and emulators. |
-
-Open the file on the phone and let Android install it. The APKs are the **full edition**. A
+Open the file on the phone and let Android install it. The APK is the **full edition**. A
 **Google Play edition** is coming to Google Play; it never downloads from YouTube or its video
 servers, and never updates its helper programs by itself (the store updates the app). Everything
 else is the same. How the computer treats the two editions when you send a download:
@@ -41,6 +36,13 @@ else is the same. How the computer treats the two editions when you send a downl
 - **Settings**: every setting as a phone page, in the light or dark look the phone is set to, with **Export and import settings** ([Options](options.md#export-and-import-settings)).
 - **Send to**: send a download to a paired computer, or receive one from it
   ([Send downloads to a phone or another computer](remote-control.md#send-downloads-to-a-phone-or-another-computer)).
+
+Downloads can go to a folder on an SD card or a USB drive: choose it with the folder button and
+allow MDM to use it when Android asks. MDM keeps that permission after a restart; a folder on such
+a drive that was chosen before MDM could do this needs to be chosen again once. Not yet in such a
+folder: video downloads (they need yt-dlp and ffmpeg), torrents, moving or renaming a finished
+download, and **Repair**; and **Replace existing** saves a numbered copy there instead of replacing
+the file.
 
 Downloads go on in the background. The notification says how they are going ("2 downloading,
 1.25 MB/sec") and has **Stop All**; each finished or failed download gets one that says what

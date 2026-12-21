@@ -2690,6 +2690,10 @@
 #. the phone's browser: a link's long-press sheet: download it with MDM
 #, machine
 	Download link	تنزيل الرابط
+#. message or event log entry in the main window
+#. title of the notice at the start when the download list was damaged
+#, machine
+	Download list	قائمة التنزيل
 #. text in the Scheduler's download limits
 #. {mb} and {hours} are input boxes, drawn where they stand in the translation; keep the one line break: the second line sits under the first box
 #. {mb} = a number of megabytes; {hours} = a number of hours (keep the braces as they are)
@@ -3845,8 +3849,10 @@
 #. text in the Scheduler window
 #. link after why the computer can't be woken (Linux, macOS): opens the guide's page that shows how an administrator can allow it
 	How to allow it	كيفية السماح بذلك
-#. button in the Options window
+#. button in the Options window; text in the Download video window; text in videolookup.rs
 #. button in Test browser integration: open the help page's section for the problem
+#. link after the note that a failed video look-up used the system's yt-dlp: opens the help page that explains how MDM updates its own helpers
+#. link in the browser's video menu, after the note that a failed look-up used the system's yt-dlp: opens the help page that explains how MDM updates its own helpers
 	How to fix it	كيفية إصلاحها
 #. text in the Download video window; text in videolookup.rs; text in videophone.rs
 #. link after the note that YouTube needs a JavaScript runtime: opens the help page that says how to install Node.js or Deno
@@ -7749,6 +7755,10 @@
 #. text in a download's progress window
 #. legend: pieces partly downloaded
 	Some	بعض
+#. message or event log entry in the main window
+#. event log entry: a finished torrent's files changed or were deleted, so it needed to download again; MDM stopped it instead of downloading unseen, and Resume downloads what is missing
+#, machine
+	Some of its files are missing or changed: stopped, so nothing downloads without you. Resume downloads them again.	بعض ملفاته مفقودة أو تغيرت: تم الإيقاف، حتى لا ينزل أي شيء دون علمك. تؤدي «المتابعة» إلى تنزيلها مجددا.
 #. text in archtest.rs
 #. why a split archive (in several files, its volumes) isn't tested yet, in "{name} isn't complete ({why})": some of its files are still downloading or waiting in the list
 #, machine
@@ -7944,6 +7954,10 @@
 #. {queue} = a queue name such as "Main queue" (keep the braces as they are)
 #, machine
 	Starting the queue "{queue}" at its start time	قيد بدء قائمة الانتظار «{queue}» في وقت بدئها
+#. text in the download list (sizes, speeds, status); text in phonekit.rs
+#. a video download's status once its page is read, while the video tool chooses its streams and the first connection is made, before any byte comes
+#, machine
+	Starting the video's download…	قيد بدء تنزيل الفيديو…
 #. text in helpers.rs
 #. the first start's video helpers: a helper's download has started, its size not known yet
 #. the trailing ... means it is still going on: keep it
@@ -8527,9 +8541,21 @@
 	The download limit ({mb} MBytes every {hours} hours) has been reached.	تم الوصول إلى حد التنزيل ({mb} ميغابايت كل {hours} ساعة).
 #. text in errors.rs
 	the download link has expired (refresh the download address)	انتهت صلاحية رابط التنزيل (استخدم عنوان تنزيل جديد)
+#. text in store.rs
+#, machine
+	The download list can't be read. An earlier copy is open; changes aren't saved until it can be.	تعذرت قراءة قائمة التنزيل. هناك نسخة سابقة مفتوحة؛ لن تحفظ التغييرات حتى تتيسر قراءتها.
+#. text in store.rs
+#, machine
+	The download list can't be read. MDM starts with an empty list and doesn't save over the real one.	تعذرت قراءة قائمة التنزيل. يبدأ MDM بقائمة فارغة ولا يحفظ فوق القائمة الفعلية.
 #. message or event log entry in the main window
 #. {error} = an error message (keep the braces as they are)
 	The download list could not be saved: {error}. Changes are kept while MDM runs.	تعذر حفظ قائمة التنزيلات: {error}. تبقى التغييرات أثناء تشغيل MDM.
+#. text in store.rs
+#, machine
+	The download list was damaged and no earlier copy could be read. MDM starts with an empty list; the damaged one is kept as {file}.	تلفت قائمة التنزيل وتعذرت قراءة أي نسخة سابقة. يبدأ MDM بقائمة فارغة؛ ويتم حفظ القائمة التالفة باسم {file}.
+#. text in store.rs
+#, machine
+	The download list was damaged. An earlier copy is open; the damaged one is kept as {file}.	تلفت قائمة التنزيل. هناك نسخة سابقة مفتوحة؛ ويتم حفظ القائمة التالفة باسم {file}.
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phoneoptions.rs
 	The download manager you already know, rebuilt to be faster. Free and open source under the GNU GPL, version 3 or later. Videos are found by yt-dlp; torrents run on librqbit.	مدير التنزيل الذي تعرفه بالفعل، أعيد بناؤه ليكون أسرع. مجاني ومفتوح المصدر بموجب ترخيص GNU GPL، الإصدار 3 أو أحدث. يتم العثور على مقاطع الفيديو بواسطة yt-dlp؛ وتعمل التورنتات على librqbit.
 #. text in errors.rs
@@ -9050,6 +9076,10 @@
 #. the phone's Help page: the user guide's contents (its first page)
 #, machine
 	The whole guide	الدليل بأكمله
+#. text in a dialog box
+#. button: download every video of the playlist the pasted link names
+#, machine
+	The whole playlist	قائمة التشغيل كاملة
 #. text in errors.rs
 #. why a file can't be taken out of a ZIP on its server (#1775): the ZIP was replaced on the server after its files were listed; Zip preview is the window that lists them
 #, machine
@@ -9281,6 +9311,10 @@
 #. Options → Export / Import settings: what was pasted or picked is something else than settings copied or exported from Mister Download Manager
 #, machine
 	This isn't Mister Download Manager settings. Copy them with Copy as text, or save them with Export to a file, in the other MDM.	هذه ليست إعدادات Mister Download Manager. انسخها عبر «نسخ كنص»، أو احفظها عبر «تصدير إلى ملف»، في تطبيق MDM الآخر.
+#. text in a dialog box
+#. asked when a pasted YouTube link names a video and the playlist it was opened from: download the one video or every video of the playlist
+#, machine
+	This link opens a video in a playlist. Download only this video, or every video of the playlist?	يفتح هذا الرابط فيديو في قائمة تشغيل. هل تريد تنزيل هذا الفيديو فقط، أم كل فيديوهات قائمة التشغيل؟
 #. text in playlistdlg.rs
 #. in Download video, a playlist or channel that lists no video
 	This list has no videos	هذه القائمة لا تحتوي على مقاطع فيديو
@@ -9390,6 +9424,10 @@
 #. text in errors.rs
 #, machine
 	this version's helpers come with the app and are updated with it	تأتي البرامج المساعدة لهذا الإصدار مع التطبيق ويتم تحديثها معه
+#. text in a dialog box
+#. button: download only the video the pasted link opens, not its playlist
+#, machine
+	This video	هذا الفيديو
 #. text in videophone.rs
 #. the phone's Download video page: why Subtitles can't be chosen: the video has none
 #, machine
@@ -9969,8 +10007,9 @@
 	Use existing torrent files	استخدام ملفات التورنت الموجودة
 #. checkbox in the Options window; text in settingsnames.rs
 	Use FTP in PASV mode	استخدام FTP في وضع PASV
-#. text in helpers.rs
+#. text in helpers.rs; text in the Download video window
 #. Video helpers: button: go back to the copy MDM downloads and checks itself
+#. button in Download video: install MDM's own yt-dlp instead of the system's copy
 	Use MDM's own copy	استخدام نسخة MDM الخاصة
 #. text in helpers.rs
 #. Helpers: the "Use MDM's own copy" button's name for a screen reader; {name} = the helper (yt-dlp, ffmpeg, gallery-dl)
@@ -10143,6 +10182,10 @@
 #. a field of a playlist's file name template: the video's id on its site
 #, machine
 	Video id	معرف الفيديو
+#. text in a dialog box
+#. title of the question asked when a pasted YouTube link names a video and its playlist
+#, machine
+	Video in a playlist	فيديو في قائمة تشغيل
 #. text in the Download video window
 	Video lookups use yt-dlp (about 23 MB, checked against its signature).	تستخدم عمليات البحث عن الفيديو yt-dlp (حوالي 23 ميغابايت، بعد التحقق من توقيعه).
 #. text in the Download video window
@@ -10595,7 +10638,7 @@
 #. text in the Download video window
 #. in Download video and the browser's video menu: the look-up failed with an error typical of an outdated yt-dlp, and MDM ran the computer's own copy (not MDM's auto-updated copy); yt-dlp is a program name
 #, machine
-	Your system's yt-dlp may be out of date; MDM updates its own copy.	قد تكون نسخة yt-dlp على نظامك قديمة؛ يُحدّث MDM نسخته الخاصة.
+	Your system's yt-dlp may be out of date; MDM updates its own copy.	قد تكون نسخة yt-dlp في نظامك قديمة؛ يحدث MDM نسخته الخاصة تلقائيا.
 #. text in helpers.rs
 #. Video helpers: {path} = the system's yt-dlp, ffmpeg or gallery-dl
 	Your system's: {path}	نسخة نظامك: {path}
@@ -10640,6 +10683,10 @@
 #. progress window, a video's line: the stream is copy-protected (DRM), left to the helper program yt-dlp, which refuses it
 #, machine
 	yt-dlp downloads it itself: protected (DRM)	ينزله yt-dlp بنفسه: محمي (DRM)
+#. text in a download's progress window
+#. progress window, a video's line: the video site's bot check refused MDM's own downloader (and its browser-like connection), so the helper program yt-dlp downloads the video itself
+#, machine
+	yt-dlp downloads it itself: the site refused MDM's connection	ينزله yt-dlp بنفسه: رفض الموقع اتصال MDM
 #. text in a download's progress window
 #. progress window, a video's line: {protocol} = a streaming protocol's short name (rtmp, rtsp, mms); MDM's own downloader doesn't speak it, so the helper program yt-dlp downloads it
 #, machine
@@ -12096,6 +12143,10 @@ extension	Starting...	قيد البدء...
 #, machine
 extension	Subtitles	الترجمات
 #. text in the browser extension
+#. command in the menu of the download button over a video, shown when the video has subtitles: downloads only the video's subtitles (as .srt files), no video and no sound, without opening the app's window; also the short name of that download shown on the button afterwards
+#, machine
+extension	Subtitles only	الترجمات فقط
+#. text in the browser extension
 #. link at the foot of the toolbar button's popup to the creator's GitHub Sponsors page (MDM is free; this is an optional donation)
 extension	Support MDM	ادعم MDM
 #. text in the browser extension
@@ -13069,6 +13120,10 @@ menubar	&View	&عرض
 #. noun: title of the side pane beside the download list that shows the selected download's picture and details (#1368)
 #, machine
 pane	Preview	معاينة
+#. text in the Add torrent window
+#. Torrent settings: tab title: settings about sharing/seeding (sharing finished torrents, where it stops, and the upload speed); a noun or heading, not the status "sharing now"
+#, machine
+tab	Sharing	المشاركة
 #. text in phonesel.rs
 #. the phone's text selection toolbar: take the selected text out to the clipboard
 #, machine

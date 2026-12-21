@@ -434,6 +434,9 @@ pub struct Shell {
     /// The system's appearance, watched so a change applies at once — the
     /// frame that wakes on it. Only the toggle stops it.
     _appearance: Subscription,
+    /// Minimize-to-notification-area: AppKit hides occlusion as "minimized"
+    /// too, so the observer asks AppKit whether it was the yellow button.
+    _minimize_to_tray: Subscription,
     pub(crate) focus: FocusHandle,
     pub(crate) bounds_dirty: bool,
     pub(crate) bounds_saved: std::time::Instant,
@@ -1668,6 +1671,19 @@ impl Shell {
                 }
             },
         );
+        let minimize_to_tray = cx.observe_window_visibility(
+            window,
+            |this, visibility, window, _cx| {
+                if visibility.is_visible() || !this.settings.minimize_to_tray {
+                    return;
+                }
+                #[cfg(target_os = "macos")]
+                if crate::macos_window::is_minimized(window) {
+                    crate::macos_window::deminiaturize(window);
+                    crate::close_main_window_to_tray(window);
+                }
+            },
+        );
         let mut shell = Self {
             route: start_route(),
             dark,
@@ -1690,6 +1706,7 @@ impl Shell {
                     .ok();
                 })
             },
+            _minimize_to_tray: minimize_to_tray,
             focus: cx.focus_handle(),
             runner: crate::engine::engine().runner.clone(),
             jobs: crate::engine::engine().jobs.clone(),

@@ -519,10 +519,11 @@ pub struct Settings {
     /// shows or hides the main window. New lists get the panel, as upstream does.
     #[serde(default = "default_tray_panel")]
     pub tray_panel: bool,
-    /// Minimize hides the window where a notification area can hold it, as the
-    /// original has it. macOS reports no minimize to a program, so there the
-    /// window stays in the Dock and this only travels to the original's own
-    /// copies (its comment in `app.rs` says the same).
+    /// Minimize hides the window in the notification area instead of leaving
+    /// it minimized in the Dock, as the original has it. On macOS the yellow
+    /// button is detected through AppKit's `isMiniaturized` state and the
+    /// main window is closed to the menu-bar icon; without this the window
+    /// stays in the Dock.
     #[serde(default = "on_by_default")]
     pub minimize_to_tray: bool,
     /// Offer a link copied to the clipboard for download when its file type is

@@ -269,7 +269,7 @@
 | 通用 | 删除下载任务前确认 | `confirm_delete` | 已实现 | 写设置并持久化 |
 | 通用 | 永久删除文件，不移入废纸篓 | `delete_for_good` | 已实现 | Windows 文案自动切到 Recycle Bin |
 | 通用 | 将隐私窗口下载保留在列表中 | `keep_private_downloads` | 已实现 | 写设置并持久化 |
-| 系统托盘 | 最小化到通知区域 | `minimize_to_tray` | 已实现 | 写设置并持久化 |
+| 系统托盘 | 最小化到通知区域 | `minimize_to_tray` | 已实机验证 | macOS 读取 AppKit `isMiniaturized` 后将主窗口关闭到通知区域（不从 Dock 最小化，`close_to_tray` 关闭也不退出），点托盘或再次启动重新打开列表 |
 | 系统托盘 | 关闭窗口时保持运行 | `close_to_tray` | 已实现 | 写设置并持久化 |
 | 系统托盘 | 单击通知区域图标时显示下载 | `tray_panel` | 已实现 | 同时 `publish_snapshot()` 同步托盘 |
 | 系统托盘 | 显示或隐藏窗口的快捷键（录制 + 清空） | `show_hide_hotkey` | 已实现 | 复用 `hotkey_focus` / `recording_hotkey` / `mdm_core::hotkey`；窗口根节点处理录音按键与点击取消，支持 Esc/Backspace 清除、冲突提示 |

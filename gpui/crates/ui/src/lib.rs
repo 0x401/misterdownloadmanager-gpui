@@ -8,6 +8,8 @@
 
 mod assets;
 mod engine;
+#[cfg(target_os = "macos")]
+mod macos_window;
 mod settings_window;
 mod shell;
 mod theme;
@@ -177,6 +179,16 @@ pub fn clear_main_window(id: u64) -> bool {
     } else {
         false
     }
+}
+
+/// Close the main window on its way to the notification area (the minimize
+/// button while "Minimize to the notification area" is on). The window id is
+/// cleared first so the close hook does not treat it as the traffic light and
+/// quit; the tray icon and the next launch open a fresh list, downloads keep
+/// running in the process.
+pub(crate) fn close_main_window_to_tray(window: &mut Window) {
+    MAIN_WINDOW_ID.store(0, Ordering::Relaxed);
+    window.remove_window();
 }
 
 /// Hide the main window by closing it. The engines are process-wide, so the

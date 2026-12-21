@@ -38,7 +38,10 @@ impl Shell {
         let selected_fg = theme::sidebar_selected_fg();
         let idle_fg = theme::sidebar_fg(self.dark);
         let entity = cx.entity();
-        let icon_el: AnyElement = match icon {
+        // Every row gets the same 26px icon slot, centred: the Thunder PNG is
+        // 26px while the Lucide pie is 24px, and without one fixed slot the
+        // icons and the first character of their labels sit 2px apart.
+        let glyph: AnyElement = match icon {
             NavIcon::Thunder(path) => img(path)
                 .w(px(26.))
                 .h(px(26.))
@@ -49,6 +52,14 @@ impl Shell {
                 .text_color(if active { selected_fg } else { idle_fg })
                 .into_any_element(),
         };
+        let icon_el = h_flex()
+            .w(px(26.))
+            .h(px(26.))
+            .flex_shrink_0()
+            .items_center()
+            .justify_center()
+            .child(glyph)
+            .into_any_element();
         h_flex()
             .id(id)
             .w(layout::SIDEBAR_ROW_W)

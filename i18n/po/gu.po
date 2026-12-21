@@ -3192,10 +3192,11 @@ msgstr "મિરર {host} સાથે કનેક્ટ થઈ રહ્ય�
 msgid "Connecting..."
 msgstr "કનેક્ટ થઈ રહ્યું છે..."
 
-#. text in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonesettings.rs
+#. text in the Options window; text in phone.rs; text in phonebrowser.rs; text in phonesettings.rs; text in the Add torrent window
 #. tab title: connection settings
 #. the phone's Home page: the network the phone is on
 #. the phone's browser, the lock's sheet: the connection's protocol and cipher ("TLSv1.3 · TLS_AES_128_GCM_SHA256")
+#. Torrent settings: tab title: how other peers reach MDM (incoming connections, port, proxy)
 msgid "Connection"
 msgstr "કનેક્શન"
 
@@ -3987,6 +3988,11 @@ msgstr "ડાઉનલોડ મર્યાદાઓ: પ્રત્યેક
 #. the phone's browser: a link's long-press sheet: download it with MDM
 msgid "Download link"
 msgstr "લિંક ડાઉનલોડ કરો"
+
+#. message or event log entry in the main window
+#. title of the notice at the start when the download list was damaged
+msgid "Download list"
+msgstr "ડાઉનલોડ સૂચિ"
 
 #. text in the Scheduler's download limits
 #. {mb} and {hours} are input boxes, drawn where they stand in the translation; keep the one line break: the second line sits under the first box
@@ -5338,10 +5344,11 @@ msgstr "gallery-dl {version}, ઍપમાં બિલ્ટ"
 msgid "Gambia"
 msgstr "ગેમ્બિયા"
 
-#. message or event log entry in the main window; text in the download list (sizes, speeds, status); text in the Options window; text in phonesettings.rs; text in phonetorrent.rs; text in a download's progress window
+#. message or event log entry in the main window; text in the download list (sizes, speeds, status); text in the Options window; text in phonesettings.rs; text in phonetorrent.rs; text in a download's progress window; text in the Add torrent window
 #. category name: files of no particular kind
 #. tab title: general settings
 #. tab title: general information
+#. Torrent settings: tab title: what opens magnet links and .torrent files, and a watched folder
 msgid "General"
 msgstr "સામાન્ય"
 
@@ -9222,8 +9229,9 @@ msgstr "કનેક્શન મીટર કરેલું હોવાથી
 msgid "Paused, waiting and failed downloads show here."
 msgstr "વિરામિત, પ્રતીક્ષારત અને નિષ્ફળ ગયેલા ડાઉનલોડ અહીં દેખાય છે."
 
-#. text in phonetorrent.rs; text in a download's progress window
+#. text in phonetorrent.rs; text in a download's progress window; text in the Add torrent window
 #. tab title: the other computers sharing the torrent
+#. Torrent settings: tab title: finding peers, encryption, blocked and banned peers
 msgid "Peers"
 msgstr "પીયર્સ"
 
@@ -11118,6 +11126,11 @@ msgstr "સોમાલિયા"
 msgid "Some"
 msgstr "કેટલાક"
 
+#. message or event log entry in the main window
+#. event log entry: a finished torrent's files changed or were deleted, so it needed to download again; MDM stopped it instead of downloading unseen, and Resume downloads what is missing
+msgid "Some of its files are missing or changed: stopped, so nothing downloads without you. Resume downloads them again."
+msgstr "તેની કેટલીક ફાઇલો ખૂટે છે અથવા બદલાઈ ગઈ છે: અટકાવી દેવામાં આવી છે, જેથી તમારી જાણ બહાર કંઈપણ ડાઉનલોડ ન થાય. ફરી શરૂ કરવાથી તે ફરીથી ડાઉનલોડ થશે."
+
 #. text in archtest.rs
 #. why a split archive (in several files, its volumes) isn't tested yet, in "{name} isn't complete ({why})": some of its files are still downloading or waiting in the list
 msgid "some of its volumes are still downloading"
@@ -11398,8 +11411,14 @@ msgstr "yt-dlp {version} ({format}) સાથે શરૂ થયું"
 msgid "Starting the queue \"{queue}\" at its start time"
 msgstr "કતાર \"{queue}\" તેના શરૂઆતના સમયે શરૂ થઈ રહી છે"
 
-#. text in helpers.rs
+#. text in the download list (sizes, speeds, status); text in phonekit.rs
+#. a video download's status once its page is read, while the video tool chooses its streams and the first connection is made, before any byte comes
+msgid "Starting the video's download…"
+msgstr ""
+
+#. text in helpers.rs; text in the download list (sizes, speeds, status)
 #. the first start's video helpers: a helper's download has started, its size not known yet
+#. a video download's status in the list's narrow Status column, before its first byte (its page read, its streams chosen, the first connection made)
 #. the trailing ... means it is still going on: keep it
 msgid "Starting..."
 msgstr "શરૂ થઈ રહ્યું છે..."
@@ -12210,10 +12229,26 @@ msgstr "ડાઉનલોડ મર્યાદા (દર {hours} કલાક
 msgid "the download link has expired (refresh the download address)"
 msgstr "ડાઉનલોડ લિંકની સમયમર્યાદા પૂરી થઈ ગઈ છે (ડાઉનલોડ સરનામું તાજું કરો)"
 
+#. text in store.rs
+msgid "The download list can't be read. An earlier copy is open; changes aren't saved until it can be."
+msgstr "ડાઉનલોડ સૂચિ વાંચી શકાતી નથી. અગાઉની નકલ ખુલ્લી છે; તે વાંચી શકાય ત્યાં સુધી ફેરફારો સાચવવામાં આવશે નહીં."
+
+#. text in store.rs
+msgid "The download list can't be read. MDM starts with an empty list and doesn't save over the real one."
+msgstr "ડાઉનલોડ સૂચિ વાંચી શકાતી નથી. MDM ખાલી સૂચિ સાથે શરૂ થાય છે અને મૂળ સૂચિ પર ફેરફારો સાચવતું નથી."
+
 #. message or event log entry in the main window
 #. {error} = an error message (keep the braces as they are)
 msgid "The download list could not be saved: {error}. Changes are kept while MDM runs."
 msgstr "ડાઉનલોડ સૂચિ સાચવી શકાઈ નથી: {error}. MDM ચાલતું હોય ત્યારે ફેરફારો રાખવામાં આવે છે."
+
+#. text in store.rs
+msgid "The download list was damaged and no earlier copy could be read. MDM starts with an empty list; the damaged one is kept as {file}."
+msgstr "ડાઉનલોડ સૂચિ ક્ષતિગ્રસ્ત થઈ ગઈ હતી અને અગાઉની કોઈ નકલ વાંચી શકાઈ ન હતી. MDM ખાલી સૂચિ સાથે શરૂ થાય છે; ક્ષતિગ્રસ્ત સૂચિ {file} તરીકે રાખવામાં આવી છે."
+
+#. text in store.rs
+msgid "The download list was damaged. An earlier copy is open; the damaged one is kept as {file}."
+msgstr "ડાઉનલોડ સૂચિ ક્ષતિગ્રસ્ત થઈ ગઈ હતી. અગાઉની નકલ ખુલ્લી છે; ક્ષતિગ્રસ્ત સૂચિ {file} તરીકે રાખવામાં આવી છે."
 
 #. text in the Help menu's windows (About, updates, shortcuts, Tell a friend); text in phoneoptions.rs
 msgid "The download manager you already know, rebuilt to be faster. Free and open source under the GNU GPL, version 3 or later. Videos are found by yt-dlp; torrents run on librqbit."
@@ -12927,6 +12962,11 @@ msgstr "આ ફાઇલ જે વેબ પૃષ્ઠ પરથી મેળ
 msgid "The whole guide"
 msgstr "આખી માર્ગદર્શિકા"
 
+#. text in a dialog box
+#. button: download every video of the playlist the pasted link names
+msgid "The whole playlist"
+msgstr ""
+
 #. text in errors.rs
 #. why a file can't be taken out of a ZIP on its server (#1775): the ZIP was replaced on the server after its files were listed; Zip preview is the window that lists them
 msgid "the ZIP changed on the server since its files were listed: open its Zip preview again"
@@ -13238,6 +13278,11 @@ msgstr "આ એવું ZIP આર્કાઇવ નથી જેની અં
 msgid "This isn't Mister Download Manager settings. Copy them with Copy as text, or save them with Export to a file, in the other MDM."
 msgstr "આ Mister Download Manager ની સેટિંગ્સ નથી. અન્ય MDM માં “ટેક્સ્ટ તરીકે કૉપિ કરો” વડે તેમની કૉપિ કરો, અથવા “ફાઇલમાં એક્સપોર્ટ કરો” વડે તેમને સાચવો."
 
+#. text in a dialog box
+#. asked when a pasted YouTube link names a video and the playlist it was opened from: download the one video or every video of the playlist
+msgid "This link opens a video in a playlist. Download only this video, or every video of the playlist?"
+msgstr ""
+
 #. text in playlistdlg.rs
 #. in Download video, a playlist or channel that lists no video
 msgid "This list has no videos"
@@ -13386,6 +13431,11 @@ msgstr "Google Play માંથી Mister Download Manager નું આ સં
 #. text in errors.rs
 msgid "this version's helpers come with the app and are updated with it"
 msgstr "આ સંસ્કરણના મદદગારો એપ્લિકેશન સાથે આવે છે અને તેની સાથે અપડેટ થાય છે"
+
+#. text in a dialog box
+#. button: download only the video the pasted link opens, not its playlist
+msgid "This video"
+msgstr ""
 
 #. text in videophone.rs
 #. the phone's Download video page: why Subtitles can't be chosen: the video has none
@@ -13697,8 +13747,9 @@ msgstr "ટ્રેકર {from} બદલીને {to} કરવામાં 
 msgid "Tracker {tracker} removed"
 msgstr "ટ્રેકર {tracker} કાઢી નાખવામાં આવ્યું"
 
-#. text in phonetorrent.rs; text in a download's progress window
+#. text in phonetorrent.rs; text in a download's progress window; text in the Add torrent window
 #. tab title: the servers that list the peers
+#. Torrent settings: tab title: the public tracker list and the user's own trackers
 msgid "Trackers"
 msgstr "ટ્રેકર્સ"
 
@@ -14451,6 +14502,11 @@ msgstr "વિડિઓ સહાયકો"
 msgid "Video id"
 msgstr "વિડિઓ ID"
 
+#. text in a dialog box
+#. title of the question asked when a pasted YouTube link names a video and its playlist
+msgid "Video in a playlist"
+msgstr ""
+
 #. text in the Download video window
 msgid "Video lookups use yt-dlp (about 23 MB, checked against its signature)."
 msgstr "વિડિઓ લુકઅપ્સ yt-dlp નો ઉપયોગ કરે છે (લગભગ 23 MB, તેની સહી સામે ચકાસાયેલ)."
@@ -15063,7 +15119,7 @@ msgstr "નવા સાર્વજનિક ટૉરેન્ટ્સ મા
 #. text in the Download video window
 #. in Download video and the browser's video menu: the look-up failed with an error typical of an outdated yt-dlp, and MDM ran the computer's own copy (not MDM's auto-updated copy); yt-dlp is a program name
 msgid "Your system's yt-dlp may be out of date; MDM updates its own copy."
-msgstr ""
+msgstr "તમારી સિસ્ટમનું yt-dlp જૂનું હોઈ શકે છે; MDM તેની પોતાની નકલ અપડેટ કરે છે."
 
 #. text in helpers.rs
 #. Video helpers: {path} = the system's yt-dlp, ffmpeg or gallery-dl
@@ -15124,6 +15180,11 @@ msgstr "yt-dlp તેને પોતે ડાઉનલોડ કરે છે:
 #. progress window, a video's line: the stream is copy-protected (DRM), left to the helper program yt-dlp, which refuses it
 msgid "yt-dlp downloads it itself: protected (DRM)"
 msgstr "yt-dlp તેને પોતે ડાઉનલોડ કરે છે: સુરક્ષિત (DRM)"
+
+#. text in a download's progress window
+#. progress window, a video's line: the video site's bot check refused MDM's own downloader (and its browser-like connection), so the helper program yt-dlp downloads the video itself
+msgid "yt-dlp downloads it itself: the site refused MDM's connection"
+msgstr "yt-dlp તેને જાતે ડાઉનલોડ કરે છે: સાઇટે MDM ના કનેક્શનને નકારી કાઢ્યું"
 
 #. text in a download's progress window
 #. progress window, a video's line: {protocol} = a streaming protocol's short name (rtmp, rtsp, mms); MDM's own downloader doesn't speak it, so the helper program yt-dlp downloads it
@@ -17261,6 +17322,12 @@ msgid "Subtitles"
 msgstr "સબટાઇટલ્સ"
 
 #. text in the browser extension
+#. command in the menu of the download button over a video, shown when the video has subtitles: downloads only the video's subtitles (as .srt files), no video and no sound, without opening the app's window; also the short name of that download shown on the button afterwards
+msgctxt "extension"
+msgid "Subtitles only"
+msgstr "માત્ર સબટાઈટલ"
+
+#. text in the browser extension
 #. link at the foot of the toolbar button's popup to the creator's GitHub Sponsors page (MDM is free; this is an optional donation)
 msgctxt "extension"
 msgid "Support MDM"
@@ -18937,6 +19004,12 @@ msgstr "&જુઓ"
 msgctxt "pane"
 msgid "Preview"
 msgstr "પૂર્વાવલોકન"
+
+#. text in the Add torrent window
+#. Torrent settings: tab title: settings about sharing/seeding (sharing finished torrents, where it stops, and the upload speed); a noun or heading, not the status "sharing now"
+msgctxt "tab"
+msgid "Sharing"
+msgstr ""
 
 #. text in phonesel.rs
 #. the phone's text selection toolbar: take the selected text out to the clipboard

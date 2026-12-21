@@ -153,9 +153,9 @@ android {
                 storePassword = props.getProperty("storePassword")
                 keyAlias = props.getProperty("keyAlias")
                 keyPassword = props.getProperty("keyPassword")
-                // APK Signature Scheme v2 and v3; v1 (JAR signing) only matters before Android 7,
-                // and minSdk is 26.
-                enableV1Signing = false
+                // APK Signature Scheme v2 and v3, and v1 (JAR signing) too: Android 7 and later
+                // need only v2, but some package installers still read only v1.
+                enableV1Signing = true
                 enableV2Signing = true
                 enableV3Signing = true
             }
@@ -176,17 +176,9 @@ android {
         }
     }
 
-    splits {
-        abi {
-            // Not while building an app bundle: AGP refuses a bundle from shrunk resources split
-            // per ABI (issuetracker.google.com/402800800), and Play splits a bundle itself. So
-            // the release script builds the AAB and the APKs in two Gradle runs.
-            isEnable = abis.size > 1 && gradle.startParameter.taskNames.none { it.contains("bundle", ignoreCase = true) }
-            reset()
-            include(*abis.toTypedArray())
-            isUniversalApk = true
-        }
-    }
+    // No APK split per ABI: an APK carries every ABI it is built for (`mdm.abis`), so a release's
+    // full edition is one universal APK, the only one GitHub and the website offer. Google Play
+    // makes each phone's own APK from the AAB itself.
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

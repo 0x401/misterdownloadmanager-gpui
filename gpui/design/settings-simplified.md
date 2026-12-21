@@ -217,8 +217,8 @@
 | 通知 / 任务提示 | 下载完成后通知 | `show_complete` | 是 | 对应完成提示/完成对话框 |
 | 通知 / 任务提示 | 下载完成后播放提示音 | `sounds[0]` | 是 | 复选框绑定 `sounds[0].0`；勾选后显示与下载位置同款白色字段 +「选择提示音」按钮，复用 `pick_sound_file` 写入 `sounds[0].1`，不引入额外系统音效 |
 | 通知 / 任务提示 | 在 Dock 栏显示下载速度 | 无 | 否 | MDM 无 Dock 速度显示 |
-| 浏览器插件 | Safari / Chrome / Microsoft Edge 添加插件 | `advanced_integration`、`browsers`（Apple Safari / Google Chrome / Microsoft Edge 开关） | 是 | 显示集成总开关 + 三行浏览器捕获开关，右侧按钮切换启用状态；其他浏览器保留高级模式 |
-| 浏览器插件 | 浏览器插件加载状态 | 无真实安装检测 | 否 | 不伪造「未安装」状态；用真实捕获开关 |
+| 浏览器插件 | 捕获下载的浏览器列表 | `advanced_integration`、`browsers`（上游 12 个浏览器复选列表） | 是 | 显示集成总开关 + 上游原始「从以下浏览器捕获下载」两列复选框；不做单独的浏览器「已启用」状态（上游没有该状态） |
+| 浏览器插件 | 浏览器插件加载状态 | 无真实安装检测 | 否 | 不伪造「未安装」或「已启用」状态 |
 | 高级 / 其他设置 | 响应剪贴板 | `clipboard_autostart` | 是 | 直接对应 |
 | 高级 / 其他设置 | 自动捕获剪贴板中的 40 位磁力链接 | 无独立开关 | 否 | 当前剪贴板提示覆盖所有可捕获链接，无独立磁力捕获开关 |
 | 高级 / 其他设置 | 在状态栏显示迅雷图标 | `minimize_to_tray` / `close_to_tray` | 是（适配） | 以 MDM 真实托盘行为命名：最小化到通知区域、关闭窗口时保持运行 |
@@ -247,7 +247,7 @@
 | 下载 | 下载、下载位置、文件类型、保存到、压缩包 | 下载（并发/限速/新建任务/结果/列/重复策略/UA）、下载位置、保存到（类别管理）、文件类型、压缩包 |
 | 网络与账号 | 连接、代理 / SOCKS、站点登录、账户 | 连接、站点规则、代理/SOCKS、服务器与站点用户名密码、视频网站 Cookies、Debrid 服务账户 |
 | 种子 | 种子 | 种子（分享/停止条件/上传）、连接（端口/UPnP/uTP/DHT/LSD/代理/加密/关联/磁力）、屏蔽/Tracker/禁止节点/监视目录 |
-| 浏览器与工具 | 常规中的浏览器/扩展/下载面板项、帮助程序、远程控制 | 浏览器扩展 + 浏览器捕获列表（3 主浏览器 + 其他 9 个）、任务确认（新建任务/按键/面板/测试）、帮助程序、导出/导入设置、自动化 API、远程控制、已配对设备、发送到设备、aria2 RPC |
+| 浏览器与工具 | 常规中的浏览器/扩展/下载面板项、帮助程序、远程控制 | 浏览器扩展 + 浏览器捕获列表（12 个浏览器复选框）、任务确认（新建任务/按键/面板/测试）、帮助程序、导出/导入设置、自动化 API、远程控制、已配对设备、发送到设备、aria2 RPC |
 
 - 独立窗口顶部只保留 5 个图标+文字 tab：通用（Settings 图标）/ 下载（下箭头）/ 网络与账号（网络）/ 种子（硬盘）/ 浏览器与工具（滑杆）。
 - 页面视觉继续复刻迅雷：顶部浅灰 tab 栏、选中项蓝色图标文字 + 浅蓝圆角底、正文浅灰背景、左侧分组标签右对齐、右侧控件列、组间 1px 分割线；表单最大宽 580px 居中。
@@ -361,8 +361,7 @@
 | 分组 | 简化窗口文案 | 设置字段 | 状态 | 实现备注 |
 | --- | --- | --- | --- | --- |
 | 浏览器插件 | 允许浏览器扩展接管下载 | `advanced_integration` | 已实现 | 写设置并持久化 |
-| 浏览器 | Safari / Google Chrome / Microsoft Edge 捕获开关 | `browsers` | 已实机验证 | 状态文字与按钮联动 |
-| 浏览器 | 其他浏览器（9 个复选框） | `browsers` | 已实现 | 两列排列剩余浏览器捕获开关，覆盖完整 12 个浏览器 |
+| 浏览器 | 从以下浏览器捕获下载（12 个复选框） | `browsers` | 已实现 | 与上游清单一致的两列复选框，不再显示单独的浏览器「已启用 / 启用」状态 |
 | 任务确认 | 浏览器添加任务前显示新建任务界面 | `show_start_dialog` | 已实现 | 写设置并持久化 |
 | 任务确认 | 自定义按键以阻止或强制使用 MDM 下载（按键…） | 无（打开弹窗） | 已实现 | 复用 `open_keys_dialog` |
 | 任务确认 | 自定义浏览器中的 MDM 下载面板（编辑…） | `video_panel` / `video_panel_size` / `video_panel_scale` / `video_panel_sites` | 已实现 | 复用 `open_panels_dialog` |
@@ -411,5 +410,5 @@
 - `gpui/crates/ui/src/shell/settings/items.rs`：高级模式「常规」末尾「使用简化设置页面」打开独立设置窗口并让主窗口回到下载列表。
 - `gpui/crates/core/src/settings.rs`：`simple_settings: bool`（默认 `true`）。
 - `gpui/crates/ui/src/theme.rs`：app 级颜色 `settings_bg` / `settings_bar` / `settings_tab_selected`。
-- `gpui/i18n/en.tsv`、`gpui/i18n/zh-hans.tsv`：新增 Browsers / Other browsers / Save every download in the general folder / 新代理路径等文案；此前已增独立窗口与 5 tab 相关文案及 `simplified / General = 通用`。
+- `gpui/i18n/en.tsv`、`gpui/i18n/zh-hans.tsv`：新增 Browsers / Capture downloads from the following browsers / Save every download in the general folder / 新代理路径等文案；移除上游不存在的浏览器「Enabled / Other browsers」文案；此前已增独立窗口与 5 tab 相关文案及 `simplified / General = 通用`。
 - 后续注意：不要把这些 MDM 专属设置窗口样式（`theme::settings_*`）写进 `gpui-kit-modern`；所有新增可见文案必须同步维护中英文 TSV；高级模式在所有设置验证稳定后可再移除。

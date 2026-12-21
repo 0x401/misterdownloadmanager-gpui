@@ -85,14 +85,6 @@ impl SimpleTab {
     }
 }
 
-/// Browser rows on the Browser & tools tab: Thunder's three browsers mapped
-/// to the capture entries in `Settings.browsers`.
-const SIMPLE_BROWSERS: [(&str, &str); 3] = [
-    ("Safari", "Apple Safari"),
-    ("Google Chrome", "Google Chrome"),
-    ("Microsoft Edge", "Microsoft Edge"),
-];
-
 /// The four sound events, in `Settings::sounds` order.
 const SIMPLE_SOUND_EVENTS: [&str; 4] = [
     "Download complete",
@@ -2192,119 +2184,42 @@ impl Shell {
         );
         let intro = form_group(&t, tr("Browser extension"), vec![integration]);
 
-        let primary_keys: Vec<&str> = SIMPLE_BROWSERS.iter().map(|(_, key)| *key).collect();
-        let mut rows: Vec<AnyElement> = Vec::new();
-        for (ix, (display, key)) in SIMPLE_BROWSERS.iter().enumerate() {
-            let on = self
-                .settings
-                .browsers
-                .iter()
-                .find(|(name, _)| name == key)
-                .map(|(_, on)| *on)
-                .unwrap_or(false);
-            let key = (*key).to_owned();
-            let button = Button::new(ElementId::Name(
-                format!("simple-browser-toggle-{ix}").into(),
+        // The upstream setting is one browser capture list, not separate
+        // browser "enabled" statuses: show all of it as checkboxes.
+        let mut browser_cols: [Vec<AnyElement>; 2] = [Vec::new(), Vec::new()];
+        for (i, (name, on)) in self.settings.browsers.iter().enumerate() {
+            let checkbox = Checkbox::new(ElementId::Name(
+                format!("simple-browser-capture-{i}").into(),
             ))
-            .label(if on { tr("Enabled") } else { tr("Enable") })
-            .small()
-            .selected(on)
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                if let Some((_, value)) = this
-                    .settings
-                    .browsers
-                    .iter_mut()
-                    .find(|(name, _)| name == &key)
-                {
-                    *value = !*value;
+            .label(name.clone())
+            .checked(*on)
+            .text_size(rems(0.75))
+            .on_click(cx.listener(move |this, checked: &bool, _window, cx| {
+                if let Some((_, value)) = this.settings.browsers.get_mut(i) {
+                    *value = *checked;
                 }
                 this.persist_settings();
                 cx.notify();
-            }));
-
-            let row = h_flex()
-                .w_full()
-                .h(px(40.))
-                .items_center()
-                .gap(px(10.))
-                .child(
-                    div().w(px(26.)).flex().justify_center().child(
-                        Icon::new(IconName::Globe)
-                            .with_size(px(20.))
-                            .text_color(t.text_secondary),
-                    ),
-                )
-                .child(
-                    div()
-                        .w(px(112.))
-                        .flex_shrink_0()
-                        .text_size(rems(0.8125))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(t.text_primary)
-                        .child((*display).to_owned()),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .text_size(rems(0.75))
-                        .text_color(t.text_secondary)
-                        .child(if on {
-                            tr("Download capture is on")
-                        } else {
-                            tr("Download capture is off")
-                        }),
-                )
-                .child(button)
-                .into_any_element();
-            if ix > 0 {
-                rows.push(divider(&t));
-            }
-            rows.push(row);
+            }))
+            .into_any_element();
+            browser_cols[i % 2].push(checkbox);
         }
-        // The rest of the browser list stays reachable as compact checkboxes.
-        let others: Vec<(usize, String, bool)> = self
-            .settings
-            .browsers
-            .iter()
-            .enumerate()
-            .filter(|(_, (name, _))| !primary_keys.contains(&name.as_str()))
-            .map(|(ix, (name, on))| (ix, name.clone(), *on))
-            .collect();
-        if !others.is_empty() {
-            rows.push(divider(&t));
+        let mut rows: Vec<AnyElement> = Vec::new();
+        if !self.settings.browsers.is_empty() {
             rows.push(
                 div()
                     .text_size(rems(0.75))
                     .text_color(t.text_secondary)
-                    .child(tr("Other browsers"))
+                    .child(tr("Capture downloads from the following browsers:"))
                     .into_any_element(),
             );
-            let mut cols: [Vec<AnyElement>; 2] = [Vec::new(), Vec::new()];
-            for (i, (ix, name, on)) in others.into_iter().enumerate() {
-                let checkbox = Checkbox::new(ElementId::Name(
-                    format!("simple-browser-other-{ix}").into(),
-                ))
-                .label(name)
-                .checked(on)
-                .text_size(rems(0.75))
-                .on_click(cx.listener(move |this, checked: &bool, _window, cx| {
-                    if let Some((_, value)) = this.settings.browsers.get_mut(ix) {
-                        *value = *checked;
-                    }
-                    this.persist_settings();
-                    cx.notify();
-                }))
-                .into_any_element();
-                cols[i % 2].push(checkbox);
-            }
             rows.push(
                 h_flex()
                     .w_full()
                     .items_start()
                     .gap(px(12.))
-                    .child(v_flex().flex_1().min_w_0().gap(px(6.)).children(cols[0].drain(..)))
-                    .child(v_flex().flex_1().min_w_0().gap(px(6.)).children(cols[1].drain(..)))
+                    .child(v_flex().flex_1().min_w_0().gap(px(6.)).children(browser_cols[0].drain(..)))
+                    .child(v_flex().flex_1().min_w_0().gap(px(6.)).children(browser_cols[1].drain(..)))
                     .into_any_element(),
             );
         }

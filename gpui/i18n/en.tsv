@@ -1122,10 +1122,6 @@ menu	Share limits...	Share limits...
 	No speed limit	No speed limit
 	Task hints	Task hints
 	Allow the browser extension to take over downloads	Allow the browser extension to take over downloads
-	Enabled	Enabled
-	Enable	Enable
-	Download capture is on	Download capture is on
-	Download capture is off	Download capture is off
 	Show the new task dialog before a browser download starts	Show the new task dialog before a browser download starts
 	Task confirmation	Task confirmation
 	Other settings	Other settings
@@ -1142,7 +1138,6 @@ simplified	General	General
 	Maximum connections per download	Maximum connections per download
 	Retries when a download fails	Retries when a download fails
 	Browsers	Browsers
-	Other browsers	Other browsers
 	Save every download in the general folder	Save every download in the general folder
 	Use the proxy (Network & accounts → Proxy / Socks, SOCKS5)	Use the proxy (Network & accounts → Proxy / Socks, SOCKS5)
 	The download list was damaged. An earlier copy is open; the damaged one is kept as {file}.	The download list was damaged. An earlier copy is open; the damaged one is kept as {file}.

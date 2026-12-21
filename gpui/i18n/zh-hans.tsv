@@ -1124,10 +1124,6 @@ menu	Share limits...	分享限制...
 	No speed limit	不限速
 	Task hints	任务提示
 	Allow the browser extension to take over downloads	允许浏览器扩展接管下载
-	Enabled	已启用
-	Enable	启用
-	Download capture is on	已启用下载捕获
-	Download capture is off	未启用下载捕获
 	Show the new task dialog before a browser download starts	浏览器添加任务前显示新建任务界面
 	Task confirmation	任务确认
 	Other settings	其他设置
@@ -1144,7 +1140,6 @@ simplified	General	通用
 	Maximum connections per download	单个任务的最大连接数
 	Retries when a download fails	下载失败时重试次数
 	Browsers	浏览器
-	Other browsers	其他浏览器
 	Save every download in the general folder	将所有下载保存到常规文件夹
 	Use the proxy (Network & accounts → Proxy / Socks, SOCKS5)	使用代理（网络与账号 → 代理/SOCKS，SOCKS5）
 	The download list was damaged. An earlier copy is open; the damaged one is kept as {file}.	下载列表已损坏。已打开较早的副本；已损坏的列表保存为 {file}。

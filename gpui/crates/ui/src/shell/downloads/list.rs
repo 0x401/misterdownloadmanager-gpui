@@ -139,6 +139,158 @@ pub(crate) fn element(
     .into_any_element()
 }
 
+/// The rubber-band selection layer over the list. It registers window-level
+/// mouse listeners while it paints (the list itself stays a virtual
+/// `uniform_list`), paints the blue selection rectangle above the rows, and
+/// leaves the row's own clicks and right-clicks untouched until the pointer
+/// actually moves. The file icon keeps its native external-file drag; every
+/// other point on a row starts a selection box.
+pub(crate) fn marquee_canvas(
+    shell: Entity<Shell>,
+    bounds_cell: std::rc::Rc<std::cell::Cell<Option<Bounds<Pixels>>>>,
+) -> AnyElement {
+    let down_shell = shell.clone();
+    let down_bounds = bounds_cell.clone();
+    let move_shell = shell.clone();
+    let up_shell = shell.clone();
+    let paint_shell = shell;
+    canvas(
+        |_bounds, _window, _cx| {},
+        move |bounds, _, window, cx| {
+            bounds_cell.set(Some(bounds));
+
+            window.on_mouse_event(move |event: &MouseDownEvent, phase, _window, cx| {
+                if phase != DispatchPhase::Capture || event.button != MouseButton::Left {
+                    return;
+                }
+                let Some(bounds) = down_bounds.get() else {
+                    return;
+                };
+                if !bounds.contains(&event.position) {
+                    return;
+                }
+                // Leave the overlay scrollbar strip alone.
+                if event.position.x > bounds.right() - px(14.) {
+                    return;
+                }
+                down_shell.update(cx, |shell, _cx| {
+                    if shell.marquee_blocked() {
+                        return;
+                    }
+                    let rows = shell.row_ids();
+                    let offset_y = shell.list_scroll.0.borrow().base_handle.offset().y;
+                    if point_on_row_icon(bounds, offset_y, rows.len(), event.position) {
+                        return;
+                    }
+                    shell.marquee = Some(MarqueeState {
+                        origin: event.position,
+                        current: event.position,
+                        dragging: false,
+                        add: event.modifiers.platform || event.modifiers.control,
+                    });
+                });
+            });
+
+            window.on_mouse_event(move |event: &MouseMoveEvent, phase, _window, cx| {
+                if phase != DispatchPhase::Capture {
+                    return;
+                }
+                let active = move_shell.update(cx, |shell, cx| {
+                    let Some(marquee) = shell.marquee.as_mut() else {
+                        return false;
+                    };
+                    if event.pressed_button != Some(MouseButton::Left) {
+                        return false;
+                    }
+                    marquee.current = event.position;
+                    if !marquee.dragging {
+                        let dx = (event.position.x - marquee.origin.x).as_f32().abs();
+                        let dy = (event.position.y - marquee.origin.y).as_f32().abs();
+                        if dx < 4.0 && dy < 4.0 {
+                            return false;
+                        }
+                        marquee.dragging = true;
+                    }
+                    shell.update_marquee_selection(cx);
+                    true
+                });
+                if active {
+                    cx.stop_propagation();
+                }
+            });
+
+            window.on_mouse_event(move |event: &MouseUpEvent, phase, _window, cx| {
+                if phase != DispatchPhase::Capture || event.button != MouseButton::Left {
+                    return;
+                }
+                let was_dragging = up_shell.update(cx, |shell, cx| {
+                    let Some(mut marquee) = shell.marquee.take() else {
+                        return false;
+                    };
+                    if !marquee.dragging {
+                        return false;
+                    }
+                    marquee.current = event.position;
+                    shell.marquee = Some(marquee);
+                    shell.update_marquee_selection(cx);
+                    shell.marquee = None;
+                    let rows = shell.row_ids();
+                    shell.selection.apply(Pick::BoxDone, &rows);
+                    cx.notify();
+                    true
+                });
+                if was_dragging {
+                    // Keep the mouse-up that ends a box from also firing the
+                    // row's click (which would collapse the selection).
+                    cx.stop_propagation();
+                }
+            });
+
+            let marquee = paint_shell
+                .read(cx)
+                .marquee
+                .filter(|marquee| marquee.dragging);
+
+            if let Some(marquee) = marquee {
+                let left = marquee.origin.x.min(marquee.current.x).max(bounds.left());
+                let right = marquee.origin.x.max(marquee.current.x).min(bounds.right());
+                let top = marquee.origin.y.min(marquee.current.y).max(bounds.top());
+                let bottom = marquee.origin.y.max(marquee.current.y).min(bounds.bottom());
+                if right > left && bottom > top {
+                    let rect = Bounds::new(point(left, top), size(right - left, bottom - top));
+                    window.paint_quad(fill(rect, rgba(0x3399ff40)));
+                    window.paint_quad(outline(rect, rgb(0x3399ff), BorderStyle::Solid));
+                }
+            }
+        },
+    )
+    .size_full()
+    .into_any_element()
+}
+
+/// Whether the pointer went down on a row's file icon: that icon is the
+/// external-file drag handle, so a drag there leaves the window instead of
+/// painting a selection box.
+fn point_on_row_icon(
+    bounds: Bounds<Pixels>,
+    offset_y: Pixels,
+    rows: usize,
+    position: Point<Pixels>,
+) -> bool {
+    if rows == 0 {
+        return false;
+    }
+    let local_y = position.y - bounds.top();
+    let content_y = (local_y - offset_y).as_f32();
+    let row = (content_y / layout::TASK_ROW_H.as_f32()).floor();
+    if row < 0.0 || row >= rows as f32 {
+        return false;
+    }
+    let x = (position.x - bounds.left()).as_f32();
+    let left = layout::LIST_ROW_PAD_L.as_f32();
+    x >= left && x <= left + 34.0
+}
+
 fn empty_state(shell: Entity<Shell>, t: &Tokens, view: &View, dark: bool) -> AnyElement {
     let t = *t;
     let trash = matches!(view, View::Trash);
@@ -313,7 +465,7 @@ fn task_row(
 
     let click_shell = shell.clone();
     let menu_shell = shell.clone();
-    let drag_shell = shell.clone();
+    let icon_shell = shell.clone();
     let hover_shell = shell.clone();
 
     let row = div()
@@ -333,16 +485,6 @@ fn task_row(
         })
         .on_click(move |event: &ClickEvent, window, cx| {
             handle_click(click_shell.clone(), index, event, window, cx);
-        })
-        .on_drag(DragRow { id }, |_, _, _, cx| {
-            cx.new(|_| ExternalPaths::default())
-        })
-        .external_drag_payload(move |drag: &DragRow, _, cx| {
-            let state = drag_shell.read(cx);
-            let selected = state.selection.ids();
-            let paths = mdm_core::task::drag_files(&state.tasks, drag.id, selected);
-            let entries = mdm_core::task::drag_entries(&paths);
-            (!entries.is_empty()).then(|| ExternalDragPayload::Files(FileDragPaths::new(entries)))
         })
         .on_hover(move |hovered, _window, cx| {
             hover_shell.update(cx, |shell, cx| {
@@ -365,15 +507,30 @@ fn task_row(
                 menu_shell.update(cx, |shell, cx| {
                     shell.open_row_menu(id, position, window, cx)
                 });
+                cx.stop_propagation();
             },
         )
         .child(
-            img(icon_for(task))
-                .w(px(34.))
-                .h(px(34.))
+            // The file icon is the drag handle for taking finished files out
+            // of the window. The rest of the row belongs to the selection box,
+            // so a drag across names paints a marquee instead of dragging a row.
+            div()
+                .id(("task-row-icon", id))
                 .flex_shrink_0()
                 .mr(px(14.))
-                .when(missing, |this| this.opacity(0.5)),
+                .when(missing, |this| this.opacity(0.5))
+                .on_drag(DragRow { id }, |_, _, _, cx| {
+                    cx.new(|_| ExternalPaths::default())
+                })
+                .external_drag_payload(move |drag: &DragRow, _, cx| {
+                    let state = icon_shell.read(cx);
+                    let selected = state.selection.ids();
+                    let paths = mdm_core::task::drag_files(&state.tasks, drag.id, selected);
+                    let entries = mdm_core::task::drag_entries(&paths);
+                    (!entries.is_empty())
+                        .then(|| ExternalDragPayload::Files(FileDragPaths::new(entries)))
+                })
+                .child(img(icon_for(task)).w(px(34.)).h(px(34.))),
         )
         .child({
             let mut name = v_flex()
@@ -890,6 +1047,35 @@ fn push_menu_sep(entries: &mut Vec<Option<RowMenuEntry>>) {
     }
 }
 
+/// What a download row stands for; the right-click menu is built from this so
+/// a torrent never gets the plain-file checksum/refresh commands and a plain
+/// file never gets torrent-only commands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum RowKind {
+    File,
+    Torrent,
+    Video,
+    VideoGroup,
+    Gallery,
+    Aria2,
+}
+
+fn row_kind(task: &Task) -> RowKind {
+    if task.torrent_id.is_some() || task.torrent_hash.is_some() {
+        RowKind::Torrent
+    } else if task.is_video_group() {
+        RowKind::VideoGroup
+    } else if task.video_id.is_some() {
+        RowKind::Video
+    } else if task.gallery_id.is_some() {
+        RowKind::Gallery
+    } else if task.aria2_gid.is_some() {
+        RowKind::Aria2
+    } else {
+        RowKind::File
+    }
+}
+
 /// The downloads a right-click acts on: the whole selection when the row is in
 /// it, otherwise just that row.
 fn menu_targets(ids: &[u64], hovered: u64) -> Vec<u64> {
@@ -901,6 +1087,133 @@ fn menu_targets(ids: &[u64], hovered: u64) -> Vec<u64> {
 }
 
 impl Shell {
+    /// True while a floating menu, panel or dialog would receive a click in
+    /// the list area first; a press there must not arm the selection box.
+    fn marquee_blocked(&self) -> bool {
+        self.row_menu.is_some()
+            || self.context_menu.is_some()
+            || self.detail_panel.is_some()
+            || self.sort_menu_open
+            || self.plus_menu_open
+            || self.done_filter_open
+            || self.speed_menu_open
+            || self.schedule_popover_open
+            || self.surfaces.add.is_some()
+            || self.surfaces.video_or_playlist.is_some()
+            || self.surfaces.duplicate.is_some()
+            || self.surfaces.checksum_dialog.is_some()
+            || self.surfaces.connections_dialog.is_some()
+            || self.surfaces.request_dialog.is_some()
+            || self.surfaces.refresh_dialog.is_some()
+            || self.surfaces.share_ask.is_some()
+            || self.surfaces.list_import.is_some()
+            || self.surfaces.unfinished_export.is_some()
+            || self.surfaces.unfinished_import.is_some()
+            || self.surfaces.clipboard_import.is_some()
+            || self.surfaces.confirm_dialog.is_some()
+            || self.surfaces.settings_dialog.is_some()
+    }
+
+    /// The visible row indices touched by the current selection rectangle.
+    fn marquee_picked(&self, rows: &[u64], marquee: &MarqueeState) -> Vec<usize> {
+        let Some(bounds) = self.list_bounds.get() else {
+            return Vec::new();
+        };
+        if rows.is_empty() {
+            return Vec::new();
+        }
+        let offset_y = self.list_scroll.0.borrow().base_handle.offset().y;
+        let local_top = (marquee.origin.y.min(marquee.current.y) - bounds.top()).max(px(0.));
+        let local_bottom =
+            (marquee.origin.y.max(marquee.current.y) - bounds.top()).min(bounds.size.height);
+        if local_bottom <= local_top {
+            return Vec::new();
+        }
+        let top = local_top - offset_y;
+        let bottom = local_bottom - offset_y;
+        let row_h = layout::TASK_ROW_H.as_f32();
+        let first = (top.as_f32() / row_h).floor().max(0.0) as usize;
+        if first >= rows.len() {
+            return Vec::new();
+        }
+        let last = (((bottom.as_f32() / row_h).ceil() as usize).saturating_sub(1))
+            .min(rows.len().saturating_sub(1));
+        if last < first {
+            Vec::new()
+        } else {
+            (first..=last).collect()
+        }
+    }
+
+    /// Recompute the selection from the live selection box.
+    pub(crate) fn update_marquee_selection(&mut self, cx: &mut Context<Self>) {
+        let Some(marquee) = self.marquee else {
+            return;
+        };
+        if !marquee.dragging {
+            return;
+        }
+        let rows = self.row_ids();
+        let picked = self.marquee_picked(&rows, &marquee);
+        self.selection.apply(
+            Pick::Rows {
+                rows: picked,
+                add: marquee.add,
+            },
+            &rows,
+        );
+        cx.notify();
+    }
+
+    /// Right-click on empty list space: the list-wide commands that are not
+    /// about the kind or state of any one task.
+    pub(crate) fn open_list_menu(
+        &mut self,
+        position: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        window.focus(&self.focus.clone(), cx);
+        let mut entries: Vec<Option<RowMenuEntry>> = Vec::new();
+        push_menu_item(
+            &mut entries,
+            tr("Copy all addresses to clipboard").to_owned(),
+            true,
+            MenuAction::CopyAllAddresses,
+        );
+        push_menu_item(
+            &mut entries,
+            tr("Add batch download from clipboard").to_owned(),
+            true,
+            MenuAction::ImportClipboard,
+        );
+        push_menu_sep(&mut entries);
+        push_menu_item(
+            &mut entries,
+            tr("Export download list").to_owned(),
+            true,
+            MenuAction::ExportListBackup,
+        );
+        push_menu_item(
+            &mut entries,
+            tr("Import download list").to_owned(),
+            true,
+            MenuAction::ImportListBackup,
+        );
+        push_menu_item(
+            &mut entries,
+            tr("Import unfinished download...").to_owned(),
+            true,
+            MenuAction::ImportUnfinished,
+        );
+        self.row_menu = Some(RowMenuState {
+            targets: Vec::new(),
+            position,
+            entries,
+        });
+        cx.notify();
+    }
+
     /// Right-click on a row: select it (keeping a multi-selection the row is
     /// already part of), build the Thunder-style menu for it, and show it at
     /// the pointer.
@@ -936,165 +1249,211 @@ impl Shell {
         cx.notify();
     }
 
-    /// The entries of one row's menu, in Thunder's order: 开始/暂停任务 at the
-    /// top (the unavailable one greyed), then the file commands, the list
-    /// commands, the recycle/remove pair and 任务详情 last.
+    /// The entries of a row's menu, shaped by what the row is and whether the
+    /// right-click acts on one row or the whole selection.
     fn row_menu_entries(&self, targets: &[u64]) -> Vec<Option<RowMenuEntry>> {
         let chosen: Vec<&Task> = targets
             .iter()
             .filter_map(|id| self.tasks.iter().find(|task| task.id == *id))
             .collect();
+        if chosen.is_empty() {
+            return Vec::new();
+        }
         let single = chosen.len() == 1;
-        let done = single && chosen[0].status == Status::Done;
-        let reveal = single && (done || chosen[0].torrent_id.is_some());
-        let has_link = chosen.iter().any(|task| !task.source.is_empty());
-        let can_redownload = single && chosen[0].can_redownload();
-        let any_idle = chosen.iter().any(|task| !task.status.is_active());
-        let any_active = chosen.iter().any(|task| task.status.is_active());
-        let is_torrent = single
-            && chosen[0]
-                .torrent_hash
-                .as_deref()
-                .is_some_and(|hash| mdm_core::torrent::kept_torrent(hash).is_some());
-        let can_share = single && chosen[0].torrent_id.is_some();
-        let can_connections = single
-            && chosen[0]
-                .connections_now(self.settings.connections())
-                .is_some();
-        let can_request = single && chosen[0].request_editable();
-        let can_refresh = single && chosen[0].refreshable();
-        let can_preview = single
-            && chosen[0].video_id.is_some()
-            && !matches!(chosen[0].status, Status::Done | Status::Failed);
-        let chosen_exportable = single && mdm_core::partpack::exportable(chosen[0]);
-        let any_done = self.tasks.iter().any(|task| task.status == Status::Done);
+        let in_trash = chosen.iter().all(|task| task.trashed);
 
         let mut entries: Vec<Option<RowMenuEntry>> = Vec::new();
-        entries.push(Some(RowMenuEntry {
-            label: tr("Start task").to_owned(),
-            enabled: any_idle,
-            action: MenuAction::Start,
-        }));
-        entries.push(Some(RowMenuEntry {
-            label: tr("Pause task").to_owned(),
-            enabled: any_active,
-            action: MenuAction::Pause,
-        }));
-        push_menu_sep(&mut entries);
-
-        let before = entries.len();
-        push_menu_item(
-            &mut entries,
-            tc("menu", "Open").to_owned(),
-            done,
-            MenuAction::Open,
-        );
-        push_menu_item(
-            &mut entries,
-            tr("Open folder").to_owned(),
-            reveal,
-            MenuAction::Reveal,
-        );
-        push_menu_item(
-            &mut entries,
-            shell_tc("menu", "Preview").to_owned(),
-            can_preview,
-            MenuAction::Preview,
-        );
-        push_menu_item(
-            &mut entries,
-            shell_tc("extension", "Copy link").to_owned(),
-            has_link,
-            MenuAction::CopyLink,
-        );
-        push_menu_item(
-            &mut entries,
-            tr("Redownload").to_owned(),
-            can_redownload,
-            MenuAction::Redownload,
-        );
-        push_menu_item(
-            &mut entries,
-            tr("Verify checksum").to_owned(),
-            single,
-            MenuAction::VerifyChecksum,
-        );
-        push_menu_item(
-            &mut entries,
-            tr("Number of connections:").to_owned(),
-            can_connections,
-            MenuAction::Connections,
-        );
-        push_menu_item(
-            &mut entries,
-            tr("Connection...").to_owned(),
-            can_request,
-            MenuAction::RequestSettings,
-        );
-        push_menu_item(
-            &mut entries,
-            tr("Refresh download address").to_owned(),
-            can_refresh,
-            MenuAction::RefreshAddress,
-        );
-        push_menu_item(
-            &mut entries,
-            shell_tc("menu", "Save .torrent file as...").to_owned(),
-            is_torrent,
-            MenuAction::SaveTorrent,
-        );
-        push_menu_item(
-            &mut entries,
-            shell_tc("menu", "Share limits...").to_owned(),
-            can_share,
-            MenuAction::ShareLimits,
-        );
-        push_menu_item(
-            &mut entries,
-            shell_tc("menu", "Delete Missing").to_owned(),
-            any_done,
-            MenuAction::DeleteMissing,
-        );
-        if entries.len() > before {
+        if in_trash {
+            entries.push(Some(RowMenuEntry {
+                label: tr("Restore task").to_owned(),
+                enabled: true,
+                action: MenuAction::Restore,
+            }));
             push_menu_sep(&mut entries);
+            entries.push(Some(RowMenuEntry {
+                label: tr("Delete task").to_owned(),
+                enabled: true,
+                action: MenuAction::DeleteForever,
+            }));
+            if single {
+                push_menu_sep(&mut entries);
+                entries.push(Some(RowMenuEntry {
+                    label: tr("Task details").to_owned(),
+                    enabled: true,
+                    action: MenuAction::TaskDetails,
+                }));
+            }
+            return entries;
         }
 
-        push_menu_item(
-            &mut entries,
-            tr("Copy all addresses to clipboard").to_owned(),
-            true,
-            MenuAction::CopyAllAddresses,
-        );
-        push_menu_item(
-            &mut entries,
-            tr("Add batch download from clipboard").to_owned(),
-            true,
-            MenuAction::ImportClipboard,
-        );
-        push_menu_item(
-            &mut entries,
-            tr("Export download list").to_owned(),
-            true,
-            MenuAction::ExportListBackup,
-        );
-        push_menu_item(
-            &mut entries,
-            tr("Import download list").to_owned(),
-            true,
-            MenuAction::ImportListBackup,
-        );
-        push_menu_item(
-            &mut entries,
-            tr("Export unfinished download...").to_owned(),
-            single && chosen_exportable,
-            MenuAction::ExportUnfinished,
-        );
-        push_menu_item(
-            &mut entries,
-            tr("Import unfinished download...").to_owned(),
-            true,
-            MenuAction::ImportUnfinished,
-        );
+        // Start and pause are one toggle: if anything chosen is stopped, start;
+        // when every chosen row is moving, pause.
+        let any_idle = chosen.iter().any(|task| !task.status.is_active());
+        entries.push(Some(RowMenuEntry {
+            label: tr(if any_idle { "Start task" } else { "Pause task" }).to_owned(),
+            enabled: true,
+            action: if any_idle {
+                MenuAction::Start
+            } else {
+                MenuAction::Pause
+            },
+        }));
+
+        let mut after_top = Vec::new();
+        if single {
+            let task = chosen[0];
+            let kind = row_kind(task);
+            match kind {
+                RowKind::File | RowKind::Video | RowKind::Aria2 => {
+                    if task.status == Status::Done {
+                        push_menu_item(
+                            &mut after_top,
+                            tc("menu", "Open").to_owned(),
+                            true,
+                            MenuAction::Open,
+                        );
+                        push_menu_item(
+                            &mut after_top,
+                            tr("Open folder").to_owned(),
+                            true,
+                            MenuAction::Reveal,
+                        );
+                    }
+                    if kind == RowKind::Video
+                        && task.video_id.is_some()
+                        && !matches!(task.status, Status::Done | Status::Failed)
+                    {
+                        push_menu_item(
+                            &mut after_top,
+                            shell_tc("menu", "Preview").to_owned(),
+                            true,
+                            MenuAction::Preview,
+                        );
+                    }
+                    push_menu_item(
+                        &mut after_top,
+                        shell_tc("extension", "Copy link").to_owned(),
+                        !task.source.is_empty(),
+                        MenuAction::CopyLink,
+                    );
+                    if kind == RowKind::File {
+                        push_menu_item(
+                            &mut after_top,
+                            tr("Redownload").to_owned(),
+                            task.can_redownload(),
+                            MenuAction::Redownload,
+                        );
+                        push_menu_item(
+                            &mut after_top,
+                            tr("Verify checksum").to_owned(),
+                            !task.status.is_active(),
+                            MenuAction::VerifyChecksum,
+                        );
+                        let connections =
+                            task.connections_now(self.settings.connections()).is_some();
+                        push_menu_item(
+                            &mut after_top,
+                            tr("Number of connections:").to_owned(),
+                            connections,
+                            MenuAction::Connections,
+                        );
+                        push_menu_item(
+                            &mut after_top,
+                            tr("Connection...").to_owned(),
+                            task.request_editable(),
+                            MenuAction::RequestSettings,
+                        );
+                        push_menu_item(
+                            &mut after_top,
+                            tr("Refresh download address").to_owned(),
+                            task.refreshable(),
+                            MenuAction::RefreshAddress,
+                        );
+                        push_menu_item(
+                            &mut after_top,
+                            tr("Export unfinished download...").to_owned(),
+                            mdm_core::partpack::exportable(task),
+                            MenuAction::ExportUnfinished,
+                        );
+                        let missing = task.status == Status::Done && !task.path().exists();
+                        push_menu_item(
+                            &mut after_top,
+                            tc("menu", "Delete Missing").to_owned(),
+                            missing,
+                            MenuAction::DeleteMissing,
+                        );
+                    }
+                }
+                RowKind::Torrent => {
+                    push_menu_item(
+                        &mut after_top,
+                        tr("Open folder").to_owned(),
+                        true,
+                        MenuAction::Reveal,
+                    );
+                    push_menu_item(
+                        &mut after_top,
+                        shell_tc("extension", "Copy link").to_owned(),
+                        !task.source.is_empty(),
+                        MenuAction::CopyLink,
+                    );
+                    let kept = task
+                        .torrent_hash
+                        .as_deref()
+                        .is_some_and(|hash| mdm_core::torrent::kept_torrent(hash).is_some());
+                    push_menu_item(
+                        &mut after_top,
+                        shell_tc("menu", "Save .torrent file as...").to_owned(),
+                        kept,
+                        MenuAction::SaveTorrent,
+                    );
+                    push_menu_item(
+                        &mut after_top,
+                        shell_tc("menu", "Share limits...").to_owned(),
+                        task.torrent_id.is_some(),
+                        MenuAction::ShareLimits,
+                    );
+                }
+                RowKind::VideoGroup | RowKind::Gallery => {
+                    push_menu_item(
+                        &mut after_top,
+                        tr("Open folder").to_owned(),
+                        true,
+                        MenuAction::Reveal,
+                    );
+                    push_menu_item(
+                        &mut after_top,
+                        shell_tc("extension", "Copy link").to_owned(),
+                        !task.source.is_empty(),
+                        MenuAction::CopyLink,
+                    );
+                }
+            }
+        } else {
+            // A multi-selection only offers commands that act on every chosen
+            // row; single-dialog commands are left out.
+            push_menu_item(
+                &mut after_top,
+                shell_tc("extension", "Copy link").to_owned(),
+                chosen.iter().any(|task| !task.source.is_empty()),
+                MenuAction::CopyLink,
+            );
+            let any_missing = chosen
+                .iter()
+                .any(|task| task.status == Status::Done && !task.path().exists());
+            push_menu_item(
+                &mut after_top,
+                tc("menu", "Delete Missing").to_owned(),
+                any_missing,
+                MenuAction::DeleteMissing,
+            );
+        }
+
+        if !after_top.is_empty() {
+            push_menu_sep(&mut entries);
+            entries.extend(after_top);
+        }
+
         if any_idle {
             push_menu_sep(&mut entries);
             push_menu_item(
@@ -1110,19 +1469,24 @@ impl Shell {
                 MenuAction::Remove,
             );
         }
-        push_menu_sep(&mut entries);
-        entries.push(Some(RowMenuEntry {
-            label: tr("Task details").to_owned(),
-            enabled: true,
-            action: MenuAction::TaskDetails,
-        }));
+        if single {
+            push_menu_sep(&mut entries);
+            entries.push(Some(RowMenuEntry {
+                label: tr("Task details").to_owned(),
+                enabled: true,
+                action: MenuAction::TaskDetails,
+            }));
+        }
         entries
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{PROGRESS_BAR_W, RowActionKind, is_video_name, progress_fill, row_actions};
+    use super::{
+        PROGRESS_BAR_W, RowActionKind, RowKind, is_video_name, progress_fill, row_actions,
+        row_kind,
+    };
     use crate::assets::icon as paths;
     use crate::shell::View;
     use mdm_core::{Segment, Status, Task};
@@ -1177,6 +1541,20 @@ mod tests {
         assert_eq!(kinds, vec![RowActionKind::Restore, RowActionKind::Remove]);
         assert!(is_video_name("CLIP.MP4"));
         assert!(!is_video_name("appcast.xml"));
+    }
+
+    #[test]
+    fn row_kind_tells_torrents_videos_and_plain_files_apart() {
+        let plain = task("archive.zip");
+        assert_eq!(row_kind(&plain), RowKind::File);
+
+        let mut torrent = task("download");
+        torrent.torrent_hash = Some("0123456789abcdef".into());
+        assert_eq!(row_kind(&torrent), RowKind::Torrent);
+
+        let mut video = task("film.mp4");
+        video.video_id = Some(7);
+        assert_eq!(row_kind(&video), RowKind::Video);
     }
 
     #[test]

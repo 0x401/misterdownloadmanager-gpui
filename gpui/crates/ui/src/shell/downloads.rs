@@ -3897,6 +3897,7 @@ impl Shell {
             self.dark,
             self.list_scroll.clone(),
         );
+        let marquee = list::marquee_canvas(cx.entity(), self.list_bounds.clone());
         v_flex()
             .relative()
             .flex_1()
@@ -3948,16 +3949,28 @@ impl Shell {
                             ),
                     ),
             )
-            .child(
+            .child({
+                let blank_shell = cx.entity();
                 v_flex()
+                    .id("download-list-area")
+                    .relative()
                     .flex_1()
                     .min_w_0()
                     .min_h_0()
                     .w_full()
                     .track_focus(&self.focus)
                     .on_key_down(on_key)
-                    .child(list),
-            )
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        move |event: &MouseDownEvent, window, cx| {
+                            let position = event.position;
+                            blank_shell
+                                .update(cx, |shell, cx| shell.open_list_menu(position, window, cx));
+                        },
+                    )
+                    .child(list)
+                    .child(div().absolute().inset_0().child(marquee))
+            })
             .child(tools)
             .when_some(sort_menu, |this, menu| this.child(menu))
             .when_some(plus_menu, |this, menu| this.child(menu))
@@ -4627,6 +4640,42 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // List-wide commands come from a right-click on empty list space and
+        // carry no task ids.
+        match action {
+            MenuAction::CopyAllAddresses => {
+                let text = mdm_core::transfer::export_text(&self.tasks);
+                if !text.is_empty()
+                    && let Ok(mut clipboard) = arboard::Clipboard::new()
+                    && clipboard.set_text(text).is_ok()
+                {
+                    self.show_toast(tr("Copied to the clipboard."), ToastKind::Success, cx);
+                }
+                cx.notify();
+                return;
+            }
+            MenuAction::ImportClipboard => {
+                self.open_clipboard_import(crate::shell::read_clipboard(), window, cx);
+                cx.notify();
+                return;
+            }
+            MenuAction::ExportListBackup => {
+                self.export_list_backup(window, cx);
+                cx.notify();
+                return;
+            }
+            MenuAction::ImportListBackup => {
+                self.import_list_backup(window, cx);
+                cx.notify();
+                return;
+            }
+            MenuAction::ImportUnfinished => {
+                self.import_unfinished(window, cx);
+                cx.notify();
+                return;
+            }
+            _ => {}
+        }
         let tasks: Vec<Task> = ids
             .iter()
             .filter_map(|id| self.tasks.iter().find(|task| task.id == *id).cloned())
@@ -4652,6 +4701,26 @@ impl Shell {
                     {
                         self.stop_at(at, cx);
                     }
+                }
+            }
+            MenuAction::Restore => {
+                let trashed: Vec<u64> = ids
+                    .iter()
+                    .copied()
+                    .filter(|id| self.tasks.iter().any(|task| task.id == *id && task.trashed))
+                    .collect();
+                if !trashed.is_empty() {
+                    self.restore_rows(&trashed, cx);
+                }
+            }
+            MenuAction::DeleteForever => {
+                let trashed: Vec<u64> = ids
+                    .iter()
+                    .copied()
+                    .filter(|id| self.tasks.iter().any(|task| task.id == *id && task.trashed))
+                    .collect();
+                if !trashed.is_empty() {
+                    self.confirm_trash_delete(trashed, window, cx);
                 }
             }
             MenuAction::Open => {
@@ -4732,29 +4801,8 @@ impl Shell {
             MenuAction::RefreshAddress => {
                 self.open_refresh_address(first.id, window, cx);
             }
-            MenuAction::CopyAllAddresses => {
-                let text = mdm_core::transfer::export_text(&self.tasks);
-                if !text.is_empty()
-                    && let Ok(mut clipboard) = arboard::Clipboard::new()
-                    && clipboard.set_text(text).is_ok()
-                {
-                    self.show_toast(tr("Copied to the clipboard."), ToastKind::Success, cx);
-                }
-            }
-            MenuAction::ImportClipboard => {
-                self.open_clipboard_import(crate::shell::read_clipboard(), window, cx);
-            }
-            MenuAction::ExportListBackup => {
-                self.export_list_backup(window, cx);
-            }
-            MenuAction::ImportListBackup => {
-                self.import_list_backup(window, cx);
-            }
             MenuAction::ExportUnfinished => {
                 self.open_unfinished_export(first.id, window, cx);
-            }
-            MenuAction::ImportUnfinished => {
-                self.import_unfinished(window, cx);
             }
             MenuAction::SaveTorrent => {
                 self.save_torrent_file(&first, window, cx);
@@ -4770,7 +4818,7 @@ impl Shell {
                     .filter(|id| {
                         self.tasks
                             .iter()
-                            .any(|task| task.id == *id && !task.trashed)
+                            .any(|task| task.id == *id && !task.trashed && !task.status.is_active())
                     })
                     .collect();
                 if !live.is_empty() {
@@ -4781,11 +4829,7 @@ impl Shell {
                 let trashed: Vec<u64> = ids
                     .iter()
                     .copied()
-                    .filter(|id| {
-                        self.tasks
-                            .iter()
-                            .any(|task| task.id == *id && task.trashed)
-                    })
+                    .filter(|id| self.tasks.iter().any(|task| task.id == *id && task.trashed))
                     .collect();
                 if !trashed.is_empty() {
                     self.remove_rows(&trashed, cx);
@@ -4796,7 +4840,7 @@ impl Shell {
                     .filter(|id| {
                         self.tasks
                             .iter()
-                            .any(|task| task.id == *id && !task.trashed)
+                            .any(|task| task.id == *id && !task.trashed && !task.status.is_active())
                     })
                     .collect();
                 if !live.is_empty() {
@@ -4808,6 +4852,12 @@ impl Shell {
                     self.open_task_details(id, cx);
                 }
             }
+            // Handled above before the per-row match: they carry no row ids.
+            MenuAction::CopyAllAddresses
+            | MenuAction::ImportClipboard
+            | MenuAction::ExportListBackup
+            | MenuAction::ImportListBackup
+            | MenuAction::ImportUnfinished => {}
         }
         cx.notify();
     }

@@ -544,6 +544,11 @@ pub struct Shell {
     /// The download list's scroll position, so a search result can jump to its
     /// row even when it is off screen.
     pub(crate) list_scroll: UniformListScrollHandle,
+    /// The download list's viewport in window coordinates, captured while it paints.
+    pub(crate) list_bounds: std::rc::Rc<std::cell::Cell<Option<Bounds<Pixels>>>>,
+    /// A left-button drag over the list that paints a selection box and picks
+    /// the rows it touches.
+    pub(crate) marquee: Option<MarqueeState>,
     pub(crate) section_search: Entity<InputState>,
     pub(crate) section_query: String,
     pub(crate) _section_search_subscription: Subscription,
@@ -974,6 +979,10 @@ fn start_route() -> Route {
 pub(crate) enum MenuAction {
     Start,
     Pause,
+    /// 还原任务: take a row out of the software recycle bin.
+    Restore,
+    /// 删除任务 in the recycle bin: remove the row and optionally its files.
+    DeleteForever,
     Open,
     Reveal,
     CopyLink,
@@ -1031,6 +1040,17 @@ pub(crate) struct RowMenuEntry {
     pub(crate) label: String,
     pub(crate) enabled: bool,
     pub(crate) action: MenuAction,
+}
+
+/// The live rubber-band selection over the download list. `origin` is where
+/// the left button went down; `dragging` turns true only after the pointer
+/// moves past the click threshold, so an ordinary click still reaches the row.
+#[derive(Clone, Copy)]
+pub(crate) struct MarqueeState {
+    pub(crate) origin: Point<Pixels>,
+    pub(crate) current: Point<Pixels>,
+    pub(crate) dragging: bool,
+    pub(crate) add: bool,
 }
 
 #[derive(Clone)]
@@ -1899,6 +1919,8 @@ impl Shell {
             bounds_saved: std::time::Instant::now(),
             tasks,
             list_scroll: UniformListScrollHandle::new(),
+            list_bounds: std::rc::Rc::new(std::cell::Cell::new(None)),
+            marquee: None,
             active_since: std::collections::HashMap::new(),
             selection,
         };

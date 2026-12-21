@@ -1141,3 +1141,7 @@ simplified	General	General
 	System tray	System tray
 	Maximum connections per download	Maximum connections per download
 	Retries when a download fails	Retries when a download fails
+	Browsers	Browsers
+	Other browsers	Other browsers
+	Save every download in the general folder	Save every download in the general folder
+	Use the proxy (Network & accounts → Proxy / Socks, SOCKS5)	Use the proxy (Network & accounts → Proxy / Socks, SOCKS5)

@@ -12,8 +12,6 @@ use crate::Shell;
 /// window, widened just enough for the merged five-tab form.
 const SETTINGS_WINDOW_W: f32 = 620.0;
 const SETTINGS_WINDOW_H: f32 = 680.0;
-const SETTINGS_WINDOW_MIN_W: f32 = 560.0;
-const SETTINGS_WINDOW_MIN_H: f32 = 540.0;
 
 /// The settings window's platform id, 0 when it is not open.
 static SETTINGS_WINDOW_ID: AtomicU64 = AtomicU64::new(0);
@@ -66,9 +64,17 @@ pub(crate) fn open(shell: Entity<Shell>, cx: &mut App) {
     }
 
     let bounds = Bounds::centered(None, size(px(SETTINGS_WINDOW_W), px(SETTINGS_WINDOW_H)), cx);
+    // No native title bar and no maximize/resize: the tab bar is the header,
+    // with only the traffic-light buttons floating over its top-left corner.
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
-        window_min_size: Some(size(px(SETTINGS_WINDOW_MIN_W), px(SETTINGS_WINDOW_MIN_H))),
+        window_min_size: None,
+        is_resizable: false,
+        titlebar: Some(TitlebarOptions {
+            title: None,
+            appears_transparent: true,
+            traffic_light_position: Some(point(px(10.), px(13.))),
+        }),
         ..Default::default()
     };
     SETTINGS_WINDOW_OPENING.store(true, Ordering::Relaxed);

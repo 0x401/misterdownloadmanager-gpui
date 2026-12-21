@@ -233,25 +233,25 @@
 ### 4.1 独立窗口
 
 - 简化模式点击主窗口左下角设置、托盘/菜单的选项、浏览器扩展的 `open-options` 等设置入口时，不再切换主窗口内容，而是打开独立的迅雷风格设置窗口（`gpui/crates/ui/src/settings_window.rs`）。
-- 窗口约 620×680 内容区（含原生标题栏 620×712），有独立红黄绿交通灯，可移动、可缩放；窗口标题跟随当前顶部大标签动态变化（如「通用」「下载」「网络与账号」「种子」「浏览器与工具」），每个标签切换时实时更新。
+- 窗口固定为 620×680 内容区，**无原生标题栏文字/标题栏背景**：顶部直接由 5 个大标签栏充当窗口头部，红黄绿交通灯浮在左上角；`is_resizable: false` 且不设最小尺寸，**没有最大化/缩放功能**。窗口仍保留单独的 AX 标题（随当前 tab 变化）以便窗口切换与自动化识别。
 - 设置窗口与主窗口共享同一个 `Shell` 实体：在设置窗口修改并发、限速、连接数等会立即影响主窗口列表与下载引擎；主窗口切换主题后设置窗口同步重绘。
-- 简化窗口内可打开的设置对话框（当前为「测试浏览器集成」）渲染在设置窗口自身顶层，不再弹到主窗口后面；Esc 可关闭该对话框。
+- 设置窗口内可打开的所有设置对话框（地址列表、按键、下载面板、测试浏览器集成、禁止节点、导入审阅等）都渲染在设置窗口自身的 `settings_dialog` 顶层浮层，不再弹到主窗口后面；Esc 可关闭当前对话框。设置操作产生的 toast 也渲染在设置窗口顶部（`toast_view`）。
 - 再次点击齿轮会聚焦已有设置窗口而不是重复打开；用户点交通灯关闭后再次点击齿轮会重新打开。
 - 高级模式当前保留为主窗口内容区里的原 14 分区三栏页面（过渡方案）。在独立窗口「通用 → 设置页面」勾选「使用高级设置页面」会关闭独立窗口并在主窗口打开原设置页；在高级页「常规」末尾勾选「使用简化设置页面」会把主窗口切回下载列表并重新打开独立设置窗口（默认停在「通用」tab）。
 
-### 4.2 原 14 个设置标签 → 5 个顶部大标签
+### 4.2 原 14 个设置标签 → 5 个顶部大标签（全部已迁入）
 
-| 新顶部大标签 | 合并的原设置分区 | 说明 / 后续迁移 |
+| 新顶部大标签 | 合并的原设置分区 | 简化窗口内的分组 |
 | --- | --- | --- |
-| 通用 | 常规（基础/启动/托盘/剪贴板/隐私/快捷键/浏览器外的通用项）、区域、声音（含下载完成提示音） | 当前已迁入：开机启动、保留统计、响应剪贴板、托盘两项、下载完成提示音及提示音文件、设置页面切换；区域语言、其余常规项后续迁入 |
-| 下载 | 下载、文件类型、保存到、压缩包 | 当前已迁入：最大同时下载数、下载模式限速、自动解析种子/视频/图库、显示下载完成对话框、下载位置、自动修改上次目录；文件类型/保存类别/压缩包后续迁入 |
-| 网络与账号 | 连接、代理 / SOCKS、站点登录、账户 | 当前已迁入：单个任务最大连接数、下载失败重试次数；代理、站点登录、Debrid 账户后续迁入 |
-| 种子 | 种子 | 当前已迁入：完成后继续做种、无运行种子时停止引擎、磁力/.torrent 关联；其余种子选项（分享限制、端口、DHT/uTP/LSD、加密、上传限速、Tracker、监视目录等）后续迁入 |
-| 浏览器与工具 | 常规中的浏览器/扩展/下载面板项、帮助程序、远程控制 | 当前已迁入：浏览器扩展总开关、Safari / Chrome / Edge 捕获、浏览器新建任务确认、测试浏览器集成；帮助程序安装、远程控制/aria2 后续迁入 |
+| 通用 | 常规（基础/托盘/隐私/快捷键）、区域、声音 | 通用（基础 + 隐私 + 快捷键）、系统托盘、声音（4 个事件 + 提示音文件）、语言、设置页面 |
+| 下载 | 下载、下载位置、文件类型、保存到、压缩包 | 下载（并发/限速/新建任务/结果/列/重复策略/UA）、下载位置、保存到（类别管理）、文件类型、压缩包 |
+| 网络与账号 | 连接、代理 / SOCKS、站点登录、账户 | 连接、站点规则、代理/SOCKS、服务器与站点用户名密码、视频网站 Cookies、Debrid 服务账户 |
+| 种子 | 种子 | 种子（分享/停止条件/上传）、连接（端口/UPnP/uTP/DHT/LSD/代理/加密/关联/磁力）、屏蔽/Tracker/禁止节点/监视目录 |
+| 浏览器与工具 | 常规中的浏览器/扩展/下载面板项、帮助程序、远程控制 | 浏览器扩展 + 浏览器捕获列表（3 主浏览器 + 其他 9 个）、任务确认（新建任务/按键/面板/测试）、帮助程序、导出/导入设置、自动化 API、远程控制、已配对设备、发送到设备、aria2 RPC |
 
 - 独立窗口顶部只保留 5 个图标+文字 tab：通用（Settings 图标）/ 下载（下箭头）/ 网络与账号（网络）/ 种子（硬盘）/ 浏览器与工具（滑杆）。
 - 页面视觉继续复刻迅雷：顶部浅灰 tab 栏、选中项蓝色图标文字 + 浅蓝圆角底、正文浅灰背景、左侧分组标签右对齐、右侧控件列、组间 1px 分割线；表单最大宽 580px 居中。
-- 控件：`Checkbox`、`Radio`、`Button`、紧凑数字步进器（带内联行标签，如「同时下载的最大任务数 [3]」）、文件夹字段 +「选择保存目录」、通知提示音文件字段 +「选择提示音」、浏览器行 + 右侧「启用/已启用」按钮。
+- 控件：`Checkbox`、`Radio`、`Button`、紧凑数字步进器、可选胶囊（测试压缩包上限、保存类别标签）、文本输入、多行文本、文件夹字段/浏览按钮；所有可见文案走 `mdm_core::i18n`。
 - 模式状态：`Settings.simple_settings: bool` 默认 `true`；独立窗口当前 tab 存在 `Shell.simple_tab`（会话内保持，不落盘）。
 
 ## 5. 简化设置窗口设置映射与实现记录（实时更新）
@@ -259,66 +259,157 @@
 > 状态说明：`待实现` / `已实现` / `已实机验证` / `未采用（仅高级）`。
 > 所有设置字段与高级模式共用同一个 `Settings`，不另存副本；每次改动后同步更新本表。
 
-| 顶部大标签 | 分组 | 简化窗口文案 | 设置字段 | 状态 | 实现备注 |
-| --- | --- | --- | --- | --- | --- |
-| 通用 | 通用 | 开机启动 Mister Download Manager | `launch_on_startup` | 已实机验证 | 复用 `mdm_core::launch::set`；便携模式禁用；独立窗口中渲染正常 |
-| 通用 | 通用 | 保留下载统计 | `stats_record` | 已实现 | 直接写设置并持久化 |
-| 通用 | 通用 | 对复制到剪贴板的链接提示下载 | `clipboard_autostart` | 已实现 | 对应迅雷「响应剪贴板」 |
-| 通用 | 系统托盘 | 最小化到通知区域 | `minimize_to_tray` | 已实现 | 按 MDM 真实托盘行为命名 |
-| 通用 | 系统托盘 | 关闭窗口时保持运行 | `close_to_tray` | 已实现 | 直接写设置并持久化 |
-| 通用 | 声音 | 下载完成后播放提示音 | `sounds[0].0` | 已实机验证 | 勾选后展开提示音文件行；`sounds[0] = [true, ""]` 写入验证通过 |
-| 通用 | 声音 | 提示音文件（未选择提示音 / 选择提示音） | `sounds[0].1` | 已实现 | 复用 `pick_sound_file`，写入 `sounds[0] = (true, path)` |
-| 通用 | 设置页面 | 使用高级设置页面 | `simple_settings` | 已实机验证 | 勾选后关闭独立窗口，主窗口进入原高级设置页并持久化 |
-| 下载 | 下载 | 同时下载的最大任务数 | `max_active` | 已实机验证 | 带内联标签的紧凑步进器，调用 `set_max_active`；1–8 |
-| 下载 | 下载 | 不限速 / 限速下载 + 档位（1/5/10/50 MB/s） | `speed_limit` | 已实机验证 | 复用 `set_global_speed_limit`，同步底部限速工具与各引擎 |
-| 下载 | 下载 | 自动解析新建任务中的种子、视频和图库链接 | `add_auto_parse` | 已实现 | 直接写设置并持久化 |
-| 下载 | 下载 | 显示下载完成对话框 | `show_complete` | 已实现 | 对应迅雷完成提示 |
-| 下载 | 下载位置 | 下载位置（文件夹字段）+ 选择保存目录 | `save_to` | 已实现 | 复用 `pick_folder` + `set_save_category_folder("general", ...)` |
-| 下载 | 下载位置 | 自动修改为上次使用的目录 | `change_folder_on_last` | 已实现 | 直接写设置并持久化 |
-| 网络与账号 | 连接 | 单个任务的最大连接数 | `max_connections` | 已实机验证 | 紧凑步进器，范围 `MIN_CONNECTIONS..=MAX_CONNECTIONS`；独立窗口验证 8 → 9 并写入 |
-| 网络与账号 | 连接 | 下载失败重试次数 | `retry_failed` | 已实现 | 紧凑步进器，0–20 |
-| 种子 | 种子 | 下载完成后继续做种 | `torrent_keep_sharing` | 已实现 | 同步 `torrent_share_asked`、关闭分享询问并调用 `apply_sharing` |
-| 种子 | 种子 | 没有运行中的种子时停止种子引擎 | `torrent_stop_idle` | 已实现 | 直接写设置并持久化 |
-| 种子 | 种子 | 使用 Mister Download Manager 打开磁力链接和 .torrent 文件 | `torrent_associations` | 已实现 | 复用 `set_torrent_handlers`，失败显示 `torrent_note` |
-| 浏览器与工具 | 浏览器插件 | 允许浏览器扩展接管下载 | `advanced_integration` | 已实现 | 直接写设置并持久化 |
-| 浏览器与工具 | 浏览器插件 | Safari / Google Chrome / Microsoft Edge 捕获开关 | `browsers` | 已实机验证 | 操作 `Apple Safari` / `Google Chrome` / `Microsoft Edge` 对应项；状态文字与按钮联动 |
-| 浏览器与工具 | 任务确认 | 浏览器添加任务前显示新建任务界面 | `show_start_dialog` | 已实现 | 直接写设置并持久化 |
-| 浏览器与工具 | 任务确认 | 测试浏览器集成... | 无（打开现有弹窗） | 已实机验证 | 复用 `open_browser_test`，弹窗在独立设置窗口内显示并可关闭 |
-| 高级模式 | 主窗口常规页末尾 | 使用简化设置页面 | `simple_settings` | 已实机验证 | 主窗口切回下载列表并打开独立简化设置窗口（通用 tab） |
+### 5.1 通用
 
-### 5.1 尚未迁入独立窗口、仍保留在过渡版高级设置的分区项
+| 分组 | 简化窗口文案 | 设置字段 | 状态 | 实现备注 |
+| --- | --- | --- | --- | --- |
+| 通用 | 开机启动 Mister Download Manager | `launch_on_startup` | 已实机验证 | 复用 `mdm_core::launch::set`；便携模式禁用 |
+| 通用 | 保留下载统计 | `stats_record` | 已实现 | 写设置并持久化 |
+| 通用 | 对复制到剪贴板的链接提示下载 | `clipboard_autostart` | 已实现 | 对应迅雷「响应剪贴板」 |
+| 通用 | 删除下载任务前确认 | `confirm_delete` | 已实现 | 写设置并持久化 |
+| 通用 | 永久删除文件，不移入废纸篓 | `delete_for_good` | 已实现 | Windows 文案自动切到 Recycle Bin |
+| 通用 | 将隐私窗口下载保留在列表中 | `keep_private_downloads` | 已实现 | 写设置并持久化 |
+| 系统托盘 | 最小化到通知区域 | `minimize_to_tray` | 已实现 | 写设置并持久化 |
+| 系统托盘 | 关闭窗口时保持运行 | `close_to_tray` | 已实现 | 写设置并持久化 |
+| 系统托盘 | 单击通知区域图标时显示下载 | `tray_panel` | 已实现 | 同时 `publish_snapshot()` 同步托盘 |
+| 系统托盘 | 显示或隐藏窗口的快捷键（录制 + 清空） | `show_hide_hotkey` | 已实现 | 复用 `hotkey_focus` / `recording_hotkey` / `mdm_core::hotkey`；窗口根节点处理录音按键与点击取消，支持 Esc/Backspace 清除、冲突提示 |
+| 声音 | 下载完成 / 下载失败 / 队列处理已开始 / 队列处理已停止或完成 | `sounds[i].0` | 已实现 | 4 个事件开关；旧简化页只有下载完成 |
+| 声音 | 提示音文件（未选择提示音 / 选择提示音 / 移除） | `sounds[i].1` | 已实现 | 勾选后展开；复用 `pick_sound_file` |
+| 语言 | 系统默认 / English / 简体中文 | `lang` | 已实现 | 立即调用 `i18n::set_lang`，窗口标题与 tab 标签随语言重绘 |
+| 设置页面 | 使用高级设置页面 | `simple_settings` | 已实机验证 | 关闭独立窗口，主窗口进入原高级设置页并持久化 |
 
-- 通用（原 General 其余项：删除确认/永久删除、隐私窗口下载、托盘单击行为、显示隐藏快捷键、浏览器集成细节、下载面板、导入导出设置）；区域（语言）；声音其余 3 个事件及音频选择细节。
-- 下载（原 Downloads 其余项：bit/s 速度单位、创建后显示界面、仅加入队列、全屏暂缓弹窗、文件信息时立即开始、忽略修改时间、全部完成后退出、重复链接策略、User-Agent、时长/平均速度列、视频章节）；文件类型（自动下载类型、排除站点/地址、最小捕获大小）；保存到（类别管理/自定义目录/规则等）；压缩包（自动解压、删除原包、目录策略、测试、7-Zip、密码）。
-- 网络与账号：代理 / SOCKS 全部配置；连接中的站点规则；站点登录与视频站点 Cookies；Debrid 账户。
-- 种子：分享比例/时长/种子数停止、传入连接与端口、UPnP、uTP、DHT、LSD、加密、SOCKS5 代理、上传限速、自动测速上限、屏蔽列表、自定义 Tracker、禁止节点、监视目录。
-- 浏览器与工具：帮助程序（yt-dlp / ffmpeg / Node.js / gallery-dl 安装管理）；远程控制（自动化 API、局域网控制、配对、发送设备、aria2 RPC）。
+### 5.2 下载
+
+| 分组 | 简化窗口文案 | 设置字段 | 状态 | 实现备注 |
+| --- | --- | --- | --- | --- |
+| 下载 | 同时下载的最大任务数 | `max_active` | 已实机验证 | 紧凑步进器，调用 `set_max_active`；范围 1–8 |
+| 下载 | 不限速 / 限速下载 + 档位（1/5/10/50 MB/s） | `speed_limit` | 已实机验证 | 复用 `set_global_speed_limit`，同步底部限速工具与各引擎 |
+| 下载 | 自动解析新建任务中的种子、视频和图库链接 | `add_auto_parse` | 已实现 | 用户此前明确要求 |
+| 下载 | 显示下载完成对话框 | `show_complete` | 已实现 | 对应迅雷完成提示 |
+| 下载 | 以比特/秒 (Mbit/s) 显示下载速度 | `speed_bits` | 已实现 | 同时调用 `mdm_core::task::set_speed_bits` |
+| 下载 | 不开始下载，只将文件添加到队列 | `only_add_to_queue` | 已实现 | 写设置并持久化 |
+| 下载 | 全屏应用或演示运行时暂不弹出窗口 | `hold_popups` | 已实现 | 写设置并持久化 |
+| 下载 | 显示「下载文件信息」对话框时立即开始下载 | `start_immediately` | 已实现 | 写设置并持久化 |
+| 下载 | 续传时忽略文件修改时间的变化 | `ignore_mtime` | 已实现 | 写设置并持久化 |
+| 下载 | 所有下载完成后退出 MDM | `exit_when_all_done` | 已实现 | 写设置并持久化 |
+| 下载 | 下载时长 / 平均速度列 | `show_duration` / `show_avg_speed` | 已实现 | 列表中对应列开关 |
+| 下载 | 嵌入章节 / 按章节拆分 | `video_chapters` / `video_split_chapters` | 已实现 | 视频下载相关开关 |
+| 下载 | 重复下载链接处理（4 选项单选） | `duplicate_action` | 已实现 | 询问 / 编号添加 / 覆盖 / 已完成则提示否则续传 |
+| 下载 | 自定义 User-Agent | `user_agent` | 已实现 | 复用 `user_agent_input` 与订阅；关闭时清空并回填自动 UA |
+| 下载位置 | 下载位置（文件夹字段）+ 选择保存目录 | `save_to`（General 类别） | 已实现 | `pick_folder` + `set_save_category_folder("general", ...)` |
+| 下载位置 | 自动修改为上次使用的目录 | `change_folder_on_last` | 已实现 | 写设置并持久化 |
+| 下载位置 | 将所有下载保存到常规文件夹 | `one_folder` | 已实现 | 写设置并持久化 |
+| 下载位置 | 将文件创建日期设为服务器提供的日期 | `set_creation_date` | 已实现 | 写设置并持久化 |
+| 下载位置 | 将下载的文件标记为来自互联网 | `mark_downloads` | 已实现 | 写设置并持久化 |
+| 保存到 | 类别标签（常规/视频/音乐/文稿/程序/压缩包/其他/自定义）+ `+` | `save_category` / `custom_categories` / `builtin_categories` | 已实现 | 复用 `save_categories` / `add_save_category` / `rename_save_category` / `remove_save_category` / `restore_builtin_categories`；编辑时同步 `save_cat_*` 输入与 `save_to_dir` |
+| 保存到 | 名称: / 文件类型: / 站点: / 默认下载目录 | 类别属性 + 目录 | 已实现 | 新增 `save_cat_name_input` / `save_cat_types_input` / `save_cat_sites_input` 三个共享输入与订阅；只读内置类别仅可看、可改目录，自定义类别可编辑/删除 |
+| 文件类型 | 自动开始下载以下文件类型（多行 + 默认） | `auto_types` | 已实现 | 复用 `Textarea` 与 `default_auto_types` |
+| 文件类型 | 不从以下站点自动开始下载（多行 + 默认） | `excluded_sites` | 已实现 | 复用 `Textarea` 与 `default_excluded_sites` |
+| 文件类型 | 不从以下地址自动开始下载（编辑列表…） | `excluded_addresses` | 已实现 | 打开 `open_addresses_dialog`，对话框在设置窗口内浮层显示 |
+| 文件类型 | 不下载小于以下大小的文件（KB，0 = 任意大小） | `capture_min_kb` | 已实现 | 新增 `capture_min_kb_input` 输入与订阅，非数字按 0 处理 |
+| 压缩包 | 下载完成后解压压缩包 | `auto_extract` | 已实现 | 写设置并持久化 |
+| 压缩包 | 然后将压缩包移至废纸篓 | `keep_archive`（取反显示） | 已实现 | 默认勾选表示 `keep_archive=false` |
+| 压缩包 | 压缩包内容解压到（3 选项单选） | `extract_subfolder` | 已实现 | 多项时建同名文件夹 / 总是同名文件夹 / 直接解压到当前 |
+| 压缩包 | 下载完成后测试压缩包 | `test_archives` | 已实现 | 写设置并持久化 |
+| 压缩包 | 测试压缩包，最大（1/2/4/8/16/32 GB 胶囊） | `test_archives_gb` | 已实现 | 放在独立一行避免标签换行，`choice_chip` 选中态 |
+| 压缩包 | 7-Zip 状态 / 路径 / 自动查找 | `seven_zip_path` | 已实现 | 复用 `seven_zip_fault` / `seven_zip_checked`；“Find 7-Zip automatically”清空路径 |
+| 压缩包 | 压缩包密码（多行） | `archive_passwords` | 已实现 | 复用 `Textarea` |
+
+### 5.3 网络与账号
+
+| 分组 | 简化窗口文案 | 设置字段 | 状态 | 实现备注 |
+| --- | --- | --- | --- | --- |
+| 连接 | 单个任务的最大连接数 | `max_connections` | 已实机验证 | 紧凑步进器，范围 `MIN_CONNECTIONS..=MAX_CONNECTIONS` |
+| 连接 | 下载失败重试次数 | `retry_failed` | 已实现 | 紧凑步进器，0–20 |
+| 站点规则 | 站点 / 连接 / User-Agent / Headers 表格 + 添加规则 | `site_rules` | 已实现 | 复用 `site_rule_row` 与 `add_site_rule`，内联删行/增行 |
+| 代理 / SOCKS | 无代理 / 使用系统设置 / 手动配置 / 自动配置脚本 | `proxy.mode` | 已实现 | 4 选项单选；按模式展开字段 |
+| 代理 / SOCKS | 地址 / 用户名 / 密码 / HTTP / HTTPS | `proxy.url` / `proxy.user` / `proxy.password` / `proxy.http` / `proxy.https` | 已实现 | 复用共享输入实体与订阅 |
+| 代理 / SOCKS | 脚本 | `proxy.script` | 已实现 | Pac 模式下显示输入 |
+| 服务器/站点用户名和密码 | 站点/路径、用户、密码、已有规则列表、新建 | `site_logins` | 已实现 | 复用 `login_*` 输入、`add_site_login` / `remove_site_login` 与 `general_note` |
+| 视频网站的 Cookie | 关 + 各浏览器按钮 + 从文件 | `video_cookies` / `video_cookies_profile` / `video_cookies_file` | 已实现 | 复用 `cookie_browsers` / `cookie_browser_label`；文件模式复用 `pick_cookie_file` 并显示空路径提示 |
+| Debrid 服务账户 | 服务选择 / API 密钥或用户名:密码 / 账户名 / 检查并添加 / 浏览器登录 / 启停 / 移除 | `debrid_accounts` / `debrid_service` / `debrid_secret` / `debrid_user` | 已实现 | 复用 `ServiceKind::ALL`、`add_debrid_key`、`debrid_by_code`、`toggle_debrid`、`remove_debrid`、`debrid_signin`、`debrid_note` |
+
+### 5.4 种子
+
+| 分组 | 简化窗口文案 | 设置字段 | 状态 | 实现备注 |
+| --- | --- | --- | --- | --- |
+| 种子 | 下载完成后继续做种 | `torrent_keep_sharing` | 已实现 | 同步 `torrent_share_asked`、关闭分享询问并调用 `apply_sharing` |
+| 种子 | 按流量计费的连接上暂停做种 | `torrent_metered_pause` | 已实现 | 写设置并持久化 |
+| 种子 | 分享率达到以下值后停止做种（开关 + 值） | `torrent_stop_ratio_on` / `torrent_stop_ratio` | 已实现 | `toggle_with_input`，关闭时输入禁用 |
+| 种子 | 做种达到以下时长后停止（开关 + 分钟） | `torrent_stop_minutes_on` / `torrent_stop_minutes` | 已实现 | 同上 |
+| 种子 | 当其他做种者达到此数量时停止做种（开关 + 值） | `torrent_stop_seeds_on` / `torrent_stop_seeds` | 已实现 | 同上 |
+| 种子 | 没有运行中的种子时停止种子引擎 | `torrent_stop_idle` | 已实现 | 写设置并持久化 |
+| 种子 | 将所有种子的上传速度限制为（开关 + KB/s） | `torrent_upload_on` / `torrent_upload` | 已实现 | 同上 |
+| 种子 | 最多使用我的一半上传速度（自动测速） | `torrent_upload_auto` | 已实现 | 下方显示 `torrent_upload_measured` 测速结果/说明 |
+| 连接 | 接受传入连接（开关 + 端口） | `torrent_incoming` / `torrent_port` | 已实现 | 端口输入随开关禁用 |
+| 连接 | 在路由器上映射端口（UPnP） | `torrent_upnp` | 已实现 | 写设置并持久化 |
+| 连接 | 也通过 uTP 连接（UDP） | `torrent_utp` | 已实现 | 写设置并持久化 |
+| 连接 | 通过 DHT 查找节点 | `torrent_dht` | 已实现 | 写设置并持久化 |
+| 连接 | 在本地网络中查找节点 | `torrent_lsd` | 已实现 | 写设置并持久化 |
+| 连接 | 使用代理（网络与账号 → 代理/SOCKS，SOCKS5） | `torrent_proxy` | 已实现 | 文案路径已改为简化窗口的分组路径 |
+| 连接 | 加密：优先 / 要求 / 关闭（3 选项单选） | `torrent_encryption` | 已实现 | 复用 `encryption_choice` / `encryption_of` |
+| 连接 | 使用 Mister Download Manager 打开磁力链接和 .torrent 文件 | `torrent_associations` | 已实现 | 复用 `set_torrent_handlers`，失败显示 `torrent_note` |
+| 连接 | 将磁力链接交由其他程序处理 | `torrent_no_magnets` | 已实现 | 关联开启时切换会重新调用注册 |
+| 种子 | 添加保存存放此文件夹中的 .torrent 文件（路径 + 浏览） | `torrent_watch_dir` | 已实现 | 复用 `torrent_watch_dir` 输入与 `pick_folder` |
+| 种子 | 不询问直接添加（所有文件，保存到 Torrents 文件夹） | `torrent_watch_quiet` | 已实现 | 写设置并持久化 |
+| 种子 | 阻止此列表中的地址（P2P 或 eMule 格式） | `torrent_blocklist` | 已实现 | 共享输入订阅写回 `settings.torrent_blocklist` |
+| 种子 | 自定义 Tracker | `torrent_extra_trackers` | 已实现 | 共享输入订阅写回 `settings.torrent_extra_trackers` |
+| 种子 | 已封禁的用户… | `torrent_banned` | 已实现 | 复用 `open_banned_peers`，对话框在设置窗口浮层显示 |
+
+### 5.5 浏览器与工具
+
+| 分组 | 简化窗口文案 | 设置字段 | 状态 | 实现备注 |
+| --- | --- | --- | --- | --- |
+| 浏览器插件 | 允许浏览器扩展接管下载 | `advanced_integration` | 已实现 | 写设置并持久化 |
+| 浏览器 | Safari / Google Chrome / Microsoft Edge 捕获开关 | `browsers` | 已实机验证 | 状态文字与按钮联动 |
+| 浏览器 | 其他浏览器（9 个复选框） | `browsers` | 已实现 | 两列排列剩余浏览器捕获开关，覆盖完整 12 个浏览器 |
+| 任务确认 | 浏览器添加任务前显示新建任务界面 | `show_start_dialog` | 已实现 | 写设置并持久化 |
+| 任务确认 | 自定义按键以阻止或强制使用 MDM 下载（按键…） | 无（打开弹窗） | 已实现 | 复用 `open_keys_dialog` |
+| 任务确认 | 自定义浏览器中的 MDM 下载面板（编辑…） | `video_panel` / `video_panel_size` / `video_panel_scale` / `video_panel_sites` | 已实现 | 复用 `open_panels_dialog` |
+| 任务确认 | 测试浏览器集成... | 无（打开弹窗） | 已实机验证 | 复用 `open_browser_test`，弹窗在设置窗口内显示 |
+| 帮助程序 | yt-dlp / ffmpeg / Node.js / gallery-dl 状态与安装操作 | 无（独立状态） | 已实现 | 复用 `helper_group` 四个工具 |
+| 导出/导入设置 | 导出到文件… / 复制为文本 / 从文件导入… / 粘贴文本 + 说明 | 无（设置导入导出） | 已实现 | 复用 `export_settings_file` 等四个方法；导入审阅对话框走 `settings_dialog`，toast 在设置窗口顶部显示 |
+| 自动化 API | 允许本机程序控制下载 | `automation_api` | 已实现 | 写设置并持久化 |
+| 远程控制 | 允许本地网络上的手机和电脑控制 MDM / 端口 / 监听 / 状态 / 地址 / 证书 | `remote_on` / `remote_port` / `remote_listen` | 已实现 | 复用 `remote_*` 状态与输入 |
+| 已配对设备 | 配对设备 / 待配对码 / 说明 / 已配对设备列表 + 忘记 | `remote_devices` | 已实现 | 复用 `start_pairing`、`poll_pair`、`remove_device` |
+| 发送到设备 | 已配对/发现设备列表 + 地址、配对码、配对、目标设备、链接、发送选中/链接 | 无（远程发送） | 已实现 | 复用 `peers`、`found`、`pair_with`、`send_selection`、`send_task_to_url` |
+| aria2 RPC | 应答 RPC / 端口 / 密钥令牌 + 新密钥 / 局域网监听 / 网页调用 / 状态 / 地址 | `aria2_on` / `aria2_port` / `aria2_token` / `aria2_network` / `aria2_pages` | 已实现 | 复用 `mdm_core::aria2::{status,new_secret,url}` |
+
+### 5.6 仍保留在高级模式的项目（非简化窗口缺口）
+
+- `mv2_extensions`（延长 Manifest 2 扩展期限）：高级页原本恒禁用，无用户可改值。
+- `conn_exceptions`（每服务器连接数例外）：原高级页就没有独立控件。
+- `debrid_on`：原高级页没有暴露的总开关，简化窗口沿用同一行为。
+- `excluded_sites` 的浏览器右键菜单项目「自定义 MDM 在浏览器右键菜单的项目」：原高级页恒禁用。
+- 原高级设置页面本身继续保留作为过渡；所有用户可操作的 14 分区设置项均已迁入独立简化窗口。
 
 ## 6. 验证记录
 
 - [x] `cargo check -p mdm-ui` 通过（仅保留原有 4 个 dead_code 告警）。
+- [x] `cargo build -p mdm-desktop --bin misterdownloadmanager` 通过。
 - [x] `cargo test -p mdm-ui --lib`：27 项通过。
-- [x] `cargo test -p mdm-core i18n::`：10 项通过（新增翻译与 14 分区→5 大标签文案通过目录一致性检查）。
+- [x] `cargo test -p mdm-core i18n::`：10 项通过（新增翻译与目录一致性检查）。
 - [x] `cargo test -p mdm-core settings::tests::settings_survive_a_round_trip`：通过（`simple_settings` 随设置往返）。
 - [x] 独立窗口实机验证（`MDM_DATA_DIR=gpui/tmp/ui-redesign-verify`，窗口级截图 `gpui/tmp/settings-redesign-shots/`）：
-  - `30-standalone-general.png`：独立「通用」窗口（原生标题栏「通用」、5 个大标签、常规/系统托盘/声音/设置页面）。
-  - `31-standalone-downloads.png`：下载 tab（标题变「下载」、内联标签步进器、限速模式、下载位置）。
-  - `32-standalone-network.png`：网络与账号 tab（连接数、失败重试次数）。
-  - `33-standalone-torrents.png`：种子 tab（继续做种、空闲停止引擎、.torrent 关联）。
-  - `34-standalone-browsertools.png`：浏览器与工具 tab（扩展总开关、三个浏览器行、任务确认、测试按钮）。
-  - `38-standalone-browser-test-dialog.png`：「测试浏览器集成」对话框渲染在独立设置窗口内。
-  - `35-main-advanced-from-window.png`、`36-main-after-simplified.png`、`37-standalone-back-simple.png`：独立窗口 ↔ 过渡版高级设置切换，主窗口与设置窗口显示正确。
-- 实测交互：齿轮打开独立窗口（620×712，标题「通用」）；重复点击齿轮不产生第二个窗口并把 tab 切回「通用」；切 tab 标题跟随变化；网络连接数 8→9 写入 `gpui.json`；浏览器测试弹窗正常；简化→高级关闭独立窗口并显示主窗口旧设置页；高级→简化切回下载列表并重新打开独立窗口。
+  - `41-standalone-full-general.png`：无原生标题栏的独立窗口；5 个大标签、通用页完整内容（基础/隐私/托盘/快捷键/4 声音/语言）。
+  - `60-downloads.png`：下载 tab 顶部（并发/限速/自动解析/完成对话框/队列/弹窗/UA/列/章节/重复策略/UA 输入）。
+  - `67-downloads-saveto-view.png`、`70-downloads-saveto-top.png`、`69-downloads-saveto3.png`：下载位置、保存到类别标签与名称/文件类型/站点/目录编辑器、文件类型与压缩包区。
+  - `71-saveto-add.png`：点击 `+` 成功创建自定义类别并持久化到 `custom_categories`。
+  - `61-network.png`、`72-network-bottom.png`：连接、站点规则、代理、站点登录、Cookies、Debrid 账户。
+  - `61-torrents.png`、`73-torrents-bottom.png`：种子分享/上传/连接/加密/关联/监视目录/屏蔽列表/Tracker/禁止节点。
+  - `61-browsers.png`、`76-browsers-mid2.png`、`77-browsers-transfer.png`、`75-browsers-bottom.png`：浏览器列表（含其他浏览器）、任务确认、帮助程序、导出/导入、自动化 API、远程控制、配对设备、发送到设备、aria2 RPC。
+  - `78-general-bottom.png`：通用页底部语言与「使用高级设置页面」。
+- 实测交互：齿轮打开独立窗口（620×680，无标题栏、无缩放/最大化）；切 tab 窗口标题同步变化；下载/网络/种子/浏览器各 tab 滚动与控件显示正常；点击 `+` 新建类别写入 `gpui.json`；toast/设置对话框在独立窗口内渲染；高级 ↔ 简化切换沿用上一轮验证结果（`35`/`36`/`37` 截图）。
 
 ## 7. 实现文件与后续注意
 
-- 新增 `gpui/crates/ui/src/settings_window.rs`：独立设置窗口视图（观察共享 `Shell` 实体、动态更新窗口标题、单实例聚焦、关闭/激活主窗口辅助）。
+- 新增 `gpui/crates/ui/src/settings_window.rs`：独立设置窗口视图（观察共享 `Shell` 实体、动态更新窗口标题、单实例聚焦、关闭/激活主窗口辅助）；透明无标题栏、`is_resizable: false`。
 - `gpui/crates/ui/src/lib.rs`：注册 `settings_window` 模块。
-- `gpui/crates/ui/src/shell/settings/simplified.rs`：5 个大标签、按原 14 分区重新分组的页面、设置对话框浮层与窗口内容根节点。
+- `gpui/crates/ui/src/shell/settings/simplified.rs`：5 个大标签、全部 14 分区设置项的简化页面、设置对话框/toast 浮层与窗口根节点。
+- `gpui/crates/ui/src/shell.rs`：新增 `capture_min_kb_input` 与保存类别名称/类型/站点三个共享输入及订阅；`go(Route::Settings)` 在简化模式改为打开/聚焦独立窗口并按原分区映射到对应大标签；`start_route()` 在简化模式下忽略旧设置路由。
 - `gpui/crates/ui/src/shell/settings.rs` / `shell/chrome.rs`：简化模式不再渲染到主窗口内容区；主窗口 `Route::Settings` 仅在高级模式渲染原设置页，简化模式兜底显示下载列表。
-- `gpui/crates/ui/src/shell.rs`：`go(Route::Settings)` 在简化模式改为打开/聚焦独立窗口并按原分区映射到对应大标签；`start_route()` 在简化模式下忽略旧设置路由。
 - `gpui/crates/ui/src/shell/settings/items.rs`：高级模式「常规」末尾「使用简化设置页面」打开独立设置窗口并让主窗口回到下载列表。
 - `gpui/crates/core/src/settings.rs`：`simple_settings: bool`（默认 `true`）。
 - `gpui/crates/ui/src/theme.rs`：app 级颜色 `settings_bg` / `settings_bar` / `settings_tab_selected`。
-- `gpui/i18n/en.tsv`、`gpui/i18n/zh-hans.tsv`：新增独立窗口与 5 tab 相关文案及 `simplified / General = 通用` context 行。
-- 后续迁移：按 §4.2 的大标签逐项把 §5.1 中的原设置迁入独立窗口；高级模式在所有设置迁完后即可移除。每迁入一项先更新 §5 表，再改页面。不得在 `gpui-kit-modern` 中内置 MDM 专属设置窗口样式。
+- `gpui/i18n/en.tsv`、`gpui/i18n/zh-hans.tsv`：新增 Browsers / Other browsers / Save every download in the general folder / 新代理路径等文案；此前已增独立窗口与 5 tab 相关文案及 `simplified / General = 通用`。
+- 后续注意：不要把这些 MDM 专属设置窗口样式（`theme::settings_*`）写进 `gpui-kit-modern`；所有新增可见文案必须同步维护中英文 TSV；高级模式在所有设置验证稳定后可再移除。

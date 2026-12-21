@@ -526,6 +526,12 @@ pub struct Shell {
     pub(crate) simple_scroll: ScrollHandle,
     pub(crate) save_to_dir: Entity<InputState>,
     pub(crate) _save_to_dir_subscription: Subscription,
+    pub(crate) save_cat_name_input: Entity<InputState>,
+    pub(crate) _save_cat_name_subscription: Subscription,
+    pub(crate) save_cat_types_input: Entity<InputState>,
+    pub(crate) _save_cat_types_subscription: Subscription,
+    pub(crate) save_cat_sites_input: Entity<InputState>,
+    pub(crate) _save_cat_sites_subscription: Subscription,
     pub(crate) general_note: String,
     pub(crate) search: Entity<InputState>,
     pub(crate) search_open: bool,
@@ -619,6 +625,9 @@ pub struct Shell {
     pub(crate) _auto_types_subscription: Subscription,
     pub(crate) excluded_sites: Entity<TextareaState>,
     pub(crate) _excluded_sites_subscription: Subscription,
+    /// Options → File types → "Don't take files smaller than (KB)".
+    pub(crate) capture_min_kb_input: Entity<InputState>,
+    pub(crate) _capture_min_kb_subscription: Subscription,
     // aria2's RPC: questions arrive from the process-wide listener and are
     // answered here, where the one list lives. Removed results and look-ups
     // are in-memory, as in aria2 itself.
@@ -1489,6 +1498,21 @@ impl Shell {
                 }
             },
         );
+        let capture_min_kb_input = cx.new(|cx| {
+            InputState::new(window, cx).default_value(settings.capture_min_kb.to_string())
+        });
+        let capture_min_kb_subscription = cx.subscribe_in(
+            &capture_min_kb_input,
+            window,
+            |this: &mut Self, state, event: &InputEvent, _window, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.settings.capture_min_kb =
+                        state.read(cx).value().trim().parse().unwrap_or(0);
+                    this.persist_settings();
+                    cx.notify();
+                }
+            },
+        );
         let save_to_dir = cx.new(|cx| {
             InputState::new(window, cx)
                 .default_value(settings.save_to.display().to_string())
@@ -1503,6 +1527,64 @@ impl Shell {
                     settings::set_save_category_folder(&mut this.settings, &key, &value);
                     this.persist_settings();
                     cx.notify();
+                }
+            },
+        );
+        let save_cat_name = cx.new(|cx| {
+            InputState::new(window, cx)
+                .default_value(settings::save_category_label(&settings, "general"))
+        });
+        let save_cat_name_subscription = cx.subscribe_in(
+            &save_cat_name,
+            window,
+            |this: &mut Self, state, event: &InputEvent, _window, cx| {
+                if matches!(event, InputEvent::Change) {
+                    let value = state.read(cx).value().to_string();
+                    let key = this.save_category.clone();
+                    if value != settings::save_category_label(&this.settings, &key) {
+                        this.save_category =
+                            settings::rename_save_category(&mut this.settings, &key, &value);
+                        this.persist_settings();
+                        cx.notify();
+                    }
+                }
+            },
+        );
+        let save_cat_types = cx.new(|cx| {
+            InputState::new(window, cx)
+                .default_value(settings::category_types_text(&settings, "general"))
+        });
+        let save_cat_types_subscription = cx.subscribe_in(
+            &save_cat_types,
+            window,
+            |this: &mut Self, state, event: &InputEvent, _window, cx| {
+                if matches!(event, InputEvent::Change) {
+                    let value = state.read(cx).value().to_string();
+                    let key = this.save_category.clone();
+                    if value != settings::category_types_text(&this.settings, &key) {
+                        settings::set_save_category_types(&mut this.settings, &key, &value);
+                        this.persist_settings();
+                        cx.notify();
+                    }
+                }
+            },
+        );
+        let save_cat_sites = cx.new(|cx| {
+            InputState::new(window, cx)
+                .default_value(settings::category_sites_text(&settings, "general"))
+        });
+        let save_cat_sites_subscription = cx.subscribe_in(
+            &save_cat_sites,
+            window,
+            |this: &mut Self, state, event: &InputEvent, _window, cx| {
+                if matches!(event, InputEvent::Change) {
+                    let value = state.read(cx).value().to_string();
+                    let key = this.save_category.clone();
+                    if value != settings::category_sites_text(&this.settings, &key) {
+                        settings::set_save_category_sites(&mut this.settings, &key, &value);
+                        this.persist_settings();
+                        cx.notify();
+                    }
                 }
             },
         );
@@ -1638,6 +1720,12 @@ impl Shell {
             simple_scroll: ScrollHandle::default(),
             save_to_dir,
             _save_to_dir_subscription: save_to_dir_subscription,
+            save_cat_name_input: save_cat_name,
+            _save_cat_name_subscription: save_cat_name_subscription,
+            save_cat_types_input: save_cat_types,
+            _save_cat_types_subscription: save_cat_types_subscription,
+            save_cat_sites_input: save_cat_sites,
+            _save_cat_sites_subscription: save_cat_sites_subscription,
             general_note: String::new(),
             search,
             search_open: false,
@@ -1713,6 +1801,8 @@ impl Shell {
             _auto_types_subscription: auto_types_subscription,
             excluded_sites,
             _excluded_sites_subscription: excluded_sites_subscription,
+            capture_min_kb_input,
+            _capture_min_kb_subscription: capture_min_kb_subscription,
             aria2_removed: std::collections::VecDeque::new(),
             aria2_failed: std::collections::VecDeque::new(),
             aria2_pending: Vec::new(),

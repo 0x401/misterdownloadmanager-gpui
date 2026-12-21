@@ -1143,3 +1143,7 @@ simplified	General	通用
 	System tray	系统托盘
 	Maximum connections per download	单个任务的最大连接数
 	Retries when a download fails	下载失败时重试次数
+	Browsers	浏览器
+	Other browsers	其他浏览器
+	Save every download in the general folder	将所有下载保存到常规文件夹
+	Use the proxy (Network & accounts → Proxy / Socks, SOCKS5)	使用代理（网络与账号 → 代理/SOCKS，SOCKS5）

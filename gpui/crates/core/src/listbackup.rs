@@ -5,8 +5,8 @@
 //! another computer.
 //!
 //! ```json
-//! { "mdm_list_backup": 1, "mdm_version": "0.6.0", "saved": "...",
-//!   "list_version": 2, "items": [...], "queues": [...], "categories": [...],
+//! { "mdm_list_backup": 1, "mdm_version": "0.6.1", "saved": "...",
+//!   "list_version": 3, "items": [...], "queues": [...], "categories": [...],
 //!   "settings": { ... } }
 //! ```
 //!

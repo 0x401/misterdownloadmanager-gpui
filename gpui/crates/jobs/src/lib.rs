@@ -735,7 +735,11 @@ mod tests {
     #[test]
     fn saved_proxy_becomes_an_engine_choice() {
         let mut proxy = ProxySettings::default();
-        assert_eq!(engine_proxy(&proxy), Proxy::None);
+        assert_eq!(proxy.mode, ProxyMode::System, "the upstream default");
+        assert_eq!(engine_proxy(&proxy), Proxy::System);
+
+        proxy.mode = ProxyMode::None;
+        assert_eq!(engine_proxy(&proxy), Proxy::Direct);
 
         proxy.mode = ProxyMode::System;
         assert_eq!(engine_proxy(&proxy), Proxy::System);

@@ -1147,3 +1147,7 @@ simplified	General	通用
 	Other browsers	其他浏览器
 	Save every download in the general folder	将所有下载保存到常规文件夹
 	Use the proxy (Network & accounts → Proxy / Socks, SOCKS5)	使用代理（网络与账号 → 代理/SOCKS，SOCKS5）
+	The download list was damaged. An earlier copy is open; the damaged one is kept as {file}.	下载列表已损坏。已打开较早的副本；已损坏的列表保存为 {file}。
+	The download list was damaged and no earlier copy could be read. MDM starts with an empty list; the damaged one is kept as {file}.	下载列表已损坏，且无法读取更早的副本。MDM 将以空列表启动；已损坏的列表保存为 {file}。
+	The download list can't be read. An earlier copy is open; changes aren't saved until it can be.	无法读取下载列表。已打开较早的副本；在能正常读取前不会保存更改。
+	The download list can't be read. MDM starts with an empty list and doesn't save over the real one.	无法读取下载列表。MDM 将以空列表启动，且不会覆盖原列表。

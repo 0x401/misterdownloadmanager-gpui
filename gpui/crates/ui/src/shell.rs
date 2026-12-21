@@ -1049,6 +1049,8 @@ impl Shell {
             eprintln!("the download list could not be read: {why}");
             Vec::new()
         });
+        let startup_notice = mdm_core::store::take_trouble().map(|trouble| trouble.said());
+        let has_startup_notice = startup_notice.is_some();
         // Before the engine starts (and restores librqbit's saved session),
         // drop saved torrents whose rows are gone: a Delete while the engine
         // was idle used to leave them behind, and they could start again or
@@ -1859,8 +1861,12 @@ impl Shell {
             schedule_remaining: None,
             hover_tip: None,
             sidebar_tip: None,
-            toast: None,
-            toast_seq: 0,
+            toast: startup_notice.map(|text| ToastState {
+                text,
+                kind: ToastKind::Failure,
+                seq: 1,
+            }),
+            toast_seq: if has_startup_notice { 1 } else { 0 },
             hover_row: None,
             detail_panel: None,
             row_menu: None,
@@ -1948,6 +1954,21 @@ impl Shell {
             this.bounds_dirty = true;
             cx.notify();
         });
+
+        if has_startup_notice {
+            cx.spawn(async move |this, cx| {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(6000))
+                    .await;
+                let _ = this.update(cx, |shell, cx| {
+                    if shell.toast.as_ref().is_some_and(|toast| toast.seq == 1) {
+                        shell.toast = None;
+                        cx.notify();
+                    }
+                });
+            })
+            .detach();
+        }
 
         // The rows the engine drives are refreshed on this loop; nothing else
         // wakes the window while a download runs.

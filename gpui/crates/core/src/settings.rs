@@ -44,8 +44,8 @@ pub struct CategoryRule {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ProxyMode {
-    #[default]
     None,
+    #[default]
     System,
     Manual,
     Pac,
@@ -71,7 +71,9 @@ pub struct ProxySettings {
 impl Default for ProxySettings {
     fn default() -> Self {
         Self {
-            mode: ProxyMode::None,
+            // Upstream #2730: "Use system settings" is the default; "No
+            // proxy/socks" is a direct connection chosen on purpose.
+            mode: ProxyMode::System,
             url: String::new(),
             user: String::new(),
             password: String::new(),
@@ -1672,7 +1674,9 @@ pub fn save(settings: &Settings) -> io::Result<()> {
 /// mapping for both, so a helper can't drift from an ordinary download.
 pub fn engine_proxy(p: &ProxySettings) -> mdm_engine::Proxy {
     match p.mode {
-        ProxyMode::None => mdm_engine::Proxy::None,
+        // Upstream #2730: "No proxy/socks" bypasses the system's and the
+        // environment's proxy for downloads and helpers alike.
+        ProxyMode::None => mdm_engine::Proxy::Direct,
         ProxyMode::System => mdm_engine::Proxy::System,
         ProxyMode::Manual => mdm_engine::Proxy::Manual {
             url: p.url.clone(),
@@ -1954,7 +1958,12 @@ mod tests {
     #[test]
     fn saved_proxy_becomes_the_engine_and_helper_choice() {
         let mut proxy = ProxySettings::default();
-        assert_eq!(engine_proxy(&proxy), mdm_engine::Proxy::None);
+        assert_eq!(proxy.mode, ProxyMode::System, "the upstream default");
+        assert_eq!(engine_proxy(&proxy), mdm_engine::Proxy::System);
+
+        // #2730: No proxy/socks is a direct connection for downloads and helpers.
+        proxy.mode = ProxyMode::None;
+        assert_eq!(engine_proxy(&proxy), mdm_engine::Proxy::Direct);
 
         proxy.mode = ProxyMode::System;
         assert_eq!(engine_proxy(&proxy), mdm_engine::Proxy::System);

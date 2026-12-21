@@ -65,3 +65,5 @@
 - **Simplified settings: browser capture list follows upstream**: removed the Thunder-style Safari / Google Chrome / Microsoft Edge "Enabled / Enable" status rows (there is no per-browser enabled status upstream or in MDM); the browser group now shows MDM's own "Capture downloads from the following browsers:" setting with all 12 browser capture checkboxes, matching the upstream model instead of Thunder's browser-plugin page.
 
 - **Sidebar row alignment**: the Download and Statistics rows now share one fixed 26px icon slot with the Lucide pie centred inside, so both icons and the first character of their labels line up.
+
+- **Richer Statistics page**: the statistics tabs now use KPI cards and visual charts from the existing `statistics.jsonl` record (no storage change): downloaded data / finished downloads / active time / average speed / success rate cards, a bar chart with value gridlines and date axis, kind composition stacked bars with legend, category and top-site ranked bars, finished / failed / cancelled outcome cards with a stacked distribution bar, and failure-reason bars.

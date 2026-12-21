@@ -9,6 +9,7 @@
 use gpui_kit_modern::components::button::Button;
 use gpui_kit_modern::components::tabs::{Tab, TabBar};
 use gpui_kit::base::{h_flex, v_flex};
+use gpui_kit::Rgba;
 use mdm_core::i18n::{fmt, integer, t as tr, tn, percent};
 use mdm_core::stats::{Period, Record, Summary};
 
@@ -275,6 +276,7 @@ fn stat_row(t: &Tokens, label: String, value: String) -> AnyElement {
         .justify_between()
         .items_center()
         .gap_4()
+        .w_full()
         .child(
             div()
                 .text_xs()
@@ -283,113 +285,211 @@ fn stat_row(t: &Tokens, label: String, value: String) -> AnyElement {
         )
         .child(
             div()
-                .text_sm()
+                .text_xs()
+                .text_color(t.text_secondary)
                 .child(value),
         )
         .into_any_element()
 }
 
-fn summary_tab(t: &Tokens, s: &Summary, period: Period) -> AnyElement {
-    let mut body = v_flex().gap_2().w_full();
-    body = body
-        .child(stat_row(
-            t,
-            tr("Data downloaded:").to_owned(),
-            mdm_core::bytes(s.bytes),
-        ))
-        .child(stat_row(
-            t,
-            tr("Files finished:").to_owned(),
-            integer(s.files),
-        ))
-        .child(stat_row(
-            t,
-            tr("Time spent downloading:").to_owned(),
-            mdm_core::task::time_taken(s.active_ms),
-        ))
-        .child(stat_row(
-            t,
-            tr("Average speed:").to_owned(),
-            mdm_core::stats::speed_text(s.speed),
-        ));
-    if s.files == 0 && s.failed == 0 && s.cancelled == 0 {
-        body = body.child(
-            div()
-                .pt_3()
-                .text_xs()
-                .text_color(t.text_tertiary)
-                .child(tr(
-                    "Nothing recorded in this period yet. Downloads count here once they finish, fail or are removed before finishing.",
-                )),
-        );
-        return body.into_any_element();
-    }
-    let title = if period.by_month() {
-        tr("Data per month")
-    } else {
-        tr("Data per day")
-    };
-    let max = s.over_time.iter().map(|d| d.1).max().unwrap_or(0);
-    let mut chart = h_flex()
-        .items_end()
-        .gap_px()
-        .h(rems(6.0))
+fn panel(
+    t: &Tokens,
+    title: impl Into<String>,
+    trailing: Option<AnyElement>,
+    body: AnyElement,
+) -> AnyElement {
+    v_flex()
         .w_full()
-        .pt_2();
-    for (_, value) in &s.over_time {
-        let share = if max == 0 {
-            0.0
-        } else {
-            *value as f32 / max as f32
-        };
-        chart = chart.child(
-            div()
-                .flex_1()
-                .min_w(px(1.0))
-                .h_full()
-                .flex()
-                .items_end()
-                .child(
-                    div()
-                        .w_full()
-                        .h(relative(share.max(if *value > 0 { 0.02 } else { 0.0 })))
-                        .rounded_t(px(2.0))
-                        .bg(if *value > 0 { t.accent } else { t.track }),
-                ),
-        );
-    }
-    body = body
+        .min_w_0()
+        .gap_3()
+        .p_4()
+        .rounded(layout::RADIUS_XL)
+        .bg(t.neutral_soft)
         .child(
             h_flex()
+                .w_full()
                 .justify_between()
                 .items_center()
-                .pt_3()
-                .child(div().text_xs().font_semibold().child(title))
-                .when(max > 0, |this| {
-                    this.child(
-                        div()
-                            .text_xs()
-                            .text_color(t.text_tertiary)
-                            .child(fmt(tr("Most: {size}"), &[("size", &data(mdm_core::bytes(max)))])),
-                    )
-                }),
+                .gap_3()
+                .child(
+                    div()
+                        .text_xs()
+                        .font_semibold()
+                        .text_color(t.text_primary)
+                        .child(title.into()),
+                )
+                .when_some(trailing, |this, trailing| this.child(trailing)),
         )
-        .child(chart);
-    if let (Some(first), Some(last)) = (s.over_time.first(), s.over_time.last()) {
-        body = body.child(
-            h_flex()
-                .justify_between()
-                .text_xs()
-                .text_color(t.text_tertiary)
-                .child(first.0.format("%Y-%m-%d").to_string())
-                .child(last.0.format("%Y-%m-%d").to_string()),
-        );
-    }
-    body.into_any_element()
+        .child(body)
+        .into_any_element()
 }
 
-fn list_rows(t: &Tokens, rows: &[(String, u64, u64)]) -> AnyElement {
-    let mut list = v_flex().gap_1().w_full();
+fn half(child: AnyElement) -> AnyElement {
+    div().flex_1().min_w_0().child(child).into_any_element()
+}
+
+fn kpi_card(t: &Tokens, label: &str, value: String, accent: Rgba) -> AnyElement {
+    v_flex()
+        .flex_1()
+        .min_w_0()
+        .gap(px(10.))
+        .p_4()
+        .rounded(layout::RADIUS_XL)
+        .bg(t.neutral_soft)
+        .child(
+            h_flex()
+                .items_center()
+                .gap_2()
+                .child(div().w(px(7.)).h(px(7.)).rounded_full().bg(accent).flex_shrink_0())
+                .child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .text_xs()
+                        .text_color(t.text_secondary)
+                        .child(label.to_owned()),
+                ),
+        )
+        .child(
+            div()
+                .text_size(rems(1.25))
+                .font_semibold()
+                .text_color(t.text_primary)
+                .child(value),
+        )
+        .into_any_element()
+}
+
+fn outcome_card(t: &Tokens, label: &str, count: u64, total: u64, accent: Rgba) -> AnyElement {
+    let share = if total == 0 {
+        "—".to_owned()
+    } else {
+        percent(count as f64 / total as f64, 0)
+    };
+    v_flex()
+        .flex_1()
+        .min_w_0()
+        .gap(px(10.))
+        .p_4()
+        .rounded(layout::RADIUS_XL)
+        .bg(t.neutral_soft)
+        .child(
+            h_flex()
+                .items_center()
+                .gap_2()
+                .child(div().w(px(7.)).h(px(7.)).rounded_full().bg(accent).flex_shrink_0())
+                .child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .text_xs()
+                        .text_color(t.text_secondary)
+                        .child(label.to_owned()),
+                ),
+        )
+        .child(
+            h_flex()
+                .items_baseline()
+                .gap_2()
+                .child(
+                    div()
+                        .text_size(rems(1.25))
+                        .font_semibold()
+                        .text_color(t.text_primary)
+                        .child(integer(count)),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(t.text_tertiary)
+                        .child(share),
+                ),
+        )
+        .into_any_element()
+}
+
+fn bar_row(
+    t: &Tokens,
+    label: String,
+    bytes: u64,
+    files: u64,
+    share: f32,
+    color: Rgba,
+    show_files: bool,
+) -> AnyElement {
+    v_flex()
+        .w_full()
+        .gap(px(5.))
+        .child(
+            h_flex()
+                .w_full()
+                .justify_between()
+                .items_center()
+                .gap_3()
+                .child(
+                    h_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .items_center()
+                        .gap_2()
+                        .child(div().w(px(6.)).h(px(6.)).rounded_full().bg(color).flex_shrink_0())
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .truncate()
+                                .text_xs()
+                                .text_color(t.text_primary)
+                                .child(label),
+                        ),
+                )
+                .child(
+                    h_flex()
+                        .items_center()
+                        .gap_2()
+                        .flex_shrink_0()
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(t.text_secondary)
+                                .child(mdm_core::bytes(bytes)),
+                        )
+                        .when(show_files, |this| {
+                            this.child(
+                                div()
+                                    .w(rems(5.0))
+                                    .text_right()
+                                    .text_xs()
+                                    .text_color(t.text_tertiary)
+                                    .child(mdm_core::stats::files_text(files)),
+                            )
+                        }),
+                ),
+        )
+        .child(
+            div()
+                .w_full()
+                .h(px(6.))
+                .rounded_full()
+                .bg(t.track)
+                .child(
+                    div()
+                        .h(px(6.))
+                        .rounded_full()
+                        .w(relative(if bytes > 0 { share.max(0.02) } else { 0.0 }))
+                        .bg(color),
+                ),
+        )
+        .into_any_element()
+}
+
+fn bar_list(
+    t: &Tokens,
+    rows: &[(String, u64, u64)],
+    max: u64,
+    color: Rgba,
+    show_files: bool,
+) -> AnyElement {
     if rows.is_empty() {
         return div()
             .text_xs()
@@ -397,19 +497,94 @@ fn list_rows(t: &Tokens, rows: &[(String, u64, u64)]) -> AnyElement {
             .child(tr("None yet"))
             .into_any_element();
     }
+    let mut list = v_flex().w_full().gap_3();
     for (name, bytes, files) in rows {
-        list = list.child(
+        let share = if max > 0 {
+            *bytes as f32 / max as f32
+        } else {
+            0.0
+        };
+        list = list.child(bar_row(
+            t,
+            name.clone(),
+            *bytes,
+            *files,
+            share,
+            color,
+            show_files,
+        ));
+    }
+    list.into_any_element()
+}
+
+fn kind_color(t: &Tokens, kind: mdm_core::stats::Kind) -> Rgba {
+    use mdm_core::stats::Kind;
+    match kind {
+        Kind::File => t.accent,
+        Kind::Video => t.success,
+        Kind::Torrent => t.danger_action,
+        Kind::Ftp => t.text_secondary,
+        Kind::Gallery => t.progress_from,
+    }
+}
+
+fn kind_breakdown(t: &Tokens, s: &Summary) -> AnyElement {
+    let total: u64 = s.kinds.iter().map(|(_, b, _)| *b).sum();
+    if total == 0 {
+        return div()
+            .text_xs()
+            .text_color(t.text_tertiary)
+            .child(tr("None yet"))
+            .into_any_element();
+    }
+    let mut stack = h_flex().w_full().h(px(12.)).rounded_full().bg(t.track).overflow_hidden().gap_px();
+    for (kind, bytes, _) in &s.kinds {
+        if *bytes > 0 {
+            stack = stack.child(
+                div()
+                    .h_full()
+                    .w(relative(*bytes as f32 / total as f32))
+                    .bg(kind_color(t, *kind)),
+            );
+        }
+    }
+    let mut legend = v_flex().w_full().gap_2().pt_1();
+    for (kind, bytes, files) in &s.kinds {
+        let share = *bytes as f64 / total as f64;
+        legend = legend.child(
             h_flex()
-                .justify_between()
+                .w_full()
                 .items_center()
-                .gap_3()
-                .child(div().flex_1().min_w_0().truncate().text_xs().child(name.clone()))
+                .gap_2()
                 .child(
                     div()
-                        .w(rems(5.0))
+                        .w(px(7.))
+                        .h(px(7.))
+                        .rounded_full()
+                        .bg(kind_color(t, *kind))
+                        .flex_shrink_0(),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .text_xs()
+                        .text_color(t.text_primary)
+                        .child(kind.label().to_owned()),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(t.text_secondary)
+                        .child(mdm_core::bytes(*bytes)),
+                )
+                .child(
+                    div()
+                        .w(rems(3.2))
                         .text_right()
                         .text_xs()
-                        .child(mdm_core::bytes(*bytes)),
+                        .text_color(t.text_tertiary)
+                        .child(percent(share, 0)),
                 )
                 .child(
                     div()
@@ -421,7 +596,291 @@ fn list_rows(t: &Tokens, rows: &[(String, u64, u64)]) -> AnyElement {
                 ),
         );
     }
+    v_flex().w_full().gap_3().child(stack).child(legend).into_any_element()
+}
+
+fn date_axis(t: &Tokens, over: &[(chrono::NaiveDate, u64)], period: Period) -> AnyElement {
+    let fmt_date = |d: chrono::NaiveDate| {
+        if period.by_month() {
+            d.format("%Y-%m").to_string()
+        } else {
+            d.format("%m-%d").to_string()
+        }
+    };
+    match over {
+        [] => div().into_any_element(),
+        [one] => h_flex()
+            .w_full()
+            .justify_center()
+            .text_size(rems(0.6875))
+            .text_color(t.text_tertiary)
+            .child(fmt_date(one.0))
+            .into_any_element(),
+        [first, .., last] => h_flex()
+            .w_full()
+            .justify_between()
+            .text_size(rems(0.6875))
+            .text_color(t.text_tertiary)
+            .child(fmt_date(first.0))
+            .child(fmt_date(over[over.len() / 2].0))
+            .child(fmt_date(last.0))
+            .into_any_element(),
+    }
+}
+
+fn activity_panel(t: &Tokens, s: &Summary, period: Period) -> AnyElement {
+    let title = if period.by_month() {
+        tr("Data per month")
+    } else {
+        tr("Data per day")
+    };
+    let max = s.over_time.iter().map(|d| d.1).max().unwrap_or(0);
+    let trailing = (max > 0).then(|| {
+        div()
+            .text_xs()
+            .text_color(t.text_tertiary)
+            .child(fmt(tr("Most: {size}"), &[("size", &data(mdm_core::bytes(max)))]))
+            .into_any_element()
+    });
+    if s.files == 0 && s.failed == 0 && s.cancelled == 0 {
+        return panel(
+            t,
+            title,
+            None,
+            div()
+                .py_2()
+                .text_xs()
+                .text_color(t.text_tertiary)
+                .child(tr(
+                    "Nothing recorded in this period yet. Downloads count here once they finish, fail or are removed before finishing.",
+                ))
+                .into_any_element(),
+        );
+    }
+    let y_axis = v_flex()
+        .w(px(56.))
+        .h(px(148.))
+        .flex_shrink_0()
+        .justify_between()
+        .items_end()
+        .text_size(rems(0.625))
+        .text_color(t.text_tertiary)
+        .child(mdm_core::bytes(max))
+        .child(mdm_core::bytes(max / 2))
+        .child(mdm_core::bytes(0));
+    let mut bars = h_flex()
+        .absolute()
+        .inset_0()
+        .items_end()
+        .gap(px(2.));
+    for (_, value) in &s.over_time {
+        let share = if max == 0 {
+            0.0
+        } else {
+            *value as f32 / max as f32
+        };
+        let bar = if *value > 0 {
+            div()
+                .w_full()
+                .h(relative(share.max(0.02)))
+                .rounded_t(px(3.))
+                .bg(t.accent)
+        } else {
+            div().w_full().h(px(2.)).rounded_t(px(2.)).bg(t.track)
+        };
+        bars = bars.child(
+            div()
+                .flex_1()
+                .min_w(px(1.))
+                .h_full()
+                .flex()
+                .items_end()
+                .justify_center()
+                .child(bar),
+        );
+    }
+    let grid = div()
+        .absolute()
+        .inset_0()
+        .flex()
+        .flex_col()
+        .justify_between()
+        .child(div().w_full().h(px(1.)).bg(t.border_strong.opacity(0.35)))
+        .child(div().w_full().h(px(1.)).bg(t.border_strong.opacity(0.2)))
+        .child(div().w_full().h(px(1.)).bg(t.border_strong.opacity(0.2)))
+        .child(div().w_full().h(px(1.)).bg(t.border_strong.opacity(0.35)));
+    let plot = div().relative().w_full().h(px(148.)).child(grid).child(bars);
+    let body = h_flex()
+        .w_full()
+        .items_start()
+        .gap_2()
+        .child(y_axis)
+        .child(
+            v_flex()
+                .flex_1()
+                .min_w_0()
+                .gap_2()
+                .child(plot)
+                .child(date_axis(t, &s.over_time, period)),
+        )
+        .into_any_element();
+    panel(t, title, trailing, body)
+}
+
+fn sites_panel(t: &Tokens, s: &Summary, limit: usize) -> AnyElement {
+    if s.sites.is_empty() {
+        return div()
+            .text_xs()
+            .text_color(t.text_tertiary)
+            .child(tr("None yet"))
+            .into_any_element();
+    }
+    let max = s.sites.first().map(|site| site.bytes).unwrap_or(0);
+    let mut list = v_flex().w_full().gap_3();
+    for (rank, site) in s.sites.iter().take(limit).enumerate() {
+        let share = if max > 0 {
+            site.bytes as f32 / max as f32
+        } else {
+            0.0
+        };
+        list = list.child(
+            v_flex()
+                .w_full()
+                .gap(px(5.))
+                .child(
+                    h_flex()
+                        .w_full()
+                        .items_center()
+                        .gap_2()
+                        .child(
+                            div()
+                                .w(px(18.))
+                                .flex_shrink_0()
+                                .text_xs()
+                                .text_color(t.text_tertiary)
+                                .child(format!("{}.", rank + 1)),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .truncate()
+                                .text_xs()
+                                .text_color(t.text_primary)
+                                .child(site.host.clone()),
+                        )
+                        .child(
+                            div()
+                                .flex_shrink_0()
+                                .text_xs()
+                                .text_color(t.text_tertiary)
+                                .child(mdm_core::stats::files_text(site.files)),
+                        )
+                        .child(
+                            div()
+                                .w(rems(5.0))
+                                .text_right()
+                                .flex_shrink_0()
+                                .text_xs()
+                                .text_color(t.text_secondary)
+                                .child(mdm_core::bytes(site.bytes)),
+                        )
+                        .child(
+                            div()
+                                .w(rems(5.2))
+                                .text_right()
+                                .flex_shrink_0()
+                                .text_xs()
+                                .text_color(t.text_tertiary)
+                                .child(mdm_core::stats::speed_text(site.speed)),
+                        ),
+                )
+                .child(
+                    div()
+                        .w_full()
+                        .h(px(6.))
+                        .rounded_full()
+                        .bg(t.track)
+                        .child(
+                            div()
+                                .h(px(6.))
+                                .rounded_full()
+                                .w(relative(if site.bytes > 0 { share.max(0.02) } else { 0.0 }))
+                                .bg(t.accent),
+                        ),
+                ),
+        );
+    }
     list.into_any_element()
+}
+
+fn summary_tab(t: &Tokens, s: &Summary, period: Period) -> AnyElement {
+    let total = s.files + s.failed + s.cancelled;
+    let success = if total == 0 {
+        "—".to_owned()
+    } else {
+        percent(s.files as f64 / total as f64, 0)
+    };
+    let active = if s.active_ms == 0 {
+        "—".to_owned()
+    } else {
+        mdm_core::task::time_taken(s.active_ms)
+    };
+    let speed = s
+        .speed
+        .map(|bps| mdm_core::stats::speed_text(Some(bps)))
+        .unwrap_or_else(|| "—".to_owned());
+    let kpis = h_flex()
+        .w_full()
+        .items_stretch()
+        .gap_3()
+        .child(kpi_card(t, tr("Downloaded data"), mdm_core::bytes(s.bytes), t.accent))
+        .child(kpi_card(t, tr("Finished downloads"), integer(s.files), t.success))
+        .child(kpi_card(t, tr("Active time"), active, t.progress_from))
+        .child(kpi_card(t, tr("Average speed"), speed, t.danger_action))
+        .child(kpi_card(t, tr("Success rate"), success, t.accent_hover));
+    let mut body = v_flex().w_full().gap_4().child(kpis);
+    body = body.child(activity_panel(t, s, period));
+    if total > 0 {
+        let cats: Vec<(String, u64, u64)> = s
+            .categories
+            .iter()
+            .take(5)
+            .map(|(key, b, n)| (Summary::category_label(key), *b, *n))
+            .collect();
+        let max_cat = cats.iter().map(|(_, b, _)| *b).max().unwrap_or(0);
+        body = body.child(
+            h_flex()
+                .w_full()
+                .items_start()
+                .gap_4()
+                .child(half(panel(
+                    t,
+                    tr("By kind"),
+                    None,
+                    kind_breakdown(t, s),
+                )))
+                .child(half(panel(
+                    t,
+                    tr("By category"),
+                    None,
+                    bar_list(t, &cats, max_cat, t.accent, true),
+                ))),
+        );
+        body = body.child(panel(
+            t,
+            tr("Top sites"),
+            Some(
+                div()
+                    .text_xs()
+                    .text_color(t.text_tertiary)
+                    .child(tr("Average speed"))
+                    .into_any_element(),
+            ),
+            sites_panel(t, s, 3),
+        ));
+    }
+    body.into_any_element()
 }
 
 fn sources_tab(t: &Tokens, s: &Summary) -> AnyElement {
@@ -431,168 +890,159 @@ fn sources_tab(t: &Tokens, s: &Summary) -> AnyElement {
         .take(7)
         .map(|(key, b, n)| (Summary::category_label(key), *b, *n))
         .collect();
-    let kinds: Vec<(String, u64, u64)> = s
-        .kinds
-        .iter()
-        .map(|(k, b, n)| (k.label().to_owned(), *b, *n))
-        .collect();
-    let mut sites = v_flex().gap_1().w_full();
-    if s.sites.is_empty() {
-        sites = sites.child(
-            div()
-                .text_xs()
-                .text_color(t.text_tertiary)
-                .child(tr("None yet")),
-        );
-    }
-    for site in &s.sites {
-        sites = sites.child(
+    let max_cat = cats.iter().map(|(_, b, _)| *b).max().unwrap_or(0);
+    let kind_list = kind_breakdown(t, s);
+    v_flex()
+        .w_full()
+        .gap_4()
+        .child(
             h_flex()
-                .justify_between()
-                .items_center()
-                .gap_3()
+                .w_full()
+                .items_start()
+                .gap_4()
+                .child(half(panel(
+                    t,
+                    tr("By category"),
+                    None,
+                    bar_list(t, &cats, max_cat, t.accent, true),
+                )))
+                .child(half(panel(t, tr("By kind"), None, kind_list))),
+        )
+        .child(panel(
+            t,
+            tr("Top sites"),
+            Some(
+                div()
+                    .text_xs()
+                    .text_color(t.text_tertiary)
+                    .child(tr("Average speed"))
+                    .into_any_element(),
+            ),
+            sites_panel(t, s, 5),
+        ))
+        .into_any_element()
+}
+
+fn reason_rows(t: &Tokens, s: &Summary) -> AnyElement {
+    if s.reasons.is_empty() {
+        return div()
+            .text_xs()
+            .text_color(t.text_tertiary)
+            .child(tr("None yet"))
+            .into_any_element();
+    }
+    let max = s.reasons.iter().map(|(_, n)| *n).max().unwrap_or(0);
+    let mut list = v_flex().w_full().gap_3();
+    for (key, n) in &s.reasons {
+        let share = if max > 0 { *n as f32 / max as f32 } else { 0.0 };
+        list = list.child(
+            v_flex()
+                .w_full()
+                .gap(px(5.))
                 .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .text_xs()
-                        .child(site.host.clone()),
+                    h_flex()
+                        .w_full()
+                        .justify_between()
+                        .items_center()
+                        .gap_3()
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .text_xs()
+                                .text_color(t.text_primary)
+                                .child(mdm_core::stats::reason_text(key)),
+                        )
+                        .child(div().text_xs().text_color(t.text_secondary).child(integer(*n))),
                 )
                 .child(
                     div()
-                        .w(rems(5.0))
-                        .text_right()
-                        .text_xs()
-                        .child(mdm_core::bytes(site.bytes)),
-                )
-                .child(
-                    div()
-                        .w(rems(4.0))
-                        .text_right()
-                        .text_xs()
-                        .text_color(t.text_tertiary)
-                        .child(mdm_core::stats::files_text(site.files)),
-                )
-                .child(
-                    div()
-                        .w(rems(5.5))
-                        .text_right()
-                        .text_xs()
-                        .text_color(t.text_tertiary)
-                        .child(mdm_core::stats::speed_text(site.speed)),
+                        .w_full()
+                        .h(px(6.))
+                        .rounded_full()
+                        .bg(t.track)
+                        .child(
+                            div()
+                                .h(px(6.))
+                                .rounded_full()
+                                .w(relative(share.max(0.02)))
+                                .bg(t.danger.opacity(0.85)),
+                        ),
                 ),
         );
     }
-    h_flex()
-        .w_full()
-        .items_start()
-        .gap_6()
-        .child(
-            v_flex()
-                .flex_1()
-                .min_w_0()
-                .gap_2()
-                .child(div().text_xs().font_semibold().child(tr("By category")))
-                .child(list_rows(t, &cats))
-                .child(
-                    div()
-                        .pt_2()
-                        .text_xs()
-                        .font_semibold()
-                        .child(tr("By kind")),
-                )
-                .child(list_rows(t, &kinds)),
-        )
-        .child(
-            v_flex()
-                .flex_1()
-                .min_w_0()
-                .gap_2()
-                .child(
-                    h_flex()
-                        .justify_between()
-                        .child(div().text_xs().font_semibold().child(tr("Top sites")))
-                        .child(
-                            div()
-                                .text_xs()
-                                .text_color(t.text_tertiary)
-                                .child(tr("Average speed")),
-                        ),
-                )
-                .child(sites),
-        )
-        .into_any_element()
+    list.into_any_element()
 }
 
 fn reliability_tab(t: &Tokens, s: &Summary) -> AnyElement {
     let total = s.files + s.failed + s.cancelled;
-    let share = |n: u64| {
+    let none = tr("None yet").to_owned();
+    let outcome_share = |n: u64| {
         if total == 0 {
-            String::new()
+            "—".to_owned()
         } else {
-            format!(" ({})", percent(n as f64 / total as f64, 0))
+            percent(n as f64 / total as f64, 0)
         }
     };
-    let none = tr("None yet").to_owned();
-    let mut reasons = v_flex().gap_1().w_full();
-    if s.reasons.is_empty() {
-        reasons = reasons.child(
-            div()
-                .text_xs()
-                .text_color(t.text_tertiary)
-                .child(tr("None yet")),
-        );
-    }
-    for (key, n) in &s.reasons {
-        reasons = reasons.child(
-            h_flex()
-                .justify_between()
-                .items_center()
-                .gap_3()
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .text_xs()
-                        .child(mdm_core::stats::reason_text(key)),
-                )
-                .child(div().text_xs().child(integer(*n))),
-        );
-    }
-    v_flex()
+    let stack = h_flex()
         .w_full()
-        .gap_2()
-        .child(stat_row(
-            t,
-            tr("Finished:").to_owned(),
-            format!("{}{}", integer(s.files), share(s.files)),
-        ))
-        .child(stat_row(
-            t,
-            tr("Failed:").to_owned(),
-            format!("{}{}", integer(s.failed), share(s.failed)),
-        ))
-        .child(stat_row(
-            t,
-            tr("Removed before finishing:").to_owned(),
-            format!("{}{}", integer(s.cancelled), share(s.cancelled)),
-        ))
+        .h(px(14.))
+        .rounded_full()
+        .bg(t.track)
+        .overflow_hidden()
+        .gap_px()
+        .when(s.files > 0, |this| {
+            this.child(
+                div()
+                    .h_full()
+                    .w(relative(s.files as f32 / total.max(1) as f32))
+                    .bg(t.success),
+            )
+        })
+        .when(s.failed > 0, |this| {
+            this.child(
+                div()
+                    .h_full()
+                    .w(relative(s.failed as f32 / total.max(1) as f32))
+                    .bg(t.danger),
+            )
+        })
+        .when(s.cancelled > 0, |this| {
+            this.child(
+                div()
+                    .h_full()
+                    .w(relative(s.cancelled as f32 / total.max(1) as f32))
+                    .bg(t.progress_paused),
+            )
+        });
+    let legend = h_flex()
+        .w_full()
+        .items_center()
+        .gap_4()
         .child(
-            div()
-                .pt_2()
-                .text_xs()
-                .font_semibold()
-                .child(tr("Most common failure reasons")),
+            h_flex()
+                .items_center()
+                .gap_2()
+                .child(div().w(px(7.)).h(px(7.)).rounded_full().bg(t.success))
+                .child(div().text_xs().text_color(t.text_secondary).child(format!("{} {}", tr("Finished"), outcome_share(s.files)))),
         )
-        .child(reasons)
         .child(
-            div()
-                .pt_2()
-                .text_xs()
-                .font_semibold()
-                .child(tr("Records")),
+            h_flex()
+                .items_center()
+                .gap_2()
+                .child(div().w(px(7.)).h(px(7.)).rounded_full().bg(t.danger))
+                .child(div().text_xs().text_color(t.text_secondary).child(format!("{} {}", tr("Failed"), outcome_share(s.failed)))),
         )
+        .child(
+            h_flex()
+                .items_center()
+                .gap_2()
+                .child(div().w(px(7.)).h(px(7.)).rounded_full().bg(t.progress_paused))
+                .child(div().text_xs().text_color(t.text_secondary).child(format!("{} {}", tr("Removed before finishing"), outcome_share(s.cancelled)))),
+        );
+    let records = v_flex()
+        .w_full()
+        .gap_3()
         .child(stat_row(
             t,
             tr("Largest file:").to_owned(),
@@ -607,10 +1057,46 @@ fn reliability_tab(t: &Tokens, s: &Summary) -> AnyElement {
             t,
             tr("Busiest day:").to_owned(),
             s.busiest
-                .map(|(d, b)| {
-                    format!("{}, {}", d.format("%Y-%m-%d"), mdm_core::bytes(b))
-                })
+                .map(|(d, b)| format!("{}, {}", d.format("%Y-%m-%d"), mdm_core::bytes(b)))
                 .unwrap_or_else(|| none.clone()),
         ))
+        .into_any_element();
+    v_flex()
+        .w_full()
+        .gap_4()
+        .child(
+            h_flex()
+                .w_full()
+                .items_stretch()
+                .gap_3()
+                .child(outcome_card(t, tr("Finished"), s.files, total, t.success))
+                .child(outcome_card(t, tr("Failed"), s.failed, total, t.danger))
+                .child(outcome_card(
+                    t,
+                    tr("Removed before finishing"),
+                    s.cancelled,
+                    total,
+                    t.progress_paused,
+                )),
+        )
+        .child(panel(
+            t,
+            tr("Outcome"),
+            None,
+            v_flex().w_full().gap_3().child(stack).child(legend).into_any_element(),
+        ))
+        .child(
+            h_flex()
+                .w_full()
+                .items_start()
+                .gap_4()
+                .child(half(panel(
+                    t,
+                    tr("Most common failure reasons"),
+                    None,
+                    reason_rows(t, s),
+                )))
+                .child(half(panel(t, tr("Records"), None, records))),
+        )
         .into_any_element()
 }

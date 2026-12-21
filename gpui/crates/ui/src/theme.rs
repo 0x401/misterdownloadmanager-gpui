@@ -101,3 +101,18 @@ mod tests {
         assert!(!appearance_dark(WindowAppearance::VibrantLight));
     }
 }
+
+/// Thunder settings window background: #F8F8F8 light, a near-black grey dark.
+pub fn settings_bg(dark: bool) -> Rgba {
+    if dark { rgb(0x1e1e20) } else { rgb(0xf8f8f8) }
+}
+
+/// Thunder settings top title + tab bar: #F1F1F2 light, one step above the body dark.
+pub fn settings_bar(dark: bool) -> Rgba {
+    if dark { rgb(0x262628) } else { rgb(0xf1f1f2) }
+}
+
+/// Selected tab wash in the settings tab bar (a soft Thunder blue).
+pub fn settings_tab_selected(dark: bool) -> Rgba {
+    if dark { rgba(0x0a81ff33) } else { rgba(0x0a81ff1a) }
+}

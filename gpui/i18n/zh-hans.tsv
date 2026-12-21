@@ -1113,3 +1113,28 @@ menu	Share limits...	分享限制...
 	Queue	队列
 	Decrease	减少
 	Increase	增加
+	Notifications	通知
+	Browser extension	浏览器插件
+	Advanced	高级
+	Transfer	传输任务
+	Download location	下载位置
+	Change folder to the last used folder	自动修改为上次使用的目录
+	Download mode	下载模式
+	Select save folder	选择保存目录
+	No speed limit	不限速
+	Task hints	任务提示
+	Allow the browser extension to take over downloads	允许浏览器扩展接管下载
+	Enabled	已启用
+	Enable	启用
+	Download capture is on	已启用下载捕获
+	Download capture is off	未启用下载捕获
+	Show the new task dialog before a browser download starts	浏览器添加任务前显示新建任务界面
+	Task confirmation	任务确认
+	Other settings	其他设置
+	Settings page	设置页面
+	Use advanced settings page	使用高级设置页面
+	Use simplified settings page	使用简化设置页面
+simplified	General	通用
+	Play a sound when a download finishes	下载完成后播放提示音
+	Choose sound	选择提示音
+	No sound chosen	未选择提示音

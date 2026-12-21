@@ -32,7 +32,9 @@ use mdm_core::settings::ProxyMode;
 
 mod choices;
 mod items;
+mod simplified;
 mod siterules;
+pub(crate) use simplified::SimpleTab;
 
 // The page's own building blocks, for the pages that stayed here.
 pub(crate) use items::*;
@@ -2762,7 +2764,10 @@ impl Shell {
         section: Section,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> impl IntoElement {
+    ) -> AnyElement {
+        if self.settings.simple_settings {
+            return self.simplified_settings(cx);
+        }
         let shell = cx.entity();
         let select_shell = cx.entity();
         let selected = Section::ALL.iter().position(|s| *s == section).unwrap_or(0);
@@ -2819,7 +2824,7 @@ impl Shell {
                     });
                 }
             });
-        gpui_kit::RenderOnce::render(settings, window, cx)
+        gpui_kit::RenderOnce::render(settings, window, cx).into_any_element()
     }
     pub(crate) fn page(&self, t: &Tokens, section: Section, cx: &mut Context<Self>) -> AnyElement {
         // Only the pages whose view is a list (logins, accounts, remote) come

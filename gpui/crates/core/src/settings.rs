@@ -574,6 +574,10 @@ pub struct Settings {
     /// follows the system's own display language; English when none matches.
     #[serde(default)]
     pub lang: Option<String>,
+    /// Thunder-style simplified settings page (true, the default) or the full
+    /// three-column advanced settings (false). Kept in `gpui.json`.
+    #[serde(default = "on_by_default")]
+    pub simple_settings: bool,
 }
 
 /// The download panels' button size, the original's three choices.
@@ -938,6 +942,7 @@ impl Default for Settings {
             aria2_pages: false,
             aria2_token: String::new(),
             lang: None,
+            simple_settings: true,
         }
     }
 }
@@ -1865,6 +1870,7 @@ mod tests {
             aria2_pages: true,
             aria2_token: "0123456789abcdef".into(),
             lang: Some("zh-hans".into()),
+            simple_settings: false,
         };
         save_to(&file, &settings).expect("saved");
         assert_eq!(load_from(&file).expect("loaded"), settings);

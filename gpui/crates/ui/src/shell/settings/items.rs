@@ -433,8 +433,36 @@ pub(crate) fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
         keys_item(entity.clone()),
         menu_items_item(entity.clone()),
         panels_item(entity.clone()),
-        transfer_item(entity),
+        transfer_item(entity.clone()),
+        simplified_settings_item(entity),
     ]
+}
+
+/// The one switch added to the advanced General page: takes the person back
+/// to the Thunder-style simplified page. The simplified page's Advanced tab
+/// carries the matching "Use advanced settings page" switch.
+fn simplified_settings_item(entity: Entity<Shell>) -> SettingItem {
+    row_item(
+        entity,
+        tr("Use simplified settings page"),
+        vec![tr("Settings"), tr("simplified"), tr("Advanced")],
+        |shell, _t, cx| {
+            Checkbox::new("use-simplified-settings")
+                .label(tr("Use simplified settings page"))
+                .checked(shell.settings.simple_settings)
+                .on_click(cx.listener(|this, checked: &bool, _window, cx| {
+                    this.settings.simple_settings = *checked;
+                    if *checked {
+                        // Returning to the simplified page starts on its General tab.
+                        this.simple_tab = super::SimpleTab::General;
+                        this.simple_scroll = ScrollHandle::default();
+                    }
+                    this.persist_settings();
+                    cx.notify();
+                }))
+                .into_any_element()
+        },
+    )
 }
 
 /// Options → Export / Import settings (#1891): export to a file or the

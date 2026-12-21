@@ -521,6 +521,9 @@ pub struct Shell {
     pub(crate) settings: Settings,
     /// Options → Save to: the category whose folder the page is editing.
     pub(crate) save_category: String,
+    /// Thunder-style simplified settings: the selected top tab and its scroll.
+    pub(crate) simple_tab: settings::SimpleTab,
+    pub(crate) simple_scroll: ScrollHandle,
     pub(crate) save_to_dir: Entity<InputState>,
     pub(crate) _save_to_dir_subscription: Subscription,
     pub(crate) general_note: String,
@@ -1626,6 +1629,8 @@ impl Shell {
                 settings_dialog: None,
             },
             save_category: "general".to_owned(),
+            simple_tab: settings::SimpleTab::General,
+            simple_scroll: ScrollHandle::default(),
             save_to_dir,
             _save_to_dir_subscription: save_to_dir_subscription,
             general_note: String::new(),
@@ -1989,6 +1994,12 @@ impl Shell {
         self.detail_panel = None;
         self.hover_tip = None;
         self.hover_row = None;
+        // Entering the settings from elsewhere always starts on the simplified
+        // page's General tab; switching top tabs happens in place, not via go().
+        if matches!(route, Route::Settings(_)) && !matches!(self.route, Route::Settings(_)) {
+            self.simple_tab = settings::SimpleTab::General;
+            self.simple_scroll = ScrollHandle::default();
+        }
         self.route = route;
         self.sync_selection();
         cx.notify();

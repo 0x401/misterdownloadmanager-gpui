@@ -1111,3 +1111,28 @@ menu	Share limits...	Share limits...
 	Queue	Queue
 	Decrease	Decrease
 	Increase	Increase
+	Notifications	Notifications
+	Browser extension	Browser extension
+	Advanced	Advanced
+	Transfer	Transfer
+	Download location	Download location
+	Change folder to the last used folder	Change folder to the last used folder
+	Download mode	Download mode
+	Select save folder	Select save folder
+	No speed limit	No speed limit
+	Task hints	Task hints
+	Allow the browser extension to take over downloads	Allow the browser extension to take over downloads
+	Enabled	Enabled
+	Enable	Enable
+	Download capture is on	Download capture is on
+	Download capture is off	Download capture is off
+	Show the new task dialog before a browser download starts	Show the new task dialog before a browser download starts
+	Task confirmation	Task confirmation
+	Other settings	Other settings
+	Settings page	Settings page
+	Use advanced settings page	Use advanced settings page
+	Use simplified settings page	Use simplified settings page
+simplified	General	General
+	Play a sound when a download finishes	Play a sound when a download finishes
+	Choose sound	Choose sound
+	No sound chosen	No sound chosen

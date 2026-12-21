@@ -1109,3 +1109,7 @@ menu	Share limits...	分享限制...
 	Cancel schedule	取消计划
 	Scheduled task started all downloads	计划任务已开始全部下载
 	Scheduled task	计划任务
+	Unfinished downloads start in the order they were added.	未完成的下载任务会按加入顺序开始。
+	Queue	队列
+	Decrease	减少
+	Increase	增加

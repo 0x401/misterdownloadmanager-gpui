@@ -16,6 +16,7 @@
 //! | [`downloads`]| the list's page, the properties strip, and the queue behind them  |
 //! | [`settings`] | the three-column preferences pages and their controls            |
 //! | [`bottom_tools`] | the bottom-right speed limit and scheduled task tools        |
+//! | [`pages`]    | the simplified Queues / Scheduler routes kept for later growth   |
 //! | [`overlays`] | the Add sheet and the two dialogs                           |
 //! | [`browser`]  | the extension's native host, its quality menu, and its links     |
 //! | [`files`]    | sizes, ages, file names, and the system's open / trash calls     |
@@ -55,6 +56,7 @@ mod files;
 mod notify;
 mod bottom_tools;
 mod overlays;
+mod pages;
 mod search;
 mod sendto;
 mod settings;
@@ -195,6 +197,12 @@ impl DoneFilter {
 pub enum Route {
     Downloads(View),
     Settings(Section),
+    /// Kept as its own route (the sidebar stays hidden while simplified) so
+    /// the full queue manager can grow back here later.
+    Queues,
+    /// Kept as its own route for the scheduler page; the bottom-right tool
+    /// popover shares its single deadline state.
+    Scheduler,
     Statistics,
 }
 
@@ -930,6 +938,11 @@ fn start_route() -> Route {
     let Ok(value) = std::env::var("MDM_START_ROUTE") else {
         return Route::Downloads(View::Unfinished);
     };
+    match value.as_str() {
+        "scheduler" => return Route::Scheduler,
+        "queues" => return Route::Queues,
+        _ => {}
+    }
     let Some((page, name)) = value.split_once(':') else {
         return Route::Downloads(View::Unfinished);
     };

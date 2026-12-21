@@ -8,6 +8,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+
+use crate::queue::Schedule;
 use serde_json::{Map, Value};
 
 use crate::task::Category;
@@ -242,6 +244,9 @@ pub struct Settings {
     /// When the scheduled task starts all downloads, as Unix seconds.
     #[serde(default)]
     pub schedule_at: Option<u64>,
+    /// The richer per-queue schedule kept for restoring the full Scheduler.
+    #[serde(default)]
+    pub schedule: Schedule,
     /// Folders for categories that do not go to `save_to`.
     pub rules: Vec<CategoryRule>,
     /// Categories created from `--categories` / `MDM_CATEGORIES`, which route
@@ -842,6 +847,7 @@ impl Default for Settings {
             seven_zip_path: String::new(),
             archive_passwords: String::new(),
             schedule_at: None,
+            schedule: Schedule::default(),
             rules: Vec::new(),
             custom_categories: Vec::new(),
             builtin_categories: Vec::new(),
@@ -1759,6 +1765,7 @@ mod tests {
             seven_zip_path: "/usr/local/bin/7z".into(),
             archive_passwords: "one\ntwo".into(),
             schedule_at: Some(1_700_000_000),
+            schedule: Schedule::default(),
             rules: Vec::new(),
             custom_categories: Vec::new(),
             builtin_categories: Vec::new(),

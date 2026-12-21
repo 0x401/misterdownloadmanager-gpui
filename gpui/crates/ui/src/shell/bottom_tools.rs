@@ -346,6 +346,90 @@ impl Shell {
         })
     }
 
+    /// The single-field scheduled-task form shared by the bottom-right
+    /// popover and the simplified `Route::Scheduler` page.
+    pub(crate) fn schedule_form(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let t = *t;
+        let shell = cx.entity();
+        let set_shell = shell.clone();
+        let cancel_shell = shell.clone();
+        let mut form = v_flex()
+            .w_full()
+            .gap(px(10.))
+            .child(
+                div()
+                    .font_semibold()
+                    .text_size(rems(0.875))
+                    .child(tr("Schedule")),
+            )
+            .child(
+                div()
+                    .text_size(rems(0.75))
+                    .text_color(t.text_tertiary)
+                    .child(tr("Start all downloads at")),
+            )
+            .child(
+                h_flex()
+                    .gap(px(8.))
+                    .items_center()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(Input::new(&self.schedule_time).small().w_full()),
+                    )
+                    .child(
+                        Button::new("schedule-time-set")
+                            .label(tr("Set"))
+                            .small()
+                            .primary()
+                            .on_click(move |_, window, cx| {
+                                set_shell.update(cx, |shell, cx| {
+                                    shell.apply_schedule_input(window, cx);
+                                });
+                            }),
+                    ),
+            );
+        if let Some(error) = &self.schedule_error {
+            form = form.child(
+                div()
+                    .text_size(rems(0.75))
+                    .text_color(t.danger)
+                    .child(error.clone()),
+            );
+        }
+        if let Some(seconds) = self.schedule_seconds_left() {
+            form = form.child(menu_divider(&t, px(0.))).child(
+                h_flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(8.))
+                    .child(
+                        div()
+                            .text_size(rems(0.75))
+                            .text_color(t.text_secondary)
+                            .child(format!(
+                                "{} {}",
+                                tr("Starts in"),
+                                Self::format_countdown(seconds)
+                            )),
+                    )
+                    .child(
+                        Button::new("schedule-time-clear")
+                            .label(tr("Cancel schedule"))
+                            .small()
+                            .ghost()
+                            .on_click(move |_, _window, cx| {
+                                cancel_shell.update(cx, |shell, cx| {
+                                    shell.clear_schedule(cx);
+                                });
+                            }),
+                    ),
+            );
+        }
+        form.into_any_element()
+    }
+
     /// The scheduled-task card: one time field, a set button, and the current
     /// countdown with a cancel button once armed.
     pub(crate) fn schedule_popover(
@@ -371,12 +455,9 @@ impl Shell {
             window_h,
         );
         let shell = cx.entity();
-        let set_shell = shell.clone();
-        let cancel_shell = shell.clone();
-        let mut card = v_flex()
+        let card = v_flex()
             .w(width)
             .p(px(14.))
-            .gap(px(10.))
             .rounded(px(10.))
             .bg(t.surface)
             .border_1()
@@ -391,76 +472,7 @@ impl Shell {
                 .spread_radius(px(0.)),
             ])
             .occlude()
-            .child(
-                div()
-                    .font_semibold()
-                    .text_size(rems(0.875))
-                    .child(tr("Schedule")),
-            )
-            .child(
-                div()
-                    .text_size(rems(0.75))
-                    .text_color(t.text_tertiary)
-                    .child(tr("Start all downloads at")),
-            )
-            .child(
-                h_flex().gap(px(8.)).items_center().child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .child(Input::new(&self.schedule_time).small().w_full()),
-                )
-                .child(
-                    Button::new("schedule-time-set")
-                        .label(tr("Set"))
-                        .small()
-                        .primary()
-                        .on_click(move |_, window, cx| {
-                            set_shell.update(cx, |shell, cx| {
-                                shell.apply_schedule_input(window, cx);
-                            });
-                        }),
-                ),
-            );
-        if let Some(error) = &self.schedule_error {
-            card = card.child(
-                div()
-                    .text_size(rems(0.75))
-                    .text_color(t.danger)
-                    .child(error.clone()),
-            );
-        }
-        if let Some(seconds) = active {
-            card = card
-                .child(menu_divider(&t, px(0.)))
-                .child(
-                    h_flex()
-                        .items_center()
-                        .justify_between()
-                        .gap(px(8.))
-                        .child(
-                            div()
-                                .text_size(rems(0.75))
-                                .text_color(t.text_secondary)
-                                .child(format!(
-                                    "{} {}",
-                                    tr("Starts in"),
-                                    Self::format_countdown(seconds)
-                                )),
-                        )
-                        .child(
-                            Button::new("schedule-time-clear")
-                                .label(tr("Cancel schedule"))
-                                .small()
-                                .ghost()
-                                .on_click(move |_, _window, cx| {
-                                    cancel_shell.update(cx, |shell, cx| {
-                                        shell.clear_schedule(cx);
-                                    });
-                                }),
-                        ),
-                );
-        }
+            .child(self.schedule_form(&t, cx));
         dismissible_menu(shell, window_w, window_h, x, y, card.into_any_element(), |shell: &mut Shell| {
             shell.schedule_popover_open = false;
         })

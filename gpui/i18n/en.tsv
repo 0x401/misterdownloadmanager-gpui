@@ -1107,3 +1107,7 @@ menu	Share limits...	Share limits...
 	Cancel schedule	Cancel schedule
 	Scheduled task started all downloads	Scheduled task started all downloads
 	Scheduled task	Scheduled task
+	Unfinished downloads start in the order they were added.	Unfinished downloads start in the order they were added.
+	Queue	Queue
+	Decrease	Decrease
+	Increase	Increase

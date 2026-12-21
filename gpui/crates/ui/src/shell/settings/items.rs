@@ -186,6 +186,26 @@ where
     .keywords(std::iter::once(title).chain(keywords))
 }
 
+/// The concurrency control for Settings → Downloads; the simplified
+/// `Route::Queues` page edits the same setting with its compact stepper.
+pub(crate) fn max_active_field(entity: Entity<Shell>) -> SettingField<f64> {
+    let getter = entity.clone();
+    let setter = entity;
+    SettingField::number_input(
+        NumberFieldOptions {
+            min: mdm_core::settings::MIN_ACTIVE as f64,
+            max: mdm_core::settings::MAX_ACTIVE as f64,
+            step: 1.0,
+        },
+        move |app: &App| app.read_entity(&getter, |shell, _| shell.settings.active() as f64),
+        move |value: f64, app: &mut App| {
+            app.update_entity(&setter, |shell, cx| {
+                shell.set_max_active(value.round() as u32, cx);
+            });
+        },
+    )
+}
+
 /// Global speed cap as a native Dropdown, applying the new cap to live jobs.
 pub(crate) fn speed_item(entity: Entity<Shell>) -> SettingItem {
     let getter = entity.clone();
@@ -755,29 +775,11 @@ fn panels_item(entity: Entity<Shell>) -> SettingItem {
 pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<SettingItem> {
     match section {
         Section::Downloads => vec![
-            {
-                let getter = entity.clone();
-                let setter = entity.clone();
-                SettingItem::new(
-                    tr("Maximum number of simultaneous downloads"),
-                    SettingField::number_input(
-                        NumberFieldOptions {
-                            min: mdm_core::settings::MIN_ACTIVE as f64,
-                            max: mdm_core::settings::MAX_ACTIVE as f64,
-                            step: 1.0,
-                        },
-                        move |app: &App| {
-                            app.read_entity(&getter, |shell, _| shell.settings.active() as f64)
-                        },
-                        move |value: f64, app: &mut App| {
-                            app.update_entity(&setter, |shell, cx| {
-                                shell.set_max_active(value.round() as u32, cx);
-                            });
-                        },
-                    ),
-                )
-                .keywords(["concurrent", "queue", "downloads", "active"])
-            },
+            SettingItem::new(
+                tr("Maximum number of simultaneous downloads"),
+                max_active_field(entity.clone()),
+            )
+            .keywords(["concurrent", "queue", "downloads", "active"]),
             speed_item(entity.clone()),
             // #2674: every speed in Kbit/s, Mbit/s or Gbit/s, decimal as
             // lines are sold; the limit stays one typed in KBytes/s.

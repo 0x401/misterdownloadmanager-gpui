@@ -246,26 +246,28 @@ pub fn stop() {
 
 /// Texts the phone page shows, in the best language it asked for.
 pub fn page_texts(langs: &str) -> mdm_remote::PageTexts {
-    let i = crate::i18n::i18n();
     let lang = langs
         .split(',')
         .map(|t| t.split(';').next().unwrap_or("").trim())
         .filter(|t| !t.is_empty())
-        .find_map(|t| i.match_tag(t))
+        .find_map(crate::i18n::lang_from_tag)
         .unwrap_or_else(crate::i18n::lang);
     let mut texts = std::collections::BTreeMap::new();
     for source in PAGE {
-        texts.insert((*source).to_owned(), i.t(lang, source).to_owned());
+        texts.insert(
+            (*source).to_owned(),
+            crate::i18n::t_in(lang, source).to_owned(),
+        );
     }
     for unit in UNITS {
         texts.insert(
             format!("unit:{unit}"),
-            i.tc(lang, "unit", unit).to_owned(),
+            crate::i18n::tc_in(lang, "unit", unit).to_owned(),
         );
     }
     mdm_remote::PageTexts {
-        lang: i.code(lang).to_owned(),
-        rtl: i.rtl(lang),
+        lang: lang.code().to_owned(),
+        rtl: false,
         texts,
     }
 }
@@ -341,14 +343,12 @@ mod tests {
 
     #[test]
     fn a_page_text_keeps_the_code_and_marks_right_to_left() {
-        let i = crate::i18n::i18n();
-        let lang = i
-            .match_tag("zh-hans")
+        let lang = crate::i18n::lang_from_tag("zh-hans")
             .unwrap_or_else(crate::i18n::lang);
         let texts = page_texts("zh-hans");
-        assert_eq!(texts.lang, i.code(lang));
+        assert_eq!(texts.lang, lang.code());
         assert!(!texts.rtl);
-        assert_eq!(texts.texts["More"], i.t(lang, "More"));
+        assert_eq!(texts.texts["More"], crate::i18n::t_in(lang, "More"));
         assert!(texts.texts.contains_key("unit:{n} MB"));
     }
 

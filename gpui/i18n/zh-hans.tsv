@@ -1,168 +1,1101 @@
-# Mister Download Manager: the GPUI interface's own texts (gpui/crates/core/build.rs).
-# Only the rows the shared catalogs (i18n/) do not have: everything else is looked up
-# there, so a translation upstream already made is never copied here.
-# context	source	translation
-	A portable copy writes nothing outside its folder, so it can't start with the system.	便携模式不写系统目录，无法设置开机启动。
-	Actions	操作
-	Agent written, but launchctl could not run: {why}	配置已写入，但无法调用 launchctl：{why}
-	Agent written, but launchctl did not load it: {why}	配置已写入，但 launchctl 没有立即加载：{why}
-	Audio {count}	音频 {count}
-	Browser capture	浏览器捕获
-	Checksum	校验和
-	Choose the folder to save in	选择保存文件夹
-	Choose the quality again after a restart	重启后需重新选择画质下载
-	Days	星期
-	Extension	扩展
-	Extracted to {folder}	已解压到 {folder}
-	Follow	跟随
-	Follow the global limit	跟随全局
-	Install	安装
-	Keep	保留
-	Link	链接
-	No home folder was found.	找不到用户主目录。
-	No limit	不限
-	No longer starts with the system.	已取消开机启动。
-	Not set	未设置
-	Password (optional)	密码（可选）
-	Paste a link, or press “＋ New” at the top right	粘贴一个链接，或点右上角「＋ 新建」
-	Progress	进度
-	Register	注册
-	Script	脚本
-	Starts with the system from now on.	已设置开机启动。
-	Switch to dark mode	切换到深色模式
-	Switch to light mode	切换到浅色模式
-	System	系统设置
-	The folder to extract into is unclear	无法确定解压目录
-	The video download could not start	无法开始视频下载
-	This platform has no launch at startup yet.	这个平台尚未接入开机启动。
-	Thread: {thread}\nWhere: {where}\n\n{payload}\n\n{backtrace}	线程：{thread}\n位置：{where}\n\n{payload}\n\n{backtrace}
-	Time: {time}	时间：{time}
-	Total speed ↓ {rate}	总速度 ↓ {rate}
-	Username (optional)	用户名（可选）
-	Video {count}	视频 {count}
-	autostart	自启动
-	concurrent	并发
-	convert	转换
-	join	合并
-	private	无痕
-	site	域名
-	{active} at a time · {waiting} waiting	同时下载 {active} · 排队 {waiting}
-	{active} downloading · {queued} queued	{active} 个下载中 · {queued} 排队
-	{shown} shown · {selected} selected	{shown} 项 · 已选 {selected}
-	⌘F to search the settings	⌘F 搜索设置
-@plural	{n} day|{n} days	{n} 天
-@plural	{n} day ago|{n} days ago	{n} 天前
-@plural	{n} hour ago|{n} hours ago	{n} 小时前
-@plural	{n} minute ago|{n} minutes ago	{n} 分钟前
-@plural	{n} month ago|{n} months ago	{n} 个月前
-@plural	{n} second|{n} seconds	{n} 秒
-	Toggle priority	切换优先级
-	Start the gallery again after a restart	重启后请重新开始这个图库下载
-	Start the torrent again after a restart	重启后请重新开始这个种子下载
-	{count} of {total} files	已选择 {count} / {total} 个文件
-	No files selected	未选择文件
-	Account name (optional)	账户名称（可选）
-	API key or user:password	API 密钥或 用户名:密码
-	Check and add	检查并添加
-	Type this code at:	在此网址输入此代码：
-	Account added.	账户已添加。
-	Fill in the site and user.	请填写网站和用户名。
-	This service signs in with its API key.	此服务使用 API 密钥登录。
-	example.com or *.example.com/path	example.com 或 *.example.com/路径
-	Password or access token	密码或访问令牌
-	Allow local programs to control downloads	允许本机程序控制下载
-	Device forgotten.	设备已移除。
-	Installing Node.js…	正在安装 Node.js…
-	Keep subtitles beside the video	字幕与视频放在一起
-	No videos selected	未选择视频
-	Added {count} videos	已添加 {count} 个视频
-	This is a playlist: open it in the app to choose its videos	这是一个播放列表：请在应用中打开以选择视频
-	Scale:	比例：
-	Ban this peer	封禁此节点
-	Copy all addresses to clipboard	复制全部地址到剪贴板
-	Your system's yt-dlp may be out of date; MDM updates its own copy.	系统自带的 yt-dlp 可能已过期；MDM 会自动更新自带的副本。
-	Start all	全部开始
-	Sort by time	按时间排序
-	Recycle bin	回收站
-	The recycle bin is empty	回收站是空的
-	Sort by status	按状态排序
-	Sort by name	按名称排序
-	Sort by size	按大小排序
-	By time	按时间
-	By status	按状态
-	By name	按名称
-	By size	按大小
-	Ascending	升序
-	Descending	降序
-	Start task	开始任务
-	Pause task	暂停任务
-	Play video	播放视频
-	Open file	打开文件
-	Move to recycle bin	放入回收站
-	Restore task	还原任务
-	Delete task	删除任务
-	Clear invalid tasks	清除失效任务
-	Empty recycle bin	清空回收站
-	Time	时间
-	Open folder	打开文件夹
-	Software	软件
-	Delete invalid task	删除失效任务
-	Deleted	已删除
+# Mister Download Manager (GPUI): Simplified Chinese catalog.
+# This workspace's own translations; nothing here is read from the upstream i18n/.
+# Columns: context<TAB>English source<TAB>translation. Context is empty, a name
+# such as "menu" or "extension", or @plural (source "one|other", one Chinese form).
+	(empty)	（空）
+	(separate by spaces; * matches anything)	（用空格分隔；* 匹配任意内容）
+	(separate names by spaces)	（用空格分隔名称）
 	({n} file)	(共{n}个文件)
 	({n} files)	(共{n}个文件)
-	File list ({n})	文件列表({n})
-	Remaining {m} min {s} sec	剩余{m}分{s}秒
-	Remaining {h} h {m} min {s} sec	剩余{h}时{m}分{s}秒
-	No files	没有文件
-	Details	属性详情
-	Created at	创建时间
-	Storage location	存储位置
-	Resource size	资源大小
-	Torrent details	种子信息
-	Task details	任务详情
-	Export unfinished download...	导出未完成的下载...
-	Import unfinished download...	导入未完成的下载...
-	Download selected files	下载选中文件
-	Paste one or more links here, one per line	请粘贴下载链接，每行一个
-	New task	新建任务
-	Please enter a download link	请输入下载链接
-	Torrent, video and gallery links can only be added one at a time	种子、视频和图库链接一次只能添加一个
-	Download to local folder:	下载到本地:
-	Select local folder	选择本地目录
-	Folder name:	文件夹名称:
-	File name:	文件名:
+	.torrent file	.torrent 文件
+	7-Zip program	7-Zip 程序
+	720p	720p
+	7z and RAR archives are extracted by 7-Zip ({path}).	7z 和 RAR 压缩包由 7-Zip（{path}）解压。
+	7z and RAR archives need 7-Zip (7-zip.org), which isn't installed.	7z 和 RAR 压缩包需要 7-Zip（7-zip.org），但尚未安装。
+	7z and RAR archives need 7-Zip, which isn't installed	7z 和 RAR 压缩包需要 7-Zip，但尚未安装
+	A file with this name is already there:	同名文件已存在：
+	A paired device's name or id	已配对设备的名称或 ID
+	A portable copy writes nothing outside its folder, so it can't start with the system.	便携模式不写系统目录，无法设置开机启动。
+	A problem with the disk	磁盘出现问题
+	A secret of at least 16 characters	至少 16 个字符的密钥
+	A single-file torrent keeps its name	单文件种子保留原文件名
+	A tracker on this computer or the local network is never contacted: {line}	不会连接本机或本地网络上的 Tracker：{line}
+	Accept incoming connections	接受传入连接
+	Account added.	账户已添加。
+	Account name (optional)	账户名称（可选）
+	Accounts	账户
+	Add	添加
+	Add .torrent files from the watched folder without asking	从监视文件夹添加 .torrent 文件时不询问
+	Add a field	添加字段
+	Add a rule	添加规则
+	Add batch download	添加批量下载
+	Add batch download from clipboard	从剪贴板批量添加下载
+	Add browser...	添加浏览器...
 	Add BT	添加 BT
-	Batch add tasks	批量添加任务
-	File	文件
-	Automatically parse torrent and video links in the new task dialog	自动解析新建任务中的种子和视频链接
-	BT task	BT 任务
-@plural	Selected {n} file|Selected {n} files	已选中 {n} 个文件
-@plural	Selected {n} file, {size}|Selected {n} files, {size}	已选中{n}个文件, 共 {size}
-	Image	图片
-	When adding multiple download links, make sure there is only one link per line.	添加多个下载链接时，请确保每行只有一个链接。
-	New BT task	新建BT任务
-	Disk free: {size}	磁盘剩余: {size}
-	Store to local:	存储到本地:
-	Download to local:	下载到本地:
-	File name column	文件名称
-@plural	Selected {n} file, {size} total|Selected {n} files, {size} total	已选中{n}个文件，共{size}
-	File name	文件名
-	Download to:	下载到:
-	Store to:	存储到:
-	Desktop	桌面
-	Movies	影片
-	Documents	文稿
-	Are you sure you want to permanently delete the selected task?	您确定要永久删除当前选中的任务吗？
-	You cannot undo this action	您不能撤销此操作
+	Add category	添加类别
+	Add downloads to the queue pane	将下载任务添加到队列面板
+	Add link	添加链接
+	Add new download	添加新下载任务
+	Add peers	添加节点
+	Add the .torrent files saved in this folder:	添加保存在此文件夹中的 .torrent 文件：
+	Add the duplicate and overwrite the existing file	添加重复项并覆盖现有文件
+	Add the duplicate with a numbered file name	添加重复下载，并使用带编号的文件名
+	Add them without asking	不询问直接添加
+	Add them without asking (every file, to the Torrents folder)	不询问直接添加（所有文件，保存到 Torrents 文件夹）
+	Add to queue	添加到队列
+	Add trackers	添加 Tracker
+	Add trackers...	添加跟踪器...
+	Added from the watched folder ({file})	已从监视文件夹添加（{file}）
+	Added {count} videos	已添加 {count} 个视频
+	Added.	已添加。
+	Added. MDM is reading the torrent: it joins the list in a moment.	已添加。MDM 正在读取种子，稍后加入列表。
+	Address	地址
+	Address or magnet link	地址或磁力链接
+	Address to send	发送地址
+	Addresses not downloaded automatically	不自动下载的地址
+	Addresses separated by spaces, for example a.com *.a.com; empty takes files from every site	地址之间用空格分隔，例如 a.com *.a.com；留空表示从所有站点获取文件
+	Addresses torrents never connect to, one a line:	Torrent 绝不连接的地址，每行一个：
+	Advanced browser integration	高级浏览器集成
+	Advanced browser integration is on	高级浏览器集成已启用
+	Agent written, but launchctl could not run: {why}	配置已写入，但无法调用 launchctl：{why}
+	Agent written, but launchctl did not load it: {why}	配置已写入，但 launchctl 没有立即加载：{why}
+	All	全部
+	All Downloads	所有下载任务
+	all downloads	全部下载
+	All the uploader's	上传者提供的所有字幕
+	All time	全部时间
+	Allow local programs to control downloads	允许本机程序控制下载
+	Allow web pages to call it	允许网页调用它
+	already being downloaded: {path}	已在下载中：{path}
+	Already in the download list	已在下载列表中
 	Also delete local files	同时删除本地文件
+	Also import the settings (you see each change before it is made)	同时导入设置（应用前可查看每项更改）
+	Also listen on the local network	同时在局域网内监听
+	Also take files the browser would open	同时接管浏览器将要打开的文件
+	Also take files the browser would open (PDF, music, video)	同时下载浏览器会打开的文件（PDF、音乐、视频）
+	Always into a folder named after it	始终解压到同名文件夹
+	Another file or folder of this torrent is already named {name}	此种子中的另一个文件或文件夹已命名为 {name}
+	Answer aria2 RPC calls	应答 aria2 RPC 调用
+	API key or user:password	API 密钥或 用户名:密码
+	API key, or user:password	API 密钥，或 用户名:密码
+	Apply {n} of {total}	应用 {n} 项 (共 {total} 项)
+	Archive password	压缩包密码
+	Archive passwords	压缩包密码
+	Archives	压缩包
+	Are you sure you want to delete "{name}" from Mister Download Manager list of downloads?	确定要从 Mister Download Manager 下载列表中删除“{name}”吗？
+	Are you sure you want to permanently delete the selected task?	您确定要永久删除当前选中的任务吗？
+	aria2 RPC	aria2 RPC 服务
+	As in Options	与“选项”中设置的相同
+	Ascending	升序
+	Ask before deleting downloads	删除下载前询问
+	Asked at once; forgotten once the torrent engine stops.	立即请求；种子引擎停止后即清除。
+	Asking the service...	正在请求服务...
+	association	关联
+	Audio	音频
+	Automatic	自动
+	Automatic (by file type)	自动（按文件类型）
+	Automatically parse torrent, video and gallery links in the new task dialog	自动解析新建任务中的种子、视频和图库链接
+	Automatically start downloading the following file types:	自动开始下载以下文件类型：
+	Automation API	自动化 API
+	autostart	自启动
+	Average speed	平均速度
+	Average speed:	平均速度：
+	Ban this peer	封禁此节点
+	Ban this peer in a torrent's Peers tab adds one. A line taken away is lifted when no torrent is running.	在种子的“用户”选项卡中选择“封禁此用户”可添加一项。移除的项将在没有种子运行时解除封禁。
+	Banned peers	已封禁的用户
+	Banned peers...	已封禁的用户...
+	batch	批量
+	Batch add tasks	批量添加任务
+	bits	比特
+	Block the addresses in this list (P2P or eMule format):	阻止此列表中的地址（P2P 或 eMule 格式）：
+	Blocklist address	屏蔽列表地址
+	Browse	浏览
+	Browse...	浏览...
+	Browser	浏览器
+	browser	浏览器
+	Browser capture	浏览器捕获
+	Browser profile for video sites' cookies	视频站点 Cookie 使用的浏览器配置文件
+	Browser-like connection	模拟浏览器连接
+	Browsers to capture downloads from	要捕获下载的浏览器
+	Built-in category changes	内置分类修改
+	Busiest day:	下载量最多的一天：
+	Button size	按钮大小
+	Button size:	按钮大小：
+	By category	按分类
+	By kind	按类型
+	By name	按名称
+	By size	按大小
+	By status	按状态
+	By time	按时间
+	Can't be read here: left as it is	当前版本无法读取：保留原样
+	Cancel	取消
+	Cancelled	已取消
+	cannot connect to the server	无法连接到服务器
+	Cannot read the file: {error}	无法读取文件：{error}
+	cannot resume: {detail}	无法续传：{detail}
+	capture	捕获
+	Capture downloads from the following browsers:	从以下浏览器捕获下载：
+	Category	类别
+	Category folder	类别文件夹
+	Category folder rules	分类文件夹规则
+	Category properties	类别属性
+	Certificate (SHA-256)	证书 (SHA-256)
+	Change folder for "{category}" category on last selected	上次选择下载时更改“{category}”类别的文件夹
+	Channel	频道
+	chapters	章节
+	Check again	重新检查
+	Check and add	检查并添加
+	Checking the new address ({host})...	正在检查新地址 ({host})...
+	Checking the program...	正在检查程序...
+	Checksum	校验和
+	Choose a .torrent file	选择 .torrent 文件
+	Choose the cookie file	选择 Cookie 文件
+	Choose the cookie file: until then, no cookies are used.	选择 Cookie 文件：在此之前不会使用任何 Cookie。
+	Choose the folder to save in	选择保存文件夹
+	Choose the quality again after a restart	重启后需重新选择画质下载
+	Choose the subtitles to save	选择要保存的字幕
+	Choose {name}	选择 {name}
+	Chrome	Chrome
+	Clear	清空
+	Clear invalid tasks	清除失效任务
+	Clipboard	剪贴板
+	Close	关闭
+	Code	配对码
+	column	列
+	Compact	紧凑
+	Complete	已完成
+	complete	完成
+	Compressed	压缩包
+	concurrent	并发
+	Confirm	确认
+	Confirm before deleting downloads	删除下载任务前确认
+	Connect over uTP too (UDP)	也通过 uTP 连接（UDP）
+	Connecting...	正在连接...
+	Connection	连接
+	Connection settings	连接设置
+	Connection...	连接...
+	Connections	连接数
+	Context	上下文
+	convert	转换
+	Cookie file for video sites	视频站点的 Cookie 文件
+	Cookies for video sites	视频网站的 Cookie
+	Copied to the clipboard.	已复制到剪贴板。
+	Copied. Paste them in the other MDM with Paste text.	已复制。在另一个 MDM 中使用“粘贴文本”即可导入。
+	Copy	复制
+	Copy all addresses to clipboard	复制全部地址到剪贴板
+	Copy as text	复制为文本
+	Copy link	复制链接
+	Could not check that address: {error}	无法检查该地址：{error}
+	Couldn't extract	无法解压
+	Couldn't extract {name}: {why}	无法解压 {name}：{why}
+	Couldn't test {name}: {why}	无法测试 {name}：{why}
+	Create a folder for this torrent	为此种子创建文件夹
+	Created at	创建时间
+	Custom categories	自定义分类
+	Custom trackers	自定义 Tracker
+	Customize keys to prevent or force downloading with MDM	自定义按键以阻止或强制使用 MDM 下载
+	Customize MDM Download panels in browsers	自定义浏览器中的 MDM 下载面板
+	Customize MDM menu items in context menu of browsers	自定义浏览器上下文菜单中的 MDM 菜单项
+	Daily	每日
+	Data downloaded:	已下载数据量：
+	Data per day	每日数据量
+	Data per month	每月数据量
+	Date	日期
+	Days	星期
+	Debrid accounts	Debrid 账户
+	Debrid service accounts	Debrid 服务账户
+	Default	默认
+	Default download directory for "{category}" category	“{category}”类别的默认下载目录
+	Default max. conn. number	默认最大连接数
+	Delete	删除
+	Delete category	删除类别
+	Delete every download counted in the statistics, for all periods? This can't be undone. The downloads in the list and their files stay as they are.	要删除所有时期内统计到的所有下载吗？此操作无法撤销。列表中的下载任务及其文件将保持不变。
+	Delete files for good instead of moving them to the Trash	永久删除文件，而不是移到废纸篓
+	Delete files for good, without the Recycle Bin	永久删除文件，不移入回收站
+	Delete files for good, without the Trash	永久删除文件，不移入废纸篓
+	Delete invalid task	删除失效任务
+	Delete Missing	删除缺失任务
 	Delete now	立即删除
+	Delete task	删除任务
+	Delete the category "{category}"? Its files stay where they are.	要删除类别“{category}”吗？文件将保留在原位置。
+	Delete the file too	同时删除文件
+	Deleted	已删除
+	Descending	降序
+	Desktop	桌面
+	Details	属性详情
+	Device	设备
+	Device forgotten.	设备已移除。
+	dialog	对话框
+	Different file: size is {got}, expected {expected}.	文件不一致：实际大小为 {got}，应为 {expected}。
+	disk error: {error}	磁盘错误：{error}
+	Disk free: {size}	磁盘剩余: {size}
+	Do not start downloading, only add files to the queue	不开始下载，只将文件添加到队列
+	Documents	文稿
+	Don't show pop-ups while a full-screen app or presentation is running	当全屏应用或演示文稿正在运行时，不显示弹出窗口
+	Don't show this again	不再显示此信息
+	Don't show this dialog again	不再显示此对话框
+	Don't start downloading automatically from the following addresses:	不从以下地址自动开始下载：
+	Don't start downloading automatically from the following sites:	不从以下站点自动开始下载：
+	Don't take files smaller than (KB, 0 = any size):	不下载小于以下大小的文件（KB，0 = 任意大小）：
+	Download	下载
+	Download "{name}" again from the start? A finished file is replaced when the new download completes.	要从头重新下载“{name}”吗？新下载完成后，将替换已完成的文件。
+	Download a gallery	下载图库
+	Download complete	下载完成
+	Download failed	下载失败
+	Download link	下载链接
+	Download Now	立即下载
+	Download panels	下载面板
+	Download panels in browsers	浏览器中的下载面板
+	Download progress	下载进度
+	Download selected files	下载选中文件
+	Download to:	下载到:
+	Download video chapters	下载视频章节
+	Downloaded	已下载
+	Downloading	正在下载
+	Downloading MDM's own copy...	正在下载 MDM 自带的 yt-dlp...
+	Downloads	下载
+	Downloads in progress	正在进行的下载任务
+	Dropped links	拖放的链接
+	duplicate	重复
+	Duplicate download link	重复的下载链接
+	early	提前
+	Edit list ...	编辑列表...
+	Edit tracker	编辑 Tracker
+	Edit...	编辑...
+	Embed chapters	嵌入章节
+	Empty recycle bin	清空回收站
+	Empty: the browser's, or the one set in Options	留空：使用浏览器设置，或“选项”中设置的
+	Encrypt	加密
+	Encrypted	已加密
+	Encryption	加密
+	Encryption:	加密：
+	Enter a number of minutes above 0	请输入大于 0 的分钟数
+	Enter a peer's address and port, one a line	输入 Peer 的地址和端口，每行一个
+	Enter a share ratio above 0, such as 1.50	请输入大于 0 的分享率，例如 1.50
+	Enter a tracker's address, one a line	输入 Tracker 地址，每行一个
+	Error	错误
+	Event	事件
+	Every download in this file is in your list already.	此文件中的所有下载任务已在列表中。
+	Every local network address	每个本地网络地址
+	example.com or *.example.com/path	example.com 或 *.example.com/路径
+	Excluded file names	排除的文件名
+	Exit	退出
+	exit	退出
+	Exit MDM when all downloads finish	所有下载完成后退出 MDM
+	Exit now	立即退出
+	Expected checksum (MD5, SHA-1, SHA-256, SHA-512 or CRC32):	预期校验和（MD5、SHA-1、SHA-256、SHA-512 或 CRC32）：
+	Export / Import settings	导出/导入设置
+	Export download list	导出下载列表
+	Export settings	导出设置
+	Export to a file...	导出到文件...
+	Export unfinished download	导出未完成的下载
+	Export unfinished download...	导出未完成的下载...
+	Export...	导出...
+	Extend the availability of Manifest 2 Chrome extensions	延长 Manifest 2 Chrome 扩展的可用期限
+	Extension	扩展
+	Extensions separated by spaces, for example MP4 MKV R0*	扩展名用空格分隔，例如 MP4 MKV R0*
+	Extract	解压
+	Extract archives automatically	自动解压压缩包
+	Extract archives when their download completes	下载完成后解压压缩包
+	Extract into a folder named after the archive	解压到以压缩包命名的文件夹
+	Extracted to {folder}	已解压到 {folder}
+	Failed	失败
+	Failed:	失败：
+	Fastest download:	最快下载：
+	File list ({n})	文件列表({n})
+	File name	文件名
+	File name column	文件名称
+	File names	文件名
+	File types	文件类型
+	File types downloaded automatically	自动下载的文件类型
+	File types:	文件类型：
+	Files	文件
+	files	文件
+	Files finished:	已完成下载数：
+	Files named like these start unticked (*.lnk, *.exe), one a line:	符合以下名称格式的文件默认不勾选 (*.lnk, *.exe)，每行一个：
+	files of its names are already in {folder}	同名文件已存在于 {folder}
+	Fill in the site and user.	请填写网站和用户名。
+	Find 7-Zip automatically	自动查找 7-Zip
+	Find peers on the local network	在本地网络中查找节点
+	Find peers through the DHT	通过 DHT 查找节点
+	finish	完成
+	Finished	已完成
+	Finished:	完成时间：
+	First file: {name}	第一个文件：{name}
+	Folder	文件夹
+	Folder:	文件夹：
+	Follow	跟随
+	Follow the global limit	跟随全局
+	For every torrent added from now on; RSS rules leave these files out.	适用于今后添加的所有种子；RSS 规则会排除这些文件。
+	Forget this device	忘记此设备
+	Forget this device? It needs a new code to connect again.	要忘记此设备吗？再次连接需要新的配对码。
+	free account: links need premium	免费账户：链接需要高级账户
+	Friday	星期五
+	From a file:	从文件：
+	From browser:	来自浏览器：
+	FTP	FTP
+	Full	完整
+	full screen	全屏
+	Galleries	图库
+	gallery	图库
+	gallery-dl can download this gallery's files.	gallery-dl 可以下载此图库的文件。
+	gallery-dl is not installed (Add URL with a gallery's address installs it)	gallery-dl 未安装（通过“添加 URL”添加图库地址即可安装）
+	General	常规
+	Goes on after the download finishes	下载完成后继续做种
+	Goes on after the download finishes, until a share ratio of {ratio}	下载完成后继续，直到分享率达到 {ratio}
+	Have	已下载
+	Headers	标头
+	Help	帮助
+	Helpers	帮助程序
+	Helpers' folder	辅助程序文件夹
+	Hibernate	休眠
+	High	高
+	Hold Alt while clicking a link to let the browser download it instead of Mister Download Manager.	单击链接时按住 Alt 键，可让浏览器而非 Mister Download Manager 下载。
+	Hold pop-ups while full-screen	全屏时暂停弹窗
+	Home	主页
+	How to fix it	如何修复
+	How to install one	如何安装
+	If a duplicate download link is added:	如果添加了重复的下载链接：
+	If existing file is complete, show download complete dialog; otherwise resume it.	如果现有文件已完成，则显示下载完成对话框；否则续传。
+	Ignore file modification time changes when resuming a download	续传时忽略文件修改时间的变化
+	Ignore the server's last-modified time	忽略服务器的最后修改时间
+	Image	图片
+	image	图片
+	Import	导入
+	Import download list	导入下载列表
+	Import from a file...	从文件导入...
+	Import settings	导入设置
+	Import unfinished download	导入未完成的下载
+	Import unfinished download...	导入未完成的下载...
+	Include request headers and cookies	包含请求头和 Cookie
+	Info hash	信息哈希
+	Install	安装
+	Install ffmpeg	安装 ffmpeg
+	Install gallery-dl	安装 gallery-dl
+	Install Node.js	安装 Node.js
+	Install yt-dlp	安装 yt-dlp
+	Installing Node.js…	正在安装 Node.js…
+	Installing the video tool…	正在安装视频工具…
+	Into a folder named after it, when it holds several things	包含多个项目时，放入以压缩包命名的文件夹
+	It comes into the list stopped: Resume goes on from where it stopped. If the file changed on the server since, it starts again from the beginning.	导入后将处于停止状态：点击“继续”即可从断点处继续下载。如果服务器上的文件在此期间发生变化，则将重新从头开始下载。
+	It couldn't be renamed on the disk: {error}	无法在磁盘上重命名：{error}
+	It goes on until you stop it.	将持续做种，直到您手动停止。
+	It holds request headers or cookies (private data, sign-ins) from the computer it was exported on: they are used for this download only.	其中包含导出该任务的计算机上的请求头或 Cookie（隐私数据、登录信息）：这些信息仅用于此下载任务。
+	it is not an archive MDM extracts	不是 MDM 支持解压的压缩包
+	it needs a password	需要密码
+	It pauses on mobile data, hotspots and other metered connections.	在移动数据、热点和其他按流量计费的连接上会自动暂停。
+	It stops by itself after sharing for {time}.	做种时长达到 {time} 后将自动停止。
+	It stops by itself at a share ratio of {ratio} (sent ÷ downloaded).	分享率达到 {ratio}（已上传 ÷ 已下载）时将自动停止。
+	It stops by itself once it has sent as much as you downloaded (a share ratio of 1.00).	上传量达到下载量（分享率达到 1.00）时将自动停止。
+	It uploads at most {speed}.	最大上传速度为 {speed}。
+	It uses at most half of your upload speed, so browsing and calls stay fast.	最多占用您上传速度的一半，以保证网页浏览和通话顺畅。
+	Its address isn't a web or FTP address (http, https, ftp), so it isn't imported.	其地址不是网页或 FTP 地址 (http, https, ftp)，因此未导入。
+	Its data is damaged (it doesn't read back as it was written), so it isn't imported.	其数据已损坏（读取内容与写入内容不一致），因此未导入。
+	its files could not be written: {error}	无法写入其文件：{error}
+	Its own limits:	自定义限制：
+	Its sizes don't add up (the parts it lists don't match the data in it), so it isn't imported.	其大小不符（列出的分块与其中的数据不一致），因此未导入。
+	JavaScript	JavaScript
+	join	合并
+	KBytes/sec	KB/秒
+	Keep	保留
+	Keep download statistics	保留下载统计数据
+	Keep private-window downloads in the list	将隐私窗口下载保留在列表中
+	Keep running when closing the window	关闭窗口时保持运行
+	Keep sharing torrents after they finish	下载完成后继续做种
+	Keep sharing was asked and answered	已询问并回答是否继续做种
+	Keep subtitles beside the video	字幕与视频放在一起
+	Keep the archive after extracting	解压后保留压缩包
+	Kept on this computer only.	仅保留在此计算机上。
+	Kept with the torrent, after the trackers it has.	随种子保存，排在现有 Tracker 之后。
+	Kept with the torrent, in the tracker's place. Empty, it is removed.	随种子一起保存，替代原 Tracker。留空则将其移除。
+	Keys	按键
+	Keys...	按键...
+	Language	语言
+	Largest file:	最大文件：
+	Last 30 days	过去 30 天
+	Last 7 days	过去 7 天
+	Later	稍后
+	later	稍后
+	Launch Mister Download Manager on startup	开机时运行 Mister Download Manager
+	Leave magnet links to another program	将磁力链接交由其他程序处理
+	Let phones and computers on the local network control MDM	允许本地网络上的手机和电脑控制 MDM
+	Limit uploading for all torrents to	将所有种子的上传速度限制为
+	Line {line}: a header's name has letters, digits and dashes only	第 {line} 行：标头名称只能包含字母、数字和短划线
+	Line {line}: Mister Download Manager sets {name} itself	第 {line} 行：Mister Download Manager 会自行设置 {name}
+	Line {line}: the value has a character a header can't hold	第 {line} 行：值包含标头不能包含的字符
+	Line {line}: write a header as Name: value	第 {line} 行：请将标头写为 Name: value
+	link	链接
+	Listen on:	侦听：
+	Listening port	监听端口
+	Listing the videos: {n}	正在列出视频：{n}
+	Listing the videos: {n} of {total}	正在列出视频：{n} / {total}
+	Local automation API	本地自动化 API
+	Locate file	定位文件
+	Looking for peers...	正在查找节点...
+	Looking up the gallery…	正在解析图库…
+	Magnet	磁力链接
+	Main download queue	主下载队列
+	Manifest	Manifest
+	Manual proxy/socks configuration	手动代理/SOCKS 配置
+	Map the port on the router (UPnP)	在路由器上映射端口（UPnP）
+	Mark downloaded files	标记下载的文件
+	Mark downloaded files as coming from the internet	将下载的文件标记为来自互联网
+	Maximum	最高
+	Maximum number of connections	最大连接数
+	Maximum number of downloads at the same time	同时下载的最大任务数
+	Mbit	Mbit
+	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	MDM 无法将文件保存到辅助程序文件夹 ({folder})，因此无法在该处下载或更新 yt-dlp、ffmpeg 及其它辅助程序，视频可能无法下载。请检查您的用户账户是否有写入权限以及磁盘是否有可用空间，然后点击“重新检查”。
+	MDM can't write to this folder ({error}). Choose another folder.	MDM 无法写入此文件夹 ({error})。请选择其他文件夹。
+	MDM cannot download this address.	MDM 无法下载此地址。
+	MDM checked again: it is still so.	MDM 已重新检查：问题仍然存在。
+	MDM could not add it.	MDM 无法添加。
+	MDM could not do it.	MDM 无法执行此操作。
+	MDM does not answer. Check that it is running and on the same network.	MDM 没有响应。请检查它是否正在运行，并处于同一网络。
+	MDM does not answer. Trying again...	MDM 没有响应。正在重试...
+	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.	MDM 未找到存放其数据的文件夹（用户文件夹中的应用程序数据），因此没有位置存放 yt-dlp、ffmpeg 及其他辅助程序，视频将无法下载。请检查您的用户文件夹是否存在且可写入，然后点击“重新检查”。
+	MDM has no copy for this system: install it, or use another program	MDM 没有适用于此系统的副本：请安装，或使用其他程序
+	MDM has no copy for this system: install Node.js or Deno, or use another program	MDM 没有适用于此系统的副本：请安装 Node.js 或 Deno，或使用其他程序
+	MDM has no data folder	MDM 没有数据文件夹
+	MDM shows no code now. Click Pair a device there first.	MDM 现在没有显示配对码。请先点击“配对设备”。
+	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	MDM 辅助程序文件夹 ({folder}) 所在的磁盘驱动器禁止运行程序（挂载了 noexec），导致 yt-dlp、ffmpeg 和 MDM 的其它辅助程序无法启动，视频将无法下载。请重新挂载该驱动器且不带 noexec 选项，或将 MDM 数据文件夹指定在其它驱动器上启动 (MDM_DATA_DIR)，然后点击“重新检查”。
+	Measured for 30 seconds the first time a torrent shares on each network.	每个网络首次开始 Torrent 做种时测量 30 秒。
+	Measured upload speeds	实测上传速度
+	Measured {speed}, held back by your limit above: your limit applies.	测得 {speed}，受限于上方设置的限速：将以您的限速为准。
+	Measured: {speed}. Torrents upload at most {cap}.	测得：{speed}。Torrent 最大上传速度为 {cap}。
+	Menu	菜单
+	menu bar	菜单栏
+	Metered	按流量计费
+	Minimize	最小化
+	Minimize to the notification area	最小化到通知区域
+	minutes	分钟
+	Mirrors, other addresses of the same file, one a line:	镜像（同一文件的其他地址，每行一个）：
+	Missing	缺失
+	Mister Download Manager	Mister Download Manager
+	Mister Download Manager crash report	Mister Download Manager 崩溃报告
+	Mister Download Manager will exit in {n} seconds.	Mister Download Manager 将在 {n} 秒后退出。
+	Mister Download Manager's own copy, version {version}	Mister Download Manager 自带副本，版本 {version}
+	Monday	星期一
+	More	更多
+	Most common failure reasons	最常见的失败原因
+	Most: {size}	最高：{size}
+	Move to recycle bin	放入回收站
 	Moved to Recycle Bin	已移动到回收站
+	Movies	影片
+	Music	音乐
+	Name	名称
+	Name the files to leave out, without ! or -: {line}	指定要排除的文件名，不包含 ! 或 -：{line}
+	Name, *.srt or /regex/	名称、*.srt 或 /regex/
+	Name:	名称：
+	network	网络
+	network error	网络错误
+	Never included: passwords and sign-ins (they stay in the system's keychain), addresses that carry a sign-in or a private key, the download list, and what belongs to this computer, such as window positions and trusted certificates.	绝不包含：密码和登录凭据（保留在系统密钥链中）、包含登录凭据或私钥的地址、下载列表，以及专属于此计算机的内容（例如窗口位置和受信任的证书）。
+	Never show it on these sites:	从不在这些网站上显示：
+	New	新建
+	New BT task	新建BT任务
+	New image download task	新建图片下载任务
+	New name for {name}:	{name} 的新名称：
+	New queues: {queues}. New categories: {categories}.	新增队列：{queues}。新增分类：{categories}。
+	New secret	新建密钥
+	New task	新建任务
+	new task	新建任务
+	New video download task	新建视频下载任务
+	No browser's extension has connected yet	尚无浏览器扩展连接
+	no data folder	无数据文件夹
+	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.	剪贴板中未找到下载链接。请复制包含 http、https、ftp 或 magnet 链接的文本，然后重试。
+	No downloads are running	没有正在运行的下载
+	No downloads here.	此处无下载任务。
+	No downloads yet	尚无下载任务
+	No files	没有文件
+	No files in this queue	此队列中没有文件
+	No files selected	未选择文件
+	No home folder was found.	找不到用户主目录。
+	No limit	不限
+	No local network now: it starts when the computer joins one.	现在没有本地网络：电脑连上后，远程控制会自动启动。
+	No longer starts with the system.	已取消开机启动。
+	No matching downloads	没有找到相关下载任务
+	No missing downloads found.	未找到缺失的下载任务。
+	No paired device to send to.	没有可发送到的已配对设备。
+	No peers yet	暂无对等点
+	No proxy	无代理
+	No proxy/socks	无代理/SOCKS
+	No video found on this page. Play the video, then use the Download video button over it.	未在此页面找到视频。请播放视频，然后使用其上方的“下载视频”按钮。
+	No video this can download on that page	此页面上没有可下载的视频
+	No videos selected	未选择视频
+	No web addresses were found in {file}.	在 {file} 中未找到任何网址。
+	No, don't share	否，不做种
+	None	无
+	None yet	暂无
+	None: peers come from the DHT and other peers	无：节点来自 DHT 和其他节点
+	Normal	正常
+	Not a checksum this can read	无法读取此校验和
+	Not a peer's address and port: {line}	不是有效的节点地址和端口：{line}
+	Not a tracker address: {line}	不是 Tracker 地址：{line}
+	Not a valid regular expression: every file is shown	不是有效的正则表达式：显示所有文件
+	Not a valid regular expression: {line}	不是有效的正则表达式：{line}
+	Not a web address: {address} (type each mirror whole, from https://)	非有效的网址：{address}（请完整输入各镜像地址，以 https:// 开头）
+	Not added: the shortcut {item} doesn't point to a web address. MDM downloads only http, https, ftp and magnet links.	未添加：快捷方式 {item} 未指向网址。MDM 仅支持下载 HTTP、HTTPS、FTP 和磁力链接。
+	Not added: the shortcut {item} has no address in it.	未添加：快捷方式 {item} 中不包含地址。
+	Not added: the shortcut {item} points to a {scheme} address. MDM downloads only http, https, ftp and magnet links.	未添加：快捷方式 {item} 指向 {scheme} 地址。MDM 仅支持下载 HTTP、HTTPS、FTP 和磁力链接。
+	Not added: {item} is too large to be an internet shortcut.	未添加：{item} 体积过大，不符合互联网快捷方式的特征。
+	Not an IP address: {line}	不是 IP 地址：{line}
+	Not installed yet	尚未安装
+	Not listening	未监听
+	Not now	暂不
+	Not set	未设置
+	Not sharing	未做种
+	Nothing imported starts by itself: unfinished downloads come in stopped and new queues with their schedule off (turn it on in the queue's settings).	导入的任何内容都不会自动开始：未完成的下载处于停止状态，新队列的计划也处于关闭状态（可在队列设置中开启）。
+	Nothing in your list is changed or removed. Passwords and sign-ins are never in the file.	列表中的任何内容均不会被更改或移除。文件中绝不会包含密码和登录信息。
+	Nothing is downloading	无正在下载的任务
+	Nothing recorded in this period yet. Downloads count here once they finish, fail or are removed before finishing.	此时间段内暂无记录。下载在完成、失败或在完成前被移除后，会在此处计入统计。
+	Nothing to download in {item}: drop links, a .torrent file, or a list of addresses (.txt, .ef2).	{item} 中没有可下载内容：请拖放链接、.torrent 文件或地址列表（.txt、.ef2）。
+	notification	通知
+	Number in the list	列表中的编号
+	Number of connections:	连接数：
+	Off	关
+	Off (plain connections only)	关闭（仅限明文连接）
+	Off: no program can send downloads this way.	已关闭：没有程序可以通过此方式发送下载任务。
+	Off: nothing on the network can reach MDM.	关闭：网络上的任何设备都无法访问 MDM。
+	Offer to download links copied to the clipboard	对复制到剪贴板的链接提示下载
+	OK	确定
+	On	开
+	On at {address}	在 {address} 处开启
+	On the computer, open Options, then Remote, and click Pair a device. Enter the code it shows.	在电脑上，打开“选项”，然后选择“远程”，再点击“配对设备”。输入显示的配对码。
+	On. On the phone, open this address:	已开启。在手机上，打开此地址：
+	Once at	仅运行一次，时间：
+	Open	打开
+	Open file	打开文件
+	Open folder	打开文件夹
+	Open magnet links and .torrent files with Mister Download Manager	使用 Mister Download Manager 打开磁力链接和 .torrent 文件
+	Open Mister Download Manager	打开 Mister Download Manager
+	Open page	打开页面
+	Open the page you downloaded it from and click the download again, or copy the new link.	打开之前下载该文件的页面并重新点击下载，或复制新链接。
+	Open torrent file	打开种子文件
+	Options	选项
+	Other	其他
+	Other seeds	其他做种者
+	Pair	配对
+	Pair a device	配对设备
+	Pair with Mister Download Manager	与 Mister Download Manager 配对
+	Pair with this device	与此设备配对
+	Paired devices	已配对设备
+	Pairing code	配对码
+	Pairing...	正在配对...
+	panel	面板
+	parse	解析
+	Parse torrent and video links automatically in the new task dialog	在新建任务对话框中自动解析种子和视频链接
+	Part of a name or folder; patterns: *.srt, *.mkv *.mp4 (any of them), Season 1/*.srt (in that folder); !*sample* leaves out; /e0[1-5]/ is a regular expression.	名称或文件夹的一部分；通配模式：*.srt、*.mkv *.mp4（匹配任意一个）、Season 1/*.srt（在该文件夹中）；!*sample* 表示排除；/e0[1-5]/ 表示正则表达式。
+	Password	密码
+	Password (optional)	密码（可选）
+	Password or access token	密码或访问令牌
+	Paste a link, or press “＋ New” at the top right	粘贴一个链接，或点右上角「＋ 新建」
+	Paste link	粘贴链接
+	Paste text	粘贴文本
+	Pause	暂停
+	Pause all	全部暂停
+	Pause sharing on metered connections	按流量计费的连接上暂停做种
+	Pause sharing on metered connections (mobile data, hotspots)	在按流量计费的连接上暂停做种（移动数据、热点）
+	Pause task	暂停任务
+	Paused	已暂停
+	Paused (metered)	已暂停 (按流量计费)
+	Paused while the connection is metered	已在按流量计费的连接上暂停
+	PDF	PDF
+	Peers	节点
+	Peers to connect to for {name}, one address and port a line:	{name} 要连接的节点，每行一个地址和端口：
+	Period:	时间段：
+	Pictures	图片
+	Pieces	分块
+	Play video	播放视频
+	Playlist file names	播放列表文件名
+	Please enter a download link	请输入下载链接
+	popup	弹窗
+	Port	端口
+	Port {port} is used by another program: choose another.	端口 {port} 已被其他程序占用：请选择其他端口。
+	Port:	端口：
+	Prefer encrypted connections	优先使用加密连接
+	premium	高级账户
+	presentation	演示
+	Press keys...	请按下组合键...
+	Preview	预览
+	private	无痕
+	Private-window downloads do not use Cookies for video sites from Options. Open the page in a private window, sign in there, and use its Download video button again.	隐私窗口下载不使用“选项”中的视频网站 Cookie。请在隐私窗口中打开页面，在那里登录，然后再次使用其“下载视频”按钮。
+	Profile (optional):	配置文件（可选）：
+	Programs	程序
+	Properties...	属性...
+	Proxy	代理
+	Proxy / Socks	代理/SOCKS
+	Proxy:	代理：
+	Public	公开
+	Put them into the video	将字幕嵌入视频
+	Quality	画质
+	queue	队列
+	Queue processing started	队列处理已开始
+	Queue processing stopped/finished	队列处理已停止/完成
+	Queued	已排队
+	Queues	队列
+	quit	退出
+	Ratio	分享率
+	Reading the torrent...	正在读取种子...
+	Records	记录
+	Recycle Bin	回收站
+	Recycle bin	回收站
+	Redownload	重新下载
+	Refresh download address	刷新下载地址
+	Regional	区域
+	Register	注册
+	Reliability	可靠性
+	Remaining {h} h {m} min {s} sec	剩余{h}时{m}分{s}秒
+	Remaining {m} min {s} sec	剩余{m}分{s}秒
+	Remember the last folder chosen for a category	记住为分类上次选择的文件夹
+	Remote control	远程控制
+	Remote control listen address	远程控制监听地址
+	Remote control port	远程控制端口
+	Remove	移除
+	Remove it and its files	删除任务及其文件
+	Remove it from the list	仅从列表中移除
+	Remove its downloads from the list (running ones move to General)	从列表中移除其下载任务（运行中的任务移入“常规”）
+	Remove rule	删除规则
+	Remove the tracker {tracker} from this torrent? Add trackers can put it back.	确定要从此种子中删除 Tracker {tracker} 吗？之后可通过“添加 Tracker”重新添加。
+	Remove tracker	删除 Tracker
+	Remove {name} from the list?	从列表中移除 {name}？
+	Removed before finishing:	完成前已移除：
+	Rename	重命名
+	Rename...	重命名...
+	Renamed on the disk too; the torrent goes on sharing it under the new name.	同时在磁盘上重命名；该种子将继续以新名称进行做种分享。
+	Request headers, one a line (Name: value):	请求标头，每行一个（Name: value）：
+	Require encrypted connections	要求加密连接
+	Reset statistics...	重置统计信息...
+	Resource size	资源大小
+	Restore task	还原任务
+	Restore the built-in categories	恢复内置类别
 	Restored to Downloading list	已还原到正在下载列表
 	Restored to Finished list	已还原到已完成列表
-	New video download task	新建视频下载任务
-	New image download task	新建图片下载任务
-	Looking up the gallery…	正在解析图库…
-	Automatically parse torrent, video and gallery links in the new task dialog	自动解析新建任务中的种子、视频和图库链接
-	Clear	清空
-	Locate file	定位文件
-	No matching downloads	没有找到相关下载任务
+	Resume	续传
+	resume	续传
+	Resume capability	续传能力
+	Retries when a download fails:	下载失败时重试次数：
+	Retry failed downloads automatically	自动重试失败的下载
+	Retrying in {n} s ({try} of {of})	将在 {n} 秒后重试（第 {try} 次，共 {of} 次）
+	runtime	运行时
+	Saturday	星期六
+	Save .torrent file	保存 .torrent 文件
+	Save every download in "{category}" category's folder	将所有下载保存到“{category}”类别文件夹中
+	Save every download in General's folder	将所有下载保存到“常规”分类的文件夹
+	Save the unfinished download to	将未完成的下载保存到
+	Save to	保存到
+	Saved to {file}, with {so_far} downloaded. Import it on the other computer with Tasks → Import → Unfinished download...	已保存到 {file}，已下载 {so_far}。在另一台计算机上导入：任务 → 导入 → 未完成的下载...
+	Saved to {file}.	已保存到 {file}。
+	Scale:	比例：
+	Schedule	计划任务
+	Scheduler	计划任务
+	Script	脚本
+	Search...	搜索...
+	Secret token	密钥令牌
+	Seed	做种
+	Select all	全选
+	Select local folder	选择本地目录
+	Select none	全不选
+	Select sounds for Mister Download Manager events	选择 Mister Download Manager 事件的声音
+	Send selected downloads	发送选中的下载
+	Send this link	发送此链接
+	Send to device	发送到设备
+	Sent	发送量
+	Server	服务器
+	Set a secret first	请先设置密钥
+	Set file creation date as provided by the server	将文件创建日期设为服务器提供的日期
+	Set it up	立即设置
+	Set the file's creation date	设置文件的创建日期
+	Setting	设置
+	Share limits	做种限制
+	Share ratio	分享率
+	Share ratio limit	分享率上限
+	Shared for	做种时长
+	Sharing	做种中
+	Sharing minutes limit	做种时长上限（分钟）
+	Sharing sends pieces of what you downloaded to other people who are downloading the same torrent, the way you got it from them.	做种会将您下载的文件片段发送给正在下载同一 torrent 的其他人，就像您当初从他们那里下载一样。
+	Sharing torrents	种子做种
+	Sharing · stops at {ratio}	正在做种 · 达到 {ratio} 时停止
+	Shortcut to show or hide window	显示或隐藏窗口的快捷键
+	Shortcut to show or hide window:	显示或隐藏窗口的快捷键：
+	Show	显示
+	Show a dialog and ask what to do.	显示对话框并询问如何操作。
+	Show a download button over videos in browsers	在浏览器视频上显示下载按钮
+	Show average speed	显示平均速度
+	Show download complete dialog	显示下载完成对话框
+	Show download progress	显示下载进度
+	Show download speeds in bits per second (Mbit/s)	以比特/秒 (Mbit/s) 显示下载速度
+	Show downloads when the notification area icon is clicked	单击通知区域图标时显示下载
+	Show queue selection panel on closing batch download dialogs	关闭批量下载对话框时显示队列选择面板
+	Show queue selection panel on pressing "Download Later" button	按下“稍后下载”按钮时显示队列选择面板
+	Show speeds in bits per second	以每秒比特数显示速度
+	Show start download dialog	显示开始下载对话框
+	Show the start download dialog	显示开始下载对话框
+	Show time taken in the list	在列表中显示用时
+	Shut down	关机
+	Sign in in the browser	在浏览器中登录
+	Site	站点
+	site	域名
+	Site logins	站点登录
+	Site rules	站点规则
+	Site/path	站点/路径
+	Sites Logins	站点登录
+	Sites not downloaded automatically	不自动下载的站点
+	Sites without the download button	不显示下载按钮的站点
+	Sites:	站点:
+	Size	大小
+	size unknown	大小未知
+	Skip	跳过
+	Sleep	睡眠
+	Software	软件
+	Some	部分
+	Something else	其他原因
+	Something named {name} is already in the torrent's folder	种子的文件夹中已存在名为 {name} 的文件
+	Sort by name	按名称排序
+	Sort by size	按大小排序
+	Sort by status	按状态排序
+	Sort by time	按时间排序
+	Sound file	声音文件
+	Sounds	声音
+	Speed	速度
+	speed	速度
+	Speed limit	速度限制
+	speed limit	限速
+	Speed Limiter	限速器
+	Speed Limiter: {limit} per download	限速器：每个下载 {limit}
+	Split	分割
+	Split into chapters	按章节拆分
+	Split the video at chapter marks	在章节标记处分割视频
+	Start	开始
+	start	开始
+	Start all	全部开始
+	Start downloading immediately while displaying "Download File Info" dialog	显示“下载文件信息”对话框时立即开始下载
+	Start downloading immediately while displaying Download File Info	显示“下载文件信息”时立即开始下载
+	Start main download queue	启动主下载队列
+	Start now	立即开始
+	Start task	开始任务
+	Start the gallery again after a restart	重启后请重新开始这个图库下载
+	Starts with the system from now on.	已设置开机启动。
+	Statistics	统计信息
+	Statistics are off: new downloads aren't counted.	统计已关闭：不会统计新的下载任务。
+	Status	状态
+	Stop	停止
+	Stop after sending nothing for	停止条件：未上传任何数据达
+	Stop after sharing for	停止条件：持续做种达
+	Stop at a share ratio of	停止条件：分享率达到
+	Stop main download queue	停止主下载队列
+	Stop once enough other seeds share it	当其他做种者足够多时停止
+	Stop sharing	停止做种
+	Stop sharing after sharing for	做种达到以下时长后停止
+	Stop sharing at a share ratio of	分享率达到以下值后停止做种
+	Stop sharing once other seeds reach	当其他做种者达到此数量时停止做种
+	Stop the torrent engine when no torrent is running	没有运行中的种子时停止种子引擎
+	Stopped	已停止
+	Stops when the download finishes	下载完成后停止
+	Storage location	存储位置
+	Store to:	存储到:
+	Straight into the archive's folder	直接解压到压缩包所在文件夹
+	Subtitle {n} ({ext})	字幕 {n} ({ext})
+	Subtitles	字幕
+	Subtitles only	仅字幕
+	Subtitles only saves them as files, without the video	“仅字幕”会将字幕保存为独立文件，不包含视频
+	Summary	概览
+	Sunday	星期日
+	Switch to dark mode	切换到深色模式
+	Switch to light mode	切换到浅色模式
+	Synchronization queue	同步队列
+	System	系统设置
+	System default	系统默认
+	Task details	任务详情
+	Test archive	测试压缩包
+	Test archives after downloading	下载后测试压缩包
+	Test archives up to	测试压缩包，最大
+	Test archives when their download completes	下载完成后测试压缩包
+	Test browser integration	测试浏览器集成
+	Test browser integration...	测试浏览器集成...
+	That is the same address. Get a fresh link from the page.	地址相同。请从页面获取新链接。
+	That isn't 7-Zip's command line program (7z.exe).	这不是 7-Zip 的命令行程序（7z.exe）。
+	That link leads to a web page, not the file.	该链接指向网页，而非文件。
+	The .torrent file could not be saved: {error}	无法保存 .torrent 文件：{error}
+	The browsers can find Mister Download Manager	浏览器可以找到 Mister Download Manager
+	The clipboard does not hold a valid download link.	剪贴板中未包含有效的下载链接。
+	The clipboard holds no text.	剪贴板中没有文本。
+	The clipboard holds no text. Copy some links, or a text with links in it, and try again.	剪贴板中没有文本。请复制一些链接或包含链接的文本，然后重试。
+	The clipboard holds no text. Copy the settings first.	剪贴板中没有文本。请先复制设置。
+	The clipboard is busy: try again.	剪贴板正忙：请重试。
+	the connection closed before the part was complete	分块尚未完成，连接已关闭
+	The connection failed	连接失败
+	the connection was lost while receiving data	接收数据时连接丢失
+	the disk is full	磁盘已满
+	the downloaded program doesn't match its signed checksum	下载的程序与其签名校验和不匹配
+	the drive or network share is no longer available	驱动器或网络共享不再可用
+	The file at that address has changed on the server.	服务器上该地址对应的文件已更改。
+	The file changed on the server	服务器上的文件已更改
+	the file changed on the server	服务器上的文件已更改
+	The file could not be read or written: {error}	无法读取或写入文件：{error}
+	The file could not be read: {error}	无法读取文件：{error}
+	The file does NOT match ({algorithm})	文件校验和不匹配（{algorithm}）
+	The file holds the data downloaded so far, its address, referrer and file name. On another computer, Tasks → Import → Unfinished download... goes on from where it stopped.	该文件包含已下载的数据、下载地址、来源页面和文件名。在另一台计算机上，通过“任务”→“导入”→“未完成的下载...”即可从中断处继续下载。
+	The file is in use	文件正在使用中
+	The file matches ({algorithm})	文件校验和匹配（{algorithm}）
+	The file name in it isn't a plain file name (it has a folder or .. in it), so it isn't imported.	其中的文件名不是单纯的文件名（包含文件夹或 ..），因此未导入。
+	The file types that are not listed in any other category	未列入其他类别的文件类型
+	the file's {algorithm} checksum doesn't match (the data is kept; redownload it)	文件的 {algorithm} 校验和不匹配（数据已保留；请重新下载）
+	The folder could not be created: {error}	无法创建文件夹：{error}
+	The folder isn't there.	该文件夹不存在。
+	The folder to extract into is unclear	无法确定解压目录
+	the folder {path} is not available (drive removed or network share offline?)	文件夹 {path} 不可用（驱动器已移除或网络共享脱机？）
+	The list could not be saved: {error}	无法保存列表：{error}
+	The number of connections must be from 1 to {max}	连接数必须介于 1 到 {max} 之间
+	the password is wrong	密码错误
+	The recycle bin is empty	回收站是空的
+	the release has no {what}	此发布版本缺少 {what}
+	the release's checksum list is not signed by its publisher's key	此发布版本的校验和列表未经发布者密钥签名
+	The selected download is not complete. Are you sure you want to delete\nit from Mister Download Manager list of downloads?	所选下载任务尚未完成。\n您确定要从 Mister Download Manager 的下载列表中删除它吗？
+	the server answered {status}	服务器响应 {status}
+	the server can't send parts of the file, so it can't be resumed	服务器无法发送文件分块，因此无法续传
+	the server did not answer in time	服务器未及时响应
+	the server is busy ({status}); try again later	服务器正忙（{status}）；请稍后重试
+	The server refused (HTTP {code})	服务器拒绝（HTTP {code}）
+	the server sent an unexpected part of the file ({detail})	服务器发送了非预期的文件分块（{detail}）
+	The settings could not be saved: {error}	无法保存设置：{error}
+	The site held it back	网站已拦截
+	the site sent a web page instead of the file (a waiting page, a captcha or a sign-in): open the link in your browser, finish there, and the download comes back to MDM	网站发送了网页而不是文件（等待页面、验证码或登录页面）：请在浏览器中打开链接，完成后下载将返回 MDM
+	The site wants you signed in, even with your browser's cookies for this page. Sign in to it in your browser, then try again.	即使带上浏览器中此页面的 Cookie，该网站仍要求登录。请在浏览器中登录，然后重试。
+	The site's bot check (Cloudflare) refused yt-dlp, even with your browser's cookies for this page. Try again later, or from another browser.	站点的人机校验（Cloudflare）拒绝了 yt-dlp，即使已带上浏览器中该页面的 Cookie。请稍后重试，或换一个浏览器。
+	The site's certificate isn't trusted, by yt-dlp nor by this computer: an antivirus's web filter or a proxy that reads HTTPS may be in the way. Turn its HTTPS scanning off, or add its certificate to the computer's, then look the page up again.	yt-dlp 和此计算机均不信任该网站的证书：可能是防病毒软件的网络筛选器或读取 HTTPS 的代理在阻止。请关闭其 HTTPS 扫描，或将其证书添加到计算机中，然后重新查找该页面。
+	The statistics couldn't be read: {error}	无法读取统计信息：{error}
+	The statistics couldn't be reset: {error}	无法重置统计信息：{error}
+	The statistics were reset.	统计信息已重置。
+	the torrent doesn't have this tracker	该种子不包含此 Tracker
+	the torrent isn't running	种子未运行
+	The tracker's address (more lines put more trackers in its place):	Tracker 地址（输入多行以替换为多个 Tracker）：
+	The User-Agent has a character a header can't hold	User-Agent 包含标头不能包含的字符
+	The video download could not start	无法开始视频下载
+	Then move the archives to the Trash	然后将压缩包移至废纸篓
+	There is already a category with this name	已存在同名类别
+	There is nothing to import: the file is empty.	没有可导入的内容：文件为空。
+	There is nothing to import: the text is empty.	没有可导入的内容：文本为空。
+	These settings are already the same here.	此处的设置已相同。
+	They come from a newer Mister Download Manager: what this version doesn't know is kept for when it is updated.	这些设置来自更新版本的 Mister Download Manager：当前版本无法识别的内容已保留，以便在更新后使用。
+	They hold private data: whoever has the file can use your sign-ins on that site.	其中包含私密数据：拥有该文件的任何人都可以使用您在该网站上的登录信息。
+	This category or queue holds no downloads yet.	此类别或队列中尚无下载任务。
+	This device's name	此设备名称
+	This download can't go on from where it stopped (its unfinished file isn't there), so there is nothing to export.	此下载无法从上次中断处继续（未完成的文件不存在），因此没有可导出的内容。
+	This download has no request headers or cookies of its own.	此下载没有自己的请求标头或 Cookie。
+	This download list was saved by a newer Mister Download Manager ({version}), and this version can't read its downloads. Update MDM, then import it again.	此下载列表由较新版本的 Mister Download Manager ({version}) 保存，当前版本无法读取其中的下载。请更新 MDM，然后重新导入。
+	This file is too large to be a download list.	该文件过大，不是有效的下载列表。
+	This file is too large to be a torrent.	此文件过大，不能用作种子文件。
+	This file isn't a Mister Download Manager download list. Save one with Tasks → Export → Download list backup... in the other MDM.	此文件不是 Mister Download Manager 下载列表。请在另一个 MDM 中通过“任务”→“导出”→“下载列表备份...”进行保存。
+	This file isn't an unfinished download exported by Mister Download Manager, or it is cut short.	此文件不是由 Mister Download Manager 导出的未完成下载，或者文件不完整。
+	This file isn't in the torrent	此文件不在该种子中
+	This file was exported by a newer Mister Download Manager ({version}): update this one to import it.	此文件是由较新版本的 Mister Download Manager ({version}) 导出的：请更新当前软件后再导入。
+	This is a playlist: open it in the app to choose its videos	这是一个播放列表：请在应用中打开以选择视频
+	This is not a torrent file.	这不是种子文件。
+	This is the installed copy, not a portable one	这是已安装的副本，不是便携版
+	This is too large to be Mister Download Manager settings.	文件过大，不可能是 Mister Download Manager 设置。
+	This isn't Mister Download Manager settings. Copy them with Copy as text, or save them with Export to a file, in the other MDM.	这并非 Mister Download Manager 设置。请在另一个 MDM 中使用“复制为文本”进行复制，或使用“导出为文件”进行保存。
+	This name can't be used: it is empty, holds a character such as / \\ : * ? " < > |, or ends with a dot or a space	无法使用此名称：名称为空、包含 / \\ : * ? " < > | 等字符，或以句点及空格结尾
+	This platform has no launch at startup yet.	这个平台尚未接入开机启动。
+	this program isn't {name}	此程序不是 {name}
+	This proxy:	此代理：
+	This service signs in with its API key.	此服务使用 API 密钥登录。
+	This shortcut is already in use	此快捷键已被占用
+	this site lets only browsers through; Alt+click the link	此网站只允许浏览器访问；按住 Alt 点击链接
+	this version's helpers come with the app and are updated with it	此版本的帮助程序随应用提供并同步更新
+	This video is protected (DRM): no tool can save it.	此视频受 DRM 保护，任何工具都无法保存。
+	This video needs you to be signed in. Use the Download video button over it in your browser, which passes your sign-in on, or choose your browser in Options → Sites Logins → Cookies for video sites.	此视频需要登录。请使用浏览器中视频上方的“下载视频”按钮（会传递您的登录信息），或在“选项”→“站点登录”→“视频网站的 Cookie”中选择您的浏览器。
+	This year	今年
+	Thread: {thread}\nWhere: {where}\n\n{payload}\n\n{backtrace}	线程：{thread}\n位置：{where}\n\n{payload}\n\n{backtrace}
+	Thursday	星期四
+	Time	时间
+	time	时间
+	Time left	剩余时间
+	Time spent downloading:	下载用时：
+	Time taken	耗时
+	Time taken: {duration}	耗时：{duration}
+	Time taken: {duration}, average speed: {rate}	耗时：{duration}，平均速度：{rate}
+	Time: {time}	时间：{time}
+	Title	标题
+	Today	今天
+	Toggle priority	切换优先级
+	too many redirects	重定向过多
+	Top sites	下载数据量最多的网站
+	Torrent	种子
+	torrent	种子
+	Torrent details	种子信息
+	Torrent files could not be read.	无法读取 Torrent 文件。
+	Torrent, video and gallery links can only be added one at a time	种子、视频和图库链接一次只能添加一个
+	Torrents	种子
+	torrents could not start: {error}	种子无法启动：{error}
+	Torrents use the SOCKS5 proxy	种子任务使用 SOCKS5 代理
+	Trackers	Tracker
+	Transfer rate	传输速度
+	Trash	废纸篓
+	tray	托盘
+	Tuesday	星期二
+	Turn off	关闭
+	Turn off computer when done	完成后关闭计算机
+	Turn on	开启
+	Type	类型
+	Type the proxy as host:port, http://host:port or socks5://host:port	请将代理输入为 host:port、http://host:port 或 socks5://host:port
+	Type this code at:	在此网址输入此代码：
+	Unfinished	未完成
+	unknown	未知
+	Upload	上传
+	Upload date	上传日期
+	Upload limit (KBytes/sec)	上传限制（KB/秒）
+	Upload speed	上传速度
+	Use a custom User-Agent	使用自定义 User-Agent
+	Use address	使用地址
+	Use advanced browser integration	使用高级浏览器集成
+	Use another program...	使用其他程序...
+	Use at most half of my upload speed	最多使用我的一半上传速度
+	Use at most half of my upload speed (measured automatically)	最多使用我的一半上传速度（自动测得）
+	Use automatic configuration script	使用自动配置脚本
+	Use MDM's own copy	使用 MDM 自带的副本
+	Use system settings	使用系统设置
+	Use the existing download	使用现有下载
+	Use the limits in Torrent settings	使用 Torrent 设置中的限制
+	Use the proxy (Options → Proxy / Socks, SOCKS5)	使用代理（“选项”→“代理/SOCKS”，SOCKS5）
+	User	用户
+	User names and passwords for servers/sites	服务器/站点的用户名和密码
+	User-Agent	User-Agent
+	User-Agent for manually added downloads	手动添加下载时使用的 User-Agent
+	User-Agent for manually added downloads:	手动添加下载任务的 User-Agent：
+	User-Agent:	User-Agent:
+	UserName	用户名
+	Username	用户名
+	Username (optional)	用户名（可选）
+	Verify	验证
+	Verify checksum	验证校验和
+	Video	视频
+	video	视频
+	Video file format	视频文件格式
+	Video id	视频 ID
+	Videos	视频
+	View	查看
+	Wait a moment, then try again.	请稍等片刻后重试。
+	Wait in {queue}	在 {queue} 中等待
+	Waiting	等待中
+	Waiting for a new address from the browser or clipboard...	正在等待来自浏览器或剪贴板的新地址...
+	Waiting for the device. The code works for {time}.	正在等待设备。配对码有效期为 {time}。
+	Waiting for your answer	等待您的确认
+	Wake the computer to run this queue	唤醒计算机以运行此队列
+	Watched folder	监控文件夹
+	Watched folder for .torrent files	.torrent 文件监控文件夹
+	Wednesday	星期三
+	What an archive holds goes:	压缩包内容解压到：
+	When	何时
+	When a download is already in the list	当下载已在列表中时
+	When a limit is reached:	达到限制时：
+	When adding multiple download links, make sure there is only one link per line.	添加多个下载链接时，请确保每行只有一个链接。
+	When {name} reaches a share limit, it will be taken off the list and the files MDM made for it deleted from the disk. Files that were already there stay. Do that?	当 {name} 达到分享限制时，将从列表中移除，且 MDM 为其生成的文件将从磁盘中删除。之前已存在的文件会保留。要继续吗？
+	When {name} stops being shared once finished:	当 {name} 完成后停止分享时：
+	Where from	来源
+	Windows and macOS	Windows 和 macOS
+	Wrong code. Show a new code in MDM and try again.	配对码错误。请在 MDM 中显示新配对码并重试。
+	Wrong code. Tries left: {n}	配对码错误。剩余尝试次数：{n}
+	Yes	是
+	Yes, keep sharing	是，继续做种
+	You are asked when the download finishes	下载完成后将询问您
+	You can change this any time in Torrent settings.	您可以随时在“种子设置”中更改此项。
+	You cannot undo this action	您不能撤销此操作
+	Your browser	您的浏览器
+	Your own program ({version}) is too old: MDM needs {oldest} or newer	您的程序（{version}）版本过旧：MDM 需要 {oldest} 或更高版本
+	Your own program: {path} ({version})	您自己的程序：{path}（{version}）
+	Your system's yt-dlp may be out of date; MDM updates its own copy.	系统自带的 yt-dlp 可能已过期；MDM 会自动更新自带的副本。
+	Your system's: {path}	系统自带的程序：{path}
+	Your torrents have finished. Keep sharing them?	您的种子下载已完成。要继续做种吗？
+	YouTube	YouTube
+	YouTube needs a JavaScript runtime to list its video qualities: install Node.js or Deno, then look it up again	YouTube 需要 JavaScript 运行时才能列出其视频质量：请安装 Node.js 或 Deno，然后再次查找
+	yt-dlp is not installed (Tasks → Download video from a page installs it)	未安装 yt-dlp（可通过“任务”→“从页面下载视频”安装）
+	{active} at a time · {waiting} waiting	同时下载 {active} · 排队 {waiting}
+	{algorithm} checksum	{algorithm} 校验和
+	{algorithm}: checked when the download finishes	{algorithm}：下载完成后进行校验
+	{browser}: the extension connected	{browser}：扩展已连接
+	{browser}: the extension {version} connected	{browser}：扩展 {version} 已连接
+	{client}, encrypted	{client}，已加密
+	{count}, {speed}	{count}，{speed}
+	{device} is paired. It can control MDM now.	{device} 已配对，现在可以控制 MDM。
+	{done} of {size}	{done} / {size}
+	{done} of {size} ({percent})	{done} / {size} ({percent})
+	{done} of {total}	{done} / {total}
+	{file} can't be played while it downloads: its pieces are of a kind players don't open before they are made into a file.	无法在下载时播放 {file}：分块类型不受支持，播放器无法在合并为文件前打开。
+	{file} can't be played while it downloads: only a video that comes in pieces (HLS or DASH) is put together from its start as it comes.	无法在下载时播放 {file}：仅当视频以分块传输(HLS 或 DASH)时，才会在下载时从头拼接。
+	{file} can't be previewed on this drive.	{file} 无法在此驱动器上预览。
+	{file} could not be deleted from the disk: {error}	无法从磁盘中删除 {file}：{error}
+	{file} could not be opened: {error}	无法打开 {file}：{error}
+	{file} is a live stream being recorded: it can be played once the recording ends.	{file} 为正在录制的直播流：录制结束后即可播放。
+	{file} is already there	{file} 已存在
+	{file} is being finished: it can be played once it is done.	{file} 正在收尾处理：完成后即可播放。
+	{file} is downloaded by the video tool itself: it can be played once it is done.	{file} 由视频工具本身下载：完成后即可播放。
+	{file} is in the list, stopped at {percent}: Resume goes on from there.	{file} 已在列表中，停止于 {percent}：点击“继续”将从此处恢复。
+	{file} is too large to be a list of addresses ({size}). Import reads text files, web pages and .ef2 exports of up to {limit}.	{file}（{size}）过大，无法作为地址列表。导入功能可读取大小不超过 {limit} 的文本文件、网页和 .ef2 导出文件。
+	{file} isn't there: nothing of it is on the disk yet.	{file} 不存在：磁盘上尚未写入任何数据。
+	{file} was not added: {error}	{file} 未添加：{error}
+	{file}: {so_far} downloaded from {site}, exported by Mister Download Manager {version}.	{file}：已从 {site} 下载 {so_far}，由 Mister Download Manager {version} 导出。
+	{file}: {so_far} downloaded.	{file}：已下载 {so_far}。
+	{have} of {total} ({size} each)	{have} / {total}（每个 {size}）
+	{have} of {total} pieces ({size} each)	{have} / {total} 个分块（每个 {size}）
+	{h} h {m} min	{h} 小时 {m} 分
+	{h} hour(s) {m} min	{h} 小时 {m} 分钟
+	{language}, audio description	{language}，音频描述
+	{language}, automatic	{language}，自动生成
+	{live} connected, {known} known	{live} 个已连接，{known} 个已知
+	{m} min {s} sec	{m} 分 {s} 秒
+	{name} has finished. Keep sharing it?	{name} 已完成。是否继续做种？
+	{name} is being downloaded already: try again in a moment	{name} 正在下载中：请稍后重试
+	{name} {version} is too old: MDM needs {oldest} or newer	{name} {version} 版本过旧：MDM 需要 {oldest} 或更高版本
+	{n} lines of the record couldn't be read and are left out.	记录中的 {n} 行无法读取，已忽略。
+	{runtime}, MDM's earlier copy: Node.js takes its place at the next update	{runtime}，MDM 的早期副本：Node.js 将在下次更新时取代它
+	{runtime}, Mister Download Manager's own copy	{runtime}，Mister Download Manager 自带版本
+	{runtime}, your own program: {path}	{runtime}，您自己的程序：{path}
+	{runtime}, your system's, nothing to download: {path}	{runtime}，系统自带，无需下载：{path}
+	{size} free	{size} 可用
+	{s} sec	{s} 秒
+	{what} could not be installed: {error}	{what} 无法安装：{error}
+@plural	And {n} more|And {n} more	还有 {n} 个
+@plural	Are you sure you want to delete {n} download from Mister Download Manager list of downloads?|Are you sure you want to delete these {n} downloads from Mister Download Manager list of downloads?	确定要从 Mister Download Manager 下载列表中删除这 {n} 个下载任务吗？
+@plural	Import adds {n} download to the list.|Import adds {n} downloads to the list.	导入将向列表添加 {n} 个下载任务。
+@plural	Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.|Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.	确定要从列表中移除 {n} 个缺失的下载任务吗？仅移除列表记录，不会删除磁盘上的任何文件。
+@plural	Selected {n} file, {size} total|Selected {n} files, {size} total	已选中{n}个文件，共{size}
+@plural	Selected {n} file, {size}|Selected {n} files, {size}	已选中{n}个文件, 共 {size}
+@plural	Selected {n} file|Selected {n} files	已选中 {n} 个文件
+@plural	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.	此导入将更改 {n} 项设置。请检查这些设置，然后选择“应用”。
+@plural	{file} was saved by Mister Download Manager {version} and holds {n} download.|{file} was saved by Mister Download Manager {version} and holds {n} downloads.	{file} 由 Mister Download Manager {version} 保存，包含 {n} 个下载任务。
+@plural	{n} day ago|{n} days ago	{n} 天前
+@plural	{n} day|{n} days	{n} 天
+@plural	{n} download added to the list.|{n} downloads added to the list.	已向列表添加 {n} 个下载任务。
+@plural	{n} download is in the list already and stays as it is.|{n} downloads are in the list already and stay as they are.	{n} 个下载任务已在列表中，保持原样。
+@plural	{n} download saved to {file}, with the queues, categories and settings (no passwords or sign-ins).|{n} downloads saved to {file}, with the queues, categories and settings (no passwords or sign-ins).	已将 {n} 个下载任务保存到 {file}，包括队列、分类和设置（不含密码或登录信息）。
+@plural	{n} download was saved by a newer MDM in a way this version can't read: it is left out.|{n} downloads were saved by a newer MDM in a way this version can't read: they are left out.	{n} 个下载任务由较新版本的 MDM 保存且当前版本无法读取，已将其忽略。
+@plural	{n} download will save to its category's folder on this computer instead: its folder in the file isn't here or isn't one downloads may go to.|{n} downloads will save to their category's folder on this computer instead: their folders in the file aren't here or aren't ones downloads may go to.	{n} 个下载任务将保存到此计算机上对应分类的文件夹中：文件中记录的文件夹不存在或不可用。
+@plural	{n} downloading|{n} downloading	{n} 个下载中
+@plural	{n} file|{n} files	{n} 个文件
+@plural	{n} hour ago|{n} hours ago	{n} 小时前
+@plural	{n} lines of the record couldn't be read and are left out.|{n} lines of the record couldn't be read and are left out.	记录中有 {n} 行无法读取，已忽略。
+@plural	{n} minute ago|{n} minutes ago	{n} 分钟前
+@plural	{n} minute|{n} minutes	{n} 分钟
+@plural	{n} month ago|{n} months ago	{n} 个月前
+@plural	{n} more file could not be deleted either.|{n} more files could not be deleted either.	还有 {n} 个文件未能删除。
+@plural	{n} second|{n} seconds	{n} 秒
+@plural	{n} tracker added|{n} trackers added	已添加 {n} 个 Tracker
+@plural	{n} was in the list already.|{n} were in the list already.	有 {n} 个已在列表中。
+@plural	{title}: {listed} of {total} video listed|{title}: {listed} of {total} videos listed	{title}：已列出 {total} 个视频中的 {listed} 个
+column	Average speed	平均速度
+column	Download duration	下载时长
+column	Queue	队列
+extension	Copy link	复制链接
+extension	Failed	失败
+extension	Forget	忘记
+extension	just now	刚刚
+extension	Looking up the qualities…	正在查找画质…
+extension	Other	其他
+extension	Search downloads	搜索下载
+extension	Settings	设置
+menu	Delete Missing	删除缺失任务
+menu	Open	打开
+menu	Preview	预览
+menu	Remove	移除
+menu	Remove with files	删除任务及文件
+menu	Save .torrent file as...	.torrent 文件另存为...
+menu	Share limits...	分享限制...

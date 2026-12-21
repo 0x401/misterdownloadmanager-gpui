@@ -7,7 +7,6 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
-exclude = ["vendor/craft-i18n"]
 
 [workspace.package]
 version = "0.6.0"
@@ -38,17 +37,10 @@ reqwest = { version = "0.13.5", default-features = false, features = [
     "rustls", "stream", "system-proxy", "socks",
 ] }
 
-# The translations: craft-i18n reads MDM's catalogs (`i18n/<locale>.tsv`, embedded
-# by mdm-core's build script) and looks the English source text up. It is the
-# crate the egui interface uses at storytold/craft-libs 3eb5b52 (D-003, D-019),
-# copied to `vendor/craft-i18n` with its ICU4X requirements widened to 2.4:
-# gpui-kit 1.0 resolves its optional gpui-fast backend, which needs ICU4X 2.4,
-# while upstream pins `~2.3` for its CLDR data. The crate's tests pass on 2.4.
-craft-i18n = { path = "vendor/craft-i18n" }
-# The catalogs travel packed in the program: brotli at its best in the build
-# script, unpacked once at the first look-up.
-brotli = "9.1"
-brotli-decompressor = "6.3"
+# The interface's language is this workspace's own (mdm-core's i18n.rs): the
+# English source texts and their Simplified Chinese rows in `gpui/i18n/`. The
+# system's locale picks the default language.
+sys-locale = "0.3"
 
 # The upstream engine, reached by path: video downloads, streams and helper
 # installs live there. Its own dependencies resolve in this workspace's lock.
@@ -81,9 +73,6 @@ rmcp = { version = "3.9.0", default-features = false, features = ["server", "mac
 tray-icon = "0.26.1"
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 
-# The catalogs are packed with brotli at its best quality in mdm-core's build
-# script: unoptimised, that takes minutes instead of seconds. Build scripts are
-# unoptimised in release builds too.
 # mdm-torrent is built against upstream's librqbit fork: the APIs it uses
 # (per-torrent rate limits, metadata progress, bind_ip, configure_http_client,
 # peer_filter) are not in the crates.io 9.1.0 release. Keep the same revisions
@@ -105,19 +94,9 @@ librqbit-utp = { git = "https://github.com/ikatson/librqbit-utp.git", rev = "06e
 # Keep release binaries close in size to the upstream egui build: the root
 # workspace uses the same settings. Fat LTO optimises across the whole program,
 # `s` targets size, and one codegen unit lets LTO see everything. This makes
-# release builds noticeably slower than debug builds; brotli's build script
-# stays at -O3 below so translation packing is still fast.
+# release builds noticeably slower than debug builds.
 [profile.release]
 lto = "fat"
 codegen-units = 1
 opt-level = "s"
 debug = "line-tables-only"
-
-[profile.dev.package.brotli]
-opt-level = 3
-[profile.release.package.brotli]
-opt-level = 3
-# Unpacking the catalogs at the first look-up, in debug builds too (mdm-core's
-# i18n.rs).
-[profile.dev.package.brotli-decompressor]
-opt-level = 3

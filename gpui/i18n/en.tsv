@@ -1,163 +1,1099 @@
-# Mister Download Manager: every English text this interface says that the shared
-# catalogs do not have (for translators; build.rs skips this file).
-# context	source	translation
+# Mister Download Manager (GPUI): every English text this interface says.
+# Columns: context<TAB>source<TAB>source. Kept in step with zh-hans.tsv.
+	(empty)	(empty)
+	(separate by spaces; * matches anything)	(separate by spaces; * matches anything)
+	(separate names by spaces)	(separate names by spaces)
+	({n} file)	({n} file)
+	({n} files)	({n} files)
+	.torrent file	.torrent file
+	7-Zip program	7-Zip program
+	720p	720p
+	7z and RAR archives are extracted by 7-Zip ({path}).	7z and RAR archives are extracted by 7-Zip ({path}).
+	7z and RAR archives need 7-Zip (7-zip.org), which isn't installed.	7z and RAR archives need 7-Zip (7-zip.org), which isn't installed.
+	7z and RAR archives need 7-Zip, which isn't installed	7z and RAR archives need 7-Zip, which isn't installed
+	A file with this name is already there:	A file with this name is already there:
+	A paired device's name or id	A paired device's name or id
 	A portable copy writes nothing outside its folder, so it can't start with the system.	A portable copy writes nothing outside its folder, so it can't start with the system.
-	Actions	Actions
+	A problem with the disk	A problem with the disk
+	A secret of at least 16 characters	A secret of at least 16 characters
+	A single-file torrent keeps its name	A single-file torrent keeps its name
+	A tracker on this computer or the local network is never contacted: {line}	A tracker on this computer or the local network is never contacted: {line}
+	Accept incoming connections	Accept incoming connections
+	Account added.	Account added.
+	Account name (optional)	Account name (optional)
+	Accounts	Accounts
+	Add	Add
+	Add .torrent files from the watched folder without asking	Add .torrent files from the watched folder without asking
+	Add a field	Add a field
+	Add a rule	Add a rule
+	Add batch download	Add batch download
+	Add batch download from clipboard	Add batch download from clipboard
+	Add browser...	Add browser...
+	Add BT	Add BT
+	Add category	Add category
+	Add downloads to the queue pane	Add downloads to the queue pane
+	Add link	Add link
+	Add new download	Add new download
+	Add peers	Add peers
+	Add the .torrent files saved in this folder:	Add the .torrent files saved in this folder:
+	Add the duplicate and overwrite the existing file	Add the duplicate and overwrite the existing file
+	Add the duplicate with a numbered file name	Add the duplicate with a numbered file name
+	Add them without asking	Add them without asking
+	Add them without asking (every file, to the Torrents folder)	Add them without asking (every file, to the Torrents folder)
+	Add to queue	Add to queue
+	Add trackers	Add trackers
+	Add trackers...	Add trackers...
+	Added from the watched folder ({file})	Added from the watched folder ({file})
+	Added {count} videos	Added {count} videos
+	Added.	Added.
+	Added. MDM is reading the torrent: it joins the list in a moment.	Added. MDM is reading the torrent: it joins the list in a moment.
+	Address	Address
+	Address or magnet link	Address or magnet link
+	Address to send	Address to send
+	Addresses not downloaded automatically	Addresses not downloaded automatically
+	Addresses separated by spaces, for example a.com *.a.com; empty takes files from every site	Addresses separated by spaces, for example a.com *.a.com; empty takes files from every site
+	Addresses torrents never connect to, one a line:	Addresses torrents never connect to, one a line:
+	Advanced browser integration	Advanced browser integration
+	Advanced browser integration is on	Advanced browser integration is on
 	Agent written, but launchctl could not run: {why}	Agent written, but launchctl could not run: {why}
 	Agent written, but launchctl did not load it: {why}	Agent written, but launchctl did not load it: {why}
-	Audio {count}	Audio {count}
-	Browser capture	Browser capture
-	Checksum	Checksum
-	Choose the folder to save in	Choose the folder to save in
-	Choose the quality again after a restart	Choose the quality again after a restart
-	Days	Days
-	Extension	Extension
-	Extracted to {folder}	Extracted to {folder}
-	Follow	Follow
-	Follow the global limit	Follow the global limit
-	Install	Install
-	Keep	Keep
-	Link	Link
-	No home folder was found.	No home folder was found.
-	No limit	No limit
-	No longer starts with the system.	No longer starts with the system.
-	Not set	Not set
-	Password (optional)	Password (optional)
-	Paste a link, or press “＋ New” at the top right	Paste a link, or press “＋ New” at the top right
-	Progress	Progress
-	Register	Register
-	Script	Script
-	Starts with the system from now on.	Starts with the system from now on.
-	Switch to dark mode	Switch to dark mode
-	Switch to light mode	Switch to light mode
-	System	System
-	The folder to extract into is unclear	The folder to extract into is unclear
-	The video download could not start	The video download could not start
-	This platform has no launch at startup yet.	This platform has no launch at startup yet.
-	Thread: {thread}\nWhere: {where}\n\n{payload}\n\n{backtrace}	Thread: {thread}\nWhere: {where}\n\n{payload}\n\n{backtrace}
-	Time: {time}	Time: {time}
-	Total speed ↓ {rate}	Total speed ↓ {rate}
-	Username (optional)	Username (optional)
-	Video {count}	Video {count}
-	autostart	autostart
-	concurrent	concurrent
-	convert	convert
-	join	join
-	private	private
-	site	site
-	{active} at a time · {waiting} waiting	{active} at a time · {waiting} waiting
-	{active} downloading · {queued} queued	{active} downloading · {queued} queued
-	{shown} shown · {selected} selected	{shown} shown · {selected} selected
-	⌘F to search the settings	⌘F to search the settings
-@plural	{n} day|{n} days	{n} day|{n} days
-@plural	{n} day ago|{n} days ago	{n} day ago|{n} days ago
-@plural	{n} hour ago|{n} hours ago	{n} hour ago|{n} hours ago
-@plural	{n} minute ago|{n} minutes ago	{n} minute ago|{n} minutes ago
-@plural	{n} month ago|{n} months ago	{n} month ago|{n} months ago
-@plural	{n} second|{n} seconds	{n} second|{n} seconds
-	Toggle priority	Toggle priority
-	Installing Node.js…	Installing Node.js…
-	Keep subtitles beside the video	Keep subtitles beside the video
-	No videos selected	No videos selected
-	Added {count} videos	Added {count} videos
-	This is a playlist: open it in the app to choose its videos	This is a playlist: open it in the app to choose its videos
-	Start the gallery again after a restart	Start the gallery again after a restart
-	Start the torrent again after a restart	Start the torrent again after a restart
-	{count} of {total} files	{count} of {total} files
-	No files selected	No files selected
-	Account name (optional)	Account name (optional)
-	API key or user:password	API key or user:password
-	Check and add	Check and add
-	Type this code at:	Type this code at:
-	Account added.	Account added.
-	Fill in the site and user.	Fill in the site and user.
-	This service signs in with its API key.	This service signs in with its API key.
-	example.com or *.example.com/path	example.com or *.example.com/path
-	Password or access token	Password or access token
+	All	All
+	All Downloads	All Downloads
+	all downloads	all downloads
+	All the uploader's	All the uploader's
+	All time	All time
 	Allow local programs to control downloads	Allow local programs to control downloads
-	Device forgotten.	Device forgotten.
-	Scale:	Scale:
+	Allow web pages to call it	Allow web pages to call it
+	already being downloaded: {path}	already being downloaded: {path}
+	Already in the download list	Already in the download list
+	Also delete local files	Also delete local files
+	Also import the settings (you see each change before it is made)	Also import the settings (you see each change before it is made)
+	Also listen on the local network	Also listen on the local network
+	Also take files the browser would open	Also take files the browser would open
+	Also take files the browser would open (PDF, music, video)	Also take files the browser would open (PDF, music, video)
+	Always into a folder named after it	Always into a folder named after it
+	Another file or folder of this torrent is already named {name}	Another file or folder of this torrent is already named {name}
+	Answer aria2 RPC calls	Answer aria2 RPC calls
+	API key or user:password	API key or user:password
+	API key, or user:password	API key, or user:password
+	Apply {n} of {total}	Apply {n} of {total}
+	Archive password	Archive password
+	Archive passwords	Archive passwords
+	Archives	Archives
+	Are you sure you want to delete "{name}" from Mister Download Manager list of downloads?	Are you sure you want to delete "{name}" from Mister Download Manager list of downloads?
+	Are you sure you want to permanently delete the selected task?	Are you sure you want to permanently delete the selected task?
+	aria2 RPC	aria2 RPC
+	As in Options	As in Options
+	Ascending	Ascending
+	Ask before deleting downloads	Ask before deleting downloads
+	Asked at once; forgotten once the torrent engine stops.	Asked at once; forgotten once the torrent engine stops.
+	Asking the service...	Asking the service...
+	association	association
+	Audio	Audio
+	Automatic	Automatic
+	Automatic (by file type)	Automatic (by file type)
+	Automatically parse torrent, video and gallery links in the new task dialog	Automatically parse torrent, video and gallery links in the new task dialog
+	Automatically start downloading the following file types:	Automatically start downloading the following file types:
+	Automation API	Automation API
+	autostart	autostart
+	Average speed	Average speed
+	Average speed:	Average speed:
 	Ban this peer	Ban this peer
-	Copy all addresses to clipboard	Copy all addresses to clipboard
-	Start all	Start all
-	Sort by time	Sort by time
-	Recycle bin	Recycle bin
-	The recycle bin is empty	The recycle bin is empty
-	Sort by status	Sort by status
-	Sort by name	Sort by name
-	Sort by size	Sort by size
-	By time	By time
-	By status	By status
+	Ban this peer in a torrent's Peers tab adds one. A line taken away is lifted when no torrent is running.	Ban this peer in a torrent's Peers tab adds one. A line taken away is lifted when no torrent is running.
+	Banned peers	Banned peers
+	Banned peers...	Banned peers...
+	batch	batch
+	Batch add tasks	Batch add tasks
+	bits	bits
+	Block the addresses in this list (P2P or eMule format):	Block the addresses in this list (P2P or eMule format):
+	Blocklist address	Blocklist address
+	Browse	Browse
+	Browse...	Browse...
+	Browser	Browser
+	browser	browser
+	Browser capture	Browser capture
+	Browser profile for video sites' cookies	Browser profile for video sites' cookies
+	Browser-like connection	Browser-like connection
+	Browsers to capture downloads from	Browsers to capture downloads from
+	Built-in category changes	Built-in category changes
+	Busiest day:	Busiest day:
+	Button size	Button size
+	Button size:	Button size:
+	By category	By category
+	By kind	By kind
 	By name	By name
 	By size	By size
-	Ascending	Ascending
-	Descending	Descending
-	Start task	Start task
-	Pause task	Pause task
-	Play video	Play video
-	Open file	Open file
-	Move to recycle bin	Move to recycle bin
-	Restore task	Restore task
-	Delete task	Delete task
+	By status	By status
+	By time	By time
+	Can't be read here: left as it is	Can't be read here: left as it is
+	Cancel	Cancel
+	Cancelled	Cancelled
+	cannot connect to the server	cannot connect to the server
+	Cannot read the file: {error}	Cannot read the file: {error}
+	cannot resume: {detail}	cannot resume: {detail}
+	capture	capture
+	Capture downloads from the following browsers:	Capture downloads from the following browsers:
+	Category	Category
+	Category folder	Category folder
+	Category folder rules	Category folder rules
+	Category properties	Category properties
+	Certificate (SHA-256)	Certificate (SHA-256)
+	Change folder for "{category}" category on last selected	Change folder for "{category}" category on last selected
+	Channel	Channel
+	chapters	chapters
+	Check again	Check again
+	Check and add	Check and add
+	Checking the new address ({host})...	Checking the new address ({host})...
+	Checking the program...	Checking the program...
+	Checksum	Checksum
+	Choose a .torrent file	Choose a .torrent file
+	Choose the cookie file	Choose the cookie file
+	Choose the cookie file: until then, no cookies are used.	Choose the cookie file: until then, no cookies are used.
+	Choose the folder to save in	Choose the folder to save in
+	Choose the quality again after a restart	Choose the quality again after a restart
+	Choose the subtitles to save	Choose the subtitles to save
+	Choose {name}	Choose {name}
+	Chrome	Chrome
+	Clear	Clear
 	Clear invalid tasks	Clear invalid tasks
-	Empty recycle bin	Empty recycle bin
-	Time	Time
-	Open folder	Open folder
-	Software	Software
-	Delete invalid task	Delete invalid task
-	Deleted	Deleted
-	({n} file)	(1 file)
-	({n} files)	({n} files)
-	File list ({n})	Files ({n})
-	Remaining {m} min {s} sec	{m}m {s}s left
-	Remaining {h} h {m} min {s} sec	{h}h {m}m {s}s left
-	No files	No files
-	Details	Details
+	Clipboard	Clipboard
+	Close	Close
+	Code	Code
+	column	column
+	Compact	Compact
+	Complete	Complete
+	complete	complete
+	Compressed	Compressed
+	concurrent	concurrent
+	Confirm	Confirm
+	Confirm before deleting downloads	Confirm before deleting downloads
+	Connect over uTP too (UDP)	Connect over uTP too (UDP)
+	Connecting...	Connecting...
+	Connection	Connection
+	Connection settings	Connection settings
+	Connection...	Connection...
+	Connections	Connections
+	Context	Context
+	convert	convert
+	Cookie file for video sites	Cookie file for video sites
+	Cookies for video sites	Cookies for video sites
+	Copied to the clipboard.	Copied to the clipboard.
+	Copied. Paste them in the other MDM with Paste text.	Copied. Paste them in the other MDM with Paste text.
+	Copy	Copy
+	Copy all addresses to clipboard	Copy all addresses to clipboard
+	Copy as text	Copy as text
+	Copy link	Copy link
+	Could not check that address: {error}	Could not check that address: {error}
+	Couldn't extract	Couldn't extract
+	Couldn't extract {name}: {why}	Couldn't extract {name}: {why}
+	Couldn't test {name}: {why}	Couldn't test {name}: {why}
+	Create a folder for this torrent	Create a folder for this torrent
 	Created at	Created at
-	Storage location	Storage location
-	Resource size	Resource size
-	Torrent details	Torrent details
-	Task details	Task details
-	Export unfinished download...	Export unfinished download...
-	Import unfinished download...	Import unfinished download...
-	Download selected files	Download selected files
-	Paste one or more links here, one per line	Paste one or more links here, one per line
-	New task	New task
-	Please enter a download link	Please enter a download link
-	Torrent, video and gallery links can only be added one at a time	Torrent, video and gallery links can only be added one at a time
-	Download to local folder:	Download to local folder:
-	Select local folder	Select local folder
-	Folder name:	Folder name:
-	File name:	File name:
-	Add BT	Add BT
-	Batch add tasks	Batch add tasks
-	File	File
-	Automatically parse torrent and video links in the new task dialog	Automatically parse torrent and video links in the new task dialog
-	BT task	BT task
-@plural	Selected {n} file|Selected {n} files	Selected {n} file|Selected {n} files
-@plural	Selected {n} file, {size}|Selected {n} files, {size}	Selected {n} file, {size}|Selected {n} files, {size}
-	Image	Image
-	When adding multiple download links, make sure there is only one link per line.	When adding multiple download links, make sure there is only one link per line.
-	New BT task	New BT task
-	Disk free: {size}	Disk free: {size}
-	Store to local:	Store to local:
-	Download to local:	Download to local:
-	File name column	File name column
-@plural	Selected {n} file, {size} total|Selected {n} files, {size} total	Selected {n} file, {size} total|Selected {n} files, {size} total
-	File name	File name
-	Download to:	Download to:
-	Store to:	Store to:
-	Desktop	Desktop
-	Movies	Movies
-	Documents	Documents
-	Are you sure you want to permanently delete the selected task?	Are you sure you want to permanently delete the selected task?
-	You cannot undo this action	You cannot undo this action
-	Also delete local files	Also delete local files
+	Custom categories	Custom categories
+	Custom trackers	Custom trackers
+	Customize keys to prevent or force downloading with MDM	Customize keys to prevent or force downloading with MDM
+	Customize MDM Download panels in browsers	Customize MDM Download panels in browsers
+	Customize MDM menu items in context menu of browsers	Customize MDM menu items in context menu of browsers
+	Daily	Daily
+	Data downloaded:	Data downloaded:
+	Data per day	Data per day
+	Data per month	Data per month
+	Date	Date
+	Days	Days
+	Debrid accounts	Debrid accounts
+	Debrid service accounts	Debrid service accounts
+	Default	Default
+	Default download directory for "{category}" category	Default download directory for "{category}" category
+	Default max. conn. number	Default max. conn. number
+	Delete	Delete
+	Delete category	Delete category
+	Delete every download counted in the statistics, for all periods? This can't be undone. The downloads in the list and their files stay as they are.	Delete every download counted in the statistics, for all periods? This can't be undone. The downloads in the list and their files stay as they are.
+	Delete files for good instead of moving them to the Trash	Delete files for good instead of moving them to the Trash
+	Delete files for good, without the Recycle Bin	Delete files for good, without the Recycle Bin
+	Delete files for good, without the Trash	Delete files for good, without the Trash
+	Delete invalid task	Delete invalid task
+	Delete Missing	Delete Missing
 	Delete now	Delete now
+	Delete task	Delete task
+	Delete the category "{category}"? Its files stay where they are.	Delete the category "{category}"? Its files stay where they are.
+	Delete the file too	Delete the file too
+	Deleted	Deleted
+	Descending	Descending
+	Desktop	Desktop
+	Details	Details
+	Device	Device
+	Device forgotten.	Device forgotten.
+	dialog	dialog
+	Different file: size is {got}, expected {expected}.	Different file: size is {got}, expected {expected}.
+	disk error: {error}	disk error: {error}
+	Disk free: {size}	Disk free: {size}
+	Do not start downloading, only add files to the queue	Do not start downloading, only add files to the queue
+	Documents	Documents
+	Don't show pop-ups while a full-screen app or presentation is running	Don't show pop-ups while a full-screen app or presentation is running
+	Don't show this again	Don't show this again
+	Don't show this dialog again	Don't show this dialog again
+	Don't start downloading automatically from the following addresses:	Don't start downloading automatically from the following addresses:
+	Don't start downloading automatically from the following sites:	Don't start downloading automatically from the following sites:
+	Don't take files smaller than (KB, 0 = any size):	Don't take files smaller than (KB, 0 = any size):
+	Download	Download
+	Download "{name}" again from the start? A finished file is replaced when the new download completes.	Download "{name}" again from the start? A finished file is replaced when the new download completes.
+	Download a gallery	Download a gallery
+	Download complete	Download complete
+	Download failed	Download failed
+	Download link	Download link
+	Download Now	Download Now
+	Download panels	Download panels
+	Download panels in browsers	Download panels in browsers
+	Download progress	Download progress
+	Download selected files	Download selected files
+	Download to:	Download to:
+	Download video chapters	Download video chapters
+	Downloaded	Downloaded
+	Downloading	Downloading
+	Downloading MDM's own copy...	Downloading MDM's own copy...
+	Downloads	Downloads
+	Downloads in progress	Downloads in progress
+	Dropped links	Dropped links
+	duplicate	duplicate
+	Duplicate download link	Duplicate download link
+	early	early
+	Edit list ...	Edit list ...
+	Edit tracker	Edit tracker
+	Edit...	Edit...
+	Embed chapters	Embed chapters
+	Empty recycle bin	Empty recycle bin
+	Empty: the browser's, or the one set in Options	Empty: the browser's, or the one set in Options
+	Encrypt	Encrypt
+	Encrypted	Encrypted
+	Encryption	Encryption
+	Encryption:	Encryption:
+	Enter a number of minutes above 0	Enter a number of minutes above 0
+	Enter a peer's address and port, one a line	Enter a peer's address and port, one a line
+	Enter a share ratio above 0, such as 1.50	Enter a share ratio above 0, such as 1.50
+	Enter a tracker's address, one a line	Enter a tracker's address, one a line
+	Error	Error
+	Event	Event
+	Every download in this file is in your list already.	Every download in this file is in your list already.
+	Every local network address	Every local network address
+	example.com or *.example.com/path	example.com or *.example.com/path
+	Excluded file names	Excluded file names
+	Exit	Exit
+	exit	exit
+	Exit MDM when all downloads finish	Exit MDM when all downloads finish
+	Exit now	Exit now
+	Expected checksum (MD5, SHA-1, SHA-256, SHA-512 or CRC32):	Expected checksum (MD5, SHA-1, SHA-256, SHA-512 or CRC32):
+	Export / Import settings	Export / Import settings
+	Export download list	Export download list
+	Export settings	Export settings
+	Export to a file...	Export to a file...
+	Export unfinished download	Export unfinished download
+	Export unfinished download...	Export unfinished download...
+	Export...	Export...
+	Extend the availability of Manifest 2 Chrome extensions	Extend the availability of Manifest 2 Chrome extensions
+	Extension	Extension
+	Extensions separated by spaces, for example MP4 MKV R0*	Extensions separated by spaces, for example MP4 MKV R0*
+	Extract	Extract
+	Extract archives automatically	Extract archives automatically
+	Extract archives when their download completes	Extract archives when their download completes
+	Extract into a folder named after the archive	Extract into a folder named after the archive
+	Extracted to {folder}	Extracted to {folder}
+	Failed	Failed
+	Failed:	Failed:
+	Fastest download:	Fastest download:
+	File list ({n})	File list ({n})
+	File name	File name
+	File name column	File name column
+	File names	File names
+	File types	File types
+	File types downloaded automatically	File types downloaded automatically
+	File types:	File types:
+	Files	Files
+	files	files
+	Files finished:	Files finished:
+	Files named like these start unticked (*.lnk, *.exe), one a line:	Files named like these start unticked (*.lnk, *.exe), one a line:
+	files of its names are already in {folder}	files of its names are already in {folder}
+	Fill in the site and user.	Fill in the site and user.
+	Find 7-Zip automatically	Find 7-Zip automatically
+	Find peers on the local network	Find peers on the local network
+	Find peers through the DHT	Find peers through the DHT
+	finish	finish
+	Finished	Finished
+	Finished:	Finished:
+	First file: {name}	First file: {name}
+	Folder	Folder
+	Folder:	Folder:
+	Follow	Follow
+	Follow the global limit	Follow the global limit
+	For every torrent added from now on; RSS rules leave these files out.	For every torrent added from now on; RSS rules leave these files out.
+	Forget this device	Forget this device
+	Forget this device? It needs a new code to connect again.	Forget this device? It needs a new code to connect again.
+	free account: links need premium	free account: links need premium
+	Friday	Friday
+	From a file:	From a file:
+	From browser:	From browser:
+	FTP	FTP
+	Full	Full
+	full screen	full screen
+	Galleries	Galleries
+	gallery	gallery
+	gallery-dl can download this gallery's files.	gallery-dl can download this gallery's files.
+	gallery-dl is not installed (Add URL with a gallery's address installs it)	gallery-dl is not installed (Add URL with a gallery's address installs it)
+	General	General
+	Goes on after the download finishes	Goes on after the download finishes
+	Goes on after the download finishes, until a share ratio of {ratio}	Goes on after the download finishes, until a share ratio of {ratio}
+	Have	Have
+	Headers	Headers
+	Help	Help
+	Helpers	Helpers
+	Helpers' folder	Helpers' folder
+	Hibernate	Hibernate
+	High	High
+	Hold Alt while clicking a link to let the browser download it instead of Mister Download Manager.	Hold Alt while clicking a link to let the browser download it instead of Mister Download Manager.
+	Hold pop-ups while full-screen	Hold pop-ups while full-screen
+	Home	Home
+	How to fix it	How to fix it
+	How to install one	How to install one
+	If a duplicate download link is added:	If a duplicate download link is added:
+	If existing file is complete, show download complete dialog; otherwise resume it.	If existing file is complete, show download complete dialog; otherwise resume it.
+	Ignore file modification time changes when resuming a download	Ignore file modification time changes when resuming a download
+	Ignore the server's last-modified time	Ignore the server's last-modified time
+	Image	Image
+	image	image
+	Import	Import
+	Import download list	Import download list
+	Import from a file...	Import from a file...
+	Import settings	Import settings
+	Import unfinished download	Import unfinished download
+	Import unfinished download...	Import unfinished download...
+	Include request headers and cookies	Include request headers and cookies
+	Info hash	Info hash
+	Install	Install
+	Install ffmpeg	Install ffmpeg
+	Install gallery-dl	Install gallery-dl
+	Install Node.js	Install Node.js
+	Install yt-dlp	Install yt-dlp
+	Installing Node.js…	Installing Node.js…
+	Installing the video tool…	Installing the video tool…
+	Into a folder named after it, when it holds several things	Into a folder named after it, when it holds several things
+	It comes into the list stopped: Resume goes on from where it stopped. If the file changed on the server since, it starts again from the beginning.	It comes into the list stopped: Resume goes on from where it stopped. If the file changed on the server since, it starts again from the beginning.
+	It couldn't be renamed on the disk: {error}	It couldn't be renamed on the disk: {error}
+	It goes on until you stop it.	It goes on until you stop it.
+	It holds request headers or cookies (private data, sign-ins) from the computer it was exported on: they are used for this download only.	It holds request headers or cookies (private data, sign-ins) from the computer it was exported on: they are used for this download only.
+	it is not an archive MDM extracts	it is not an archive MDM extracts
+	it needs a password	it needs a password
+	It pauses on mobile data, hotspots and other metered connections.	It pauses on mobile data, hotspots and other metered connections.
+	It stops by itself after sharing for {time}.	It stops by itself after sharing for {time}.
+	It stops by itself at a share ratio of {ratio} (sent ÷ downloaded).	It stops by itself at a share ratio of {ratio} (sent ÷ downloaded).
+	It stops by itself once it has sent as much as you downloaded (a share ratio of 1.00).	It stops by itself once it has sent as much as you downloaded (a share ratio of 1.00).
+	It uploads at most {speed}.	It uploads at most {speed}.
+	It uses at most half of your upload speed, so browsing and calls stay fast.	It uses at most half of your upload speed, so browsing and calls stay fast.
+	Its address isn't a web or FTP address (http, https, ftp), so it isn't imported.	Its address isn't a web or FTP address (http, https, ftp), so it isn't imported.
+	Its data is damaged (it doesn't read back as it was written), so it isn't imported.	Its data is damaged (it doesn't read back as it was written), so it isn't imported.
+	its files could not be written: {error}	its files could not be written: {error}
+	Its own limits:	Its own limits:
+	Its sizes don't add up (the parts it lists don't match the data in it), so it isn't imported.	Its sizes don't add up (the parts it lists don't match the data in it), so it isn't imported.
+	JavaScript	JavaScript
+	join	join
+	KBytes/sec	KBytes/sec
+	Keep	Keep
+	Keep download statistics	Keep download statistics
+	Keep private-window downloads in the list	Keep private-window downloads in the list
+	Keep running when closing the window	Keep running when closing the window
+	Keep sharing torrents after they finish	Keep sharing torrents after they finish
+	Keep sharing was asked and answered	Keep sharing was asked and answered
+	Keep subtitles beside the video	Keep subtitles beside the video
+	Keep the archive after extracting	Keep the archive after extracting
+	Kept on this computer only.	Kept on this computer only.
+	Kept with the torrent, after the trackers it has.	Kept with the torrent, after the trackers it has.
+	Kept with the torrent, in the tracker's place. Empty, it is removed.	Kept with the torrent, in the tracker's place. Empty, it is removed.
+	Keys	Keys
+	Keys...	Keys...
+	Language	Language
+	Largest file:	Largest file:
+	Last 30 days	Last 30 days
+	Last 7 days	Last 7 days
+	Later	Later
+	later	later
+	Launch Mister Download Manager on startup	Launch Mister Download Manager on startup
+	Leave magnet links to another program	Leave magnet links to another program
+	Let phones and computers on the local network control MDM	Let phones and computers on the local network control MDM
+	Limit uploading for all torrents to	Limit uploading for all torrents to
+	Line {line}: a header's name has letters, digits and dashes only	Line {line}: a header's name has letters, digits and dashes only
+	Line {line}: Mister Download Manager sets {name} itself	Line {line}: Mister Download Manager sets {name} itself
+	Line {line}: the value has a character a header can't hold	Line {line}: the value has a character a header can't hold
+	Line {line}: write a header as Name: value	Line {line}: write a header as Name: value
+	link	link
+	Listen on:	Listen on:
+	Listening port	Listening port
+	Listing the videos: {n}	Listing the videos: {n}
+	Listing the videos: {n} of {total}	Listing the videos: {n} of {total}
+	Local automation API	Local automation API
+	Locate file	Locate file
+	Looking for peers...	Looking for peers...
+	Looking up the gallery…	Looking up the gallery…
+	Magnet	Magnet
+	Main download queue	Main download queue
+	Manifest	Manifest
+	Manual proxy/socks configuration	Manual proxy/socks configuration
+	Map the port on the router (UPnP)	Map the port on the router (UPnP)
+	Mark downloaded files	Mark downloaded files
+	Mark downloaded files as coming from the internet	Mark downloaded files as coming from the internet
+	Maximum	Maximum
+	Maximum number of connections	Maximum number of connections
+	Maximum number of downloads at the same time	Maximum number of downloads at the same time
+	Mbit	Mbit
+	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.	MDM can't save files in its helpers' folder ({folder}), so it can't download or update yt-dlp, ffmpeg and its other helpers there, and videos may not download. Check that your user may write there and that its drive has free space, then choose Check again.
+	MDM can't write to this folder ({error}). Choose another folder.	MDM can't write to this folder ({error}). Choose another folder.
+	MDM cannot download this address.	MDM cannot download this address.
+	MDM checked again: it is still so.	MDM checked again: it is still so.
+	MDM could not add it.	MDM could not add it.
+	MDM could not do it.	MDM could not do it.
+	MDM does not answer. Check that it is running and on the same network.	MDM does not answer. Check that it is running and on the same network.
+	MDM does not answer. Trying again...	MDM does not answer. Trying again...
+	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.	MDM found no folder for its data (your user folder's application data), so it has nowhere to keep yt-dlp, ffmpeg and its other helpers, and videos won't download. Check that your user folder is there and can be written to, then choose Check again.
+	MDM has no copy for this system: install it, or use another program	MDM has no copy for this system: install it, or use another program
+	MDM has no copy for this system: install Node.js or Deno, or use another program	MDM has no copy for this system: install Node.js or Deno, or use another program
+	MDM has no data folder	MDM has no data folder
+	MDM shows no code now. Click Pair a device there first.	MDM shows no code now. Click Pair a device there first.
+	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.	MDM's helpers' folder ({folder}) is on a drive that doesn't let programs run (mounted noexec), so yt-dlp, ffmpeg and MDM's other helpers can't start, and videos won't download. Mount the drive without noexec, or start MDM with its data folder on another drive (MDM_DATA_DIR), then choose Check again.
+	Measured for 30 seconds the first time a torrent shares on each network.	Measured for 30 seconds the first time a torrent shares on each network.
+	Measured upload speeds	Measured upload speeds
+	Measured {speed}, held back by your limit above: your limit applies.	Measured {speed}, held back by your limit above: your limit applies.
+	Measured: {speed}. Torrents upload at most {cap}.	Measured: {speed}. Torrents upload at most {cap}.
+	Menu	Menu
+	menu bar	menu bar
+	Metered	Metered
+	Minimize	Minimize
+	Minimize to the notification area	Minimize to the notification area
+	minutes	minutes
+	Mirrors, other addresses of the same file, one a line:	Mirrors, other addresses of the same file, one a line:
+	Missing	Missing
+	Mister Download Manager	Mister Download Manager
+	Mister Download Manager crash report	Mister Download Manager crash report
+	Mister Download Manager will exit in {n} seconds.	Mister Download Manager will exit in {n} seconds.
+	Mister Download Manager's own copy, version {version}	Mister Download Manager's own copy, version {version}
+	Monday	Monday
+	More	More
+	Most common failure reasons	Most common failure reasons
+	Most: {size}	Most: {size}
+	Move to recycle bin	Move to recycle bin
 	Moved to Recycle Bin	Moved to Recycle Bin
+	Movies	Movies
+	Music	Music
+	Name	Name
+	Name the files to leave out, without ! or -: {line}	Name the files to leave out, without ! or -: {line}
+	Name, *.srt or /regex/	Name, *.srt or /regex/
+	Name:	Name:
+	network	network
+	network error	network error
+	Never included: passwords and sign-ins (they stay in the system's keychain), addresses that carry a sign-in or a private key, the download list, and what belongs to this computer, such as window positions and trusted certificates.	Never included: passwords and sign-ins (they stay in the system's keychain), addresses that carry a sign-in or a private key, the download list, and what belongs to this computer, such as window positions and trusted certificates.
+	Never show it on these sites:	Never show it on these sites:
+	New	New
+	New BT task	New BT task
+	New image download task	New image download task
+	New name for {name}:	New name for {name}:
+	New queues: {queues}. New categories: {categories}.	New queues: {queues}. New categories: {categories}.
+	New secret	New secret
+	New task	New task
+	new task	new task
+	New video download task	New video download task
+	No browser's extension has connected yet	No browser's extension has connected yet
+	no data folder	no data folder
+	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.
+	No downloads are running	No downloads are running
+	No downloads here.	No downloads here.
+	No downloads yet	No downloads yet
+	No files	No files
+	No files in this queue	No files in this queue
+	No files selected	No files selected
+	No home folder was found.	No home folder was found.
+	No limit	No limit
+	No local network now: it starts when the computer joins one.	No local network now: it starts when the computer joins one.
+	No longer starts with the system.	No longer starts with the system.
+	No matching downloads	No matching downloads
+	No missing downloads found.	No missing downloads found.
+	No paired device to send to.	No paired device to send to.
+	No peers yet	No peers yet
+	No proxy	No proxy
+	No proxy/socks	No proxy/socks
+	No video found on this page. Play the video, then use the Download video button over it.	No video found on this page. Play the video, then use the Download video button over it.
+	No video this can download on that page	No video this can download on that page
+	No videos selected	No videos selected
+	No web addresses were found in {file}.	No web addresses were found in {file}.
+	No, don't share	No, don't share
+	None	None
+	None yet	None yet
+	None: peers come from the DHT and other peers	None: peers come from the DHT and other peers
+	Normal	Normal
+	Not a checksum this can read	Not a checksum this can read
+	Not a peer's address and port: {line}	Not a peer's address and port: {line}
+	Not a tracker address: {line}	Not a tracker address: {line}
+	Not a valid regular expression: every file is shown	Not a valid regular expression: every file is shown
+	Not a valid regular expression: {line}	Not a valid regular expression: {line}
+	Not a web address: {address} (type each mirror whole, from https://)	Not a web address: {address} (type each mirror whole, from https://)
+	Not added: the shortcut {item} doesn't point to a web address. MDM downloads only http, https, ftp and magnet links.	Not added: the shortcut {item} doesn't point to a web address. MDM downloads only http, https, ftp and magnet links.
+	Not added: the shortcut {item} has no address in it.	Not added: the shortcut {item} has no address in it.
+	Not added: the shortcut {item} points to a {scheme} address. MDM downloads only http, https, ftp and magnet links.	Not added: the shortcut {item} points to a {scheme} address. MDM downloads only http, https, ftp and magnet links.
+	Not added: {item} is too large to be an internet shortcut.	Not added: {item} is too large to be an internet shortcut.
+	Not an IP address: {line}	Not an IP address: {line}
+	Not installed yet	Not installed yet
+	Not listening	Not listening
+	Not now	Not now
+	Not set	Not set
+	Not sharing	Not sharing
+	Nothing imported starts by itself: unfinished downloads come in stopped and new queues with their schedule off (turn it on in the queue's settings).	Nothing imported starts by itself: unfinished downloads come in stopped and new queues with their schedule off (turn it on in the queue's settings).
+	Nothing in your list is changed or removed. Passwords and sign-ins are never in the file.	Nothing in your list is changed or removed. Passwords and sign-ins are never in the file.
+	Nothing is downloading	Nothing is downloading
+	Nothing recorded in this period yet. Downloads count here once they finish, fail or are removed before finishing.	Nothing recorded in this period yet. Downloads count here once they finish, fail or are removed before finishing.
+	Nothing to download in {item}: drop links, a .torrent file, or a list of addresses (.txt, .ef2).	Nothing to download in {item}: drop links, a .torrent file, or a list of addresses (.txt, .ef2).
+	notification	notification
+	Number in the list	Number in the list
+	Number of connections:	Number of connections:
+	Off	Off
+	Off (plain connections only)	Off (plain connections only)
+	Off: no program can send downloads this way.	Off: no program can send downloads this way.
+	Off: nothing on the network can reach MDM.	Off: nothing on the network can reach MDM.
+	Offer to download links copied to the clipboard	Offer to download links copied to the clipboard
+	OK	OK
+	On	On
+	On at {address}	On at {address}
+	On the computer, open Options, then Remote, and click Pair a device. Enter the code it shows.	On the computer, open Options, then Remote, and click Pair a device. Enter the code it shows.
+	On. On the phone, open this address:	On. On the phone, open this address:
+	Once at	Once at
+	Open	Open
+	Open file	Open file
+	Open folder	Open folder
+	Open magnet links and .torrent files with Mister Download Manager	Open magnet links and .torrent files with Mister Download Manager
+	Open Mister Download Manager	Open Mister Download Manager
+	Open page	Open page
+	Open the page you downloaded it from and click the download again, or copy the new link.	Open the page you downloaded it from and click the download again, or copy the new link.
+	Open torrent file	Open torrent file
+	Options	Options
+	Other	Other
+	Other seeds	Other seeds
+	Pair	Pair
+	Pair a device	Pair a device
+	Pair with Mister Download Manager	Pair with Mister Download Manager
+	Pair with this device	Pair with this device
+	Paired devices	Paired devices
+	Pairing code	Pairing code
+	Pairing...	Pairing...
+	panel	panel
+	parse	parse
+	Parse torrent and video links automatically in the new task dialog	Parse torrent and video links automatically in the new task dialog
+	Part of a name or folder; patterns: *.srt, *.mkv *.mp4 (any of them), Season 1/*.srt (in that folder); !*sample* leaves out; /e0[1-5]/ is a regular expression.	Part of a name or folder; patterns: *.srt, *.mkv *.mp4 (any of them), Season 1/*.srt (in that folder); !*sample* leaves out; /e0[1-5]/ is a regular expression.
+	Password	Password
+	Password (optional)	Password (optional)
+	Password or access token	Password or access token
+	Paste a link, or press “＋ New” at the top right	Paste a link, or press “＋ New” at the top right
+	Paste link	Paste link
+	Paste text	Paste text
+	Pause	Pause
+	Pause all	Pause all
+	Pause sharing on metered connections	Pause sharing on metered connections
+	Pause sharing on metered connections (mobile data, hotspots)	Pause sharing on metered connections (mobile data, hotspots)
+	Pause task	Pause task
+	Paused	Paused
+	Paused (metered)	Paused (metered)
+	Paused while the connection is metered	Paused while the connection is metered
+	PDF	PDF
+	Peers	Peers
+	Peers to connect to for {name}, one address and port a line:	Peers to connect to for {name}, one address and port a line:
+	Period:	Period:
+	Pictures	Pictures
+	Pieces	Pieces
+	Play video	Play video
+	Playlist file names	Playlist file names
+	Please enter a download link	Please enter a download link
+	popup	popup
+	Port	Port
+	Port {port} is used by another program: choose another.	Port {port} is used by another program: choose another.
+	Port:	Port:
+	Prefer encrypted connections	Prefer encrypted connections
+	premium	premium
+	presentation	presentation
+	Press keys...	Press keys...
+	Preview	Preview
+	private	private
+	Private-window downloads do not use Cookies for video sites from Options. Open the page in a private window, sign in there, and use its Download video button again.	Private-window downloads do not use Cookies for video sites from Options. Open the page in a private window, sign in there, and use its Download video button again.
+	Profile (optional):	Profile (optional):
+	Programs	Programs
+	Properties...	Properties...
+	Proxy	Proxy
+	Proxy / Socks	Proxy / Socks
+	Proxy:	Proxy:
+	Public	Public
+	Put them into the video	Put them into the video
+	Quality	Quality
+	queue	queue
+	Queue processing started	Queue processing started
+	Queue processing stopped/finished	Queue processing stopped/finished
+	Queued	Queued
+	Queues	Queues
+	quit	quit
+	Ratio	Ratio
+	Reading the torrent...	Reading the torrent...
+	Records	Records
+	Recycle Bin	Recycle Bin
+	Recycle bin	Recycle bin
+	Redownload	Redownload
+	Refresh download address	Refresh download address
+	Regional	Regional
+	Register	Register
+	Reliability	Reliability
+	Remaining {h} h {m} min {s} sec	Remaining {h} h {m} min {s} sec
+	Remaining {m} min {s} sec	Remaining {m} min {s} sec
+	Remember the last folder chosen for a category	Remember the last folder chosen for a category
+	Remote control	Remote control
+	Remote control listen address	Remote control listen address
+	Remote control port	Remote control port
+	Remove	Remove
+	Remove it and its files	Remove it and its files
+	Remove it from the list	Remove it from the list
+	Remove its downloads from the list (running ones move to General)	Remove its downloads from the list (running ones move to General)
+	Remove rule	Remove rule
+	Remove the tracker {tracker} from this torrent? Add trackers can put it back.	Remove the tracker {tracker} from this torrent? Add trackers can put it back.
+	Remove tracker	Remove tracker
+	Remove {name} from the list?	Remove {name} from the list?
+	Removed before finishing:	Removed before finishing:
+	Rename	Rename
+	Rename...	Rename...
+	Renamed on the disk too; the torrent goes on sharing it under the new name.	Renamed on the disk too; the torrent goes on sharing it under the new name.
+	Request headers, one a line (Name: value):	Request headers, one a line (Name: value):
+	Require encrypted connections	Require encrypted connections
+	Reset statistics...	Reset statistics...
+	Resource size	Resource size
+	Restore task	Restore task
+	Restore the built-in categories	Restore the built-in categories
 	Restored to Downloading list	Restored to Downloading list
 	Restored to Finished list	Restored to Finished list
-	New video download task	New video download task
-	New image download task	New image download task
-	Looking up the gallery…	Looking up the gallery…
-	Automatically parse torrent, video and gallery links in the new task dialog	Automatically parse torrent, video and gallery links in the new task dialog
+	Resume	Resume
+	resume	resume
+	Resume capability	Resume capability
+	Retries when a download fails:	Retries when a download fails:
+	Retry failed downloads automatically	Retry failed downloads automatically
+	Retrying in {n} s ({try} of {of})	Retrying in {n} s ({try} of {of})
+	runtime	runtime
+	Saturday	Saturday
+	Save .torrent file	Save .torrent file
+	Save every download in "{category}" category's folder	Save every download in "{category}" category's folder
+	Save every download in General's folder	Save every download in General's folder
+	Save the unfinished download to	Save the unfinished download to
+	Save to	Save to
+	Saved to {file}, with {so_far} downloaded. Import it on the other computer with Tasks → Import → Unfinished download...	Saved to {file}, with {so_far} downloaded. Import it on the other computer with Tasks → Import → Unfinished download...
+	Saved to {file}.	Saved to {file}.
+	Scale:	Scale:
+	Schedule	Schedule
+	Scheduler	Scheduler
+	Script	Script
+	Search...	Search...
+	Secret token	Secret token
+	Seed	Seed
+	Select all	Select all
+	Select local folder	Select local folder
+	Select none	Select none
+	Select sounds for Mister Download Manager events	Select sounds for Mister Download Manager events
+	Send selected downloads	Send selected downloads
+	Send this link	Send this link
+	Send to device	Send to device
+	Sent	Sent
+	Server	Server
+	Set a secret first	Set a secret first
+	Set file creation date as provided by the server	Set file creation date as provided by the server
+	Set it up	Set it up
+	Set the file's creation date	Set the file's creation date
+	Setting	Setting
+	Share limits	Share limits
+	Share ratio	Share ratio
+	Share ratio limit	Share ratio limit
+	Shared for	Shared for
+	Sharing	Sharing
+	Sharing minutes limit	Sharing minutes limit
+	Sharing sends pieces of what you downloaded to other people who are downloading the same torrent, the way you got it from them.	Sharing sends pieces of what you downloaded to other people who are downloading the same torrent, the way you got it from them.
+	Sharing torrents	Sharing torrents
+	Sharing · stops at {ratio}	Sharing · stops at {ratio}
+	Shortcut to show or hide window	Shortcut to show or hide window
+	Shortcut to show or hide window:	Shortcut to show or hide window:
+	Show	Show
+	Show a dialog and ask what to do.	Show a dialog and ask what to do.
+	Show a download button over videos in browsers	Show a download button over videos in browsers
+	Show average speed	Show average speed
+	Show download complete dialog	Show download complete dialog
+	Show download progress	Show download progress
+	Show download speeds in bits per second (Mbit/s)	Show download speeds in bits per second (Mbit/s)
+	Show downloads when the notification area icon is clicked	Show downloads when the notification area icon is clicked
+	Show queue selection panel on closing batch download dialogs	Show queue selection panel on closing batch download dialogs
+	Show queue selection panel on pressing "Download Later" button	Show queue selection panel on pressing "Download Later" button
+	Show speeds in bits per second	Show speeds in bits per second
+	Show start download dialog	Show start download dialog
+	Show the start download dialog	Show the start download dialog
+	Show time taken in the list	Show time taken in the list
+	Shut down	Shut down
+	Sign in in the browser	Sign in in the browser
+	Site	Site
+	site	site
+	Site logins	Site logins
+	Site rules	Site rules
+	Site/path	Site/path
+	Sites Logins	Sites Logins
+	Sites not downloaded automatically	Sites not downloaded automatically
+	Sites without the download button	Sites without the download button
+	Sites:	Sites:
+	Size	Size
+	size unknown	size unknown
+	Skip	Skip
+	Sleep	Sleep
+	Software	Software
+	Some	Some
+	Something else	Something else
+	Something named {name} is already in the torrent's folder	Something named {name} is already in the torrent's folder
+	Sort by name	Sort by name
+	Sort by size	Sort by size
+	Sort by status	Sort by status
+	Sort by time	Sort by time
+	Sound file	Sound file
+	Sounds	Sounds
+	Speed	Speed
+	speed	speed
+	Speed limit	Speed limit
+	speed limit	speed limit
+	Speed Limiter	Speed Limiter
+	Speed Limiter: {limit} per download	Speed Limiter: {limit} per download
+	Split	Split
+	Split into chapters	Split into chapters
+	Split the video at chapter marks	Split the video at chapter marks
+	Start	Start
+	start	start
+	Start all	Start all
+	Start downloading immediately while displaying "Download File Info" dialog	Start downloading immediately while displaying "Download File Info" dialog
+	Start downloading immediately while displaying Download File Info	Start downloading immediately while displaying Download File Info
+	Start main download queue	Start main download queue
+	Start now	Start now
+	Start task	Start task
+	Start the gallery again after a restart	Start the gallery again after a restart
+	Starts with the system from now on.	Starts with the system from now on.
+	Statistics	Statistics
+	Statistics are off: new downloads aren't counted.	Statistics are off: new downloads aren't counted.
+	Status	Status
+	Stop	Stop
+	Stop after sending nothing for	Stop after sending nothing for
+	Stop after sharing for	Stop after sharing for
+	Stop at a share ratio of	Stop at a share ratio of
+	Stop main download queue	Stop main download queue
+	Stop once enough other seeds share it	Stop once enough other seeds share it
+	Stop sharing	Stop sharing
+	Stop sharing after sharing for	Stop sharing after sharing for
+	Stop sharing at a share ratio of	Stop sharing at a share ratio of
+	Stop sharing once other seeds reach	Stop sharing once other seeds reach
+	Stop the torrent engine when no torrent is running	Stop the torrent engine when no torrent is running
+	Stopped	Stopped
+	Stops when the download finishes	Stops when the download finishes
+	Storage location	Storage location
+	Store to:	Store to:
+	Straight into the archive's folder	Straight into the archive's folder
+	Subtitle {n} ({ext})	Subtitle {n} ({ext})
+	Subtitles	Subtitles
+	Subtitles only	Subtitles only
+	Subtitles only saves them as files, without the video	Subtitles only saves them as files, without the video
+	Summary	Summary
+	Sunday	Sunday
+	Switch to dark mode	Switch to dark mode
+	Switch to light mode	Switch to light mode
+	Synchronization queue	Synchronization queue
+	System	System
+	System default	System default
+	Task details	Task details
+	Test archive	Test archive
+	Test archives after downloading	Test archives after downloading
+	Test archives up to	Test archives up to
+	Test archives when their download completes	Test archives when their download completes
+	Test browser integration	Test browser integration
+	Test browser integration...	Test browser integration...
+	That is the same address. Get a fresh link from the page.	That is the same address. Get a fresh link from the page.
+	That isn't 7-Zip's command line program (7z.exe).	That isn't 7-Zip's command line program (7z.exe).
+	That link leads to a web page, not the file.	That link leads to a web page, not the file.
+	The .torrent file could not be saved: {error}	The .torrent file could not be saved: {error}
+	The browsers can find Mister Download Manager	The browsers can find Mister Download Manager
+	The clipboard does not hold a valid download link.	The clipboard does not hold a valid download link.
+	The clipboard holds no text.	The clipboard holds no text.
+	The clipboard holds no text. Copy some links, or a text with links in it, and try again.	The clipboard holds no text. Copy some links, or a text with links in it, and try again.
+	The clipboard holds no text. Copy the settings first.	The clipboard holds no text. Copy the settings first.
+	The clipboard is busy: try again.	The clipboard is busy: try again.
+	the connection closed before the part was complete	the connection closed before the part was complete
+	The connection failed	The connection failed
+	the connection was lost while receiving data	the connection was lost while receiving data
+	the disk is full	the disk is full
+	the downloaded program doesn't match its signed checksum	the downloaded program doesn't match its signed checksum
+	the drive or network share is no longer available	the drive or network share is no longer available
+	The file at that address has changed on the server.	The file at that address has changed on the server.
+	The file changed on the server	The file changed on the server
+	the file changed on the server	the file changed on the server
+	The file could not be read or written: {error}	The file could not be read or written: {error}
+	The file could not be read: {error}	The file could not be read: {error}
+	The file does NOT match ({algorithm})	The file does NOT match ({algorithm})
+	The file holds the data downloaded so far, its address, referrer and file name. On another computer, Tasks → Import → Unfinished download... goes on from where it stopped.	The file holds the data downloaded so far, its address, referrer and file name. On another computer, Tasks → Import → Unfinished download... goes on from where it stopped.
+	The file is in use	The file is in use
+	The file matches ({algorithm})	The file matches ({algorithm})
+	The file name in it isn't a plain file name (it has a folder or .. in it), so it isn't imported.	The file name in it isn't a plain file name (it has a folder or .. in it), so it isn't imported.
+	The file types that are not listed in any other category	The file types that are not listed in any other category
+	the file's {algorithm} checksum doesn't match (the data is kept; redownload it)	the file's {algorithm} checksum doesn't match (the data is kept; redownload it)
+	The folder could not be created: {error}	The folder could not be created: {error}
+	The folder isn't there.	The folder isn't there.
+	The folder to extract into is unclear	The folder to extract into is unclear
+	the folder {path} is not available (drive removed or network share offline?)	the folder {path} is not available (drive removed or network share offline?)
+	The list could not be saved: {error}	The list could not be saved: {error}
+	The number of connections must be from 1 to {max}	The number of connections must be from 1 to {max}
+	the password is wrong	the password is wrong
+	The recycle bin is empty	The recycle bin is empty
+	the release has no {what}	the release has no {what}
+	the release's checksum list is not signed by its publisher's key	the release's checksum list is not signed by its publisher's key
+	The selected download is not complete. Are you sure you want to delete\nit from Mister Download Manager list of downloads?	The selected download is not complete. Are you sure you want to delete\nit from Mister Download Manager list of downloads?
+	the server answered {status}	the server answered {status}
+	the server can't send parts of the file, so it can't be resumed	the server can't send parts of the file, so it can't be resumed
+	the server did not answer in time	the server did not answer in time
+	the server is busy ({status}); try again later	the server is busy ({status}); try again later
+	The server refused (HTTP {code})	The server refused (HTTP {code})
+	the server sent an unexpected part of the file ({detail})	the server sent an unexpected part of the file ({detail})
+	The settings could not be saved: {error}	The settings could not be saved: {error}
+	The site held it back	The site held it back
+	the site sent a web page instead of the file (a waiting page, a captcha or a sign-in): open the link in your browser, finish there, and the download comes back to MDM	the site sent a web page instead of the file (a waiting page, a captcha or a sign-in): open the link in your browser, finish there, and the download comes back to MDM
+	The site wants you signed in, even with your browser's cookies for this page. Sign in to it in your browser, then try again.	The site wants you signed in, even with your browser's cookies for this page. Sign in to it in your browser, then try again.
+	The site's bot check (Cloudflare) refused yt-dlp, even with your browser's cookies for this page. Try again later, or from another browser.	The site's bot check (Cloudflare) refused yt-dlp, even with your browser's cookies for this page. Try again later, or from another browser.
+	The site's certificate isn't trusted, by yt-dlp nor by this computer: an antivirus's web filter or a proxy that reads HTTPS may be in the way. Turn its HTTPS scanning off, or add its certificate to the computer's, then look the page up again.	The site's certificate isn't trusted, by yt-dlp nor by this computer: an antivirus's web filter or a proxy that reads HTTPS may be in the way. Turn its HTTPS scanning off, or add its certificate to the computer's, then look the page up again.
+	The statistics couldn't be read: {error}	The statistics couldn't be read: {error}
+	The statistics couldn't be reset: {error}	The statistics couldn't be reset: {error}
+	The statistics were reset.	The statistics were reset.
+	the torrent doesn't have this tracker	the torrent doesn't have this tracker
+	the torrent isn't running	the torrent isn't running
+	The tracker's address (more lines put more trackers in its place):	The tracker's address (more lines put more trackers in its place):
+	The User-Agent has a character a header can't hold	The User-Agent has a character a header can't hold
+	The video download could not start	The video download could not start
+	Then move the archives to the Trash	Then move the archives to the Trash
+	There is already a category with this name	There is already a category with this name
+	There is nothing to import: the file is empty.	There is nothing to import: the file is empty.
+	There is nothing to import: the text is empty.	There is nothing to import: the text is empty.
+	These settings are already the same here.	These settings are already the same here.
+	They come from a newer Mister Download Manager: what this version doesn't know is kept for when it is updated.	They come from a newer Mister Download Manager: what this version doesn't know is kept for when it is updated.
+	They hold private data: whoever has the file can use your sign-ins on that site.	They hold private data: whoever has the file can use your sign-ins on that site.
+	This category or queue holds no downloads yet.	This category or queue holds no downloads yet.
+	This device's name	This device's name
+	This download can't go on from where it stopped (its unfinished file isn't there), so there is nothing to export.	This download can't go on from where it stopped (its unfinished file isn't there), so there is nothing to export.
+	This download has no request headers or cookies of its own.	This download has no request headers or cookies of its own.
+	This download list was saved by a newer Mister Download Manager ({version}), and this version can't read its downloads. Update MDM, then import it again.	This download list was saved by a newer Mister Download Manager ({version}), and this version can't read its downloads. Update MDM, then import it again.
+	This file is too large to be a download list.	This file is too large to be a download list.
+	This file is too large to be a torrent.	This file is too large to be a torrent.
+	This file isn't a Mister Download Manager download list. Save one with Tasks → Export → Download list backup... in the other MDM.	This file isn't a Mister Download Manager download list. Save one with Tasks → Export → Download list backup... in the other MDM.
+	This file isn't an unfinished download exported by Mister Download Manager, or it is cut short.	This file isn't an unfinished download exported by Mister Download Manager, or it is cut short.
+	This file isn't in the torrent	This file isn't in the torrent
+	This file was exported by a newer Mister Download Manager ({version}): update this one to import it.	This file was exported by a newer Mister Download Manager ({version}): update this one to import it.
+	This is a playlist: open it in the app to choose its videos	This is a playlist: open it in the app to choose its videos
+	This is not a torrent file.	This is not a torrent file.
+	This is the installed copy, not a portable one	This is the installed copy, not a portable one
+	This is too large to be Mister Download Manager settings.	This is too large to be Mister Download Manager settings.
+	This isn't Mister Download Manager settings. Copy them with Copy as text, or save them with Export to a file, in the other MDM.	This isn't Mister Download Manager settings. Copy them with Copy as text, or save them with Export to a file, in the other MDM.
+	This name can't be used: it is empty, holds a character such as / \\ : * ? " < > |, or ends with a dot or a space	This name can't be used: it is empty, holds a character such as / \\ : * ? " < > |, or ends with a dot or a space
+	This platform has no launch at startup yet.	This platform has no launch at startup yet.
+	this program isn't {name}	this program isn't {name}
+	This proxy:	This proxy:
+	This service signs in with its API key.	This service signs in with its API key.
+	This shortcut is already in use	This shortcut is already in use
+	this site lets only browsers through; Alt+click the link	this site lets only browsers through; Alt+click the link
+	this version's helpers come with the app and are updated with it	this version's helpers come with the app and are updated with it
+	This video is protected (DRM): no tool can save it.	This video is protected (DRM): no tool can save it.
+	This video needs you to be signed in. Use the Download video button over it in your browser, which passes your sign-in on, or choose your browser in Options → Sites Logins → Cookies for video sites.	This video needs you to be signed in. Use the Download video button over it in your browser, which passes your sign-in on, or choose your browser in Options → Sites Logins → Cookies for video sites.
+	This year	This year
+	Thread: {thread}\nWhere: {where}\n\n{payload}\n\n{backtrace}	Thread: {thread}\nWhere: {where}\n\n{payload}\n\n{backtrace}
+	Thursday	Thursday
+	Time	Time
+	time	time
+	Time left	Time left
+	Time spent downloading:	Time spent downloading:
+	Time taken	Time taken
+	Time taken: {duration}	Time taken: {duration}
+	Time taken: {duration}, average speed: {rate}	Time taken: {duration}, average speed: {rate}
+	Time: {time}	Time: {time}
+	Title	Title
+	Today	Today
+	Toggle priority	Toggle priority
+	too many redirects	too many redirects
+	Top sites	Top sites
+	Torrent	Torrent
+	torrent	torrent
+	Torrent details	Torrent details
+	Torrent files could not be read.	Torrent files could not be read.
+	Torrent, video and gallery links can only be added one at a time	Torrent, video and gallery links can only be added one at a time
+	Torrents	Torrents
+	torrents could not start: {error}	torrents could not start: {error}
+	Torrents use the SOCKS5 proxy	Torrents use the SOCKS5 proxy
+	Trackers	Trackers
+	Transfer rate	Transfer rate
+	Trash	Trash
+	tray	tray
+	Tuesday	Tuesday
+	Turn off	Turn off
+	Turn off computer when done	Turn off computer when done
+	Turn on	Turn on
+	Type	Type
+	Type the proxy as host:port, http://host:port or socks5://host:port	Type the proxy as host:port, http://host:port or socks5://host:port
+	Type this code at:	Type this code at:
+	Unfinished	Unfinished
+	unknown	unknown
+	Upload	Upload
+	Upload date	Upload date
+	Upload limit (KBytes/sec)	Upload limit (KBytes/sec)
+	Upload speed	Upload speed
+	Use a custom User-Agent	Use a custom User-Agent
+	Use address	Use address
+	Use advanced browser integration	Use advanced browser integration
+	Use another program...	Use another program...
+	Use at most half of my upload speed	Use at most half of my upload speed
+	Use at most half of my upload speed (measured automatically)	Use at most half of my upload speed (measured automatically)
+	Use automatic configuration script	Use automatic configuration script
+	Use MDM's own copy	Use MDM's own copy
+	Use system settings	Use system settings
+	Use the existing download	Use the existing download
+	Use the limits in Torrent settings	Use the limits in Torrent settings
+	Use the proxy (Options → Proxy / Socks, SOCKS5)	Use the proxy (Options → Proxy / Socks, SOCKS5)
+	User	User
+	User names and passwords for servers/sites	User names and passwords for servers/sites
+	User-Agent	User-Agent
+	User-Agent for manually added downloads	User-Agent for manually added downloads
+	User-Agent for manually added downloads:	User-Agent for manually added downloads:
+	User-Agent:	User-Agent:
+	UserName	UserName
+	Username	Username
+	Username (optional)	Username (optional)
+	Verify	Verify
+	Verify checksum	Verify checksum
+	Video	Video
+	video	video
+	Video file format	Video file format
+	Video id	Video id
+	Videos	Videos
+	View	View
+	Wait a moment, then try again.	Wait a moment, then try again.
+	Wait in {queue}	Wait in {queue}
+	Waiting	Waiting
+	Waiting for a new address from the browser or clipboard...	Waiting for a new address from the browser or clipboard...
+	Waiting for the device. The code works for {time}.	Waiting for the device. The code works for {time}.
+	Waiting for your answer	Waiting for your answer
+	Wake the computer to run this queue	Wake the computer to run this queue
+	Watched folder	Watched folder
+	Watched folder for .torrent files	Watched folder for .torrent files
+	Wednesday	Wednesday
+	What an archive holds goes:	What an archive holds goes:
+	When	When
+	When a download is already in the list	When a download is already in the list
+	When a limit is reached:	When a limit is reached:
+	When adding multiple download links, make sure there is only one link per line.	When adding multiple download links, make sure there is only one link per line.
+	When {name} reaches a share limit, it will be taken off the list and the files MDM made for it deleted from the disk. Files that were already there stay. Do that?	When {name} reaches a share limit, it will be taken off the list and the files MDM made for it deleted from the disk. Files that were already there stay. Do that?
+	When {name} stops being shared once finished:	When {name} stops being shared once finished:
+	Where from	Where from
+	Windows and macOS	Windows and macOS
+	Wrong code. Show a new code in MDM and try again.	Wrong code. Show a new code in MDM and try again.
+	Wrong code. Tries left: {n}	Wrong code. Tries left: {n}
+	Yes	Yes
+	Yes, keep sharing	Yes, keep sharing
+	You are asked when the download finishes	You are asked when the download finishes
+	You can change this any time in Torrent settings.	You can change this any time in Torrent settings.
+	You cannot undo this action	You cannot undo this action
+	Your browser	Your browser
+	Your own program ({version}) is too old: MDM needs {oldest} or newer	Your own program ({version}) is too old: MDM needs {oldest} or newer
+	Your own program: {path} ({version})	Your own program: {path} ({version})
+	Your system's yt-dlp may be out of date; MDM updates its own copy.	Your system's yt-dlp may be out of date; MDM updates its own copy.
+	Your system's: {path}	Your system's: {path}
+	Your torrents have finished. Keep sharing them?	Your torrents have finished. Keep sharing them?
+	YouTube	YouTube
+	YouTube needs a JavaScript runtime to list its video qualities: install Node.js or Deno, then look it up again	YouTube needs a JavaScript runtime to list its video qualities: install Node.js or Deno, then look it up again
+	yt-dlp is not installed (Tasks → Download video from a page installs it)	yt-dlp is not installed (Tasks → Download video from a page installs it)
+	{active} at a time · {waiting} waiting	{active} at a time · {waiting} waiting
+	{algorithm} checksum	{algorithm} checksum
+	{algorithm}: checked when the download finishes	{algorithm}: checked when the download finishes
+	{browser}: the extension connected	{browser}: the extension connected
+	{browser}: the extension {version} connected	{browser}: the extension {version} connected
+	{client}, encrypted	{client}, encrypted
+	{count}, {speed}	{count}, {speed}
+	{device} is paired. It can control MDM now.	{device} is paired. It can control MDM now.
+	{done} of {size}	{done} of {size}
+	{done} of {size} ({percent})	{done} of {size} ({percent})
+	{done} of {total}	{done} of {total}
+	{file} can't be played while it downloads: its pieces are of a kind players don't open before they are made into a file.	{file} can't be played while it downloads: its pieces are of a kind players don't open before they are made into a file.
+	{file} can't be played while it downloads: only a video that comes in pieces (HLS or DASH) is put together from its start as it comes.	{file} can't be played while it downloads: only a video that comes in pieces (HLS or DASH) is put together from its start as it comes.
+	{file} can't be previewed on this drive.	{file} can't be previewed on this drive.
+	{file} could not be deleted from the disk: {error}	{file} could not be deleted from the disk: {error}
+	{file} could not be opened: {error}	{file} could not be opened: {error}
+	{file} is a live stream being recorded: it can be played once the recording ends.	{file} is a live stream being recorded: it can be played once the recording ends.
+	{file} is already there	{file} is already there
+	{file} is being finished: it can be played once it is done.	{file} is being finished: it can be played once it is done.
+	{file} is downloaded by the video tool itself: it can be played once it is done.	{file} is downloaded by the video tool itself: it can be played once it is done.
+	{file} is in the list, stopped at {percent}: Resume goes on from there.	{file} is in the list, stopped at {percent}: Resume goes on from there.
+	{file} is too large to be a list of addresses ({size}). Import reads text files, web pages and .ef2 exports of up to {limit}.	{file} is too large to be a list of addresses ({size}). Import reads text files, web pages and .ef2 exports of up to {limit}.
+	{file} isn't there: nothing of it is on the disk yet.	{file} isn't there: nothing of it is on the disk yet.
+	{file} was not added: {error}	{file} was not added: {error}
+	{file}: {so_far} downloaded from {site}, exported by Mister Download Manager {version}.	{file}: {so_far} downloaded from {site}, exported by Mister Download Manager {version}.
+	{file}: {so_far} downloaded.	{file}: {so_far} downloaded.
+	{have} of {total} ({size} each)	{have} of {total} ({size} each)
+	{have} of {total} pieces ({size} each)	{have} of {total} pieces ({size} each)
+	{h} h {m} min	{h} h {m} min
+	{h} hour(s) {m} min	{h} hour(s) {m} min
+	{language}, audio description	{language}, audio description
+	{language}, automatic	{language}, automatic
+	{live} connected, {known} known	{live} connected, {known} known
+	{m} min {s} sec	{m} min {s} sec
+	{name} has finished. Keep sharing it?	{name} has finished. Keep sharing it?
+	{name} is being downloaded already: try again in a moment	{name} is being downloaded already: try again in a moment
+	{name} {version} is too old: MDM needs {oldest} or newer	{name} {version} is too old: MDM needs {oldest} or newer
+	{n} lines of the record couldn't be read and are left out.	{n} lines of the record couldn't be read and are left out.
+	{runtime}, MDM's earlier copy: Node.js takes its place at the next update	{runtime}, MDM's earlier copy: Node.js takes its place at the next update
+	{runtime}, Mister Download Manager's own copy	{runtime}, Mister Download Manager's own copy
+	{runtime}, your own program: {path}	{runtime}, your own program: {path}
+	{runtime}, your system's, nothing to download: {path}	{runtime}, your system's, nothing to download: {path}
+	{size} free	{size} free
+	{s} sec	{s} sec
+	{what} could not be installed: {error}	{what} could not be installed: {error}
+@plural	And {n} more|And {n} more	And {n} more|And {n} more
+@plural	Are you sure you want to delete {n} download from Mister Download Manager list of downloads?|Are you sure you want to delete these {n} downloads from Mister Download Manager list of downloads?	Are you sure you want to delete {n} download from Mister Download Manager list of downloads?|Are you sure you want to delete these {n} downloads from Mister Download Manager list of downloads?
+@plural	Import adds {n} download to the list.|Import adds {n} downloads to the list.	Import adds {n} download to the list.|Import adds {n} downloads to the list.
+@plural	Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.|Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.	Remove {n} missing download from the list? Only the list entry will be removed; no files on disk will be deleted.|Remove {n} missing downloads from the list? Only the list entries will be removed; no files on disk will be deleted.
+@plural	Selected {n} file, {size} total|Selected {n} files, {size} total	Selected {n} file, {size} total|Selected {n} files, {size} total
+@plural	Selected {n} file, {size}|Selected {n} files, {size}	Selected {n} file, {size}|Selected {n} files, {size}
+@plural	Selected {n} file|Selected {n} files	Selected {n} file|Selected {n} files
+@plural	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.	This import changes {n} setting. Check it, then choose Apply.|This import changes {n} settings. Check them, then choose Apply.
+@plural	{file} was saved by Mister Download Manager {version} and holds {n} download.|{file} was saved by Mister Download Manager {version} and holds {n} downloads.	{file} was saved by Mister Download Manager {version} and holds {n} download.|{file} was saved by Mister Download Manager {version} and holds {n} downloads.
+@plural	{n} day ago|{n} days ago	{n} day ago|{n} days ago
+@plural	{n} day|{n} days	{n} day|{n} days
+@plural	{n} download added to the list.|{n} downloads added to the list.	{n} download added to the list.|{n} downloads added to the list.
+@plural	{n} download is in the list already and stays as it is.|{n} downloads are in the list already and stay as they are.	{n} download is in the list already and stays as it is.|{n} downloads are in the list already and stay as they are.
+@plural	{n} download saved to {file}, with the queues, categories and settings (no passwords or sign-ins).|{n} downloads saved to {file}, with the queues, categories and settings (no passwords or sign-ins).	{n} download saved to {file}, with the queues, categories and settings (no passwords or sign-ins).|{n} downloads saved to {file}, with the queues, categories and settings (no passwords or sign-ins).
+@plural	{n} download was saved by a newer MDM in a way this version can't read: it is left out.|{n} downloads were saved by a newer MDM in a way this version can't read: they are left out.	{n} download was saved by a newer MDM in a way this version can't read: it is left out.|{n} downloads were saved by a newer MDM in a way this version can't read: they are left out.
+@plural	{n} download will save to its category's folder on this computer instead: its folder in the file isn't here or isn't one downloads may go to.|{n} downloads will save to their category's folder on this computer instead: their folders in the file aren't here or aren't ones downloads may go to.	{n} download will save to its category's folder on this computer instead: its folder in the file isn't here or isn't one downloads may go to.|{n} downloads will save to their category's folder on this computer instead: their folders in the file aren't here or aren't ones downloads may go to.
+@plural	{n} downloading|{n} downloading	{n} downloading|{n} downloading
+@plural	{n} file|{n} files	{n} file|{n} files
+@plural	{n} hour ago|{n} hours ago	{n} hour ago|{n} hours ago
+@plural	{n} lines of the record couldn't be read and are left out.|{n} lines of the record couldn't be read and are left out.	{n} lines of the record couldn't be read and are left out.|{n} lines of the record couldn't be read and are left out.
+@plural	{n} minute ago|{n} minutes ago	{n} minute ago|{n} minutes ago
+@plural	{n} minute|{n} minutes	{n} minute|{n} minutes
+@plural	{n} month ago|{n} months ago	{n} month ago|{n} months ago
+@plural	{n} more file could not be deleted either.|{n} more files could not be deleted either.	{n} more file could not be deleted either.|{n} more files could not be deleted either.
+@plural	{n} second|{n} seconds	{n} second|{n} seconds
+@plural	{n} tracker added|{n} trackers added	{n} tracker added|{n} trackers added
+@plural	{n} was in the list already.|{n} were in the list already.	{n} was in the list already.|{n} were in the list already.
+@plural	{title}: {listed} of {total} video listed|{title}: {listed} of {total} videos listed	{title}: {listed} of {total} video listed|{title}: {listed} of {total} videos listed
+column	Average speed	Average speed
+column	Download duration	Download duration
+column	Queue	Queue
+extension	Copy link	Copy link
+extension	Failed	Failed
+extension	Forget	Forget
+extension	just now	just now
+extension	Looking up the qualities…	Looking up the qualities…
+extension	Other	Other
+extension	Search downloads	Search downloads
+extension	Settings	Settings
+menu	Delete Missing	Delete Missing
+menu	Open	Open
+menu	Preview	Preview
+menu	Remove	Remove
+menu	Remove with files	Remove with files
+menu	Save .torrent file as...	Save .torrent file as...
+menu	Share limits...	Share limits...

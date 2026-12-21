@@ -66,8 +66,9 @@ where
     .keywords(std::iter::once(title).chain(keywords))
 }
 
-/// The interface's language: every catalog the suite ships (91 of them, each
-/// by its own name), and the system's own language first.
+/// The interface's language: the two this workspace ships (English and
+/// Simplified Chinese, each by its own name), and the system's own language
+/// first.
 pub(crate) fn language_item(entity: Entity<Shell>) -> SettingItem {
     let getter = entity.clone();
     let setter = entity.clone();

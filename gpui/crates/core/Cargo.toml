@@ -29,14 +29,9 @@ mdm-aria2.workspace = true
 zip = { version = "=9.8.2", default-features = false }
 tokio.workspace = true
 reqwest.workspace = true
-# The interface's language: every English text of the UI is looked up here
-# (i18n.rs), the catalogs unpacked from the program's own bytes.
-craft-i18n.workspace = true
-brotli-decompressor.workspace = true
-
-[build-dependencies]
-# Packing the catalogs into the library (build.rs).
-brotli.workspace = true
+# The interface's language: the GPUI workspace's own catalogs (gpui/i18n/),
+# embedded in i18n.rs, and the system locale for the default language.
+sys-locale.workspace = true
 
 [lints]
 workspace = true

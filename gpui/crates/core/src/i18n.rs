@@ -1,10 +1,11 @@
-//! The interface's language: every English text of the UI, looked up in the
-//! catalogs craft-i18n reads (M16, D-019).
+//! The interface's language: the GPUI workspace's own catalogs (English and
+//! Simplified Chinese only), embedded from `gpui/i18n/`.
 //!
-//! The catalogs are the suite's (`i18n/<locale>.tsv` at the repository root,
-//! embedded by `build.rs`) plus this interface's own rows (`gpui/i18n/`). A
-//! text is looked up by its English source; a row with no translation is the
-//! English itself, so a half-translated catalog never turns into a blank label.
+//! English is the source language: a text is written in English where it is
+//! drawn and looked up in the Chinese catalog (`gpui/i18n/zh-hans.tsv`). A text
+//! with no row is English itself, so a missing translation never turns into a
+//! blank label. `gpui/i18n/en.tsv` lists every English source for reference and
+//! is kept in step by the test at the bottom of this file.
 //!
 //! ```ignore
 //! label(t("Open folder"))                 // a label
@@ -13,71 +14,135 @@
 //! fmt(t("Move “{name}” and its file to the Trash?"), &[("name", &isolate(&name))])
 //! ```
 //!
-//! Text that is data (file names, addresses, paths, sizes) is never looked up;
-//! inside a translated sentence it is wrapped in `ltr()` so it keeps its own
-//! direction in a right-to-left language.
+//! Both languages read left to right and write numbers the same way (Chinese
+//! groups thousands with commas, English does not here), so the bidi isolates
+//! are plain copies.
 
+use std::collections::HashMap;
 use std::sync::{OnceLock, RwLock};
 
-pub use craft_i18n::Lang;
-use craft_i18n::{Digits, Embedded, Format, I18n, Region};
-
-/// Every catalog in one brotli stream, and each locale's code and its ranges
-/// in the unpacked text: the shared catalog's, then this interface's own
-/// (build.rs).
-static PACKED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/catalogs.br"));
-static RANGES: &[(&str, usize, usize, usize, usize)] =
-    include!(concat!(env!("OUT_DIR"), "/catalogs.rs"));
-
-/// The catalogs as craft-i18n reads them: unpacked once (about 12 MB) and kept
-/// for the program's life, as craft-i18n wants them all from the start.
-fn catalogs() -> &'static Embedded {
-    static C: OnceLock<&'static Embedded> = OnceLock::new();
-    C.get_or_init(|| {
-        let mut text = String::new();
-        let unpacked = std::io::Read::read_to_string(
-            &mut brotli_decompressor::Decompressor::new(PACKED, 64 * 1024),
-            &mut text,
-        );
-        if let Err(e) = unpacked {
-            // Built in at compile time, so this can't happen; English then,
-            // rather than a crash.
-            eprintln!("translations: unpacking failed ({e})");
-            return &[];
-        }
-        let text: &'static str = Box::leak(text.into_boxed_str());
-        let embedded: Vec<(&'static str, &'static str, &'static str)> = RANGES
-            .iter()
-            .map(|&(code, shared_start, shared_end, own_start, own_end)| {
-                (
-                    code,
-                    text.get(shared_start..shared_end).unwrap_or(""),
-                    text.get(own_start..own_end).unwrap_or(""),
-                )
-            })
-            .collect();
-        Box::leak(embedded.into_boxed_slice())
-    })
+/// The interface languages this workspace ships.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lang {
+    En,
+    ZhHans,
 }
 
-/// The catalogs, indexed once.
-pub fn i18n() -> &'static I18n {
-    static I: OnceLock<I18n> = OnceLock::new();
-    I.get_or_init(|| {
-        let catalogs = catalogs();
-        let offered: Vec<&str> = catalogs.iter().map(|(code, _, _)| *code).collect();
-        let (i, problems) = I18n::new(catalogs, &offered);
-        for p in problems {
-            eprintln!("translations: {p}");
+impl Lang {
+    pub const ALL: [Lang; 2] = [Lang::En, Lang::ZhHans];
+
+    pub fn code(self) -> &'static str {
+        match self {
+            Lang::En => "en",
+            Lang::ZhHans => "zh-hans",
         }
-        i
-    })
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Lang::En => "English",
+            Lang::ZhHans => "简体中文",
+        }
+    }
+}
+
+/// The Chinese catalog, embedded at build time.
+static ZH_HANS_TSV: &str = include_str!("../../../i18n/zh-hans.tsv");
+/// Every English source text, for the test that keeps both catalogs in step.
+#[cfg(test)]
+static EN_TSV: &str = include_str!("../../../i18n/en.tsv");
+/// Display names of languages (audio and subtitle tracks), copied from the
+/// suite's table so this workspace reads nothing from the upstream `i18n/`.
+static LANGUAGES_TSV: &str = include_str!("../../../i18n/languages.tsv");
+
+/// Rows of one catalog: context → source → translation. All strings are slices
+/// of the embedded catalog text (`Box::leak`ed only for rows with escapes), so
+/// look-ups allocate nothing.
+struct Catalog {
+    rows: HashMap<&'static str, HashMap<&'static str, &'static str>>,
+}
+
+impl Catalog {
+    fn get(&self, context: &str, source: &str) -> Option<&'static str> {
+        self.rows.get(context)?.get(source).copied()
+    }
+}
+
+fn unescape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        match chars.next() {
+            Some('n') => out.push('\n'),
+            Some('t') => out.push('\t'),
+            Some('\\') => out.push('\\'),
+            Some(other) => {
+                out.push('\\');
+                out.push(other);
+            }
+            None => out.push('\\'),
+        }
+    }
+    out
+}
+
+fn static_text(text: &'static str) -> &'static str {
+    if text.contains('\\') {
+        Box::leak(unescape(text).into_boxed_str())
+    } else {
+        text
+    }
+}
+
+fn parse(text: &'static str) -> Catalog {
+    let mut rows: HashMap<&'static str, HashMap<&'static str, &'static str>> = HashMap::new();
+    for line in text.lines() {
+        let line = line.strip_suffix('\r').unwrap_or(line);
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let cols: Vec<&'static str> = line.split('\t').collect();
+        let [context, source, translation] = cols.as_slice() else {
+            continue;
+        };
+        let (context, source, translation) = (
+            static_text(context),
+            static_text(source),
+            static_text(translation),
+        );
+        if source.is_empty() || translation.is_empty() {
+            continue;
+        }
+        rows.entry(context)
+            .or_default()
+            .entry(source)
+            .or_insert(translation);
+    }
+    Catalog { rows }
+}
+
+fn catalog() -> &'static Catalog {
+    static CATALOG: OnceLock<Catalog> = OnceLock::new();
+    CATALOG.get_or_init(|| parse(ZH_HANS_TSV))
+}
+
+/// `source` in the Chinese catalog, trying `context` first and the plain row
+/// after it.
+fn zh(context: &str, source: &str) -> Option<&'static str> {
+    let catalog = catalog();
+    catalog
+        .get(context, source)
+        .or_else(|| (!context.is_empty()).then(|| catalog.get("", source)).flatten())
 }
 
 static CURRENT: RwLock<Option<Lang>> = RwLock::new(None);
 
-/// The interface language: the one chosen, else the system's own (English when
-/// no catalog matches it).
+/// The interface language: the one chosen, else the system's own (Chinese when
+/// the system language is Chinese, English otherwise).
 pub fn lang() -> Lang {
     if let Some(l) = *CURRENT.read().unwrap_or_else(|e| e.into_inner()) {
         return l;
@@ -85,63 +150,64 @@ pub fn lang() -> Lang {
     // A test asserts the texts it reads: the interface language must not depend
     // on the machine the tests run on. Tests that want another language set one.
     #[cfg(test)]
-    let l = i18n()
-        .from_code("en")
-        .unwrap_or_else(|| i18n().system_lang());
+    let l = Lang::En;
     #[cfg(not(test))]
-    let l = i18n().system_lang();
+    let l = system_lang();
     use_lang(l);
     l
 }
 
-/// Use `code` (a catalog's locale, e.g. `ar`, `pt-br`), or follow the system
-/// again with `None`.
-pub fn set_lang(code: Option<&str>) {
-    let l = code
-        .and_then(|c| i18n().from_code(c))
-        .unwrap_or_else(|| i18n().system_lang());
-    use_lang(l);
+/// The system's language, mapped to one this interface ships: Chinese when the
+/// locale is Chinese, English for everything else.
+pub fn system_lang() -> Lang {
+    sys_locale::get_locale()
+        .as_deref()
+        .and_then(from_code)
+        .unwrap_or(Lang::En)
 }
 
-/// The interface language becomes `l`, and numbers (counts, sizes, speeds,
-/// percentages) are written its way from now on.
-fn use_lang(l: Lang) {
-    *CURRENT.write().unwrap_or_else(|e| e.into_inner()) = Some(l);
-    i18n().set_format(number_format(i18n().code(l), &Region::system()));
-}
-
-/// How numbers are written in the interface language `code`: as the system
-/// region writes them when it is in that language (a separator the user set in
-/// the OS), else as CLDR writes the language: German `1.234,5`, French
-/// `1 234,5`, Hindi `12,34,567`.
-pub fn number_format(code: &str, system: &Region) -> Format {
-    let language = |tag: &str| {
-        tag.split(['-', '_'])
-            .next()
-            .unwrap_or_default()
-            .to_ascii_lowercase()
-    };
-    if language(&system.numbers) == language(code) {
-        Format::new(system, Digits::Locale)
+/// The language a locale tag names (`en`, `en-US`, `zh-hans`, `zh-CN`), or
+/// `None` when it is neither English nor Chinese.
+pub fn from_code(code: &str) -> Option<Lang> {
+    let code = code.trim().to_ascii_lowercase().replace('_', "-");
+    if code == "en" || code.starts_with("en-") {
+        Some(Lang::En)
+    } else if code == "zh" || code.starts_with("zh-") {
+        Some(Lang::ZhHans)
     } else {
-        Format::from_tag(code)
+        None
     }
 }
 
-/// The interface language's code (`en`, `ar`…).
+/// The language a `lang` tag (`zh-CN`, `en-US`) asks for, or `None`.
+pub fn lang_from_tag(tag: &str) -> Option<Lang> {
+    from_code(tag)
+}
+
+/// Use `code` (`en`, `zh-hans`, or a tag such as `zh-CN`), or follow the
+/// system again with `None`.
+pub fn set_lang(code: Option<&str>) {
+    let l = code.and_then(from_code).unwrap_or_else(system_lang);
+    use_lang(l);
+}
+
+fn use_lang(l: Lang) {
+    *CURRENT.write().unwrap_or_else(|e| e.into_inner()) = Some(l);
+}
+
+/// The interface language's code (`en` or `zh-hans`).
 pub fn code() -> &'static str {
-    i18n().code(lang())
+    lang().code()
 }
 
 /// The interface language's name in itself, for the picker (`简体中文`).
 pub fn name() -> &'static str {
-    i18n().name(lang())
+    lang().name()
 }
 
-/// Is the interface written right to left (Arabic, Persian, Hebrew, Urdu,
-/// Uyghur)?
+/// Is the interface written right to left? Neither shipped language is.
 pub fn rtl() -> bool {
-    i18n().rtl(lang())
+    false
 }
 
 /// Is `code` a Chinese, Japanese or Korean language? Its glyphs are denser than
@@ -163,33 +229,93 @@ pub const fn mark(source: &'static str) -> &'static str {
 
 /// The translation of `source` (English); `source` itself when there is none.
 pub fn t(source: &str) -> &str {
-    i18n().t(lang(), source)
+    t_in(lang(), source)
+}
+
+/// [`t`] in an explicit language.
+pub fn t_in(lang: Lang, source: &str) -> &str {
+    match lang {
+        Lang::En => source,
+        Lang::ZhHans => catalog().get("", source).unwrap_or(source),
+    }
 }
 
 /// The translation of `source` in `context` (the same English, another
 /// meaning).
 pub fn tc<'a>(context: &str, source: &'a str) -> &'a str {
-    i18n().tc(lang(), context, source)
+    tc_in(lang(), context, source)
 }
 
-/// A count: `one` / `other` templates with `{n}` (the language's plural rules).
+/// [`tc`] in an explicit language.
+pub fn tc_in<'a>(lang: Lang, context: &str, source: &'a str) -> &'a str {
+    match lang {
+        Lang::En => source,
+        Lang::ZhHans => zh(context, source).unwrap_or(source),
+    }
+}
+
+/// A count: `one` / `other` templates with `{n}` (English picks by the count;
+/// Chinese has one form, from its `@plural` row).
 pub fn tn(n: u64, one: &str, other: &str) -> String {
-    i18n().trn(lang(), n, one, other)
+    tn_in(lang(), n, one, other)
+}
+
+fn tn_in(lang: Lang, n: u64, one: &str, other: &str) -> String {
+    let number = match lang {
+        Lang::En => n.to_string(),
+        Lang::ZhHans => integer_in(lang, n),
+    };
+    let template = match lang {
+        Lang::En => {
+            if n == 1 {
+                one
+            } else {
+                other
+            }
+        }
+        Lang::ZhHans => {
+            let key = format!("{one}|{other}");
+            catalog()
+                .get("@plural", &key)
+                .unwrap_or(if n == 1 { one } else { other })
+        }
+    };
+    fmt(template, &[("n", &number)])
 }
 
 /// Fill a translated template's `{name}` slots.
 pub fn fmt(template: &str, args: &[(&str, &str)]) -> String {
-    craft_i18n::fmt(template, args)
+    let mut out = String::with_capacity(template.len());
+    let mut rest = template;
+    while let Some(open) = rest.find('{') {
+        let (before, tail) = rest.split_at(open);
+        out.push_str(before);
+        let after_open = &tail[1..];
+        let Some((name, after_close)) = after_open.split_once('}') else {
+            out.push('{');
+            out.push_str(after_open);
+            return out;
+        };
+        match args.iter().find(|(k, _)| *k == name) {
+            Some((_, value)) => out.push_str(value),
+            None => {
+                out.push('{');
+                out.push_str(name);
+                out.push('}');
+            }
+        }
+        rest = after_close;
+    }
+    out.push_str(rest);
+    out
 }
 
-/// The language table's rows (code, English name, own name) from the
-/// repository's `i18n/languages.tsv`.
+/// The language table's rows (code, English name, own name) from this
+/// workspace's own `gpui/i18n/languages.tsv`.
 fn language_rows() -> &'static [(&'static str, &'static str, &'static str)] {
-    static TABLE: std::sync::OnceLock<
-        Vec<(&'static str, &'static str, &'static str)>,
-    > = std::sync::OnceLock::new();
+    static TABLE: OnceLock<Vec<(&'static str, &'static str, &'static str)>> = OnceLock::new();
     TABLE.get_or_init(|| {
-        include_str!("../../../../i18n/languages.tsv")
+        LANGUAGES_TSV
             .lines()
             .filter(|line| !line.starts_with('#') && !line.trim().is_empty())
             .filter_map(|line| {
@@ -248,120 +374,93 @@ pub fn language_name(code: &str) -> String {
 }
 
 /// Data that reads left to right in every language (a path, an address, a
-/// size, a date, a speed): a left-to-right isolate, inside a translated
-/// sentence or alone.
+/// size, a date, a speed). Both shipped languages read left to right, so it is
+/// the value itself.
 pub fn ltr(value: &str) -> String {
-    craft_i18n::ltr(value)
+    value.to_owned()
 }
 
 /// Data with a direction of its own (a file name, a description) shown alone
-/// where interface text goes: a first-strong isolate, so an Arabic name reads
-/// right to left in an English window and a Latin one left to right in an
-/// Arabic window.
+/// where interface text goes; both shipped languages read left to right.
 pub fn isolate(value: &str) -> String {
-    craft_i18n::isolate(value)
+    value.to_owned()
 }
 
 /// A file name shown where interface text goes, alone or in a sentence
-/// (#2685), so that its extension follows it as the window reads. In a
-/// left-to-right interface, a left-to-right isolate: an Arabic name reads
-/// right to left inside it and `.mp4` comes after it, on the right (as a
-/// first-strong isolate, [`isolate`], it was laid out right to left and `mp4.`
-/// stood ahead of the name). In a right-to-left interface, craft-i18n's file
-/// name: a first-strong isolate with a left-to-right mark before a short
-/// extension, so an Arabic name's extension comes after it, on its left, and
-/// reads `.mp4` (not `mp4.`), and a Latin name reads left to right.
+/// (#2685); both shipped languages read left to right.
 pub fn file_name(name: &str) -> String {
     file_name_in(name, rtl())
 }
 
-/// [`file_name`] in a layout whose direction is given (`rtl`: the interface is
-/// right-to-left).
-pub fn file_name_in(name: &str, rtl: bool) -> String {
-    if rtl {
-        craft_i18n::file_name(name, craft_i18n::Direction::Rtl)
-    } else {
-        craft_i18n::ltr(name)
+/// [`file_name`] in a layout whose direction is given.
+pub fn file_name_in(name: &str, _rtl: bool) -> String {
+    name.to_owned()
+}
+
+/// Whether text `s` is laid out right to left where interface text goes:
+/// never, for the two languages this interface ships.
+pub fn reads_rtl(_s: &str) -> bool {
+    false
+}
+
+fn integer_in(lang: Lang, n: u64) -> String {
+    match lang {
+        Lang::En => n.to_string(),
+        Lang::ZhHans => grouped(n),
     }
 }
 
-/// Whether text `s` is laid out right to left where interface text goes: in a
-/// right-to-left interface, unless every letter it has outside its isolates is
-/// one that reads left to right (#2731). That is text MDM does not translate,
-/// shown alone (an untranslated brand name, a path, an address): it keeps its
-/// own direction instead of the window's.
-pub fn reads_rtl(s: &str) -> bool {
-    reads_rtl_in(s, rtl())
-}
-
-fn reads_rtl_in(s: &str, rtl: bool) -> bool {
-    if !rtl {
-        return false;
-    }
-    const LTR_RANGES: &[(char, char)] = &[
-        ('A', 'Z'),
-        ('a', 'z'),
-        ('\u{00C0}', '\u{024F}'),
-        ('\u{0400}', '\u{04FF}'),
-        ('\u{0E00}', '\u{0E7F}'),
-        ('0', '9'),
-    ];
-    let mut strong_rtl = false;
-    let mut strong_ltr = false;
-    let mut isolate_depth = 0usize;
-    for c in s.chars() {
-        match c {
-            '\u{2066}' | '\u{2067}' | '\u{2068}' => isolate_depth += 1,
-            '\u{2069}' => isolate_depth = isolate_depth.saturating_sub(1),
-            '\u{206A}'..='\u{206C}' | '\u{200E}' | '\u{200F}' | '\u{061C}' => {}
-            _ if isolate_depth > 0 => {}
-            _ if matches!(c, '\u{0590}'..='\u{08FF}' | '\u{FB1D}'..='\u{FDFF}' | '\u{FE70}'..='\u{FEFF}') => {
-                strong_rtl = true;
-            }
-            _ if LTR_RANGES.iter().any(|(a, b)| (*a..=*b).contains(&c)) => strong_ltr = true,
-            _ => {}
+/// `1234567` as Chinese writes it: `1,234,567`.
+fn grouped(n: u64) -> String {
+    let digits = n.to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    for (i, ch) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i) % 3 == 0 {
+            out.push(',');
         }
+        out.push(ch);
     }
-    strong_rtl && !strong_ltr
+    out
 }
 
-/// A whole number as the interface language writes it (English: plain digits):
-/// `10200`, `10.200`, `10 200`.
+fn non_finite(v: f64) -> String {
+    if v.is_nan() {
+        "NaN".to_owned()
+    } else if v.is_sign_negative() {
+        "-∞".to_owned()
+    } else {
+        "∞".to_owned()
+    }
+}
+
+/// A whole number as the interface language writes it here: English plain
+/// digits (`10200`), Chinese with thousands separators (`10,200`).
 pub fn integer(n: u64) -> String {
-    if code() == "en" {
-        n.to_string()
-    } else {
-        i18n().format().integer(n)
-    }
+    integer_in(lang(), n)
 }
 
-/// `v` with `decimals` digits after the decimal mark, as the interface language
-/// writes it (English: `1234.50`; German `1.234,50`).
+/// `v` with `decimals` digits after the decimal mark (`1234.50`).
 pub fn decimal(v: f64, decimals: usize) -> String {
-    if code() == "en" {
-        format!("{v:.decimals$}")
-    } else {
-        i18n().format().number(v, decimals)
+    if !v.is_finite() {
+        return non_finite(v);
     }
+    format!("{v:.decimals$}")
 }
 
-/// `ratio` as a percentage with `decimals` digits, as the interface language
-/// writes it (English: `13.38%`; German `13,38 %`; Turkish `%13,38`).
+/// `ratio` as a percentage with `decimals` digits (`13.38%`).
 pub fn percent(ratio: f64, decimals: usize) -> String {
-    if code() == "en" {
-        format!("{:.decimals$}%", 100.0 * ratio)
-    } else {
-        i18n().format().percent(ratio, decimals)
+    if !ratio.is_finite() {
+        return format!("{}%", non_finite(ratio));
     }
+    format!("{:.decimals$}%", 100.0 * ratio)
 }
 
 /// Every language offered, English first, each as `(lang, code, its own name)`
 /// for the settings' language picker.
 pub fn languages() -> Vec<(Lang, &'static str, &'static str)> {
-    let i = i18n();
-    i.languages()
+    Lang::ALL
         .into_iter()
-        .map(|l| (l, i.code(l), i.name(l)))
+        .map(|l| (l, l.code(), l.name()))
         .collect()
 }
 
@@ -369,35 +468,99 @@ pub fn languages() -> Vec<(Lang, &'static str, &'static str)> {
 mod tests {
     use super::*;
 
-    /// Every embedded catalog parses with no problem (craft-i18n's own checks:
-    /// placeholders, plural forms, the trailing ellipsis…), and English is
-    /// always offered.
-    #[test]
-    fn every_catalog_is_clean() {
-        let problems = i18n().check_all();
-        assert!(problems.is_empty(), "{}", problems.join("\n"));
-        assert!(i18n().from_code("en").is_some());
-    }
-
-    /// The shared catalogs are there: a text the egui interface has said for a
-    /// long time is translated in a language whose catalog is complete.
-    #[test]
-    fn a_shared_row_is_found() {
-        let i = i18n();
-        let de = i.from_code("de").expect("a German catalog");
-        assert_eq!(i.t(de, "Cancel"), "Abbrechen");
-        assert_eq!(i.t(de, "All Downloads"), "Alle Downloads");
-    }
-
-    #[test]
-    fn right_to_left_languages() {
-        let i = i18n();
-        for code in ["ar", "fa", "he", "ur", "ug"] {
-            if let Some(l) = i.from_code(code) {
-                assert!(i.rtl(l), "{code}");
-            }
+    fn placeholders(text: &str) -> Vec<&str> {
+        let mut names = Vec::new();
+        let mut rest = text;
+        while let Some((_, after)) = rest.split_once('{') {
+            let Some((name, after)) = after.split_once('}') else {
+                break;
+            };
+            names.push(name);
+            rest = after;
         }
-        assert!(!i.rtl(Lang::EN));
+        names.sort_unstable();
+        names
+    }
+
+    fn keys(text: &'static str) -> Vec<(String, String)> {
+        text.lines()
+            .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
+            .filter_map(|l| {
+                let cols: Vec<&str> = l.split('\t').collect();
+                let [ctx, src, _] = cols.as_slice() else {
+                    return None;
+                };
+                Some((unescape(ctx), unescape(src)))
+            })
+            .collect()
+    }
+
+    /// Every embedded catalog parses with no problem: placeholders match and
+    /// plural rows have their two English forms and one Chinese form.
+    #[test]
+    fn every_catalog_row_is_clean() {
+        let mut rows = 0;
+        for line in ZH_HANS_TSV.lines() {
+            if line.trim().is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let cols: Vec<&str> = line.split('\t').collect();
+            let [ctx, src, tr] = cols.as_slice() else {
+                panic!("not three columns: {line:?}");
+            };
+            let (ctx, src, tr) = (unescape(ctx), unescape(src), unescape(tr));
+            if ctx == "@plural" {
+                let forms: Vec<&str> = src.split('|').collect();
+                let [one, other] = forms.as_slice() else {
+                    panic!("plural source is not one|other: {src:?}");
+                };
+                assert_eq!(placeholders(one), placeholders(other), "{src:?}");
+                assert!(!tr.contains('|'), "one Chinese plural form: {tr:?}");
+                assert_eq!(placeholders(other), placeholders(&tr), "{src:?} -> {tr:?}");
+            } else {
+                assert_eq!(placeholders(&src), placeholders(&tr), "{src:?} -> {tr:?}");
+            }
+            rows += 1;
+        }
+        assert!(rows > 500, "only {rows} rows");
+    }
+
+    /// `en.tsv` lists exactly the rows `zh-hans.tsv` translates.
+    #[test]
+    fn both_catalogs_have_the_same_rows() {
+        let mut en_keys = keys(EN_TSV);
+        let mut zh_keys = keys(ZH_HANS_TSV);
+        en_keys.sort();
+        zh_keys.sort();
+        assert_eq!(en_keys, zh_keys);
+        assert!(en_keys.contains(&("".to_owned(), "Recycle bin".to_owned())));
+    }
+
+    /// Chinese has its own row; English is the source itself.
+    #[test]
+    fn a_chinese_row_is_found() {
+        assert_eq!(t_in(Lang::En, "Recycle bin"), "Recycle bin");
+        assert_eq!(t_in(Lang::ZhHans, "Recycle bin"), "回收站");
+        assert_eq!(t_in(Lang::ZhHans, "Nonsense text no catalog has"), "Nonsense text no catalog has");
+    }
+
+    /// A context row is used first, then the plain row.
+    #[test]
+    fn context_rows_fall_back_to_the_plain_one() {
+        assert_eq!(tc_in(Lang::ZhHans, "menu", "Recycle bin"), "回收站");
+        assert_eq!(tc_in(Lang::En, "menu", "Recycle bin"), "Recycle bin");
+    }
+
+    #[test]
+    fn english_and_chinese_are_offered() {
+        let langs = languages();
+        assert_eq!(langs.iter().map(|(_, code, _)| *code).collect::<Vec<_>>(), vec!["en", "zh-hans"]);
+        assert_eq!(langs[1].2, "简体中文");
+        assert_eq!(from_code("zh-CN"), Some(Lang::ZhHans));
+        assert_eq!(from_code("zh_hans"), Some(Lang::ZhHans));
+        assert_eq!(from_code("en-US"), Some(Lang::En));
+        assert_eq!(from_code("de-DE"), None);
+        assert!(!rtl());
     }
 
     #[test]
@@ -412,54 +575,30 @@ mod tests {
 
     #[test]
     fn numbers_follow_the_interface_language() {
-        let us = Region::from_tag("en-US");
-        assert_eq!(number_format("de", &us).integer(10_200), "10.200");
-        assert_eq!(number_format("hi", &us).integer(10_010_200), "1,00,10,200");
+        assert_eq!(integer_in(Lang::En, 10_200), "10200");
+        assert_eq!(integer_in(Lang::ZhHans, 10_200), "10,200");
+        assert_eq!(integer_in(Lang::ZhHans, 1_234_567), "1,234,567");
+        assert_eq!(decimal(1234.5, 2), "1234.50");
+        assert_eq!(percent(0.1338, 2), "13.38%");
     }
 
-    /// #2685: a file name in a sentence keeps its extension after it as the
-    /// window reads: right of the name in English, left of it in Arabic and
-    /// still read `.mp4`; a Latin name reads left to right in both.
     #[test]
-    fn a_file_name_keeps_its_extension_after_it() {
-        let arabic = "\u{633}\u{648}\u{631}\u{629} (1).mp4";
-        // In a left-to-right window it is a left-to-right isolate (not the
-        // first-strong isolate that put `mp4.` ahead of the name).
-        let ltr_shown = file_name_in(arabic, false);
-        assert_eq!(ltr_shown, ltr(arabic));
-        assert!(ltr_shown.ends_with(".mp4\u{2069}"), "{ltr_shown:?}");
-        assert_ne!(ltr_shown, isolate(arabic));
-        // In a right-to-left window the extension still follows the name.
-        let rtl_shown = file_name_in(arabic, true);
-        assert!(rtl_shown.contains(".mp4"), "{rtl_shown:?}");
-        assert_ne!(rtl_shown, isolate(arabic));
-        for rtl in [false, true] {
-            let latin: String = file_name_in("video (1).mp4", rtl)
-                .chars()
-                .filter(|c| !matches!(c, '\u{2066}'..='\u{2069}' | '\u{200E}' | '\u{200F}'))
-                .collect();
-            assert_eq!(latin, "video (1).mp4", "rtl {rtl}");
-        }
+    fn plurals_use_the_languages_rules() {
+        assert_eq!(tn_in(Lang::En, 1, "{n} file", "{n} files"), "1 file");
+        assert_eq!(tn_in(Lang::En, 2, "{n} file", "{n} files"), "2 files");
+        assert_eq!(tn_in(Lang::ZhHans, 1, "{n} day", "{n} days"), "1 天");
+        assert_eq!(tn_in(Lang::ZhHans, 3, "{n} day", "{n} days"), "3 天");
     }
 
-    /// #2731, #2937: untranslated text shown alone in a right-to-left window
-    /// keeps its own direction: a Latin name or a path reads left to right,
-    /// Arabic reads right to left, and an isolate hides what is inside it.
+    /// A template is filled once; unknown placeholders stay as written and a
+    /// value is never read as a template.
     #[test]
-    fn untranslated_text_keeps_its_own_direction() {
-        use super::reads_rtl_in;
-        assert!(reads_rtl_in("\u{645}\u{644}\u{641}", true));
-        assert!(!reads_rtl_in("Mister Download Manager", true));
-        assert!(!reads_rtl_in("/Users/me/Downloads", true));
-        assert!(!reads_rtl_in("\u{645}\u{644}\u{641} v2", true));
-        assert!(!reads_rtl_in("\u{645}\u{644}\u{641}", false));
-        let isolated = format!("{}{}", ltr("\u{645}\u{644}\u{641}"), "abc");
-        assert!(!reads_rtl_in(&isolated, true));
+    fn fmt_fills_placeholders_in_one_pass() {
+        assert_eq!(fmt("{a} and {b}, {a}", &[("a", "{b}"), ("b", "x")]), "{b} and x, {b}");
+        assert_eq!(fmt("keep {unknown}", &[]), "keep {unknown}");
+        assert_eq!(fmt("no slots", &[("a", "1")]), "no slots");
     }
 
-    /// #2670: a language's name: its own name, the English after it when the
-    /// interface is another language and they differ; the code when unknown;
-    /// an audio-description track says so.
     #[test]
     fn language_names_come_from_the_table() {
         assert_eq!(language_name("en"), "English");
@@ -468,16 +607,5 @@ mod tests {
         assert!(german.starts_with("Deutsch"), "{german}");
         assert!(language_name("en-desc").starts_with("English"), "{}", language_name("en-desc"));
         assert!(language_name("en-desc").contains("audio description"));
-    }
-
-    /// A text with no row is the English itself, in every language.
-    #[test]
-    fn a_missing_row_is_the_source() {
-        let i = i18n();
-        for code in ["de", "zh-hans", "ar"] {
-            if let Some(l) = i.from_code(code) {
-                assert_eq!(i.t(l, "Nonsense text no catalog has"), "Nonsense text no catalog has");
-            }
-        }
     }
 }

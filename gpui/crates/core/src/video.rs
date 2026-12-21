@@ -84,6 +84,46 @@ pub fn pick_subtitle(subtitles: &[Subtitle], pref: &LookupSubs) -> usize {
         .map_or(0, |i| i + 2)
 }
 
+/// What "Subtitles only" saves when the browser's video button asked for it
+/// with no language picked there (#2731), as the window would pick: the
+/// language of the last choice (`pref`) when this video has it, else
+/// [`mdm_tools::resolve::subs_only_pick`]'s (the interface's, the video's own,
+/// the first); none when the video has none to offer.
+pub fn subs_only_default(
+    subtitles: &[Subtitle],
+    spoken: Option<&str>,
+    pref: &LookupSubs,
+) -> LookupSubs {
+    let kept = chosen_subs(subtitles, pick_subtitle(subtitles, pref), false);
+    if !kept.langs.is_empty() {
+        return kept;
+    }
+    mdm_tools::resolve::subs_only_pick(subtitles, crate::i18n::code(), spoken)
+        .map(|s| LookupSubs {
+            langs: vec![s.code.clone()],
+            automatic: s.automatic,
+            embed: false,
+        })
+        .unwrap_or_default()
+}
+
+/// The synthetic quality line for "Subtitles only" in the browser's quality
+/// menu (#2731), which the menu offers apart from the video qualities.
+pub fn subtitles_only_quality() -> Quality {
+    Quality {
+        label: mdm_tools::resolve::SUBS_ONLY_LABEL.to_owned(),
+        selector: mdm_tools::resolve::SUBS_ONLY.to_owned(),
+        ext: "srt".to_owned(),
+        size: None,
+        approx: false,
+        height: None,
+        fps: None,
+        codec: None,
+        range: None,
+        kbps: None,
+    }
+}
+
 /// A playlist's Subtitles list (#2670): its videos aren't looked up one by
 /// one, so it offers the last video's languages, the interface's and
 /// English, from the uploader, then the site's automatic captions in them
@@ -151,6 +191,9 @@ pub struct Lookup {
     pub duration: Option<f64>,
     pub qualities: Vec<Quality>,
     pub needs_js_runtime: bool,
+    /// The language the video is spoken in, when the site says (#2731): the
+    /// fallback for automatic subtitle languages.
+    pub language: Option<String>,
     /// Subtitle languages this page offers (uploader's first), for the picker.
     pub subtitles: Vec<Subtitle>,
     /// The browser's request context, carried to the download so a site that
@@ -180,6 +223,9 @@ pub type Subtitle = mdm_tools::resolve::SubChoice;
 /// file joined so far, how many bytes, and the container those bytes hold
 /// (#2541, #3124). Re-exported so the UI doesn't name upstream types.
 pub use mdm_tools::pieces::{Container as PreviewContainer, Growing as GrowingPreview};
+/// What a running video does now (reading its page, starting its streams,
+/// downloading, merging, finishing), as the upstream engine reports it (#2731).
+pub use mdm_tools::video::Stage;
 pub use mdm_tools::streams::Helper as StreamHelper;
 pub use mdm_tools::video::NoPreview;
 
@@ -408,6 +454,9 @@ pub enum Event {
         entries: Vec<PlaylistEntry>,
         done: bool,
         error: Option<String>,
+        /// yt-dlp's last warning when it ended by itself without an error
+        /// (#2731): a list that came short says why there.
+        warning: Option<String>,
     },
 }
 
@@ -426,6 +475,8 @@ pub struct Progress {
     pub downloaded: u64,
     pub total: Option<u64>,
     pub speed: f64,
+    /// What the job does now, from the engine's own stage (#2731).
+    pub stage: Stage,
 }
 
 /// A running video job, keyed by an id the UI keeps.
@@ -586,6 +637,7 @@ impl VideoHub {
                             duration: video.duration,
                             qualities,
                             needs_js_runtime: video.needs_js_runtime,
+                            language: video.language.clone(),
                             subtitles,
                             context,
                             info,
@@ -774,7 +826,9 @@ impl VideoHub {
         let jobs = self.jobs.lock().ok()?;
         let job = jobs.get(id as usize)?.as_ref()?;
         let p = job.handle.progress();
+        let stage = p.stage();
         Some(Progress {
+            stage,
             state: match p.state {
                 mdm_tools::video::State::Running => State::Running,
                 mdm_tools::video::State::Done(path) => State::Done(path),
@@ -861,6 +915,7 @@ impl VideoHub {
                         entries: fresh,
                         done,
                         error: progress.error,
+                        warning: progress.warning,
                     });
                     if done {
                         return;
@@ -952,6 +1007,44 @@ mod tests {
         };
         assert!(subtitles_only(&only));
         assert!(!takes_container(&only));
+    }
+
+    /// #2731: "Subtitles only" with no language picked uses the saved language
+    /// when the video has it, else the interface's (English here), the spoken
+    /// one, then the first; never embedded.
+    #[test]
+    fn subtitles_only_picks_a_language() {
+        let subs = vec![
+            Subtitle { code: "de".into(), name: "Deutsch".into(), automatic: false },
+            Subtitle { code: "fr".into(), name: "Français".into(), automatic: false },
+            Subtitle { code: "en".into(), name: "English".into(), automatic: true },
+        ];
+        let pref = LookupSubs {
+            langs: vec!["fr".into()],
+            automatic: false,
+            embed: true,
+        };
+        let kept = subs_only_default(&subs, Some("de"), &pref);
+        assert_eq!(kept.langs, ["fr"]);
+        assert!(!kept.automatic);
+        assert!(!kept.embed);
+        let none = LookupSubs::default();
+        // The interface's language (English here) wins over the spoken one.
+        let auto = subs_only_default(&subs, Some("fr"), &none);
+        assert_eq!(auto.langs, ["en"]);
+        assert!(auto.automatic);
+        // Without the interface's language, the spoken one, then the first.
+        let no_en = &subs[..2];
+        let spoken = subs_only_default(no_en, Some("fr"), &none);
+        assert_eq!(spoken.langs, ["fr"]);
+        assert!(!spoken.automatic);
+        let first = subs_only_default(no_en, Some("ja"), &none);
+        assert_eq!(first.langs, ["de"]);
+        assert!(!first.automatic);
+        assert!(subs_only_default(&[], None, &none).langs.is_empty());
+        let q = subtitles_only_quality();
+        assert!(subtitles_only(&q));
+        assert_eq!(q.ext, "srt");
     }
 
     #[test]

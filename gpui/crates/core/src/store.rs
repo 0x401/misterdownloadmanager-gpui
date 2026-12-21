@@ -1482,6 +1482,7 @@ mod tests {
                 size: Some(100),
                 rate: 0,
                 error: None,
+                stage: None,
             },
             VideoFile {
                 hub_id: Some(8),
@@ -1491,6 +1492,7 @@ mod tests {
                 size: Some(200),
                 rate: 0,
                 error: None,
+                stage: None,
             },
         ];
         save_to(&file, std::slice::from_ref(&row)).unwrap();

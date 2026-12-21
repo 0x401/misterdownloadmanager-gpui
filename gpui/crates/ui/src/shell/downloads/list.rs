@@ -251,8 +251,24 @@ fn task_row(
     };
     let is_running =
         task.status == Status::Running && !missing && !in_trash && retry.is_none();
+    let stage_label = if !is_running {
+        None
+    } else {
+        match task.video_stage {
+            Some(mdm_core::video::Stage::GettingVideo | mdm_core::video::Stage::Starting)
+                if task.done == 0 =>
+            {
+                Some(tr("Starting..."))
+            }
+            Some(mdm_core::video::Stage::Merging) => Some(tr("Merging…")),
+            Some(mdm_core::video::Stage::Finishing) => Some(tr("Finishing…")),
+            _ => None,
+        }
+    };
     let status_inner: AnyElement = if let Some(retry) = retry {
         div().child(retry).into_any_element()
+    } else if let Some(stage_label) = stage_label {
+        div().child(stage_label).into_any_element()
     } else if is_running {
         let speed = rate(task.rate).replace(' ', "");
         let eta = task

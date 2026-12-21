@@ -258,6 +258,9 @@ pub struct VideoFile {
     pub rate: u64,
     #[serde(default)]
     pub error: Option<String>,
+    /// What the video job does now, for the status line (#2731). Not saved.
+    #[serde(skip)]
+    pub stage: Option<crate::video::Stage>,
 }
 
 /// A row of the download list.
@@ -333,6 +336,9 @@ pub struct Task {
     /// the ordinary download runner. The id is the hub's job id.
     #[serde(default)]
     pub video_id: Option<u64>,
+    /// What the video job does now, for the status line (#2731). Not saved.
+    #[serde(skip)]
+    pub video_stage: Option<crate::video::Stage>,
     /// Several video qualities ticked together form one folder task, with one
     /// video hub job per file. Empty for every other row.
     #[serde(default)]
@@ -472,6 +478,7 @@ impl Task {
             connections_max: 32,
             segments: Vec::new(),
             video_id: None,
+            video_stage: None,
             video_files: Vec::new(),
             gallery_id: None,
             torrent_id: None,

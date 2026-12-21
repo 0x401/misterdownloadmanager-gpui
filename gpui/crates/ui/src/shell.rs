@@ -711,6 +711,11 @@ impl Render for Shell {
             .add
             .as_ref()
             .map(|s| self.add_sheet(&t, s, window_size.width, window_size.height, cx));
+        let video_or_playlist = self
+            .surfaces
+            .video_or_playlist
+            .as_ref()
+            .map(|dialog| self.video_or_playlist_view(&t, dialog, cx));
         let duplicate = self
             .surfaces
             .duplicate
@@ -909,6 +914,7 @@ impl Render for Shell {
             .when_some(settings_dialog, |this, dialog| this.child(dialog))
             .when_some(confirm_dialog, |this, dialog| this.child(dialog))
             .when_some(sheet, |this, sheet| this.child(sheet))
+            .when_some(video_or_playlist, |this, dialog| this.child(dialog))
             .when_some(duplicate, |this, dialog| this.child(dialog))
             .when_some(connections_dialog, |this, dialog| {
                 this.child(dialog)
@@ -1699,6 +1705,7 @@ impl Shell {
                 pending_add_url: None,
                 pending_add_context: None,
                 add: None,
+                video_or_playlist: None,
                 duplicate: None,
                 _add_subscription: None,
                 _add_filename_subscription: None,

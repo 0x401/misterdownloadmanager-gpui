@@ -65,6 +65,13 @@ pub(crate) struct BrowserLookup {
     /// Firefox's cookie store, so a choice is only taken from the store the
     /// look-up ran in.
     pub(crate) store_id: Option<String>,
+    /// Subtitle tracks offered by the quality menu (#3507).
+    pub(crate) subtitles: Vec<mdm_core::browser_reply::VideoSubtitle>,
+    /// Subtitle code shown checked in the menu, matching the saved choice.
+    pub(crate) default_sub: Option<String>,
+    /// The video has subtitles to save alone, so the menu may offer
+    /// "Subtitles only" (#2731).
+    pub(crate) subs_only: bool,
 }
 
 impl BrowserLookup {
@@ -80,6 +87,9 @@ impl BrowserLookup {
             notice: None,
             lookup: None,
             store_id,
+            subtitles: Vec::new(),
+            default_sub: None,
+            subs_only: false,
         }
     }
 
@@ -96,9 +106,77 @@ impl BrowserLookup {
             reason: self.reason.clone(),
             message: self.message.clone(),
             notice: self.notice.clone(),
+            subtitles: self.subtitles.clone(),
+            default_sub: self.default_sub.clone(),
+            subs_only: self.subs_only,
             ..Default::default()
         }
     }
+}
+
+/// Map the look-up's subtitle tracks for the browser's quality menu (#3507):
+/// at most 32 tracks, the site's automatic captions capped at 12, and the
+/// subtitle code the saved choice picks (#68) when the menu lists it.
+fn menu_subtitles(
+    subtitles: &[mdm_core::video::Subtitle],
+    pref: &mdm_core::video::LookupSubs,
+) -> (Vec<mdm_core::browser_reply::VideoSubtitle>, Option<String>) {
+    if subtitles.is_empty() {
+        return (Vec::new(), None);
+    }
+    let mut out = Vec::new();
+    let mut auto_count = 0usize;
+    for t in subtitles {
+        if t.automatic {
+            if auto_count >= 12 {
+                continue;
+            }
+            auto_count += 1;
+        }
+        out.push(mdm_core::browser_reply::VideoSubtitle {
+            code: t.code.clone(),
+            label: t.name.clone(),
+            automatic: t.automatic,
+        });
+        if out.len() >= 32 {
+            break;
+        }
+    }
+    let pick = mdm_core::video::pick_subtitle(subtitles, pref);
+    let default_sub = pick
+        .checked_sub(2)
+        .and_then(|index| subtitles.get(index))
+        .map(|s| s.code.clone())
+        .filter(|code| out.iter().any(|s| s.code == *code));
+    (out, default_sub)
+}
+
+/// What the Add sheet says when listing a playlist ended (#2731): a yt-dlp
+/// failure as it came; a warning only when the list came short of the size
+/// the site says, never for a whole list; and how many videos were listed
+/// when some came.
+fn playlist_list_error(
+    count: usize,
+    total: Option<u64>,
+    done: bool,
+    error: Option<String>,
+    warning: Option<String>,
+) -> Option<String> {
+    if !done {
+        return error;
+    }
+    let came_short = total.is_some_and(|total| (count as u64) < total);
+    let why = error.or_else(|| warning.filter(|_| came_short));
+    why.map(|e| {
+        if count > 0 {
+            fmt(
+                tr("Listing stopped after {n} videos: {error}"),
+                &[("n", &data(count)), ("error", &data(e))],
+            )
+        } else {
+            e
+        }
+    })
 }
 
 impl Shell {
@@ -111,6 +189,7 @@ impl Shell {
         if events.is_empty() {
             return;
         }
+        let sub_pref = self.settings.video_subs.clone();
         // A list was found: start listing its videos after the borrow of the
         // event queue is over.
         let mut list_page: Option<String> = None;
@@ -191,7 +270,7 @@ impl Shell {
                             .unwrap_or_default(),
                     );
                 }
-                mdm_core::video::Event::List { title, total, entries, done, error } => {
+                mdm_core::video::Event::List { title, total, entries, done, error, warning } => {
                     if let Some(list) = &mut self.video_list {
                         if !title.is_empty() {
                             list.title = title.clone();
@@ -212,7 +291,13 @@ impl Shell {
                             list.entries.push(entry);
                         }
                         list.done = done;
-                        list.error = error;
+                        list.error = playlist_list_error(
+                            list.entries.len(),
+                            list.total,
+                            done,
+                            error,
+                            warning,
+                        );
                     }
                     if let Some(sheet) = &mut self.surfaces.add {
                         sheet.parsing = false;
@@ -234,12 +319,18 @@ impl Shell {
                             slot.notice = lookup
                                 .needs_js_runtime
                                 .then(mdm_core::browser_reply::js_runtime_notice);
+                            slot.subs_only = false;
                             slot.lookup = Some(lookup);
                         }
                         Ok(lookup) => {
                             slot.notice = lookup
                                 .needs_js_runtime
                                 .then(mdm_core::browser_reply::js_runtime_notice);
+                            let (subtitles, default_sub) =
+                                menu_subtitles(&lookup.subtitles, &sub_pref);
+                            slot.subs_only = !lookup.subtitles.is_empty();
+                            slot.subtitles = subtitles;
+                            slot.default_sub = default_sub;
                             slot.choices = lookup
                                 .qualities
                                 .iter()
@@ -302,6 +393,8 @@ impl Shell {
                             }
                             sheet.subtitle_index = sub_pick;
                             sheet.embed_subs = sub_embed;
+                            sheet.subs_only_was = false;
+                            sheet.subs_before_only = None;
                             sheet.filename = suggested.clone();
                             sheet.filename_auto = suggested.clone();
                             sheet.filename_dirty = false;
@@ -318,6 +411,8 @@ impl Shell {
                     self.video_lookup = None;
                     if let Some(sheet) = &mut self.surfaces.add {
                         sheet.video_checked.clear();
+                        sheet.subs_only_was = false;
+                        sheet.subs_before_only = None;
                     }
                     self.video_runtime_missing = false;
                     self.video_outdated = failure.outdated_system_ytdlp;
@@ -504,6 +599,10 @@ impl Shell {
             // The page's own cookies sign it in, as for any browser download.
             self.surfaces.pending_add_context = Some(cmd.clone());
             self.raise_window(window, cx);
+            // #3163: the MCP server's add_download asks whether the window opened.
+            if cmd.video_page_answer && !cmd.remote {
+                return Some(json_line(&mdm_ipc::api::AddAnswer::default()));
+            }
             return Some(json_line(&serde_json::json!({ "ok": true })));
         }
         None
@@ -596,28 +695,104 @@ impl Shell {
                 ..Default::default()
             };
         };
-        let Some(quality) = lookup.qualities.get(pick.choice) else {
-            return mdm_core::browser_reply::VideoLookupAnswer {
-                state: "cant".into(),
-                ..Default::default()
+        let sub_pref = self.settings.video_subs.clone();
+        let cant = || mdm_core::browser_reply::VideoLookupAnswer {
+            state: "cant".into(),
+            ..Default::default()
+        };
+        // #2731: Subtitles only from the menu's own choice; otherwise the
+        // picked quality, with the subtitle track the menu chose (#3507).
+        let (selector, quality, subs) = if pick.subs_only {
+            if lookup.subtitles.is_empty() {
+                return cant();
+            }
+            let subs = match pick.sub_lang.as_deref() {
+                Some(code) if !code.is_empty() => {
+                    let found = lookup
+                        .subtitles
+                        .iter()
+                        .find(|s| {
+                            s.code == code
+                                && pick.sub_auto.is_none_or(|a| s.automatic == a)
+                        })
+                        .or_else(|| lookup.subtitles.iter().find(|s| s.code == code));
+                    match found {
+                        Some(s) => mdm_core::video::LookupSubs {
+                            langs: vec![s.code.clone()],
+                            automatic: s.automatic,
+                            embed: false,
+                        },
+                        None => mdm_core::video::subs_only_default(
+                            &lookup.subtitles,
+                            lookup.language.as_deref(),
+                            &sub_pref,
+                        ),
+                    }
+                }
+                _ => mdm_core::video::subs_only_default(
+                    &lookup.subtitles,
+                    lookup.language.as_deref(),
+                    &sub_pref,
+                ),
             };
+            (
+                mdm_tools::resolve::SUBS_ONLY.to_owned(),
+                mdm_core::video::subtitles_only_quality(),
+                subs,
+            )
+        } else {
+            let Some(quality) = lookup.qualities.get(pick.choice).cloned() else {
+                return cant();
+            };
+            let audio = quality.height.is_none();
+            let embed = sub_pref.embed && !audio;
+            let default_pick = || {
+                let index = mdm_core::video::pick_subtitle(&lookup.subtitles, &sub_pref);
+                mdm_core::video::chosen_subs(&lookup.subtitles, index, embed)
+            };
+            let subs = match pick.sub_lang.as_deref() {
+                Some("") => mdm_core::video::LookupSubs {
+                    embed,
+                    ..Default::default()
+                },
+                Some(code) => {
+                    let found = lookup
+                        .subtitles
+                        .iter()
+                        .find(|s| {
+                            s.code == code
+                                && pick.sub_auto.is_none_or(|a| s.automatic == a)
+                        })
+                        .or_else(|| lookup.subtitles.iter().find(|s| s.code == code));
+                    match found {
+                        Some(s) => mdm_core::video::LookupSubs {
+                            langs: vec![s.code.clone()],
+                            automatic: s.automatic,
+                            embed,
+                        },
+                        None => default_pick(),
+                    }
+                }
+                None => default_pick(),
+            };
+            (quality.selector.clone(), quality, subs)
         };
         let dir = self.settings.save_to.clone();
         // The file it is saved in (#2667): the one the picker remembered, an
         // MKV only for a video and only with ffmpeg.
         let ffmpeg =
             mdm_core::helpers::status(mdm_core::helpers::HelperKind::Ffmpeg).is_some();
-        let container = mdm_core::video::container_for(quality, self.settings.video_container, ffmpeg);
-        let ext = mdm_core::video::saved_ext(quality, container);
+        let container = mdm_core::video::container_for(&quality, self.settings.video_container, ffmpeg);
+        let ext = mdm_core::video::saved_ext(&quality, container);
         let name = suggested_filename(&lookup.title, &ext);
         self.start_video(
             lookup.url.clone(),
-            quality.selector.clone(),
+            selector,
             dir,
             name,
             lookup.context.clone(),
             lookup.info.clone(),
-            mdm_core::video::LookupSubs::default(),
+            subs,
             container,
             cx,
         );
@@ -816,5 +991,85 @@ impl Shell {
             }
             _ => Answer::not(recent_why::UNKNOWN),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{menu_subtitles, playlist_list_error, BrowserLookup};
+
+    fn track(code: &str, automatic: bool) -> mdm_core::video::Subtitle {
+        mdm_core::video::Subtitle {
+            code: code.to_owned(),
+            name: code.to_owned(),
+            automatic,
+        }
+    }
+
+    #[test]
+    fn menu_subtitles_maps_and_caps_tracks() {
+        let subs = vec![
+            track("de", false),
+            track("fr", false),
+            track("en", true),
+        ];
+        let pref = mdm_core::video::LookupSubs {
+            langs: vec!["fr".into()],
+            ..Default::default()
+        };
+        let (menu, default) = menu_subtitles(&subs, &pref);
+        assert_eq!(menu.len(), 3);
+        assert_eq!(default.as_deref(), Some("fr"));
+        assert_eq!(menu[2].label, "en");
+        assert!(menu[2].automatic);
+
+        let mut many: Vec<_> = (0..20).map(|i| track(&format!("a{i}"), true)).collect();
+        many.push(track("de", false));
+        let (menu, _) = menu_subtitles(&many, &mdm_core::video::LookupSubs::default());
+        assert_eq!(menu.iter().filter(|s| s.automatic).count(), 12);
+        assert!(menu.len() <= 32);
+        assert!(menu.iter().any(|s| s.code == "de" && !s.automatic));
+    }
+
+    #[test]
+    fn browser_answer_carries_subtitle_tracks() {
+        let mut slot = BrowserLookup::new("tok".into(), None);
+        slot.title = Some("Video".into());
+        slot.subtitles.push(mdm_core::browser_reply::VideoSubtitle {
+            code: "de".into(),
+            label: "Deutsch".into(),
+            automatic: false,
+        });
+        slot.default_sub = Some("de".into());
+        slot.subs_only = true;
+        let answer = slot.answer();
+        assert_eq!(answer.token.as_deref(), Some("tok"));
+        assert_eq!(answer.subtitles.len(), 1);
+        assert_eq!(answer.default_sub.as_deref(), Some("de"));
+        assert!(answer.subs_only);
+        let json = serde_json::to_value(&answer).unwrap();
+        assert_eq!(json["subs_only"], true);
+        assert_eq!(json["subtitles"][0]["code"], "de");
+    }
+
+    #[test]
+    fn playlist_warning_only_for_a_list_that_came_short() {
+        let gave_up = "Incomplete data received. Giving up after 3 retries".to_owned();
+        let short = playlist_list_error(100, Some(250), true, None, Some(gave_up.clone()))
+            .expect("said");
+        assert!(short.contains("100") && short.contains("Giving up"), "{short}");
+        assert!(
+            playlist_list_error(250, Some(250), true, None, Some(gave_up.clone())).is_none()
+        );
+        let failed = playlist_list_error(
+            100,
+            Some(250),
+            true,
+            Some("HTTP Error 429: Too Many Requests".into()),
+            Some(gave_up),
+        )
+        .expect("failed");
+        assert!(failed.contains("429"), "{failed}");
+        assert!(playlist_list_error(0, Some(10), true, None, Some("x".into())).is_some());
     }
 }

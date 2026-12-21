@@ -282,6 +282,57 @@ pub(crate) fn selected_video_indices(
         .collect()
 }
 
+/// "Subtitles only" chosen with no subtitle language picked (#2731): pick one
+/// at once (the last choice's, else the interface's, the video's own, the
+/// first), so Download works in one click; still changeable. A video quality
+/// chosen again restores the previous list choice unless the language was
+/// changed by hand.
+pub(crate) fn follow_subtitles_only(
+    lookup: &mdm_core::video::Lookup,
+    sheet: &mut AddSheet,
+) {
+    let selected = selected_video_indices(lookup, sheet);
+    let alone = !selected.is_empty()
+        && selected.iter().all(|index| {
+            lookup
+                .qualities
+                .get(*index)
+                .is_some_and(mdm_core::video::subtitles_only)
+        });
+    if alone == sheet.subs_only_was {
+        return;
+    }
+    sheet.subs_only_was = alone;
+    if !alone {
+        if let Some((before, picked)) = sheet.subs_before_only.take()
+            && sheet.subtitle_index == picked
+        {
+            sheet.subtitle_index = before;
+        }
+        return;
+    }
+    if sheet.subtitle_index != 0 {
+        return;
+    }
+    let Some(s) = mdm_tools::resolve::subs_only_pick(
+        &lookup.subtitles,
+        mdm_core::i18n::code(),
+        lookup.language.as_deref(),
+    ) else {
+        return;
+    };
+    let Some(at) = lookup
+        .subtitles
+        .iter()
+        .position(|o| o.code == s.code && o.automatic == s.automatic)
+    else {
+        return;
+    };
+    let picked = at + 2;
+    sheet.subs_before_only = Some((sheet.subtitle_index, picked));
+    sheet.subtitle_index = picked;
+}
+
 /// The top name after a quality tick changes: one tick is the file's name with
 /// that quality's extension; several ticks are the folder's name without one.
 pub(crate) fn video_selection_name(
@@ -333,6 +384,11 @@ pub(crate) struct AddSheet {
     pub(crate) subtitle_index: usize,
     /// Put the subtitles into the video file rather than beside it.
     pub(crate) embed_subs: bool,
+    /// "Subtitles only" was the chosen quality last time the subtitle choice
+    /// was followed (#2731), and the choice it made by itself (before, picked),
+    /// restored when a video quality is chosen again.
+    pub(crate) subs_only_was: bool,
+    pub(crate) subs_before_only: Option<(usize, usize)>,
     /// The file a video is saved in (#2667): MP4, or MKV (every stream copied
     /// as it comes, needs ffmpeg). The last choice is offered again.
     pub(crate) container: mdm_core::video::VideoContainer,
@@ -486,6 +542,14 @@ pub(crate) struct DuplicateAdd {
     pub(crate) focus: FocusHandle,
 }
 
+/// A pasted video link that also names its playlist (#2737): asked before
+/// anything is looked up, as the original does.
+pub(crate) struct VideoOrPlaylistDialog {
+    pub(crate) page: String,
+    pub(crate) playlist: String,
+    pub(crate) focus: FocusHandle,
+}
+
 /// Everything that floats above the list: the Add sheet and the two dialogs,
 /// plus the subscriptions that keep their fields in step with the shell. Grouped so the window's core state does not carry a
 /// dozen one-off fields, and every dismissal sits next to its surface.
@@ -497,6 +561,8 @@ pub(crate) struct OverlayState {
     /// from it: the sheet keeps it for the row its Start download makes.
     pub(crate) pending_add_context: Option<mdm_ipc::Command>,
     pub(crate) add: Option<AddSheet>,
+    /// The video-or-playlist question (#2737) above the Add sheet.
+    pub(crate) video_or_playlist: Option<VideoOrPlaylistDialog>,
     pub(crate) duplicate: Option<DuplicateAdd>,
     pub(crate) _add_subscription: Option<Subscription>,
     pub(crate) _add_filename_subscription: Option<Subscription>,
@@ -795,6 +861,8 @@ impl Shell {
                     add.torrent_probe = None;
                     add.torrent_meta = None;
                     add.video_checked.clear();
+                    add.subs_only_was = false;
+                    add.subs_before_only = None;
                     add.torrent_checked.clear();
                     add.torrent_priorities.clear();
                     add.torrent_status.clear();
@@ -828,7 +896,7 @@ impl Shell {
                 this.video_runtime_missing = false;
                 this.video_outdated = false;
                 if auto && single {
-                    this.lookup_video(&primary);
+                    this.begin_video_lookup(&primary, window, cx);
                     this.lookup_torrent(&primary);
                     if is_gallery_link(&primary) {
                         this.lookup_gallery(&primary, window, cx);
@@ -901,6 +969,8 @@ impl Shell {
             video_checked: Vec::new(),
             subtitle_index: 0,
             embed_subs: false,
+            subs_only_was: false,
+            subs_before_only: None,
             container: self.settings.video_container,
             gallery: is_gallery_link(&url),
             torrent: is_torrent_link(&url),
@@ -976,7 +1046,7 @@ impl Shell {
             }
             let primary = add_link_list(&url).into_iter().next().unwrap_or_default();
             if !primary.is_empty() {
-                self.lookup_video(&primary);
+                self.begin_video_lookup(&primary, window, cx);
                 self.lookup_torrent(&primary);
                 if is_gallery_link(&primary) {
                     self.lookup_gallery(&primary, window, cx);
@@ -985,6 +1055,157 @@ impl Shell {
         }
         cx.notify();
     }
+    /// Start a video look-up from the Add sheet, asking first when the link
+    /// names a video inside its playlist (#2737). The answer looks the chosen
+    /// page up (or lists the playlist) directly.
+    pub(crate) fn begin_video_lookup(
+        &mut self,
+        url: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Ok(parsed) = mdm_core::address::parse_address(url)
+            && let Some(found) = mdm_tools::pages::video_in_playlist(&parsed)
+        {
+            let focus = cx.focus_handle();
+            focus.focus(window, cx);
+            if let Some(sheet) = self.surfaces.add.as_mut() {
+                sheet.parsing = false;
+                sheet.parse_started = false;
+            }
+            self.video_lookup = None;
+            self.video_list = None;
+            self.video_state.clear();
+            self.video_install = false;
+            self.video_runtime_missing = false;
+            self.video_outdated = false;
+            self.surfaces.video_or_playlist = Some(VideoOrPlaylistDialog {
+                page: url.to_owned(),
+                playlist: found.playlist,
+                focus,
+            });
+            cx.notify();
+            return;
+        }
+        self.lookup_video(url);
+    }
+
+    pub(crate) fn close_video_or_playlist(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.surfaces.video_or_playlist = None;
+        if let Some(sheet) = self.surfaces.add.as_mut() {
+            sheet.parsing = false;
+            sheet.parse_started = false;
+        }
+        let focus = self
+            .surfaces
+            .add
+            .as_ref()
+            .map(|sheet| sheet.focus.clone())
+            .unwrap_or_else(|| self.focus.clone());
+        window.focus(&focus, cx);
+        cx.notify();
+    }
+
+    /// This video (false) or the whole playlist (true) chosen (#2737).
+    pub(crate) fn answer_video_or_playlist(
+        &mut self,
+        whole: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(dialog) = self.surfaces.video_or_playlist.take() else {
+            return;
+        };
+        let page = if whole { dialog.playlist } else { dialog.page };
+        let focus = if let Some(sheet) = self.surfaces.add.as_mut() {
+            sheet.url = page.clone();
+            sheet.error = None;
+            sheet.parse_started = true;
+            sheet.focus.clone()
+        } else {
+            self.focus.clone()
+        };
+        window.focus(&focus, cx);
+        self.lookup_video(&page);
+        cx.notify();
+    }
+
+    pub(crate) fn video_or_playlist_view(
+        &self,
+        t: &Tokens,
+        dialog: &VideoOrPlaylistDialog,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let t = *t;
+        let key_listener = cx.listener(|this, event: &KeyDownEvent, window, cx| {
+            if event.keystroke.modifiers.platform
+                || event.keystroke.modifiers.control
+                || event.keystroke.modifiers.alt
+            {
+                return;
+            }
+            match event.keystroke.key.as_str() {
+                "escape" => {
+                    cx.stop_propagation();
+                    this.close_video_or_playlist(window, cx);
+                }
+                "enter" => {
+                    cx.stop_propagation();
+                    this.answer_video_or_playlist(false, window, cx);
+                }
+                _ => {}
+            }
+        });
+        let icon = img(crate::assets::icon::FIC_VIDEO)
+            .w(px(68.))
+            .h(px(68.))
+            .flex_shrink_0()
+            .into_any_element();
+        let one = dialog_button(
+            "video-or-playlist-one",
+            tr("This video").to_owned(),
+            DialogButtonKind::Primary,
+            &t,
+        )
+        .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+            this.answer_video_or_playlist(false, window, cx);
+        }));
+        let whole = dialog_button(
+            "video-or-playlist-whole",
+            tr("The whole playlist").to_owned(),
+            DialogButtonKind::Neutral,
+            &t,
+        )
+        .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+            this.answer_video_or_playlist(true, window, cx);
+        }));
+        let card = confirm_card_layout(
+            &t,
+            self.dark,
+            icon,
+            tr("Video in a playlist").to_owned(),
+            tr("This link opens a video in a playlist. Download only this video, or every video of the playlist?")
+                .to_owned(),
+            None,
+            dialog_actions(one, whole),
+        )
+        .track_focus(&dialog.focus)
+        .focus_trap("video-or-playlist", &dialog.focus)
+        .capture_key_down(key_listener);
+        modal_frame(
+            &t,
+            "video-or-playlist-scrim",
+            cx.listener(|this, _: &ClickEvent, window, cx| {
+                this.close_video_or_playlist(window, cx);
+            }),
+            card,
+        )
+    }
+
     /// Ask the video engine about a page. Only video-ish links are worth the
     /// lookup; a plain file goes straight to the normal download path, and a
     /// gallery's page has no qualities to list (gallery-dl takes it).
@@ -1000,6 +1221,8 @@ impl Shell {
         self.video_outdated = false;
         if let Some(sheet) = self.surfaces.add.as_mut() {
             sheet.video_checked.clear();
+            sheet.subs_only_was = false;
+            sheet.subs_before_only = None;
         }
         if self.surfaces.add.as_ref().is_some_and(|sheet| sheet.gallery) {
             return;
@@ -1427,7 +1650,7 @@ impl Shell {
             if torrent {
                 self.lookup_torrent(&url);
             } else if video {
-                self.lookup_video(&url);
+                self.begin_video_lookup(&url, window, cx);
             } else {
                 self.lookup_gallery(&url, window, cx);
             }
@@ -2343,6 +2566,7 @@ impl Shell {
                                 *on = !*on;
                             }
                             sheet.quality_index = Some(index);
+                            follow_subtitles_only(lookup, sheet);
                             let selected = selected_video_indices(lookup, sheet);
                             if let Some(name) = video_selection_name(
                                 &lookup.qualities,
@@ -2533,6 +2757,7 @@ impl Shell {
                                 *on = turn_on;
                             }
                         }
+                        follow_subtitles_only(lookup, sheet);
                         let selected = selected_video_indices(lookup, sheet);
                         if let Some(name) = video_selection_name(
                             &lookup.qualities,

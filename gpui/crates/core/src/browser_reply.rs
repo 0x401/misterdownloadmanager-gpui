@@ -9,7 +9,7 @@
 pub use mdm_ipc::RECENT_MAX;
 pub use mdm_ipc::api::{
     DownloadInfo, RecentActAnswer, RecentAnswer, RecentCounts, VideoChoice, VideoLookupAnswer,
-    VideoNotice, lookup, recent_filter, recent_why,
+    VideoNotice, VideoSubtitle, lookup, recent_filter, recent_why,
 };
 
 use crate::task::{Category, Status, Task};

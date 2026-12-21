@@ -1280,6 +1280,7 @@ impl Shell {
                     size: None,
                     rate: 0,
                     error: None,
+                    stage: None,
                 });
             }
         }
@@ -1835,6 +1836,12 @@ impl Shell {
                 continue;
             };
             let was = slot.status;
+            let next_stage = matches!(progress.state, mdm_core::video::State::Running)
+                .then_some(progress.stage);
+            if slot.video_stage != next_stage {
+                slot.video_stage = next_stage;
+                changed = true;
+            }
             let status = match progress.state {
                 mdm_core::video::State::Running => Status::Running,
                 mdm_core::video::State::Done(path) => {
@@ -1878,6 +1885,12 @@ impl Shell {
                 let Some(part) = slot.video_files.get_mut(index) else {
                     continue;
                 };
+                let next_stage = matches!(progress.state, mdm_core::video::State::Running)
+                    .then_some(progress.stage);
+                if part.stage != next_stage {
+                    part.stage = next_stage;
+                    changed = true;
+                }
                 let status = match progress.state {
                     mdm_core::video::State::Running => Status::Running,
                     mdm_core::video::State::Done(_) => {
@@ -2685,9 +2698,20 @@ impl Shell {
         let progress = task.progress().unwrap_or(0.0).clamp(0.0, 1.0);
         let pct = progress * 100.0;
         let active = task.status.is_active();
-        let status = task
+        let mut status = task
             .retry_text(std::time::Instant::now())
             .unwrap_or_else(|| super::widgets::status_look(t, task.status).0.to_owned());
+        if active {
+            status = match task.video_stage {
+                Some(mdm_core::video::Stage::GettingVideo) => tr("Getting the video…").to_owned(),
+                Some(mdm_core::video::Stage::Starting) => {
+                    tr("Starting the video's download…").to_owned()
+                }
+                Some(mdm_core::video::Stage::Merging) => tr("Merging…").to_owned(),
+                Some(mdm_core::video::Stage::Finishing) => tr("Finishing…").to_owned(),
+                _ => status,
+            };
+        }
         let left = task
             .size
             .and_then(|size| eta(size.saturating_sub(task.done), task.rate))

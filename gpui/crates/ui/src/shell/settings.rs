@@ -2765,9 +2765,6 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        if self.settings.simple_settings {
-            return self.simplified_settings(cx);
-        }
         let shell = cx.entity();
         let select_shell = cx.entity();
         let selected = Section::ALL.iter().position(|s| *s == section).unwrap_or(0);

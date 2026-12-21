@@ -1138,3 +1138,8 @@ simplified	General	通用
 	Play a sound when a download finishes	下载完成后播放提示音
 	Choose sound	选择提示音
 	No sound chosen	未选择提示音
+	Network & accounts	网络与账号
+	Browser & tools	浏览器与工具
+	System tray	系统托盘
+	Maximum connections per download	单个任务的最大连接数
+	Retries when a download fails	下载失败时重试次数

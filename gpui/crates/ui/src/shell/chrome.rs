@@ -364,7 +364,16 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         match &self.route {
-            Route::Settings(section) => self.settings(*section, window, cx).into_any_element(),
+            Route::Settings(section) => {
+                if self.settings.simple_settings {
+                    // Simplified settings render in their own window; the main
+                    // route only carries the transitional advanced settings.
+                    self.downloads(t, View::Unfinished, window, cx)
+                        .into_any_element()
+                } else {
+                    self.settings(*section, window, cx).into_any_element()
+                }
+            }
             Route::Downloads(view) => self
                 .downloads(t, view.clone(), window, cx)
                 .into_any_element(),

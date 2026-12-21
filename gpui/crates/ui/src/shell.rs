@@ -930,6 +930,11 @@ enum TorrentField {
 /// hands-on checks pick a route with `MDM_START_ROUTE=settings:connection`
 /// and a mode with `MDM_DARK=1`; a normal launch starts on the downloads.
 fn start_route() -> Route {
+    // Simplified settings open in their own window; the env harness route is
+    // for the transitional advanced pages in the main content area only.
+    if mdm_core::settings::load().map(|s| s.simple_settings).unwrap_or(true) {
+        return Route::Downloads(View::Unfinished);
+    }
     let Ok(value) = std::env::var("MDM_START_ROUTE") else {
         return Route::Downloads(View::Unfinished);
     };
@@ -1982,6 +1987,18 @@ impl Shell {
         shell
     }
     pub(crate) fn go(&mut self, route: Route, cx: &mut Context<Self>) {
+        // Simplified settings live in their own Thunder-style window: any
+        // request for a settings section opens/focuses that window on the big
+        // tab holding the section instead of changing the main window's route.
+        if let Route::Settings(section) = route {
+            if self.settings.simple_settings {
+                self.simple_tab = settings::SimpleTab::from_section(section);
+                self.simple_scroll = ScrollHandle::default();
+                crate::settings_window::open(cx.entity(), cx);
+                cx.notify();
+                return;
+            }
+        }
         if matches!(route, Route::Statistics) {
             self.load_stats();
         }
@@ -1994,12 +2011,6 @@ impl Shell {
         self.detail_panel = None;
         self.hover_tip = None;
         self.hover_row = None;
-        // Entering the settings from elsewhere always starts on the simplified
-        // page's General tab; switching top tabs happens in place, not via go().
-        if matches!(route, Route::Settings(_)) && !matches!(self.route, Route::Settings(_)) {
-            self.simple_tab = settings::SimpleTab::General;
-            self.simple_scroll = ScrollHandle::default();
-        }
         self.route = route;
         self.sync_selection();
         cx.notify();

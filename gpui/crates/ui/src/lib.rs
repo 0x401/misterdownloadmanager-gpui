@@ -4,10 +4,11 @@
 //! route in the content area. [`shell`] holds the window and its state, and
 //! owns its two features as submodules: `shell::downloads` (the list) and
 //! `shell::settings` (the preferences pages). [`theme`] holds the tokens.
-//! Nothing else opens a window.
+//! The Thunder-style simplified settings open in their own window.
 
 mod assets;
 mod engine;
+mod settings_window;
 mod shell;
 mod theme;
 mod tray_panel;

@@ -453,11 +453,18 @@ fn simplified_settings_item(entity: Entity<Shell>) -> SettingItem {
                 .on_click(cx.listener(|this, checked: &bool, _window, cx| {
                     this.settings.simple_settings = *checked;
                     if *checked {
-                        // Returning to the simplified page starts on its General tab.
+                        // Back to the standalone simplified window, starting on
+                        // its General tab; the main window leaves the old page.
                         this.simple_tab = super::SimpleTab::General;
                         this.simple_scroll = ScrollHandle::default();
+                        this.persist_settings();
+                        if matches!(this.route, Route::Settings(_)) {
+                            this.route = Route::Downloads(crate::shell::View::Unfinished);
+                        }
+                        crate::settings_window::open(cx.entity(), cx);
+                    } else {
+                        this.persist_settings();
                     }
-                    this.persist_settings();
                     cx.notify();
                 }))
                 .into_any_element()

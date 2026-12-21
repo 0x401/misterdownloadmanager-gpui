@@ -10,7 +10,6 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::queue::Schedule;
 use crate::task::Category;
 use crate::torrent::Encryption;
 
@@ -240,8 +239,9 @@ pub struct Settings {
     /// Archive passwords tried in order, one per line.
     #[serde(default)]
     pub archive_passwords: String,
-    /// When the queue runs by itself.
-    pub schedule: Schedule,
+    /// When the scheduled task starts all downloads, as Unix seconds.
+    #[serde(default)]
+    pub schedule_at: Option<u64>,
     /// Folders for categories that do not go to `save_to`.
     pub rules: Vec<CategoryRule>,
     /// Categories created from `--categories` / `MDM_CATEGORIES`, which route
@@ -841,7 +841,7 @@ impl Default for Settings {
             test_archives_gb: default_test_gb(),
             seven_zip_path: String::new(),
             archive_passwords: String::new(),
-            schedule: Schedule::default(),
+            schedule_at: None,
             rules: Vec::new(),
             custom_categories: Vec::new(),
             builtin_categories: Vec::new(),
@@ -1758,7 +1758,7 @@ mod tests {
             test_archives_gb: 8,
             seven_zip_path: "/usr/local/bin/7z".into(),
             archive_passwords: "one\ntwo".into(),
-            schedule: Schedule::default(),
+            schedule_at: Some(1_700_000_000),
             rules: Vec::new(),
             custom_categories: Vec::new(),
             builtin_categories: Vec::new(),

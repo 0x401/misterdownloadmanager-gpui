@@ -1283,9 +1283,6 @@ impl Shell {
                 if let Some(at) = self.tasks.iter().position(|task| task.id == early.id) {
                     self.stop_at(at, cx);
                 }
-                if self.settings.queue_panel_later {
-                    self.go(Route::Queues, cx);
-                }
             }
             return;
         }
@@ -1348,11 +1345,6 @@ impl Shell {
             let id = self.next_id;
             if let Some(at) = self.tasks.iter().position(|task| task.id == id) {
                 self.stop_at(at, cx);
-            }
-            // Options → Downloads → "Show queue selection panel on pressing
-            // Download Later": with one queue, the panel is the Queues page.
-            if self.settings.queue_panel_later {
-                self.go(Route::Queues, cx);
             }
         }
     }

@@ -1,8 +1,8 @@
 //! The shell: one window, one sidebar, a route inside it.
 //!
 //! Nothing here opens a second window. Downloads, the settings (three columns:
-//! sidebar, sections, content — PLAN.md §2.2), queues and the scheduler all
-//! swap the same content area.
+//! sidebar, sections, content — PLAN.md §2.2) and statistics all swap the same
+//! content area; the speed and scheduled-task tools sit in the bottom-right.
 //!
 //! The rows come from [`mdm_core`]; this file paints them and turns clicks into
 //! [`Pick`]s. No rule about what a download *is* lives here.
@@ -15,7 +15,7 @@
 //! | [`chrome`]   | the title bar, the sidebar, and the content area's route switch  |
 //! | [`downloads`]| the list's page, the properties strip, and the queue behind them  |
 //! | [`settings`] | the three-column preferences pages and their controls            |
-//! | [`pages`]    | the queue's running order and the scheduler's times              |
+//! | [`bottom_tools`] | the bottom-right speed limit and scheduled task tools        |
 //! | [`overlays`] | the Add sheet and the two dialogs                           |
 //! | [`browser`]  | the extension's native host, its quality menu, and its links     |
 //! | [`files`]    | sizes, ages, file names, and the system's open / trash calls     |
@@ -26,7 +26,6 @@
 //! for everything that floats above the list.
 
 use crate::theme::{self, Tokens};
-use chrono::{Datelike as _, Timelike as _};
 use gpui_kit::StatefulInteractiveElement as _;
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::base::input::{InputEvent, InputState, TextareaState};
@@ -54,8 +53,8 @@ mod downloads;
 mod drops;
 mod files;
 mod notify;
+mod bottom_tools;
 mod overlays;
-mod pages;
 mod search;
 mod sendto;
 mod settings;
@@ -196,8 +195,6 @@ impl DoneFilter {
 pub enum Route {
     Downloads(View),
     Settings(Section),
-    Queues,
-    Scheduler,
     Statistics,
 }
 
@@ -397,22 +394,6 @@ pub(crate) enum ProxyField {
     Script,
 }
 
-/// Which of a schedule's two times a control edits.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Which {
-    Start,
-    Stop,
-}
-
-impl Which {
-    fn label(self) -> &'static str {
-        match self {
-            Which::Start => "start",
-            Which::Stop => "stop",
-        }
-    }
-}
-
 /// How the list is ordered.
 #[allow(dead_code)] // the Thunder-style button sorts by time; the other keys stay for core/tests
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -488,6 +469,17 @@ pub struct Shell {
     /// The 已完成 filter pill's window bounds, captured like the sort pill so
     /// its menu sits 6px below and right-aligns to it.
     pub(crate) done_filter_button_bounds: controls::AnchorBounds,
+    /// Bottom-right 限速下载 tool and its menu.
+    pub(crate) speed_menu_open: bool,
+    pub(crate) speed_button_bounds: controls::AnchorBounds,
+    /// Bottom-right 计划任务 tool and its small time popover.
+    pub(crate) schedule_popover_open: bool,
+    pub(crate) schedule_button_bounds: controls::AnchorBounds,
+    pub(crate) schedule_time: Entity<InputState>,
+    pub(crate) _schedule_time_subscription: Subscription,
+    pub(crate) schedule_error: Option<String>,
+    /// Last countdown second pushed to the view, so ticks only redraw on change.
+    pub(crate) schedule_remaining: Option<u64>,
     /// The row action (or search locate) button under the pointer, drawn as a
     /// small dark bubble above that button with a fixed gap.
     pub(crate) hover_tip: Option<HoverTip>,
@@ -504,7 +496,6 @@ pub struct Shell {
     pub(crate) row_menu: Option<RowMenuState>,
     /// Context menus opened from the details panel or dialog file lists.
     pub(crate) context_menu: Option<context_menu::ContextMenuState>,
-    pub(crate) last_tick: Option<u32>,
     /// Self-opened pop-ups held while this window was full-screen (#1773).
     pub(crate) held_popups: Vec<String>,
     /// Preview links made for running videos (#3124), by row and final file:
@@ -803,6 +794,15 @@ impl Render for Shell {
                     cx.notify();
                     return;
                 }
+                if event.keystroke.key == "escape"
+                    && (this.speed_menu_open || this.schedule_popover_open)
+                {
+                    this.speed_menu_open = false;
+                    this.schedule_popover_open = false;
+                    cx.stop_propagation();
+                    cx.notify();
+                    return;
+                }
                 // Options → General → the shortcut box: the next combination is
                 // the shortcut. Every key is taken here while it waits, so it
                 // can't also delete a row or tick a switch.
@@ -930,11 +930,6 @@ fn start_route() -> Route {
     let Ok(value) = std::env::var("MDM_START_ROUTE") else {
         return Route::Downloads(View::Unfinished);
     };
-    match value.as_str() {
-        "scheduler" => return Route::Scheduler,
-        "queues" => return Route::Queues,
-        _ => {}
-    }
     let Some((page, name)) = value.split_once(':') else {
         return Route::Downloads(View::Unfinished);
     };
@@ -1561,6 +1556,20 @@ impl Shell {
         // `MDM_DARK`) pins the appearance across restarts; without one the
         // window follows the system.
         let (dark, dark_pinned) = theme::start_dark(window, settings.dark_mode);
+        let schedule_time = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("23:00")
+                .default_value("23:00")
+        });
+        let schedule_time_subscription = cx.subscribe_in(
+            &schedule_time,
+            window,
+            |this: &mut Self, _state, event: &InputEvent, window, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.apply_schedule_input(window, cx);
+                }
+            },
+        );
         let mut shell = Self {
             route: start_route(),
             dark,
@@ -1740,6 +1749,14 @@ impl Shell {
             done_filter: DoneFilter::All,
             done_filter_open: false,
             done_filter_button_bounds: controls::anchor_bounds(),
+            speed_menu_open: false,
+            speed_button_bounds: controls::anchor_bounds(),
+            schedule_popover_open: false,
+            schedule_button_bounds: controls::anchor_bounds(),
+            schedule_time,
+            _schedule_time_subscription: schedule_time_subscription,
+            schedule_error: None,
+            schedule_remaining: None,
             hover_tip: None,
             sidebar_tip: None,
             toast: None,
@@ -1748,7 +1765,6 @@ impl Shell {
             detail_panel: None,
             row_menu: None,
             context_menu: None,
-            last_tick: None,
             bounds_dirty: false,
             bounds_saved: std::time::Instant::now(),
             tasks,
@@ -1966,6 +1982,8 @@ impl Shell {
         }
         self.sort_menu_open = false;
         self.done_filter_open = false;
+        self.speed_menu_open = false;
+        self.schedule_popover_open = false;
         self.row_menu = None;
         self.context_menu = None;
         self.detail_panel = None;
@@ -2042,47 +2060,32 @@ impl Shell {
         self.persist();
         cx.notify();
     }
-    /// Looks at the clock once a tick: has a scheduled start or stop passed?
+    /// Runs the one-shot scheduled task: a single deadline set from the
+    /// bottom-right tool (or the tray menu). The tick keeps the visible
+    /// countdown in step and starts every waiting download when it reaches 0.
     pub(crate) fn tick_schedule(&mut self, cx: &mut Context<Self>) {
-        let now = chrono::Local::now();
-        let time = now.time();
-        let seconds = time.hour() * 3600 + time.minute() * 60 + time.second();
-        let weekday = now.weekday().num_days_from_sunday() as usize;
-
-        let previous = self.last_tick.replace(seconds);
-        let Some(previous) = previous else {
+        let now = chrono::Local::now().timestamp().max(0) as u64;
+        let Some(deadline) = self.settings.schedule_at else {
+            if self.schedule_remaining.take().is_some() {
+                cx.notify();
+            }
             return;
         };
-        // Nothing to do on the tick that set the baseline, or when the clock
-        // did not move (the loop runs faster than a second).
-        if previous == seconds {
+        if now >= deadline {
+            self.settings.schedule_at = None;
+            self.schedule_remaining = None;
+            self.schedule_error = None;
+            self.persist_settings();
+            self.play_event_sound(mdm_core::settings::SoundEvent::QueueStarted);
+            self.start_all_tasks(cx);
+            self.show_toast(tr("Scheduled task started all downloads"), ToastKind::Success, cx);
+            cx.notify();
             return;
         }
-
-        match mdm_core::due(&self.settings.schedule, weekday, previous, seconds) {
-            Some(mdm_core::Action::Start) => {
-                // The whole queue may go: everything stopped or waiting starts.
-                for at in 0..self.tasks.len() {
-                    if !self.tasks[at].trashed && !self.tasks[at].status.is_active() {
-                        if let Some(slot) = self.tasks.get_mut(at) {
-                            slot.status = Status::Queued;
-                        }
-                    }
-                }
-                self.persist();
-                self.play_event_sound(mdm_core::settings::SoundEvent::QueueStarted);
-                self.pump(cx);
-            }
-            Some(mdm_core::Action::Stop) => {
-                for at in 0..self.tasks.len() {
-                    if self.tasks[at].status.is_active() {
-                        self.stop_at(at, cx);
-                    }
-                }
-                self.persist();
-                self.play_event_sound(mdm_core::settings::SoundEvent::QueueStopped);
-            }
-            None => {}
+        let remaining = deadline - now;
+        if self.schedule_remaining != Some(remaining) {
+            self.schedule_remaining = Some(remaining);
+            cx.notify();
         }
     }
     /// Options → Downloads → "Exit MDM when all downloads finish" (#2487).
@@ -2111,13 +2114,12 @@ impl Shell {
         if self.extracts_running > 0 {
             return;
         }
-        let now = chrono::Local::now();
-        let date = now.date_naive();
-        let clock = (
-            (date.year(), date.month(), date.day()),
-            now.time().num_seconds_from_midnight(),
-        );
-        let clear = mdm_core::nothing_left(&self.tasks, &self.settings.schedule, Some(clock));
+        let scheduled = self.settings.schedule_at.is_some()
+            && self
+                .tasks
+                .iter()
+                .any(|task| !task.trashed && task.status != Status::Done);
+        let clear = !self.tasks.iter().any(Task::is_pending) && !scheduled;
         // #2487: ten seconds once nothing runs, with a Cancel that keeps MDM
         // open; "Exit now" skips the rest.
         match self

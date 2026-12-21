@@ -19,19 +19,6 @@ pub(crate) fn status_look(t: &Tokens, status: Status) -> (&'static str, Rgba, Rg
         Status::Failed => (tr("Error"), t.danger_soft, t.danger),
     }
 }
-pub(crate) fn nav_group(t: &Tokens, label: &'static str) -> impl IntoElement {
-    h_flex()
-        .h(rems(1.75))
-        .px_2()
-        .items_center()
-        .child(
-            div()
-                .id(label)
-                .text_color(t.text_secondary)
-                .child(label),
-        )
-}
-
 pub(crate) fn field(t: &Tokens, name: &'static str, value: String) -> impl IntoElement {
     h_flex()
         .justify_between()

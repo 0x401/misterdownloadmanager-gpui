@@ -1619,8 +1619,8 @@ impl Shell {
             return;
         }
 
-        // High priority first, oldest first within a priority. The list's
-        // display sort is separate from the order downloads actually start.
+        // Oldest first, as a plain queue: the list's display sort is separate
+        // from the order downloads actually start.
         let mut waiting: Vec<usize> = self
             .tasks
             .iter()
@@ -1633,7 +1633,7 @@ impl Shell {
             .collect();
         waiting.sort_by_key(|ix| {
             let task = &self.tasks[*ix];
-            (std::cmp::Reverse(task.priority), task.added, task.id)
+            (task.added, task.id)
         });
 
         let mut started = false;
@@ -3853,6 +3853,17 @@ impl Shell {
         } else {
             None
         };
+        let tools = self.bottom_tools(t, cx);
+        let speed_menu = if self.speed_menu_open {
+            Some(self.speed_menu(t, cx, bounds.width, bounds.height))
+        } else {
+            None
+        };
+        let schedule_popover = if self.schedule_popover_open {
+            Some(self.schedule_popover(t, cx, bounds.width, bounds.height))
+        } else {
+            None
+        };
         let on_key = cx.listener(Self::on_key);
         let list = list::element(
             cx.entity(),
@@ -3923,10 +3934,13 @@ impl Shell {
                     .on_key_down(on_key)
                     .child(list),
             )
+            .child(tools)
             .when_some(sort_menu, |this, menu| this.child(menu))
             .when_some(plus_menu, |this, menu| this.child(menu))
             .when_some(filter_menu, |this, menu| this.child(menu))
             .when_some(hover_tip, |this, tip| this.child(tip))
+            .when_some(speed_menu, |this, menu| this.child(menu))
+            .when_some(schedule_popover, |this, popover| this.child(popover))
             .when_some(row_menu, |this, menu| this.child(menu))
             .when_some(panel, |this, panel| this.child(panel))
     }

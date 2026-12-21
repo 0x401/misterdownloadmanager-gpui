@@ -146,32 +146,6 @@ impl Shell {
                 Route::Downloads(View::Unfinished),
                 cx,
             ))
-            .child(
-                self.sidebar_item(
-                    t,
-                    "nav-queues",
-                    tr("Queues"),
-                    NavIcon::Lucide(IconName::Inbox),
-                    self.tasks
-                        .iter()
-                        .filter(|task| task.status == Status::Queued)
-                        .count()
-                        .to_string(),
-                    matches!(&self.route, Route::Queues),
-                    Route::Queues,
-                    cx,
-                ),
-            )
-            .child(self.sidebar_item(
-                t,
-                "nav-scheduler",
-                tr("Scheduler"),
-                NavIcon::Lucide(IconName::Calendar),
-                String::new(),
-                matches!(&self.route, Route::Scheduler),
-                Route::Scheduler,
-                cx,
-            ))
             .child(self.sidebar_item(
                 t,
                 "nav-statistics",
@@ -394,8 +368,6 @@ impl Shell {
             Route::Downloads(view) => self
                 .downloads(t, view.clone(), window, cx)
                 .into_any_element(),
-            Route::Queues => self.queue_page(t, cx).into_any_element(),
-            Route::Scheduler => self.schedule_page(t, cx).into_any_element(),
             Route::Statistics => self.stats_page(t, cx).into_any_element(),
         }
     }

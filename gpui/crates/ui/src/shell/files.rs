@@ -29,24 +29,6 @@ pub(crate) fn data(value: impl std::fmt::Display) -> String {
     i18n::ltr(&value.to_string())
 }
 
-/// A weekday chip's letters: the day's name in the interface's language, short
-/// enough for a 30 px chip — one character where the script is Chinese,
-/// Japanese or Korean, three where it is not (`Sun`, `Mon`…).
-pub(crate) fn weekday_label(day: usize) -> String {
-    const DAYS: [&str; 7] = [
-        "Sunday",
-        "Monday",
-        "Tuesday",
-        "Wednesday",
-        "Thursday",
-        "Friday",
-        "Saturday",
-    ];
-    let name = tr(DAYS[day.min(6)]);
-    let take = if i18n::cjk() { 1 } else { 3 };
-    name.chars().take(take).collect()
-}
-
 /// Plays the sound file chosen for an event, without waiting for it: afplay
 /// on macOS; paplay, then aplay, on Linux — as the original plays them.
 pub(crate) fn play_sound(file: &str) {

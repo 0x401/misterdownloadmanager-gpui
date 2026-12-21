@@ -1099,3 +1099,13 @@ menu	Remove	移除
 menu	Remove with files	删除任务及文件
 menu	Save .torrent file as...	.torrent 文件另存为...
 menu	Share limits...	分享限制...
+	Maximum number of simultaneous downloads	同时下载的最大任务数
+	Unlimited	不限速
+	Limit download speed	限速下载
+	Invalid time; enter HH:MM	时间格式无效，请输入 HH:MM
+	Start all downloads at	在以下时间开始全部下载
+	Set	设置
+	Starts in	距离开始
+	Cancel schedule	取消计划
+	Scheduled task started all downloads	计划任务已开始全部下载
+	Scheduled task	计划任务

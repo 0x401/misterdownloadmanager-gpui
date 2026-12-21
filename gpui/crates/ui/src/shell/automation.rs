@@ -54,37 +54,27 @@ impl Shell {
                     .detach();
                 }
                 crate::TrayAction::Batch | crate::TrayAction::BatchClipboard => {
-                    let added = self.queue_clipboard_links();
-                    // Options → Downloads → "Show queue selection panel on
-                    // closing batch download dialogs": with one queue, the
-                    // panel is this build's Queues page.
-                    if added && self.settings.queue_panel_batch {
-                        self.go(Route::Queues, cx);
-                    } else {
-                        self.go(Route::Downloads(View::All), cx);
-                    }
+                    self.queue_clipboard_links();
+                    self.go(Route::Downloads(View::All), cx);
                 }
                 crate::TrayAction::Limiter(on) => {
                     // The saved cap stays; toggling only changes whether it is
                     // applied, so the original speed comes back with Turn on.
-                    if on && self.settings.speed_limit == 0 {
-                        self.settings.speed_limit = 10 * 1024;
-                    }
-                    if !on {
-                        self.settings.speed_limit = 0;
-                    }
-                    self.persist_settings();
-                    for task in self.tasks.clone() {
-                        let limit = self.limit_for(&task);
-                        for job in self.jobs().iter() {
-                            if job.id() == task.id {
-                                job.set_limit(limit);
-                            }
+                    let bytes = if on {
+                        if self.settings.speed_limit == 0 {
+                            10 * 1024
+                        } else {
+                            self.settings.speed_limit
                         }
-                    }
-                    self.publish_snapshot();
+                    } else {
+                        0
+                    };
+                    self.set_global_speed_limit(bytes, cx);
                 }
-                crate::TrayAction::Scheduler => self.go(Route::Scheduler, cx),
+                crate::TrayAction::Scheduler => {
+                    self.go(Route::Downloads(View::Unfinished), cx);
+                    self.open_schedule_popover(window, cx);
+                }
                 crate::TrayAction::StartQueue => self.start_queue(cx),
                 crate::TrayAction::StopQueue => self.stop_queue(cx),
                 crate::TrayAction::Options => self.go(Route::Settings(Section::General), cx),

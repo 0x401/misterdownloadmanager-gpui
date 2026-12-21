@@ -213,16 +213,7 @@ pub(crate) fn speed_item(entity: Entity<Shell>) -> SettingItem {
             move |value: gpui_kit::SharedString, app: &mut App| {
                 app.update_entity(&setter, |shell, cx| {
                     if let Ok(bytes) = value.parse::<u64>() {
-                        shell.settings.speed_limit = bytes;
-                        shell.persist_settings();
-                        for task in shell.tasks.clone() {
-                            let pos = shell.jobs().iter().position(|job| job.id() == task.id);
-                            if let Some(pos) = pos {
-                                let limit = shell.limit_for(&task);
-                                shell.jobs()[pos].set_limit(limit);
-                            }
-                        }
-                        cx.notify();
+                        shell.set_global_speed_limit(bytes, cx);
                     }
                 });
             },
@@ -764,6 +755,29 @@ fn panels_item(entity: Entity<Shell>) -> SettingItem {
 pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<SettingItem> {
     match section {
         Section::Downloads => vec![
+            {
+                let getter = entity.clone();
+                let setter = entity.clone();
+                SettingItem::new(
+                    tr("Maximum number of simultaneous downloads"),
+                    SettingField::number_input(
+                        NumberFieldOptions {
+                            min: mdm_core::settings::MIN_ACTIVE as f64,
+                            max: mdm_core::settings::MAX_ACTIVE as f64,
+                            step: 1.0,
+                        },
+                        move |app: &App| {
+                            app.read_entity(&getter, |shell, _| shell.settings.active() as f64)
+                        },
+                        move |value: f64, app: &mut App| {
+                            app.update_entity(&setter, |shell, cx| {
+                                shell.set_max_active(value.round() as u32, cx);
+                            });
+                        },
+                    ),
+                )
+                .keywords(["concurrent", "queue", "downloads", "active"])
+            },
             speed_item(entity.clone()),
             // #2674: every speed in Kbit/s, Mbit/s or Gbit/s, decimal as
             // lines are sold; the limit stays one typed in KBytes/s.
@@ -824,20 +838,6 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
                 vec![tr("early"), tr("start")],
                 |shell| shell.settings.start_immediately,
                 |shell, on| shell.settings.start_immediately = on,
-            ),
-            switch_item(
-                entity.clone(),
-                tr("Show queue selection panel on pressing \"Download Later\" button"),
-                vec![tr("queue"), tr("later")],
-                |shell| shell.settings.queue_panel_later,
-                |shell, on| shell.settings.queue_panel_later = on,
-            ),
-            switch_item(
-                entity.clone(),
-                tr("Show queue selection panel on closing batch download dialogs"),
-                vec![tr("queue"), tr("batch")],
-                |shell| shell.settings.queue_panel_batch,
-                |shell, on| shell.settings.queue_panel_batch = on,
             ),
             switch_item(
                 entity.clone(),

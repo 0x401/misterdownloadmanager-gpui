@@ -425,6 +425,7 @@ fn label(key: &str) -> &'static str {
         "test_archives" => "Test archives after downloading",
         "seven_zip_path" => "7-Zip program",
         "schedule" => "Scheduler",
+        "schedule_at" => "Scheduled task",
         "rules" => "Category folder rules",
         "custom_categories" => "Custom categories",
         "builtin_categories" => "Built-in category changes",

@@ -1097,3 +1097,13 @@ menu	Remove	Remove
 menu	Remove with files	Remove with files
 menu	Save .torrent file as...	Save .torrent file as...
 menu	Share limits...	Share limits...
+	Maximum number of simultaneous downloads	Maximum number of simultaneous downloads
+	Unlimited	Unlimited
+	Limit download speed	Limit download speed
+	Invalid time; enter HH:MM	Invalid time; enter HH:MM
+	Start all downloads at	Start all downloads at
+	Set	Set
+	Starts in	Starts in
+	Cancel schedule	Cancel schedule
+	Scheduled task started all downloads	Scheduled task started all downloads
+	Scheduled task	Scheduled task

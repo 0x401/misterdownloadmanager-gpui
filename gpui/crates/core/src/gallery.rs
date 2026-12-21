@@ -191,4 +191,14 @@ impl GalleryHub {
             job.handle.stop();
         }
     }
+
+    /// Applies a new global speed cap (bytes a second, `None` lifts it) to
+    /// every running gallery job at once.
+    pub fn set_speed_limit(&self, rate: Option<u64>) {
+        if let Ok(jobs) = self.jobs.lock() {
+            for job in jobs.iter().flatten() {
+                job.handle.set_speed_limit(rate);
+            }
+        }
+    }
 }

@@ -368,8 +368,6 @@ impl Shell {
             Route::Downloads(view) => self
                 .downloads(t, view.clone(), window, cx)
                 .into_any_element(),
-            Route::Queues => self.queue_page(t, window, cx).into_any_element(),
-            Route::Scheduler => self.schedule_page(t, window, cx).into_any_element(),
             Route::Statistics => self.stats_page(t, cx).into_any_element(),
         }
     }

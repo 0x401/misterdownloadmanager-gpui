@@ -71,7 +71,10 @@ impl Shell {
                     };
                     self.set_global_speed_limit(bytes, cx);
                 }
-                crate::TrayAction::Scheduler => self.go(Route::Scheduler, cx),
+                crate::TrayAction::Scheduler => {
+                    self.go(Route::Downloads(View::Unfinished), cx);
+                    self.open_schedule_popover(window, cx);
+                }
                 crate::TrayAction::StartQueue => self.start_queue(cx),
                 crate::TrayAction::StopQueue => self.stop_queue(cx),
                 crate::TrayAction::Options => self.go(Route::Settings(Section::General), cx),

@@ -795,6 +795,16 @@ impl VideoHub {
         }
     }
 
+    /// Applies a new global speed cap (bytes a second, `None` lifts it) to
+    /// every running video job at once.
+    pub fn set_speed_limit(&self, rate: Option<u64>) {
+        if let Ok(jobs) = self.jobs.lock() {
+            for job in jobs.iter().flatten() {
+                job.handle.set_speed_limit(rate);
+            }
+        }
+    }
+
     /// What Preview plays of a running video (#2541, #3124): its stream
     /// joined so far from its start, or why it can't be played yet. Under
     /// the hood this is upstream's `VideoJob::preview`.

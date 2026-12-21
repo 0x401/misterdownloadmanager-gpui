@@ -31,11 +31,26 @@ impl Shell {
     pub(crate) fn set_global_speed_limit(&mut self, bytes: u64, cx: &mut Context<Self>) {
         self.settings.speed_limit = bytes;
         self.persist_settings();
-        for task in self.tasks.clone() {
-            let limit = self.limit_for(&task);
-            if let Some(pos) = self.jobs().iter().position(|job| job.id() == task.id) {
+        let updates: Vec<(u64, Option<u64>)> = self
+            .tasks
+            .iter()
+            .map(|task| (task.id, self.limit_for(task)))
+            .collect();
+        for (id, limit) in updates {
+            let pos = self.jobs().iter().position(|job| job.id() == id);
+            if let Some(pos) = pos {
                 self.jobs()[pos].set_limit(limit);
             }
+        }
+        // Torrents, videos and galleries keep their own engines: persist_settings
+        // already pushes the torrent session's global cap; update the other two
+        // so a live video or gallery slows down at once too.
+        let rate = self.settings.speed_limit_bytes();
+        if let Some(hub) = &self.video {
+            hub.set_speed_limit(rate);
+        }
+        if let Some(hub) = &self.gallery {
+            hub.set_speed_limit(rate);
         }
         self.publish_snapshot();
         cx.notify();
@@ -197,14 +212,14 @@ impl Shell {
             .hover(move |s| s.bg(t.row_action_hover))
     }
 
-    /// The bottom-right row inside the downloads page: an extra countdown tool
-    /// once a time is set, then 计划任务 and 限速下载 in Thunder's two slots.
+    /// The bottom-right row inside the downloads page: 计划任务 and 限速下载
+    /// in Thunder's two slots. Once armed, the 计划任务 label itself becomes
+    /// the live countdown instead of adding a third pill.
     pub(crate) fn bottom_tools(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let t = *t;
-        let countdown = self.schedule_seconds_left().map(|seconds| {
-            let shell = cx.entity();
-            let label = Self::format_countdown(seconds);
-            Self::tool_pill("bottom-schedule-countdown", &t)
+        let schedule_shell = cx.entity();
+        let schedule_pill = match self.schedule_seconds_left() {
+            Some(seconds) => Self::tool_pill("bottom-schedule-tool", &t)
                 .aria_label(tr("Scheduled task"))
                 .bg(t.accent_soft)
                 .text_color(t.accent)
@@ -213,32 +228,30 @@ impl Shell {
                         .with_size(px(14.))
                         .text_color(t.accent),
                 )
-                .child(div().font_semibold().child(label))
-                .on_click(move |_, window, cx| {
-                    shell.update(cx, |shell, cx| shell.open_schedule_popover(window, cx));
-                })
-                .into_any_element()
-        });
-
-        let schedule_shell = cx.entity();
-        let schedule_pill = Self::tool_pill("bottom-schedule-tool", &t)
-            .aria_label(tr("Schedule"))
-            .child(
-                Icon::new(IconName::Clock)
-                    .with_size(px(14.))
-                    .text_color(t.text_secondary),
-            )
-            .child(tr("Schedule"))
-            .on_click(move |_, window, cx| {
-                schedule_shell.update(cx, |shell, cx| {
-                    if shell.schedule_popover_open {
-                        shell.schedule_popover_open = false;
-                        cx.notify();
-                    } else {
-                        shell.open_schedule_popover(window, cx);
-                    }
-                });
+                .child(
+                    div()
+                        .font_semibold()
+                        .child(Self::format_countdown(seconds)),
+                ),
+            None => Self::tool_pill("bottom-schedule-tool", &t)
+                .aria_label(tr("Schedule"))
+                .child(
+                    Icon::new(IconName::Clock)
+                        .with_size(px(14.))
+                        .text_color(t.text_secondary),
+                )
+                .child(tr("Schedule")),
+        }
+        .on_click(move |_, window, cx| {
+            schedule_shell.update(cx, |shell, cx| {
+                if shell.schedule_popover_open {
+                    shell.schedule_popover_open = false;
+                    cx.notify();
+                } else {
+                    shell.open_schedule_popover(window, cx);
+                }
             });
+        });
 
         let speed_label = if self.settings.speed_limit > 0 {
             Self::format_speed(self.settings.speed_limit)
@@ -271,7 +284,6 @@ impl Shell {
             .bottom(px(12.))
             .gap(px(8.))
             .items_center()
-            .when_some(countdown, |this, tip| this.child(tip))
             .child(anchored_trigger(
                 self.schedule_button_bounds.clone(),
                 schedule_pill,
@@ -290,7 +302,7 @@ impl Shell {
     ) -> AnyElement {
         let t = *t;
         let width = px(176.);
-        let height = px(12. + SPEED_CHOICES.len() as f32 * 40. + 11. + 32.);
+        let height = px(12. + SPEED_CHOICES.len() as f32 * 40.);
         let (x, y) = Self::popup_above(
             self.speed_button_bounds.get(),
             width,
@@ -323,31 +335,13 @@ impl Shell {
                 .into_any_element(),
             );
         }
-        rows.push(menu_divider(&t, px(12.)));
-        let schedule_shell = shell.clone();
-        rows.push(
-            icon_menu_item(
-                "speed-menu-schedule",
-                IconName::Clock.path(),
-                tr("Schedule"),
-                &t,
-            )
-            .on_click(move |_, window, cx| {
-                schedule_shell.update(cx, |shell, cx| {
-                    shell.speed_menu_open = false;
-                    shell.open_schedule_popover(window, cx);
-                });
-            })
-            .into_any_element(),
-        );
         let panel = menu_panel(&t, self.dark, width, px(6.), rows);
         dismissible_menu(shell, window_w, window_h, x, y, panel, |shell: &mut Shell| {
             shell.speed_menu_open = false;
         })
     }
 
-    /// The single-field scheduled-task form shared by the bottom-right
-    /// popover and the simplified `Route::Scheduler` page.
+    /// The single-field scheduled-task form shown in the bottom-right popover.
     pub(crate) fn schedule_form(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let t = *t;
         let shell = cx.entity();

@@ -909,6 +909,9 @@ pub struct TorrentHub {
     /// The upload cap the settings ask for, kept so a session started again
     /// after an idle stop has it too.
     upload_cap: Mutex<Option<u64>>,
+    /// The global download cap (bytes/s, None = unlimited), kept for the same
+    /// reason and applied to the whole torrent session.
+    download_cap: Mutex<Option<u64>>,
     /// The automatic cap's last answer (`crate::sharecap`), for the session's
     /// effective upload limit.
     auto_cap: Mutex<Option<u64>>,
@@ -978,8 +981,10 @@ impl TorrentHub {
             Err(why) => (None, Some(why.to_string())),
         };
         let limits = SharingLimits::of(settings);
+        let download_cap = settings.speed_limit_bytes();
         if let Some(session) = &session {
             session.set_upload_limit(upload_limit(settings));
+            session.set_download_limit(download_cap);
         }
         let plan = SessionPlan {
             listen: settings.torrent_incoming,
@@ -1001,6 +1006,7 @@ impl TorrentHub {
             plan,
             stop_idle: AtomicBool::new(settings.torrent_stop_idle),
             upload_cap: Mutex::new(upload_limit(settings)),
+            download_cap: Mutex::new(download_cap),
             auto_cap: Mutex::new(None),
             share_cap: Mutex::new(crate::sharecap::UploadCap::new(
                 settings.torrent_upload_measured.clone(),
@@ -1047,12 +1053,15 @@ impl TorrentHub {
         };
         let effective = crate::sharecap::combine(settings.torrent_upload_limit(), auto);
         *self.upload_cap.lock().unwrap() = effective;
+        let download_cap = settings.speed_limit_bytes();
+        *self.download_cap.lock().unwrap() = download_cap;
         let banned = settings.banned_peers();
         if let Ok(mut list) = self.banned.lock() {
             *list = banned.clone();
         }
         if let Some(session) = self.session() {
             session.set_upload_limit(effective);
+            session.set_download_limit(download_cap);
             // Encryption takes effect on the connections made from now on, so
             // the running session gets it too, not only the next one.
             session.set_encryption(settings.torrent_encryption);
@@ -1089,6 +1098,9 @@ impl TorrentHub {
         };
         if let Some(session) = &started {
             session.set_upload_limit(self.upload_limit_now());
+            if let Ok(cap) = self.download_cap.lock() {
+                session.set_download_limit(*cap);
+            }
         }
         if let Ok(mut last) = self.last_error.lock() {
             *last = error;

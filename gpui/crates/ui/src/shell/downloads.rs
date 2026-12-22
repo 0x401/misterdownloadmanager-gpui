@@ -6,7 +6,7 @@ use gpui_kit_modern::components::button::Button;
 use super::notify::Notification;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::{h_flex, v_flex};
-use gpui_kit_modern::Icon;
+use gpui_kit_modern::{Icon, IconInsets};
 use gpui_kit_modern::components::button::{pill_button, pill_danger_button};
 use mdm_core::i18n::{self, fmt, t as tr, tn};
 use mdm_core::{Pick, Status, Task, bytes, duration, eta, rate};
@@ -143,6 +143,37 @@ fn fetch_url(task: &Task) -> String {
         .filter(|url| !url.trim().is_empty())
         .map(str::to_owned)
         .unwrap_or_else(|| task.source.clone())
+}
+
+/// Optical layout for a Thunder toolbar pill icon.
+///
+/// The toolbar PNGs are 40x40 canvases with transparent margins baked into the
+/// artwork (and `start` is asymmetric: 12px on the left, 8px on the right).
+/// Left in the layout, those margins make the visible glyph sit 13-16px from
+/// the pill's left edge while the label sits 10px from the right. The measured
+/// alpha-inset fractions below trim the empty canvas from layout so both
+/// edges measure to the visible artwork.
+fn toolbar_pill_icon(path: &'static str) -> Icon {
+    let insets = match path {
+        paths::TOOLBAR_DOWNLOAD_START | paths::TOOLBAR_DOWNLOAD_START_LIGHT => {
+            IconInsets::new(0.30, 0.20, 0.15, 0.15)
+        }
+        paths::TOOLBAR_DOWNLOAD_PAUSE | paths::TOOLBAR_DOWNLOAD_PAUSE_LIGHT => {
+            IconInsets::new(0.30, 0.30, 0.225, 0.225)
+        }
+        paths::TOOLBAR_DOWNLOAD_SORT | paths::TOOLBAR_DOWNLOAD_SORT_LIGHT => {
+            IconInsets::new(0.225, 0.20, 0.225, 0.225)
+        }
+        paths::TOOLBAR_FILTER | paths::TOOLBAR_FILTER_LIGHT => {
+            IconInsets::new(0.225, 0.175, 0.225, 0.15)
+        }
+        paths::TOOLBAR_CLEAR | paths::TOOLBAR_CLEAR_LIGHT => {
+            IconInsets::new(0.20, 0.20, 0.15, 0.175)
+        }
+        paths::TOOLBAR_DOWNLOAD_TRASH => IconInsets::new(0.15, 0.15, 0.15, 0.15),
+        _ => IconInsets::default(),
+    };
+    Icon::path(path).optical_insets(insets)
 }
 
 impl Shell {
@@ -4107,6 +4138,7 @@ impl Shell {
     /// The group heading (total speed while downloading, 已暂停 when nothing is
     /// moving) and the action pills above the column labels. Each tab has its
     /// own set, as Thunder does: 正在下载 has 全部开始 / 全部暂停 / 按时间排序;
+
     /// 已完成 has 全部 (funnel filter) / 清除失效任务; 回收站 has 清空回收站 /
     /// 按时间排序.
     fn download_toolbar(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
@@ -4212,7 +4244,7 @@ impl Shell {
                 this.child(
                     pill_button(
                         "download-start-all",
-                        start_icon,
+                        toolbar_pill_icon(start_icon),
                         tr("Start all"),
                         has_idle,
                         t,
@@ -4226,7 +4258,7 @@ impl Shell {
                 .child(
                     pill_button(
                         "download-pause-all",
-                        pause_icon,
+                        toolbar_pill_icon(pause_icon),
                         tr("Pause all"),
                         has_active,
                         t,
@@ -4240,7 +4272,7 @@ impl Shell {
                 .child(
                     anchored_trigger(
                         sort_bounds_pills,
-                        pill_button("download-sort", sort_icon, sort_label, has_rows, t)
+                        pill_button("download-sort", toolbar_pill_icon(sort_icon), sort_label, has_rows, t)
                             .ml(px(0.))
                             .when(has_rows, move |this| {
                                 this.on_click(move |_, _, cx| {
@@ -4258,7 +4290,13 @@ impl Shell {
                 this.child(
                     anchored_trigger(
                         done_filter_bounds,
-                        pill_button("done-filter", filter_icon, self.done_filter.label(), has_done, t)
+                        pill_button(
+                            "done-filter",
+                            toolbar_pill_icon(filter_icon),
+                            self.done_filter.label(),
+                            has_done,
+                            t,
+                        )
                             .ml(px(0.))
                             .when(has_done, move |this| {
                                 this.on_click(move |_, _, cx| {
@@ -4274,7 +4312,7 @@ impl Shell {
                 .child(
                     pill_button(
                         "done-clear-invalid",
-                        clear_icon,
+                        toolbar_pill_icon(clear_icon),
                         tr("Clear invalid tasks"),
                         has_invalid,
                         t,
@@ -4292,7 +4330,7 @@ impl Shell {
                 this.child(
                     pill_danger_button(
                         "trash-empty",
-                        paths::TOOLBAR_DOWNLOAD_TRASH,
+                        toolbar_pill_icon(paths::TOOLBAR_DOWNLOAD_TRASH),
                         tr("Empty recycle bin"),
                         has_trash,
                         t,
@@ -4317,7 +4355,7 @@ impl Shell {
                 .child(
                     anchored_trigger(
                         sort_bounds_trash,
-                        pill_button("trash-sort", sort_icon, sort_label, has_rows, t)
+                        pill_button("trash-sort", toolbar_pill_icon(sort_icon), sort_label, has_rows, t)
                             .ml(px(0.))
                             .when(has_rows, move |this| {
                                 this.on_click(move |_, _, cx| {

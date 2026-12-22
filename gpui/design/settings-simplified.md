@@ -251,7 +251,7 @@
 
 - 独立窗口顶部只保留 5 个图标+文字 tab：通用（Settings 图标）/ 下载（下箭头）/ 网络与账号（网络）/ 种子（硬盘）/ 浏览器与工具（滑杆）。
 - 页面视觉继续复刻迅雷：顶部浅灰 tab 栏、选中项蓝色图标文字 + 浅蓝圆角底、正文浅灰背景、左侧分组标签右对齐、右侧控件列、组间 1px 分割线；表单最大宽 580px 居中。
-- 控件：`Checkbox`、`Radio`、`Button`、紧凑数字步进器、可选胶囊（测试压缩包上限、保存类别标签）、文本输入、多行文本、文件夹字段/浏览按钮；所有可见文案走 `mdm_core::i18n`。
+- 控件：`Checkbox`、`Radio`、`Button`、`NumberInput`（`gpui-kit-modern::components::number_input`，包装 `gpui_base::NumberInput`，右侧堆叠上下箭头）、可选胶囊（测试压缩包上限、保存类别标签）、`TextInput`、`TextArea`、文件夹字段/浏览按钮；所有可见文案走 `mdm_core::i18n`。
 - 模式状态：`Settings.simple_settings: bool` 默认 `true`；独立窗口当前 tab 存在 `Shell.simple_tab`（会话内保持，不落盘）。
 
 ## 5. 简化设置窗口设置映射与实现记录（实时更新）
@@ -282,7 +282,7 @@
 
 | 分组 | 简化窗口文案 | 设置字段 | 状态 | 实现备注 |
 | --- | --- | --- | --- | --- |
-| 下载 | 同时下载的最大任务数 | `max_active` | 已实机验证 | 紧凑步进器，调用 `set_max_active`；范围 1–8 |
+| 下载 | 同时下载的最大任务数 | `max_active` | 已实机验证 | `NumberInput`（基于 `gpui-base::NumberInput`），调用 `set_max_active`；范围 1–8 |
 | 下载 | 不限速 / 限速下载 + 档位（1/5/10/50 MB/s） | `speed_limit` | 已实机验证 | 复用 `set_global_speed_limit`，同步底部限速工具与各引擎 |
 | 下载 | 自动解析新建任务中的种子、视频和图库链接 | `add_auto_parse` | 已实现 | 用户此前明确要求 |
 | 下载 | 显示下载完成对话框 | `show_complete` | 已实现 | 对应迅雷完成提示 |
@@ -319,8 +319,8 @@
 
 | 分组 | 简化窗口文案 | 设置字段 | 状态 | 实现备注 |
 | --- | --- | --- | --- | --- |
-| 连接 | 单个任务的最大连接数 | `max_connections` | 已实机验证 | 紧凑步进器，范围 `MIN_CONNECTIONS..=MAX_CONNECTIONS` |
-| 连接 | 下载失败重试次数 | `retry_failed` | 已实现 | 紧凑步进器，0–20 |
+| 连接 | 单个任务的最大连接数 | `max_connections` | 已实机验证 | `NumberInput`（基于 `gpui-base::NumberInput`），范围 `MIN_CONNECTIONS..=MAX_CONNECTIONS` |
+| 连接 | 下载失败重试次数 | `retry_failed` | 已实现 | `NumberInput`（基于 `gpui-base::NumberInput`），0–20 |
 | 站点规则 | 站点 / 连接 / User-Agent / Headers 表格 + 添加规则 | `site_rules` | 已实现 | 复用 `site_rule_row` 与 `add_site_rule`，内联删行/增行 |
 | 代理 / SOCKS | 无代理 / 使用系统设置 / 手动配置 / 自动配置脚本 | `proxy.mode` | 已实现 | 4 选项单选；按模式展开字段 |
 | 代理 / SOCKS | 地址 / 用户名 / 密码 / HTTP / HTTPS | `proxy.url` / `proxy.user` / `proxy.password` / `proxy.http` / `proxy.https` | 已实现 | 复用共享输入实体与订阅 |

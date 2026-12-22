@@ -4,12 +4,17 @@
 //! every control reads and writes the same `Settings` fields as the advanced
 //! pages.
 
+use std::cell::Cell;
+use std::rc::Rc;
+
 use gpui_kit::assets::IconName;
+use gpui_kit::base::input::InputEvent;
 use gpui_kit::base::{h_flex, v_flex};
 use gpui_kit_modern::Icon;
 use gpui_kit_modern::components::button::Button;
 use gpui_kit_modern::components::checkbox::Checkbox;
 use gpui_kit_modern::components::input::{TextArea as Textarea, TextInput as Input};
+use gpui_kit_modern::components::number_input::NumberInput;
 use gpui_kit_modern::components::radio::Radio;
 use gpui_kit_modern::components::scroll::scrollbar_overlay;
 use mdm_core::i18n::{t as tr, tc};
@@ -287,100 +292,81 @@ fn set_simple_retry_failed(this: &mut Shell, value: u32, _cx: &mut Context<Shell
     this.persist_settings();
 }
 
-fn simple_stepper_button(
-    t: &Tokens,
-    cx: &mut Context<Shell>,
-    id: String,
-    icon: IconName,
-    enabled: bool,
-    next: u32,
-    set: fn(&mut Shell, u32, &mut Context<Shell>),
-) -> AnyElement {
-    let t = *t;
-    div()
-        .id(SharedString::from(id))
-        .role(Role::Button)
-        .w_full()
-        .h(px(11.))
-        .flex()
-        .items_center()
-        .justify_center()
-        .when(enabled, move |this| {
-            this.cursor_pointer()
-                .hover(move |s| s.bg(t.neutral_soft))
-                .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                    set(this, next, cx);
-                    cx.notify();
-                }))
-        })
-        .child(
-            Icon::new(icon)
-                .with_size(px(10.))
-                .text_color(t.dialog_accent.opacity(if enabled { 1.0 } else { 0.35 })),
-        )
-        .into_any_element()
+struct SimpleNumberField {
+    input: Entity<InputState>,
+    _subscription: Subscription,
+    synced: Rc<Cell<u32>>,
 }
 
-/// Thunder-style compact number stepper: a white value box with stacked blue
-/// chevrons on the right.
-fn simple_number_stepper(
-    t: &Tokens,
+/// One compact Thunder-style number field: the shared
+/// `gpui-kit-modern::NumberInput` component (itself wrapping `gpui-base`'s
+/// `NumberInput`) rather than a page-local stepper. The keyed editing state
+/// stays in sync with the setting when something else changes it, and typing
+/// or stepping writes the clamped integer back through `set`.
+fn simple_number_input(
+    window: &mut Window,
     cx: &mut Context<Shell>,
-    id_prefix: &str,
+    id: &'static str,
+    label: impl Into<SharedString>,
     value: u32,
     min: u32,
     max: u32,
     set: fn(&mut Shell, u32, &mut Context<Shell>),
 ) -> AnyElement {
-    let down = simple_stepper_button(
-        t,
+    let shell = cx.entity();
+    let synced = Rc::new(Cell::new(value));
+    let initial = value;
+    let state_entity = window.use_keyed_state(
+        SharedString::from(format!("simple-number-{id}")),
         cx,
-        format!("{id_prefix}-down"),
-        IconName::ChevronDown,
-        value > min,
-        value.saturating_sub(1),
-        set,
+        move |window, cx| {
+            let input = cx.new(|cx| {
+                InputState::new(window, cx)
+                    .default_value(initial.to_string())
+                    .min(min as f64)
+                    .max(max as f64)
+                    .step(1.0)
+            });
+            let synced_sub = synced.clone();
+            let _subscription = cx.subscribe(&input, move |_, input, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::Change) {
+                    let text = input.read(cx).value().to_string();
+                    if let Ok(parsed) = text.trim().parse::<f64>() {
+                        let next = parsed.round().clamp(min as f64, max as f64) as u32;
+                        if synced_sub.get() != next {
+                            synced_sub.set(next);
+                            cx.update_entity(&shell, |shell, cx| {
+                                set(shell, next, cx);
+                                cx.notify();
+                            });
+                        }
+                    }
+                }
+            });
+            SimpleNumberField {
+                input,
+                _subscription,
+                synced,
+            }
+        },
     );
-    let up = simple_stepper_button(
-        t,
-        cx,
-        format!("{id_prefix}-up"),
-        IconName::ChevronUp,
-        value < max,
-        value + 1,
-        set,
-    );
-
-    h_flex()
-        .w(px(96.))
-        .h(px(26.))
-        .flex_shrink_0()
-        .rounded(px(5.))
-        .border_1()
-        .border_color(t.border_strong.opacity(0.55))
-        .bg(t.surface)
-        .overflow_hidden()
-        .child(
-            div()
-                .flex_1()
-                .h_full()
-                .flex()
-                .items_center()
-                .justify_center()
-                .text_size(rems(0.8125))
-                .text_color(t.text_primary)
-                .child(value.to_string()),
-        )
-        .child(
-            v_flex()
-                .w(px(22.))
-                .h_full()
-                .flex_shrink_0()
-                .border_l_1()
-                .border_color(t.border)
-                .child(up)
-                .child(down),
-        )
+    state_entity.update(cx, |state, cx| {
+        if state.synced.get() != value {
+            state.synced.set(value);
+            state.input.update(cx, |input, cx| {
+                input.set_value(value.to_string(), window, cx);
+            });
+        }
+    });
+    let input = state_entity.read(cx).input.clone();
+    // 97px outer width leaves an even 72px value slot beside the 23px
+    // stepper (after the 2px frame), so both the centred value and the
+    // chevrons land on whole pixels.
+    NumberInput::new(&input)
+        .small()
+        .w(px(97.))
+        .text_align(TextAlign::Center)
+        .accessibility_label(label)
         .into_any_element()
 }
 
@@ -391,7 +377,11 @@ impl Shell {
 
     /// Root of the standalone settings window: the simplified page plus the
     /// settings dialogs it can open, rendered on this window's overlay layer.
-    pub(crate) fn settings_window_content(&self, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn settings_window_content(
+        &self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let t = self.tokens();
         let dialog = self
             .surfaces
@@ -461,13 +451,17 @@ impl Shell {
                     }
                 }),
             )
-            .child(self.simplified_settings(cx))
+            .child(self.simplified_settings(window, cx))
             .when_some(toast, |this, toast| this.child(toast))
             .when_some(dialog, |this, dialog| this.child(dialog))
             .into_any_element()
     }
 
-    pub(crate) fn simplified_settings(&self, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn simplified_settings(
+        &self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let t = self.tokens();
         let dark = self.dark;
         let tab = self.simple_tab;
@@ -519,8 +513,8 @@ impl Shell {
 
         let body = match tab {
             SimpleTab::General => self.simple_general_page(&t, cx),
-            SimpleTab::Downloads => self.simple_downloads_page(&t, cx),
-            SimpleTab::Network => self.simple_network_page(&t, cx),
+            SimpleTab::Downloads => self.simple_downloads_page(window, &t, cx),
+            SimpleTab::Network => self.simple_network_page(window, &t, cx),
             SimpleTab::Torrents => self.simple_torrents_page(&t, cx),
             SimpleTab::BrowserTools => self.simple_browsers_page(&t, cx),
         };
@@ -964,14 +958,19 @@ impl Shell {
     }
 
     /// 下载：原下载 + 文件类型 + 下载位置 + 压缩包（保存类别编辑器仍在高级页）。
-    fn simple_downloads_page(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+    fn simple_downloads_page(
+        &self,
+        window: &mut Window,
+        t: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let t = *t;
-        let active = self.settings.active() as u32;
-        let max_active = simple_number_stepper(
-            &t,
+        let max_active = simple_number_input(
+            window,
             cx,
             "simple-max-active",
-            active,
+            tr("Maximum number of simultaneous downloads"),
+            self.settings.active() as u32,
             mdm_core::settings::MIN_ACTIVE,
             mdm_core::settings::MAX_ACTIVE,
             set_simple_max_active,
@@ -1405,21 +1404,28 @@ impl Shell {
     }
 
     /// 网络与账号：原连接 + 代理 + 站点登录 + 账户。
-    fn simple_network_page(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+    fn simple_network_page(
+        &self,
+        window: &mut Window,
+        t: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let t = *t;
-        let connections = simple_number_stepper(
-            &t,
+        let connections = simple_number_input(
+            window,
             cx,
             "simple-max-connections",
+            tr("Maximum connections per download"),
             self.settings.connections() as u32,
             mdm_core::settings::MIN_CONNECTIONS,
             mdm_core::settings::MAX_CONNECTIONS,
             set_simple_max_connections,
         );
-        let retries = simple_number_stepper(
-            &t,
+        let retries = simple_number_input(
+            window,
             cx,
             "simple-retry-failed",
+            tr("Retries when a download fails"),
             self.settings.retry_failed,
             0,
             20,

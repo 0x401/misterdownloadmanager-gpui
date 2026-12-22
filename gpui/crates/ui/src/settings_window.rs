@@ -40,7 +40,7 @@ impl Render for SettingsWindow {
         let title = self.shell.read(cx).simple_tab_label();
         window.set_window_title(title);
         self.shell
-            .update(cx, |shell, cx| shell.settings_window_content(cx))
+            .update(cx, |shell, cx| shell.settings_window_content(window, cx))
     }
 }
 

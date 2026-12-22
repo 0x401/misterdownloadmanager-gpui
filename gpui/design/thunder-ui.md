@@ -317,3 +317,8 @@ Nib 是 NIBArchive 二进制，`ibtool` / `plutil` 打不开；要完整对象�
 - 种子文件列表选中闪动修复：
   - 原因：`TorrentHub::swarm` 直接返回 watch 线程（200ms）缓存快照，`choose_files` 同步写入的 `job.files` 与异步 `session.choose` 更新后的快照之间存在时间差；UI 点击后先本地更新 `chosen`，下一 tick 读回旧快照就被覆盖回去，随后 watch 更新才恢复，表现为选中状态闪动。
   - 修复：`TorrentHub::swarm` 返回前用 `with_job_choice` 把 `job.files` 的权威选择叠加到 `Swarm.files[*].chosen`（`None` 全部选中、`Some([])` 全部不选），live 与 kept-details 两条路径统一生效；新增单测 `job_choice_overrides_stale_swarm_snapshot_flags`。实机单击取消选中与全选/全不选在 0.15s 与 0.85s 两帧状态一致（截图 `249`/`251`、`252`/`253`、`254`/`255`）。
+
+
+- 图标统一为 Lucide（2026-12-22）：
+  - 除文件类型图标（`thunder/fic_*.png`）、空态插画（`empty.recycle.*` / `empty.task.download`）和应用 logo（`app-icon.png`）外，界面图标全部改用 `gpui-kit-assets` 的 Lucide `IconName`：侧边栏与底部主题/设置（Download / ChartPie / Sun / MoonStar / Settings）、顶栏搜索与新建（Search / Plus，圆形按钮与蓝色底由 GPUI 样式绘制）、工具栏 pill（Play / Pause / ArrowUpDown / Funnel / Broom / Trash）、`+` 菜单（Link / Magnet / ListPlus）、行悬停操作（ArrowDown / Pause / CirclePlay / File / Folder / Trash / RotateCcw / X / Broom）、新建任务保存位置（FolderDown 黄色）、删除确认（Trash 64px `danger_action`）和 Toast（`ToastCard` 默认 CircleCheck / CircleX）。
+  - `thunder/` 下不再使用的工具栏、侧边栏、行操作、菜单项、弹窗/Toast PNG 与 `assets.rs` 中的对应常量一并移除；`mdm-ui` 31 项测试通过，真实构建在亮/暗模式检查了主列表、行悬停、已完成/回收站工具栏、`+` 菜单、保存位置下拉、删除确认与 Toast。

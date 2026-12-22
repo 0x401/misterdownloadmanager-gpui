@@ -6,7 +6,9 @@
 //! [`handle_click`] into [`Shell::select`], the row menu is built by
 //! [`Shell::context_menu_for`] and dispatches through [`Shell::menu_do`].
 
+use gpui_kit::assets::IconName;
 use gpui_kit::base::{h_flex, v_flex};
+use gpui_kit_modern::Icon;
 use gpui_kit_modern::components::tooltip::HoverTip;
 use mdm_core::i18n::{fmt, integer, t as tr, tc};
 use mdm_core::{Category, Pick, Status, Task, bytes, rate};
@@ -127,7 +129,6 @@ pub(crate) fn element(
                 state.hover_row == Some(task.id),
                 torrent_info,
                 &view,
-                dark,
                 t,
             ));
         }
@@ -350,7 +351,6 @@ fn task_row(
     row_hovered: bool,
     torrent_info: Option<(u64, usize)>,
     view: &View,
-    dark: bool,
     t: Tokens,
 ) -> AnyElement {
     let id = task.id;
@@ -436,7 +436,7 @@ fn task_row(
         div().child(status_label).into_any_element()
     };
     let show_progress = !matches!(view, View::Done | View::Trash);
-    let actions = row_actions(view, task, dark, missing);
+    let actions = row_actions(view, task, missing);
     let name_color = if missing { t.text_tertiary } else { t.text_primary };
     let size_color = if missing { t.text_tertiary } else { t.text_secondary };
     let mut action_children: Vec<AnyElement> = Vec::with_capacity(actions.len() * 2);
@@ -678,7 +678,7 @@ enum RowActionKind {
 
 struct RowActionDef {
     kind: RowActionKind,
-    icon: &'static str,
+    icon: IconName,
     tip: &'static str,
 }
 
@@ -709,26 +709,11 @@ fn is_video_name(name: &str) -> bool {
 ///   播放视频 (only when MDM can preview it), 打开文件夹, 放入回收站.
 /// - 已完成: 播放视频 (video files) or 打开文件, 打开文件夹, 放入回收站.
 /// - 回收站: 还原任务, 删除任务.
-fn row_actions(view: &View, task: &Task, dark: bool, missing: bool) -> Vec<RowActionDef> {
-    let play_icon = if dark {
-        paths::ROW_PLAY_LIGHT
-    } else {
-        paths::ROW_PLAY
-    };
-    let trash_icon = if dark {
-        paths::ROW_TRASH_LIGHT
-    } else {
-        paths::ROW_TRASH
-    };
-    let restore_icon = if dark {
-        paths::ROW_RESTORE_LIGHT
-    } else {
-        paths::ROW_RESTORE
-    };
+fn row_actions(view: &View, task: &Task, missing: bool) -> Vec<RowActionDef> {
     match view {
         View::Done if missing => vec![RowActionDef {
             kind: RowActionKind::ClearInvalid,
-            icon: paths::ROW_CLEAR,
+            icon: IconName::Broom,
             tip: tr("Delete invalid task"),
         }],
         View::Done => {
@@ -736,12 +721,12 @@ fn row_actions(view: &View, task: &Task, dark: bool, missing: bool) -> Vec<RowAc
                 vec![
                     RowActionDef {
                         kind: RowActionKind::Folder,
-                        icon: paths::ROW_FOLDER,
+                        icon: IconName::Folder,
                         tip: tr("Open folder"),
                     },
                     RowActionDef {
                         kind: RowActionKind::Trash,
-                        icon: trash_icon,
+                        icon: IconName::Trash,
                         tip: tr("Move to recycle bin"),
                     },
                 ]
@@ -750,7 +735,11 @@ fn row_actions(view: &View, task: &Task, dark: bool, missing: bool) -> Vec<RowAc
                 vec![
                     RowActionDef {
                         kind: RowActionKind::Open,
-                        icon: if video { play_icon } else { paths::ROW_OPEN },
+                        icon: if video {
+                            IconName::CirclePlay
+                        } else {
+                            IconName::File
+                        },
                         tip: if video {
                             tr("Play video")
                         } else {
@@ -759,12 +748,12 @@ fn row_actions(view: &View, task: &Task, dark: bool, missing: bool) -> Vec<RowAc
                     },
                     RowActionDef {
                         kind: RowActionKind::Folder,
-                        icon: paths::ROW_FOLDER,
+                        icon: IconName::Folder,
                         tip: tr("Open folder"),
                     },
                     RowActionDef {
                         kind: RowActionKind::Trash,
-                        icon: trash_icon,
+                        icon: IconName::Trash,
                         tip: tr("Move to recycle bin"),
                     },
                 ]
@@ -773,12 +762,12 @@ fn row_actions(view: &View, task: &Task, dark: bool, missing: bool) -> Vec<RowAc
         View::Trash => vec![
             RowActionDef {
                 kind: RowActionKind::Restore,
-                icon: restore_icon,
+                icon: IconName::RotateCcw,
                 tip: tr("Restore task"),
             },
             RowActionDef {
                 kind: RowActionKind::Remove,
-                icon: paths::ROW_REMOVE,
+                icon: IconName::X,
                 tip: tr("Delete task"),
             },
         ],
@@ -787,9 +776,9 @@ fn row_actions(view: &View, task: &Task, dark: bool, missing: bool) -> Vec<RowAc
             let mut out = vec![RowActionDef {
                 kind: RowActionKind::Toggle,
                 icon: if active {
-                    paths::ROW_STOP
+                    IconName::Pause
                 } else {
-                    paths::ROW_START
+                    IconName::ArrowDown
                 },
                 tip: if active {
                     tr("Pause task")
@@ -800,18 +789,18 @@ fn row_actions(view: &View, task: &Task, dark: bool, missing: bool) -> Vec<RowAc
             if task.video_id.is_some() && !matches!(task.status, Status::Done | Status::Failed) {
                 out.push(RowActionDef {
                     kind: RowActionKind::Play,
-                    icon: play_icon,
+                    icon: IconName::CirclePlay,
                     tip: tr("Play video"),
                 });
             }
             out.push(RowActionDef {
                 kind: RowActionKind::Folder,
-                icon: paths::ROW_FOLDER,
+                icon: IconName::Folder,
                 tip: tr("Open folder"),
             });
             out.push(RowActionDef {
                 kind: RowActionKind::Trash,
-                icon: trash_icon,
+                icon: IconName::Trash,
                 tip: tr("Move to recycle bin"),
             });
             out
@@ -830,6 +819,12 @@ fn row_action_button(
 ) -> AnyElement {
     let tip = def.tip;
     let kind = def.kind;
+    let icon = def.icon;
+    let icon_color = match kind {
+        RowActionKind::Remove => t.dialog_accent,
+        RowActionKind::Restore => t.text_tertiary,
+        _ => t.text_secondary,
+    };
     let hover_shell = shell.clone();
     let click_shell = shell;
     let tip_bounds: std::rc::Rc<std::cell::Cell<Option<gpui_kit::Bounds<Pixels>>>> =
@@ -907,7 +902,11 @@ fn row_action_button(
                 }),
             }
         })
-        .child(img(def.icon).w(px(26.)).h(px(26.)));
+        .child(
+            Icon::new(icon)
+                .with_size(px(18.))
+                .text_color(icon_color),
+        );
     div()
         .flex_shrink_0()
         .on_children_prepainted(move |bounds, _window, _cx| {
@@ -1487,8 +1486,8 @@ mod tests {
         PROGRESS_BAR_W, RowActionKind, RowKind, is_video_name, progress_fill, row_actions,
         row_kind,
     };
-    use crate::assets::icon as paths;
     use crate::shell::View;
+    use gpui_kit::assets::IconName;
     use mdm_core::{Segment, Status, Task};
 
     fn task(name: &str) -> Task {
@@ -1501,7 +1500,7 @@ mod tests {
             status: Status::Paused,
             ..task("a.mkv")
         };
-        let unfinished: Vec<RowActionKind> = row_actions(&View::Unfinished, &paused, false, false)
+        let unfinished: Vec<RowActionKind> = row_actions(&View::Unfinished, &paused, false)
             .into_iter()
             .map(|action| action.kind)
             .collect();
@@ -1517,26 +1516,26 @@ mod tests {
             status: Status::Running,
             ..task("a.mkv")
         };
-        let actions = row_actions(&View::Unfinished, &running, false, false);
-        assert_eq!(actions[0].icon, paths::ROW_STOP);
+        let actions = row_actions(&View::Unfinished, &running, false);
+        assert_eq!(actions[0].icon, IconName::Pause);
         assert_eq!(actions[0].tip, "暂停任务");
 
         let video = task("film.mp4");
-        let actions = row_actions(&View::Done, &video, false, false);
-        assert_eq!(actions[0].icon, paths::ROW_PLAY);
+        let actions = row_actions(&View::Done, &video, false);
+        assert_eq!(actions[0].icon, IconName::CirclePlay);
         assert_eq!(actions[0].tip, "播放视频");
         let document = task("appcast.xml");
-        let actions = row_actions(&View::Done, &document, false, false);
-        assert_eq!(actions[0].icon, paths::ROW_OPEN);
+        let actions = row_actions(&View::Done, &document, false);
+        assert_eq!(actions[0].icon, IconName::File);
         assert_eq!(actions[0].tip, "打开文件");
 
-        let removed = row_actions(&View::Done, &document, false, true);
+        let removed = row_actions(&View::Done, &document, true);
         assert_eq!(removed.len(), 1);
         assert_eq!(removed[0].kind, RowActionKind::ClearInvalid);
-        assert_eq!(removed[0].icon, paths::ROW_CLEAR);
+        assert_eq!(removed[0].icon, IconName::Broom);
         assert_eq!(removed[0].tip, "删除失效任务");
 
-        let trashed = row_actions(&View::Trash, &document, false, false);
+        let trashed = row_actions(&View::Trash, &document, false);
         let kinds: Vec<RowActionKind> = trashed.into_iter().map(|action| action.kind).collect();
         assert_eq!(kinds, vec![RowActionKind::Restore, RowActionKind::Remove]);
         assert!(is_video_name("CLIP.MP4"));

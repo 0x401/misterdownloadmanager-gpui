@@ -3364,10 +3364,9 @@ impl Shell {
                         }),
                 )
                 .child(
-                    img(crate::assets::icon::CREATE_DOWNLOAD_PATH)
-                        .w(px(16.))
-                        .h(px(16.))
-                        .flex_shrink_0(),
+                    Icon::new(IconName::FolderDown)
+                        .with_size(px(16.))
+                        .text_color(rgb(0xffbb47)),
                 )
                 .child(
                     div()
@@ -3496,10 +3495,9 @@ impl Shell {
                                 },
                             ))
                             .child(
-                                img(crate::assets::icon::CREATE_DOWNLOAD_PATH)
-                                    .w(px(20.))
-                                    .h(px(20.))
-                                    .flex_shrink_0(),
+                                Icon::new(IconName::FolderDown)
+                                    .with_size(px(20.))
+                                    .text_color(rgb(0xffbb47)),
                             )
                             .child(
                                 div()
@@ -7284,10 +7282,9 @@ impl Shell {
                 .text_color(t.accent)
                 .into_any_element()
         } else {
-            img(crate::assets::icon::DIALOG_DELETE)
-                .w(px(68.))
-                .h(px(68.))
-                .flex_shrink_0()
+            Icon::new(IconName::Trash)
+                .with_size(px(64.))
+                .text_color(t.danger_action)
                 .into_any_element()
         };
         let check_row = show_box.then(|| {
@@ -7398,7 +7395,7 @@ mod tests {
             "You cannot undo this action",
             "Also delete local files",
             "Delete now",
-            "DIALOG_DELETE",
+            "IconName::Trash",
             "confirm_card_layout",
             "dialog_button",
             "dialog_actions",

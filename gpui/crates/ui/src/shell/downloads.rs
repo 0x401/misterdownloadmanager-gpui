@@ -6,7 +6,7 @@ use gpui_kit_modern::components::button::Button;
 use super::notify::Notification;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::{h_flex, v_flex};
-use gpui_kit_modern::{Icon, IconInsets};
+use gpui_kit_modern::Icon;
 use gpui_kit_modern::components::button::{pill_button, pill_danger_button};
 use mdm_core::i18n::{self, fmt, t as tr, tn};
 use mdm_core::{Pick, Status, Task, bytes, duration, eta, rate};
@@ -143,37 +143,6 @@ fn fetch_url(task: &Task) -> String {
         .filter(|url| !url.trim().is_empty())
         .map(str::to_owned)
         .unwrap_or_else(|| task.source.clone())
-}
-
-/// Optical layout for a Thunder toolbar pill icon.
-///
-/// The toolbar PNGs are 40x40 canvases with transparent margins baked into the
-/// artwork (and `start` is asymmetric: 12px on the left, 8px on the right).
-/// Left in the layout, those margins make the visible glyph sit 13-16px from
-/// the pill's left edge while the label sits 10px from the right. The measured
-/// alpha-inset fractions below trim the empty canvas from layout so both
-/// edges measure to the visible artwork.
-fn toolbar_pill_icon(path: &'static str) -> Icon {
-    let insets = match path {
-        paths::TOOLBAR_DOWNLOAD_START | paths::TOOLBAR_DOWNLOAD_START_LIGHT => {
-            IconInsets::new(0.30, 0.20, 0.15, 0.15)
-        }
-        paths::TOOLBAR_DOWNLOAD_PAUSE | paths::TOOLBAR_DOWNLOAD_PAUSE_LIGHT => {
-            IconInsets::new(0.30, 0.30, 0.225, 0.225)
-        }
-        paths::TOOLBAR_DOWNLOAD_SORT | paths::TOOLBAR_DOWNLOAD_SORT_LIGHT => {
-            IconInsets::new(0.225, 0.20, 0.225, 0.225)
-        }
-        paths::TOOLBAR_FILTER | paths::TOOLBAR_FILTER_LIGHT => {
-            IconInsets::new(0.225, 0.175, 0.225, 0.15)
-        }
-        paths::TOOLBAR_CLEAR | paths::TOOLBAR_CLEAR_LIGHT => {
-            IconInsets::new(0.20, 0.20, 0.15, 0.175)
-        }
-        paths::TOOLBAR_DOWNLOAD_TRASH => IconInsets::new(0.15, 0.15, 0.15, 0.15),
-        _ => IconInsets::default(),
-    };
-    Icon::path(path).optical_insets(insets)
 }
 
 impl Shell {
@@ -2759,8 +2728,6 @@ impl Shell {
         } else {
             absolute_time(task.added)
         };
-        let folder_icon = paths::ROW_FOLDER;
-
         let mut body = v_flex().w_full().gap(px(10.));
         body = body.child(
             h_flex()
@@ -2866,7 +2833,11 @@ impl Shell {
                 .items_center()
                 .gap(px(8.))
                 .child(panel_label(t, tr("Storage location")))
-                .child(img(folder_icon).w(px(18.)).h(px(18.)).flex_shrink_0())
+                .child(
+                    Icon::new(IconName::Folder)
+                        .with_size(px(18.))
+                        .text_color(t.text_secondary),
+                )
                 .child(
                     div()
                         .flex_1()
@@ -4081,11 +4052,6 @@ impl Shell {
         let search_shell = cx.entity();
         let plus_shell = cx.entity();
         let plus_bounds = self.plus_button_bounds.clone();
-        let search_icon = if self.dark {
-            paths::TOOLBAR_SEARCH_LIGHT
-        } else {
-            paths::TOOLBAR_SEARCH
-        };
         h_flex()
             .w_full()
             .pt(px(46.))
@@ -4104,11 +4070,20 @@ impl Shell {
                     .flex()
                     .items_center()
                     .justify_center()
+                    .rounded_full()
+                    .bg(t.surface)
+                    .border_1()
+                    .border_color(t.border)
                     .cursor_pointer()
+                    .hover(move |s| s.bg(t.menu_hover))
                     .on_click(move |_, window, cx| {
                         search_shell.update(cx, |shell, cx| shell.open_search(window, cx));
                     })
-                    .child(img(search_icon).w(px(40.)).h(px(40.))),
+                    .child(
+                        Icon::new(IconName::Search)
+                            .with_size(px(20.))
+                            .text_color(t.text_label),
+                    ),
             )
             .child(
                 anchored_trigger(
@@ -4118,8 +4093,13 @@ impl Shell {
                         .w(px(40.))
                         .h(px(40.))
                         .flex_shrink_0()
+                        .flex()
+                        .items_center()
+                        .justify_center()
                         .rounded_full()
+                        .bg(t.accent)
                         .cursor_pointer()
+                        .hover(move |s| s.bg(t.accent_hover))
                         .on_click(move |_, _window, cx| {
                             plus_shell.update(cx, |shell, cx| {
                                 shell.plus_menu_open = !shell.plus_menu_open;
@@ -4129,7 +4109,11 @@ impl Shell {
                                 cx.notify();
                             });
                         })
-                        .child(img(paths::TOOLBAR_NEWTASK).w(px(40.)).h(px(40.))),
+                        .child(
+                            Icon::new(IconName::Plus)
+                                .with_size(px(22.))
+                                .text_color(t.accent_fg),
+                        ),
                 )
                 .ml(px(6.)),
             )
@@ -4198,24 +4182,6 @@ impl Shell {
         } else {
             None
         };
-        let (start_icon, pause_icon, sort_icon) = if self.dark {
-            (
-                paths::TOOLBAR_DOWNLOAD_START_LIGHT,
-                paths::TOOLBAR_DOWNLOAD_PAUSE_LIGHT,
-                paths::TOOLBAR_DOWNLOAD_SORT_LIGHT,
-            )
-        } else {
-            (
-                paths::TOOLBAR_DOWNLOAD_START,
-                paths::TOOLBAR_DOWNLOAD_PAUSE,
-                paths::TOOLBAR_DOWNLOAD_SORT,
-            )
-        };
-        let (filter_icon, clear_icon) = if self.dark {
-            (paths::TOOLBAR_FILTER_LIGHT, paths::TOOLBAR_CLEAR_LIGHT)
-        } else {
-            (paths::TOOLBAR_FILTER, paths::TOOLBAR_CLEAR)
-        };
         let sort_label = match self.sort {
             SortKey::Status => tr("Sort by status"),
             SortKey::Name => tr("Sort by name"),
@@ -4244,7 +4210,7 @@ impl Shell {
                 this.child(
                     pill_button(
                         "download-start-all",
-                        toolbar_pill_icon(start_icon),
+                        IconName::Play,
                         tr("Start all"),
                         has_idle,
                         t,
@@ -4258,7 +4224,7 @@ impl Shell {
                 .child(
                     pill_button(
                         "download-pause-all",
-                        toolbar_pill_icon(pause_icon),
+                        IconName::Pause,
                         tr("Pause all"),
                         has_active,
                         t,
@@ -4272,7 +4238,7 @@ impl Shell {
                 .child(
                     anchored_trigger(
                         sort_bounds_pills,
-                        pill_button("download-sort", toolbar_pill_icon(sort_icon), sort_label, has_rows, t)
+                        pill_button("download-sort", IconName::ArrowUpDown, sort_label, has_rows, t)
                             .ml(px(0.))
                             .when(has_rows, move |this| {
                                 this.on_click(move |_, _, cx| {
@@ -4292,7 +4258,7 @@ impl Shell {
                         done_filter_bounds,
                         pill_button(
                             "done-filter",
-                            toolbar_pill_icon(filter_icon),
+                            IconName::Funnel,
                             self.done_filter.label(),
                             has_done,
                             t,
@@ -4312,7 +4278,7 @@ impl Shell {
                 .child(
                     pill_button(
                         "done-clear-invalid",
-                        toolbar_pill_icon(clear_icon),
+                        IconName::Broom,
                         tr("Clear invalid tasks"),
                         has_invalid,
                         t,
@@ -4330,7 +4296,7 @@ impl Shell {
                 this.child(
                     pill_danger_button(
                         "trash-empty",
-                        toolbar_pill_icon(paths::TOOLBAR_DOWNLOAD_TRASH),
+                        IconName::Trash,
                         tr("Empty recycle bin"),
                         has_trash,
                         t,
@@ -4355,7 +4321,7 @@ impl Shell {
                 .child(
                     anchored_trigger(
                         sort_bounds_trash,
-                        pill_button("trash-sort", toolbar_pill_icon(sort_icon), sort_label, has_rows, t)
+                        pill_button("trash-sort", IconName::ArrowUpDown, sort_label, has_rows, t)
                             .ml(px(0.))
                             .when(has_rows, move |this| {
                                 this.on_click(move |_, _, cx| {
@@ -4393,11 +4359,11 @@ impl Shell {
         let shell = cx.entity();
         let mut rows: Vec<AnyElement> = Vec::new();
         for (id, icon, label, action) in [
-            ("plus-add-link", paths::MENU_ITEM_LINK, tr("Add link"), 0u8),
-            ("plus-add-bt", paths::MENU_ITEM_BT, tr("Add BT"), 1u8),
+            ("plus-add-link", IconName::Link, tr("Add link"), 0u8),
+            ("plus-add-bt", IconName::Magnet, tr("Add BT"), 1u8),
             (
                 "plus-add-batch",
-                paths::MENU_ITEM_BATCH,
+                IconName::ListPlus,
                 tr("Batch add tasks"),
                 2u8,
             ),
@@ -4405,7 +4371,7 @@ impl Shell {
             let item_shell = shell.clone();
             let row = icon_menu_item(
                 gpui_kit::SharedString::from(id),
-                icon,
+                icon.path(),
                 label,
                 &t,
             )

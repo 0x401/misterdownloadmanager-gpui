@@ -2459,10 +2459,6 @@ impl Shell {
     }
 
     fn toast_view(&self, _t: &Tokens, toast: &ToastState) -> AnyElement {
-        let icon = match toast.kind {
-            ToastKind::Success => crate::assets::icon::TOAST_SUCCESS,
-            ToastKind::Failure => crate::assets::icon::TOAST_FAILURE,
-        };
         let kind = match toast.kind {
             ToastKind::Success => ModernToastKind::Success,
             ToastKind::Failure => ModernToastKind::Failure,
@@ -2474,10 +2470,7 @@ impl Shell {
             .right(px(0.))
             .flex()
             .justify_center()
-            .child(
-                ToastCard::new(toast.text.clone(), kind)
-                    .icon(img(icon).w(px(24.)).h(px(24.)).flex_shrink_0()),
-            )
+            .child(ToastCard::new(toast.text.clone(), kind))
             .into_any_element()
     }
 

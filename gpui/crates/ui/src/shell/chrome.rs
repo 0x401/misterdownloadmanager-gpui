@@ -15,20 +15,13 @@ use crate::theme::{self, Tokens, layout};
 
 use super::*;
 
-/// The picture of one sidebar row: a Thunder PNG, or a Lucide glyph from the
-/// kit for the routes Thunder has no icon for.
-enum NavIcon {
-    Thunder(&'static str),
-    Lucide(IconName),
-}
-
 impl Shell {
     fn sidebar_item(
         &self,
         t: &Tokens,
         id: &'static str,
         label: &'static str,
-        icon: NavIcon,
+        icon: IconName,
         count: String,
         active: bool,
         route: Route,
@@ -38,27 +31,19 @@ impl Shell {
         let selected_fg = theme::sidebar_selected_fg();
         let idle_fg = theme::sidebar_fg(self.dark);
         let entity = cx.entity();
-        // Every row gets the same 26px icon slot, centred: the Thunder PNG is
-        // 26px while the Lucide pie is 24px, and without one fixed slot the
-        // icons and the first character of their labels sit 2px apart.
-        let glyph: AnyElement = match icon {
-            NavIcon::Thunder(path) => img(path)
-                .w(px(26.))
-                .h(px(26.))
-                .flex_shrink_0()
-                .into_any_element(),
-            NavIcon::Lucide(name) => Icon::new(name)
-                .with_size(px(24.))
-                .text_color(if active { selected_fg } else { idle_fg })
-                .into_any_element(),
-        };
+        // Every row gets the same 26px icon slot, centred, so all icons and
+        // the first character of their labels line up.
         let icon_el = h_flex()
             .w(px(26.))
             .h(px(26.))
             .flex_shrink_0()
             .items_center()
             .justify_center()
-            .child(glyph)
+            .child(
+                Icon::new(icon)
+                    .with_size(px(24.))
+                    .text_color(if active { selected_fg } else { idle_fg }),
+            )
             .into_any_element();
         h_flex()
             .id(id)
@@ -145,13 +130,7 @@ impl Shell {
                 t,
                 "nav-downloads",
                 tr("Download"),
-                NavIcon::Thunder(if downloads_active {
-                    paths::SIDEBAR_DOWNLOAD_SELECTED
-                } else if self.dark {
-                    paths::SIDEBAR_DOWNLOAD_LIGHT
-                } else {
-                    paths::SIDEBAR_DOWNLOAD
-                }),
+                IconName::Download,
                 unfinished,
                 downloads_active,
                 Route::Downloads(View::Unfinished),
@@ -161,7 +140,7 @@ impl Shell {
                 t,
                 "nav-statistics",
                 tr("Statistics"),
-                NavIcon::Lucide(IconName::ChartPie),
+                IconName::ChartPie,
                 String::new(),
                 matches!(&self.route, Route::Statistics),
                 Route::Statistics,
@@ -173,15 +152,11 @@ impl Shell {
         } else {
             tr("Switch to dark mode")
         };
+        let footer_fg = theme::sidebar_fg(self.dark);
         let theme_icon = if self.dark {
-            paths::SIDEBAR_SKIN_LIGHT_LIGHT
+            IconName::Sun
         } else {
-            paths::SIDEBAR_SKIN_DARK
-        };
-        let settings_icon = if self.dark {
-            paths::SIDEBAR_SETTINGS_LIGHT
-        } else {
-            paths::SIDEBAR_SETTINGS
+            IconName::MoonStar
         };
         let theme_shell = cx.entity();
         let settings_shell = cx.entity();
@@ -288,7 +263,11 @@ impl Shell {
                             cx.notify();
                         });
                     })
-                    .child(img(theme_icon).w(px(26.)).h(px(26.))),
+                    .child(
+                        Icon::new(theme_icon)
+                            .with_size(px(24.))
+                            .text_color(footer_fg),
+                    ),
                     ),
             )
             .child(
@@ -347,7 +326,11 @@ impl Shell {
                             shell.go(Route::Settings(Section::General), cx);
                         });
                     })
-                    .child(img(settings_icon).w(px(26.)).h(px(26.))),
+                    .child(
+                        Icon::new(IconName::Settings)
+                            .with_size(px(24.))
+                            .text_color(footer_fg),
+                    ),
                     ),
             );
 

@@ -251,7 +251,7 @@
 
 - 独立窗口顶部只保留 5 个图标+文字 tab：通用（Settings 图标）/ 下载（下箭头）/ 网络与账号（网络）/ 种子（硬盘）/ 浏览器与工具（滑杆）。
 - 页面视觉继续复刻迅雷：顶部浅灰 tab 栏、选中项蓝色图标文字 + 浅蓝圆角底、正文浅灰背景、左侧分组标签右对齐、右侧控件列、组间 1px 分割线；表单最大宽 580px 居中。
-- 控件：`Checkbox`、`Radio`、`Button`、`NumberInput`（`gpui-kit-modern::components::number_input`，包装 `gpui_base::NumberInput`，右侧堆叠上下箭头）、可选胶囊（测试压缩包上限、保存类别标签）、`TextInput`、`TextArea`、文件夹字段/浏览按钮；所有可见文案走 `mdm_core::i18n`。
+- 控件：`Checkbox`、`Radio`、`Button`、`NumberInput`（`gpui-kit-modern::components::number_input`，包装 `gpui_base::NumberInput`，右侧堆叠上下箭头）、可选胶囊 `Toggle` / `ToggleGroup`（`gpui-kit-modern::components::toggle`，包装 `gpui_base::Toggle` / `ToggleGroup`；测试压缩包上限、保存类别标签、限速档位、浏览器 Cookie/网盘服务切换等统一使用：选中与未选中均为白色表面，选中/悬停文字与边框变为 `dialog_accent`，悬停文字颜色改变）、`TextInput`、`TextArea`、文件夹字段/浏览按钮；所有可见文案走 `mdm_core::i18n`。
 - 模式状态：`Settings.simple_settings: bool` 默认 `true`；独立窗口当前 tab 存在 `Shell.simple_tab`（会话内保持，不落盘）。
 
 ## 5. 简化设置窗口设置映射与实现记录（实时更新）
@@ -311,7 +311,7 @@
 | 压缩包 | 然后将压缩包移至废纸篓 | `keep_archive`（取反显示） | 已实现 | 默认勾选表示 `keep_archive=false` |
 | 压缩包 | 压缩包内容解压到（3 选项单选） | `extract_subfolder` | 已实现 | 多项时建同名文件夹 / 总是同名文件夹 / 直接解压到当前 |
 | 压缩包 | 下载完成后测试压缩包 | `test_archives` | 已实现 | 写设置并持久化 |
-| 压缩包 | 测试压缩包，最大（1/2/4/8/16/32 GB 胶囊） | `test_archives_gb` | 已实现 | 放在独立一行避免标签换行，`choice_chip` 选中态 |
+| 压缩包 | 测试压缩包，最大（1/2/4/8/16/32 GB 胶囊） | `test_archives_gb` | 已实现 | 放在独立一行避免标签换行，`Toggle` 选中态（白底、蓝色边框/文字） |
 | 压缩包 | 7-Zip 状态 / 路径 / 自动查找 | `seven_zip_path` | 已实现 | 复用 `seven_zip_fault` / `seven_zip_checked`；“Find 7-Zip automatically”清空路径 |
 | 压缩包 | 压缩包密码（多行） | `archive_passwords` | 已实现 | 复用 `Textarea` |
 

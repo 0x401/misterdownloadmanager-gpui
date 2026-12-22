@@ -11,6 +11,7 @@ use super::notify::Notification;
 use gpui_kit::base::input::{InputEvent, InputState, TextareaState};
 use gpui_kit_modern::components::input::{TextArea as Textarea, TextInput as Input};
 use gpui_kit_modern::components::radio::{Radio, RadioGroup};
+use gpui_kit_modern::components::toggle::{Toggle, ToggleGroup};
 use gpui_kit::base::{h_flex, v_flex};
 use gpui_kit_modern::Icon;
 use gpui_kit_modern::components::input::{Input as ModernInput, Textarea as ModernTextarea};
@@ -2469,40 +2470,27 @@ impl Shell {
     /// and a playlist.
     fn subtitle_choice_row(
         &self,
-        t: &Tokens,
         options: Vec<(usize, String)>,
         selected: usize,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let mut row = h_flex().gap_1().flex_wrap();
-        for (index, label) in options {
-            let active = selected == index;
-            row = row.child(
-                div()
-                    .px_2()
-                    .h(rems(1.5))
-                    .flex()
-                    .items_center()
-                    .rounded(layout::RADIUS_SM)
-                    .border_1()
-                    .when(active, |this| {
-                        this.border_color(t.accent).bg(t.accent_soft)
-                    })
-                    .when(!active, |this| {
-                        this.border_color(t.border)
-                            .hover(|s| s.bg(t.surface_sunken))
-                    })
-                    .id(("subtitle-choice", index as u32))
+        let toggles = options
+            .into_iter()
+            .map(|(index, label)| {
+                Toggle::new(ElementId::Name(format!("subtitle-choice-{index}").into()))
+                    .label(label)
+                    .selected(selected == index)
                     .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                         if let Some(sheet) = &mut this.surfaces.add {
                             sheet.subtitle_index = index;
                         }
                         cx.notify();
                     }))
-                    .child(div().text_xs().child(label)),
-            );
-        }
-        row.into_any_element()
+            })
+            .collect::<Vec<_>>();
+        ToggleGroup::new("subtitle-choices")
+            .children(toggles)
+            .into_any_element()
     }
 
     /// The video section of the video-task dialog: the same file table as the
@@ -2833,7 +2821,7 @@ impl Shell {
                             .text_color(t.text_tertiary)
                             .child(tr("Subtitles")),
                     )
-                    .child(self.subtitle_choice_row(&t, options, sheet.subtitle_index, cx));
+                    .child(self.subtitle_choice_row(options, sheet.subtitle_index, cx));
                 if alone {
                     // "Subtitles only" saves them as files, never into a
                     // video (#2542).
@@ -3156,7 +3144,7 @@ impl Shell {
                     .text_color(t.text_tertiary)
                     .child(tr("Subtitles")),
             )
-            .child(self.subtitle_choice_row(t, sub_options, selected_subs, cx));
+            .child(self.subtitle_choice_row(sub_options, selected_subs, cx));
         let mut rows = v_flex()
             .gap_1()
             .max_h(rems(13.75))

@@ -18,6 +18,7 @@ use gpui_kit_modern::components::checkbox::Checkbox;
 use gpui_kit_modern::components::input::{TextArea as Textarea, TextInput as Input};
 use super::notify::Notification;
 use gpui_kit_modern::components::radio::{Radio, RadioGroup};
+use gpui_kit_modern::components::toggle::Toggle;
 use gpui_kit_modern::components::settings::{
     SelectIndex, SettingGroup, SettingItem, SettingPage, Settings as ModernSettings,
 };
@@ -3361,7 +3362,7 @@ impl Shell {
         let from_file = choice == mdm_core::settings::VIDEO_COOKIES_FILE;
         let mut cookie_choice = h_flex().gap_1().flex_wrap();
         cookie_choice = cookie_choice.child(
-            Button::new("cookie-off")
+            Toggle::new("cookie-off")
                 .small()
                 .selected(choice.is_empty())
                 .label(tr("Off"))
@@ -3374,7 +3375,7 @@ impl Shell {
         for browser in &browsers {
             let name = *browser;
             cookie_choice = cookie_choice.child(
-                Button::new(ElementId::Name(format!("cookie-browser-{name}").into()))
+                Toggle::new(ElementId::Name(format!("cookie-browser-{name}").into()))
                     .small()
                     .selected(choice == name)
                     .label(mdm_core::settings::cookie_browser_label(name))
@@ -3386,7 +3387,7 @@ impl Shell {
             );
         }
         cookie_choice = cookie_choice.child(
-            Button::new("cookie-from-file")
+            Toggle::new("cookie-from-file")
                 .small()
                 .selected(from_file)
                 .label(tr("From a file:"))
@@ -3560,7 +3561,7 @@ impl Shell {
                                 .iter()
                                 .enumerate()
                                 .map(|(ix, kind)| {
-                                    Button::new(ElementId::Name(
+                                    Toggle::new(ElementId::Name(
                                         format!("debrid-service-{ix}").into(),
                                     ))
                                     .label(kind.name())

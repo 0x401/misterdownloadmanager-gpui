@@ -17,6 +17,7 @@ use gpui_kit_modern::components::input::{TextArea as Textarea, TextInput as Inpu
 use gpui_kit_modern::components::number_input::NumberInput;
 use gpui_kit_modern::components::radio::Radio;
 use gpui_kit_modern::components::scroll::scrollbar_overlay;
+use gpui_kit_modern::components::toggle::{Toggle, ToggleGroup};
 use mdm_core::i18n::{t as tr, tc};
 
 use super::*;
@@ -226,52 +227,6 @@ where
                 cx.notify();
             }
         }))
-        .into_any_element()
-}
-
-fn choice_chip<F>(
-    cx: &mut Context<Shell>,
-    t: &Tokens,
-    id: String,
-    label: impl Into<SharedString>,
-    selected: bool,
-    pick: F,
-) -> AnyElement
-where
-    F: Fn(&mut Shell) + 'static,
-{
-    let t = *t;
-    let label = label.into();
-    div()
-        .id(SharedString::from(id))
-        .role(Role::Button)
-        .aria_label(label.clone())
-        .h(px(24.))
-        .px(px(10.))
-        .flex()
-        .items_center()
-        .rounded(px(5.))
-        .border_1()
-        .border_color(if selected {
-            t.dialog_accent
-        } else {
-            t.border_strong.opacity(0.45)
-        })
-        .bg(if selected { t.accent_soft } else { t.surface })
-        .text_size(rems(0.75))
-        .text_color(if selected {
-            t.dialog_accent
-        } else {
-            t.text_secondary
-        })
-        .cursor_pointer()
-        .hover(move |s| s.border_color(t.dialog_accent))
-        .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-            pick(this);
-            this.persist_settings();
-            cx.notify();
-        }))
-        .child(label)
         .into_any_element()
 }
 
@@ -975,7 +930,7 @@ impl Shell {
             mdm_core::settings::MAX_ACTIVE,
             set_simple_max_active,
         );
-        let mode = self.simple_download_mode(&t, cx);
+        let mode = self.simple_download_mode(cx);
         let auto_parse = check_row(
             cx,
             "simple-add-auto-parse",
@@ -1260,14 +1215,16 @@ impl Shell {
         let gb_choices = [1u32, 2, 4, 8, 16, 32]
             .into_iter()
             .map(|gb| {
-                choice_chip(
-                    cx,
-                    &t,
-                    format!("simple-test-archives-gb-{gb}"),
-                    format!("{gb} GB"),
-                    self.settings.test_archives_gb == gb,
-                    move |this| this.settings.test_archives_gb = gb,
-                )
+                Toggle::new(ElementId::Name(
+                    format!("simple-test-archives-gb-{gb}").into(),
+                ))
+                .label(format!("{gb} GB"))
+                .selected(self.settings.test_archives_gb == gb)
+                .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                    this.settings.test_archives_gb = gb;
+                    this.persist_settings();
+                    cx.notify();
+                }))
             })
             .collect::<Vec<_>>();
         let test_gb = v_flex()
@@ -1279,7 +1236,7 @@ impl Shell {
                     .text_color(t.text_primary)
                     .child(tr("Test archives up to")),
             )
-            .child(h_flex().gap(px(6.)).flex_wrap().children(gb_choices))
+            .child(ToggleGroup::new("simple-test-archives-gb").children(gb_choices))
             .into_any_element();
         let chosen_zip = self.settings.seven_zip_path.trim().to_owned();
         let zip_program = if chosen_zip.is_empty() {
@@ -1580,7 +1537,7 @@ impl Shell {
         let choice = self.settings.video_cookies.clone();
         let from_file = choice == mdm_core::settings::VIDEO_COOKIES_FILE;
         let mut cookie_buttons = vec![
-            Button::new("simple-cookie-off")
+            Toggle::new("simple-cookie-off")
                 .small()
                 .selected(choice.is_empty())
                 .label(tr("Off"))
@@ -1594,7 +1551,7 @@ impl Shell {
         for browser in &browsers {
             let name = *browser;
             cookie_buttons.push(
-                Button::new(ElementId::Name(format!("simple-cookie-browser-{name}").into()))
+                Toggle::new(ElementId::Name(format!("simple-cookie-browser-{name}").into()))
                     .small()
                     .selected(choice == name)
                     .label(mdm_core::settings::cookie_browser_label(name))
@@ -1607,7 +1564,7 @@ impl Shell {
             );
         }
         cookie_buttons.push(
-            Button::new("simple-cookie-from-file")
+            Toggle::new("simple-cookie-from-file")
                 .small()
                 .selected(from_file)
                 .label(tr("From a file:"))
@@ -1752,7 +1709,7 @@ impl Shell {
             .iter()
             .enumerate()
             .map(|(ix, kind)| {
-                Button::new(ElementId::Name(format!("simple-debrid-service-{ix}").into()))
+                Toggle::new(ElementId::Name(format!("simple-debrid-service-{ix}").into()))
                     .label(kind.name())
                     .small()
                     .selected(ix == self.debrid_service)
@@ -2726,36 +2683,14 @@ impl Shell {
             let selected = key == &self.save_category;
             let key_click = key.clone();
             tabs.push(
-                div()
-                    .id(SharedString::from(format!("simple-save-cat-{key}")))
-                    .role(Role::Button)
-                    .aria_label(label.clone())
-                    .h(px(24.))
-                    .px(px(10.))
-                    .flex()
-                    .items_center()
-                    .rounded(px(5.))
-                    .border_1()
-                    .border_color(if selected {
-                        t.dialog_accent
-                    } else {
-                        t.border_strong.opacity(0.45)
-                    })
-                    .bg(if selected { t.accent_soft } else { t.surface })
-                    .text_size(rems(0.75))
-                    .text_color(if selected {
-                        t.dialog_accent
-                    } else {
-                        t.text_secondary
-                    })
-                    .cursor_pointer()
-                    .hover(move |s| s.border_color(t.dialog_accent))
+                Toggle::new(ElementId::Name(format!("simple-save-cat-{key}").into()))
+                    .label(label.clone())
+                    .selected(selected)
                     .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                         this.save_category = key_click.clone();
                         this.sync_save_category_inputs(window, cx);
                         cx.notify();
                     }))
-                    .child(label.clone())
                     .into_any_element(),
             );
         }
@@ -2775,7 +2710,10 @@ impl Shell {
                 .text_size(rems(0.75))
                 .text_color(t.text_secondary)
                 .cursor_pointer()
-                .hover(move |s| s.border_color(t.dialog_accent))
+                .hover(move |s| {
+                    s.border_color(t.dialog_accent)
+                        .text_color(t.dialog_accent)
+                })
                 .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                     this.save_category = add_save_category(&mut this.settings);
                     this.persist_settings();
@@ -2982,8 +2920,7 @@ impl Shell {
             .into_any_element()
     }
 
-    fn simple_download_mode(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
-        let t = *t;
+    fn simple_download_mode(&self, cx: &mut Context<Self>) -> AnyElement {
         let limit = self.settings.speed_limit;
 
         let unlimited = Radio::new("simple-speed-unlimited")
@@ -3025,38 +2962,15 @@ impl Shell {
                 .map(|bytes| {
                     let selected = limit == bytes;
                     let label = format!("{} MB/s", bytes / 1_000_000);
-                    div()
-                        .id(SharedString::from(format!("simple-speed-{bytes}")))
-                        .role(Role::Button)
-                        .aria_label(label.clone())
-                        .h(px(24.))
-                        .px(px(10.))
-                        .flex()
-                        .items_center()
-                        .rounded(px(5.))
-                        .border_1()
-                        .border_color(if selected {
-                            t.dialog_accent
-                        } else {
-                            t.border_strong.opacity(0.45)
-                        })
-                        .bg(if selected { t.accent_soft } else { t.surface })
-                        .text_size(rems(0.75))
-                        .text_color(if selected {
-                            t.dialog_accent
-                        } else {
-                            t.text_secondary
-                        })
-                        .cursor_pointer()
-                        .hover(move |s| s.border_color(t.dialog_accent))
+                    Toggle::new(ElementId::Name(format!("simple-speed-{bytes}").into()))
+                        .label(label)
+                        .selected(selected)
                         .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                             this.set_global_speed_limit(bytes, cx);
                         }))
-                        .child(label)
-                        .into_any_element()
                 })
                 .collect::<Vec<_>>();
-            rows.push(h_flex().gap(px(6.)).children(chips).into_any_element());
+            rows.push(ToggleGroup::new("simple-speed-choices").children(chips).into_any_element());
         }
 
         v_flex()

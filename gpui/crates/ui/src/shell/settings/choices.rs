@@ -5,6 +5,7 @@ use gpui_kit::base::input::InputState;
 use gpui_kit_modern::components::button::Button;
 use gpui_kit_modern::components::input::TextInput as Input;
 use gpui_kit_modern::components::switch::Switch;
+use gpui_kit_modern::components::toggle::Toggle;
 use mdm_core::i18n::t as tr;
 
 use super::*;
@@ -193,7 +194,7 @@ impl Shell {
         } else {
             format!("{} MB/s", bytes / 1_000_000)
         };
-        Button::new(ElementId::Name(format!("row-speed-{id}-{bytes}").into()))
+        Toggle::new(ElementId::Name(format!("row-speed-{id}-{bytes}").into()))
             .label(label)
             .xsmall()
             .selected(active)

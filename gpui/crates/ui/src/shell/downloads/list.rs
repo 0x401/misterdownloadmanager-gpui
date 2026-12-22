@@ -713,7 +713,7 @@ fn row_actions(view: &View, task: &Task, missing: bool) -> Vec<RowActionDef> {
     match view {
         View::Done if missing => vec![RowActionDef {
             kind: RowActionKind::ClearInvalid,
-            icon: IconName::Broom,
+            icon: IconName::BrushCleaning,
             tip: tr("Delete invalid task"),
         }],
         View::Done => {
@@ -762,7 +762,7 @@ fn row_actions(view: &View, task: &Task, missing: bool) -> Vec<RowActionDef> {
         View::Trash => vec![
             RowActionDef {
                 kind: RowActionKind::Restore,
-                icon: IconName::RotateCcw,
+                icon: IconName::Undo2,
                 tip: tr("Restore task"),
             },
             RowActionDef {
@@ -821,7 +821,6 @@ fn row_action_button(
     let kind = def.kind;
     let icon = def.icon;
     let icon_color = match kind {
-        RowActionKind::Remove => t.dialog_accent,
         RowActionKind::Restore => t.text_tertiary,
         _ => t.text_secondary,
     };
@@ -1532,7 +1531,7 @@ mod tests {
         let removed = row_actions(&View::Done, &document, true);
         assert_eq!(removed.len(), 1);
         assert_eq!(removed[0].kind, RowActionKind::ClearInvalid);
-        assert_eq!(removed[0].icon, IconName::Broom);
+        assert_eq!(removed[0].icon, IconName::BrushCleaning);
         assert_eq!(removed[0].tip, "删除失效任务");
 
         let trashed = row_actions(&View::Trash, &document, false);

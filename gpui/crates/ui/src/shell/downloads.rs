@@ -4278,7 +4278,7 @@ impl Shell {
                 .child(
                     pill_button(
                         "done-clear-invalid",
-                        IconName::Broom,
+                        IconName::BrushCleaning,
                         tr("Clear invalid tasks"),
                         has_invalid,
                         t,

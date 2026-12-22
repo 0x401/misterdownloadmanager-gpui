@@ -3366,7 +3366,7 @@ impl Shell {
                 .child(
                     Icon::new(IconName::FolderDown)
                         .with_size(px(16.))
-                        .text_color(rgb(0xffbb47)),
+                        .text_color(t.text_secondary),
                 )
                 .child(
                     div()
@@ -3497,7 +3497,7 @@ impl Shell {
                             .child(
                                 Icon::new(IconName::FolderDown)
                                     .with_size(px(20.))
-                                    .text_color(rgb(0xffbb47)),
+                                    .text_color(t.text_secondary),
                             )
                             .child(
                                 div()

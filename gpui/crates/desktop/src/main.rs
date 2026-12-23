@@ -5,6 +5,10 @@
 //! the window that is already open. The platform shell (tray, Dock progress,
 //! Finder events) moves in from the egui program's `unix.rs` during M1.
 
+// Windows: no console window; the CLI launcher starts this program with
+// `--cli` and passes its own input, output and exit code on.
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
 mod hotkey;
 mod register;
 mod single_instance;

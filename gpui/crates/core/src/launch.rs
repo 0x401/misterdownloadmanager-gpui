@@ -1,9 +1,14 @@
-//! Start the app with the computer (Options → General).
+//! Start the app with the computer (Options → General), and the torrent
+//! types' handlers.
 //!
-//! On macOS this is a LaunchAgent in the user's home; portable installs are
-//! refused because they promise to write nothing outside their own folder.
-//! Other platforms have no implementation yet and say so.
+//! On macOS this is a LaunchAgent in the user's home; on Windows the
+//! `Run` value under the current user's registry key (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`),
+//! and the torrent types are written under `HKCU\Software\Classes`, so no
+//! administrator is needed. Portable installs are refused because they
+//! promise to write nothing outside their own folder. Other platforms have
+//! no implementation yet and say so.
 
+#[cfg(target_os = "macos")]
 use std::path::PathBuf;
 
 /// Whether this copy can declare the torrent types at all: only one inside an
@@ -16,7 +21,12 @@ pub fn associations_possible() -> bool {
                 .any(|path| path.extension().is_some_and(|ext| ext == "app"))
         })
     }
-    #[cfg(not(target_os = "macos"))]
+    // Per-user classes are always writable for the current user.
+    #[cfg(windows)]
+    {
+        true
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
         false
     }
@@ -65,7 +75,11 @@ pub fn set_torrent_handlers(on: bool, magnets: bool) -> Result<(), String> {
         }
         Ok(())
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    {
+        windows::set_torrent_handlers(on, magnets)
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
         let _ = on;
         let _ = magnets;
@@ -152,15 +166,13 @@ pub fn supported() -> bool {
     if crate::store::portable_dir().is_some() {
         return false;
     }
-    cfg!(target_os = "macos")
+    cfg!(any(target_os = "macos", windows))
 }
-
-#[cfg(not(target_os = "macos"))]
-const LABEL: &str = "";
 
 #[cfg(target_os = "macos")]
 const LABEL: &str = "com.misterdownloadmanager.gpui";
 
+#[cfg(target_os = "macos")]
 fn agent_path() -> Option<PathBuf> {
     let home = std::env::var_os("HOME")?;
     Some(
@@ -180,7 +192,11 @@ pub fn set(enabled: bool) -> Result<String, String> {
         );
         return Err(why.into());
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    {
+        windows::set_startup(enabled)
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
         let _ = enabled;
         Err(crate::i18n::t("This platform has no launch at startup yet.").into())
@@ -229,5 +245,185 @@ pub fn set(enabled: bool) -> Result<String, String> {
                 &[("why", &e.to_string())],
             )),
         }
+    }
+}
+
+/// Windows: the current user's registry (`HKCU`), where an app may write its
+/// own startup entry and its classes without administrator rights.
+#[cfg(windows)]
+#[allow(unsafe_code)]
+mod windows {
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt as _;
+
+    use windows_sys::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, WIN32_ERROR};
+    use windows_sys::Win32::System::Registry::{
+        HKEY, HKEY_CURRENT_USER, KEY_SET_VALUE, REG_OPTION_NON_VOLATILE, REG_SZ,
+        RegCloseKey, RegCreateKeyExW, RegDeleteTreeW, RegDeleteValueW, RegSetValueExW,
+    };
+
+    /// The `Run` key: values here start with the user's session.
+    const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+    /// The name of this program's value under `RUN_KEY`.
+    const RUN_VALUE: &str = "Mister Download Manager";
+    /// The per-user classes root.
+    const CLASSES: &str = r"Software\Classes";
+    /// `.torrent`'s own class name (the ProgID), ours so an "off" leaves
+    /// other programs' classes alone.
+    const TORRENT_PROGID: &str = "MisterDownloadManager.torrent";
+
+    fn wide(text: &str) -> Vec<u16> {
+        text.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    fn wide_os(text: &OsStr) -> Vec<u16> {
+        text.encode_wide().chain(std::iter::once(0)).collect()
+    }
+
+    /// Writes `data` (a string) as `name` (None: the key's default value)
+    /// under `HKCU\\<subkey>`, making the key if needed.
+    fn set_value(subkey: &str, name: Option<&str>, data: &str) -> Result<(), String> {
+        let key_path = wide(subkey);
+        let mut key: HKEY = std::ptr::null_mut();
+        // SAFETY: `key_path` is NUL-terminated; `key` is a writable output;
+        // no class or security attributes are asked for.
+        let status = unsafe {
+            RegCreateKeyExW(
+                HKEY_CURRENT_USER,
+                key_path.as_ptr(),
+                0,
+                std::ptr::null(),
+                REG_OPTION_NON_VOLATILE,
+                KEY_SET_VALUE,
+                std::ptr::null(),
+                &mut key,
+                std::ptr::null_mut(),
+            )
+        };
+        if status != ERROR_SUCCESS {
+            return Err(format!("RegCreateKeyExW({subkey}) failed ({status})"));
+        }
+        let name = name.map(wide);
+        let data = wide(data);
+        // SAFETY: `key` is open for writing; `name` (when present) and `data`
+        // are NUL-terminated UTF-16 buffers alive for the call; REG_SZ takes
+        // the bytes including the final NUL.
+        let status = unsafe {
+            RegSetValueExW(
+                key,
+                name.as_ref().map_or(std::ptr::null(), |n| n.as_ptr()),
+                0,
+                REG_SZ,
+                data.as_ptr().cast::<u8>(),
+                (data.len() * 2) as u32,
+            )
+        };
+        // SAFETY: the key is ours and not used again.
+        unsafe {
+            RegCloseKey(key);
+        }
+        if status != ERROR_SUCCESS {
+            Err(format!("RegSetValueExW({subkey}) failed ({status})"))
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Removes `name` under `HKCU\\<subkey>`; a value that isn't there is
+    /// already removed.
+    fn delete_value(subkey: &str, name: &str) -> Result<(), String> {
+        let key_path = wide(subkey);
+        let mut key: HKEY = std::ptr::null_mut();
+        // SAFETY: `key_path` is NUL-terminated and `key` is a writable output.
+        let status = unsafe {
+            RegCreateKeyExW(
+                HKEY_CURRENT_USER,
+                key_path.as_ptr(),
+                0,
+                std::ptr::null(),
+                REG_OPTION_NON_VOLATILE,
+                KEY_SET_VALUE,
+                std::ptr::null(),
+                &mut key,
+                std::ptr::null_mut(),
+            )
+        };
+        if status == ERROR_FILE_NOT_FOUND {
+            return Ok(());
+        }
+        if status != ERROR_SUCCESS {
+            return Err(format!("RegCreateKeyExW({subkey}) failed ({status})"));
+        }
+        let value_name = wide(name);
+        // SAFETY: `key` is open for writing and `value_name` is NUL-terminated.
+        let status = unsafe { RegDeleteValueW(key, value_name.as_ptr()) };
+        // SAFETY: the key is ours and not used again.
+        unsafe {
+            RegCloseKey(key);
+        }
+        if status == ERROR_SUCCESS || status == ERROR_FILE_NOT_FOUND {
+            Ok(())
+        } else {
+            Err(format!("RegDeleteValueW({subkey}) failed ({status})"))
+        }
+    }
+
+    /// Removes a whole key and what is under it; a key that isn't there is
+    /// already removed.
+    fn delete_tree(subkey: &str) {
+        let path = wide(subkey);
+        // SAFETY: `path` is NUL-terminated and names a key under HKCU.
+        let status: WIN32_ERROR = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, path.as_ptr()) };
+        let _ = status;
+    }
+
+    /// Options → General: "Start with the computer".
+    pub(super) fn set_startup(enabled: bool) -> Result<String, String> {
+        if !enabled {
+            delete_value(RUN_KEY, RUN_VALUE)?;
+            return Ok(crate::i18n::t("No longer starts with the system.").into());
+        }
+        let exe = std::env::current_exe().map_err(|e| format!("{e}"))?;
+        let command = format!("\"{}\"", exe.display());
+        set_value(RUN_KEY, Some(RUN_VALUE), &command)?;
+        Ok(crate::i18n::t("Starts with the system from now on.").into())
+    }
+
+    /// Torrent settings' switches: `.torrent` files open with this copy and,
+    /// when `magnets`, so do `magnet:` links. Written under the user's own
+    /// classes (`HKCU\\Software\\Classes`); `on == false` removes what was
+    /// written.
+    pub(super) fn set_torrent_handlers(on: bool, magnets: bool) -> Result<(), String> {
+        let magnet_key = format!(r"{CLASSES}\magnet");
+        let torrent_class = format!(r"{CLASSES}\{TORRENT_PROGID}");
+        if !on {
+            delete_tree(&torrent_class);
+            delete_tree(&format!(r"{CLASSES}\.torrent"));
+            delete_tree(&magnet_key);
+            return Ok(());
+        }
+        let exe = std::env::current_exe().map_err(|e| format!("{e}"))?;
+        let exe_text = wide_os(exe.as_os_str());
+        let command = String::from_utf16_lossy(
+            &exe_text[..exe_text.len().saturating_sub(1)],
+        );
+        let open = format!("\"{command}\" \"%1\"");
+
+        set_value(&format!(r"{CLASSES}\.torrent"), None, TORRENT_PROGID)?;
+        set_value(&torrent_class, None, "BitTorrent metainfo")?;
+        set_value(
+            &format!(r"{torrent_class}\shell\open\command"),
+            None,
+            &open,
+        )?;
+
+        if magnets {
+            set_value(&magnet_key, None, "URL:Magnet link")?;
+            set_value(&magnet_key, Some("URL Protocol"), "")?;
+            set_value(&format!(r"{magnet_key}\shell\open\command"), None, &open)?;
+        } else {
+            delete_tree(&magnet_key);
+        }
+        Ok(())
     }
 }

@@ -3,8 +3,11 @@
 //! The program registers it for the whole system and is told when it is
 //! pressed; the shell writes the combination, [`mdm_core::hotkey`] reads and
 //! spells it, and this module takes it with the system. macOS uses Carbon's
-//! `RegisterEventHotKey`, the same call the original program uses; a system
-//! where no shortcut can be taken says so and the settings page greys its box.
+//! `RegisterEventHotKey`, the same call the original program uses; Windows
+//! uses `RegisterHotKey` on a thread of its own with a message loop, since
+//! `WM_HOTKEY` arrives in the queue of the thread that registered it; a
+//! system where no shortcut can be taken says so and the settings page greys
+//! its box.
 
 use std::sync::mpsc::Sender;
 
@@ -15,6 +18,8 @@ pub(crate) struct Registration {
     /// what gives the combination back.
     #[cfg(target_os = "macos")]
     _os: Option<macos::HotKey>,
+    #[cfg(windows)]
+    _os: Option<windows::HotKey>,
 }
 
 /// Takes `spec` (empty or unparsable: None) for the whole system, telling
@@ -33,7 +38,13 @@ pub(crate) fn register(spec: &str, fired: Sender<()>) -> Option<Registration> {
         mdm_core::hotkey::set_taken(os.is_none());
         os.map(|os| Registration { _os: Some(os) })
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    {
+        let os = windows::HotKey::register(shortcut, fired);
+        mdm_core::hotkey::set_taken(os.is_none());
+        os.map(|os| Registration { _os: Some(os) })
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
         // No shortcut is taken here: the settings page greys the box, so this
         // is only reached with a combination the original left saved.
@@ -205,6 +216,108 @@ mod macos {
                     let _ = RemoveEventHandler(self.handler_ref);
                     self.handler_ref = std::ptr::null_mut();
                 }
+            }
+        }
+    }
+}
+
+/// Windows' global hotkey: `RegisterHotKey` on a thread of its own.
+///
+/// `WM_HOTKEY` is posted to the message queue of the thread that registered
+/// the combination (with no window, `hwnd` is null), so that thread runs a
+/// `GetMessageW` loop and forwards each press over `fired`. Dropping the
+/// value posts `WM_QUIT` to the thread, which then gives the combination back
+/// with `UnregisterHotKey` and ends.
+#[cfg(windows)]
+#[allow(unsafe_code)]
+mod windows {
+    use std::sync::mpsc::Sender;
+
+    use mdm_core::hotkey::Shortcut;
+    use windows_sys::Win32::System::Threading::GetCurrentThreadId;
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotKey};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetMessageW, MSG, PM_NOREMOVE, PeekMessageW, PostThreadMessageW, WM_HOTKEY, WM_QUIT,
+    };
+
+    /// The id this program's one shortcut is registered under.
+    const HOTKEY_ID: i32 = 1;
+
+    pub(super) struct HotKey {
+        thread: Option<std::thread::JoinHandle<()>>,
+        thread_id: u32,
+    }
+
+    impl HotKey {
+        /// Takes `shortcut` for the whole system; None when another program
+        /// already holds it (or Windows refused), and the caller says so.
+        pub(super) fn register(shortcut: Shortcut, fired: Sender<()>) -> Option<Self> {
+            let (ready_tx, ready_rx) = std::sync::mpsc::channel();
+            let thread = std::thread::Builder::new()
+                .name("mdm-hotkey".into())
+                .spawn(move || {
+                    // SAFETY: MSG is a plain C struct; all zeros is a valid value.
+                    let mut msg: MSG = unsafe { std::mem::zeroed() };
+                    // Create this thread's message queue before registering:
+                    // Windows posts WM_HOTKEY to it, and a posted message
+                    // before the queue exists would be lost.
+                    // SAFETY: `msg` is writable, no window is filtered for.
+                    unsafe {
+                        PeekMessageW(&mut msg, std::ptr::null_mut(), 0, 0, PM_NOREMOVE);
+                    }
+                    // SAFETY: plain call on the current thread.
+                    let thread_id = unsafe { GetCurrentThreadId() };
+                    // SAFETY: registers a system-wide hotkey for this thread
+                    // (no window handle: the message comes to the queue).
+                    let ok = unsafe {
+                        RegisterHotKey(
+                            std::ptr::null_mut(),
+                            HOTKEY_ID,
+                            shortcut.win32_modifiers(),
+                            shortcut.key.win32_vk(),
+                        )
+                    };
+                    if ok == 0 {
+                        let _ = ready_tx.send(None);
+                        return;
+                    }
+                    let _ = ready_tx.send(Some(thread_id));
+                    loop {
+                        // SAFETY: `msg` is writable; a null window reads this
+                        // thread's own queue.
+                        let got = unsafe { GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) };
+                        if got <= 0 {
+                            break;
+                        }
+                        if msg.message == WM_HOTKEY && msg.wParam == HOTKEY_ID as usize {
+                            // The window is woken by whoever reads the channel;
+                            // nowhere else can this thread ask for a frame.
+                            let _ = fired.send(());
+                        }
+                    }
+                    // SAFETY: gives the combination back before the thread ends.
+                    unsafe {
+                        UnregisterHotKey(std::ptr::null_mut(), HOTKEY_ID);
+                    }
+                })
+                .ok()?;
+            let thread_id = ready_rx.recv().ok()??;
+            Some(Self {
+                thread: Some(thread),
+                thread_id,
+            })
+        }
+    }
+
+    impl Drop for HotKey {
+        fn drop(&mut self) {
+            // SAFETY: posts WM_QUIT to the listener thread's queue; its
+            // GetMessageW returns 0, it unregisters the hotkey and ends.
+            unsafe {
+                PostThreadMessageW(self.thread_id, WM_QUIT, 0, 0);
+            }
+            if let Some(thread) = self.thread.take() {
+                let _ = thread.join();
             }
         }
     }

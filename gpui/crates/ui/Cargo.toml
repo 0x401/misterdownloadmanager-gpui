@@ -32,5 +32,11 @@ url = "2"
 objc2 = "0.6"
 raw-window-handle = "0.6"
 
+# The Windows window handle for hiding to the notification area and back, and
+# the native dialogs, shell and Recycle Bin calls (windows_window.rs, windows_shell.rs).
+[target.'cfg(windows)'.dependencies]
+raw-window-handle = "0.6"
+windows-sys.workspace = true
+
 [lints]
 workspace = true

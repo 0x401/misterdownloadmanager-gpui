@@ -16,6 +16,10 @@ mod shell;
 mod theme;
 mod tray_panel;
 mod tray_state;
+#[cfg(windows)]
+mod windows_shell;
+#[cfg(windows)]
+mod windows_window;
 
 pub use assets::AppAssets;
 pub use engine::runtime_handle;
@@ -201,7 +205,9 @@ pub fn is_main_window_hidden() -> bool {
 pub(crate) fn close_main_window_to_tray(window: &mut Window) {
     #[cfg(target_os = "macos")]
     macos_window::hide(window);
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    windows_window::hide(window);
+    #[cfg(not(any(target_os = "macos", windows)))]
     let _ = window;
     MAIN_WINDOW_HIDDEN.store(true, Ordering::Relaxed);
 }
@@ -241,6 +247,8 @@ pub fn show_main_window(cx: &mut App) {
         let _ = handle.update(cx, |_, window, _| {
             #[cfg(target_os = "macos")]
             macos_window::show(window);
+            #[cfg(windows)]
+            windows_window::show(window);
             window.activate_window();
         });
         MAIN_WINDOW_HIDDEN.store(false, Ordering::Relaxed);

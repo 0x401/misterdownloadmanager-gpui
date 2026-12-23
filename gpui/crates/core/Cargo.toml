@@ -33,5 +33,9 @@ reqwest.workspace = true
 # embedded in i18n.rs, and the system locale for the default language.
 sys-locale.workspace = true
 
+# Free space on the download's drive (startcheck::free_space) on Windows.
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
+
 [lints]
 workspace = true

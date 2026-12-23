@@ -30,13 +30,18 @@ pub(crate) fn data(value: impl std::fmt::Display) -> String {
 }
 
 /// Plays the sound file chosen for an event, without waiting for it: afplay
-/// on macOS; paplay, then aplay, on Linux — as the original plays them.
+/// on macOS; paplay, then aplay, on Linux; Windows' own sound player — as the
+/// original plays them.
 pub(crate) fn play_sound(file: &str) {
     #[cfg(target_os = "macos")]
     {
         let _ = std::process::Command::new("afplay").arg(file).spawn();
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    {
+        crate::windows_shell::play_sound(file);
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
         let path = file.to_owned();
         std::thread::spawn(move || {
@@ -56,22 +61,35 @@ pub(crate) fn play_sound(file: &str) {
 /// The sound file picked in the system's own dialog; None when it was
 /// cancelled or the system has no such dialog.
 pub(crate) fn pick_sound_file() -> Option<String> {
-    #[cfg(target_os = "macos")]
-    let (command, args): (&str, [&str; 2]) = (
-        "osascript",
-        [
-            "-e",
-            "POSIX path of (choose file with prompt \"Sound\" of type {\"public.audio\"})",
-        ],
-    );
-    #[cfg(not(target_os = "macos"))]
-    let (command, args): (&str, [&str; 2]) = ("zenity", ["--file-selection", "--title=Sound"]);
-    let output = std::process::Command::new(command).args(args).output().ok()?;
-    if !output.status.success() {
-        return None;
+    #[cfg(windows)]
+    {
+        crate::windows_shell::pick_files(
+            "Sound",
+            &[("Audio files", "*.wav;*.mp3;*.ogg;*.wma;*.flac")],
+            false,
+        )
+        .into_iter()
+        .next()
     }
-    let path = String::from_utf8_lossy(&output.stdout).trim().to_owned();
-    (!path.is_empty()).then_some(path)
+    #[cfg(not(windows))]
+    {
+        #[cfg(target_os = "macos")]
+        let (command, args): (&str, [&str; 2]) = (
+            "osascript",
+            [
+                "-e",
+                "POSIX path of (choose file with prompt \"Sound\" of type {\"public.audio\"})",
+            ],
+        );
+        #[cfg(not(target_os = "macos"))]
+        let (command, args): (&str, [&str; 2]) = ("zenity", ["--file-selection", "--title=Sound"]);
+        let output = std::process::Command::new(command).args(args).output().ok()?;
+        if !output.status.success() {
+            return None;
+        }
+        let path = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+        (!path.is_empty()).then_some(path)
+    }
 }
 
 /// The folder picked in the system's own dialog; None when it was cancelled
@@ -102,107 +120,143 @@ pub(crate) fn pick_import_file(prompt: &str) -> Option<String> {
 /// paths in the order the dialog lists them; empty when cancelled or when the
 /// system has no such dialog.
 pub(crate) fn pick_torrent_files(prompt: &str) -> Vec<String> {
-    let quoted = prompt.replace('\\', "\\\\").replace('"', "\\\"");
-    #[cfg(target_os = "macos")]
-    let output = {
-        let script = format!(
-            "set out to \"\"\nrepeat with f in (choose file with prompt \"{quoted}\" of type {{\"public.torrent\"}} with multiple selections allowed)\nset out to out & POSIX path of f & linefeed\nend repeat\nreturn out"
-        );
-        std::process::Command::new("osascript")
-            .arg("-e")
-            .arg(script)
-            .output()
-            .ok()
-    };
-    #[cfg(not(target_os = "macos"))]
-    let output = std::process::Command::new("zenity")
-        .arg("--file-selection")
-        .arg("--multiple")
-        .arg("--separator=\n")
-        .arg(format!("--title={prompt}"))
-        .arg("--file-filter=Torrent files | *.torrent *.TORRENT")
-        .output()
-        .ok();
-    let Some(output) = output else {
-        return Vec::new();
-    };
-    if !output.status.success() {
-        return Vec::new();
+    #[cfg(windows)]
+    {
+        crate::windows_shell::pick_files(
+            prompt,
+            &[("Torrent files", "*.torrent"), ("All files", "*.*")],
+            true,
+        )
     }
-    String::from_utf8_lossy(&output.stdout)
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
-        .map(str::to_owned)
-        .collect()
+    #[cfg(not(windows))]
+    {
+        let quoted = prompt.replace('\\', "\\\\").replace('"', "\\\"");
+        #[cfg(target_os = "macos")]
+        let output = {
+            let script = format!(
+                "set out to \"\"\nrepeat with f in (choose file with prompt \"{quoted}\" of type {{\"public.torrent\"}} with multiple selections allowed)\nset out to out & POSIX path of f & linefeed\nend repeat\nreturn out"
+            );
+            std::process::Command::new("osascript")
+                .arg("-e")
+                .arg(script)
+                .output()
+                .ok()
+        };
+        #[cfg(not(target_os = "macos"))]
+        let output = std::process::Command::new("zenity")
+            .arg("--file-selection")
+            .arg("--multiple")
+            .arg("--separator=\n")
+            .arg(format!("--title={prompt}"))
+            .arg("--file-filter=Torrent files | *.torrent *.TORRENT")
+            .output()
+            .ok();
+        let Some(output) = output else {
+            return Vec::new();
+        };
+        if !output.status.success() {
+            return Vec::new();
+        }
+        String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+            .map(str::to_owned)
+            .collect()
+    }
 }
 
 /// Where the user wants a file written (Torrent → Save .torrent file as...,
 /// #2813): the system's own Save dialog, with `suggested` as its name. None
 /// when it was cancelled or there is no such dialog.
 pub(crate) fn pick_save_path(prompt: &str, suggested: &str) -> Option<String> {
-    // A prompt or a name holding a quote stays one string for AppleScript.
-    let quoted = prompt.replace('\\', "\\\\").replace('"', "\\\"");
-    let named = suggested.replace('\\', "\\\\").replace('"', "\\\"");
-    #[cfg(target_os = "macos")]
-    let mut command = {
-        let mut command = std::process::Command::new("osascript");
-        command.arg("-e").arg(format!(
-            "POSIX path of (choose file name with prompt \"{quoted}\" default name \"{named}\")"
-        ));
-        command
-    };
-    #[cfg(not(target_os = "macos"))]
-    let mut command = {
-        let mut command = std::process::Command::new("zenity");
-        command
-            .arg("--file-selection")
-            .arg("--save")
-            .arg("--confirm-overwrite")
-            .arg(format!("--title={prompt}"))
-            .arg(format!("--filename={suggested}"));
-        command
-    };
-    let output = command.output().ok()?;
-    if !output.status.success() {
-        return None;
+    #[cfg(windows)]
+    {
+        crate::windows_shell::pick_save(
+            prompt,
+            suggested,
+            &[("Torrent files", "*.torrent"), ("All files", "*.*")],
+            "torrent",
+        )
     }
-    let path = String::from_utf8_lossy(&output.stdout).trim().to_owned();
-    (!path.is_empty()).then_some(path)
+    #[cfg(not(windows))]
+    {
+        // A prompt or a name holding a quote stays one string for AppleScript.
+        let quoted = prompt.replace('\\', "\\\\").replace('"', "\\\"");
+        let named = suggested.replace('\\', "\\\\").replace('"', "\\\"");
+        #[cfg(target_os = "macos")]
+        let mut command = {
+            let mut command = std::process::Command::new("osascript");
+            command.arg("-e").arg(format!(
+                "POSIX path of (choose file name with prompt \"{quoted}\" default name \"{named}\")"
+            ));
+            command
+        };
+        #[cfg(not(target_os = "macos"))]
+        let mut command = {
+            let mut command = std::process::Command::new("zenity");
+            command
+                .arg("--file-selection")
+                .arg("--save")
+                .arg("--confirm-overwrite")
+                .arg(format!("--title={prompt}"))
+                .arg(format!("--filename={suggested}"));
+            command
+        };
+        let output = command.output().ok()?;
+        if !output.status.success() {
+            return None;
+        }
+        let path = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+        (!path.is_empty()).then_some(path)
+    }
 }
 
 /// The system's own dialog for a folder or for a file: AppleScript on macOS,
-/// zenity on Linux. Its prompt is the window's title, so it says what is being
-/// picked.
+/// zenity on Linux, the common file dialog on Windows. Its prompt is the
+/// window's title, so it says what is being picked.
 fn pick_path(prompt: &str, folder: bool) -> Option<String> {
-    // A prompt holding a quote stays one string for AppleScript.
-    let quoted = prompt.replace('\\', "\\\\").replace('"', "\\\"");
-    #[cfg(target_os = "macos")]
-    let mut command = {
-        let what = if folder { "choose folder" } else { "choose file" };
-        let mut command = std::process::Command::new("osascript");
-        command
-            .arg("-e")
-            .arg(format!("POSIX path of ({what} with prompt \"{quoted}\")"));
-        command
-    };
-    #[cfg(not(target_os = "macos"))]
-    let mut command = {
-        let mut command = std::process::Command::new("zenity");
-        command
-            .arg("--file-selection")
-            .arg(format!("--title={prompt}"));
+    #[cfg(windows)]
+    {
         if folder {
-            command.arg("--directory");
+            crate::windows_shell::pick_folder(prompt)
+        } else {
+            crate::windows_shell::pick_files(prompt, &[("All files", "*.*")], false)
+                .into_iter()
+                .next()
         }
-        command
-    };
-    let output = command.output().ok()?;
-    if !output.status.success() {
-        return None;
     }
-    let path = String::from_utf8_lossy(&output.stdout).trim().to_owned();
-    (!path.is_empty()).then_some(path)
+    #[cfg(not(windows))]
+    {
+        // A prompt holding a quote stays one string for AppleScript.
+        let quoted = prompt.replace('\\', "\\\\").replace('"', "\\\"");
+        #[cfg(target_os = "macos")]
+        let mut command = {
+            let what = if folder { "choose folder" } else { "choose file" };
+            let mut command = std::process::Command::new("osascript");
+            command
+                .arg("-e")
+                .arg(format!("POSIX path of ({what} with prompt \"{quoted}\")"));
+            command
+        };
+        #[cfg(not(target_os = "macos"))]
+        let mut command = {
+            let mut command = std::process::Command::new("zenity");
+            command
+                .arg("--file-selection")
+                .arg(format!("--title={prompt}"));
+            if folder {
+                command.arg("--directory");
+            }
+            command
+        };
+        let output = command.output().ok()?;
+        if !output.status.success() {
+            return None;
+        }
+        let path = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+        (!path.is_empty()).then_some(path)
+    }
 }
 
 /// A typed share ratio ("2", "1.5", "0,75") in hundredths, at least 0.01;
@@ -243,17 +297,34 @@ pub(crate) fn json_line<T: serde::Serialize>(answer: &T) -> String {
 pub(crate) fn open_url(url: &str) {
     #[cfg(target_os = "macos")]
     let _ = std::process::Command::new("open").arg(url).spawn();
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    let _ = crate::windows_shell::open_target(std::ffi::OsStr::new(url));
+    #[cfg(not(any(target_os = "macos", windows)))]
     let _ = std::process::Command::new("xdg-open").arg(url).spawn();
 }
 
 pub(crate) fn open_with(path: &std::path::Path, reveal: bool) {
-    let mut command = std::process::Command::new("open");
-    if reveal {
-        command.arg("-R");
+    #[cfg(windows)]
+    {
+        let result = if reveal {
+            crate::windows_shell::reveal_in_explorer(path)
+        } else {
+            crate::windows_shell::open_target(path.as_os_str())
+        };
+        if let Err(why) = result {
+            eprintln!("could not open {}: {why}", path.display());
+        }
+        return;
     }
-    if let Err(why) = command.arg(path).spawn() {
-        eprintln!("could not open {}: {why}", path.display());
+    #[cfg(not(windows))]
+    {
+        let mut command = std::process::Command::new("open");
+        if reveal {
+            command.arg("-R");
+        }
+        if let Err(why) = command.arg(path).spawn() {
+            eprintln!("could not open {}: {why}", path.display());
+        }
     }
 }
 
@@ -262,8 +333,11 @@ pub(crate) fn open_with(path: &std::path::Path, reveal: bool) {
 pub(crate) fn open_file(path: &std::path::Path) -> std::io::Result<()> {
     #[cfg(target_os = "macos")]
     let mut command = std::process::Command::new("open");
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    return crate::windows_shell::open_target(path.as_os_str());
+    #[cfg(not(any(target_os = "macos", windows)))]
     let mut command = std::process::Command::new("xdg-open");
+    #[cfg(not(windows))]
     command.arg(path).spawn().map(|_| ())
 }
 
@@ -305,6 +379,7 @@ pub(crate) fn clear_preview(file: &std::path::Path) {
 /// The AppleScript upstream falls back to when macOS has no `trash` tool: the
 /// Finder moves the file as a person would. Paths are quoted the way
 /// `unix::to_trash` quotes them, so a name with a quote stays one file.
+#[cfg(not(windows))]
 pub(crate) fn finder_delete(path: &std::path::Path) -> String {
     let quoted = path
         .display()
@@ -325,46 +400,55 @@ pub(crate) fn delete_for_good(path: &std::path::Path) -> std::io::Result<()> {
 }
 
 /// Puts a file in the system's Trash, as upstream does: `trash` then the Finder
-/// on macOS, `gio trash` then `trash-put` on Linux. Where there is no system
-/// tool at all, move it into `~/.Trash` ourselves — numbering past a name the
-/// Trash already holds, and copying off another volume — so the file is still
-/// restorable. Upstream keeps a file when every system tool refuses it, so a
-/// refusal here is an error rather than a silent delete.
+/// on macOS, `gio trash` then `trash-put` on Linux, the Recycle Bin on Windows
+/// (SHFileOperationW). Where there is no system tool at all, move it into
+/// `~/.Trash` ourselves — numbering past a name the Trash already holds, and
+/// copying off another volume — so the file is still restorable. Upstream
+/// keeps a file when every system tool refuses it, so a refusal here is an
+/// error rather than a silent delete.
 pub(crate) fn trash(path: &std::path::Path) -> std::io::Result<()> {
-    let run = |command: &mut std::process::Command| -> bool {
-        command
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .status()
-            .is_ok_and(|status| status.success())
-    };
-    let moved = if cfg!(target_os = "macos") {
-        run(std::process::Command::new("trash").arg(path))
-            || run(
-                std::process::Command::new("osascript")
-                    .arg("-e")
-                    .arg(finder_delete(path)),
-            )
-    } else if cfg!(target_os = "linux") {
-        run(std::process::Command::new("gio")
-            .arg("trash")
-            .arg("--")
-            .arg(path))
-            || run(std::process::Command::new("trash-put").arg("--").arg(path))
-    } else {
-        false
-    };
-    if moved {
-        return Ok(());
+    #[cfg(windows)]
+    {
+        crate::windows_shell::trash(path)
     }
-    if cfg!(target_os = "macos") || cfg!(target_os = "linux") {
-        return Err(std::io::Error::other("the system Trash refused the file"));
+    #[cfg(not(windows))]
+    {
+        let run = |command: &mut std::process::Command| -> bool {
+            command
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .is_ok_and(|status| status.success())
+        };
+        let moved = if cfg!(target_os = "macos") {
+            run(std::process::Command::new("trash").arg(path))
+                || run(
+                    std::process::Command::new("osascript")
+                        .arg("-e")
+                        .arg(finder_delete(path)),
+                )
+        } else if cfg!(target_os = "linux") {
+            run(std::process::Command::new("gio")
+                .arg("trash")
+                .arg("--")
+                .arg(path))
+                || run(std::process::Command::new("trash-put").arg("--").arg(path))
+        } else {
+            false
+        };
+        if moved {
+            return Ok(());
+        }
+        if cfg!(target_os = "macos") || cfg!(target_os = "linux") {
+            return Err(std::io::Error::other("the system Trash refused the file"));
+        }
+        trash_by_rename(path)
     }
-    trash_by_rename(path)
 }
 
 /// The last resort on a platform without a system Trash tool.
+#[cfg(not(windows))]
 fn trash_by_rename(path: &std::path::Path) -> std::io::Result<()> {
     let home = std::env::var_os("HOME")
         .map(std::path::PathBuf::from)

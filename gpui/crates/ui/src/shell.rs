@@ -1571,6 +1571,12 @@ impl Shell {
                     // the menu bar and show_main_window deminiaturizes it.
                     crate::close_main_window_to_tray(window);
                 }
+                #[cfg(windows)]
+                if crate::windows_window::is_minimized(window) {
+                    // Hide it to the notification area while minimized: the
+                    // shell stays alive and show_main_window restores it.
+                    crate::close_main_window_to_tray(window);
+                }
             },
         );
         // The traffic light with "Keep running when closing the window" on:

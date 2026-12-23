@@ -5876,6 +5876,7 @@ dependencies = [
  "sys-locale",
  "tokio",
  "url",
+ "windows-sys 0.61.2",
  "zip",
 ]
 
@@ -6116,6 +6117,7 @@ dependencies = [
  "serde_json",
  "tokio",
  "url",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 /// it says the same; a page on a system that can't greys its box, as the
 /// original greys it on Linux.
 pub fn supported() -> bool {
-    cfg!(target_os = "macos")
+    cfg!(any(target_os = "macos", windows))
 }
 
 /// One of the keys a shortcut may end with: its name, the codes each system

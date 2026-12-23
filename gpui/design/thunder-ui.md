@@ -59,7 +59,7 @@ PNG 命名统一为 `<asset key>[@2x][_dark].png`（key 里的 `/` 写成 `__`�
 - 侧边栏：`sidebar.download(_selected)`、`sidebar.cloudspace(_selected)`、`sidebar.discover`、`sidebar.featured`、`sidebar.game`、`sidebar.nas`、`sidebar.settings`、`sidebar.feedback`、`sidebar.vip`
 - 顶部：`toolbar.newTask`、`toolbar.search(.dark)`、`toolbar.download.{start,pause,clear,filter,refresh,sort,trash}`、`toolbar.speed.indicator`
 - 任务行/操作：`shortscut.task.{start,stop,open,openDir,recover,remove,delete,mediaplay,sharing,teamup,...}`
-- 文件图标：`fic_{bt,btfolder,folder,video,audio,image,pdf,word,excel,ppt,zip,dmg,iso,exe,...}`
+- 文件图标：`fic_*` 共 45 种已全部拷贝并内嵌（除 `bt,btfolder,folder,video,videom3u,videom3u8,music,gif,image,pdf,word,excel,ppt,key,zip,dmg,iso,exe,apk,ipa,document,html,text,unknown` 外，补齐 `bookchm,bookepub,bookmobi,captions,pages,numbers,pkg,ipsw,dll,url,m3u` 等文件类型图标，以及 `magnet` 磁力任务图标与 `cloudcollection,cloudnotes,collection,decompressionfolder,insure,myresources,smallstation,smb,unloading,xunleibox` 虚拟/云文件夹图标）
 - 空状态：`empty.{task.download,history.record,recycle.light,recycle.dark,cloudspace.sigin,loading.progress,loading.failure}`
 
 ### 颜色 token（`inventory/theme-colors.json`，主应用 12 条）
@@ -175,6 +175,7 @@ Nib 是 NIBArchive 二进制，`ibtool` / `plutil` 打不开；要完整对象�
 
 - 迅雷的会员与广告资产（SVIP 徽章、续费广告图、`Thunder.icns`、`官网Pro版logo` 等）没有进入 MDM：Mac 界面用不到 VIP 提示/会员续费，全部去掉。
 - 图标按用户决定直接取自迅雷（忽略上游 clean-room 条款）：拷贝到 `gpui/crates/ui/assets/thunder/` 的图标经 `assets.rs` 内嵌，原始提取物仍只留在 gitignored 的 `gpui/tmp/thunder-ui/`。侧边栏模板图标（`sidebar.*`）另存浅色变体供深色模式使用。
+- `fic_*` 任务列表映射统一在 `shell/downloads/list.rs` 的 `icon_for_name` / `icon_for`（BT 文件选择弹窗与种子文件列表的 `torrent_file_icon` 也复用前者，扩展名→图标对照迅雷 `MacXLSDKs`）：磁力链接在绑定种子哈希前显示 `fic_magnet`，已绑定 BT 任务显示 `fic_btfolder`，`key` 单独用 `fic_key`（不再并入 PPT），字幕扩展名用 `fic_captions`，`.url`/`.webloc` 用 `fic_url`，带查询参数的 URL 先剥离 `?`/`#` 再取扩展名。
 
 ### 实现进度（Step 2）
 

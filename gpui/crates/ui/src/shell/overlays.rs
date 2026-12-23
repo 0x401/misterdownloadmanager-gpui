@@ -147,35 +147,9 @@ fn thunder_size(bytes: u64) -> String {
     }
 }
 
-/// The Thunder fic_* icon for a torrent file path.
+/// The Thunder fic_* icon for a torrent file path (same mapping as the list).
 fn torrent_file_icon(path: &str) -> &'static str {
-    use crate::assets::icon as p;
-    let ext = path
-        .rsplit_once('.')
-        .map(|(_, ext)| ext.to_ascii_lowercase())
-        .unwrap_or_default();
-    match ext.as_str() {
-        "mp4" | "mkv" | "avi" | "mov" | "wmv" | "flv" | "webm" | "m4v" | "mpg" | "mpeg"
-        | "rmvb" | "rm" | "ts" | "m2ts" | "3gp" | "m3u8" | "vob" => p::FIC_VIDEO,
-        "mp3" | "flac" | "wav" | "aac" | "m4a" | "ogg" | "opus" | "wma" | "ape" | "alac" => {
-            p::FIC_MUSIC
-        }
-        "jpg" | "jpeg" | "png" | "bmp" | "webp" | "heic" | "tif" | "tiff" => p::FIC_IMAGE,
-        "gif" => p::FIC_GIF,
-        "zip" | "rar" | "7z" | "tar" | "gz" | "bz2" | "xz" => p::FIC_ZIP,
-        "pdf" => p::FIC_PDF,
-        "txt" | "md" | "log" | "srt" | "ass" => p::FIC_TEXT,
-        "doc" | "docx" | "rtf" => p::FIC_WORD,
-        "xls" | "xlsx" | "csv" => p::FIC_EXCEL,
-        "ppt" | "pptx" => p::FIC_PPT,
-        "html" | "htm" => p::FIC_HTML,
-        "exe" | "msi" => p::FIC_EXE,
-        "dmg" => p::FIC_DMG,
-        "iso" | "img" => p::FIC_ISO,
-        "apk" => p::FIC_APK,
-        "ipa" => p::FIC_IPA,
-        _ => p::FIC_UNKNOWN,
-    }
+    super::downloads::list::icon_for_name(path).unwrap_or(crate::assets::icon::FIC_UNKNOWN)
 }
 
 /// The square tick Thunder's new-task / BT dialogs draw: blue filled with a

@@ -27,40 +27,68 @@ struct DragRow {
 /// The 34px file-kind picture a row shows. A known extension picks Thunder's
 /// own file icon; the category is the fallback.
 pub(crate) fn icon_for_name(name: &str) -> Option<&'static str> {
-    let ext = name
+    // Strip URL query / fragment so `book.epub?token=1` still matches `epub`.
+    let clean = name.split(['?', '#']).next().unwrap_or(name);
+    let ext = clean
         .rsplit_once('.')
         .map(|(_, ext)| ext.to_ascii_lowercase());
     let ext = ext.as_deref()?;
     match ext {
-        "mp4" | "mkv" | "avi" | "mov" | "wmv" | "flv" | "webm" | "ts" | "m4v" | "mpg"
-        | "mpeg" | "rmvb" | "3gp" => Some(paths::FIC_VIDEO),
+        "mp4" | "mkv" | "avi" | "mov" | "wmv" | "flv" | "webm" | "ts" | "m4v" | "mpg" | "mpeg"
+        | "rm" | "rmvb" | "m2ts" | "mts" | "vob" | "asf" | "ogv" | "3gp" => Some(paths::FIC_VIDEO),
         "m3u8" => Some(paths::FIC_VIDEOM3U8),
-        "mp3" | "flac" | "wav" | "aac" | "ogg" | "m4a" | "wma" => Some(paths::FIC_MUSIC),
-        "jpg" | "jpeg" | "png" | "gif" | "webp" | "bmp" | "heic" | "svg" => Some(if ext == "gif" {
-            paths::FIC_GIF
-        } else {
-            paths::FIC_IMAGE
-        }),
+        "m3u" => Some(paths::FIC_VIDEOM3U),
+        "mp3" | "flac" | "wav" | "aac" | "ogg" | "m4a" | "wma" | "opus" | "ape" | "aiff"
+        | "aif" => Some(paths::FIC_MUSIC),
+        "gif" => Some(paths::FIC_GIF),
+        "jpg" | "jpeg" | "png" | "webp" | "bmp" | "heic" | "heif" | "tif" | "tiff" | "svg"
+        | "ico" => Some(paths::FIC_IMAGE),
         "pdf" => Some(paths::FIC_PDF),
         "doc" | "docx" | "rtf" | "odt" => Some(paths::FIC_WORD),
-        "xls" | "xlsx" | "csv" => Some(paths::FIC_EXCEL),
-        "ppt" | "pptx" | "key" => Some(paths::FIC_PPT),
-        "zip" | "rar" | "7z" | "tar" | "gz" | "bz2" | "xz" => Some(paths::FIC_ZIP),
+        "pages" => Some(paths::FIC_PAGES),
+        "xls" | "xlsx" | "csv" | "ods" => Some(paths::FIC_EXCEL),
+        "numbers" => Some(paths::FIC_NUMBERS),
+        "ppt" | "pptx" | "pps" | "odp" => Some(paths::FIC_PPT),
+        "key" => Some(paths::FIC_KEY),
+        "zip" | "rar" | "7z" | "tar" | "gz" | "bz2" | "xz" | "tgz" | "cab" | "zst" => {
+            Some(paths::FIC_ZIP)
+        }
         "dmg" => Some(paths::FIC_DMG),
         "iso" | "img" => Some(paths::FIC_ISO),
-        "exe" | "msi" => Some(paths::FIC_EXE),
+        "exe" | "msi" | "msix" | "appx" => Some(paths::FIC_EXE),
+        "pkg" => Some(paths::FIC_PKG),
+        "dll" => Some(paths::FIC_DLL),
         "apk" => Some(paths::FIC_APK),
         "ipa" => Some(paths::FIC_IPA),
-        "html" | "htm" | "xhtml" => Some(paths::FIC_HTML),
+        "ipsw" => Some(paths::FIC_IPSW),
+        "html" | "htm" | "xhtml" | "css" => Some(paths::FIC_HTML),
         "txt" | "md" | "log" | "json" | "xml" | "yaml" | "yml" => Some(paths::FIC_TEXT),
+        "srt" | "ass" | "ssa" | "sub" | "smi" | "stl" | "sup" | "psb" | "pjs" | "vtt" => {
+            Some(paths::FIC_CAPTIONS)
+        }
+        "chm" => Some(paths::FIC_BOOKCHM),
+        "epub" => Some(paths::FIC_BOOKEPUB),
+        "mobi" | "azw" | "azw3" | "prc" => Some(paths::FIC_BOOKMOBI),
         "torrent" => Some(paths::FIC_BT),
+        "url" | "webloc" => Some(paths::FIC_URL),
         _ => None,
     }
+}
+
+fn is_magnet_link(s: &str) -> bool {
+    s.trim_start()
+        .get(..7)
+        .is_some_and(|head| head.eq_ignore_ascii_case("magnet:"))
 }
 
 pub(crate) fn icon_for(task: &Task) -> &'static str {
     if task.torrent_id.is_some() || task.torrent_hash.is_some() {
         return paths::FIC_BTFOLDER;
+    }
+    // A magnet row before the torrent session binds its hash still has a magnet
+    // source (or the raw magnet URI as its name) and gets Thunder's magnet icon.
+    if is_magnet_link(&task.source) || is_magnet_link(&task.name) {
+        return paths::FIC_MAGNET;
     }
     if task.is_video_group() {
         return paths::FIC_FOLDER;
@@ -1483,8 +1511,8 @@ impl Shell {
 #[cfg(test)]
 mod tests {
     use super::{
-        PROGRESS_BAR_W, RowActionKind, RowKind, is_video_name, progress_fill, row_actions,
-        row_kind,
+        PROGRESS_BAR_W, RowActionKind, RowKind, icon_for, icon_for_name, is_video_name,
+        progress_fill, row_actions, row_kind,
     };
     use crate::shell::View;
     use gpui_kit::assets::IconName;
@@ -1540,6 +1568,86 @@ mod tests {
         assert_eq!(kinds, vec![RowActionKind::Restore, RowActionKind::Remove]);
         assert!(is_video_name("CLIP.MP4"));
         assert!(!is_video_name("appcast.xml"));
+    }
+
+    #[test]
+    fn icon_for_name_covers_all_thunder_file_kind_icons() {
+        let cases = [
+            ("a.mp4", "thunder/fic_video.png"),
+            ("a.m3u8", "thunder/fic_videom3u8.png"),
+            ("a.m3u", "thunder/fic_videom3u.png"),
+            ("a.mp3", "thunder/fic_music.png"),
+            ("a.gif", "thunder/fic_gif.png"),
+            ("a.png", "thunder/fic_image.png"),
+            ("a.pdf", "thunder/fic_pdf.png"),
+            ("a.docx", "thunder/fic_word.png"),
+            ("a.pages", "thunder/fic_pages.png"),
+            ("a.xlsx", "thunder/fic_excel.png"),
+            ("a.numbers", "thunder/fic_numbers.png"),
+            ("a.pptx", "thunder/fic_ppt.png"),
+            ("a.KEY", "thunder/fic_key.png"),
+            ("a.zip", "thunder/fic_zip.png"),
+            ("a.dmg", "thunder/fic_dmg.png"),
+            ("a.iso", "thunder/fic_iso.png"),
+            ("a.exe", "thunder/fic_exe.png"),
+            ("a.pkg", "thunder/fic_pkg.png"),
+            ("a.dll", "thunder/fic_dll.png"),
+            ("a.apk", "thunder/fic_apk.png"),
+            ("a.ipa", "thunder/fic_ipa.png"),
+            ("a.ipsw", "thunder/fic_ipsw.png"),
+            ("a.html", "thunder/fic_html.png"),
+            ("a.txt", "thunder/fic_text.png"),
+            ("a.srt", "thunder/fic_captions.png"),
+            ("a.ASS", "thunder/fic_captions.png"),
+            ("a.sub", "thunder/fic_captions.png"),
+            ("a.chm", "thunder/fic_bookchm.png"),
+            ("a.epub", "thunder/fic_bookepub.png"),
+            ("a.mobi", "thunder/fic_bookmobi.png"),
+            ("a.torrent", "thunder/fic_bt.png"),
+            ("a.url", "thunder/fic_url.png"),
+            ("a.webloc", "thunder/fic_url.png"),
+            (
+                "https://example.com/book.EPUB?token=1#p",
+                "thunder/fic_bookepub.png",
+            ),
+        ];
+        for (name, want) in cases {
+            assert_eq!(icon_for_name(name), Some(want), "icon for {name}");
+        }
+        assert_eq!(icon_for_name("noext"), None);
+        assert_eq!(icon_for_name("unknown.zzz"), None);
+    }
+
+    #[test]
+    fn icon_for_picks_task_kind_icons_and_every_path_is_embedded() {
+        use gpui_kit::AssetSource;
+
+        let torrent = Task {
+            torrent_hash: Some("0123456789abcdef".into()),
+            ..task("ubuntu.iso")
+        };
+        assert_eq!(icon_for(&torrent), "thunder/fic_btfolder.png");
+
+        let magnet = Task {
+            source: "magnet:?xt=urn:btih:0123456789abcdef".into(),
+            ..task("0123456789abcdef")
+        };
+        assert_eq!(icon_for(&magnet), "thunder/fic_magnet.png");
+
+        let book = task("三体.epub");
+        assert_eq!(icon_for(&book), "thunder/fic_bookepub.png");
+
+        for icon in [
+            icon_for(&torrent),
+            icon_for(&magnet),
+            icon_for(&book),
+            icon_for(&task("unknown.zzz")),
+        ] {
+            assert!(
+                crate::assets::AppAssets.load(icon).ok().flatten().is_some(),
+                "embedded asset missing: {icon}"
+            );
+        }
     }
 
     #[test]

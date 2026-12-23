@@ -87,6 +87,7 @@ impl Shell {
                     if id != 0 {
                         self.selection.set(id);
                     }
+                    crate::show_main_window(cx);
                 }
                 crate::TrayAction::Pause(id) | crate::TrayAction::Cancel(id) => {
                     if let Some(at) = self.tasks.iter().position(|task| task.id == id) {

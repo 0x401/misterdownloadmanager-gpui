@@ -717,10 +717,12 @@ impl Shell {
         self.open_add_with(url, None, context, window, cx);
     }
     /// Options → General → "Offer to download links copied to the clipboard":
-    /// a newly copied link to a file type File types takes opens the Add sheet
-    /// with it, as the original opens its Download File Info. A copied list of
-    /// links is Add batch download's, not this; a text that hasn't changed
-    /// since the last look is never offered twice.
+    /// a newly copied file link whose type File types takes opens the Add
+    /// sheet with it, as the original opens its Download File Info; links the
+    /// other engines handle without a file extension — magnet links, video
+    /// pages and image-gallery pages — are offered too. A copied list of links
+    /// is Add batch download's, not this; a text that hasn't changed since the
+    /// last look is never offered twice.
     pub(crate) fn take_copied_link(
         &mut self,
         text: Option<String>,
@@ -742,11 +744,18 @@ impl Shell {
         if text.chars().any(char::is_whitespace) {
             return;
         }
-        let Ok(url) = mdm_core::address::parse_address(&text) else {
-            return;
-        };
-        if !mdm_engine::supported(&url) {
-            return;
+        let parsed = mdm_core::address::parse_address(&text).ok();
+        let torrent = is_torrent_link(&text);
+        let video = parsed.is_some() && looks_like_video(&text);
+        let gallery = is_gallery_link(&text);
+        if !torrent && !video && !gallery {
+            let Some(url) = parsed.as_ref().filter(|url| mdm_engine::supported(url)) else {
+                return;
+            };
+            let name = mdm_engine::naming::file_name(None, url);
+            if !self.settings.clipboard_offers(&name) {
+                return;
+            }
         }
         // A link the list already has, finished or not, is not offered again
         // (#2666): the panel would ask what the row already answers. Add URL
@@ -754,12 +763,8 @@ impl Shell {
         if self
             .tasks
             .iter()
-            .any(|task| mdm_core::address::same_download(&task.source, url.as_str()))
+            .any(|task| mdm_core::address::same_download(&task.source, &text))
         {
-            return;
-        }
-        let name = mdm_engine::naming::file_name(None, &url);
-        if !self.settings.clipboard_offers(&name) {
             return;
         }
         // One surface at a time: what is already open keeps the focus rather

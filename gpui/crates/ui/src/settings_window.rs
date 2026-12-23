@@ -116,6 +116,9 @@ pub(crate) fn close(cx: &mut App) {
 
 /// Brings the main window back to the front after the settings window closes.
 pub(crate) fn activate_main(cx: &mut App) {
+    if crate::is_main_window_hidden() {
+        return;
+    }
     let id = crate::MAIN_WINDOW_ID.load(Ordering::Relaxed);
     if let Some(handle) = cx
         .windows()

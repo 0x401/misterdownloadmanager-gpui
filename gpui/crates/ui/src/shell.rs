@@ -1679,16 +1679,34 @@ impl Shell {
         let minimize_to_tray = cx.observe_window_visibility(
             window,
             |this, visibility, window, _cx| {
-                if visibility.is_visible() || !this.settings.minimize_to_tray {
+                if visibility.is_visible()
+                    || !this.settings.minimize_to_tray
+                    || crate::is_main_window_hidden()
+                {
                     return;
                 }
                 #[cfg(target_os = "macos")]
                 if crate::macos_window::is_minimized(window) {
-                    crate::macos_window::deminiaturize(window);
+                    // Order it out while minimized: the shell stays alive in
+                    // the menu bar and show_main_window deminiaturizes it.
                     crate::close_main_window_to_tray(window);
                 }
             },
         );
+        // The traffic light with "Keep running when closing the window" on:
+        // order the window out instead of closing it, so the shell keeps its
+        // clipboard watch and downloads while hidden in the menu bar.
+        window.on_window_should_close(cx, |window, _cx| {
+            let close_to_tray = mdm_core::settings::load()
+                .map(|s| s.close_to_tray)
+                .unwrap_or(true);
+            if close_to_tray {
+                crate::close_main_window_to_tray(window);
+                false
+            } else {
+                true
+            }
+        });
         let mut shell = Self {
             route: start_route(),
             dark,

@@ -33,7 +33,9 @@ impl AddWindow {
                 // dialog has unwound; then hand the app back to the main window.
                 cx.defer_in(window, |_this, window, cx| {
                     window.remove_window();
-                    crate::settings_window::activate_main(cx);
+                    if !crate::is_main_window_hidden() {
+                        crate::settings_window::activate_main(cx);
+                    }
                 });
             }
             cx.notify();
@@ -179,6 +181,11 @@ pub(crate) fn close(cx: &mut App) {
 
 /// Gives the keyboard back to the main window after the New Task window closes.
 pub(crate) fn focus_main(focus: &FocusHandle, cx: &mut App) {
+    // The main window hidden in the menu bar stays hidden after the New Task
+    // window closes; bringing it back is the icon's or Dock's job.
+    if crate::is_main_window_hidden() {
+        return;
+    }
     let id = crate::MAIN_WINDOW_ID.load(Ordering::Relaxed);
     if id == 0 {
         return;

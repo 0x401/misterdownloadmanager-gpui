@@ -24,7 +24,7 @@
 4. **✅ 不适合 GPUI 的旧设置已删除**：`change_folder_on_last`（无运行时消费者）、`set_creation_date`（GPUI 引擎未传服务器时间）、`mark_downloads`（GPUI 没有来源标记实现）以及高级页恒禁用的 `mv2_extensions` 已移除。
 5. **✅ 声音事件“队列处理已开始/停止或完成”已修复**：按队列活跃状态（下载中/等待开始/重试/解压中）的切换触发 `QueueStarted` / `QueueStopped`，普通开始、全部暂停/恢复和定时任务都覆盖。实测完成一个下载时伪 `afplay` 依次收到 3 次调用（开始 + 完成 + 停止）。
 6. **✅ “删除下载前确认”选项已删除，Backspace 按标签决定行为**：`confirm_delete` 及其“不再询问”字段从设置/确认逻辑中移除；在“正在下载”“已完成”标签按 Backspace 直接把选中任务移入软件回收站（停止任务、保留本地文件、显示“已移动到回收站”），在“回收站”标签按 Backspace 弹出永久删除确认（默认勾选同时删除本地文件），确认后移除任务和文件。带文件删除（Shift+Delete / ⌘Backspace / 右键“删除任务及文件”）仍会先确认。
-7. **✅ “对复制到剪贴板的链接提示下载”按原逻辑生效，并改为独立窗口置前**：恢复按 `auto_types` 文件类型过滤的旧逻辑——实测复制 `http://127.0.0.1:8777/small.zip` 会弹出新建任务窗口，复制普通网页链接 `https://example.com/some/page` 不会弹；已有任务重复链接、多词文本、设置关闭时仍不会弹。新建任务对话框已从主窗口浮层改为独立的无标题栏、无红绿灯窗口；在主窗口后置、其他应用（Vivaldi）位于前台时复制符合条件的链接，应用和新建任务窗口会切到最前。
+7. **✅ “对复制到剪贴板的链接提示下载”按文件类型 + 磁力/视频/画册生效，并改为独立窗口置前**：文件链接仍按 `auto_types` 过滤（复制 `.../small.zip` 会弹，普通网页 `https://example.com/some/page` 不弹）；此外磁力链接、视频页面（如 YouTube 视频页）和画册页面（如 Flickr 相册）不受文件类型限制，也会弹出新建任务窗口（均已实测）。主窗口关闭到托盘/最小化到托盘后，Shell 窗口保留但隐藏，剪贴板监听继续运行：实测关闭或最小化后复制视频/文件链接，应用与新建任务窗口仍会切到最前，关闭新建任务窗口后主窗口保持隐藏；主窗口用第二实例唤醒可正常恢复。
 8. **✅ 重复链接处理 `duplicate_action=2` 已修复**：选择“覆盖现有文件”时会先停止旧任务（如需）、删除旧行/旧文件和 part/state 文件，再以同一文件名重新下载；实测旧文件写入哨兵内容后重新添加，最终只有一个 `small.bin` 且内容为新下载的 20000 字节，不再生成 `small (1).bin`。`0`（弹框）与 `1`（编号）保持有效。
 9. **✅ `add_auto_parse` 已确认有效（磁力链接场景）**：同一磁力链接在 `false` 时只显示新建任务、不查找节点；`true` 时立即显示“正在查找节点…”。注意 HTTP `.torrent` URL 目前按普通文件处理（不是 GPUI 的磁力/本地种子源）。
 10. **✅ 文案与默认值已同步**：`launch_on_startup` 中文改为“开机启动”、英文 `Launch at startup`；`start_immediately` 默认值由 `true` 改为 `false`，中英文新文案为“显示‘新建任务’对话框时立即开始下载”/`Start downloading immediately while displaying "New Task" dialog`。已在中文界面截图/OCR 和 i18n 目录核对。
@@ -37,7 +37,7 @@
 | --- | --- | --- | --- | --- |
 | 开机启动 | `launch_on_startup` | `false` | ⏭️ 按要求未测 | 中文文案已改为“开机启动”，英文为 `Launch at startup`；按要求不测试真实登录/重启，UI 写入路径保留。 |
 | 保留下载统计 | `stats_record` | `true` | ✅ 实际有效 | 下载一个小文件：`true` 时生成 `statistics.jsonl` 并写入 1 行；`false` 时没有该文件。 |
-| 对复制到剪贴板的链接提示下载 | `clipboard_autostart` | `true` | ✅ 实际有效 | 恢复按 `auto_types` 文件类型过滤：复制 `.../small.zip` 约 1 秒后弹出独立新建任务窗口，普通网页链接 `https://example.com/some/page` 不弹（实测）；外部应用在前台时窗口会置前。关闭后不弹、重新开启后弹出；重复链接和多词文本仍跳过。 |
+| 对复制到剪贴板的链接提示下载 | `clipboard_autostart` | `true` | ✅ 实际有效 | 文件链接按 `auto_types` 过滤（`.../small.zip` 弹出，普通网页 `https://example.com/some/page` 不弹）；磁力链接、视频页面、画册页面也识别并弹出独立新建任务窗口（实测 magnet、YouTube、Flickr、zip）。主窗口关闭/最小化到托盘后仍会弹出并置前；关闭后不弹、重新开启后弹出；重复链接和多词文本仍跳过。 |
 | 永久删除文件，不移入废纸篓 | `delete_for_good` | `false` | ⛔ 未完成实际验证 | 代码中 `trash_rows`/`remove_files_rows` 使用该字段选择永久删除或移入废纸篓；因系统废纸篓目录无读取权限，本轮无法区分文件被移入废纸篓还是永久删除。 |
 | 将隐私窗口下载保留在列表中 | `keep_private_downloads` | `false` | ✅ 实际有效 | 用 CLI `add --private` 下载：`false` 时下载文件存在但 `downloads.json` 条目为空（不保留在列表）；`true` 时条目保留为 `Complete`。 |
 | 最小化到通知区域 | `minimize_to_tray` | `true` | ⛔ 未完成实际验证 | 代码监听窗口可见性并在最小化时关闭到托盘；本轮未对真实最小化/托盘行为做端到端验证。 |
@@ -161,7 +161,7 @@
 
 ## 总结（2026-12-23 复测后）
 
-- **已修复并实测**：`speed_limit`（4 MB：不限速 1.39s vs 1 MB/s 5.45s）、`only_add_to_queue`（CLI 与新建任务均 `Queued`/0 请求；Start 后完成）、`sounds[2]`/`sounds[3]`（队列开始/停止随队列状态切换，完成下载共触发 3 次伪 `afplay`）、Backspace 按标签行为（正在下载/已完成移动到回收站；回收站弹确认后删除任务和文件）、`clipboard_autostart`（恢复 `auto_types` 过滤，普通网页链接不弹；独立新建任务窗口置前）、`duplicate_action=2`（哨兵文件被同名覆盖）、`add_auto_parse`（磁力链接 true 立即查节点、false 不查）。
+- **已修复并实测**：`speed_limit`（4 MB：不限速 1.39s vs 1 MB/s 5.45s）、`only_add_to_queue`（CLI 与新建任务均 `Queued`/0 请求；Start 后完成）、`sounds[2]`/`sounds[3]`（队列开始/停止随队列状态切换，完成下载共触发 3 次伪 `afplay`）、Backspace 按标签行为（正在下载/已完成移动到回收站；回收站弹确认后删除任务和文件）、`clipboard_autostart`（文件按 `auto_types` 过滤，并支持磁力/视频/画册；普通网页链接不弹；主窗口关闭或最小化到托盘后仍弹出独立新建任务窗口并置前）、`duplicate_action=2`（哨兵文件被同名覆盖）、`add_auto_parse`（磁力链接 true 立即查节点、false 不查）。
 - **文案与默认值**：`launch_on_startup` → “开机启动” / `Launch at startup`；`start_immediately` 默认 `false`，文案改为“显示‘新建任务’对话框时立即开始下载” / `Start downloading immediately while displaying "New Task" dialog`；中英文目录已同步。中文界面截图 OCR 已确认文案与选项增删。
 - **已删除**：`confirm_delete`、`show_duration`、`show_avg_speed`、`change_folder_on_last`、`set_creation_date`、`mark_downloads`、`mv2_extensions`。
 - **仍为部分/未端到端验证**：种子真实传输参数、浏览器扩展捕获规则、视频/yt-dlp 相关项、Debrid 外部账号、原生文件选择器、开机启动（按要求未测）；HTTP `.torrent` URL 仍按普通文件下载，未纳入磁力/本地种子解析。

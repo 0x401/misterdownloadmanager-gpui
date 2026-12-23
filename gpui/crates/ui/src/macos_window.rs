@@ -53,3 +53,39 @@ pub(crate) fn deminiaturize(window: &Window) {
         ];
     }
 }
+
+/// Hide the window to the menu-bar icon without closing it: the shell stays
+/// alive (its tick keeps watching the clipboard and the command channel) and
+/// the same window comes back with [`show`].
+pub(crate) fn hide(window: &Window) {
+    let Some(ns_window) = native_window(window) else {
+        return;
+    };
+    // SAFETY: `orderOut:` is an NSWindow method; nil is its documented sender.
+    unsafe {
+        let _: () = objc2::msg_send![
+            ns_window,
+            orderOut: std::ptr::null_mut::<objc2::runtime::AnyObject>()
+        ];
+    }
+}
+
+/// Bring a window hidden with [`hide`] back and make it key. A window that
+/// was minimized before it was hidden comes out of the Dock's minimized strip
+/// first.
+pub(crate) fn show(window: &Window) {
+    if is_minimized(window) {
+        deminiaturize(window);
+    }
+    let Some(ns_window) = native_window(window) else {
+        return;
+    };
+    // SAFETY: `makeKeyAndOrderFront:` is an NSWindow method; nil is its
+    // documented sender.
+    unsafe {
+        let _: () = objc2::msg_send![
+            ns_window,
+            makeKeyAndOrderFront: std::ptr::null_mut::<objc2::runtime::AnyObject>()
+        ];
+    }
+}

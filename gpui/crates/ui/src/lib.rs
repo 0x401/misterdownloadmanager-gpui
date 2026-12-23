@@ -162,6 +162,9 @@ const WINDOW_MIN_H: f32 = 560.0;
 /// The main window's platform id, 0 when it has no window. The menu-bar icon
 /// and Dock reopen need to tell it from the small downloads panel.
 static MAIN_WINDOW_ID: AtomicU64 = AtomicU64::new(0);
+/// The main window was hidden to the menu-bar icon (ordered out without
+/// closing), so the shell and its clipboard watch keep running.
+static MAIN_WINDOW_HIDDEN: AtomicBool = AtomicBool::new(false);
 /// A main window has been asked for but its builder has not run yet:
 /// `open_window` opens asynchronously, so a second request before then would
 /// stack another window unless it counts as open already.
@@ -176,24 +179,36 @@ pub fn has_main_window() -> bool {
 pub fn clear_main_window(id: u64) -> bool {
     if MAIN_WINDOW_ID.load(Ordering::Relaxed) == id {
         MAIN_WINDOW_ID.store(0, Ordering::Relaxed);
+        MAIN_WINDOW_HIDDEN.store(false, Ordering::Relaxed);
         true
     } else {
         false
     }
 }
 
-/// Close the main window on its way to the notification area (the minimize
-/// button while "Minimize to the notification area" is on). The window id is
-/// cleared first so the close hook does not treat it as the traffic light and
-/// quit; the tray icon and the next launch open a fresh list, downloads keep
-/// running in the process.
-pub(crate) fn close_main_window_to_tray(window: &mut Window) {
-    MAIN_WINDOW_ID.store(0, Ordering::Relaxed);
-    window.remove_window();
+/// Whether the main window is currently hidden in the menu-bar icon (still
+/// open as a window, so its shell keeps ticking).
+pub fn is_main_window_hidden() -> bool {
+    MAIN_WINDOW_HIDDEN.load(Ordering::Relaxed)
 }
 
-/// Hide the main window by closing it. The engines are process-wide, so the
-/// downloads carry on and a click on the icon opens the list again.
+/// Hide the main window to the notification area (the minimize button while
+/// "Minimize to the notification area" is on, or the traffic light while
+/// "Keep running when closing the window" is on). The window stays alive but
+/// ordered out, so the shell keeps ticking for the clipboard, the command
+/// channel and running downloads; [`show_main_window`] brings the same window
+/// back without rebuilding the list.
+pub(crate) fn close_main_window_to_tray(window: &mut Window) {
+    #[cfg(target_os = "macos")]
+    macos_window::hide(window);
+    #[cfg(not(target_os = "macos"))]
+    let _ = window;
+    MAIN_WINDOW_HIDDEN.store(true, Ordering::Relaxed);
+}
+
+/// Hide the main window to the menu-bar icon. The window is ordered out, not
+/// closed: the engines and the clipboard watch go on and the icon brings the
+/// same list back.
 pub fn close_main_window(cx: &mut App) -> bool {
     let id = MAIN_WINDOW_ID.load(Ordering::Relaxed);
     let Some(handle) = cx
@@ -205,12 +220,32 @@ pub fn close_main_window(cx: &mut App) -> bool {
         return false;
     };
     let closed = handle
-        .update(cx, |_, window, _| window.remove_window())
+        .update(cx, |_, window, _| close_main_window_to_tray(window))
         .is_ok();
-    if closed {
-        MAIN_WINDOW_ID.store(0, Ordering::Relaxed);
-    }
     closed
+}
+
+/// Shows the main window: brings a window hidden to the notification area
+/// back, or opens one when the process has none. Also raises the app.
+pub fn show_main_window(cx: &mut App) {
+    if !has_main_window() {
+        open_main_window(cx);
+        return;
+    }
+    let id = MAIN_WINDOW_ID.load(Ordering::Relaxed);
+    if let Some(handle) = cx
+        .windows()
+        .into_iter()
+        .find(|window| window.window_id().as_u64() == id)
+    {
+        let _ = handle.update(cx, |_, window, _| {
+            #[cfg(target_os = "macos")]
+            macos_window::show(window);
+            window.activate_window();
+        });
+        MAIN_WINDOW_HIDDEN.store(false, Ordering::Relaxed);
+    }
+    cx.activate(true);
 }
 
 /// Open the small downloads panel under the menu-bar icon. Returns false if
@@ -230,6 +265,7 @@ pub fn has_window(id: u64, cx: &mut App) -> bool {
 /// Opens the main window. Call after [`gpui_kit::init`].
 pub fn open_main_window(cx: &mut App) {
     if has_main_window() {
+        show_main_window(cx);
         return;
     }
     // The kit's components paint from its own theme: point it at this design
@@ -271,6 +307,7 @@ pub fn open_main_window(cx: &mut App) {
             window.window_handle().window_id().as_u64(),
             Ordering::Relaxed,
         );
+        MAIN_WINDOW_HIDDEN.store(false, Ordering::Relaxed);
         MAIN_WINDOW_OPENING.store(false, Ordering::Relaxed);
         // The downloads list takes the keys from the start, as a list view
         // does — otherwise the first arrow key goes nowhere until the user

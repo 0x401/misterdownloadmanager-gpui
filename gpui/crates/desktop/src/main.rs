@@ -18,12 +18,13 @@ use tray::TrayCmd;
 /// hidden, it is the whole program that steps out of the way (its downloads go
 /// on), and the next press brings the window back.
 fn toggle_window(hidden: &mut bool, cx: &mut App) {
-    if *hidden || !mdm_ui::has_main_window() {
-        if !mdm_ui::has_main_window() {
-            mdm_ui::open_main_window(cx);
-        }
+    if *hidden {
         cx.activate(true);
         *hidden = false;
+        return;
+    }
+    if !mdm_ui::has_main_window() || mdm_ui::is_main_window_hidden() {
+        mdm_ui::show_main_window(cx);
         return;
     }
     cx.hide();
@@ -37,11 +38,7 @@ fn toggle_window(hidden: &mut bool, cx: &mut App) {
 /// button all wake this process. `activate` alone only focuses an app with no
 /// windows, so the shell has to open one again.
 fn wake_window(cx: &mut App) {
-    if !mdm_ui::has_main_window() {
-        mdm_ui::open_main_window(cx);
-    } else {
-        cx.activate(true);
-    }
+    mdm_ui::show_main_window(cx);
 }
 
 /// A click on the menu-bar icon: the downloads panel, or show/hide the main
@@ -52,10 +49,10 @@ fn click_tray(anchor: Option<(f32, f32)>, cx: &mut App) {
         mdm_ui::toggle_tray_panel(cx, anchor);
         return;
     }
-    if mdm_ui::has_main_window() {
+    if mdm_ui::has_main_window() && !mdm_ui::is_main_window_hidden() {
         mdm_ui::close_main_window(cx);
     } else {
-        mdm_ui::open_main_window(cx);
+        mdm_ui::show_main_window(cx);
     }
 }
 

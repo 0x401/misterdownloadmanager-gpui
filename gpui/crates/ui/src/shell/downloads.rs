@@ -242,7 +242,6 @@ impl Shell {
             ids: vec![id],
             files: false,
             for_good: false,
-            dont_show: false,
             kind: ConfirmKind::Redownload(id),
             focus,
         });
@@ -275,6 +274,7 @@ impl Shell {
                 slot.replace_file = Some(path);
             }
             slot.status = Status::Queued;
+            slot.manual_queue = false;
             slot.done = 0;
             slot.rate = 0;
             slot.upload_rate = 0;
@@ -338,6 +338,7 @@ impl Shell {
             }
             if slot.status.is_active() || slot.status == Status::Queued {
                 slot.status = Status::Paused;
+                slot.manual_queue = false;
             }
             slot.retried = 0;
             slot.rate = 0;
@@ -373,6 +374,7 @@ impl Shell {
         if let Some(slot) = self.tasks.get_mut(at) {
             slot.retry = None;
             slot.waits_for_address = false;
+            slot.manual_queue = false;
         }
         if self.jobs().iter().any(|job| job.id() == task.id) {
             return;
@@ -450,6 +452,7 @@ impl Shell {
                             &applied,
                             &own,
                             connection_limit,
+                            limit,
                             cookies.as_deref(),
                             referer.as_deref(),
                             auth,
@@ -505,7 +508,7 @@ impl Shell {
         if task.trashed {
             return;
         }
-        if task.status.is_active() || task.status == Status::Queued {
+        if task.status.is_active() || (task.status == Status::Queued && !task.manual_queue) {
             self.stop_at(at, cx);
         } else {
             self.start_at(at, cx);
@@ -576,8 +579,9 @@ impl Shell {
             )
         }
     }
-    /// Delete / Shift+Delete: only settled rows go, and a delete with files
-    /// always asks — upstream never moves a file off the disk unasked (#1563).
+    /// Delete with files (Shift+Delete, ⌘Backspace, or the context menu's
+    /// "Remove with files"): always asks, because upstream never moves a file
+    /// off the disk unasked (#1563).
     pub(crate) fn ask_delete(
         &mut self,
         ids: Vec<u64>,
@@ -597,15 +601,50 @@ impl Shell {
             return;
         };
         let count = gone.len() as u64;
-        if files || self.settings.confirm_delete {
-            let text = Self::delete_question(count, first);
-            let finished = gone
-                .iter()
-                .filter(|task| task.status == Status::Done)
-                .count() as u64;
-            self.confirm_delete(text, ids, count, files, finished, window, cx);
+        let text = Self::delete_question(count, first);
+        let finished = gone
+            .iter()
+            .filter(|task| task.status == Status::Done)
+            .count() as u64;
+        self.confirm_delete(text, ids, count, files, finished, window, cx);
+    }
+    /// Plain Delete / Backspace: the current tab decides what it means.
+    /// Downloading / Finished move the selected rows to the software recycle
+    /// bin untouched; the recycle-bin tab asks before deleting them for good
+    /// (like its row action and "Empty recycle bin").
+    pub(crate) fn backspace_selected(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let ids = self.selection.ids().to_vec();
+        if ids.is_empty() {
+            return;
+        }
+        if matches!(self.view(), View::Trash) {
+            let trashed: Vec<u64> = ids
+                .into_iter()
+                .filter(|id| {
+                    self.tasks
+                        .iter()
+                        .any(|task| task.id == *id && task.trashed)
+                })
+                .collect();
+            if !trashed.is_empty() {
+                self.confirm_trash_delete(trashed, window, cx);
+            }
         } else {
-            self.remove_rows(&ids, cx);
+            let live: Vec<u64> = ids
+                .into_iter()
+                .filter(|id| {
+                    self.tasks
+                        .iter()
+                        .any(|task| task.id == *id && !task.trashed)
+                })
+                .collect();
+            if !live.is_empty() {
+                self.move_to_trash(&live, cx);
+            }
         }
     }
     /// The selected rows, with their files only when the user asked for them.
@@ -1107,7 +1146,12 @@ impl Shell {
             }
             ("space", false) => self.toggle_selected(cx),
             // Shift+Delete asks with the file box ticked, as upstream does.
-            ("delete", _) | ("backspace", _) => self.delete_selected(shift, window, cx),
+            ("delete", _) | ("backspace", _) if shift => {
+                self.delete_selected(true, window, cx)
+            }
+            // Plain Delete / Backspace follows the tab: Downloading / Finished
+            // move to the recycle bin, Recycle bin asks before deleting.
+            ("delete", _) | ("backspace", _) => self.backspace_selected(window, cx),
             _ => {}
         }
     }
@@ -1127,8 +1171,10 @@ impl Shell {
     pub(crate) fn start_download(&mut self, url: String, checksum: String, cx: &mut Context<Self>) {
         // A link from a second launch is one the person added by hand.
         let agent = self.own_user_agent();
+        let manual = self.settings.only_add_to_queue;
         self.queue_download(
-            url, checksum, None, None, None, None, None, None, false, None, None, agent, cx,
+            url, checksum, None, None, None, None, None, None, false, None, None, agent, manual,
+            cx,
         );
     }
 
@@ -1153,6 +1199,7 @@ impl Shell {
         proxy: Option<String>,
         proxy_pac: Option<String>,
         user_agent: Option<String>,
+        manual_queue: bool,
         cx: &mut Context<Self>,
     ) {
         // Magnets never bypass the Add sheet: even a link from another launch
@@ -1185,10 +1232,14 @@ impl Shell {
         row.source = url;
         row.host = host_of(&row.source);
         row.status = Status::Queued;
+        row.manual_queue = manual_queue;
         self.selection.set(id);
         self.tasks.insert(0, row);
         self.persist();
-        self.pump(cx);
+        if !manual_queue {
+            self.pump(cx);
+        }
+        cx.notify();
     }
     /// Start a video download from the quality the user picked. The row goes
     /// into the same list as ordinary downloads; only its engine differs.
@@ -1627,7 +1678,10 @@ impl Shell {
             .iter()
             .enumerate()
             .filter(|(_, task)| {
-                !task.trashed && task.status == Status::Queued && !task.source.is_empty()
+                !task.trashed
+                    && task.status == Status::Queued
+                    && !task.manual_queue
+                    && !task.source.is_empty()
             })
             .filter(|(_, task)| !self.jobs().iter().any(|job| job.id() == task.id))
             .map(|(ix, _)| ix)
@@ -1703,6 +1757,7 @@ impl Shell {
                     auth,
                     unlocker,
                     self.settings.ignore_mtime,
+                    limit,
                 ),
                 None => self.runner.start(
                     id,
@@ -1719,6 +1774,7 @@ impl Shell {
                     auth,
                     unlocker,
                     self.settings.ignore_mtime,
+                    limit,
                 ),
             };
             match start_result {
@@ -1727,12 +1783,14 @@ impl Shell {
                     self.jobs().push(job);
                     self.tasks[ix].status = Status::Connecting;
                     self.tasks[ix].waits_for_address = false;
+                    self.tasks[ix].manual_queue = false;
                     active += 1;
                     started = true;
                 }
                 Err(why) => {
                     eprintln!("download did not start: {why}");
                     self.tasks[ix].status = Status::Failed;
+                    self.tasks[ix].manual_queue = false;
                     self.tasks[ix].error = Some(why);
                     started = true;
                 }
@@ -3805,7 +3863,8 @@ impl Shell {
     pub(crate) fn start_all_visible(&mut self, cx: &mut Context<Self>) {
         for ix in self.visible() {
             if let Some(task) = self.tasks.get(ix)
-                && matches!(task.status, Status::Paused | Status::Failed)
+                && (matches!(task.status, Status::Paused | Status::Failed)
+                    || (task.status == Status::Queued && task.manual_queue))
             {
                 self.start_at(ix, cx);
             }
@@ -4135,13 +4194,16 @@ impl Shell {
         let has_rows = !visible.is_empty();
         let has_idle = visible.iter().any(|ix| {
             self.tasks.get(*ix).is_some_and(|task| {
-                !task.trashed && matches!(task.status, Status::Paused | Status::Failed)
+                !task.trashed
+                    && (matches!(task.status, Status::Paused | Status::Failed)
+                        || (task.status == Status::Queued && task.manual_queue))
             })
         });
         let has_active = visible.iter().any(|ix| {
             self.tasks.get(*ix).is_some_and(|task| {
                 !task.trashed
-                    && (task.status.is_active() || task.status == Status::Queued)
+                    && (task.status.is_active()
+                        || (task.status == Status::Queued && !task.manual_queue))
             })
         });
         // 已完成 keeps its filter usable even when a filter shows nothing, as
@@ -4848,7 +4910,7 @@ impl Shell {
                     })
                     .collect();
                 if !live.is_empty() {
-                    self.ask_delete(live, false, window, cx);
+                    self.move_to_trash(&live, cx);
                 }
             }
             MenuAction::TaskDetails => {

@@ -246,6 +246,7 @@ impl Shell {
             return fail("not an address MDM downloads".into());
         }
         let name = a.out.as_deref().map(safe_name).filter(|s| !s.is_empty());
+        let manual = !a.pause && self.settings.only_add_to_queue;
         self.queue_download(
             parsed.to_string(),
             a.checksum.clone().unwrap_or_default(),
@@ -264,6 +265,7 @@ impl Shell {
             a.proxy.clone(),
             None,
             None,
+            manual,
             cx,
         );
         let id = self.next_id;

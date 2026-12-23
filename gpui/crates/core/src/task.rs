@@ -423,6 +423,11 @@ pub struct Task {
     /// Saved with the list, and cleared as it starts again.
     #[serde(default)]
     pub waits_for_address: bool,
+    /// Added with Options → Downloads → "Do not start downloading, only add
+    /// files to the queue": it waits in the queue until the user starts it
+    /// (or presses Start all). Saved with the list.
+    #[serde(default)]
+    pub manual_queue: bool,
     /// Bytes per second this row is sending to peers (torrents only; the
     /// list's "Upload speed" column). Not saved: the session reports it again.
     #[serde(skip)]
@@ -499,6 +504,7 @@ impl Task {
             transient: false,
             retry_after: None,
             waits_for_address: false,
+            manual_queue: false,
             upload_rate: 0,
             active_ms: 0,
             replace_file: None,

@@ -62,10 +62,11 @@ impl Job {
         auth: Option<(String, String)>,
         unlocker: Option<std::sync::Arc<dyn mdm_engine::Unlocker>>,
         ignore_mtime: bool,
+        speed_limit: Option<u64>,
     ) -> Result<Job, String> {
         Self::start_with(
             id, url, dir, None, connections, proxy, checksum, applied, own, cookies, referer,
-            post, auth, unlocker, ignore_mtime,
+            post, auth, unlocker, ignore_mtime, speed_limit,
         )
     }
 
@@ -89,6 +90,7 @@ impl Job {
         auth: Option<(String, String)>,
         unlocker: Option<std::sync::Arc<dyn mdm_engine::Unlocker>>,
         ignore_mtime: bool,
+        speed_limit: Option<u64>,
     ) -> Result<Job, String> {
         Self::start_with(
             id,
@@ -106,6 +108,7 @@ impl Job {
             auth,
             unlocker,
             ignore_mtime,
+            speed_limit,
         )
     }
 
@@ -126,6 +129,7 @@ impl Job {
         auth: Option<(String, String)>,
         unlocker: Option<std::sync::Arc<dyn mdm_engine::Unlocker>>,
         ignore_mtime: bool,
+        speed_limit: Option<u64>,
     ) -> Result<Job, String> {
         // A site or the clipboard may hand over a bare host or a protocol-relative
         // link. Read it the way a browser would instead of failing on the url
@@ -159,6 +163,7 @@ impl Job {
             auth,
             unlocker,
             ignore_mtime,
+            speed_limit,
         )?;
         let connections = options.max_connections;
         let download = Download::start(req, options);
@@ -187,6 +192,7 @@ impl Job {
         applied: &Applied,
         own: &OwnRequest,
         limit: u32,
+        speed_limit: Option<u64>,
         cookies: Option<&str>,
         referer: Option<&str>,
         auth: Option<(String, String)>,
@@ -223,6 +229,7 @@ impl Job {
             proxy: engine_proxy(proxy),
             checksum: mdm_engine::verify::Hash::parse(checksum),
             mirrors: own.mirror_urls(),
+            speed_limit,
             replace_existing,
             ..Options::default()
         };
@@ -375,6 +382,7 @@ fn build_request(
     auth: Option<(String, String)>,
     unlocker: Option<std::sync::Arc<dyn mdm_engine::Unlocker>>,
     ignore_mtime: bool,
+    speed_limit: Option<u64>,
 ) -> Result<(Request, Options), String> {
     let mut headers = Vec::new();
     if let Some(cookies) = cookies {
@@ -405,6 +413,7 @@ fn build_request(
         proxy: engine_proxy(proxy),
         checksum: mdm_engine::verify::Hash::parse(checksum),
         ignore_mtime,
+        speed_limit,
         // A Redownload keeps the old file until the new copy completes (#1698).
         replace_existing: replace_at.is_some(),
         // Mirrors (#2429): other addresses of the same file.
@@ -587,11 +596,12 @@ impl Runner {
         auth: Option<(String, String)>,
         unlocker: Option<std::sync::Arc<dyn mdm_engine::Unlocker>>,
         ignore_mtime: bool,
+        speed_limit: Option<u64>,
     ) -> Result<Job, String> {
         let _inside = self.rt.enter();
         Job::start(
             id, url, dir, connections, proxy, checksum, applied, own, cookies, referer, post,
-            auth, unlocker, ignore_mtime,
+            auth, unlocker, ignore_mtime, speed_limit,
         )
     }
 
@@ -614,11 +624,12 @@ impl Runner {
         auth: Option<(String, String)>,
         unlocker: Option<std::sync::Arc<dyn mdm_engine::Unlocker>>,
         ignore_mtime: bool,
+        speed_limit: Option<u64>,
     ) -> Result<Job, String> {
         let _inside = self.rt.enter();
         Job::start_replacing(
             id, url, dir, replace_at, connections, proxy, checksum, applied, own, cookies, referer,
-            post, auth, unlocker, ignore_mtime,
+            post, auth, unlocker, ignore_mtime, speed_limit,
         )
     }
 
@@ -633,6 +644,7 @@ impl Runner {
         applied: &Applied,
         own: &OwnRequest,
         limit: u32,
+        speed_limit: Option<u64>,
         cookies: Option<&str>,
         referer: Option<&str>,
         auth: Option<(String, String)>,
@@ -647,6 +659,7 @@ impl Runner {
             applied,
             own,
             limit,
+            speed_limit,
             cookies,
             referer,
             auth,
@@ -695,6 +708,7 @@ impl Runner {
             auth,
             unlocker,
             ignore_mtime,
+            None,
         )?;
         let expect = mdm_engine::FreshExpect {
             state_file,
@@ -819,6 +833,7 @@ mod tests {
                 None,
                 None,
                 false,
+                None,
             )
             .unwrap();
         let mut done = false;

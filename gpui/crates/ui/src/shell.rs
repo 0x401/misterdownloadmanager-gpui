@@ -507,6 +507,9 @@ pub struct Shell {
     /// A download finished since anything last started: Options → Downloads →
     /// "Exit MDM when all downloads finish" waits for one of these (#2487).
     pub(crate) all_done_pending: bool,
+    /// Anything is downloading or queued to start: the "Queue processing
+    /// started / stopped" sound events follow this state's transitions.
+    pub(crate) queue_active: bool,
     /// The ten-second countdown before "Exit MDM when all downloads finish"
     /// exits (#2487): a Cancel keeps MDM open.
     pub(crate) exit_when: mdm_core::exitwhen::ExitWhen,
@@ -1734,6 +1737,7 @@ impl Shell {
             held_popups: Vec::new(),
             previews: Vec::new(),
             all_done_pending: false,
+            queue_active: false,
             exit_when: mdm_core::exitwhen::ExitWhen::new(),
             exit_left: None,
             exit_focus: cx.focus_handle(),
@@ -2086,6 +2090,7 @@ impl Shell {
                         shell.tick_durations();
                         shell.publish_snapshot();
                         shell.tick_schedule(cx);
+                        shell.update_queue_sounds();
                         shell.exit_if_all_done(window, cx);
                         // Options → General: a link copied to the clipboard is
                         // offered for download, about once a second. Only a
@@ -2255,7 +2260,6 @@ impl Shell {
             self.schedule_remaining = None;
             self.schedule_error = None;
             self.persist_settings();
-            self.play_event_sound(mdm_core::settings::SoundEvent::QueueStarted);
             self.start_all_tasks(cx);
             self.show_toast(tr("Scheduled task started all downloads"), ToastKind::Success, cx);
             cx.notify();
@@ -2348,6 +2352,29 @@ impl Shell {
         if let Some(file) = self.settings.sound(event) {
             play_sound(file);
         }
+    }
+
+    /// Options → Sounds' queue events: "Queue processing started" when work
+    /// begins, "Queue processing stopped/finished" when nothing is left
+    /// downloading, waiting to start or being unpacked. Held queue-only rows
+    /// (`manual_queue`) don't count as started.
+    pub(crate) fn update_queue_sounds(&mut self) {
+        let running = self.extracts_running > 0
+            || self.tasks.iter().any(|task| {
+                !task.trashed
+                    && (task.is_downloading()
+                        || (task.status == Status::Queued && !task.manual_queue)
+                        || task.retry.is_some())
+            });
+        if running == self.queue_active {
+            return;
+        }
+        self.queue_active = running;
+        self.play_event_sound(if running {
+            mdm_core::settings::SoundEvent::QueueStarted
+        } else {
+            mdm_core::settings::SoundEvent::QueueStopped
+        });
     }
 
     /// Writes the window's place at most every couple of seconds: a drag sends

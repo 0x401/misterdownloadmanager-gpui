@@ -166,9 +166,9 @@ pub struct Settings {
     /// With "Show start download dialog" off: add without starting.
     #[serde(default)]
     pub only_add_to_queue: bool,
-    /// Start a download behind its Download File Info dialog once its name
-    /// and folder are known (MDM's own; off on Android).
-    #[serde(default = "on_by_default")]
+    /// Start a download behind the New Task dialog once its name and folder
+    /// are known (MDM's own; off by default).
+    #[serde(default)]
     pub start_immediately: bool,
     /// MDM's own: parse torrent and video links while they are typed or
     /// pasted into the new-task dialog. Off by default (Thunder parses after
@@ -209,14 +209,6 @@ pub struct Settings {
     /// automatic one (the default browser's).
     #[serde(default)]
     pub user_agent: String,
-    /// Show the optional "Download duration" column, hidden by default as in
-    /// the original (#2116).
-    #[serde(default)]
-    pub show_duration: bool,
-    /// Show the optional "Average speed" column, hidden by default too and
-    /// drawn right after the duration (#2782).
-    #[serde(default)]
-    pub show_avg_speed: bool,
     /// The sound for each event, in the order the original's Options → Sounds
     /// lists them: a download completes, a download fails, the queue starts,
     /// the queue stops or finishes. On with an empty file plays nothing.
@@ -291,18 +283,6 @@ pub struct Settings {
     /// Files smaller than this many KB stay with the browser (File types).
     #[serde(default)]
     pub capture_min_kb: u64,
-    /// The folder a new download starts from follows its last choice
-    /// (Options → Save to).
-    #[serde(default = "default_change_folder_on_last")]
-    pub change_folder_on_last: bool,
-    /// Write the file's modification time from the server as its creation time
-    /// too (Options → Save to).
-    #[serde(default)]
-    pub set_creation_date: bool,
-    /// Mark downloads as coming from the internet, where the OS supports it
-    /// (Options → Save to).
-    #[serde(default = "default_mark_downloads")]
-    pub mark_downloads: bool,
     /// How downloads reach the network.
     pub proxy: ProxySettings,
     /// The window's last place and size: `(x, y, width, height)` in logical
@@ -345,8 +325,6 @@ pub struct Settings {
     /// The `token:` secret every caller must send. Filled on first enable.
     #[serde(default)]
     pub aria2_token: String,
-    /// Ask before putting a download (and its file) in the trash.
-    pub confirm_delete: bool,
     /// Options → General (#2661): a finished file deleted with its download
     /// is deleted for good, never sent to the Recycle Bin (the Trash). Off:
     /// it goes to the bin where its drive has one. The delete question says
@@ -526,16 +504,10 @@ pub struct Settings {
     /// stays in the Dock.
     #[serde(default = "on_by_default")]
     pub minimize_to_tray: bool,
-    /// Offer a link copied to the clipboard for download when its file type is
-    /// one Options → File types takes (the original's General page, on by
-    /// default there).
+    /// Offer a link copied to the clipboard for download (the original's
+    /// General page, on by default there).
     #[serde(default = "on_by_default")]
     pub clipboard_autostart: bool,
-    /// The original's "Extend the availability of Manifest 2 Chrome
-    /// extensions", which it shows greyed (D-021): kept so the page matches.
-    /// Nothing reads it; the extension is Manifest 3.
-    #[serde(default = "on_by_default")]
-    pub mv2_extensions: bool,
     /// Let the browser extension hand downloads over at all (the capture rules
     /// the native host reads). Off keeps every download in the browser.
     #[serde(default = "on_by_default")]
@@ -613,7 +585,7 @@ pub enum SoundEvent {
     Done,
     /// A download fails.
     Failed,
-    /// The queue starts at its scheduled time.
+    /// Work starts in the download queue.
     QueueStarted,
     /// The queue stops, or every download in it finishes.
     QueueStopped,
@@ -774,17 +746,6 @@ pub fn default_auto_types() -> String {
     mdm_ipc::capture::DEFAULT_AUTO_TYPES.to_owned()
 }
 
-/// The original starts a new download from the folder chosen last time.
-fn default_change_folder_on_last() -> bool {
-    true
-}
-
-/// The original marks downloads so the operating system knows where they
-/// came from (Gatekeeper, SmartScreen, file managers).
-fn default_mark_downloads() -> bool {
-    true
-}
-
 impl Settings {
     /// Stop handing this host's downloads to us, as the extension's toolbar
     /// button asks. Returns true when the list changed.
@@ -833,7 +794,7 @@ impl Default for Settings {
             show_complete: true,
             hold_popups: true,
             only_add_to_queue: false,
-            start_immediately: true,
+            start_immediately: false,
             add_auto_parse: false,
             recent_add_dirs: Vec::new(),
             queue_panel_later: true,
@@ -843,8 +804,6 @@ impl Default for Settings {
             exit_when_all_done: false,
             duplicate_action: 0,
             user_agent: String::new(),
-            show_duration: false,
-            show_avg_speed: false,
             sounds: default_sounds(),
             auto_extract: false,
             keep_archive: true,
@@ -868,14 +827,10 @@ impl Default for Settings {
             excluded_addresses: Vec::new(),
             one_folder: false,
             capture_min_kb: 0,
-            change_folder_on_last: default_change_folder_on_last(),
-            set_creation_date: false,
-            mark_downloads: default_mark_downloads(),
             proxy: ProxySettings::default(),
             window: None,
             dark_mode: None,
             start_checks_off: Vec::new(),
-            confirm_delete: true,
             delete_for_good: false,
             launch_on_startup: false,
             stats_record: true,
@@ -924,7 +879,6 @@ impl Default for Settings {
             tray_panel: default_tray_panel(),
             minimize_to_tray: true,
             clipboard_autostart: true,
-            mv2_extensions: true,
             advanced_integration: true,
             browsers: default_browsers(),
             show_start_dialog: true,
@@ -1112,13 +1066,6 @@ impl Settings {
         (self.speed_limit > 0).then_some(self.speed_limit)
     }
 
-    /// Does a link to `file_name` copied to the clipboard get offered for
-    /// download? Read as the original reads it: the file types File types
-    /// takes, but never the browser-only ones a bare `*` would drag in.
-    pub fn clipboard_offers(&self, file_name: &str) -> bool {
-        mdm_ipc::capture::clipboard_type(&self.auto_types, file_name)
-    }
-
     /// Does the browser `name` hand its downloads over? A browser the list
     /// does not name is captured from, as the original's capture rules have it.
     pub fn browser_captured(&self, name: &str) -> bool {
@@ -1273,7 +1220,6 @@ impl Settings {
             "exit_when_all_done" => self.exit_when_all_done,
             "duplicate_action" => self.duplicate_action,
             "user_agent" => &self.user_agent,
-            "confirm_delete" => self.confirm_delete,
             "delete_for_good" => self.delete_for_good,
             "launch_on_startup" => self.launch_on_startup,
             "automation_api" => self.automation_api,
@@ -1284,7 +1230,6 @@ impl Settings {
             "tray_panel" => self.tray_panel,
             "minimize_to_tray" => self.minimize_to_tray,
             "clipboard_autostart" => self.clipboard_autostart,
-            "mv2_extensions" => self.mv2_extensions,
             // The capture rules the browser extension's native host reads from
             // this same file, a change applying to the next download.
             "advanced_integration" => self.advanced_integration,
@@ -1300,9 +1245,6 @@ impl Settings {
             // Upstream saves `keep_private_downloads` under its old key.
             "keep_private_list" => self.keep_private_downloads,
             "one_folder" => self.one_folder,
-            "change_folder_on_last" => self.change_folder_on_last,
-            "set_creation_date" => self.set_creation_date,
-            "mark_downloads" => self.mark_downloads,
             "speed_bits" => self.speed_bits,
             "video_chapters" => self.video_chapters,
             "video_split_chapters" => self.video_split_chapters,
@@ -1432,7 +1374,6 @@ impl Settings {
             "exit_when_all_done" => exit_when_all_done,
             "duplicate_action" => duplicate_action,
             "user_agent" => user_agent,
-            "confirm_delete" => confirm_delete,
             "delete_for_good" => delete_for_good,
             "launch_on_startup" => launch_on_startup,
             "automation_api" => automation_api,
@@ -1443,7 +1384,6 @@ impl Settings {
             "tray_panel" => tray_panel,
             "minimize_to_tray" => minimize_to_tray,
             "clipboard_autostart" => clipboard_autostart,
-            "mv2_extensions" => mv2_extensions,
             "advanced_integration" => advanced_integration,
             "browsers" => browsers,
             "show_start_dialog" => show_start_dialog,
@@ -1455,9 +1395,6 @@ impl Settings {
             "capture_opened" => capture_opened,
             "show_hide_hotkey" => show_hide_hotkey,
             "one_folder" => one_folder,
-            "change_folder_on_last" => change_folder_on_last,
-            "set_creation_date" => set_creation_date,
-            "mark_downloads" => mark_downloads,
             "speed_bits" => speed_bits,
             "video_chapters" => video_chapters,
             "video_split_chapters" => video_split_chapters,
@@ -1754,7 +1691,7 @@ mod tests {
             show_complete: false,
             hold_popups: false,
             only_add_to_queue: true,
-            start_immediately: false,
+            start_immediately: true,
             add_auto_parse: false,
             recent_add_dirs: vec![PathBuf::from("/tmp/somewhere-else")],
             queue_panel_later: false,
@@ -1764,8 +1701,6 @@ mod tests {
             exit_when_all_done: true,
             duplicate_action: 2,
             user_agent: "Mozilla/5.0 (test)".into(),
-            show_duration: true,
-            show_avg_speed: true,
             sounds: default_sounds(),
             auto_extract: true,
             keep_archive: false,
@@ -1789,13 +1724,9 @@ mod tests {
             excluded_addresses: vec!["https://example.org/invoice".into()],
             one_folder: true,
             capture_min_kb: 50,
-            change_folder_on_last: false,
-            set_creation_date: true,
-            mark_downloads: false,
             proxy: ProxySettings::default(),
             window: Some((100.0, 80.0, 1180.0, 760.0)),
             dark_mode: Some(true),
-            confirm_delete: false,
             delete_for_good: true,
             launch_on_startup: true,
             stats_record: false,
@@ -1854,7 +1785,6 @@ mod tests {
             tray_panel: true,
             minimize_to_tray: false,
             clipboard_autostart: false,
-            mv2_extensions: false,
             advanced_integration: false,
             browsers: vec![("Google Chrome".into(), false)],
             show_start_dialog: false,
@@ -2110,7 +2040,6 @@ mod tests {
         settings.torrent_port = 51413;
         settings.delete_for_good = true;
         // Values both programs already agree on: not written again.
-        settings.confirm_delete = true;
         settings.torrent_extra_trackers = vec!["udp://x.test:80".into()];
 
         // What the original had: its own language key, a folder of its own for
@@ -2132,7 +2061,7 @@ mod tests {
         assert_eq!(patch["speed_limit_kb"], 5120);
         assert_eq!(patch["torrent_port"], 51413);
         assert_eq!(patch["delete_for_good"], true);
-        // Untouched values are not written again.
+        // Removed options and untouched values are not written again.
         assert!(!patch.contains_key("confirm_delete"));
         assert!(!patch.contains_key("torrent_extra_trackers"));
         let dirs = patch["category_dirs"].as_array().unwrap();
@@ -2387,5 +2316,15 @@ mod tests {
         assert_eq!(own.torrent_upload_limit(), Some(100 * 1024));
         own.torrent_upload_on = false;
         assert_eq!(own.torrent_upload_limit(), None);
+    }
+}
+
+#[cfg(test)]
+mod default_choices_tests {
+    use super::Settings;
+
+    #[test]
+    fn new_installs_do_not_start_downloads_behind_the_dialog() {
+        assert!(!Settings::default().start_immediately);
     }
 }

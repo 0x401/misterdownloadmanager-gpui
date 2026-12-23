@@ -85,7 +85,6 @@
 	aria2 RPC	aria2 RPC
 	As in Options	As in Options
 	Ascending	Ascending
-	Ask before deleting downloads	Ask before deleting downloads
 	Asked at once; forgotten once the torrent engine stops.	Asked at once; forgotten once the torrent engine stops.
 	Asking the service...	Asking the service...
 	association	association
@@ -138,7 +137,6 @@
 	Category folder rules	Category folder rules
 	Category properties	Category properties
 	Certificate (SHA-256)	Certificate (SHA-256)
-	Change folder for "{category}" category on last selected	Change folder for "{category}" category on last selected
 	Channel	Channel
 	chapters	chapters
 	Check again	Check again
@@ -166,7 +164,6 @@
 	Compressed	Compressed
 	concurrent	concurrent
 	Confirm	Confirm
-	Confirm before deleting downloads	Confirm before deleting downloads
 	Connect over uTP too (UDP)	Connect over uTP too (UDP)
 	Connecting...	Connecting...
 	Connection	Connection
@@ -289,7 +286,6 @@
 	Export unfinished download	Export unfinished download
 	Export unfinished download...	Export unfinished download...
 	Export...	Export...
-	Extend the availability of Manifest 2 Chrome extensions	Extend the availability of Manifest 2 Chrome extensions
 	Extension	Extension
 	Extensions separated by spaces, for example MP4 MKV R0*	Extensions separated by spaces, for example MP4 MKV R0*
 	Extract	Extract
@@ -414,7 +410,7 @@
 	Last 7 days	Last 7 days
 	Later	Later
 	later	later
-	Launch Mister Download Manager on startup	Launch Mister Download Manager on startup
+	Launch at startup	Launch at startup
 	Leave magnet links to another program	Leave magnet links to another program
 	Let phones and computers on the local network control MDM	Let phones and computers on the local network control MDM
 	Limit uploading for all torrents to	Limit uploading for all torrents to
@@ -436,8 +432,6 @@
 	Manifest	Manifest
 	Manual proxy/socks configuration	Manual proxy/socks configuration
 	Map the port on the router (UPnP)	Map the port on the router (UPnP)
-	Mark downloaded files	Mark downloaded files
-	Mark downloaded files as coming from the internet	Mark downloaded files as coming from the internet
 	Maximum	Maximum
 	Maximum number of connections	Maximum number of connections
 	Maximum number of downloads at the same time	Maximum number of downloads at the same time
@@ -699,7 +693,6 @@
 	Sent	Sent
 	Server	Server
 	Set a secret first	Set a secret first
-	Set file creation date as provided by the server	Set file creation date as provided by the server
 	Set it up	Set it up
 	Set the file's creation date	Set the file's creation date
 	Setting	Setting
@@ -717,7 +710,6 @@
 	Show	Show
 	Show a dialog and ask what to do.	Show a dialog and ask what to do.
 	Show a download button over videos in browsers	Show a download button over videos in browsers
-	Show average speed	Show average speed
 	Show download complete dialog	Show download complete dialog
 	Show download progress	Show download progress
 	Show download speeds in bits per second (Mbit/s)	Show download speeds in bits per second (Mbit/s)
@@ -727,7 +719,6 @@
 	Show speeds in bits per second	Show speeds in bits per second
 	Show start download dialog	Show start download dialog
 	Show the start download dialog	Show the start download dialog
-	Show time taken in the list	Show time taken in the list
 	Shut down	Shut down
 	Sign in in the browser	Sign in in the browser
 	Site	Site
@@ -765,8 +756,7 @@
 	Start	Start
 	start	start
 	Start all	Start all
-	Start downloading immediately while displaying "Download File Info" dialog	Start downloading immediately while displaying "Download File Info" dialog
-	Start downloading immediately while displaying Download File Info	Start downloading immediately while displaying Download File Info
+	Start downloading immediately while displaying "New Task" dialog	Start downloading immediately while displaying "New Task" dialog
 	Start main download queue	Start main download queue
 	Start now	Start now
 	Start task	Start task
@@ -1116,7 +1106,6 @@ menu	Share limits...	Share limits...
 	Advanced	Advanced
 	Transfer	Transfer
 	Download location	Download location
-	Change folder to the last used folder	Change folder to the last used folder
 	Download mode	Download mode
 	Select save folder	Select save folder
 	No speed limit	No speed limit

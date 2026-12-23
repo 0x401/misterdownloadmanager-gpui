@@ -10,7 +10,7 @@ use gpui_kit_modern::components::input::{TextArea as Textarea, TextInput as Inpu
 use gpui_kit_modern::components::settings::{NumberFieldOptions, SettingField, SettingItem};
 use gpui_kit_modern::components::switch::Switch;
 use gpui_kit_modern::components::tabs::{Tab, TabBar};
-use mdm_core::i18n::{t as tr, tc};
+use mdm_core::i18n::t as tr;
 
 use super::*;
 
@@ -319,12 +319,12 @@ pub(crate) fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
         // system's, and the original greys the switch without a sentence.
         row_item(
             entity.clone(),
-            tr("Launch Mister Download Manager on startup"),
+            tr("Launch at startup"),
             vec![tr("System"), "LaunchAgent", tr("autostart")],
             |shell, _t, cx| {
                 let portable = mdm_core::store::portable_dir().is_some();
                 Switch::new("launch-startup")
-                    .accessibility_label(tr("Launch Mister Download Manager on startup"))
+                    .accessibility_label(tr("Launch at startup"))
                     .checked(!portable && shell.settings.launch_on_startup)
                     .disabled(portable)
                     .on_change(cx.listener(|this, on: &bool, _, cx| {
@@ -350,35 +350,12 @@ pub(crate) fn general_items(entity: Entity<Shell>) -> Vec<SettingItem> {
             |shell| shell.settings.clipboard_autostart,
             |shell, on| shell.settings.clipboard_autostart = on,
         ),
-        // The original shows it greyed (D-021): an IDM-era Chrome policy that
-        // has no meaning for a Manifest 3 extension. Shown, and greyed, here too.
-        row_item(
-            entity.clone(),
-            tr("Extend the availability of Manifest 2 Chrome extensions"),
-            vec![tr("Extension"), tr("Chrome"), tr("Manifest")],
-            |shell, _t, _cx| {
-                Switch::new("mv2-extensions")
-                    .accessibility_label(tr(
-                        "Extend the availability of Manifest 2 Chrome extensions",
-                    ))
-                    .checked(shell.settings.mv2_extensions)
-                    .disabled(true)
-                    .into_any_element()
-            },
-        ),
         switch_item(
             entity.clone(),
             tr("Use advanced browser integration"),
             vec![tr("Browser"), tr("Extension"), tr("capture")],
             |shell| shell.settings.advanced_integration,
             |shell, on| shell.settings.advanced_integration = on,
-        ),
-        switch_item(
-            entity.clone(),
-            tr("Confirm before deleting downloads"),
-            vec![tr("System"), tr("Confirm"), tr("Downloads")],
-            |shell| shell.settings.confirm_delete,
-            |shell, on| shell.settings.confirm_delete = on,
         ),
         // #2661: a finished file deleted with its download goes for good
         // instead of to the system's bin. The question before deleting says which.
@@ -871,7 +848,7 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
             ),
             switch_item(
                 entity.clone(),
-                tr("Start downloading immediately while displaying \"Download File Info\" dialog"),
+                tr("Start downloading immediately while displaying \"New Task\" dialog"),
                 vec![tr("early"), tr("start")],
                 |shell| shell.settings.start_immediately,
                 |shell, on| shell.settings.start_immediately = on,
@@ -966,25 +943,7 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
                         .into_any_element()
                 },
             ),
-            // MDM's own columns and video options: each a switch of its own.
-            switch_item(
-                entity.clone(),
-                tc("column", "Download duration"),
-                vec![tr("column"), tr("time")],
-                |shell| shell.settings.show_duration,
-                |shell, on| {
-                    shell.settings.show_duration = on;
-                },
-            ),
-            switch_item(
-                entity.clone(),
-                tc("column", "Average speed"),
-                vec![tr("column"), tr("Average speed"), tr("speed")],
-                |shell| shell.settings.show_avg_speed,
-                |shell, on| {
-                    shell.settings.show_avg_speed = on;
-                },
-            ),
+            // MDM's own video options: each a switch of its own.
             switch_item(
                 entity.clone(),
                 tr("Embed chapters"),
@@ -1475,36 +1434,12 @@ pub(crate) fn complex_items(
                 named_switch_item(
                     entity.clone(),
                     fmt(
-                        tr("Change folder for \"{category}\" category on last selected"),
-                        &[("category", &category)],
-                    ),
-                    vec![tr("Save to"), tr("Folder")],
-                    |shell| shell.settings.change_folder_on_last,
-                    |shell, on| shell.settings.change_folder_on_last = on,
-                ),
-                named_switch_item(
-                    entity.clone(),
-                    fmt(
                         tr("Save every download in \"{category}\" category's folder"),
                         &[("category", &category)],
                     ),
                     vec![tr("Save to"), tr("General")],
                     |shell| shell.settings.one_folder,
                     |shell, on| shell.settings.one_folder = on,
-                ),
-                named_switch_item(
-                    entity.clone(),
-                    tr("Set file creation date as provided by the server").to_owned(),
-                    vec![tr("Save to"), tr("Date")],
-                    |shell| shell.settings.set_creation_date,
-                    |shell, on| shell.settings.set_creation_date = on,
-                ),
-                named_switch_item(
-                    entity,
-                    tr("Mark downloaded files as coming from the internet").to_owned(),
-                    vec![tr("Save to"), "Gatekeeper"],
-                    |shell| shell.settings.mark_downloads,
-                    |shell, on| shell.settings.mark_downloads = on,
                 ),
             ]
         }

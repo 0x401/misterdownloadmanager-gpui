@@ -724,6 +724,7 @@ fn task_of(item: &Map<String, Value>) -> Task {
     row.private = flag(item, "private_window");
     row.referer = item.get("referer").and_then(Value::as_str).map(str::to_owned);
     row.waits_for_address = flag(item, "waits_for_address");
+    row.manual_queue = flag(item, "manual_queue");
     row.trashed = flag(item, "trashed");
     row.trashed_at = item.get("trashed_at").and_then(Value::as_u64).unwrap_or(0);
     row.video_files = item
@@ -829,6 +830,13 @@ fn patch(origin: &Map<String, Value>, row: &Task) -> Map<String, Value> {
             item.insert("waits_for_address".into(), Value::Bool(true));
         } else {
             item.remove("waits_for_address");
+        }
+    }
+    if row.manual_queue != before.manual_queue {
+        if row.manual_queue {
+            item.insert("manual_queue".into(), Value::Bool(true));
+        } else {
+            item.remove("manual_queue");
         }
     }
     if row.trashed != before.trashed {
@@ -954,6 +962,9 @@ fn fresh(row: &Task) -> Option<Map<String, Value>> {
     }
     if row.waits_for_address {
         item.insert("waits_for_address".into(), Value::Bool(true));
+    }
+    if row.manual_queue {
+        item.insert("manual_queue".into(), Value::Bool(true));
     }
     if row.trashed {
         item.insert("trashed".into(), Value::Bool(true));
@@ -1459,6 +1470,29 @@ mod tests {
         let back = load_from(&file).unwrap();
         assert!(!back[0].trashed);
         assert_eq!(back[0].trashed_at, 0);
+        let _ = std::fs::remove_dir_all(file.parent().unwrap());
+    }
+
+    #[test]
+    fn manual_queue_mark_round_trips_and_clears() {
+        let file = temp("manual-queue");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, ORIGINAL).unwrap();
+
+        let mut rows = load_from(&file).unwrap();
+        rows[0].manual_queue = true;
+        save_to(&file, &rows).unwrap();
+        let doc: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert_eq!(doc["items"][0]["manual_queue"], true);
+        let back = load_from(&file).unwrap();
+        assert!(back[0].manual_queue);
+
+        rows[0].manual_queue = false;
+        save_to(&file, &rows).unwrap();
+        let doc: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        assert!(doc["items"][0].get("manual_queue").is_none());
+        let back = load_from(&file).unwrap();
+        assert!(!back[0].manual_queue);
         let _ = std::fs::remove_dir_all(file.parent().unwrap());
     }
 

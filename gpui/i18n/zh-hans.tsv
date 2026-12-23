@@ -87,7 +87,6 @@
 	aria2 RPC	aria2 RPC 服务
 	As in Options	与“选项”中设置的相同
 	Ascending	升序
-	Ask before deleting downloads	删除下载前询问
 	Asked at once; forgotten once the torrent engine stops.	立即请求；种子引擎停止后即清除。
 	Asking the service...	正在请求服务...
 	association	关联
@@ -140,7 +139,6 @@
 	Category folder rules	分类文件夹规则
 	Category properties	类别属性
 	Certificate (SHA-256)	证书 (SHA-256)
-	Change folder for "{category}" category on last selected	上次选择下载时更改“{category}”类别的文件夹
 	Channel	频道
 	chapters	章节
 	Check again	重新检查
@@ -168,7 +166,6 @@
 	Compressed	压缩包
 	concurrent	并发
 	Confirm	确认
-	Confirm before deleting downloads	删除下载任务前确认
 	Connect over uTP too (UDP)	也通过 uTP 连接（UDP）
 	Connecting...	正在连接...
 	Connection	连接
@@ -291,7 +288,6 @@
 	Export unfinished download	导出未完成的下载
 	Export unfinished download...	导出未完成的下载...
 	Export...	导出...
-	Extend the availability of Manifest 2 Chrome extensions	延长 Manifest 2 Chrome 扩展的可用期限
 	Extension	扩展
 	Extensions separated by spaces, for example MP4 MKV R0*	扩展名用空格分隔，例如 MP4 MKV R0*
 	Extract	解压
@@ -416,7 +412,7 @@
 	Last 7 days	过去 7 天
 	Later	稍后
 	later	稍后
-	Launch Mister Download Manager on startup	开机时运行 Mister Download Manager
+	Launch at startup	开机启动
 	Leave magnet links to another program	将磁力链接交由其他程序处理
 	Let phones and computers on the local network control MDM	允许本地网络上的手机和电脑控制 MDM
 	Limit uploading for all torrents to	将所有种子的上传速度限制为
@@ -438,8 +434,6 @@
 	Manifest	Manifest
 	Manual proxy/socks configuration	手动代理/SOCKS 配置
 	Map the port on the router (UPnP)	在路由器上映射端口（UPnP）
-	Mark downloaded files	标记下载的文件
-	Mark downloaded files as coming from the internet	将下载的文件标记为来自互联网
 	Maximum	最高
 	Maximum number of connections	最大连接数
 	Maximum number of downloads at the same time	同时下载的最大任务数
@@ -701,7 +695,6 @@
 	Sent	发送量
 	Server	服务器
 	Set a secret first	请先设置密钥
-	Set file creation date as provided by the server	将文件创建日期设为服务器提供的日期
 	Set it up	立即设置
 	Set the file's creation date	设置文件的创建日期
 	Setting	设置
@@ -719,7 +712,6 @@
 	Show	显示
 	Show a dialog and ask what to do.	显示对话框并询问如何操作。
 	Show a download button over videos in browsers	在浏览器视频上显示下载按钮
-	Show average speed	显示平均速度
 	Show download complete dialog	显示下载完成对话框
 	Show download progress	显示下载进度
 	Show download speeds in bits per second (Mbit/s)	以比特/秒 (Mbit/s) 显示下载速度
@@ -729,7 +721,6 @@
 	Show speeds in bits per second	以每秒比特数显示速度
 	Show start download dialog	显示开始下载对话框
 	Show the start download dialog	显示开始下载对话框
-	Show time taken in the list	在列表中显示用时
 	Shut down	关机
 	Sign in in the browser	在浏览器中登录
 	Site	站点
@@ -767,8 +758,7 @@
 	Start	开始
 	start	开始
 	Start all	全部开始
-	Start downloading immediately while displaying "Download File Info" dialog	显示“下载文件信息”对话框时立即开始下载
-	Start downloading immediately while displaying Download File Info	显示“下载文件信息”时立即开始下载
+	Start downloading immediately while displaying "New Task" dialog	显示“新建任务”对话框时立即开始下载
 	Start main download queue	启动主下载队列
 	Start now	立即开始
 	Start task	开始任务
@@ -1118,7 +1108,6 @@ menu	Share limits...	分享限制...
 	Advanced	高级
 	Transfer	传输任务
 	Download location	下载位置
-	Change folder to the last used folder	自动修改为上次使用的目录
 	Download mode	下载模式
 	Select save folder	选择保存目录
 	No speed limit	不限速

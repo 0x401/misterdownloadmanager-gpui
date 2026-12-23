@@ -2,7 +2,7 @@
 
 > 分支：`feat/ui-redesign`
 > 参考：macOS 迅雷设置窗口（4 个 tab：通用 / 通知 / 浏览器插件 / 高级；截图保存在本机 `gpui/tmp/settings-redesign-shots/`）
-> 日期：2026-12-21
+> 日期：2026-12-21（2026-12-23 按用户批注同步文案、删除 7 个旧选项并修复无效设置）
 > 范围：保留现有 14 个分区的高级设置页面代码不变；新增「简化模式 / 高级模式」切换。简化模式点击左下角设置后直接显示迅雷风格的设置页面；高级模式保持当前 `gpui-kit-modern::Settings` 三栏页面不变。所有新文案走 `mdm_core::i18n::tr`，中英文目录同步维护。
 
 ## 1. 迅雷设置界面盘点（对照基准）
@@ -263,17 +263,16 @@
 
 | 分组 | 简化窗口文案 | 设置字段 | 状态 | 实现备注 |
 | --- | --- | --- | --- | --- |
-| 通用 | 开机启动 Mister Download Manager | `launch_on_startup` | 已实机验证 | 复用 `mdm_core::launch::set`；便携模式禁用 |
+| 通用 | 开机启动 | `launch_on_startup` | 已实机验证 | 复用 `mdm_core::launch::set`；便携模式禁用；英文 `Launch at startup` |
 | 通用 | 保留下载统计 | `stats_record` | 已实现 | 写设置并持久化 |
-| 通用 | 对复制到剪贴板的链接提示下载 | `clipboard_autostart` | 已实现 | 对应迅雷「响应剪贴板」 |
-| 通用 | 删除下载任务前确认 | `confirm_delete` | 已实现 | 写设置并持久化 |
+| 通用 | 对复制到剪贴板的链接提示下载 | `clipboard_autostart` | 已实机验证 | 对应迅雷「响应剪贴板」；任意单个受支持链接（http/https/ftp/magnet）均提示 |
 | 通用 | 永久删除文件，不移入废纸篓 | `delete_for_good` | 已实现 | Windows 文案自动切到 Recycle Bin |
 | 通用 | 将隐私窗口下载保留在列表中 | `keep_private_downloads` | 已实现 | 写设置并持久化 |
 | 系统托盘 | 最小化到通知区域 | `minimize_to_tray` | 已实机验证 | macOS 读取 AppKit `isMiniaturized` 后将主窗口关闭到通知区域（不从 Dock 最小化，`close_to_tray` 关闭也不退出），点托盘或再次启动重新打开列表 |
 | 系统托盘 | 关闭窗口时保持运行 | `close_to_tray` | 已实现 | 写设置并持久化 |
 | 系统托盘 | 单击通知区域图标时显示下载 | `tray_panel` | 已实现 | 同时 `publish_snapshot()` 同步托盘 |
 | 系统托盘 | 显示或隐藏窗口的快捷键（录制 + 清空） | `show_hide_hotkey` | 已实现 | 复用 `hotkey_focus` / `recording_hotkey` / `mdm_core::hotkey`；窗口根节点处理录音按键与点击取消，支持 Esc/Backspace 清除、冲突提示 |
-| 声音 | 下载完成 / 下载失败 / 队列处理已开始 / 队列处理已停止或完成 | `sounds[i].0` | 已实现 | 4 个事件开关；旧简化页只有下载完成 |
+| 声音 | 下载完成 / 下载失败 / 队列处理已开始 / 队列处理已停止或完成 | `sounds[i].0` | 已实机验证 | 4 个事件开关；队列开始/停止随队列活跃状态切换播放 |
 | 声音 | 提示音文件（未选择提示音 / 选择提示音 / 移除） | `sounds[i].1` | 已实现 | 勾选后展开；复用 `pick_sound_file` |
 | 语言 | 系统默认 / English / 简体中文 | `lang` | 已实现 | 立即调用 `i18n::set_lang`，窗口标题与 tab 标签随语言重绘 |
 | 设置页面 | 使用高级设置页面 | `simple_settings` | 已实机验证 | 关闭独立窗口，主窗口进入原高级设置页并持久化 |
@@ -283,24 +282,20 @@
 | 分组 | 简化窗口文案 | 设置字段 | 状态 | 实现备注 |
 | --- | --- | --- | --- | --- |
 | 下载 | 同时下载的最大任务数 | `max_active` | 已实机验证 | `NumberInput`（基于 `gpui-base::NumberInput`），调用 `set_max_active`；范围 1–8 |
-| 下载 | 不限速 / 限速下载 + 档位（1/5/10/50 MB/s） | `speed_limit` | 已实机验证 | 复用 `set_global_speed_limit`，同步底部限速工具与各引擎 |
-| 下载 | 自动解析新建任务中的种子、视频和图库链接 | `add_auto_parse` | 已实现 | 用户此前明确要求 |
+| 下载 | 不限速 / 限速下载 + 档位（1/5/10/50 MB/s） | `speed_limit` | 已实机验证 | 复用 `set_global_speed_limit`，限速传入 job `Options.speed_limit`，新建/续传均生效 |
+| 下载 | 自动解析新建任务中的种子、视频和图库链接 | `add_auto_parse` | 已实机验证 | 磁力链接 true 立即查节点、false 不查；HTTP `.torrent` 按普通文件下载 |
 | 下载 | 显示下载完成对话框 | `show_complete` | 已实现 | 对应迅雷完成提示 |
 | 下载 | 以比特/秒 (Mbit/s) 显示下载速度 | `speed_bits` | 已实现 | 同时调用 `mdm_core::task::set_speed_bits` |
-| 下载 | 不开始下载，只将文件添加到队列 | `only_add_to_queue` | 已实现 | 写设置并持久化 |
+| 下载 | 不开始下载，只将文件添加到队列 | `only_add_to_queue` | 已实机验证 | 以 `manual_queue` 入队，不请求网络；Start/全部开始后恢复 |
 | 下载 | 全屏应用或演示运行时暂不弹出窗口 | `hold_popups` | 已实现 | 写设置并持久化 |
-| 下载 | 显示「下载文件信息」对话框时立即开始下载 | `start_immediately` | 已实现 | 写设置并持久化 |
+| 下载 | 显示「新建任务」对话框时立即开始下载 | `start_immediately` | 已实机验证 | 默认 `false`；开启时在对话框后提前启动，取消会撤销 |
 | 下载 | 续传时忽略文件修改时间的变化 | `ignore_mtime` | 已实现 | 写设置并持久化 |
 | 下载 | 所有下载完成后退出 MDM | `exit_when_all_done` | 已实现 | 写设置并持久化 |
-| 下载 | 下载时长 / 平均速度列 | `show_duration` / `show_avg_speed` | 已实现 | 列表中对应列开关 |
 | 下载 | 嵌入章节 / 按章节拆分 | `video_chapters` / `video_split_chapters` | 已实现 | 视频下载相关开关 |
 | 下载 | 重复下载链接处理（4 选项单选） | `duplicate_action` | 已实现 | 询问 / 编号添加 / 覆盖 / 已完成则提示否则续传 |
 | 下载 | 自定义 User-Agent | `user_agent` | 已实现 | 复用 `user_agent_input` 与订阅；关闭时清空并回填自动 UA |
 | 下载位置 | 下载位置（文件夹字段）+ 选择保存目录 | `save_to`（General 类别） | 已实现 | `pick_folder` + `set_save_category_folder("general", ...)` |
-| 下载位置 | 自动修改为上次使用的目录 | `change_folder_on_last` | 已实现 | 写设置并持久化 |
 | 下载位置 | 将所有下载保存到常规文件夹 | `one_folder` | 已实现 | 写设置并持久化 |
-| 下载位置 | 将文件创建日期设为服务器提供的日期 | `set_creation_date` | 已实现 | 写设置并持久化 |
-| 下载位置 | 将下载的文件标记为来自互联网 | `mark_downloads` | 已实现 | 写设置并持久化 |
 | 保存到 | 类别标签（常规/视频/音乐/文稿/程序/压缩包/其他/自定义）+ `+` | `save_category` / `custom_categories` / `builtin_categories` | 已实现 | 复用 `save_categories` / `add_save_category` / `rename_save_category` / `remove_save_category` / `restore_builtin_categories`；编辑时同步 `save_cat_*` 输入与 `save_to_dir` |
 | 保存到 | 名称: / 文件类型: / 站点: / 默认下载目录 | 类别属性 + 目录 | 已实现 | 新增 `save_cat_name_input` / `save_cat_types_input` / `save_cat_sites_input` 三个共享输入与订阅；只读内置类别仅可看、可改目录，自定义类别可编辑/删除 |
 | 文件类型 | 自动开始下载以下文件类型（多行 + 默认） | `auto_types` | 已实现 | 复用 `Textarea` 与 `default_auto_types` |
@@ -412,3 +407,10 @@
 - `gpui/crates/ui/src/theme.rs`：app 级颜色 `settings_bg` / `settings_bar` / `settings_tab_selected`。
 - `gpui/i18n/en.tsv`、`gpui/i18n/zh-hans.tsv`：新增 Browsers / Capture downloads from the following browsers / Save every download in the general folder / 新代理路径等文案；移除上游不存在的浏览器「Enabled / Other browsers」文案；此前已增独立窗口与 5 tab 相关文案及 `simplified / General = 通用`。
 - 后续注意：不要把这些 MDM 专属设置窗口样式（`theme::settings_*`）写进 `gpui-kit-modern`；所有新增可见文案必须同步维护中英文 TSV；高级模式在所有设置验证稳定后可再移除。
+
+
+## 8. 2026-12-23 按批注清理与修复
+
+- 文案：`launch_on_startup` → 中文「开机启动」/ 英文 `Launch at startup`；`start_immediately` → 中文「显示“新建任务”对话框时立即开始下载」/ 英文 `Start downloading immediately while displaying "New Task" dialog`，默认值改为 `false`。
+- 删除选项：`confirm_delete`（Backspace 改为按标签决定），`show_duration`、`show_avg_speed`（无列表实现），`change_folder_on_last`、`set_creation_date`、`mark_downloads`（GPUI 无运行时实现），`mv2_extensions`（高级页恒禁用旧策略）。
+- 修复：队列开始/停止提示音（按队列活跃状态切换）；限速传入新建/续传 job；仅加入队列标记 `manual_queue`；剪贴板提示不再按文件类型过滤；重复链接「覆盖」先删旧文件再同名下载；完整实测结果见 `gpui/design/settings-options-audit.md`。

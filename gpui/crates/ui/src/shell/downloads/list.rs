@@ -772,7 +772,8 @@ fn row_actions(view: &View, task: &Task, missing: bool) -> Vec<RowActionDef> {
             },
         ],
         _ => {
-            let active = task.status.is_active() || task.status == Status::Queued;
+            let active = task.status.is_active()
+                || (task.status == Status::Queued && !task.manual_queue);
             let mut out = vec![RowActionDef {
                 kind: RowActionKind::Toggle,
                 icon: if active {

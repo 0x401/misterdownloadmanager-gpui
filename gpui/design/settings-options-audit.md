@@ -1,8 +1,8 @@
 # 简化设置窗口选项实际效果与默认值报告（实测复测版）
 
-- 日期：2026-12-22
+- 日期：2026-12-22（初测） / 2026-12-23（按用户批注修改并复测）
 - 范围：独立设置窗口 5 个 tab（通用 / 下载 / 网络与账号 / 种子 / 浏览器与工具）的全部可见选项
-- 说明：上一版只验证了“设置写入 `gpui.json` / `downloads.json`”；本版改为逐项验证**实际运行时是否产生效果**，并用代码调用链核对原因
+- 说明：上一版只验证了“设置写入 `gpui.json` / `downloads.json`”；2026-12-22 改为逐项验证**实际运行时是否产生效果**并用代码调用链核对原因；2026-12-23 已按用户批注同步中英文文案、修改默认值和删除行为、删除不需要/不适合的设置，并修复其余无效设置
 - 环境：macOS 本地开发机，debug 二进制 `gpui/target/debug/misterdownloadmanager`；每项测试使用独立 `MDM_DATA_DIR`（`gpui/tmp/e/<name>`）并重定向 `save_to`，避免污染真实下载目录
 - 方法：本地 HTTP 测试服务器（Range / 并发统计 / 限速 / 401 Basic Auth / Last-Modified / 固定大小 / 慢速 / 中断）、`misterdownloadmanager-cli` 驱动下载、真实窗口截屏、文件系统与 `xattr` 检查、`lsof` / `curl` 验证监听与 RPC、伪造 `afplay` 记录声音调用
 
@@ -16,19 +16,18 @@
 | ⛔ 未完成实际验证 | 依赖外部服务、真实浏览器扩展、打包后的 `.app` 或环境限制，或需要专项构造场景；备注说明原因 |
 | ⏭️ 按要求未测 | 用户明确说明无需测试的项目（开机启动） |
 
-## 本轮发现的重点问题（需要重点关注）
+## 初次测试发现与本次处理结果（2026-12-23）
 
-1. **❌ 全局限速 `speed_limit` 对新建下载无效**：同一个 4 MB 文件、单连接测试，`speed_limit=0` 与 `speed_limit=1000000` 服务器传输跨度都是 **3.57 秒**，文件均完整下完。根因：`gpui/crates/jobs/src/lib.rs` 的 `build_request` 没有设置 `Options.speed_limit`（保持 `None`）；`pump` 里 `job.set_limit(limit)` 之后，`crates/engine/src/download.rs::run_fresh` 又执行 `shared.limiter.set(opts.speed_limit)`，把限速重置为无限。运行中通过底部工具栏改限速的代码路径存在，但**先设置限速再新建下载不生效**。
-2. **❌ 不开始下载、只加入队列 `only_add_to_queue` 无效**：设为 `true` 后，CLI 添加任务仍变成 `Downloading` 并发出请求；通过新建任务对话框点击立即下载也直接 `Complete` 并写入文件。根因：`queue_download` 一开始就调用 `pump` 启动；命令路径随后才把状态改 `Queued`，而运行中的 job 又把状态覆盖回 `Downloading`；手动新建任务对话框完全没有读取该设置。
-3. **❌ 下载时长 `show_duration`、平均速度 `show_avg_speed` 无实际效果**：全仓除设置页/设置结构/导入导出名称外 **0 处运行时引用**；两项都设为 `true` 后，已完成行仍只有“名称 / 大小 / 状态”三列（截图已验证）。
-4. **❌ 自动修改为上次使用的目录 `change_folder_on_last` 无实际效果**：全仓只在设置字段、设置页面、设置导入导出和旧 Tauri `crates/app` 中出现，GPUI 运行时**没有任何读取点**。
-5. **❌ 将文件创建日期设为服务器日期 `set_creation_date` 无实际效果**：测试服务器返回 `Last-Modified: Wed, 01 Jan 2020`，开启设置后下载文件的创建/修改时间仍是当前时间（2026 年）；GPUI 下载引擎未把该设置传下去。
-6. **❌ 将下载的文件标记为来自互联网 `mark_downloads` 无实际效果**：开启设置下载后文件只带系统自带的 `com.apple.provenance` xattr，没有隔离/来源标记；GPUI 运行时无引用。
-7. **❌ 声音事件“队列处理已停止或完成”永远不播放**：`SoundEvent::QueueStopped` 在 GPUI/核心代码中没有触发点；“队列处理已开始”也只在定时计划任务启动时播放一次，普通开始/恢复队列不会触发。
-8. **🟡 “删除下载前确认”只对不带文件的删除生效**：开启时按 Delete/Backspace 会弹确认；关闭后按 Backspace 会直接移除。但“放入回收站”、Shift+Delete 以及任何带 `files=true` 的删除（勾选同时删除本地文件）仍**无条件弹确认**：实测 `confirm_delete=false` + `Shift+Backspace` 仍然弹出确认框。原因：`downloads.rs::ask_delete` 判断是 `if files || self.settings.confirm_delete`。如果用户是从“放入回收站”按钮判断，这个开关看起来就是无效的。
-9. **🟡 “对复制到剪贴板的链接提示下载”只在特定链接上触发**：实测复制单一直链 `.../simple.zip` 会弹出新建任务；带查询参数 `.../big.bin?token=abc` 也会；普通网页链接 `https://example.com/some/page` **不会触发**（被 `auto_types` 文件类型过滤）。开关在设置窗口即时开/关能分别阻止/恢复弹窗。若用户复制的是无扩展名的普通链接，看起来就是“没效果”。
-10. **🟡 重复链接处理 `duplicate_action=2` 实际没有覆盖旧文件**：选择“覆盖现有文件”后，旧任务行被移除，但旧文件仍在磁盘，新下载被命名为 `small (1).bin`；`0`（弹框询问）和 `1`（保存为带编号文件名）实测有效。
-11. **🟡 `add_auto_parse` 实际效果不明确**：剪贴板打开 `.torrent` 时，`false` 与 `true` 两种设置都观察到一个 `.torrent` 拉取请求，截图上都没有出现已解析文件列表；需要专项复核（不能算已验证有效）。
+1. **✅ 全局限速 `speed_limit` 已修复**：根因是 `mdm-jobs::build_request` 没有设置 `Options.speed_limit`，`run_fresh`/`run_resume` 随即把 limiter 重置为无限；现在创建/续传 job 时直接传入限速。实测同一个 4 MB 文件、单连接：不限速 1.39 秒完成，1 MB/s 5.45 秒完成。
+2. **✅ 不开始下载、只加入队列 `only_add_to_queue` 已修复**：`queue_download` 新增 `manual_queue` 队列标记（持久化到 `downloads.json` 的 `manual_queue`），设置开启时 CLI、Add sheet、浏览器捕获、aria2 等路径只创建 `Queued` 行且不请求网络；`Start`/`Start all`/automation `start` 会清除标记并开始。实测 CLI 添加和新建任务对话框均为 `Queued`、0 个服务器请求、无输出文件，点击/命令开始后正常完成。
+3. **✅ 下载时长 `show_duration`、平均速度 `show_avg_speed` 已删除**：这两项没有实际列表实现，已从核心设置、简化/高级设置页、导入导出名称、i18n 与测试中移除。
+4. **✅ 不适合 GPUI 的旧设置已删除**：`change_folder_on_last`（无运行时消费者）、`set_creation_date`（GPUI 引擎未传服务器时间）、`mark_downloads`（GPUI 没有来源标记实现）以及高级页恒禁用的 `mv2_extensions` 已移除。
+5. **✅ 声音事件“队列处理已开始/停止或完成”已修复**：按队列活跃状态（下载中/等待开始/重试/解压中）的切换触发 `QueueStarted` / `QueueStopped`，普通开始、全部暂停/恢复和定时任务都覆盖。实测完成一个下载时伪 `afplay` 依次收到 3 次调用（开始 + 完成 + 停止）。
+6. **✅ “删除下载前确认”选项已删除，Backspace 按标签决定行为**：`confirm_delete` 及其“不再询问”字段从设置/确认逻辑中移除；在“正在下载”“已完成”标签按 Backspace 直接把选中任务移入软件回收站（停止任务、保留本地文件、显示“已移动到回收站”），在“回收站”标签按 Backspace 弹出永久删除确认（默认勾选同时删除本地文件），确认后移除任务和文件。带文件删除（Shift+Delete / ⌘Backspace / 右键“删除任务及文件”）仍会先确认。
+7. **✅ “对复制到剪贴板的链接提示下载”已修复**：不再按 `auto_types` 文件类型过滤，复制的单个 http/https/ftp/magnet 链接都会弹出新建任务对话框（实测普通网页链接 `https://example.com/some/page` 正常弹出）；已有任务重复链接、多词文本、设置关闭时仍不会弹。
+8. **✅ 重复链接处理 `duplicate_action=2` 已修复**：选择“覆盖现有文件”时会先停止旧任务（如需）、删除旧行/旧文件和 part/state 文件，再以同一文件名重新下载；实测旧文件写入哨兵内容后重新添加，最终只有一个 `small.bin` 且内容为新下载的 20000 字节，不再生成 `small (1).bin`。`0`（弹框）与 `1`（编号）保持有效。
+9. **✅ `add_auto_parse` 已确认有效（磁力链接场景）**：同一磁力链接在 `false` 时只显示新建任务、不查找节点；`true` 时立即显示“正在查找节点…”。注意 HTTP `.torrent` URL 目前按普通文件处理（不是 GPUI 的磁力/本地种子源）。
+10. **✅ 文案与默认值已同步**：`launch_on_startup` 中文改为“开机启动”、英文 `Launch at startup`；`start_immediately` 默认值由 `true` 改为 `false`，中英文新文案为“显示‘新建任务’对话框时立即开始下载”/`Start downloading immediately while displaying "New Task" dialog`。已在中文界面截图/OCR 和 i18n 目录核对。
 
 ---
 
@@ -36,10 +35,9 @@
 
 | 选项 | 字段 | 默认值 | 实际效果 | 测试方式与备注 |
 | --- | --- | --- | --- | --- |
-| 开机启动 Mister Download Manager | `launch_on_startup` | `false` | ⏭️ 按要求未测 | 按要求不测试真实登录/重启；只确认 UI 写入路径存在。 |
+| 开机启动 | `launch_on_startup` | `false` | ⏭️ 按要求未测 | 中文文案已改为“开机启动”，英文为 `Launch at startup`；按要求不测试真实登录/重启，UI 写入路径保留。 |
 | 保留下载统计 | `stats_record` | `true` | ✅ 实际有效 | 下载一个小文件：`true` 时生成 `statistics.jsonl` 并写入 1 行；`false` 时没有该文件。 |
-| 对复制到剪贴板的链接提示下载 | `clipboard_autostart` | `true` | 🟡 有条件有效 | 剪贴板粘贴单一直链文件 URL（`.zip`、带查询参数 `.bin`）约 1 秒后弹出新建任务对话框；普通网页地址不弹。关闭后复制新链接不弹、重新开启后弹出。详见重点问题 9。 |
-| 删除下载任务前确认 | `confirm_delete` | `true` | 🟡 部分有效 | 已测：开启时 Backspace 弹确认；关闭后 Backspace 直接删除任务。但带本地文件的删除（Shift+Backspace / 放入回收站）在关闭时仍弹确认（重点问题 8）。 |
+| 对复制到剪贴板的链接提示下载 | `clipboard_autostart` | `true` | ✅ 实际有效 | 复制的单个 http/https/ftp/magnet 链接约 1 秒后弹出新建任务对话框（已实测普通网页链接 `https://example.com/some/page`）。关闭后不弹、重新开启后弹出；重复链接和多词文本仍跳过。 |
 | 永久删除文件，不移入废纸篓 | `delete_for_good` | `false` | ⛔ 未完成实际验证 | 代码中 `trash_rows`/`remove_files_rows` 使用该字段选择永久删除或移入废纸篓；因系统废纸篓目录无读取权限，本轮无法区分文件被移入废纸篓还是永久删除。 |
 | 将隐私窗口下载保留在列表中 | `keep_private_downloads` | `false` | ✅ 实际有效 | 用 CLI `add --private` 下载：`false` 时下载文件存在但 `downloads.json` 条目为空（不保留在列表）；`true` 时条目保留为 `Complete`。 |
 | 最小化到通知区域 | `minimize_to_tray` | `true` | ⛔ 未完成实际验证 | 代码监听窗口可见性并在最小化时关闭到托盘；本轮未对真实最小化/托盘行为做端到端验证。 |
@@ -48,8 +46,8 @@
 | 显示或隐藏窗口的快捷键 | `show_hide_hotkey` | `""` | ✅ 实际有效 | 配置 `Cmd+Shift+M` 后发送组合键：窗口从窗口列表消失（隐藏），再次发送后恢复显示；进程保持运行。 |
 | 下载完成声音 | `sounds[0]` | `[false, ""]` | ✅ 实际有效 | 配置系统提示音并用伪 `afplay` 记录：成功下载完成触发一次播放。 |
 | 下载失败声音 | `sounds[1]` | `[false, ""]` | ✅ 实际有效 | 请求 404 下载失败时触发一次伪 `afplay` 播放。 |
-| 队列处理已开始声音 | `sounds[2]` | `[false, ""]` | 🟡 有条件有效 | 仅在“计划任务倒计时到点开始全部下载”时调用 `SoundEvent::QueueStarted`；普通开始/恢复任务不触发。 |
-| 队列处理已停止/完成声音 | `sounds[3]` | `[false, ""]` | ❌ 实测无效 | 全仓无 `SoundEvent::QueueStopped` 触发点，永远不播放。 |
+| 队列处理已开始声音 | `sounds[2]` | `[false, ""]` | ✅ 实际有效 | 队列从无活动到有下载/等待任务时触发，普通开始、全部开始和定时任务均覆盖。 |
+| 队列处理已停止/完成声音 | `sounds[3]` | `[false, ""]` | ✅ 实际有效 | 队列中下载/等待/重试/解压全部结束后触发；实测完成一个下载时与开始、完成音一起被伪 `afplay` 记录，共 3 次播放。 |
 | 提示音文件选择（选择提示音 / 移除） | `sounds[i].1` | `""` | ⛔ 未完成实际验证 | 已验证文件 `String` 写入后 `afplay` 确实按该路径播放；UI 的“选择提示音”原生文件选择器未完成自动选择验证。 |
 | 语言：系统默认 / English / 简体中文 | `lang` | `null` | ✅ 实际有效 | 切换 `lang` 为 `null → en → zh-hans → null` 时窗口标题与界面文案即时切换（`General`/`通用`）。 |
 | 使用高级设置页面 | `simple_settings` | `true` | ✅ 实际有效 | 勾选后独立设置窗口关闭，主窗口进入原高级设置页，并写入 `simple_settings=false`。 |
@@ -59,29 +57,24 @@
 | 选项 | 字段 | 默认值 | 实际效果 | 测试方式与备注 |
 | --- | --- | --- | --- | --- |
 | 同时下载的最大任务数 | `max_active` | `3`（范围 1–8） | ✅ 实际有效 | 设置 1 并添加两个慢下载：只有一个 `Downloading`，另一个 `Queued`；设置 2 后两个都 `Downloading`。 |
-| 不限速 / 限速下载 + 档位 1/5/10/50 MB/s | `speed_limit` | `0`（不限速） | ❌ 实测无效（新建下载） | 4 MB 文件单连接测试：`0` 与 `1,000,000` 字节/秒传输跨度均约 3.57s，未限速。根因见重点问题 1；运行中通过底部限速工具修改会直接推送 `job.set_limit`，但新建下载启动时被 `run_fresh` 重置为无限。 |
-| 自动解析新建任务中的种子、视频和图库链接 | `add_auto_parse` | `false` | ⛔ 未完成实际验证 | 剪贴板打开 `.torrent` 链接时，开关 `false/true` 都观察到一次 `.torrent` 拉取请求，界面都没有展示解析后的文件表，无法确认有效（重点问题 11）。 |
+| 不限速 / 限速下载 + 档位 1/5/10/50 MB/s | `speed_limit` | `0`（不限速） | ✅ 实际有效 | 修复后 4 MB 文件单连接：不限速 1.39 秒完成，1 MB/s 5.45 秒完成；测试文件大小均为 4,194,304 字节。 |
+| 自动解析新建任务中的种子、视频和图库链接 | `add_auto_parse` | `false` | ✅ 实际有效（磁力链接） | 同一磁力链接：`false` 只显示新建任务无查找状态；`true` 立即显示“正在查找节点…”。HTTP `.torrent` URL 仍按普通文件处理，视频/图库真实解析依赖助手未做端到端验证。 |
 | 显示下载完成对话框 | `show_complete` | `true` | ✅ 实际有效 | 下载完成后实时截图：`true` 顶部出现“下载完成”绿色 toast；`false` 无 toast。 |
 | 以比特/秒 (Mbit/s) 显示下载速度 | `speed_bits` | `false` | ✅ 实际有效 | 下载中主窗口速度：`false` 显示 `3.9MB/s`；`true` 显示 `30.9Mbit/s`，且列表行/总速度均切换单位。 |
-| 不开始下载，只将文件添加到队列 | `only_add_to_queue` | `false` | ❌ 实测无效 | CLI 添加时状态仍为 `Downloading` 且服务器收到请求；手动新建任务对话框也直接下载完成并写入文件。根因见重点问题 2。 |
+| 不开始下载，只将文件添加到队列 | `only_add_to_queue` | `false` | ✅ 实际有效 | CLI 与新建任务对话框添加后任务为 `Queued`、`manual_queue=true`、0 个服务器请求、无输出文件；执行 `start` / 全部开始后正常下载并完成，重启持久化。 |
 | 全屏应用或演示运行时暂不弹出窗口 | `hold_popups` | `true` | ⛔ 未完成实际验证 | 代码只在 MDM 主窗口自身 `window.is_fullscreen()` 时延迟完成 toast；本轮未进入全屏完成下载验证。 |
-| 显示“下载文件信息”对话框时立即开始下载 | `start_immediately` | `true` | ✅ 实际有效 | 复制的慢任务 URL 弹出新建任务对话框时：`false` 无任务/无请求；`true` 后台已创建 `Downloading` 任务并向服务器发起 8 个连接；按 Esc 取消对话框后后台行被撤销。 |
+| 显示“新建任务”对话框时立即开始下载 | `start_immediately` | `false` | ✅ 实际有效 | 默认值已改为 `false`；中英文文案已同步。实测默认 `false` 时复制链接只弹新建任务、无任务/请求；开启 `true` 仍在对话框后提前启动，Esc 取消会撤销后台行。 |
 | 续传时忽略文件修改时间的变化 | `ignore_mtime` | `false` | ⛔ 未完成实际验证 | 代码已传入 engine `Job::start` 的 `ignore_mtime`；需要构造断点续传 + 修改 mtime 场景，本轮未完成。 |
 | 所有下载完成后退出 MDM | `exit_when_all_done` | `false` | ✅ 实际有效 | 添加一个小文件完成下载后，等待约 10 秒倒计时，应用进程退出且 rc=0。 |
-| 下载时长（列开关） | `show_duration` | `false` | ❌ 实测无效 | `true` 与 `false` 已完成列表截图相同，只有“名称/大小/状态”；全仓 0 处运行时引用。 |
-| 平均速度（列开关） | `show_avg_speed` | `false` | ❌ 实测无效 | 同上，全仓 0 处运行时引用。 |
 | 嵌入章节 | `video_chapters` | `false` | ⛔ 未完成实际验证 | 代码在设置加载时调用 `mdm_tools::video::set_chapters`；需要 yt-dlp 和真实视频站点才能端到端验证。 |
 | 按章节拆分 | `video_split_chapters` | `false` | ⛔ 未完成实际验证 | 同上，调用 `set_split_chapters`，未做真实视频下载验证。 |
-| 重复下载链接处理（4 选 1） | `duplicate_action` | `0`（询问） | 🟡 部分有效 | `0`：第二次添加出现“重复的下载链接”对话框（实测截图）；`1`：生成 `small (1).bin`，原任务仍在；`2`：旧任务行被删但旧文件保留，新任务下载成 `small (1).bin`，未覆盖旧文件（重点问题 10）；`3`：代码仅在已完成时调用 `notify_done` 并返回，未单独做 UI 验证。 |
+| 重复下载链接处理（4 选 1） | `duplicate_action` | `0`（询问） | ✅ 实际有效 | `0`：弹“重复的下载链接”对话框；`1`：生成 `small (1).bin`，原任务仍在；`2`：先删除旧行/旧文件/part 状态再下载同名文件，实测旧文件哨兵被覆盖、只有 `small.bin`；`3`：已完成时调用完成提示并返回（代码路径）。 |
 | 使用自定义 User-Agent 开关 + 输入框 | `user_agent` | `""` | ✅ 实际有效 | 开关可切换并自动回填/清空；设置 `TestAgent/9.9` 后，测试服务器所有请求的 `User-Agent` 都是 `TestAgent/9.9`；输入框粘贴编辑会持久化。 |
 | 下载位置（字段）+ 选择保存目录 | `save_to` | `/Users/0x400/Downloads` | ✅ 实际有效（引擎侧） | 将 `save_to` 指向隔离目录后，所有测试下载的 `dest` 与落盘文件都在该目录；原生“选择保存目录”对话框未自动操作。 |
-| 自动修改为上次使用的目录 | `change_folder_on_last` | `true` | ❌ 实测无效 | GPUI 运行时没有任何读取点（只有设置页/旧 Tauri app），全仓搜索确认。 |
 | 将所有下载保存到常规文件夹 | `one_folder` | `false` | ✅ 实际有效 | 配置 Video 类别目录 `out2` 下载 `video.mp4`：`false` 保存到 `out2/video.mp4`；`true` 强制保存到通用目录 `out/video.mp4`。 |
-| 将文件创建日期设为服务器提供的日期 | `set_creation_date` | `false` | ❌ 实测无效 | 服务器返回 2020 年 `Last-Modified`，开启后文件 birthtime/mtime 仍为当前时间；GPUI 下载 options 没有传递该字段。 |
-| 将下载的文件标记为来自互联网 | `mark_downloads` | `true` | ❌ 实测无效 | 开启后下载文件只有 `com.apple.provenance` xattr，没有 quarantine/WhereFroms 类标记；GPUI 运行时无引用。 |
 | 保存到类别标签页 / `+` / 删除 / 恢复内置 | `custom_categories` / `builtin_categories` | `[]` / `[]` | ✅ 实际有效 | 点击 `+` 增加自定义类别；名称输入可改并持久化；删除类别移除；恢复内置按钮可点击不报错；切换 Video 等类别视图正常。 |
 | 类别属性：名称 / 文件类型 / 站点 / 默认下载目录 | 类别字段 + `save_to_dir` | 内置类别动态生成；自定义类别字段为空 | 🟡 部分有效 | 名称编辑、增加/删除/恢复已实测；文件类型/站点/目录输入按共享输入实体代码核对；目录“浏览”原生选择器未实测。 |
-| 自动开始下载以下文件类型 + 默认 | `auto_types` | 内置扩展名表（`00* 3DM 3DS …`） | 🟡 部分有效 | 剪贴板提示会读取该列表过滤文件类型（`clipboard_offers`）；本轮未单独修改列表值并复测浏览器捕获。 |
+| 自动开始下载以下文件类型 + 默认 | `auto_types` | 内置扩展名表（`00* 3DM 3DS …`） | 🟡 部分有效 | 仍供浏览器捕获规则使用；剪贴板提示已改为接受任意单个受支持链接，不再依赖该列表。浏览器捕获未真实扩展验证。 |
 | 不从以下站点自动开始下载 + 默认 | `excluded_sites` | `*.update.microsoft.com download.windowsupdate.com *.download.windowsupdate.com siteseal.thawte.com ecom.cimetz.com *.voice2page.com` | ⛔ 未完成实际验证 | 主要用于浏览器扩展捕获规则（`CaptureRules`），本轮没有真实浏览器扩展注入下载；仅 `panel` UI 排除站点代码路径存在。 |
 | 不从以下地址自动开始下载（编辑列表…） | `excluded_addresses` | `[]` | ⛔ 未完成实际验证 | 同上，`CaptureRules::accepts` 路径；未使用真实浏览器扩展验证，也未点击对话框做端到端校验。 |
 | 不下载小于以下大小的文件（KB） | `capture_min_kb` | `0` | ⛔ 未完成实际验证 | 仅在浏览器捕获规则 `CaptureRules::too_small` 中使用；无真实浏览器扩展/主机注入验证。 |
@@ -154,10 +147,22 @@
 | aria2 局域网监听 / 允许网页调用 | `aria2_network` / `aria2_pages` | `false` / `false` | 🟡 部分有效 | `aria2_network=true` 后 `lsof` 看到 127.0.0.1 与两个局域网 IP 都监听 6800；`aria2_pages` 只验证设置写入，未做跨域网页请求。 |
 | aria2 地址 / 状态 | 只读运行状态 | — | ✅ 实际有效 | 无密钥时提示；设置密钥后监听建立、RPC 可访问，页面地址/状态更新。 |
 
-## 总结
+## 已删除的选项（2026-12-23）
 
-- **实际有效且已做端到端验证**：统计开关、隐私下载保留、关闭到托盘、全局快捷键、完成/失败提示音、语言切换、高级设置页切换、最大并发、完成提示、Mbit/s 单位切换、立即开始下载、全部完成后退出、站点规则 UA/连接上限、Basic 站点登录、手动代理拦截、保存目录/单文件夹、自动解压及解压布局/压缩包密码、重复链接模式 0/1、自定义 User-Agent、关闭到托盘、远程控制端口监听、aria2 RPC、自动化 API、监视文件夹添加 `.torrent` 等。
-- **实测无效或无运行时消费者**：`speed_limit`（新建下载）、`only_add_to_queue`、`show_duration`、`show_avg_speed`、`change_folder_on_last`、`set_creation_date`、`mark_downloads`、`sounds[3]`（队列停止/完成）；`sounds[2]`（队列开始）仅在计划任务触发路径有效。
-- **有范围限制/可能被误判为无效**：`confirm_delete` 不控制带文件删除的确认；`clipboard_autostart` 只对 `auto_types` 识别的单一直链文件 URL 生效；`duplicate_action=2` 未覆盖旧文件而是改名下载。
-- **本轮未能完成端到端验证**：所有种子传输参数、浏览器扩展捕获规则、视频/yt-dlp 相关项、Debrid 外部账号、原生文件选择器、开机启动（按要求未测）。
-- 测试结束后已停止测试进程与本地 HTTP 服务器，恢复 Thunder 窗口显示；测试数据均在 `gpui/tmp/e` 与 `gpui/tmp/settings-effect-test` 临时目录。本轮未修改应用代码，仅重新测试并更新本报告。
+| 选项 | 字段 | 处理 |
+| --- | --- | --- |
+| 删除下载任务前确认 | `confirm_delete` | 按用户批注删除；Backspace 改为按标签决定行为（正在下载/已完成→移入回收站，回收站→弹确认） |
+| 下载时长（列开关） | `show_duration` | 无实际列表实现，按用户批注删除 |
+| 平均速度（列开关） | `show_avg_speed` | 无实际列表实现，按用户批注删除 |
+| 自动修改为上次使用的目录 | `change_folder_on_last` | GPUI 无运行时消费者，作为不适合 GPUI 的旧设置删除 |
+| 将文件创建日期设为服务器提供的日期 | `set_creation_date` | GPUI 引擎未传该选项，作为不适合 GPUI 的旧设置删除 |
+| 将下载的文件标记为来自互联网 | `mark_downloads` | GPUI 无来源标记实现，作为不适合 GPUI 的旧设置删除 |
+| 延长 Manifest 2 Chrome 扩展的可用期限 | `mv2_extensions` | 高级页恒禁用的 IDM 时代 Chrome 策略，无实际作用，删除 |
+
+## 总结（2026-12-23 复测后）
+
+- **已修复并实测**：`speed_limit`（4 MB：不限速 1.39s vs 1 MB/s 5.45s）、`only_add_to_queue`（CLI 与新建任务均 `Queued`/0 请求；Start 后完成）、`sounds[2]`/`sounds[3]`（队列开始/停止随队列状态切换，完成下载共触发 3 次伪 `afplay`）、Backspace 按标签行为（正在下载/已完成移动到回收站；回收站弹确认后删除任务和文件）、`clipboard_autostart`（普通网页链接也弹新建任务）、`duplicate_action=2`（哨兵文件被同名覆盖）、`add_auto_parse`（磁力链接 true 立即查节点、false 不查）。
+- **文案与默认值**：`launch_on_startup` → “开机启动” / `Launch at startup`；`start_immediately` 默认 `false`，文案改为“显示‘新建任务’对话框时立即开始下载” / `Start downloading immediately while displaying "New Task" dialog`；中英文目录已同步。中文界面截图 OCR 已确认文案与选项增删。
+- **已删除**：`confirm_delete`、`show_duration`、`show_avg_speed`、`change_folder_on_last`、`set_creation_date`、`mark_downloads`、`mv2_extensions`。
+- **仍为部分/未端到端验证**：种子真实传输参数、浏览器扩展捕获规则、视频/yt-dlp 相关项、Debrid 外部账号、原生文件选择器、开机启动（按要求未测）；HTTP `.torrent` URL 仍按普通文件下载，未纳入磁力/本地种子解析。
+- 复测使用隔离 `MDM_DATA_DIR` 与本地 HTTP 服务器（`gpui/tmp/e`、`gpui/tmp/settings-effect-test`）；测试结束后已停止测试进程和服务器，恢复 Thunder 窗口显示。

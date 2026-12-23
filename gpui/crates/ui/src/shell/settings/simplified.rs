@@ -579,7 +579,7 @@ impl Shell {
         let portable = mdm_core::store::portable_dir().is_some();
 
         let launch = Checkbox::new("simple-launch-startup")
-            .label(tr("Launch Mister Download Manager on startup"))
+            .label(tr("Launch at startup"))
             .checked(!portable && self.settings.launch_on_startup)
             .disabled(portable)
             .text_size(rems(0.8125))
@@ -604,13 +604,6 @@ impl Shell {
             tr("Offer to download links copied to the clipboard"),
             self.settings.clipboard_autostart,
             |this, on| this.settings.clipboard_autostart = on,
-        );
-        let confirm_delete = check_row(
-            cx,
-            "simple-confirm-delete",
-            tr("Confirm before deleting downloads"),
-            self.settings.confirm_delete,
-            |this, on| this.settings.confirm_delete = on,
         );
         let delete_for_good = check_row(
             cx,
@@ -712,7 +705,6 @@ impl Shell {
                     launch,
                     stats,
                     clipboard,
-                    confirm_delete,
                     delete_for_good,
                     keep_private,
                 ],
@@ -972,7 +964,7 @@ impl Shell {
         let start_immediately = check_row(
             cx,
             "simple-start-immediately",
-            tr("Start downloading immediately while displaying \"Download File Info\" dialog"),
+            tr("Start downloading immediately while displaying \"New Task\" dialog"),
             self.settings.start_immediately,
             |this, on| this.settings.start_immediately = on,
         );
@@ -989,20 +981,6 @@ impl Shell {
             tr("Exit MDM when all downloads finish"),
             self.settings.exit_when_all_done,
             |this, on| this.settings.exit_when_all_done = on,
-        );
-        let duration_col = check_row(
-            cx,
-            "simple-show-duration",
-            tc("column", "Download duration"),
-            self.settings.show_duration,
-            |this, on| this.settings.show_duration = on,
-        );
-        let avg_col = check_row(
-            cx,
-            "simple-show-avg-speed",
-            tc("column", "Average speed"),
-            self.settings.show_avg_speed,
-            |this, on| this.settings.show_avg_speed = on,
         );
         let chapters = check_row(
             cx,
@@ -1076,33 +1054,12 @@ impl Shell {
             .into_any_element();
 
         let location = self.simple_download_location(&t, cx);
-        let change_last = check_row(
-            cx,
-            "simple-change-folder-last",
-            tr("Change folder to the last used folder"),
-            self.settings.change_folder_on_last,
-            |this, on| this.settings.change_folder_on_last = on,
-        );
         let one_folder = check_row(
             cx,
             "simple-one-folder",
             tr("Save every download in the general folder"),
             self.settings.one_folder,
             |this, on| this.settings.one_folder = on,
-        );
-        let creation_date = check_row(
-            cx,
-            "simple-set-creation-date",
-            tr("Set file creation date as provided by the server"),
-            self.settings.set_creation_date,
-            |this, on| this.settings.set_creation_date = on,
-        );
-        let mark_downloads = check_row(
-            cx,
-            "simple-mark-downloads",
-            tr("Mark downloaded files as coming from the internet"),
-            self.settings.mark_downloads,
-            |this, on| this.settings.mark_downloads = on,
         );
 
         // 文件类型
@@ -1317,8 +1274,6 @@ impl Shell {
                     start_immediately,
                     ignore_mtime,
                     exit_when_done,
-                    duration_col,
-                    avg_col,
                     chapters,
                     split_chapters,
                     field_block(&t, tr("If a duplicate download link is added:"), v_flex().gap(px(6.)).children(duplicate_rows)),
@@ -1329,7 +1284,7 @@ impl Shell {
             form_group(
                 &t,
                 tr("Download location"),
-                vec![location, change_last, one_folder, creation_date, mark_downloads],
+                vec![location, one_folder],
             ),
             divider(&t),
             self.simple_save_categories(&t, cx),

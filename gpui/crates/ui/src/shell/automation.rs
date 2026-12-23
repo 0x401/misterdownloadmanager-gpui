@@ -323,6 +323,10 @@ impl Shell {
     fn add_from_command(&mut self, cmd: &mdm_ipc::Command, cx: &mut Context<Self>) -> u64 {
         let url = cmd.url.clone().unwrap_or_default();
         let folder = cmd.dir.as_ref().map(std::path::PathBuf::from);
+        // Options → Downloads → "Do not start downloading, only add files to
+        // the queue": a command-line or browser add with no dialog waits in
+        // the queue until the user starts it.
+        let manual = cmd.later || self.settings.only_add_to_queue;
         self.queue_download(
             url,
             cmd.checksum.clone().unwrap_or_default(),
@@ -336,21 +340,10 @@ impl Shell {
             cmd.proxy.clone(),
             cmd.proxy_pac.clone(),
             cmd.user_agent.clone().or_else(|| self.own_user_agent()),
+            manual,
             cx,
         );
-        let id = self.next_id;
-        // Options → Downloads → "Do not start downloading, only add files to
-        // the queue": a command-line or browser add with no dialog waits.
-        if cmd.later || self.settings.only_add_to_queue {
-            if let Some(at) = self.tasks.iter().position(|task| task.id == id) {
-                self.stop_at(at, cx);
-                if let Some(task) = self.tasks.get_mut(at) {
-                    task.status = mdm_core::Status::Queued;
-                }
-                self.persist();
-            }
-        }
-        id
+        self.next_id
     }
 
     /// The actions the automation API and a paired device share. The result is
@@ -430,6 +423,7 @@ impl Shell {
         for task in &mut self.tasks {
             if !task.status.is_active() && task.status != mdm_core::Status::Done {
                 task.status = mdm_core::Status::Queued;
+                task.manual_queue = false;
             }
         }
         self.persist();

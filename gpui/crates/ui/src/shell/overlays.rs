@@ -523,7 +523,7 @@ impl Drop for RefreshDialog {
 }
 
 /// A download started behind the Add sheet (Options → Downloads → Start
-/// downloading immediately while displaying Download File Info). The sheet's
+/// downloading immediately while displaying the New Task dialog). The sheet's
 /// answer keeps, moves or drops it.
 #[derive(Clone)]
 pub(crate) struct EarlyAdd {
@@ -666,7 +666,6 @@ pub(crate) struct ConfirmDialog {
     /// question was asked (#2661): the finished files go for good by the
     /// user's choice, not to the Trash.
     pub(crate) for_good: bool,
-    pub(crate) dont_show: bool,
     pub(crate) kind: ConfirmKind,
     pub(crate) focus: FocusHandle,
 }
@@ -718,10 +717,9 @@ impl Shell {
         self.open_add_with(url, None, context, window, cx);
     }
     /// Options → General → "Offer to download links copied to the clipboard":
-    /// a newly copied link to a file type File types takes opens the Add sheet
-    /// with it, as the original opens its Download File Info. A copied list of
-    /// links is Add batch download's, not this; a text that hasn't changed
-    /// since the last look is never offered twice.
+    /// a newly copied http, https, ftp or magnet link opens the Add sheet with
+    /// it; a copied list of links is Add batch download's, not this, and a
+    /// text that hasn't changed since the last look is never offered twice.
     pub(crate) fn take_copied_link(
         &mut self,
         text: Option<String>,
@@ -746,7 +744,7 @@ impl Shell {
         let Ok(url) = mdm_core::address::parse_address(&text) else {
             return;
         };
-        if !mdm_engine::supported(&url) {
+        if !mdm_engine::supported(&url) && !is_torrent_link(&text) {
             return;
         }
         // A link the list already has, finished or not, is not offered again
@@ -757,10 +755,6 @@ impl Shell {
             .iter()
             .any(|task| mdm_core::address::same_download(&task.source, url.as_str()))
         {
-            return;
-        }
-        let name = mdm_engine::naming::file_name(None, &url);
-        if !self.settings.clipboard_offers(&name) {
             return;
         }
         // One surface at a time: what is already open keeps the focus rather
@@ -1000,9 +994,10 @@ impl Shell {
             early: None,
         });
         // Options → Downloads → "Start downloading immediately while
-        // displaying Download File Info": start behind the sheet with its
+        // displaying the New Task dialog": start behind the sheet with its
         // first name and folder, and let the answer keep, move or drop it.
         if self.settings.start_immediately
+            && !self.settings.only_add_to_queue
             && !url.trim().is_empty()
             && add_link_list(&url).len() == 1
             && !is_torrent_link(&url)
@@ -1024,6 +1019,7 @@ impl Shell {
                 browser.proxy.clone(),
                 browser.proxy_pac.clone(),
                 browser.user_agent.clone().or_else(|| self.own_user_agent()),
+                false,
                 cx,
             );
             let id = self.next_id;
@@ -1538,7 +1534,22 @@ impl Shell {
                     }
                     name = Some(candidate);
                 }
-                2 => self.drop_row_id(old.id, cx),
+                2 => {
+                    // Overwrite: remove the old row, its file and any part
+                    // state first, so the new copy takes the same name
+                    // instead of the engine numbering it beside the old file.
+                    if let Some(at) = self.tasks.iter().position(|task| task.id == old.id)
+                        && (self.tasks[at].status.is_active()
+                            || self.tasks[at].status == mdm_core::Status::Queued)
+                    {
+                        self.stop_at(at, cx);
+                    }
+                    let path = old.path();
+                    let _ = std::fs::remove_file(mdm_jobs::state_path(&path));
+                    let _ = std::fs::remove_file(mdm_engine::naming::part_path(&path));
+                    let failures = self.remove_files_rows(&[old.id], true, cx);
+                    self.report_delete_failures(failures, window, cx);
+                }
                 3 => {
                     // A finished one shows the completion dialog; an
                     // unfinished one is already there to resume.
@@ -1550,6 +1561,7 @@ impl Shell {
                 _ => {}
             }
         }
+        let hold = paused || self.settings.only_add_to_queue;
         self.queue_download(
             url,
             String::new(),
@@ -1563,6 +1575,7 @@ impl Shell {
             browser.proxy.clone(),
             browser.proxy_pac.clone(),
             browser.user_agent.clone().or_else(|| self.own_user_agent()),
+            hold,
             cx,
         );
         if paused {
@@ -1773,7 +1786,7 @@ impl Shell {
                 sheet.torrent_subfolder,
                 files,
                 sheet.torrent_priorities,
-                paused,
+                paused || self.settings.only_add_to_queue,
                 cx,
             );
             self.close_add(window, cx);
@@ -6009,7 +6022,6 @@ impl Shell {
             ids,
             files,
             for_good: self.settings.delete_for_good,
-            dont_show: false,
             kind,
             focus,
         });
@@ -6433,6 +6445,7 @@ impl Shell {
         let Some(dialog) = self.surfaces.clipboard_import.take() else {
             return;
         };
+        let hold = self.settings.only_add_to_queue;
         for link in dialog.links {
             if super::overlays::is_torrent_link(&link.url) {
                 self.surfaces.pending_add_queue.push_back(link.url);
@@ -6451,6 +6464,7 @@ impl Shell {
                 None,
                 None,
                 link.user_agent,
+                hold,
                 cx,
             );
         }
@@ -7194,8 +7208,7 @@ impl Shell {
     }
 
     /// The confirm dialog's Yes: the rows go, with their files when the box is
-    /// ticked, and "Don't show this dialog again" turns the question off. The
-    /// button and Enter (#3182) both come here.
+    /// ticked. The button and Enter (#3182) both come here.
     pub(crate) fn accept_confirm(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(dialog) = self.surfaces.confirm_dialog.take() else {
             return;
@@ -7205,10 +7218,6 @@ impl Shell {
             window.focus(&self.focus.clone(), cx);
             cx.notify();
             return;
-        }
-        if dialog.dont_show {
-            self.settings.confirm_delete = false;
-            self.persist();
         }
         if dialog.files {
             let failures = self.remove_files_rows(&dialog.ids, dialog.for_good, cx);

@@ -832,6 +832,7 @@ impl Shell {
             }
         };
         let mut sent = 0;
+        let hold = self.settings.only_add_to_queue;
         for url in ready {
             if url.starts_with("http://") || url.starts_with("https://") {
                 self.queue_download(
@@ -847,6 +848,7 @@ impl Shell {
                     None,
                     None,
                     None,
+                    hold,
                     cx,
                 );
                 sent += 1;

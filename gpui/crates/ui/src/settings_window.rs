@@ -66,15 +66,23 @@ pub(crate) fn open(shell: Entity<Shell>, cx: &mut App) {
     let bounds = Bounds::centered(None, size(px(SETTINGS_WINDOW_W), px(SETTINGS_WINDOW_H)), cx);
     // No native title bar and no maximize/resize: the tab bar is the header,
     // with only the traffic-light buttons floating over its top-left corner.
+    #[cfg(windows)]
+    let titlebar = TitlebarOptions {
+        title: Some("Mister Download Manager".into()),
+        appears_transparent: true,
+        traffic_light_position: None,
+    };
+    #[cfg(not(windows))]
+    let titlebar = TitlebarOptions {
+        title: None,
+        appears_transparent: true,
+        traffic_light_position: Some(point(px(10.), px(13.))),
+    };
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         window_min_size: None,
         is_resizable: false,
-        titlebar: Some(TitlebarOptions {
-            title: None,
-            appears_transparent: true,
-            traffic_light_position: Some(point(px(10.), px(13.))),
-        }),
+        titlebar: Some(titlebar),
         ..Default::default()
     };
     SETTINGS_WINDOW_OPENING.store(true, Ordering::Relaxed);

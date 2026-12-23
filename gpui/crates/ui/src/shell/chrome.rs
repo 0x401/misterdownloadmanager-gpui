@@ -15,6 +15,13 @@ use crate::theme::{self, Tokens, layout};
 
 use super::*;
 
+/// The gap above the brand block: room for the macOS traffic lights, or a
+/// quiet margin under Windows' own caption bar.
+#[cfg(target_os = "macos")]
+const SIDEBAR_TOP: f32 = 46.0;
+#[cfg(not(target_os = "macos"))]
+const SIDEBAR_TOP: f32 = 10.0;
+
 impl Shell {
     fn sidebar_item(
         &self,
@@ -339,8 +346,9 @@ impl Shell {
             .text_color(t.text_primary)
             // The transparent native titlebar covers the top strip; this keeps
             // the brand block below the traffic lights (Thunder's avatar starts
-            // at 46px).
-            .child(div().h(px(46.)).w_full().flex_shrink_0())
+            // at 46px). Windows has no traffic lights: its caption is the
+            // interface's own bar above this column, so only a small gap.
+            .child(div().h(px(SIDEBAR_TOP)).w_full().flex_shrink_0())
             .child(brand)
             .child(nav)
             .child(div().flex_1())

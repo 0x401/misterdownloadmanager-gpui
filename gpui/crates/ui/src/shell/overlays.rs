@@ -4672,6 +4672,23 @@ impl Shell {
                             .flex()
                             .items_center()
                             .justify_center()
+                            // Windows has no system caption for this fixed card:
+                            // its head moves the window, except where the close
+                            // button sits (44px on the right).
+                            .when(cfg!(windows), |this| {
+                                #[cfg(windows)]
+                                {
+                                    this.child(crate::windows_titlebar::drag_strip(
+                                        "add-drag",
+                                        47.0,
+                                        44.0,
+                                    ))
+                                }
+                                #[cfg(not(windows))]
+                                {
+                                    this
+                                }
+                            })
                             .child(
                                 div()
                                     .text_size(rems(1.25))

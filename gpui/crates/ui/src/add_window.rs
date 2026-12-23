@@ -122,16 +122,26 @@ fn open_now(
     );
     // The card paints the whole window; no native titlebar, traffic lights,
     // resize or minimize controls, matching the old in-window dialog card.
+    // Windows: no system caption either (the card's head is the drag strip),
+    // but the platform still names the window for the taskbar and Alt+Tab.
+    #[cfg(windows)]
+    let titlebar = TitlebarOptions {
+        title: Some("Mister Download Manager".into()),
+        appears_transparent: true,
+        traffic_light_position: None,
+    };
+    #[cfg(not(windows))]
+    let titlebar = TitlebarOptions {
+        title: None,
+        appears_transparent: true,
+        traffic_light_position: None,
+    };
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         window_min_size: None,
         is_resizable: false,
         is_minimizable: false,
-        titlebar: Some(TitlebarOptions {
-            title: None,
-            appears_transparent: true,
-            traffic_light_position: None,
-        }),
+        titlebar: Some(titlebar),
         ..Default::default()
     };
     ADD_WINDOW_OPENING.store(true, Ordering::Relaxed);

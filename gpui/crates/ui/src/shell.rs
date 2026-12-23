@@ -714,7 +714,7 @@ impl Render for Shell {
             .sidebar_tip
             .as_ref()
             .map(|tip| tooltip_overlay(tip, &t, window_size.width));
-        v_flex()
+        let root = v_flex()
             .relative()
             .size_full()
             .text_color(t.text_primary)
@@ -801,7 +801,17 @@ impl Render for Shell {
                 |this, paths: &ExternalPaths, window, cx| {
                     this.drop_paths(paths.clone(), window, cx);
                 },
-            ))
+            ));
+        // Windows draws no system caption, so the interface carries the title
+        // bar: the app's name, dragging, and minimize / maximize / close.
+        #[cfg(windows)]
+        let root = root.child(crate::windows_titlebar::title_bar(
+            "Mister Download Manager",
+            &t,
+            window.is_maximized(),
+            crate::windows_titlebar::Buttons::MAIN,
+        ));
+        let root = root
             // Thunder's frame: the sidebar runs the full height of the window
             // (its top carries the traffic lights) and the content sits beside it.
             .child(
@@ -838,7 +848,8 @@ impl Render for Shell {
             .when_some(unfinished_export, |this, dialog| this.child(dialog))
             .when_some(unfinished_import, |this, dialog| this.child(dialog))
             .when_some(share_ask, |this, dialog| this.child(dialog))
-            .when_some(context_menu, |this, menu| this.child(menu))
+            .when_some(context_menu, |this, menu| this.child(menu));
+        root
     }
 }
 

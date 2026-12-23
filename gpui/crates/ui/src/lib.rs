@@ -19,6 +19,8 @@ mod tray_state;
 #[cfg(windows)]
 mod windows_shell;
 #[cfg(windows)]
+mod windows_titlebar;
+#[cfg(windows)]
 mod windows_window;
 
 pub use assets::AppAssets;
@@ -295,10 +297,22 @@ pub fn open_main_window(cx: &mut App) {
     };
     // A transparent, native titlebar: the traffic lights sit over the full-height
     // sidebar and AppKit keeps dragging and double-click zoom on the top strip.
+    // Windows: the caption is drawn by the interface (windows_titlebar.rs), so
+    // the platform keeps the bar hidden; the title still names the window to
+    // the taskbar and Alt+Tab.
+    #[cfg(windows)]
+    let titlebar = {
+        let mut options = gpui_kit_modern::title_bar_options();
+        options.title = Some(SharedString::from("Mister Download Manager"));
+        options.traffic_light_position = None;
+        options
+    };
+    #[cfg(not(windows))]
+    let titlebar = gpui_kit_modern::title_bar_options();
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         window_min_size: Some(size(px(WINDOW_MIN_W), px(WINDOW_MIN_H))),
-        titlebar: Some(gpui_kit_modern::title_bar_options()),
+        titlebar: Some(titlebar),
         // The sidebar paints a translucent tint over this blurred backdrop;
         // the content column covers its own area with the opaque canvas.
         #[cfg(target_os = "macos")]

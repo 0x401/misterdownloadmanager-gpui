@@ -8,3 +8,9 @@
   notification-area icon, native open/save/folder dialogs, Explorer reveal,
   Recycle Bin, sound playback, start-with-Windows and torrent-handler registry
   entries, and hides the window to the notification area instead of closing.
+- **A Windows title bar**: the Windows build draws its own caption — the app's
+  name and the system's drag area on the left, minimize, maximize/restore and
+  close on the right (Windows' own hit testing, so snapping and double-click
+  maximize work) — over the main window, the settings window (minimize and
+  close) and the New Task window (drag on its head). Dragging any of them no
+  longer needs a system frame the interface never had.

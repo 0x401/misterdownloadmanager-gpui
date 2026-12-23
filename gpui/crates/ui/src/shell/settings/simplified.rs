@@ -326,7 +326,7 @@ impl Shell {
             .as_ref()
             .map(|dialog| self.settings_dialog_view(&t, dialog, cx));
         let toast = self.toast.as_ref().map(|toast| self.toast_view(&t, toast));
-        v_flex()
+        let root = v_flex()
             .relative()
             .size_full()
             .w_full()
@@ -390,8 +390,17 @@ impl Shell {
             )
             .child(self.simplified_settings(window, cx))
             .when_some(toast, |this, toast| this.child(toast))
-            .when_some(dialog, |this, dialog| this.child(dialog))
-            .into_any_element()
+            .when_some(dialog, |this, dialog| this.child(dialog));
+        // Windows draws no system caption: the window's own bar carries
+        // dragging, minimize and close above the tab strip.
+        #[cfg(windows)]
+        let root = root.child(crate::windows_titlebar::title_bar(
+            self.simple_tab_label(),
+            &t,
+            false,
+            crate::windows_titlebar::Buttons::FIXED,
+        ));
+        root.into_any_element()
     }
 
     pub(crate) fn simplified_settings(

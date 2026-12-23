@@ -2168,7 +2168,7 @@ impl Shell {
                     .flex()
                     .items_center()
                     .pl(px(12.))
-                    .child(tr("File name column")),
+                    .child(tr("File name")),
             )
             .child(
                 div()
@@ -2350,7 +2350,7 @@ impl Shell {
 
         // 全选 / 视频 / 音乐 / 图片 / 其他 are type toggles, as Thunder's
         // AXCheckBox titles are: a type with no files is greyed and inert.
-        let mut cats = h_flex().items_center().gap(px(3.));
+        let mut cats = h_flex().items_center().gap(px(10.));
         for (kind, key, label) in [
             (TorrentKind::All, "all", tr("Select all")),
             (TorrentKind::Video, "video", tr("Video")),
@@ -2379,7 +2379,6 @@ impl Shell {
             let click_members = members.clone();
             let mut item = h_flex()
                 .id(gpui_kit::SharedString::from(format!("bt-kind-{key}")))
-                .w(px(50.))
                 .h(px(18.))
                 .flex_shrink_0()
                 .items_center()
@@ -2388,6 +2387,7 @@ impl Shell {
                 .child(thunder_check_square(checked, enabled, &t))
                 .child(
                     div()
+                        .whitespace_nowrap()
                         .text_size(rems(0.8125))
                         .text_color(if enabled {
                             t.text_primary
@@ -2436,6 +2436,8 @@ impl Shell {
         body = body.child(
             h_flex()
                 .w_full()
+                .flex_wrap()
+                .gap_y(px(6.))
                 .items_center()
                 .justify_between()
                 .px(px(19.))
@@ -2443,6 +2445,7 @@ impl Shell {
                 .child(cats)
                 .child(
                     div()
+                        .min_w_0()
                         .text_size(rems(0.8125))
                         .text_color(t.text_secondary)
                         .child(summary),
@@ -2708,7 +2711,7 @@ impl Shell {
                 .filter(|(_, q)| q.height.is_none())
                 .map(|(index, _)| index)
                 .collect();
-            let mut cats = h_flex().items_center().gap(px(3.));
+            let mut cats = h_flex().items_center().gap(px(10.));
             for (members, key, label) in [
                 (all_members, "all", tr("Select all")),
                 (video_members, "video", tr("Video")),
@@ -2721,7 +2724,6 @@ impl Shell {
                         .all(|index| sheet.video_checked.get(*index).copied().unwrap_or(false));
                 let mut item = h_flex()
                     .id(gpui_kit::SharedString::from(format!("video-kind-{key}")))
-                    .w(px(50.))
                     .h(px(18.))
                     .flex_shrink_0()
                     .items_center()
@@ -2730,6 +2732,7 @@ impl Shell {
                     .child(thunder_check_square(checked, enabled, &t))
                     .child(
                         div()
+                            .whitespace_nowrap()
                             .text_size(rems(0.8125))
                             .text_color(if enabled {
                                 t.text_primary
@@ -2783,12 +2786,15 @@ impl Shell {
             column = column.child(
                 h_flex()
                     .w_full()
+                    .flex_wrap()
+                    .gap_y(px(6.))
                     .items_center()
                     .justify_between()
                     .mt(px(16.))
                     .child(cats)
                     .child(
                         div()
+                            .min_w_0()
                             .text_size(rems(0.8125))
                             .text_color(t.text_secondary)
                             .child(summary),
@@ -3274,6 +3280,7 @@ impl Shell {
     fn save_dir_menu(
         &self,
         t: &Tokens,
+        window: &Window,
         sheet: &AddSheet,
         window_w: Pixels,
         window_h: Pixels,
@@ -3285,9 +3292,22 @@ impl Shell {
         // Like Thunder's native popup menu: slightly narrower than the field,
         // shifted a little left and covering the field down to its bottom edge
         // so the blue arrow button stays visible on the right.
-        let width = field
+        let min_w = field
             .map(|bounds| (bounds.size.width - px(14.)).max(px(220.)))
             .unwrap_or(px(332.));
+        let max_label_w = gpui_kit_modern::text::max_text_width(
+            window,
+            choices.iter().map(|(label, _)| label.as_str()),
+            px(15.),
+            FontWeight::NORMAL,
+        );
+        let width = gpui_kit_modern::components::menu::menu_panel_width(
+            max_label_w,
+            px(68.),
+            px(5.),
+            min_w,
+            window_w - px(16.),
+        );
         let height = px(choices.len() as f32 * 24. + 10.);
         let (x, y) = match field {
             Some(bounds) => {
@@ -3453,7 +3473,7 @@ impl Shell {
             .items_center()
             .child(
                 div()
-                    .w(px(70.))
+                    .min_w(px(70.))
                     .flex_shrink_0()
                     .whitespace_nowrap()
                     .text_size(rems(0.8125))
@@ -3533,7 +3553,8 @@ impl Shell {
                 div()
                     .id("add-browse-dir")
                     .ml(px(13.))
-                    .w(px(103.))
+                    .min_w(px(103.))
+                    .px(px(10.))
                     .h(px(30.))
                     .flex_shrink_0()
                     .rounded(px(6.))
@@ -3548,7 +3569,7 @@ impl Shell {
                     .on_click(cx.listener(|this: &mut Self, _: &ClickEvent, window, cx| {
                         this.browse_add_dir(window, cx);
                     }))
-                    .child(tr("Select local folder")),
+                    .child(div().whitespace_nowrap().child(tr("Select local folder"))),
             )
             .into_any_element()
     }
@@ -3913,7 +3934,7 @@ impl Shell {
                     .flex()
                     .items_center()
                     .pl(px(12.))
-                    .child(tr("File name column")),
+                    .child(tr("File name")),
             )
             .child(
                 div()
@@ -4237,7 +4258,7 @@ impl Shell {
             );
         body = body.child(table);
 
-        let mut cats = h_flex().items_center().gap(px(3.));
+        let mut cats = h_flex().items_center().gap(px(10.));
         for (kind, key, label) in [
             (TorrentKind::All, "all", tr("Select all")),
             (TorrentKind::Video, "video", tr("Video")),
@@ -4263,7 +4284,6 @@ impl Shell {
             let click_members = members.clone();
             let mut item = h_flex()
                 .id(gpui_kit::SharedString::from(format!("gallery-kind-{key}")))
-                .w(px(50.))
                 .h(px(18.))
                 .flex_shrink_0()
                 .items_center()
@@ -4272,6 +4292,7 @@ impl Shell {
                 .child(thunder_check_square(checked, enabled, &t))
                 .child(
                     div()
+                        .whitespace_nowrap()
                         .text_size(rems(0.8125))
                         .text_color(if enabled {
                             t.text_primary
@@ -4310,6 +4331,8 @@ impl Shell {
         body = body.child(
             h_flex()
                 .w_full()
+                .flex_wrap()
+                .gap_y(px(6.))
                 .items_center()
                 .justify_between()
                 .px(px(19.))
@@ -4317,6 +4340,7 @@ impl Shell {
                 .child(cats)
                 .child(
                     div()
+                        .min_w_0()
                         .text_size(rems(0.8125))
                         .text_color(t.text_secondary)
                         .child(summary),
@@ -4403,7 +4427,7 @@ impl Shell {
         let t = self.tokens();
         let window_size = window.bounds().size;
         let sheet = self.surfaces.add.as_ref().map(|sheet| {
-            self.add_sheet(&t, sheet, window_size.width, window_size.height, cx)
+            self.add_sheet(&t, window, sheet, window_size.width, window_size.height, cx)
         });
         let video_or_playlist = self
             .surfaces
@@ -4434,6 +4458,7 @@ impl Shell {
     pub(crate) fn add_sheet(
         &self,
         t: &Tokens,
+        window: &Window,
         sheet: &AddSheet,
         window_w: Pixels,
         window_h: Pixels,
@@ -4554,7 +4579,9 @@ impl Shell {
         }
         let primary = div()
             .id("add-start")
-            .w(px(90.))
+            .min_w(px(90.))
+            .px(px(12.))
+            .flex_shrink_0()
             .h(px(28.))
             .rounded(px(6.))
             .flex()
@@ -4578,7 +4605,7 @@ impl Shell {
                         this.confirm_add(window, cx);
                     }))
             })
-            .child(tr("Download Now"));
+            .child(div().whitespace_nowrap().child(tr("Download Now")));
         let footer = h_flex()
             .w_full()
             .flex_shrink_0()
@@ -4589,7 +4616,7 @@ impl Shell {
             .justify_end()
             .child(primary);
         let dir_menu = if sheet.dir_menu_open {
-            Some(self.save_dir_menu(&t, sheet, window_w, window_h, cx))
+            Some(self.save_dir_menu(&t, window, sheet, window_w, window_h, cx))
         } else {
             None
         };
@@ -6196,14 +6223,14 @@ impl Shell {
                             )
                             .child(
                                 Button::new("duplicate-numbered")
-                                    .label(tr("Add the duplicate with a numbered file name"))
+                                    .label(tr("Add with numbered name"))
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.answer_duplicate(1, window, cx);
                                     })),
                             )
                             .child(
                                 Button::new("duplicate-overwrite")
-                                    .label(tr("Add the duplicate and overwrite the existing file"))
+                                    .label(tr("Overwrite existing file"))
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.answer_duplicate(2, window, cx);
                                     })),

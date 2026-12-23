@@ -16,6 +16,39 @@ use super::*;
 
 /// Wrap one existing control block as its own SettingItem, so gpui-kit's
 /// search can match (and hide) it on its own instead of showing the whole page.
+fn site_conn_col_w(window: &Window) -> Pixels {
+    (gpui_kit_modern::text::measure_text_width(
+        window,
+        tr("Connection"),
+        px(12.),
+        FontWeight::NORMAL,
+    ) + px(10.))
+    .max(px(48.))
+}
+
+/// Same card as `block_item` for controls that need `Window` (for example to
+/// measure header label widths).
+pub(crate) fn block_item_with_window<F>(
+    entity: Entity<Shell>,
+    title: &'static str,
+    keywords: Vec<&'static str>,
+    render: F,
+) -> SettingItem
+where
+    F: Fn(&Shell, &Tokens, &Window, &mut Context<Shell>) -> AnyElement + 'static,
+{
+    let getter = entity.clone();
+    SettingItem::render(move |_options, window, app| {
+        let window: &Window = window;
+        app.update_entity(&getter, |shell, cx| {
+            let t = shell.tokens();
+            setting_group(&t, title, render(shell, &t, window, cx)).into_any_element()
+        })
+    })
+    .layout(gpui_kit::Axis::Vertical)
+    .keywords(std::iter::once(title).chain(keywords))
+}
+
 pub(crate) fn block_item<F>(
     entity: Entity<Shell>,
     title: &'static str,
@@ -875,19 +908,19 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
                 vec![tr("duplicate"), tr("link")],
                 vec![
                     (
-                        tr("Show a dialog and ask what to do."),
+                        tr("Ask what to do"),
                         "0",
                     ),
                     (
-                        tr("Add the duplicate with a numbered file name"),
+                        tr("Add with numbered name"),
                         "1",
                     ),
                     (
-                        tr("Add the duplicate and overwrite the existing file"),
+                        tr("Overwrite existing file"),
                         "2",
                     ),
                     (
-                        tr("If existing file is complete, show download complete dialog; otherwise resume it."),
+                        tr("Resume if incomplete"),
                         "3",
                     ),
                 ],
@@ -998,15 +1031,15 @@ pub(crate) fn simple_items(section: Section, entity: Entity<Shell>) -> Vec<Setti
             ),
             dropdown_item(
                 entity.clone(),
-                tr("What an archive holds goes:"),
+                tr("Extract to:"),
                 vec![tr("Extract"), tr("Folder")],
                 vec![
                     (
-                        tr("Into a folder named after it, when it holds several things"),
+                        tr("Subfolder if multiple"),
                         "0",
                     ),
-                    (tr("Always into a folder named after it"), "1"),
-                    (tr("Straight into the archive's folder"), "2"),
+                    (tr("Always use a subfolder"), "1"),
+                    (tr("Same folder as archive"), "2"),
                 ],
                 |shell| match shell.settings.extract_subfolder {
                     1 => "1",
@@ -1285,7 +1318,7 @@ pub(crate) fn complex_items(
                     }
                     actions.push(
                         Button::new("save-category-restore")
-                            .label(tr("Restore the built-in categories"))
+                            .label(tr("Restore defaults"))
                             .small()
                             .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
                                 super::restore_builtin_categories(&mut this.settings);
@@ -1483,11 +1516,11 @@ pub(crate) fn complex_items(
                 tr("Connection"),
                 tr("network"),
             ]),
-            block_item(
+            block_item_with_window(
                 entity,
                 tr("Site rules"),
                 vec![tr("Headers"), tr("Browser-like connection"), "User-Agent", tr("site")],
-                |shell, t, cx| {
+                |shell, t, window, cx| {
                     v_flex()
                         .gap_2()
                         .child(
@@ -1503,7 +1536,7 @@ pub(crate) fn complex_items(
                                 )
                                 .child(
                                     div()
-                                        .w(rems(3.0))
+                                        .w(site_conn_col_w(window)).whitespace_nowrap()
                                         .text_xs()
                                         .text_color(t.text_tertiary)
                                         .child(tr("Connection")),
@@ -1528,7 +1561,7 @@ pub(crate) fn complex_items(
                         )
                         .children(
                             (0..shell.settings.site_rules.len())
-                                .map(|ix| shell.site_rule_row(t, ix, cx))
+                                .map(|ix| shell.site_rule_row(t, ix, site_conn_col_w(window), cx))
                                 .collect::<Vec<_>>(),
                         )
                         .child(
@@ -1554,15 +1587,9 @@ pub(crate) fn complex_items(
                 SettingField::dropdown(
                     vec![
                         ("none".into(), tr("No proxy/socks").into()),
-                        ("system".into(), tr("Use system settings").into()),
-                        (
-                            "manual".into(),
-                            tr("Manual proxy/socks configuration").into(),
-                        ),
-                        (
-                            "pac".into(),
-                            tr("Use automatic configuration script").into(),
-                        ),
+                        ("system".into(), tr("Follow system").into()),
+                        ("manual".into(), tr("Custom").into()),
+                        ("pac".into(), tr("Auto").into()),
                     ],
                     move |app: &App| {
                         let m = app.read_entity(&getter, |shell, _| shell.settings.proxy.mode);
@@ -1614,8 +1641,9 @@ pub(crate) fn complex_items(
                                     .items_center()
                                     .child(
                                         div()
-                                            .w(rems(4.0))
+                                            .min_w(rems(4.0))
                                             .flex_shrink_0()
+                                            .whitespace_nowrap()
                                             .text_xs()
                                             .text_color(t.text_tertiary)
                                             .child(tr("Type")),
@@ -1837,9 +1865,9 @@ pub(crate) fn complex_items(
                 tr("Encryption:"),
                 vec![tr("Encrypt"), "MSE", tr("Peers")],
                 vec![
-                    (tr("Prefer encrypted connections"), "prefer"),
-                    (tr("Require encrypted connections"), "require"),
-                    (tr("Off (plain connections only)"), "disabled"),
+                    (tr("Prefer encryption"), "prefer"),
+                    (tr("Require encryption"), "require"),
+                    (tr("Off (plain)"), "disabled"),
                 ],
                 |shell| mdm_core::settings::encryption_choice(shell.settings.torrent_encryption),
                 |shell, value| {

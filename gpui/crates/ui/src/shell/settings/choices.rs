@@ -105,8 +105,9 @@ impl Shell {
             .items_center()
             .child(
                 div()
-                    .w(rems(4.0))
+                    .min_w(rems(4.0))
                     .flex_shrink_0()
+                    .whitespace_nowrap()
                     .text_xs()
                     .text_color(t.text_tertiary)
                     .child(label),

@@ -998,11 +998,11 @@ impl Shell {
         );
 
         let duplicate_options: [(&str, u8); 4] = [
-            ("Show a dialog and ask what to do.", 0),
-            ("Add the duplicate with a numbered file name", 1),
-            ("Add the duplicate and overwrite the existing file", 2),
+            ("Ask what to do", 0),
+            ("Add with numbered name", 1),
+            ("Overwrite existing file", 2),
             (
-                "If existing file is complete, show download complete dialog; otherwise resume it.",
+                "Resume if incomplete",
                 3,
             ),
         ];
@@ -1145,9 +1145,9 @@ impl Shell {
             |this, on| this.settings.keep_archive = !on,
         );
         let extract_options: [(&str, u8); 3] = [
-            ("Into a folder named after it, when it holds several things", 0),
-            ("Always into a folder named after it", 1),
-            ("Straight into the archive's folder", 2),
+            ("Subfolder if multiple", 0),
+            ("Always use a subfolder", 1),
+            ("Same folder as archive", 2),
         ];
         let extract_subfolder = extract_options
             .iter()
@@ -1303,7 +1303,7 @@ impl Shell {
                     remove_archives,
                     field_block(
                         &t,
-                        tr("What an archive holds goes:"),
+                        tr("Extract to:"),
                         v_flex().gap(px(6.)).children(extract_subfolder),
                     ),
                     test_archives,
@@ -1344,7 +1344,14 @@ impl Shell {
             set_simple_retry_failed,
         );
 
-        // Site rules
+        // Site rules: header column width adapts to the label text.
+        let conn_col_w = (gpui_kit_modern::text::measure_text_width(
+            window,
+            tr("Connection"),
+            px(11.2),
+            FontWeight::NORMAL,
+        ) + px(10.))
+        .max(px(48.));
         let mut rule_rows = vec![
             h_flex()
                 .w_full()
@@ -1352,7 +1359,7 @@ impl Shell {
                 .text_size(rems(0.7))
                 .text_color(t.text_tertiary)
                 .child(div().flex_1().min_w_0().child(tr("Site")))
-                .child(div().w(px(66.)).child(tr("Connection")))
+                .child(div().w(conn_col_w).whitespace_nowrap().child(tr("Connection")))
                 .child(div().flex_1().min_w_0().child("User-Agent"))
                 .child(div().flex_1().min_w_0().child(tr("Headers")))
                 .child(div().w(px(52.)).child(""))
@@ -1360,7 +1367,7 @@ impl Shell {
                 .into_any_element(),
         ];
         for at in 0..self.settings.site_rules.len() {
-            rule_rows.push(self.site_rule_row(&t, at, cx));
+            rule_rows.push(self.site_rule_row(&t, at, conn_col_w, cx));
         }
         rule_rows.push(
             h_flex().w_full().justify_end().child(
@@ -1378,9 +1385,9 @@ impl Shell {
         let proxy_mode = self.settings.proxy.mode;
         let proxy_modes: [(ProxyMode, &str); 4] = [
             (ProxyMode::None, "No proxy/socks"),
-            (ProxyMode::System, "Use system settings"),
-            (ProxyMode::Manual, "Manual proxy/socks configuration"),
-            (ProxyMode::Pac, "Use automatic configuration script"),
+            (ProxyMode::System, "Follow system"),
+            (ProxyMode::Manual, "Custom"),
+            (ProxyMode::Pac, "Auto"),
         ];
         let mut proxy_rows = proxy_modes
             .iter()
@@ -1710,7 +1717,7 @@ impl Shell {
                 )
                 .child(
                     Button::new("simple-debrid-code")
-                        .label(tr("Sign in in the browser"))
+                        .label(tr("Sign in via browser"))
                         .small()
                         .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
                             this.debrid_by_code(cx);
@@ -1753,7 +1760,7 @@ impl Shell {
             divider(&t),
             form_group(
                 &t,
-                tr("User names and passwords for servers/sites"),
+                tr("Sites Logins"),
                 login_rows,
             ),
             divider(&t),
@@ -1906,9 +1913,9 @@ impl Shell {
         );
         let enc_current = mdm_core::settings::encryption_choice(self.settings.torrent_encryption);
         let enc_choices: [(&str, &str); 3] = [
-            ("prefer", "Prefer encrypted connections"),
-            ("require", "Require encrypted connections"),
-            ("disabled", "Off (plain connections only)"),
+            ("prefer", "Prefer encryption"),
+            ("require", "Require encryption"),
+            ("disabled", "Off (plain)"),
         ];
         let encryption_rows = enc_choices
             .iter()
@@ -2698,7 +2705,7 @@ impl Shell {
         }
         actions.push(
             Button::new("simple-save-cat-restore")
-                .label(tr("Restore the built-in categories"))
+                .label(tr("Restore defaults"))
                 .small()
                 .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                     restore_builtin_categories(&mut this.settings);

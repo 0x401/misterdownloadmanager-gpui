@@ -3901,12 +3901,12 @@ impl Shell {
             && !matches!(view, View::Done)
             && !self.visible().is_empty()
         {
-            Some(self.sort_menu(t, cx, bounds.width, bounds.height))
+            Some(self.sort_menu(t, window, cx, bounds.width, bounds.height))
         } else {
             None
         };
         let plus_menu = if self.plus_menu_open {
-            Some(self.plus_menu_view(t, cx, bounds.width, bounds.height))
+            Some(self.plus_menu_view(t, window, cx, bounds.width, bounds.height))
         } else {
             None
         };
@@ -3915,7 +3915,7 @@ impl Shell {
             .iter()
             .any(|task| !task.trashed && task.status == Status::Done);
         let filter_menu = if self.done_filter_open && matches!(view, View::Done) && has_done {
-            Some(self.done_filter_menu(t, cx, bounds.width, bounds.height))
+            Some(self.done_filter_menu(t, window, cx, bounds.width, bounds.height))
         } else {
             None
         };
@@ -3924,7 +3924,7 @@ impl Shell {
             .as_ref()
             .map(|tip| gpui_kit_modern::components::tooltip::tooltip_overlay(tip, t, bounds.width));
         let row_menu = if self.row_menu.is_some() {
-            Some(self.row_menu_view(t, cx, bounds.width, bounds.height))
+            Some(self.row_menu_view(t, window, cx, bounds.width, bounds.height))
         } else {
             None
         };
@@ -3940,7 +3940,7 @@ impl Shell {
         };
         let tools = self.bottom_tools(t, cx);
         let speed_menu = if self.speed_menu_open {
-            Some(self.speed_menu(t, cx, bounds.width, bounds.height))
+            Some(self.speed_menu(t, window, cx, bounds.width, bounds.height))
         } else {
             None
         };
@@ -4404,32 +4404,43 @@ impl Shell {
     fn plus_menu_view(
         &self,
         t: &Tokens,
+        window: &Window,
         cx: &mut Context<Self>,
         window_w: Pixels,
         window_h: Pixels,
     ) -> AnyElement {
         let t = *t;
+        let items = [
+            ("plus-add-link", IconName::Link, tr("Add link"), 0u8),
+            ("plus-add-bt", IconName::Magnet, tr("Add BT"), 1u8),
+            ("plus-add-batch", IconName::ListPlus, tr("Batch add tasks"), 2u8),
+        ];
+        let max_text_w = gpui_kit_modern::text::max_text_width(
+            window,
+            items.iter().map(|(_, _, label, _)| *label),
+            px(14.),
+            FontWeight::NORMAL,
+        );
+        // icon_menu_item: px(10)*2 + icon 16 + gap 8 = 44px row chrome.
+        let min_w = gpui_kit_modern::components::menu::menu_panel_width(
+            max_text_w,
+            px(44.),
+            px(6.),
+            px(146.),
+            window_w - px(16.),
+        );
         let (width, x, y) = dropdown_box(
             self.plus_button_bounds.get(),
-            px(146.),
-            window_w - layout::CONTENT_PAD_R - px(146.),
+            min_w,
+            window_w - layout::CONTENT_PAD_R - min_w,
             px(112.),
-            px(146.),
+            min_w,
             true,
             window_w,
         );
         let shell = cx.entity();
         let mut rows: Vec<AnyElement> = Vec::new();
-        for (id, icon, label, action) in [
-            ("plus-add-link", IconName::Link, tr("Add link"), 0u8),
-            ("plus-add-bt", IconName::Magnet, tr("Add BT"), 1u8),
-            (
-                "plus-add-batch",
-                IconName::ListPlus,
-                tr("Batch add tasks"),
-                2u8,
-            ),
-        ] {
+        for (id, icon, label, action) in items {
             let item_shell = shell.clone();
             let row = icon_menu_item(
                 gpui_kit::SharedString::from(id),
@@ -4463,17 +4474,39 @@ impl Shell {
     fn sort_menu(
         &self,
         t: &Tokens,
+        window: &Window,
         cx: &mut Context<Self>,
         window_w: Pixels,
         window_h: Pixels,
     ) -> AnyElement {
         let t = *t;
+        let max_text_w = gpui_kit_modern::text::max_text_width(
+            window,
+            [
+                tr("By time"),
+                tr("By status"),
+                tr("By name"),
+                tr("By size"),
+                tr("Ascending"),
+                tr("Descending"),
+            ],
+            px(14.),
+            FontWeight::NORMAL,
+        );
+        // check_menu_item: px(16)*2 + check 18 + gap 8 = 58px row chrome.
+        let min_w = gpui_kit_modern::components::menu::menu_panel_width(
+            max_text_w,
+            px(58.),
+            px(6.),
+            px(0.),
+            window_w - px(16.),
+        );
         let (width, x, y) = dropdown_box(
             self.sort_button_bounds.get(),
-            px(156.),
+            min_w.max(px(156.)),
             window_w - layout::CONTENT_PAD_R - px(156.),
             px(148.),
-            px(0.),
+            min_w,
             false,
             window_w,
         );
@@ -4540,23 +4573,26 @@ impl Shell {
     fn done_filter_menu(
         &self,
         t: &Tokens,
+        window: &Window,
         cx: &mut Context<Self>,
         window_w: Pixels,
         window_h: Pixels,
     ) -> AnyElement {
         let t = *t;
         let shell = cx.entity();
-        let needed = DoneFilter::ALL
-            .into_iter()
-            .map(|filter| {
-                filter
-                    .label()
-                    .chars()
-                    .map(|c| if c.is_ascii() { 7.5 } else { 13.0 })
-                    .sum::<f32>()
-            })
-            .fold(0.0_f32, f32::max);
-        let min_width = px((70.0 + needed).max(112.0));
+        let max_text_w = gpui_kit_modern::text::max_text_width(
+            window,
+            DoneFilter::ALL.into_iter().map(|f| f.label()),
+            px(14.),
+            FontWeight::NORMAL,
+        );
+        let min_width = gpui_kit_modern::components::menu::menu_panel_width(
+            max_text_w,
+            px(58.),
+            px(6.),
+            px(112.),
+            window_w - px(16.),
+        );
         let (width, x, y) = dropdown_box(
             self.done_filter_button_bounds.get(),
             min_width,
@@ -4599,6 +4635,7 @@ impl Shell {
     fn row_menu_view(
         &self,
         t: &Tokens,
+        window: &Window,
         cx: &mut Context<Self>,
         window_w: Pixels,
         window_h: Pixels,
@@ -4610,7 +4647,23 @@ impl Shell {
         let item_count = menu.entries.iter().filter(|entry| entry.is_some()).count();
         let sep_count = menu.entries.iter().filter(|entry| entry.is_none()).count();
         let est_h = px(12. + item_count as f32 * 30. + sep_count as f32 * 8.);
-        let width = px(200.);
+        let max_text_w = gpui_kit_modern::text::max_text_width(
+            window,
+            menu
+                .entries
+                .iter()
+                .flatten()
+                .map(|entry| entry.label.as_str()),
+            px(14.),
+            FontWeight::NORMAL,
+        );
+        let width = gpui_kit_modern::components::menu::menu_panel_width(
+            max_text_w,
+            px(22.),
+            px(6.),
+            px(200.),
+            window_w - px(16.),
+        );
         let x = (menu.position.x)
             .min(window_w - width - px(8.))
             .max(px(8.));
@@ -4667,7 +4720,7 @@ impl Shell {
                                 })
                         })
                         .when(!enabled, |this| this.text_color(t.menu_disabled))
-                        .child(label);
+                        .child(div().whitespace_nowrap().child(label));
                     children.push(item.into_any_element());
                 }
             }

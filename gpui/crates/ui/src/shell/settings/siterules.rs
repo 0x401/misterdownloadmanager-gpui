@@ -11,6 +11,7 @@ impl Shell {
         &self,
         _t: &Tokens,
         at: usize,
+        conn_w: Pixels,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let Some(inputs) = self.site_inputs.get(at) else {
@@ -32,7 +33,7 @@ impl Shell {
             )
             .child(
                 div()
-                    .w(rems(3.0))
+                    .w(conn_w)
                     .child(Input::new(&inputs.connections).small()),
             )
             .child(

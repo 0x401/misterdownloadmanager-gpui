@@ -36,8 +36,6 @@
 	Add new download	Add new download
 	Add peers	Add peers
 	Add the .torrent files saved in this folder:	Add the .torrent files saved in this folder:
-	Add the duplicate and overwrite the existing file	Add the duplicate and overwrite the existing file
-	Add the duplicate with a numbered file name	Add the duplicate with a numbered file name
 	Add them without asking	Add them without asking
 	Add them without asking (every file, to the Torrents folder)	Add them without asking (every file, to the Torrents folder)
 	Add to queue	Add to queue
@@ -71,7 +69,6 @@
 	Also listen on the local network	Also listen on the local network
 	Also take files the browser would open	Also take files the browser would open
 	Also take files the browser would open (PDF, music, video)	Also take files the browser would open (PDF, music, video)
-	Always into a folder named after it	Always into a folder named after it
 	Another file or folder of this torrent is already named {name}	Another file or folder of this torrent is already named {name}
 	Answer aria2 RPC calls	Answer aria2 RPC calls
 	API key or user:password	API key or user:password
@@ -298,7 +295,6 @@
 	Fastest download:	Fastest download:
 	File list ({n})	File list ({n})
 	File name	File name
-	File name column	File name column
 	File names	File names
 	File types	File types
 	File types downloaded automatically	File types downloaded automatically
@@ -350,7 +346,6 @@
 	How to fix it	How to fix it
 	How to install one	How to install one
 	If a duplicate download link is added:	If a duplicate download link is added:
-	If existing file is complete, show download complete dialog; otherwise resume it.	If existing file is complete, show download complete dialog; otherwise resume it.
 	Ignore file modification time changes when resuming a download	Ignore file modification time changes when resuming a download
 	Ignore the server's last-modified time	Ignore the server's last-modified time
 	Image	Image
@@ -370,7 +365,6 @@
 	Install yt-dlp	Install yt-dlp
 	Installing Node.js…	Installing Node.js…
 	Installing the video tool…	Installing the video tool…
-	Into a folder named after it, when it holds several things	Into a folder named after it, when it holds several things
 	It comes into the list stopped: Resume goes on from where it stopped. If the file changed on the server since, it starts again from the beginning.	It comes into the list stopped: Resume goes on from where it stopped. If the file changed on the server since, it starts again from the beginning.
 	It couldn't be renamed on the disk: {error}	It couldn't be renamed on the disk: {error}
 	It goes on until you stop it.	It goes on until you stop it.
@@ -544,7 +538,6 @@
 	Number in the list	Number in the list
 	Number of connections:	Number of connections:
 	Off	Off
-	Off (plain connections only)	Off (plain connections only)
 	Off: no program can send downloads this way.	Off: no program can send downloads this way.
 	Off: nothing on the network can reach MDM.	Off: nothing on the network can reach MDM.
 	Offer to download links copied to the clipboard	Offer to download links copied to the clipboard
@@ -603,7 +596,6 @@
 	Port	Port
 	Port {port} is used by another program: choose another.	Port {port} is used by another program: choose another.
 	Port:	Port:
-	Prefer encrypted connections	Prefer encrypted connections
 	premium	premium
 	presentation	presentation
 	Press keys...	Press keys...
@@ -654,11 +646,9 @@
 	Rename...	Rename...
 	Renamed on the disk too; the torrent goes on sharing it under the new name.	Renamed on the disk too; the torrent goes on sharing it under the new name.
 	Request headers, one a line (Name: value):	Request headers, one a line (Name: value):
-	Require encrypted connections	Require encrypted connections
 	Reset statistics...	Reset statistics...
 	Resource size	Resource size
 	Restore task	Restore task
-	Restore the built-in categories	Restore the built-in categories
 	Restored to Downloading list	Restored to Downloading list
 	Restored to Finished list	Restored to Finished list
 	Resume	Resume
@@ -708,7 +698,6 @@
 	Shortcut to show or hide window	Shortcut to show or hide window
 	Shortcut to show or hide window:	Shortcut to show or hide window:
 	Show	Show
-	Show a dialog and ask what to do.	Show a dialog and ask what to do.
 	Show a download button over videos in browsers	Show a download button over videos in browsers
 	Show download complete dialog	Show download complete dialog
 	Show download progress	Show download progress
@@ -720,7 +709,6 @@
 	Show start download dialog	Show start download dialog
 	Show the start download dialog	Show the start download dialog
 	Shut down	Shut down
-	Sign in in the browser	Sign in in the browser
 	Site	Site
 	site	site
 	Site logins	Site logins
@@ -780,7 +768,6 @@
 	Stops when the download finishes	Stops when the download finishes
 	Storage location	Storage location
 	Store to:	Store to:
-	Straight into the archive's folder	Straight into the archive's folder
 	Subtitle {n} ({ext})	Subtitle {n} ({ext})
 	Subtitles	Subtitles
 	Subtitles only	Subtitles only
@@ -940,12 +927,10 @@
 	Use at most half of my upload speed (measured automatically)	Use at most half of my upload speed (measured automatically)
 	Use automatic configuration script	Use automatic configuration script
 	Use MDM's own copy	Use MDM's own copy
-	Use system settings	Use system settings
 	Use the existing download	Use the existing download
 	Use the limits in Torrent settings	Use the limits in Torrent settings
 	Use the proxy (Options → Proxy / Socks, SOCKS5)	Use the proxy (Options → Proxy / Socks, SOCKS5)
 	User	User
-	User names and passwords for servers/sites	User names and passwords for servers/sites
 	User-Agent	User-Agent
 	User-Agent for manually added downloads	User-Agent for manually added downloads
 	User-Agent for manually added downloads:	User-Agent for manually added downloads:
@@ -971,7 +956,6 @@
 	Watched folder	Watched folder
 	Watched folder for .torrent files	Watched folder for .torrent files
 	Wednesday	Wednesday
-	What an archive holds goes:	What an archive holds goes:
 	When	When
 	When a download is already in the list	When a download is already in the list
 	When a limit is reached:	When a limit is reached:
@@ -1149,3 +1133,19 @@ simplified	General	General
 	Success rate	Success rate
 	Removed before finishing	Removed before finishing
 	Outcome	Outcome
+	Follow system	Follow system
+	Custom	Custom
+	Auto	Auto
+	Ask what to do	Ask what to do
+	Add with numbered name	Add with numbered name
+	Overwrite existing file	Overwrite existing file
+	Resume if incomplete	Resume if incomplete
+	Extract to:	Extract to:
+	Subfolder if multiple	Subfolder if multiple
+	Always use a subfolder	Always use a subfolder
+	Same folder as archive	Same folder as archive
+	Prefer encryption	Prefer encryption
+	Require encryption	Require encryption
+	Off (plain)	Off (plain)
+	Restore defaults	Restore defaults
+	Sign in via browser	Sign in via browser

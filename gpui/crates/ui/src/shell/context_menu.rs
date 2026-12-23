@@ -62,6 +62,7 @@ impl Shell {
     pub(crate) fn context_menu_view(
         &self,
         t: &Tokens,
+        window: &Window,
         cx: &mut Context<Self>,
         window_w: Pixels,
         window_h: Pixels,
@@ -81,20 +82,22 @@ impl Shell {
             .filter(|row| matches!(row, ContextMenuRow::Separator))
             .count();
         let est_h = px(12. + item_count as f32 * 30. + sep_count as f32 * 8.);
-        let needed = menu
-            .rows
-            .iter()
-            .filter_map(|row| match row {
-                ContextMenuRow::Item(item) => Some(
-                    item.label
-                        .chars()
-                        .map(|c| if c.is_ascii() { 7.6 } else { 13.5 })
-                        .sum::<f32>(),
-                ),
+        let max_text_w = gpui_kit_modern::text::max_text_width(
+            window,
+            menu.rows.iter().filter_map(|row| match row {
+                ContextMenuRow::Item(item) => Some(item.label.as_str()),
                 ContextMenuRow::Separator => None,
-            })
-            .fold(0.0_f32, f32::max);
-        let width = px((needed + 58.0).clamp(168.0, 292.0));
+            }),
+            px(14.),
+            FontWeight::NORMAL,
+        );
+        let width = gpui_kit_modern::components::menu::menu_panel_width(
+            max_text_w,
+            px(50.),
+            px(6.),
+            px(168.),
+            window_w - px(16.),
+        );
         let x = menu
             .position
             .x

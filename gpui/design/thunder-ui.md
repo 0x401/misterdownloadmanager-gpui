@@ -323,3 +323,8 @@ Nib 是 NIBArchive 二进制，`ibtool` / `plutil` 打不开；要完整对象�
 - 图标统一为 Lucide（2026-12-22）：
   - 除文件类型图标（`thunder/fic_*.png`）、空态插画（`empty.recycle.*` / `empty.task.download`）和应用 logo（`app-icon.png`）外，界面图标全部改用 `gpui-kit-assets` 的 Lucide `IconName`：侧边栏与底部主题/设置（Download / ChartPie / Sun / MoonStar / Settings）、顶栏搜索与新建（Search / Plus，圆形按钮与蓝色底由 GPUI 样式绘制）、工具栏 pill（Play / Pause / ArrowUpDown / Funnel / BrushCleaning / Trash）、`+` 菜单（Link / Magnet / ListPlus）、行悬停操作（ArrowDown / Pause / CirclePlay / File / Folder / Trash / Undo2 / X / BrushCleaning）、新建任务保存位置（FolderDown 灰色）、删除确认（Trash 64px `danger_action`）和 Toast（`ToastCard` 默认 CircleCheck / CircleX）。
   - `thunder/` 下不再使用的工具栏、侧边栏、行操作、菜单项、弹窗/Toast PNG 与 `assets.rs` 中的对应常量一并移除；`mdm-ui` 31 项测试通过，真实构建在亮/暗模式检查了主列表、行悬停、已完成/回收站工具栏、`+` 菜单、保存位置下拉、删除确认与 Toast。
+
+
+- 英文文字自适应与中英文案精简（2026-12-23）：
+  - 布局层以 `gpui-kit-modern::text::measure_text_width` / `max_text_width` 实测真实字形宽度为准，菜单/下拉宽度由 `menu_panel_width` 统一计算（含行 chrome、面板 padding、2px 边框与 8px 余量，保留原紧凑 min 宽度、上限不超过窗口宽），不写死某种语言的像素宽度；按钮标签 nowrap 且不被压缩、确认卡 `min_h` 自然增高、TabBar 后缀按钮自动换行、下拉菜单宽度按最长选项扩宽而不省略号截断、KPI 标题自然换行、站点规则 `Connection` 列宽随表头实测对齐。
+  - 文案层把冗余冗长的平行短标签改短（代理下拉后三项改为 `Follow system`/`Custom`/`Auto`，对应「跟随系统」「自定义」「自动」；重复下载、压缩包解压位置、加密连接下拉选项同步去冗；保存类别恢复按钮改 `Restore defaults`；站点多字段标签复用 `Sites Logins`）。迅雷原版确认弹窗文案保留。

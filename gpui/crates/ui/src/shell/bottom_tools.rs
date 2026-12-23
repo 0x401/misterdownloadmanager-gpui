@@ -296,12 +296,31 @@ impl Shell {
     pub(crate) fn speed_menu(
         &self,
         t: &Tokens,
+        window: &Window,
         cx: &mut Context<Self>,
         window_w: Pixels,
         window_h: Pixels,
     ) -> AnyElement {
         let t = *t;
-        let width = px(176.);
+        let max_text_w = gpui_kit_modern::text::max_text_width(
+            window,
+            SPEED_CHOICES.map(|bytes| {
+                if bytes == 0 {
+                    tr("Unlimited").to_owned()
+                } else {
+                    format!("{} MB/s", bytes / 1_000_000)
+                }
+            }),
+            px(14.),
+            FontWeight::NORMAL,
+        );
+        let width = gpui_kit_modern::components::menu::menu_panel_width(
+            max_text_w,
+            px(58.),
+            px(6.),
+            px(176.),
+            window_w - px(16.),
+        );
         let height = px(12. + SPEED_CHOICES.len() as f32 * 40.);
         let (x, y) = Self::popup_above(
             self.speed_button_bounds.get(),

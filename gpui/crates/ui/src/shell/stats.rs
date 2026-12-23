@@ -338,13 +338,12 @@ fn kpi_card(t: &Tokens, label: &str, value: String, accent: Rgba) -> AnyElement 
         .bg(t.neutral_soft)
         .child(
             h_flex()
-                .items_center()
+                .items_start()
                 .gap_2()
                 .child(div().w(px(7.)).h(px(7.)).rounded_full().bg(accent).flex_shrink_0())
                 .child(
                     div()
                         .min_w_0()
-                        .truncate()
                         .text_xs()
                         .text_color(t.text_secondary)
                         .child(label.to_owned()),
@@ -375,13 +374,12 @@ fn outcome_card(t: &Tokens, label: &str, count: u64, total: u64, accent: Rgba) -
         .bg(t.neutral_soft)
         .child(
             h_flex()
-                .items_center()
+                .items_start()
                 .gap_2()
                 .child(div().w(px(7.)).h(px(7.)).rounded_full().bg(accent).flex_shrink_0())
                 .child(
                     div()
                         .min_w_0()
-                        .truncate()
                         .text_xs()
                         .text_color(t.text_secondary)
                         .child(label.to_owned()),

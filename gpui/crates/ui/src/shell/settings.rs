@@ -3465,7 +3465,7 @@ impl Shell {
             .gap_4()
             .child(setting_group(
                 t,
-                tr("User names and passwords for servers/sites"),
+                tr("Sites Logins"),
                 v_flex()
                     .gap_2()
                     .children(rows)
@@ -3593,7 +3593,7 @@ impl Shell {
                             )
                             .child(
                                 Button::new("debrid-code")
-                                    .label(tr("Sign in in the browser"))
+                                    .label(tr("Sign in via browser"))
                                     .small()
                                     .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
                                         this.debrid_by_code(cx);

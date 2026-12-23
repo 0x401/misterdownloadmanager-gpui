@@ -775,7 +775,7 @@ impl Render for Shell {
             .as_ref()
             .map(|toast| self.toast_view(&t, toast));
         let context_menu = self.context_menu.as_ref().map(|_| {
-            self.context_menu_view(&t, cx, window_size.width, window_size.height)
+            self.context_menu_view(&t, window, cx, window_size.width, window_size.height)
         });
         let search_popup = self.search_open.then(|| self.search_popup_view(&t, cx));
         let search_tip = if self.search_open {

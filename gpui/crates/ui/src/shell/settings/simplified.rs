@@ -397,8 +397,10 @@ impl Shell {
         let root = root.child(crate::windows_titlebar::title_bar(
             self.simple_tab_label(),
             &t,
+            self.dark,
             false,
             crate::windows_titlebar::Buttons::FIXED,
+            None,
         ));
         root.into_any_element()
     }

@@ -14,3 +14,8 @@
   maximize work) — over the main window, the settings window (minimize and
   close) and the New Task window (drag on its head). Dragging any of them no
   longer needs a system frame the interface never had.
+
+- **A title bar that takes the colours under it**: on the main window the
+  caption continues the sidebar's grey as far as the sidebar reaches and is the
+  canvas beyond it (as the window's own frame is on macOS), instead of one flat
+  strip across the two columns; the settings window keeps a single canvas bar.

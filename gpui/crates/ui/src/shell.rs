@@ -808,8 +808,10 @@ impl Render for Shell {
         let root = root.child(crate::windows_titlebar::title_bar(
             "Mister Download Manager",
             &t,
+            self.dark,
             window.is_maximized(),
             crate::windows_titlebar::Buttons::MAIN,
+            Some(crate::theme::layout::SIDEBAR_W),
         ));
         let root = root
             // Thunder's frame: the sidebar runs the full height of the window

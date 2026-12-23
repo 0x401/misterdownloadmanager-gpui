@@ -12,6 +12,12 @@
 //! A control must never sit inside the drag area: GPUI answers with the area
 //! registered first, and a parent is registered before its children, so a
 //! button nested in the drag region would move the window instead of working.
+//!
+//! The bar takes the colours of what it sits over, as the window's own frame
+//! does on macOS: over the main window's sidebar it is the sidebar's grey and
+//! carries the caption there, and beside it — over the content column — it is
+//! the canvas. A window without a sidebar (the settings window) gets one flat
+//! canvas bar.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::h_flex;
@@ -69,6 +75,9 @@ fn button(icon: IconName, area: WindowControlArea, close: bool, t: &Tokens) -> A
         .items_center()
         .justify_center()
         .cursor_pointer()
+        .bg(t.canvas)
+        .border_b_1()
+        .border_color(t.border)
         .text_color(t.text_secondary)
         .hover(move |style| style.bg(hover_bg).text_color(hover_fg))
         .window_control_area(area)
@@ -76,22 +85,12 @@ fn button(icon: IconName, area: WindowControlArea, close: bool, t: &Tokens) -> A
         .into_any_element()
 }
 
-/// The title bar itself. `title` is what the bar says beside the app's icon.
-pub(crate) fn title_bar(
-    title: &str,
-    t: &Tokens,
-    maximized: bool,
-    buttons: Buttons,
-) -> AnyElement {
-    let drag = h_flex()
-        .id("mdm-title-drag")
-        .flex_1()
-        .h_full()
+/// The app's icon and name, the caption's start.
+fn caption(title: &str, t: &Tokens) -> AnyElement {
+    h_flex()
         .min_w_0()
         .items_center()
         .gap(px(8.))
-        .pl(px(12.))
-        .window_control_area(WindowControlArea::Drag)
         .child(
             img(paths::APP_ICON)
                 .w(px(16.))
@@ -106,18 +105,74 @@ pub(crate) fn title_bar(
                 .text_size(rems(0.75))
                 .text_color(t.text_secondary)
                 .child(title.to_owned()),
-        );
+        )
+        .into_any_element()
+}
 
+/// The title bar itself. `sidebar` is the width of the grey sidebar the bar
+/// continues at the start — `None` for a window without one.
+pub(crate) fn title_bar(
+    title: &str,
+    t: &Tokens,
+    dark: bool,
+    maximized: bool,
+    buttons: Buttons,
+    sidebar: Option<Pixels>,
+) -> AnyElement {
     let mut bar = h_flex()
         .id("mdm-titlebar")
         .w_full()
         .h(px(TITLE_BAR_H))
         .flex_shrink_0()
-        .items_center()
-        .bg(t.canvas)
-        .border_b_1()
-        .border_color(t.border)
-        .child(drag);
+        .items_center();
+    match sidebar {
+        Some(width) => {
+            // The sidebar's grey, with the caption on it, as the window's own
+            // frame carries the traffic lights on macOS.
+            bar = bar
+                .child(
+                    h_flex()
+                        .id("mdm-title-drag-start")
+                        .w(width)
+                        .h_full()
+                        .flex_shrink_0()
+                        .items_center()
+                        .pl(px(12.))
+                        .pr(px(12.))
+                        .bg(crate::theme::sidebar_bg(dark))
+                        .window_control_area(WindowControlArea::Drag)
+                        .child(caption(title, t)),
+                )
+                // The content column's canvas beside it, still draggable.
+                .child(
+                    div()
+                        .id("mdm-title-drag")
+                        .flex_1()
+                        .h_full()
+                        .min_w_0()
+                        .bg(t.canvas)
+                        .border_b_1()
+                        .border_color(t.border)
+                        .window_control_area(WindowControlArea::Drag),
+                );
+        }
+        None => {
+            bar = bar.child(
+                h_flex()
+                    .id("mdm-title-drag")
+                    .flex_1()
+                    .h_full()
+                    .min_w_0()
+                    .items_center()
+                    .pl(px(12.))
+                    .bg(t.canvas)
+                    .border_b_1()
+                    .border_color(t.border)
+                    .window_control_area(WindowControlArea::Drag)
+                    .child(caption(title, t)),
+            );
+        }
+    }
     if buttons.minimize {
         bar = bar.child(button(IconName::Minus, WindowControlArea::Min, false, t));
     }

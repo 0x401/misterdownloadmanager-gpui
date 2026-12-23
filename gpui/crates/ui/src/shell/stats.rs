@@ -328,6 +328,33 @@ fn half(child: AnyElement) -> AnyElement {
     div().flex_1().min_w_0().child(child).into_any_element()
 }
 
+/// Dot + title row on KPI / outcome cards: centres the 7px dot inside the
+/// label's first 16px line box so it aligns with the first line's text centre
+/// even when a long label wraps to a second line.
+fn card_dot_label(t: &Tokens, label: &str, accent: Rgba) -> AnyElement {
+    h_flex()
+        .items_start()
+        .gap_2()
+        .child(
+            div()
+                .h(px(16.))
+                .w(px(7.))
+                .flex_shrink_0()
+                .flex()
+                .items_center()
+                .child(div().w(px(7.)).h(px(7.)).rounded_full().bg(accent)),
+        )
+        .child(
+            div()
+                .min_w_0()
+                .text_xs()
+                .line_height(px(16.))
+                .text_color(t.text_secondary)
+                .child(label.to_owned()),
+        )
+        .into_any_element()
+}
+
 fn kpi_card(t: &Tokens, label: &str, value: String, accent: Rgba) -> AnyElement {
     v_flex()
         .flex_1()
@@ -336,19 +363,7 @@ fn kpi_card(t: &Tokens, label: &str, value: String, accent: Rgba) -> AnyElement 
         .p_4()
         .rounded(layout::RADIUS_XL)
         .bg(t.neutral_soft)
-        .child(
-            h_flex()
-                .items_start()
-                .gap_2()
-                .child(div().w(px(7.)).h(px(7.)).rounded_full().bg(accent).flex_shrink_0())
-                .child(
-                    div()
-                        .min_w_0()
-                        .text_xs()
-                        .text_color(t.text_secondary)
-                        .child(label.to_owned()),
-                ),
-        )
+        .child(card_dot_label(t, label, accent))
         .child(
             div()
                 .text_size(rems(1.25))
@@ -372,19 +387,7 @@ fn outcome_card(t: &Tokens, label: &str, count: u64, total: u64, accent: Rgba) -
         .p_4()
         .rounded(layout::RADIUS_XL)
         .bg(t.neutral_soft)
-        .child(
-            h_flex()
-                .items_start()
-                .gap_2()
-                .child(div().w(px(7.)).h(px(7.)).rounded_full().bg(accent).flex_shrink_0())
-                .child(
-                    div()
-                        .min_w_0()
-                        .text_xs()
-                        .text_color(t.text_secondary)
-                        .child(label.to_owned()),
-                ),
-        )
+        .child(card_dot_label(t, label, accent))
         .child(
             h_flex()
                 .items_baseline()
@@ -526,6 +529,104 @@ fn kind_color(t: &Tokens, kind: mdm_core::stats::Kind) -> Rgba {
     }
 }
 
+/// Horizontal segmented bar whose outer ends (and every segment's ends) are
+/// full pill caps separated by a thin 2px gap. Giving each segment its own
+/// `rounded_full` keeps both outer ends rounded even when a tiny trailing
+/// segment is only a couple of pixels wide; `flex_grow` on a zero basis divides
+/// width after subtracting the gaps so segments fill the row exactly.
+fn segmented_bar(_t: &Tokens, height: Pixels, segments: Vec<(Rgba, f32)>) -> AnyElement {
+    // One continuous bar: segments touch edge-to-edge (no gaps) and share a
+    // single rounded outer silhouette. Clipping each segment's vertical strip
+    // to that stadium analytically keeps full outer radii even when the first
+    // or last segment is only a pixel wide.
+    let items: Vec<(Rgba, f32)> = segments
+        .into_iter()
+        .filter(|(_, s)| *s > 0.0 && s.is_finite())
+        .collect();
+    canvas(
+        move |_bounds, _window, _cx| items,
+        move |bounds, items, window, _cx| {
+            let w: f32 = bounds.size.width.into();
+            let h: f32 = bounds.size.height.into();
+            let total: f32 = items.iter().map(|(_, s)| *s).sum();
+            if w <= 0. || h <= 0. || total <= 0. || items.is_empty() {
+                return;
+            }
+            let ox: f32 = bounds.origin.x.into();
+            let oy: f32 = bounds.origin.y.into();
+            let r = (h / 2.).min(w / 2.);
+            let y_top = |x: f32| -> f32 {
+                if x < r {
+                    let d = r - x;
+                    r - (r * r - d * d).max(0.).sqrt()
+                } else if x > w - r {
+                    let d = x - (w - r);
+                    r - (r * r - d * d).max(0.).sqrt()
+                } else {
+                    0.
+                }
+            };
+            let n = items.len();
+            let mut cursor = 0.0f32;
+            for (i, (color, share)) in items.iter().enumerate() {
+                let sx = cursor;
+                cursor += (*share / total) * w;
+                // Slight interior overlap (painted over by the next segment)
+                // avoids hairline antialiasing seams along vertical cuts.
+                let ex = if i + 1 == n {
+                    w
+                } else {
+                    (cursor + 0.4).min(w)
+                };
+                let mut xs = vec![sx, ex];
+                if sx < r && ex > 0. {
+                    for step in 0..=48 {
+                        let t = step as f32 / 48.0;
+                        let ang = std::f32::consts::PI - t * std::f32::consts::FRAC_PI_2;
+                        let x = r + r * ang.cos();
+                        if x > sx && x < ex {
+                            xs.push(x);
+                        }
+                    }
+                }
+                if ex > w - r && sx < w {
+                    for step in 0..=48 {
+                        let t = step as f32 / 48.0;
+                        let ang = std::f32::consts::FRAC_PI_2 - t * std::f32::consts::FRAC_PI_2;
+                        let x = (w - r) + r * ang.cos();
+                        if x > sx && x < ex {
+                            xs.push(x);
+                        }
+                    }
+                }
+                xs.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+                xs.dedup_by(|a, b| (*a - *b).abs() < 0.001);
+                let mut pts = Vec::with_capacity(xs.len() * 2);
+                for &x in &xs {
+                    pts.push(Point {
+                        x: px(ox + x),
+                        y: px(oy + y_top(x)),
+                    });
+                }
+                for &x in xs.iter().rev() {
+                    pts.push(Point {
+                        x: px(ox + x),
+                        y: px(oy + h - y_top(x)),
+                    });
+                }
+                let mut builder = gpui_kit::PathBuilder::fill();
+                builder.add_polygon(&pts, true);
+                if let Ok(path) = builder.build() {
+                    window.paint_path(path, *color);
+                }
+            }
+        },
+    )
+    .w_full()
+    .h(height)
+    .into_any_element()
+}
+
 fn kind_breakdown(t: &Tokens, s: &Summary) -> AnyElement {
     let total: u64 = s.kinds.iter().map(|(_, b, _)| *b).sum();
     if total == 0 {
@@ -535,17 +636,13 @@ fn kind_breakdown(t: &Tokens, s: &Summary) -> AnyElement {
             .child(tr("None yet"))
             .into_any_element();
     }
-    let mut stack = h_flex().w_full().h(px(12.)).rounded_full().bg(t.track).overflow_hidden().gap_px();
-    for (kind, bytes, _) in &s.kinds {
-        if *bytes > 0 {
-            stack = stack.child(
-                div()
-                    .h_full()
-                    .w(relative(*bytes as f32 / total as f32))
-                    .bg(kind_color(t, *kind)),
-            );
-        }
-    }
+    let segs: Vec<(Rgba, f32)> = s
+        .kinds
+        .iter()
+        .filter(|(_, bytes, _)| *bytes > 0)
+        .map(|(kind, bytes, _)| (kind_color(t, *kind), *bytes as f32 / total as f32))
+        .collect();
+    let stack = segmented_bar(t, px(12.), segs);
     let mut legend = v_flex().w_full().gap_2().pt_1();
     for (kind, bytes, files) in &s.kinds {
         let share = *bytes as f64 / total as f64;
@@ -982,37 +1079,15 @@ fn reliability_tab(t: &Tokens, s: &Summary) -> AnyElement {
             percent(n as f64 / total as f64, 0)
         }
     };
-    let stack = h_flex()
-        .w_full()
-        .h(px(14.))
-        .rounded_full()
-        .bg(t.track)
-        .overflow_hidden()
-        .gap_px()
-        .when(s.files > 0, |this| {
-            this.child(
-                div()
-                    .h_full()
-                    .w(relative(s.files as f32 / total.max(1) as f32))
-                    .bg(t.success),
-            )
-        })
-        .when(s.failed > 0, |this| {
-            this.child(
-                div()
-                    .h_full()
-                    .w(relative(s.failed as f32 / total.max(1) as f32))
-                    .bg(t.danger),
-            )
-        })
-        .when(s.cancelled > 0, |this| {
-            this.child(
-                div()
-                    .h_full()
-                    .w(relative(s.cancelled as f32 / total.max(1) as f32))
-                    .bg(t.progress_paused),
-            )
-        });
+    let segs: Vec<(Rgba, f32)> = [
+        (t.success, s.files as f32 / total.max(1) as f32),
+        (t.danger, s.failed as f32 / total.max(1) as f32),
+        (t.progress_paused, s.cancelled as f32 / total.max(1) as f32),
+    ]
+    .into_iter()
+    .filter(|(_, share)| *share > 0.0)
+    .collect();
+    let stack = segmented_bar(t, px(14.), segs);
     let legend = h_flex()
         .w_full()
         .items_center()

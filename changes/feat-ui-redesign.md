@@ -98,4 +98,8 @@
   - **修复新建任务窗口重入崩溃（double_lease_panic）**：菜单项 `on_click`（含 AXPress 无障碍触发）在 `Shell` 实体租约内执行，`add_window::open` 原有窗口分支通过 `handle.update` 同步再次 `shell.update` 导致二次借用崩溃；改为 `cx.defer` 到最外层 `App::update` 结束、租约释放后再执行 `open_now`，首次创建与已开窗口置顶两条分支都安全。
   - **窗口最小尺寸与任务列表列宽对齐迅雷**：实测迅雷 `contentMinSize` 为 `1120×700`，`WINDOW_MIN_W`/`WINDOW_MIN_H` 从 `1000×560` 改为 `1120×700`。列宽按迅雷不同页签分别实测对齐（右锚定、右留白 40px）：「正在下载」保持 Size 列 200px / Status 列 335px（含 310px 进度条）；「已完成」「回收站」改用 Size 列 189px / Status(Time) 列 271px（在 1120px 窗口下表头落在窗口 X=620 与 X=809，与迅雷实测一致；表头与行单元格共用 `column_widths(view)`）。
   - **空任务列表只保留居中插画**：去掉空态标题、提示文字与「新建任务 / Add new download」按钮，只保留原 160×160 空态插画并在列表头与底部工具栏之间的空白区域居中（回收站沿用回收站插画，含深色版本）。
+- 统计页与滚动条细节打磨：
+  - **滚动条滑块圆头**：在 `gpui-kit-modern` 的 `components/scroll.rs`（`scrollbar_overlay` 与 `overflow_y_scrollbar` 两个统一入口）为 `Scrollbar` 设置 `thumb` 圆角 `8px`（`gpui-base` 的 `clamp_thumb_radius` 自动按滑块实际宽高夹成半圆，悬停/按压态回退继承 `thumb.radius`），所有页面滚动条滑块两端统一为圆头。
+  - **分段进度条首尾圆角、连续无间隙**：`stats.rs` 的「按类型」（`kind_breakdown`，概览与来源页共用）和可靠性页「完成情况」分布条统一改为 `segmented_bar`：用 `canvas` + `PathBuilder` 把每个分段的几何竖条裁剪到同一个外轮廓（两端半径为条高一半的体育场形圆角），各分段按比例首尾紧贴、内部为直切边界（不画圆角、无间隙），整条只有最左端与最右端是圆角；外侧圆弧按解析圆方程采样，即使首/尾分段窄到 1px 外端圆角也保持完整。
+  - **统计卡片圆点与首行文字对齐**：`kpi_card` 与 `outcome_card` 的圆点+标题行抽出共用 `card_dot_label`，圆点外套与文字相同 16px 行高的居中容器、文字显式 `line_height(16px)`，长标签换行时圆点也稳定对齐第一行文字中心（实机像素实测概览首卡圆点与文字中心差 0.5px、可靠性首卡 1px）。
 

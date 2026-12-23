@@ -337,3 +337,8 @@ Nib 是 NIBArchive 二进制，`ibtool` / `plutil` 打不开；要完整对象�
   - 任务列表列宽按页签对齐迅雷实测右锚定宽度（右侧留白 40px）：正在下载 `Size` 200px / `Status` 335px；已完成/回收站 `Size` 189px / `Status`(`Time`) 271px，表头与行共用 `column_widths(view)`，1120px 窗宽下已完成/回收站表头落点为窗口 X=620 与 X=809。
   - 空任务列表不再显示文字说明与新建按钮，只保留 160px 插画并在列表空白区居中。
 
+- 滚动条圆头与统计页细节对齐（2026-12-23）：
+  - 滚动条滑块在 `gpui-kit-modern` `components/scroll.rs` 两个统一入口设置 `thumb.radius(8px)`（由 base 自动夹成半圆，三态继承），覆盖所有 `overflow_y_scrollbar` 与 `scrollbar_overlay` 页面。
+  - 分段条 `segmented_bar` 采用 `canvas` + `PathBuilder` 将各分段按累计比例竖条裁剪到同一个体育场形外轮廓（半径 `height/2`）：各分段紧贴无间隙、内部直切，仅最左端与最右端圆角；按圆弧角度加密采样，首/尾段极窄时外轮廓圆弧仍完整。
+  - KPI / outcome 卡片标题行圆点包裹在 16px 行高居中盒内并与文字共享 `line_height(16px)`，圆点与首行文字中心对齐。
+

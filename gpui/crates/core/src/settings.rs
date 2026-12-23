@@ -1066,6 +1066,13 @@ impl Settings {
         (self.speed_limit > 0).then_some(self.speed_limit)
     }
 
+    /// Does a link to `file_name` copied to the clipboard get offered for
+    /// download? Read as the original reads it: the file types File types
+    /// takes, but never the browser-only ones a bare `*` would drag in.
+    pub fn clipboard_offers(&self, file_name: &str) -> bool {
+        mdm_ipc::capture::clipboard_type(&self.auto_types, file_name)
+    }
+
     /// Does the browser `name` hand its downloads over? A browser the list
     /// does not name is captured from, as the original's capture rules have it.
     pub fn browser_captured(&self, name: &str) -> bool {

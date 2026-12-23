@@ -265,7 +265,7 @@
 | --- | --- | --- | --- | --- |
 | 通用 | 开机启动 | `launch_on_startup` | 已实机验证 | 复用 `mdm_core::launch::set`；便携模式禁用；英文 `Launch at startup` |
 | 通用 | 保留下载统计 | `stats_record` | 已实现 | 写设置并持久化 |
-| 通用 | 对复制到剪贴板的链接提示下载 | `clipboard_autostart` | 已实机验证 | 对应迅雷「响应剪贴板」；任意单个受支持链接（http/https/ftp/magnet）均提示 |
+| 通用 | 对复制到剪贴板的链接提示下载 | `clipboard_autostart` | 已实机验证 | 对应迅雷「响应剪贴板」；按 `auto_types` 文件类型过滤旧逻辑，符合条件时打开独立新建任务窗口并置前 |
 | 通用 | 永久删除文件，不移入废纸篓 | `delete_for_good` | 已实现 | Windows 文案自动切到 Recycle Bin |
 | 通用 | 将隐私窗口下载保留在列表中 | `keep_private_downloads` | 已实现 | 写设置并持久化 |
 | 系统托盘 | 最小化到通知区域 | `minimize_to_tray` | 已实机验证 | macOS 读取 AppKit `isMiniaturized` 后将主窗口关闭到通知区域（不从 Dock 最小化，`close_to_tray` 关闭也不退出），点托盘或再次启动重新打开列表 |
@@ -414,3 +414,5 @@
 - 文案：`launch_on_startup` → 中文「开机启动」/ 英文 `Launch at startup`；`start_immediately` → 中文「显示“新建任务”对话框时立即开始下载」/ 英文 `Start downloading immediately while displaying "New Task" dialog`，默认值改为 `false`。
 - 删除选项：`confirm_delete`（Backspace 改为按标签决定），`show_duration`、`show_avg_speed`（无列表实现），`change_folder_on_last`、`set_creation_date`、`mark_downloads`（GPUI 无运行时实现），`mv2_extensions`（高级页恒禁用旧策略）。
 - 修复：队列开始/停止提示音（按队列活跃状态切换）；限速传入新建/续传 job；仅加入队列标记 `manual_queue`；剪贴板提示不再按文件类型过滤；重复链接「覆盖」先删旧文件再同名下载；完整实测结果见 `gpui/design/settings-options-audit.md`。
+
+- 2026-12-23 追加：新建任务对话框改为独立的无标题栏/无红绿灯窗口（`add_window.rs`，样式同原对话框卡片）；恢复剪贴板提示按 `auto_types` 过滤的旧逻辑，命中时激活应用并将新建任务窗口置前。

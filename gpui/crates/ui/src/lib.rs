@@ -6,6 +6,7 @@
 //! `shell::settings` (the preferences pages). [`theme`] holds the tokens.
 //! The Thunder-style simplified settings open in their own window.
 
+mod add_window;
 mod assets;
 mod engine;
 #[cfg(target_os = "macos")]

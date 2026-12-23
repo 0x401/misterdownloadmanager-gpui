@@ -717,9 +717,10 @@ impl Shell {
         self.open_add_with(url, None, context, window, cx);
     }
     /// Options → General → "Offer to download links copied to the clipboard":
-    /// a newly copied http, https, ftp or magnet link opens the Add sheet with
-    /// it; a copied list of links is Add batch download's, not this, and a
-    /// text that hasn't changed since the last look is never offered twice.
+    /// a newly copied link to a file type File types takes opens the Add sheet
+    /// with it, as the original opens its Download File Info. A copied list of
+    /// links is Add batch download's, not this; a text that hasn't changed
+    /// since the last look is never offered twice.
     pub(crate) fn take_copied_link(
         &mut self,
         text: Option<String>,
@@ -744,7 +745,7 @@ impl Shell {
         let Ok(url) = mdm_core::address::parse_address(&text) else {
             return;
         };
-        if !mdm_engine::supported(&url) && !is_torrent_link(&text) {
+        if !mdm_engine::supported(&url) {
             return;
         }
         // A link the list already has, finished or not, is not offered again
@@ -755,6 +756,10 @@ impl Shell {
             .iter()
             .any(|task| mdm_core::address::same_download(&task.source, url.as_str()))
         {
+            return;
+        }
+        let name = mdm_engine::naming::file_name(None, &url);
+        if !self.settings.clipboard_offers(&name) {
             return;
         }
         // One surface at a time: what is already open keeps the focus rather
@@ -773,7 +778,7 @@ impl Shell {
         url: String,
         error: Option<String>,
         context: Option<mdm_ipc::Command>,
-        window: &mut Window,
+        _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         // The same file under a new signed address (#3107): the open sheet
@@ -786,10 +791,25 @@ impl Shell {
             && mdm_core::freshlink::same_file(&old, &new)
         {
             let focus = existing.focus.clone();
-            window.focus(&focus, cx);
+            crate::add_window::focus(&focus, cx);
             cx.notify();
             return;
         }
+        // The New Task dialog is its own borderless window. Opening it here
+        // also raises the app, so a clipboard offer shows over other apps.
+        crate::add_window::open(cx.entity(), url, error, context, cx);
+    }
+
+    /// Builds the Add sheet's state inside the New Task window: the fields are
+    /// tied to that window, and the lookups and focus start there.
+    pub(crate) fn create_add_sheet(
+        &mut self,
+        url: String,
+        error: Option<String>,
+        context: Option<mdm_ipc::Command>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let input = cx.new(|cx| {
             let mut state = TextareaState::new(window, cx)
                 .placeholder(tr("When adding multiple download links, make sure there is only one link per line."));
@@ -1460,14 +1480,15 @@ impl Shell {
             .find(|task| task.torrent_hash.as_deref() == Some(hash))
             .map(|task| task.id)
     }
-    pub(crate) fn close_add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn close_add(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
         // A download started behind the sheet belongs to its answer: no
         // answer (Cancel / Escape) drops it.
         if let Some(early) = self.surfaces.add.take().and_then(|sheet| sheet.early) {
             self.drop_row_id(early.id, cx);
         }
         self.surfaces.add = None;
-        window.focus(&self.focus.clone(), cx);
+        crate::add_window::close(cx);
+        crate::add_window::focus_main(&self.focus.clone(), cx);
         cx.notify();
     }
     /// Start what the sheet holds, or keep it open when there is nothing to start.
@@ -2014,7 +2035,9 @@ impl Shell {
                 cx,
             );
         }
-        window.focus(&self.focus.clone(), cx);
+        if !self.add_window_alive() {
+            crate::add_window::focus_main(&self.focus.clone(), cx);
+        }
     }
     /// The torrent section of the Add sheet. It shares the sheet with links and
     /// videos: only the contents change once a magnet / `.torrent` is detected.
@@ -4352,6 +4375,79 @@ impl Shell {
         body.into_any_element()
     }
 
+    /// Whether the New Task window still has something to show: the Add
+    /// sheet itself or one of the follow-up dialogs it owns.
+    pub(crate) fn add_window_alive(&self) -> bool {
+        self.surfaces.add.is_some()
+            || self.surfaces.duplicate.is_some()
+            || self.surfaces.video_or_playlist.is_some()
+    }
+
+    /// The New Task window's size for its current state, matching the old
+    /// in-window dialog: 596 wide (520 once a torrent/video/gallery list is
+    /// ready), 392 tall for an empty link and 632 with the link table.
+    pub(crate) fn add_window_size(&self) -> (f32, f32) {
+        if let Some(sheet) = &self.surfaces.add {
+            let next_ready = sheet.torrent_meta.is_some()
+                || self.video_lookup.is_some()
+                || self.video_list.is_some()
+                || sheet.gallery_preview.is_some();
+            if next_ready {
+                return (520., 640.);
+            }
+            let has_table = add_link_list(&sheet.url)
+                .iter()
+                .any(|link| !is_torrent_link(link) && !looks_like_video(link) && !is_gallery_link(link));
+            let extra = sheet.error.is_some()
+                || !self.video_state.is_empty()
+                || !sheet.torrent_status.is_empty()
+                || !sheet.gallery_status.is_empty()
+                || sheet.parsing;
+            let height = match (has_table, extra) {
+                (true, true) => 664.,
+                (true, false) => 632.,
+                (false, true) => 424.,
+                (false, false) => 392.,
+            };
+            return (596., height);
+        }
+        (596., 392.)
+    }
+
+    /// Root of the standalone New Task window: the same dialog card the main
+    /// window used to paint as an overlay, plus its follow-up questions.
+    pub(crate) fn add_window_content(
+        &self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let t = self.tokens();
+        let window_size = window.bounds().size;
+        let sheet = self.surfaces.add.as_ref().map(|sheet| {
+            self.add_sheet(&t, sheet, window_size.width, window_size.height, cx)
+        });
+        let video_or_playlist = self
+            .surfaces
+            .video_or_playlist
+            .as_ref()
+            .map(|dialog| self.video_or_playlist_view(&t, dialog, cx));
+        let duplicate = self
+            .surfaces
+            .duplicate
+            .as_ref()
+            .map(|dialog| self.duplicate_dialog_view(&t, dialog, cx));
+        v_flex()
+            .relative()
+            .size_full()
+            .bg(t.dialog_card)
+            .text_color(t.text_primary)
+            .text_size(rems(0.8125))
+            .when_some(sheet, |this, sheet| this.child(sheet))
+            .when_some(video_or_playlist, |this, dialog| this.child(dialog))
+            .when_some(duplicate, |this, dialog| this.child(dialog))
+            .into_any_element()
+    }
+
     /// Thunder's 新建任务 dialog (596 wide) and, once a torrent is parsed,
     /// its 新建BT任务 file-selection dialog (520 wide): #FAFAFA rounded card
     /// over the dimmed window, centered 20px title, close X, Thunder's
@@ -4397,7 +4493,7 @@ impl Shell {
         let mut body = v_flex()
             .w_full()
             .min_h_0()
-            .max_h(px(560.))
+            .flex_1()
             .overflow_y_scrollbar()
             .flex()
             .flex_col();
@@ -4518,18 +4614,8 @@ impl Shell {
         } else {
             None
         };
-        div()
-            .absolute()
-            .inset_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .bg(t.scrim)
-            .occlude()
-            .child(
-                v_flex()
-                    .w(if next_ready { px(520.) } else { px(596.) })
-                    .max_h(px(640.))
+        let card = v_flex()
+                    .size_full()
                     .occlude()
                     .rounded(px(12.))
                     .bg(t.dialog_card)
@@ -4619,8 +4705,11 @@ impl Shell {
                             ),
                     )
                     .child(body)
-                    .child(footer),
-            )
+                    .child(footer);
+        div()
+            .relative()
+            .size_full()
+            .child(card)
             .when_some(dir_menu, |this, menu| this.child(menu))
             .into_any_element()
     }
@@ -6029,9 +6118,9 @@ impl Shell {
     }
 
     /// Closes the duplicate question.
-    pub(crate) fn close_duplicate(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn close_duplicate(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
         self.surfaces.duplicate = None;
-        window.focus(&self.focus.clone(), cx);
+        crate::add_window::focus_main(&self.focus.clone(), cx);
         cx.notify();
     }
 
@@ -6059,7 +6148,9 @@ impl Shell {
             cx,
         );
         self.settings.duplicate_action = saved;
-        window.focus(&self.focus.clone(), cx);
+        if !self.add_window_alive() {
+            crate::add_window::focus_main(&self.focus.clone(), cx);
+        }
         cx.notify();
     }
 

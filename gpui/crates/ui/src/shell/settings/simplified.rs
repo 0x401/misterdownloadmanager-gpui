@@ -387,21 +387,21 @@ impl Shell {
                         cx.notify();
                     }
                 }),
-            )
-            .child(self.simplified_settings(window, cx))
-            .when_some(toast, |this, toast| this.child(toast))
-            .when_some(dialog, |this, dialog| this.child(dialog));
+            );
         // Windows draws no system caption: the window's own bar carries
         // dragging, minimize and close above the tab strip.
         #[cfg(windows)]
         let root = root.child(crate::windows_titlebar::title_bar(
-            self.simple_tab_label(),
             &t,
             self.dark,
             false,
             crate::windows_titlebar::Buttons::FIXED,
             None,
         ));
+        let root = root
+            .child(self.simplified_settings(window, cx))
+            .when_some(toast, |this, toast| this.child(toast))
+            .when_some(dialog, |this, dialog| this.child(dialog));
         root.into_any_element()
     }
 
@@ -631,16 +631,6 @@ impl Shell {
             self.settings.close_to_tray,
             |this, on| this.settings.close_to_tray = on,
         );
-        let tray_panel = check_row(
-            cx,
-            "simple-tray-panel",
-            tr("Show downloads when the notification area icon is clicked"),
-            self.settings.tray_panel,
-            |this, on| {
-                this.settings.tray_panel = on;
-                this.publish_snapshot();
-            },
-        );
         let hotkey = self.simple_hotkey_row(&t, cx);
 
         let sound_rows = self.simple_sound_rows(&t, cx);
@@ -687,7 +677,7 @@ impl Shell {
             form_group(
                 &t,
                 tr("System tray"),
-                vec![minimize, close_to_tray, tray_panel, hotkey],
+                vec![minimize, close_to_tray, hotkey],
             ),
             divider(&t),
             form_group(&t, tr("Sounds"), sound_rows),

@@ -1,7 +1,8 @@
 //! The Windows title bar: the platform draws no caption on a window whose
 //! titlebar `appears_transparent`, so this interface draws one, Thunder-style:
-//! the app's icon and name at the start, and the system's minimize, maximize
-//! (restore) and close buttons at the end.
+//! a drag strip at the start and the system's minimize, maximize (restore) and
+//! close buttons at the end. It says no text: the sidebar and the page name
+//! the app, and a caption repeating them read as a second title.
 //!
 //! The bar does not handle the mouse itself: GPUI reports the areas under the
 //! pointer to Windows (`WM_NCHITTEST`), and `HTCAPTION`, `HTMINBUTTON`,
@@ -14,17 +15,15 @@
 //! button nested in the drag region would move the window instead of working.
 //!
 //! The bar takes the colours of what it sits over, as the window's own frame
-//! does on macOS: over the main window's sidebar it is the sidebar's grey and
-//! carries the caption there, and beside it — over the content column — it is
-//! the canvas. A window without a sidebar (the settings window) gets one flat
-//! canvas bar.
+//! does on macOS: over the main window's sidebar it is the sidebar's grey, and
+//! beside it — over the content column — it is the canvas. A window without a
+//! sidebar (the settings window) gets one flat canvas bar.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::h_flex;
 use gpui_kit::*;
 use gpui_kit_modern::Icon;
 
-use crate::assets::icon as paths;
 use crate::theme::Tokens;
 
 /// The bar's height, in logical pixels.
@@ -85,34 +84,9 @@ fn button(icon: IconName, area: WindowControlArea, close: bool, t: &Tokens) -> A
         .into_any_element()
 }
 
-/// The app's icon and name, the caption's start.
-fn caption(title: &str, t: &Tokens) -> AnyElement {
-    h_flex()
-        .min_w_0()
-        .items_center()
-        .gap(px(8.))
-        .child(
-            img(paths::APP_ICON)
-                .w(px(16.))
-                .h(px(16.))
-                .rounded(px(4.))
-                .flex_shrink_0(),
-        )
-        .child(
-            div()
-                .min_w_0()
-                .truncate()
-                .text_size(rems(0.75))
-                .text_color(t.text_secondary)
-                .child(title.to_owned()),
-        )
-        .into_any_element()
-}
-
 /// The title bar itself. `sidebar` is the width of the grey sidebar the bar
 /// continues at the start — `None` for a window without one.
 pub(crate) fn title_bar(
-    title: &str,
     t: &Tokens,
     dark: bool,
     maximized: bool,
@@ -127,21 +101,17 @@ pub(crate) fn title_bar(
         .items_center();
     match sidebar {
         Some(width) => {
-            // The sidebar's grey, with the caption on it, as the window's own
-            // frame carries the traffic lights on macOS.
+            // The sidebar's grey, as the window's own frame carries the
+            // traffic lights on macOS.
             bar = bar
                 .child(
-                    h_flex()
+                    div()
                         .id("mdm-title-drag-start")
                         .w(width)
                         .h_full()
                         .flex_shrink_0()
-                        .items_center()
-                        .pl(px(12.))
-                        .pr(px(12.))
                         .bg(crate::theme::sidebar_bg(dark))
-                        .window_control_area(WindowControlArea::Drag)
-                        .child(caption(title, t)),
+                        .window_control_area(WindowControlArea::Drag),
                 )
                 // The content column's canvas beside it, still draggable.
                 .child(
@@ -158,18 +128,15 @@ pub(crate) fn title_bar(
         }
         None => {
             bar = bar.child(
-                h_flex()
+                div()
                     .id("mdm-title-drag")
                     .flex_1()
                     .h_full()
                     .min_w_0()
-                    .items_center()
-                    .pl(px(12.))
                     .bg(t.canvas)
                     .border_b_1()
                     .border_color(t.border)
-                    .window_control_area(WindowControlArea::Drag)
-                    .child(caption(title, t)),
+                    .window_control_area(WindowControlArea::Drag),
             );
         }
     }

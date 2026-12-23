@@ -493,10 +493,6 @@ pub struct Settings {
     /// the menu-bar icon's app; downloads keep going either way.
     #[serde(default = "default_close_to_tray")]
     pub close_to_tray: bool,
-    /// A click on the menu-bar icon shows the downloads panel; unticked, it
-    /// shows or hides the main window. New lists get the panel, as upstream does.
-    #[serde(default = "default_tray_panel")]
-    pub tray_panel: bool,
     /// Minimize hides the window in the notification area instead of leaving
     /// it minimized in the Dock, as the original has it. On macOS the yellow
     /// button is detected through AppKit's `isMiniaturized` state and the
@@ -725,11 +721,6 @@ pub fn default_close_to_tray() -> bool {
     true
 }
 
-/// New lists get the small downloads panel over the menu-bar icon.
-pub fn default_tray_panel() -> bool {
-    true
-}
-
 /// Sites the browser keeps by default (system updates and such), as the
 /// shared capture protocol names them.
 pub fn default_excluded_sites() -> String {
@@ -872,7 +863,6 @@ impl Default for Settings {
             torrent_encryption: default_torrent_encryption(),
             keep_private_downloads: false,
             close_to_tray: default_close_to_tray(),
-            tray_panel: default_tray_panel(),
             minimize_to_tray: true,
             clipboard_autostart: true,
             advanced_integration: true,
@@ -1229,7 +1219,6 @@ impl Settings {
             "remote_port" => self.remote_port,
             "remote_listen" => &self.remote_listen,
             "close_to_tray" => self.close_to_tray,
-            "tray_panel" => self.tray_panel,
             "minimize_to_tray" => self.minimize_to_tray,
             "clipboard_autostart" => self.clipboard_autostart,
             // The capture rules the browser extension's native host reads from
@@ -1383,7 +1372,6 @@ impl Settings {
             "remote_port" => remote_port,
             "remote_listen" => remote_listen,
             "close_to_tray" => close_to_tray,
-            "tray_panel" => tray_panel,
             "minimize_to_tray" => minimize_to_tray,
             "clipboard_autostart" => clipboard_autostart,
             "advanced_integration" => advanced_integration,
@@ -1784,7 +1772,6 @@ mod tests {
             torrent_encryption: Encryption::Require,
             keep_private_downloads: true,
             close_to_tray: true,
-            tray_panel: true,
             minimize_to_tray: false,
             clipboard_autostart: false,
             advanced_integration: false,

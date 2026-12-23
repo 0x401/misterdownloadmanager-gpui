@@ -701,7 +701,6 @@
 	Show download complete dialog	显示下载完成对话框
 	Show download progress	显示下载进度
 	Show download speeds in bits per second (Mbit/s)	以比特/秒 (Mbit/s) 显示下载速度
-	Show downloads when the notification area icon is clicked	单击通知区域图标时显示下载
 	Show queue selection panel on closing batch download dialogs	关闭批量下载对话框时显示队列选择面板
 	Show queue selection panel on pressing "Download Later" button	按下“稍后下载”按钮时显示队列选择面板
 	Show speeds in bits per second	以每秒比特数显示速度

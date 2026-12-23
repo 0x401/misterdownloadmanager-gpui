@@ -806,7 +806,6 @@ impl Render for Shell {
         // bar: the app's name, dragging, and minimize / maximize / close.
         #[cfg(windows)]
         let root = root.child(crate::windows_titlebar::title_bar(
-            "Mister Download Manager",
             &t,
             self.dark,
             window.is_maximized(),

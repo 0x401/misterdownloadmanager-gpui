@@ -45,14 +45,9 @@ fn wake_window(cx: &mut App) {
     mdm_ui::show_main_window(cx);
 }
 
-/// A click on the menu-bar icon: the downloads panel, or show/hide the main
-/// window when that original option is turned off.
-fn click_tray(anchor: Option<(f32, f32)>, cx: &mut App) {
-    let settings = mdm_core::settings::load().unwrap_or_default();
-    if settings.tray_panel {
-        mdm_ui::toggle_tray_panel(cx, anchor);
-        return;
-    }
+/// A click on the menu-bar icon: show the main window, or hide it when it is
+/// already up — the same show/hide the shortcut does.
+fn click_tray(cx: &mut App) {
     if mdm_ui::has_main_window() && !mdm_ui::is_main_window_hidden() {
         mdm_ui::close_main_window(cx);
     } else {
@@ -279,9 +274,6 @@ fn main() {
                 tray.as_ref().and_then(|icon| icon.rect())
             );
         }
-        if std::env::var_os("MDM_TEST_TRAY_PANEL").is_some() {
-            mdm_ui::toggle_tray_panel(cx, None);
-        }
         // The shortcut of Options → General belongs to the process, not to the
         // window: it is taken here, re-taken when the settings page changes it,
         // and a press shows or hides the window.
@@ -309,15 +301,10 @@ fn main() {
                 let snapshot = mdm_ui::tray_snapshot();
                 icon.sync(&snapshot, &settings);
                 for cmd in icon.poll() {
-                    if let TrayCmd::Click(at) = cmd {
-                        // macOS reports a status item's frame in a different
-                        // origin from window coordinates; only a click's own
-                        // position is safe for placing the panel. With no
-                        // position the panel uses the display's top-right.
-                        let anchor = at.map(|(x, y)| (x as f32, y as f32));
+                    if let TrayCmd::Click(_) = cmd {
                         cx.update(|app| {
                             hidden_by_hotkey = false;
-                            click_tray(anchor, app);
+                            click_tray(app);
                         });
                     } else {
                         cx.update(|app| {

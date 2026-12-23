@@ -74,7 +74,7 @@ pub fn publish(tasks: &[Task], settings: &Settings) {
     state.last_shell_tick = Instant::now();
 }
 
-/// A copy for the menu, tooltip and downloads panel.
+/// A copy for the menu and its tooltip.
 pub fn snapshot() -> TraySnapshot {
     state()
         .lock()

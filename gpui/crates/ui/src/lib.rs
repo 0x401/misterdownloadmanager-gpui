@@ -14,7 +14,6 @@ mod macos_window;
 mod settings_window;
 mod shell;
 mod theme;
-mod tray_panel;
 mod tray_state;
 #[cfg(windows)]
 mod windows_shell;
@@ -256,12 +255,6 @@ pub fn show_main_window(cx: &mut App) {
         MAIN_WINDOW_HIDDEN.store(false, Ordering::Relaxed);
     }
     cx.activate(true);
-}
-
-/// Open the small downloads panel under the menu-bar icon. Returns false if
-/// one is already open.
-pub fn toggle_tray_panel(cx: &mut App, anchor: Option<(f32, f32)>) -> bool {
-    tray_panel::toggle(cx, anchor)
 }
 
 /// Whether a window with this id still exists (the panel closes itself on

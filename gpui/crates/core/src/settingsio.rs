@@ -480,7 +480,6 @@ fn label(key: &str) -> &'static str {
         "torrent_upload_kb" => "Upload limit (KBytes/sec)",
         "keep_private_downloads" => "Keep private-window downloads in the list",
         "close_to_tray" => "Keep running when closing the window",
-        "tray_panel" => "Show downloads when the notification area icon is clicked",
         "minimize_to_tray" => "Minimize to the notification area",
         "clipboard_autostart" => "Offer to download links copied to the clipboard",
         "advanced_integration" => "Advanced browser integration",

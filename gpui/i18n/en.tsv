@@ -699,7 +699,6 @@
 	Show download complete dialog	Show download complete dialog
 	Show download progress	Show download progress
 	Show download speeds in bits per second (Mbit/s)	Show download speeds in bits per second (Mbit/s)
-	Show downloads when the notification area icon is clicked	Show downloads when the notification area icon is clicked
 	Show queue selection panel on closing batch download dialogs	Show queue selection panel on closing batch download dialogs
 	Show queue selection panel on pressing "Download Later" button	Show queue selection panel on pressing "Download Later" button
 	Show speeds in bits per second	Show speeds in bits per second

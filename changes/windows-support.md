@@ -19,3 +19,12 @@
   caption continues the sidebar's grey as far as the sidebar reaches and is the
   canvas beyond it (as the window's own frame is on macOS), instead of one flat
   strip across the two columns; the settings window keeps a single canvas bar.
+
+- **No text in the Windows title bar**: the bar is a plain drag strip in the
+  colours of the columns under it, without repeating the app's icon and name
+  the sidebar already shows.
+- **The tray icon shows or hides the window**: a click on the notification-area
+  (menu-bar) icon brings the main window up, or hides it when it is already
+  up, on Windows and macOS alike. The "Show downloads when the notification
+  area icon is clicked" option and the small downloads panel it opened are
+  gone, and so is the setting itself.

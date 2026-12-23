@@ -325,7 +325,15 @@ fn panel(
 }
 
 fn half(child: AnyElement) -> AnyElement {
-    div().flex_1().min_w_0().child(child).into_any_element()
+    // Stretches to the tallest sibling in a row so side-by-side cards always
+    // share one height (`items_stretch` on the row + flex stretch of the panel).
+    div()
+        .flex_1()
+        .min_w_0()
+        .h_full()
+        .flex()
+        .child(child)
+        .into_any_element()
 }
 
 /// Dot + title row on KPI / outcome cards: centres the 7px dot inside the
@@ -409,113 +417,89 @@ fn outcome_card(t: &Tokens, label: &str, count: u64, total: u64, accent: Rgba) -
         .into_any_element()
 }
 
-fn bar_row(
-    t: &Tokens,
-    label: String,
-    bytes: u64,
-    files: u64,
-    share: f32,
+/// Height of every composition progress bar (By kind, By category, Outcome,
+/// failure reasons) and of the dots in their legends.
+const BREAKDOWN_BAR_HEIGHT: f32 = 12.;
+const BREAKDOWN_DOT: f32 = 7.;
+
+/// One row in a composition legend (matches the By kind style: dot, label,
+/// value, share, optional trailing files count).
+struct BreakdownRow {
     color: Rgba,
-    show_files: bool,
-) -> AnyElement {
-    v_flex()
-        .w_full()
-        .gap(px(5.))
-        .child(
-            h_flex()
-                .w_full()
-                .justify_between()
-                .items_center()
-                .gap_3()
-                .child(
-                    h_flex()
-                        .flex_1()
-                        .min_w_0()
-                        .items_center()
-                        .gap_2()
-                        .child(div().w(px(6.)).h(px(6.)).rounded_full().bg(color).flex_shrink_0())
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .truncate()
-                                .text_xs()
-                                .text_color(t.text_primary)
-                                .child(label),
-                        ),
-                )
-                .child(
-                    h_flex()
-                        .items_center()
-                        .gap_2()
-                        .flex_shrink_0()
-                        .child(
-                            div()
-                                .text_xs()
-                                .text_color(t.text_secondary)
-                                .child(mdm_core::bytes(bytes)),
-                        )
-                        .when(show_files, |this| {
-                            this.child(
-                                div()
-                                    .w(rems(5.0))
-                                    .text_right()
-                                    .text_xs()
-                                    .text_color(t.text_tertiary)
-                                    .child(mdm_core::stats::files_text(files)),
-                            )
-                        }),
-                ),
-        )
-        .child(
-            div()
-                .w_full()
-                .h(px(6.))
-                .rounded_full()
-                .bg(t.track)
-                .child(
-                    div()
-                        .h(px(6.))
-                        .rounded_full()
-                        .w(relative(if bytes > 0 { share.max(0.02) } else { 0.0 }))
-                        .bg(color),
-                ),
-        )
-        .into_any_element()
+    label: String,
+    value: String,
+    share: String,
+    files: Option<String>,
 }
 
-fn bar_list(
-    t: &Tokens,
-    rows: &[(String, u64, u64)],
-    max: u64,
-    color: Rgba,
-    show_files: bool,
-) -> AnyElement {
-    if rows.is_empty() {
-        return div()
-            .text_xs()
-            .text_color(t.text_tertiary)
-            .child(tr("None yet"))
-            .into_any_element();
+/// Colour order for composition rows that have no fixed identity colour
+/// (categories, failure reasons).
+fn breakdown_palette(t: &Tokens) -> [Rgba; 5] {
+    [
+        t.accent,
+        t.success,
+        t.danger_action,
+        t.progress_from,
+        t.text_secondary,
+    ]
+}
+
+/// Shared composition block used by By kind, By category, Outcome and the
+/// failure reasons: one continuous segmented bar on top and a vertical legend
+/// below with the same columns everywhere.
+fn breakdown(t: &Tokens, segments: Vec<(Rgba, f32)>, rows: Vec<BreakdownRow>) -> AnyElement {
+    let stack = segmented_bar(t, px(BREAKDOWN_BAR_HEIGHT), segments);
+    let mut legend = v_flex().w_full().gap_2().pt_1();
+    for row in rows {
+        legend = legend.child(
+            h_flex()
+                .w_full()
+                .items_center()
+                .gap_2()
+                .child(
+                    div()
+                        .w(px(BREAKDOWN_DOT))
+                        .h(px(BREAKDOWN_DOT))
+                        .rounded_full()
+                        .bg(row.color)
+                        .flex_shrink_0(),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .text_xs()
+                        .text_color(t.text_primary)
+                        .child(row.label),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(t.text_secondary)
+                        .child(row.value),
+                )
+                .child(
+                    div()
+                        .w(rems(3.2))
+                        .text_right()
+                        .text_xs()
+                        .text_color(t.text_tertiary)
+                        .child(row.share),
+                )
+                .when_some(row.files, |this, files| {
+                    this.child(
+                        div()
+                            .w(rems(5.0))
+                            .text_right()
+                            .text_xs()
+                            .text_color(t.text_tertiary)
+                            .child(files),
+                    )
+                }),
+        );
     }
-    let mut list = v_flex().w_full().gap_3();
-    for (name, bytes, files) in rows {
-        let share = if max > 0 {
-            *bytes as f32 / max as f32
-        } else {
-            0.0
-        };
-        list = list.child(bar_row(
-            t,
-            name.clone(),
-            *bytes,
-            *files,
-            share,
-            color,
-            show_files,
-        ));
-    }
-    list.into_any_element()
+    v_flex().w_full().gap_3().child(stack).child(legend).into_any_element()
 }
 
 fn kind_color(t: &Tokens, kind: mdm_core::stats::Kind) -> Rgba {
@@ -529,16 +513,11 @@ fn kind_color(t: &Tokens, kind: mdm_core::stats::Kind) -> Rgba {
     }
 }
 
-/// Horizontal segmented bar whose outer ends (and every segment's ends) are
-/// full pill caps separated by a thin 2px gap. Giving each segment its own
-/// `rounded_full` keeps both outer ends rounded even when a tiny trailing
-/// segment is only a couple of pixels wide; `flex_grow` on a zero basis divides
-/// width after subtracting the gaps so segments fill the row exactly.
+/// Continuous segmented bar: segments touch edge-to-edge (no gaps) and share a
+/// single rounded outer silhouette. Clipping each segment's vertical strip to
+/// that stadium analytically keeps full outer radii even when the first or
+/// last segment is only a pixel wide.
 fn segmented_bar(_t: &Tokens, height: Pixels, segments: Vec<(Rgba, f32)>) -> AnyElement {
-    // One continuous bar: segments touch edge-to-edge (no gaps) and share a
-    // single rounded outer silhouette. Clipping each segment's vertical strip
-    // to that stadium analytically keeps full outer radii even when the first
-    // or last segment is only a pixel wide.
     let items: Vec<(Rgba, f32)> = segments
         .into_iter()
         .filter(|(_, s)| *s > 0.0 && s.is_finite())
@@ -636,62 +615,50 @@ fn kind_breakdown(t: &Tokens, s: &Summary) -> AnyElement {
             .child(tr("None yet"))
             .into_any_element();
     }
-    let segs: Vec<(Rgba, f32)> = s
-        .kinds
-        .iter()
-        .filter(|(_, bytes, _)| *bytes > 0)
-        .map(|(kind, bytes, _)| (kind_color(t, *kind), *bytes as f32 / total as f32))
-        .collect();
-    let stack = segmented_bar(t, px(12.), segs);
-    let mut legend = v_flex().w_full().gap_2().pt_1();
+    let mut segs = Vec::new();
+    let mut rows = Vec::new();
     for (kind, bytes, files) in &s.kinds {
-        let share = *bytes as f64 / total as f64;
-        legend = legend.child(
-            h_flex()
-                .w_full()
-                .items_center()
-                .gap_2()
-                .child(
-                    div()
-                        .w(px(7.))
-                        .h(px(7.))
-                        .rounded_full()
-                        .bg(kind_color(t, *kind))
-                        .flex_shrink_0(),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .text_xs()
-                        .text_color(t.text_primary)
-                        .child(kind.label().to_owned()),
-                )
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(t.text_secondary)
-                        .child(mdm_core::bytes(*bytes)),
-                )
-                .child(
-                    div()
-                        .w(rems(3.2))
-                        .text_right()
-                        .text_xs()
-                        .text_color(t.text_tertiary)
-                        .child(percent(share, 0)),
-                )
-                .child(
-                    div()
-                        .w(rems(5.0))
-                        .text_right()
-                        .text_xs()
-                        .text_color(t.text_tertiary)
-                        .child(mdm_core::stats::files_text(*files)),
-                ),
-        );
+        let color = kind_color(t, *kind);
+        if *bytes > 0 {
+            segs.push((color, *bytes as f32 / total as f32));
+        }
+        rows.push(BreakdownRow {
+            color,
+            label: kind.label().to_owned(),
+            value: mdm_core::bytes(*bytes),
+            share: percent(*bytes as f64 / total as f64, 0),
+            files: Some(mdm_core::stats::files_text(*files)),
+        });
     }
-    v_flex().w_full().gap_3().child(stack).child(legend).into_any_element()
+    breakdown(t, segs, rows)
+}
+
+fn category_breakdown(t: &Tokens, cats: &[(String, u64, u64)]) -> AnyElement {
+    let total: u64 = cats.iter().map(|(_, b, _)| *b).sum();
+    if total == 0 {
+        return div()
+            .text_xs()
+            .text_color(t.text_tertiary)
+            .child(tr("None yet"))
+            .into_any_element();
+    }
+    let palette = breakdown_palette(t);
+    let mut segs = Vec::new();
+    let mut rows = Vec::new();
+    for (i, (name, bytes, files)) in cats.iter().enumerate() {
+        let color = palette[i % palette.len()];
+        if *bytes > 0 {
+            segs.push((color, *bytes as f32 / total as f32));
+        }
+        rows.push(BreakdownRow {
+            color,
+            label: name.clone(),
+            value: mdm_core::bytes(*bytes),
+            share: percent(*bytes as f64 / total as f64, 0),
+            files: Some(mdm_core::stats::files_text(*files)),
+        });
+    }
+    breakdown(t, segs, rows)
 }
 
 fn date_axis(t: &Tokens, over: &[(chrono::NaiveDate, u64)], period: Period) -> AnyElement {
@@ -943,11 +910,10 @@ fn summary_tab(t: &Tokens, s: &Summary, period: Period) -> AnyElement {
             .take(5)
             .map(|(key, b, n)| (Summary::category_label(key), *b, *n))
             .collect();
-        let max_cat = cats.iter().map(|(_, b, _)| *b).max().unwrap_or(0);
         body = body.child(
             h_flex()
                 .w_full()
-                .items_start()
+                .items_stretch()
                 .gap_4()
                 .child(half(panel(
                     t,
@@ -959,7 +925,7 @@ fn summary_tab(t: &Tokens, s: &Summary, period: Period) -> AnyElement {
                     t,
                     tr("By category"),
                     None,
-                    bar_list(t, &cats, max_cat, t.accent, true),
+                    category_breakdown(t, &cats),
                 ))),
         );
         body = body.child(panel(
@@ -985,7 +951,6 @@ fn sources_tab(t: &Tokens, s: &Summary) -> AnyElement {
         .take(7)
         .map(|(key, b, n)| (Summary::category_label(key), *b, *n))
         .collect();
-    let max_cat = cats.iter().map(|(_, b, _)| *b).max().unwrap_or(0);
     let kind_list = kind_breakdown(t, s);
     v_flex()
         .w_full()
@@ -993,13 +958,13 @@ fn sources_tab(t: &Tokens, s: &Summary) -> AnyElement {
         .child(
             h_flex()
                 .w_full()
-                .items_start()
+                .items_stretch()
                 .gap_4()
                 .child(half(panel(
                     t,
                     tr("By category"),
                     None,
-                    bar_list(t, &cats, max_cat, t.accent, true),
+                    category_breakdown(t, &cats),
                 )))
                 .child(half(panel(t, tr("By kind"), None, kind_list))),
         )
@@ -1019,54 +984,31 @@ fn sources_tab(t: &Tokens, s: &Summary) -> AnyElement {
 }
 
 fn reason_rows(t: &Tokens, s: &Summary) -> AnyElement {
-    if s.reasons.is_empty() {
+    let total: u64 = s.reasons.iter().map(|(_, n)| *n).sum();
+    if total == 0 {
         return div()
             .text_xs()
             .text_color(t.text_tertiary)
             .child(tr("None yet"))
             .into_any_element();
     }
-    let max = s.reasons.iter().map(|(_, n)| *n).max().unwrap_or(0);
-    let mut list = v_flex().w_full().gap_3();
-    for (key, n) in &s.reasons {
-        let share = if max > 0 { *n as f32 / max as f32 } else { 0.0 };
-        list = list.child(
-            v_flex()
-                .w_full()
-                .gap(px(5.))
-                .child(
-                    h_flex()
-                        .w_full()
-                        .justify_between()
-                        .items_center()
-                        .gap_3()
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .text_xs()
-                                .text_color(t.text_primary)
-                                .child(mdm_core::stats::reason_text(key)),
-                        )
-                        .child(div().text_xs().text_color(t.text_secondary).child(integer(*n))),
-                )
-                .child(
-                    div()
-                        .w_full()
-                        .h(px(6.))
-                        .rounded_full()
-                        .bg(t.track)
-                        .child(
-                            div()
-                                .h(px(6.))
-                                .rounded_full()
-                                .w(relative(share.max(0.02)))
-                                .bg(t.danger.opacity(0.85)),
-                        ),
-                ),
-        );
+    let palette = [t.danger, t.danger_action, t.text_secondary];
+    let mut segs = Vec::new();
+    let mut rows = Vec::new();
+    for (i, (key, n)) in s.reasons.iter().enumerate() {
+        let color = palette[i % palette.len()];
+        if *n > 0 {
+            segs.push((color, *n as f32 / total as f32));
+        }
+        rows.push(BreakdownRow {
+            color,
+            label: mdm_core::stats::reason_text(key),
+            value: integer(*n),
+            share: percent(*n as f64 / total as f64, 0),
+            files: None,
+        });
     }
-    list.into_any_element()
+    breakdown(t, segs, rows)
 }
 
 fn reliability_tab(t: &Tokens, s: &Summary) -> AnyElement {
@@ -1087,32 +1029,33 @@ fn reliability_tab(t: &Tokens, s: &Summary) -> AnyElement {
     .into_iter()
     .filter(|(_, share)| *share > 0.0)
     .collect();
-    let stack = segmented_bar(t, px(14.), segs);
-    let legend = h_flex()
-        .w_full()
-        .items_center()
-        .gap_4()
-        .child(
-            h_flex()
-                .items_center()
-                .gap_2()
-                .child(div().w(px(7.)).h(px(7.)).rounded_full().bg(t.success))
-                .child(div().text_xs().text_color(t.text_secondary).child(format!("{} {}", tr("Finished"), outcome_share(s.files)))),
-        )
-        .child(
-            h_flex()
-                .items_center()
-                .gap_2()
-                .child(div().w(px(7.)).h(px(7.)).rounded_full().bg(t.danger))
-                .child(div().text_xs().text_color(t.text_secondary).child(format!("{} {}", tr("Failed"), outcome_share(s.failed)))),
-        )
-        .child(
-            h_flex()
-                .items_center()
-                .gap_2()
-                .child(div().w(px(7.)).h(px(7.)).rounded_full().bg(t.progress_paused))
-                .child(div().text_xs().text_color(t.text_secondary).child(format!("{} {}", tr("Removed before finishing"), outcome_share(s.cancelled)))),
-        );
+    let outcome = breakdown(
+        t,
+        segs,
+        vec![
+            BreakdownRow {
+                color: t.success,
+                label: tr("Finished").to_owned(),
+                value: integer(s.files),
+                share: outcome_share(s.files),
+                files: None,
+            },
+            BreakdownRow {
+                color: t.danger,
+                label: tr("Failed").to_owned(),
+                value: integer(s.failed),
+                share: outcome_share(s.failed),
+                files: None,
+            },
+            BreakdownRow {
+                color: t.progress_paused,
+                label: tr("Removed before finishing").to_owned(),
+                value: integer(s.cancelled),
+                share: outcome_share(s.cancelled),
+                files: None,
+            },
+        ],
+    );
     let records = v_flex()
         .w_full()
         .gap_3()
@@ -1152,16 +1095,11 @@ fn reliability_tab(t: &Tokens, s: &Summary) -> AnyElement {
                     t.progress_paused,
                 )),
         )
-        .child(panel(
-            t,
-            tr("Outcome"),
-            None,
-            v_flex().w_full().gap_3().child(stack).child(legend).into_any_element(),
-        ))
+        .child(panel(t, tr("Outcome"), None, outcome))
         .child(
             h_flex()
                 .w_full()
-                .items_start()
+                .items_stretch()
                 .gap_4()
                 .child(half(panel(
                     t,

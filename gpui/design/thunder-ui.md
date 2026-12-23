@@ -328,3 +328,12 @@ Nib 是 NIBArchive 二进制，`ibtool` / `plutil` 打不开；要完整对象�
 - 英文文字自适应与中英文案精简（2026-12-23）：
   - 布局层以 `gpui-kit-modern::text::measure_text_width` / `max_text_width` 实测真实字形宽度为准，菜单/下拉宽度由 `menu_panel_width` 统一计算（含行 chrome、面板 padding、2px 边框与 8px 余量，保留原紧凑 min 宽度、上限不超过窗口宽），不写死某种语言的像素宽度；按钮标签 nowrap 且不被压缩、确认卡 `min_h` 自然增高、TabBar 后缀按钮自动换行、下拉菜单宽度按最长选项扩宽而不省略号截断、KPI 标题自然换行、站点规则 `Connection` 列宽随表头实测对齐。
   - 文案层把冗余冗长的平行短标签改短（代理下拉后三项改为 `Follow system`/`Custom`/`Auto`，对应「跟随系统」「自定义」「自动」；重复下载、压缩包解压位置、加密连接下拉选项同步去冗；保存类别恢复按钮改 `Restore defaults`；站点多字段标签复用 `Sites Logins`）。迅雷原版确认弹窗文案保留。
+
+
+- 单模式设置、窗口/列宽对齐迅雷与空态纯插画（2026-12-23）：
+  - 高级设置页与模式切换彻底移除：只保留独立简化设置窗口（5 个大页签），`Settings.simple_settings` 字段、`Section`/`Route::Settings` 主窗口路由、`settings/items.rs` 与高级页专属状态/目录项全部删除；所有打开设置入口统一走 `Shell::open_settings_tab`。
+  - `add_window::open` 经 `cx.defer` 延迟到外层实体租约释放后执行，修复菜单项 AXPress 在 `Shell` 租约内同步 `shell.update` 引起的 `double_lease_panic`。
+  - 主窗口最小尺寸实测对齐迅雷为 `1120×700`（迅雷 `AXSize` 写入 `600×400`/`300×780` 均被夹回 `1120×700`）。
+  - 任务列表列宽按页签对齐迅雷实测右锚定宽度（右侧留白 40px）：正在下载 `Size` 200px / `Status` 335px；已完成/回收站 `Size` 189px / `Status`(`Time`) 271px，表头与行共用 `column_widths(view)`，1120px 窗宽下已完成/回收站表头落点为窗口 X=620 与 X=809。
+  - 空任务列表不再显示文字说明与新建按钮，只保留 160px 插画并在列表空白区居中。
+

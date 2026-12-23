@@ -19,7 +19,7 @@ mod tray_state;
 
 pub use assets::AppAssets;
 pub use engine::runtime_handle;
-pub use shell::{Route, Section, Shell};
+pub use shell::{Route, Shell};
 pub use theme::Tokens;
 pub use tray_state::TraySnapshot;
 
@@ -154,10 +154,10 @@ pub fn start_remote(sink: mdm_ipc::Sink) {
 /// The window's default size, in logical pixels: Thunder's 1120x700.
 const WINDOW_W: f32 = 1120.0;
 const WINDOW_H: f32 = 700.0;
-/// The narrowest window that still fits the Thunder-style frame: the 240px
-/// sidebar, the three list columns, and the settings pages.
-pub(crate) const WINDOW_MIN_W: f32 = 1000.0;
-const WINDOW_MIN_H: f32 = 560.0;
+/// The minimum window size, measured on Thunder: its contentMinSize is its
+/// default 1120x700 (clamps both 600x400 and 300x780 writes to this frame).
+pub(crate) const WINDOW_MIN_W: f32 = 1120.0;
+const WINDOW_MIN_H: f32 = 700.0;
 
 /// The main window's platform id, 0 when it has no window. The menu-bar icon
 /// and Dock reopen need to tell it from the small downloads panel.

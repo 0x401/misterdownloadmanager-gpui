@@ -9,7 +9,7 @@ use gpui_kit::*;
 use mdm_core::i18n::{fmt, t as tr};
 use mdm_ipc::api::{ActAnswer, AddAnswer, ApiAnswer, ErrorAnswer, PairAnswer, line};
 
-use super::{Route, Section, Shell, View};
+use super::{Route, Shell, View};
 
 impl Shell {
     /// Drain commands handed over by the listener thread. Answers go back on
@@ -77,7 +77,7 @@ impl Shell {
                 }
                 crate::TrayAction::StartQueue => self.start_queue(cx),
                 crate::TrayAction::StopQueue => self.stop_queue(cx),
-                crate::TrayAction::Options => self.go(Route::Settings(Section::General), cx),
+                crate::TrayAction::Options => self.open_settings_tab(super::settings::SimpleTab::General, cx),
                 crate::TrayAction::Exit => {
                     self.persist();
                     cx.quit();

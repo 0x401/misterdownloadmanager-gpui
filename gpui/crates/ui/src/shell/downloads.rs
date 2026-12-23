@@ -3933,6 +3933,7 @@ impl Shell {
         } else {
             tr("Status")
         };
+        let (size_col_w, status_col_w) = list::column_widths(&view);
         let panel = if self.panel_task().is_some() {
             Some(self.torrent_panel_overlay(t, cx))
         } else {
@@ -3998,13 +3999,13 @@ impl Shell {
                             .child(div().flex_1().child(tr("Name")))
                             .child(
                                 div()
-                                    .w(layout::SIZE_COL_W)
+                                    .w(size_col_w)
                                     .flex_shrink_0()
                                     .child(tr("Size")),
                             )
                             .child(
                                 div()
-                                    .w(layout::STATUS_COL_W)
+                                    .w(status_col_w)
                                     .flex_shrink_0()
                                     .child(status_header),
                             ),

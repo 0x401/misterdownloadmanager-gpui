@@ -424,7 +424,6 @@
 	Magnet	Magnet
 	Main download queue	Main download queue
 	Manifest	Manifest
-	Manual proxy/socks configuration	Manual proxy/socks configuration
 	Map the port on the router (UPnP)	Map the port on the router (UPnP)
 	Maximum	Maximum
 	Maximum number of connections	Maximum number of connections
@@ -490,7 +489,6 @@
 	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.
 	No downloads are running	No downloads are running
 	No downloads here.	No downloads here.
-	No downloads yet	No downloads yet
 	No files	No files
 	No files in this queue	No files in this queue
 	No files selected	No files selected
@@ -572,7 +570,6 @@
 	Password	Password
 	Password (optional)	Password (optional)
 	Password or access token	Password or access token
-	Paste a link, or press “＋ New” at the top right	Paste a link, or press “＋ New” at the top right
 	Paste link	Paste link
 	Paste text	Paste text
 	Pause	Pause
@@ -852,7 +849,6 @@
 	These settings are already the same here.	These settings are already the same here.
 	They come from a newer Mister Download Manager: what this version doesn't know is kept for when it is updated.	They come from a newer Mister Download Manager: what this version doesn't know is kept for when it is updated.
 	They hold private data: whoever has the file can use your sign-ins on that site.	They hold private data: whoever has the file can use your sign-ins on that site.
-	This category or queue holds no downloads yet.	This category or queue holds no downloads yet.
 	This device's name	This device's name
 	This download can't go on from where it stopped (its unfinished file isn't there), so there is nothing to export.	This download can't go on from where it stopped (its unfinished file isn't there), so there is nothing to export.
 	This download has no request headers or cookies of its own.	This download has no request headers or cookies of its own.
@@ -925,7 +921,6 @@
 	Use another program...	Use another program...
 	Use at most half of my upload speed	Use at most half of my upload speed
 	Use at most half of my upload speed (measured automatically)	Use at most half of my upload speed (measured automatically)
-	Use automatic configuration script	Use automatic configuration script
 	Use MDM's own copy	Use MDM's own copy
 	Use the existing download	Use the existing download
 	Use the limits in Torrent settings	Use the limits in Torrent settings
@@ -1098,9 +1093,6 @@ menu	Share limits...	Share limits...
 	Show the new task dialog before a browser download starts	Show the new task dialog before a browser download starts
 	Task confirmation	Task confirmation
 	Other settings	Other settings
-	Settings page	Settings page
-	Use advanced settings page	Use advanced settings page
-	Use simplified settings page	Use simplified settings page
 simplified	General	General
 	Play a sound when a download finishes	Play a sound when a download finishes
 	Choose sound	Choose sound

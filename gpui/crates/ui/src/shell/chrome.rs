@@ -165,7 +165,6 @@ impl Shell {
         let theme_tip = theme_label.to_owned();
         let settings_label = tc("extension", "Settings");
         let settings_tip = settings_label.to_owned();
-        let settings_active = matches!(&self.route, Route::Settings(_));
         // Anchor the tooltips to the buttons' own centres, not the pointer:
         // entering the button from any direction puts the label in the same
         // place above the icon.
@@ -289,9 +288,6 @@ impl Shell {
                     .items_center()
                     .justify_center()
                     .rounded(px(10.))
-                    .when(settings_active, |this| {
-                        this.bg(theme::sidebar_selected_bg(self.dark))
-                    })
                     .cursor_pointer()
                     .hover(move |s| s.bg(t.sidebar_hover))
                     .on_hover(move |hovered, window, cx| {
@@ -323,7 +319,7 @@ impl Shell {
                     })
                     .on_click(move |_, _, cx| {
                         settings_shell.update(cx, |shell, cx| {
-                            shell.go(Route::Settings(Section::General), cx);
+                            shell.open_settings_tab(settings::SimpleTab::General, cx);
                         });
                     })
                     .child(
@@ -358,16 +354,6 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         match &self.route {
-            Route::Settings(section) => {
-                if self.settings.simple_settings {
-                    // Simplified settings render in their own window; the main
-                    // route only carries the transitional advanced settings.
-                    self.downloads(t, View::Unfinished, window, cx)
-                        .into_any_element()
-                } else {
-                    self.settings(*section, window, cx).into_any_element()
-                }
-            }
             Route::Downloads(view) => self
                 .downloads(t, view.clone(), window, cx)
                 .into_any_element(),

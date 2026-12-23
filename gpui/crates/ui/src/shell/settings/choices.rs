@@ -1,9 +1,6 @@
 //! The picked-one-of-several controls a settings page draws: segmented
 //! choices, folder picks, step buttons, and the proxy and site-rule fields.
 
-use gpui_kit::base::input::InputState;
-use gpui_kit_modern::components::button::Button;
-use gpui_kit_modern::components::input::TextInput as Input;
 use gpui_kit_modern::components::switch::Switch;
 use gpui_kit_modern::components::toggle::Toggle;
 use mdm_core::i18n::t as tr;
@@ -11,133 +8,6 @@ use mdm_core::i18n::t as tr;
 use super::*;
 
 impl Shell {
-    /// One event on Options → Sounds: its switch, the file it plays, and the
-    /// buttons that pick or clear that file.
-    pub(crate) fn sound_row(
-        &self,
-        t: &Tokens,
-        index: usize,
-        event: &'static str,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let (on, file) = self.settings.sounds[index].clone();
-        let shown = std::path::Path::new(&file)
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        h_flex()
-            .gap_3()
-            .items_center()
-            .child(
-                div().flex_1().min_w_0().child(
-                    Switch::new(ElementId::Name(format!("sound-on-{index}").into()))
-                        .label(tr(event))
-                        .checked(on)
-                        .on_change(cx.listener(move |this, on: &bool, _, cx| {
-                            this.settings.sounds[index].0 = *on;
-                            this.persist_settings();
-                            cx.notify();
-                        })),
-                ),
-            )
-            .child(
-                div()
-                    .w(rems(10.0))
-                    .flex_shrink_0()
-                    .truncate()
-                    .text_xs()
-                    .text_color(if file.is_empty() {
-                        t.text_tertiary
-                    } else {
-                        t.text_secondary
-                    })
-                    .child(if file.is_empty() {
-                        "—".to_owned()
-                    } else {
-                        shown
-                    }),
-            )
-            .child(
-                Button::new(ElementId::Name(format!("sound-pick-{index}").into()))
-                    .label(tr("Browse..."))
-                    .small()
-                    .on_click(cx.listener(move |_this, _: &ClickEvent, _window, cx| {
-                        cx.spawn(async move |this, cx| {
-                            let picked = cx
-                                .background_executor()
-                                .spawn(async { crate::shell::pick_sound_file() })
-                                .await;
-                            if let Some(path) = picked {
-                                let _ = this.update(cx, |shell, cx| {
-                                    shell.settings.sounds[index] = (true, path);
-                                    shell.persist_settings();
-                                    cx.notify();
-                                });
-                            }
-                        })
-                        .detach();
-                    })),
-            )
-            .when(!file.is_empty(), |this| {
-                this.child(
-                    Button::new(ElementId::Name(format!("sound-clear-{index}").into()))
-                        .label(tr("Remove"))
-                        .small()
-                        .ghost()
-                        .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                            this.settings.sounds[index] = (false, String::new());
-                            this.persist_settings();
-                            cx.notify();
-                        })),
-                )
-            })
-            .into_any_element()
-    }
-
-    pub(crate) fn proxy_input(
-        &self,
-        t: &Tokens,
-        label: &'static str,
-        input: &Entity<InputState>,
-    ) -> AnyElement {
-        h_flex()
-            .gap_3()
-            .items_center()
-            .child(
-                div()
-                    .min_w(rems(4.0))
-                    .flex_shrink_0()
-                    .whitespace_nowrap()
-                    .text_xs()
-                    .text_color(t.text_tertiary)
-                    .child(label),
-            )
-            .child(div().flex_1().min_w_0().child(Input::new(input).w_full()))
-            .into_any_element()
-    }
-    /// A boolean that takes effect as soon as it changes. A controlled
-    /// `Switch` carries its own checked state, focus ring, keyboard activation
-    /// and accessible name — a primary/ghost pair only looked selected and
-    /// could not be reached by Tab (§Forms, §Interaction states).
-    pub(crate) fn bool_switch(
-        &self,
-        id: &'static str,
-        label: &str,
-        checked: bool,
-        cx: &mut Context<Self>,
-        set: impl Fn(&mut Self, bool) + 'static,
-    ) -> AnyElement {
-        Switch::new(id)
-            .label(label.to_owned())
-            .checked(checked)
-            .on_change(cx.listener(move |this, on: &bool, _, cx| {
-                set(this, *on);
-                this.persist_settings();
-                cx.notify();
-            }))
-            .into_any_element()
-    }
-
     /// The sound-on-finish boolean, as one switch.
 
     /// A boolean setting shown as one `Switch`, replacing the old On/Off
@@ -165,17 +35,6 @@ impl Shell {
             .into_any_element()
     }
 
-    pub(crate) fn on_off_choice(
-        &self,
-        _t: &Tokens,
-        id: &'static str,
-        label: &str,
-        active_value: bool,
-        cx: &mut Context<Self>,
-        set: impl Fn(&mut Self, bool) + 'static,
-    ) -> AnyElement {
-        self.bool_switch_named(id, label, active_value, cx, set)
-    }
     pub(crate) fn row_limit_choice(
         &self,
         _t: &Tokens,

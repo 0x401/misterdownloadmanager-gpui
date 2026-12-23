@@ -66,8 +66,6 @@ use browser::{BrowserLookup, PlaylistState};
 pub(crate) use browser::query_host_status;
 pub(crate) use files::*;
 use overlays::OverlayState;
-pub(crate) use widgets::*;
-
 /// Which downloads the list shows: the sidebar's rows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum View {
@@ -108,15 +106,6 @@ impl View {
             View::Trash => task.trashed,
             View::Category(category) => !task.trashed && task.category == *category,
             View::Custom(_) => false,
-        }
-    }
-
-    /// What the list says when this view has nothing.
-    pub fn empty_hint(&self) -> &'static str {
-        match self {
-            View::All => tr("Paste a link, or press “＋ New” at the top right"),
-            View::Trash => tr("The recycle bin is empty"),
-            _ => tr("This category or queue holds no downloads yet."),
         }
     }
 
@@ -194,66 +183,7 @@ impl DoneFilter {
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Route {
     Downloads(View),
-    Settings(Section),
     Statistics,
-}
-
-/// The settings sections: the pages the egui program had, plus the ones this
-/// interface added (tools, torrents).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Section {
-    General,
-    FileTypes,
-    SaveTo,
-    Downloads,
-    Connection,
-    Proxy,
-    Logins,
-    Accounts,
-    Sounds,
-    Regional,
-    Archives,
-    Helpers,
-    Torrents,
-    Remote,
-}
-
-impl Section {
-    pub const ALL: [Section; 14] = [
-        Section::General,
-        Section::FileTypes,
-        Section::SaveTo,
-        Section::Downloads,
-        Section::Connection,
-        Section::Proxy,
-        Section::Logins,
-        Section::Accounts,
-        Section::Sounds,
-        Section::Regional,
-        Section::Archives,
-        Section::Helpers,
-        Section::Torrents,
-        Section::Remote,
-    ];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Section::General => tr("General"),
-            Section::FileTypes => tr("File types"),
-            Section::SaveTo => tr("Save to"),
-            Section::Downloads => tr("Downloads"),
-            Section::Connection => tr("Connection"),
-            Section::Proxy => tr("Proxy / Socks"),
-            Section::Logins => tr("Sites Logins"),
-            Section::Accounts => tr("Accounts"),
-            Section::Sounds => tr("Sounds"),
-            Section::Regional => tr("Regional"),
-            Section::Archives => tr("Archives"),
-            Section::Helpers => tr("Helpers"),
-            Section::Torrents => tr("Torrents"),
-            Section::Remote => tr("Remote control"),
-        }
-    }
 }
 
 /// One editable row of the site-rule table. The fields are kept in step with
@@ -552,9 +482,6 @@ pub struct Shell {
     /// A left-button drag over the list that paints a selection box and picks
     /// the rows it touches.
     pub(crate) marquee: Option<MarqueeState>,
-    pub(crate) section_search: Entity<InputState>,
-    pub(crate) section_query: String,
-    pub(crate) _section_search_subscription: Subscription,
     pub(crate) proxy_url: Entity<InputState>,
     pub(crate) proxy_user: Entity<InputState>,
     pub(crate) proxy_password: Entity<InputState>,
@@ -680,7 +607,6 @@ pub struct Shell {
     /// Why the last install or check on one helper failed, said on its row.
     pub(crate) helper_error: Option<(mdm_core::helpers::HelperKind, String)>,
     pub(crate) host_registered: bool,
-    pub(crate) extension_browsers: Vec<(String, String)>,
     pub(crate) extension_poll: u32,
     /// Options → General → the shortcut box is waiting for a combination.
     pub(crate) recording_hotkey: bool,
@@ -696,7 +622,6 @@ pub struct Shell {
     pub(crate) clipboard_poll: u32,
     /// The last answer of the global shortcut's registration: another program
     /// holding the combination is said on the General page.
-    pub(crate) hotkey_taken_seen: bool,
     /// Statistics page (#2434): the record as last read, why it couldn't be,
     /// the reset's note, the period and tab chosen, and whether Reset
     /// statistics... is asking.
@@ -858,13 +783,6 @@ impl Render for Shell {
                     }
                     return;
                 }
-                let key = event.keystroke.key.as_str();
-                let with_cmd =
-                    event.keystroke.modifiers.platform || event.keystroke.modifiers.control;
-                if key == "f" && with_cmd && matches!(&this.route, Route::Settings(_)) {
-                    let focus = this.section_search.read(cx).focus_handle(cx);
-                    window.focus(&focus, cx);
-                }
             }))
             // A click anywhere but the shortcut box stops the recording; the
             // box's own click comes after this (mouse up) and starts it again.
@@ -934,29 +852,10 @@ enum TorrentField {
     Upload,
 }
 
-/// Where the window starts. The screenshot harness (PLAN.md §7) and quick
-/// hands-on checks pick a route with `MDM_START_ROUTE=settings:connection`
-/// and a mode with `MDM_DARK=1`; a normal launch starts on the downloads.
+/// Where the window starts: always the downloads list. Settings open in the
+/// standalone simplified settings window (`open_settings_tab`).
 fn start_route() -> Route {
-    // Simplified settings open in their own window; the env harness route is
-    // for the transitional advanced pages in the main content area only.
-    if mdm_core::settings::load().map(|s| s.simple_settings).unwrap_or(true) {
-        return Route::Downloads(View::Unfinished);
-    }
-    let Ok(value) = std::env::var("MDM_START_ROUTE") else {
-        return Route::Downloads(View::Unfinished);
-    };
-    let Some((page, name)) = value.split_once(':') else {
-        return Route::Downloads(View::Unfinished);
-    };
-    if page != "settings" {
-        return Route::Downloads(View::Unfinished);
-    }
-    Section::ALL
-        .into_iter()
-        .find(|s| format!("{s:?}").eq_ignore_ascii_case(name))
-        .map(Route::Settings)
-        .unwrap_or(Route::Downloads(View::Unfinished))
+    Route::Downloads(View::Unfinished)
 }
 
 /// What a row menu can do.
@@ -1134,25 +1033,6 @@ impl Shell {
             |this: &mut Self, state, event: &InputEvent, _window, cx| {
                 if matches!(event, InputEvent::Change) {
                     this.query = state.read(cx).value().to_string();
-                    cx.notify();
-                }
-            },
-        );
-        // A route can be picked from the environment for screenshots; the
-        // same trick starts the settings search with a term already in it.
-        let initial_query = std::env::var("MDM_SETTINGS_QUERY").unwrap_or_default();
-        let section_search = cx.new(|cx| {
-            InputState::new(window, cx)
-                .placeholder(tr("Search..."))
-                .clean_on_escape()
-                .default_value(initial_query.clone())
-        });
-        let section_search_subscription = cx.subscribe_in(
-            &section_search,
-            window,
-            |this: &mut Self, state, event: &InputEvent, _window, cx| {
-                if matches!(event, InputEvent::Change) {
-                    this.section_query = state.read(cx).value().to_string();
                     cx.notify();
                 }
             },
@@ -1782,9 +1662,6 @@ impl Shell {
             search_tab: search::SearchTab::default(),
             query: String::new(),
             _search_subscription: subscription,
-            section_search,
-            section_query: initial_query,
-            _section_search_subscription: section_search_subscription,
             proxy_url,
             proxy_user,
             proxy_password,
@@ -1876,13 +1753,11 @@ impl Shell {
             helper_checking: None,
             helper_error: None,
             host_registered: query_host_status(),
-            extension_browsers: mdm_core::extension_seen::browsers(),
             extension_poll: 0,
             recording_hotkey: false,
             hotkey_focus: cx.focus_handle(),
             clipboard_seen: None,
             clipboard_poll: 0,
-            hotkey_taken_seen: false,
             stats: mdm_core::stats::Record::default(),
             stats_error: None,
             stats_note: None,
@@ -2059,13 +1934,6 @@ impl Shell {
                                 shell.host_registered = registered;
                                 cx.notify();
                             }
-                            if matches!(&shell.route, Route::Settings(_)) {
-                                let seen = mdm_core::extension_seen::browsers();
-                                if seen != shell.extension_browsers {
-                                    shell.extension_browsers = seen;
-                                    cx.notify();
-                                }
-                            }
                         }
                         shell.poll_videos(window, cx);
                         shell.poll_galleries(window, cx);
@@ -2110,16 +1978,6 @@ impl Shell {
                                     shell.take_copied_link(text, window, cx);
                                 }
                             }
-                            // Options → General's shortcut box: the program
-                            // that registers it reports a combination another
-                            // one holds, and the page says so.
-                            if matches!(shell.route, Route::Settings(Section::General)) {
-                                let taken = mdm_core::hotkey::taken();
-                                if taken != shell.hotkey_taken_seen {
-                                    shell.hotkey_taken_seen = taken;
-                                    cx.notify();
-                                }
-                            }
                         }
                         shell.save_bounds_if_dirty();
                     })
@@ -2148,19 +2006,29 @@ impl Shell {
         }
         shell
     }
+    /// Opens (or brings to front) the standalone simplified settings window on
+    /// `tab` after clearing transient menus on the main window. Settings never
+    /// take over the main window's route.
+    pub(crate) fn open_settings_tab(
+        &mut self,
+        tab: settings::SimpleTab,
+        cx: &mut Context<Self>,
+    ) {
+        self.simple_tab = tab;
+        self.simple_scroll = ScrollHandle::default();
+        self.sort_menu_open = false;
+        self.done_filter_open = false;
+        self.speed_menu_open = false;
+        self.schedule_popover_open = false;
+        self.plus_menu_open = false;
+        self.row_menu = None;
+        self.context_menu = None;
+        self.hover_tip = None;
+        crate::settings_window::open(cx.entity(), cx);
+        cx.notify();
+    }
+
     pub(crate) fn go(&mut self, route: Route, cx: &mut Context<Self>) {
-        // Simplified settings live in their own Thunder-style window: any
-        // request for a settings section opens/focuses that window on the big
-        // tab holding the section instead of changing the main window's route.
-        if let Route::Settings(section) = route {
-            if self.settings.simple_settings {
-                self.simple_tab = settings::SimpleTab::from_section(section);
-                self.simple_scroll = ScrollHandle::default();
-                crate::settings_window::open(cx.entity(), cx);
-                cx.notify();
-                return;
-            }
-        }
         if matches!(route, Route::Statistics) {
             self.load_stats();
         }

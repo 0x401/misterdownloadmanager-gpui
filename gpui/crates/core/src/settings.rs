@@ -549,10 +549,6 @@ pub struct Settings {
     /// follows the system's own display language; English when none matches.
     #[serde(default)]
     pub lang: Option<String>,
-    /// Thunder-style simplified settings page (true, the default) or the full
-    /// three-column advanced settings (false). Kept in `gpui.json`.
-    #[serde(default = "on_by_default")]
-    pub simple_settings: bool,
 }
 
 /// The download panels' button size, the original's three choices.
@@ -899,7 +895,6 @@ impl Default for Settings {
             aria2_pages: false,
             aria2_token: String::new(),
             lang: None,
-            simple_settings: true,
         }
     }
 }
@@ -1812,11 +1807,22 @@ mod tests {
             aria2_pages: true,
             aria2_token: "0123456789abcdef".into(),
             lang: Some("zh-hans".into()),
-            simple_settings: false,
         };
         save_to(&file, &settings).expect("saved");
         assert_eq!(load_from(&file).expect("loaded"), settings);
 
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn old_configs_with_the_simple_settings_switch_still_load() {
+        let dir = std::env::temp_dir().join("mdm-settings-legacy-simple-flag");
+        std::fs::create_dir_all(&dir).expect("dir");
+        let file = dir.join("settings.json");
+        std::fs::write(&file, r#"{ "simple_settings": false, "max_connections": 7 }"#)
+            .expect("write legacy settings");
+        let loaded = load_from(&file).expect("legacy simple_settings key is ignored");
+        assert_eq!(loaded.max_connections, 7);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

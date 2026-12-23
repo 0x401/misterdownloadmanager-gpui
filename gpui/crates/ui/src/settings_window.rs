@@ -1,5 +1,5 @@
-//! The standalone Thunder-style settings window opened from the sidebar gear
-//! while `Settings.simple_settings` is on. It shares the main window's
+//! The standalone settings window opened from the sidebar gear. It shares
+//! the main window's
 //! [`Shell`] entity, so changing a setting here updates the live download
 //! state and every open window at once.
 
@@ -96,22 +96,6 @@ pub(crate) fn open(shell: Entity<Shell>, cx: &mut App) {
         }
     })
     .detach();
-}
-
-/// Closes the settings window if it is open (used when switching to the
-/// transitional advanced settings page in the main window).
-pub(crate) fn close(cx: &mut App) {
-    let id = SETTINGS_WINDOW_ID.swap(0, Ordering::Relaxed);
-    if id == 0 {
-        return;
-    }
-    if let Some(handle) = cx
-        .windows()
-        .into_iter()
-        .find(|window| window.window_id().as_u64() == id)
-    {
-        let _ = handle.update(cx, |_, window, _| window.remove_window());
-    }
 }
 
 /// Brings the main window back to the front after the settings window closes.

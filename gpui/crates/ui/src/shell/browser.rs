@@ -575,20 +575,18 @@ impl Shell {
         }
         // The extension's "options" buttons, and the windows a script asks for.
         if let Some(name) = &cmd.show {
-            let section = match name.as_str() {
-                "options:types" => Some(Section::FileTypes),
-                "options:saveto" => Some(Section::SaveTo),
-                "options:downloads" => Some(Section::Downloads),
-                "options:connection" => Some(Section::Connection),
-                "options:proxy" => Some(Section::Proxy),
-                "options:logins" => Some(Section::Logins),
-                "options:sounds" => Some(Section::Sounds),
-                "options:regional" => Some(Section::Regional),
-                _ => Some(Section::General),
+            let tab = match name.as_str() {
+                "options:types" | "options:saveto" | "options:downloads" => {
+                    settings::SimpleTab::Downloads
+                }
+                "options:connection" | "options:proxy" | "options:logins" => {
+                    settings::SimpleTab::Network
+                }
+                "options:torrents" => settings::SimpleTab::Torrents,
+                "options:helpers" | "options:remote" => settings::SimpleTab::BrowserTools,
+                _ => settings::SimpleTab::General,
             };
-            if let Some(section) = section {
-                self.go(Route::Settings(section), cx);
-            }
+            self.open_settings_tab(tab, cx);
             self.raise_window(window, cx);
             return Some(json_line(&serde_json::json!({ "ok": true })));
         }
@@ -868,7 +866,7 @@ impl Shell {
     ) -> bool {
         match kind {
             "open" => cx.notify(),
-            "open-options" => self.go(Route::Settings(Section::General), cx),
+            "open-options" => self.open_settings_tab(settings::SimpleTab::General, cx),
             "show-download" => {
                 if let Some(addr) = value {
                     let found = self

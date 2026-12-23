@@ -1,7 +1,6 @@
 //! The few pieces several pages share: a key/value line, a status chip, and
 //! the group heading used by the queues page.
 
-use gpui_kit::base::h_flex;
 use mdm_core::Status;
 use mdm_core::i18n::t as tr;
 
@@ -18,18 +17,4 @@ pub(crate) fn status_look(t: &Tokens, status: Status) -> (&'static str, Rgba, Rg
         Status::Paused => (tr("Paused"), t.neutral_soft, t.text_secondary),
         Status::Failed => (tr("Error"), t.danger_soft, t.danger),
     }
-}
-pub(crate) fn field(t: &Tokens, name: &'static str, value: String) -> impl IntoElement {
-    h_flex()
-        .justify_between()
-        .items_center()
-        .gap_3()
-        .child(
-            div()
-                .flex_shrink_0()
-                .text_xs()
-                .text_color(t.text_tertiary)
-                .child(name),
-        )
-        .child(div().min_w_0().truncate().text_xs().child(value))
 }

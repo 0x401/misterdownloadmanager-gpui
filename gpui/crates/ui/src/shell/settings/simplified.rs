@@ -1,8 +1,6 @@
-//! The Thunder-style settings window: five top tabs drawn from all fourteen
-//! original settings sections, grouped into wider categories. Shown in its
-//! own borderless, fixed-size window while `Settings.simple_settings` is on;
-//! every control reads and writes the same `Settings` fields as the advanced
-//! pages.
+//! The settings window: five top tabs grouping the settings themes into wider
+//! categories. Shown in its own borderless, fixed-size window and sharing the
+//! main window's `Shell` state.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -52,22 +50,6 @@ impl SimpleTab {
             .iter()
             .position(|tab| *tab == self)
             .unwrap_or(0)
-    }
-
-    /// The original settings section a caller asks for, folded into the big
-    /// tab that now holds it.
-    pub(crate) fn from_section(section: Section) -> SimpleTab {
-        match section {
-            Section::General | Section::Regional | Section::Sounds => SimpleTab::General,
-            Section::Downloads | Section::FileTypes | Section::SaveTo | Section::Archives => {
-                SimpleTab::Downloads
-            }
-            Section::Connection | Section::Proxy | Section::Logins | Section::Accounts => {
-                SimpleTab::Network
-            }
-            Section::Torrents => SimpleTab::Torrents,
-            Section::Helpers | Section::Remote => SimpleTab::BrowserTools,
-        }
     }
 
     pub(crate) fn label(self) -> &'static str {
@@ -678,25 +660,6 @@ impl Shell {
             ));
         }
 
-        let advanced_mode = Checkbox::new("simple-use-advanced")
-            .label(tr("Use advanced settings page"))
-            .checked(!self.settings.simple_settings)
-            .text_size(rems(0.8125))
-            .on_click(cx.listener(|this, checked: &bool, _window, cx| {
-                if *checked {
-                    this.settings.simple_settings = false;
-                    this.persist_settings();
-                    this.go(Route::Settings(Section::General), cx);
-                    cx.defer(|cx| {
-                        crate::settings_window::close(cx);
-                        crate::settings_window::activate_main(cx);
-                        cx.activate(true);
-                    });
-                    cx.notify();
-                }
-            }))
-            .into_any_element();
-
         self.simple_page(vec![
             form_group(
                 &t,
@@ -719,8 +682,6 @@ impl Shell {
             form_group(&t, tr("Sounds"), sound_rows),
             divider(&t),
             form_group(&t, tr("Language"), lang_rows),
-            divider(&t),
-            form_group(&t, tr("Settings page"), vec![advanced_mode]),
         ])
     }
 

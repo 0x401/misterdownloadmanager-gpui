@@ -73,6 +73,22 @@ pub(crate) fn open(
     context: Option<mdm_ipc::Command>,
     cx: &mut App,
 ) {
+    // Menu items and accessibility actions fire inside the caller's Shell entity
+    // update (plus menu on_click wraps its handler in shell.update). Both branches
+    // of open_now borrow Shell again — via window handle.update for an open dialog
+    // and inside the window builder for a new one — so running synchronously
+    // double-leases Shell (double_lease_panic). Defer until the outer App::update
+    // finishes, when every entity lease has been released.
+    cx.defer(move |cx| open_now(shell, url, error, context, cx));
+}
+
+fn open_now(
+    shell: Entity<Shell>,
+    url: String,
+    error: Option<String>,
+    context: Option<mdm_ipc::Command>,
+    cx: &mut App,
+) {
     let id = ADD_WINDOW_ID.load(Ordering::Relaxed);
     if id != 0 {
         if let Some(handle) = cx

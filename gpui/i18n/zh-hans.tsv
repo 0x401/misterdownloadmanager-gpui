@@ -426,7 +426,6 @@
 	Magnet	磁力链接
 	Main download queue	主下载队列
 	Manifest	Manifest
-	Manual proxy/socks configuration	手动代理/SOCKS 配置
 	Map the port on the router (UPnP)	在路由器上映射端口（UPnP）
 	Maximum	最高
 	Maximum number of connections	最大连接数
@@ -492,7 +491,6 @@
 	No download links were found in the clipboard. Copy a text with http, https, ftp or magnet links in it, and try again.	剪贴板中未找到下载链接。请复制包含 http、https、ftp 或 magnet 链接的文本，然后重试。
 	No downloads are running	没有正在运行的下载
 	No downloads here.	此处无下载任务。
-	No downloads yet	尚无下载任务
 	No files	没有文件
 	No files in this queue	此队列中没有文件
 	No files selected	未选择文件
@@ -574,7 +572,6 @@
 	Password	密码
 	Password (optional)	密码（可选）
 	Password or access token	密码或访问令牌
-	Paste a link, or press “＋ New” at the top right	粘贴一个链接，或点右上角「＋ 新建」
 	Paste link	粘贴链接
 	Paste text	粘贴文本
 	Pause	暂停
@@ -854,7 +851,6 @@
 	These settings are already the same here.	此处的设置已相同。
 	They come from a newer Mister Download Manager: what this version doesn't know is kept for when it is updated.	这些设置来自更新版本的 Mister Download Manager：当前版本无法识别的内容已保留，以便在更新后使用。
 	They hold private data: whoever has the file can use your sign-ins on that site.	其中包含私密数据：拥有该文件的任何人都可以使用您在该网站上的登录信息。
-	This category or queue holds no downloads yet.	此类别或队列中尚无下载任务。
 	This device's name	此设备名称
 	This download can't go on from where it stopped (its unfinished file isn't there), so there is nothing to export.	此下载无法从上次中断处继续（未完成的文件不存在），因此没有可导出的内容。
 	This download has no request headers or cookies of its own.	此下载没有自己的请求标头或 Cookie。
@@ -927,7 +923,6 @@
 	Use another program...	使用其他程序...
 	Use at most half of my upload speed	最多使用我的一半上传速度
 	Use at most half of my upload speed (measured automatically)	最多使用我的一半上传速度（自动测得）
-	Use automatic configuration script	使用自动配置脚本
 	Use MDM's own copy	使用 MDM 自带的副本
 	Use the existing download	使用现有下载
 	Use the limits in Torrent settings	使用 Torrent 设置中的限制
@@ -1100,9 +1095,6 @@ menu	Share limits...	分享限制...
 	Show the new task dialog before a browser download starts	浏览器添加任务前显示新建任务界面
 	Task confirmation	任务确认
 	Other settings	其他设置
-	Settings page	设置页面
-	Use advanced settings page	使用高级设置页面
-	Use simplified settings page	使用简化设置页面
 simplified	General	通用
 	Play a sound when a download finishes	下载完成后播放提示音
 	Choose sound	选择提示音

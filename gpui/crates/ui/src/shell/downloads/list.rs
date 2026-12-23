@@ -123,7 +123,7 @@ pub(crate) fn element(
 ) -> AnyElement {
     let rows = visible.len();
     if rows == 0 {
-        return empty_state(shell, &t, &view, dark).into_any_element();
+        return empty_state(&view, dark).into_any_element();
     }
     let entity = shell;
     uniform_list("download-rows", rows, move |range, _window, cx| {
@@ -320,16 +320,22 @@ fn point_on_row_icon(
     x >= left && x <= left + 34.0
 }
 
-fn empty_state(shell: Entity<Shell>, t: &Tokens, view: &View, dark: bool) -> AnyElement {
-    let t = *t;
-    let trash = matches!(view, View::Trash);
-    let title = if trash {
-        tr("The recycle bin is empty").to_owned()
+/// Thunder's right-anchored lane widths: (size lane, status lane). 正在下载 keeps
+/// the 200px size and 335px status lanes (progress bar + status text); 已完成 and
+/// 回收站 use a 189px size lane and a 271px status/time lane, putting their labels
+/// at window x 620 and 809 at the 1120px window width (measured on Thunder).
+pub(crate) fn column_widths(view: &View) -> (Pixels, Pixels) {
+    if matches!(view, View::Done | View::Trash) {
+        (px(189.), px(271.))
     } else {
-        tr("No downloads yet").to_owned()
-    };
-    let hint = tr("Paste a link, or press “＋ New” at the top right").to_owned();
-    let picture = if trash {
+        (layout::SIZE_COL_W, layout::STATUS_COL_W)
+    }
+}
+
+/// Empty tabs show only Thunder's illustration, centred in the blank area below
+/// the column header and above the bottom tools bar — no caption or button.
+fn empty_state(view: &View, dark: bool) -> AnyElement {
+    let picture = if matches!(view, View::Trash) {
         if dark {
             paths::EMPTY_RECYCLE_DARK
         } else {
@@ -342,32 +348,7 @@ fn empty_state(shell: Entity<Shell>, t: &Tokens, view: &View, dark: bool) -> Any
         .size_full()
         .items_center()
         .justify_center()
-        .gap_2()
         .child(img(picture).w(px(160.)).h(px(160.)).flex_shrink_0())
-        .child(div().text_color(t.text_secondary).child(title))
-        .when(!trash, |this| this.child(div().text_xs().text_color(t.text_tertiary).child(hint)))
-        .when(!trash, |this| {
-            this.child(
-                div()
-                    .id("empty-new")
-                    .mt_2()
-                    .px(px(18.))
-                    .h(px(34.))
-                    .flex()
-                    .items_center()
-                    .rounded(px(8.))
-                    .bg(t.accent)
-                    .text_color(t.accent_fg)
-                    .text_size(rems(0.8125))
-                    .cursor_pointer()
-                    .hover(move |s| s.bg(t.accent_hover))
-                    .on_click(move |_, window, cx| {
-                        let shell = shell.clone();
-                        let _ = shell.update(cx, |shell, cx| shell.open_add(window, cx));
-                    })
-                    .child(tr("Add new download")),
-            )
-        })
         .into_any_element()
 }
 
@@ -466,6 +447,7 @@ fn task_row(
     let show_progress = !matches!(view, View::Done | View::Trash);
     let actions = row_actions(view, task, missing);
     let name_color = if missing { t.text_tertiary } else { t.text_primary };
+    let (size_col_w, status_col_w) = column_widths(view);
     let size_color = if missing { t.text_tertiary } else { t.text_secondary };
     let mut action_children: Vec<AnyElement> = Vec::with_capacity(actions.len() * 2);
     for (ix, def) in actions.into_iter().enumerate() {
@@ -606,7 +588,7 @@ fn task_row(
         })
         .child(
             h_flex()
-                .w(layout::SIZE_COL_W)
+                .w(size_col_w)
                 .flex_shrink_0()
                 .items_center()
                 .when(row_hovered, |this| this.children(action_children))
@@ -637,7 +619,7 @@ fn task_row(
         )
         .child(
             v_flex()
-                .w(layout::STATUS_COL_W)
+                .w(status_col_w)
                 .flex_shrink_0()
                 .justify_center()
                 .gap(px(6.))
@@ -1510,6 +1492,29 @@ impl Shell {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn column_widths_match_thunders_right_anchored_lanes() {
+        use super::{View, column_widths};
+        use gpui_kit::px;
+
+        assert_eq!(column_widths(&View::Unfinished), (px(200.), px(335.)));
+        assert_eq!(column_widths(&View::All), (px(200.), px(335.)));
+        assert_eq!(column_widths(&View::Done), (px(189.), px(271.)));
+        assert_eq!(column_widths(&View::Trash), (px(189.), px(271.)));
+
+        // Measured on Thunder at the 1120px window width: right inset 40px.
+        for (view, size_x, status_x) in [
+            (View::Unfinished, 545., 745.),
+            (View::Done, 620., 809.),
+            (View::Trash, 620., 809.),
+        ] {
+            let (size_w, status_w) = column_widths(&view);
+            let inner_right = 1120.0 - 40.0;
+            assert_eq!(inner_right - f32::from(status_w), status_x);
+            assert_eq!(inner_right - f32::from(status_w) - f32::from(size_w), size_x);
+        }
+    }
+
     use super::{
         PROGRESS_BAR_W, RowActionKind, RowKind, icon_for, icon_for_name, is_video_name,
         progress_fill, row_actions, row_kind,

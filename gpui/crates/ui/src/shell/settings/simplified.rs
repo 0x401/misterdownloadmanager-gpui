@@ -398,8 +398,15 @@ impl Shell {
             crate::windows_titlebar::Buttons::FIXED,
             None,
         ));
+        // The page fills what the bar leaves: it sizes itself to the window,
+        // which the bar would otherwise push 36px past the bottom.
+        let page = div()
+            .flex_1()
+            .min_h_0()
+            .w_full()
+            .child(self.simplified_settings(window, cx));
         let root = root
-            .child(self.simplified_settings(window, cx))
+            .child(page)
             .when_some(toast, |this, toast| this.child(toast))
             .when_some(dialog, |this, dialog| this.child(dialog));
         root.into_any_element()

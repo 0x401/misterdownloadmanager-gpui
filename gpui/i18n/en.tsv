@@ -181,6 +181,7 @@
 	Couldn't extract	Couldn't extract
 	Couldn't extract {name}: {why}	Couldn't extract {name}: {why}
 	Couldn't test {name}: {why}	Couldn't test {name}: {why}
+	Cover	Cover
 	Create a folder for this torrent	Create a folder for this torrent
 	Created at	Created at
 	Custom categories	Custom categories
@@ -766,6 +767,7 @@
 	Store to:	Store to:
 	Subtitle {n} ({ext})	Subtitle {n} ({ext})
 	Subtitles	Subtitles
+	Subtitles are saved as files	Subtitles are saved as files
 	Subtitles only	Subtitles only
 	Subtitles only saves them as files, without the video	Subtitles only saves them as files, without the video
 	Summary	Summary

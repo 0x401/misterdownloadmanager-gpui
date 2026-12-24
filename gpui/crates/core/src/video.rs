@@ -65,6 +65,36 @@ pub fn subtitles_only(q: &Quality) -> bool {
     mdm_tools::resolve::subtitles_only(&q.selector)
 }
 
+/// The selector that saves only the video's picture (#3524), which the picker
+/// lists as a file of its own when the page names one.
+pub const COVER_SELECTOR: &str = mdm_tools::resolve::THUMB_ONLY;
+
+/// The selector that saves the chosen subtitles alone, without the video
+/// (#2542).
+pub const SUBS_SELECTOR: &str = mdm_tools::resolve::SUBS_ONLY;
+
+/// The ticked subtitle rows of the picker as the engine's `Subs`: the
+/// uploader's tracks and the site's automatic captions come apart, since one
+/// run carries one mode. A set with no `langs` is the mode nobody ticked.
+pub fn ticked_subs(subtitles: &[Subtitle], checked: &[bool]) -> (LookupSubs, LookupSubs) {
+    let mut uploader = LookupSubs::default();
+    let mut automatic = LookupSubs {
+        automatic: true,
+        ..LookupSubs::default()
+    };
+    for (index, sub) in subtitles.iter().enumerate() {
+        if !checked.get(index).copied().unwrap_or(false) {
+            continue;
+        }
+        if sub.automatic {
+            automatic.langs.push(sub.code.clone());
+        } else {
+            uploader.langs.push(sub.code.clone());
+        }
+    }
+    (uploader, automatic)
+}
+
 /// The Subtitles list's entry that `pref` (the last choice) stands for in this
 /// page's list (#68, #2670): 0 none, 1 all the uploader's, 2+ the language at
 /// `index - 2` in `subtitles`.
@@ -82,6 +112,19 @@ pub fn pick_subtitle(subtitles: &[Subtitle], pref: &LookupSubs) -> usize {
         .or_else(|| subtitles.iter().position(|s| s.code == *want))
         .or_else(|| subtitles.iter().position(|s| base(&s.code) == base(want)))
         .map_or(0, |i| i + 2)
+}
+
+/// The subtitle rows a picker opens with, from the last choice (`pref`, #68):
+/// every uploader track for "all the uploader's", the languages it names
+/// otherwise; none when it names none.
+pub fn pref_ticked(subtitles: &[Subtitle], pref: &LookupSubs) -> Vec<bool> {
+    if pref.langs.iter().any(|lang| lang == mdm_tools::video::ALL_UPLOADERS) {
+        return subtitles.iter().map(|s| !s.automatic).collect();
+    }
+    subtitles
+        .iter()
+        .map(|s| pref.langs.iter().any(|lang| *lang == s.code) && s.automatic == pref.automatic)
+        .collect()
 }
 
 /// What "Subtitles only" saves when the browser's video button asked for it
@@ -196,6 +239,9 @@ pub struct Lookup {
     pub language: Option<String>,
     /// Subtitle languages this page offers (uploader's first), for the picker.
     pub subtitles: Vec<Subtitle>,
+    /// The page names a picture of the video (#3524): the picker lists it as a
+    /// file of its own, saved with [`COVER_SELECTOR`].
+    pub thumbnail: bool,
     /// The browser's request context, carried to the download so a site that
     /// checks Referer, Origin or User-Agent still sees the page that played it.
     pub context: mdm_ipc::Command,
@@ -564,7 +610,6 @@ impl VideoHub {
             return;
         };
         let keep = token.is_some();
-        let browser_menu = token.is_some();
         let system_ytdlp = installed.is_system();
         let born = std::time::Instant::now();
         let list_tx = tx.clone();
@@ -600,17 +645,10 @@ impl VideoHub {
                         // ask for the actual program instead: a chosen copy, our
                         // install, or the system's (Homebrew on macOS).
                         let can_merge = mdm_tools::ffmpeg::installed(&tools).is_some();
-                        // The lines that save no video or sound last: "Thumbnail
-                        // only" (#3524), then "Subtitles only" when the page has
-                        // subtitles (#2542); never in the browser's quality menu,
-                        // whose choice downloads at once with none chosen.
-                        let choices = mdm_tools::resolve::choices(&video, can_merge);
-                        let choices = if browser_menu {
-                            choices
-                        } else {
-                            mdm_tools::resolve::with_lines_alone(choices, &video)
-                        };
-                        let qualities = choices
+                        // The page's real streams only: the picture and the subtitles
+                        // are files of their own in the picker (#3524, #2542),
+                        // listed there when the page has them.
+                        let qualities = mdm_tools::resolve::choices(&video, can_merge)
                             .into_iter()
                             .map(|c| Quality {
                                 label: c.label,
@@ -640,6 +678,7 @@ impl VideoHub {
                             needs_js_runtime: video.needs_js_runtime,
                             language: video.language.clone(),
                             subtitles,
+                            thumbnail: video.thumbnail,
                             context,
                             info,
                         })

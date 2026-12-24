@@ -366,7 +366,7 @@ impl Shell {
                     self.video_runtime_missing = lookup.needs_js_runtime;
                     self.video_outdated = false;
                     if lookup.qualities.is_empty() {
-                        self.video_state = tr("No video this can download on that page").into();
+                        self.video_failed(tr("No video this can download on that page").to_owned());
                         if let Some(sheet) = &mut self.surfaces.add {
                             sheet.video_checked.clear();
                         }
@@ -393,8 +393,9 @@ impl Shell {
                             }
                             sheet.subtitle_index = sub_pick;
                             sheet.embed_subs = sub_embed;
-                            sheet.subs_only_was = false;
-                            sheet.subs_before_only = None;
+                            sheet.thumb_checked = false;
+                            sheet.subs_checked =
+                                mdm_core::video::pref_ticked(&lookup.subtitles, &self.settings.video_subs);
                             sheet.filename = suggested.clone();
                             sheet.filename_auto = suggested.clone();
                             sheet.filename_dirty = false;
@@ -403,16 +404,19 @@ impl Shell {
                             input.update(cx, |state, cx| state.set_value(suggested, window, cx));
                         }
                         self.video_state.clear();
+                        if let Some(sheet) = self.surfaces.add.as_mut() {
+                            sheet.error = None;
+                        }
                         self.video_lookup = Some(lookup);
                     }
                 }
                 mdm_core::video::Event::Lookup(Err(failure)) => {
-                    self.video_state = failure.message;
+                    self.video_failed(failure.message);
                     self.video_lookup = None;
                     if let Some(sheet) = &mut self.surfaces.add {
                         sheet.video_checked.clear();
-                        sheet.subs_only_was = false;
-                        sheet.subs_before_only = None;
+                        sheet.thumb_checked = false;
+                        sheet.subs_checked.clear();
                     }
                     self.video_runtime_missing = false;
                     self.video_outdated = failure.outdated_system_ytdlp;
@@ -421,7 +425,7 @@ impl Shell {
                     }
                 }
                 mdm_core::video::Event::NeedInstall => {
-                    self.video_state = tr("yt-dlp is not installed (Tasks → Download video from a page installs it)").into();
+                    self.video_failed(tr("yt-dlp is not installed (Tasks → Download video from a page installs it)").to_owned());
                     self.video_install = true;
                     if let Some(sheet) = &mut self.surfaces.add {
                         sheet.parsing = false;
@@ -479,10 +483,10 @@ impl Shell {
                             // Said on the helper's own card too: there the person
                             // asked for it, and the Add sheet may be closed.
                             self.helper_error = Some((kind, why.clone()));
-                            self.video_state = fmt(
+                            self.video_failed(fmt(
                                 tr("{what} could not be installed: {error}"),
                                 &[("what", tr(name)), ("error", &data(why))],
-                            );
+                            ));
                             self.video_install = false;
                         }
                     }
@@ -505,7 +509,7 @@ impl Shell {
             && let Some(hub) = &self.video
             && let Err(why) = hub.list(url, mdm_core::video::VideoContext::default())
         {
-            self.video_state = why;
+            self.video_failed(why);
         }
         cx.notify();
     }

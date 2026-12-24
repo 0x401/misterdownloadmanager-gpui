@@ -183,6 +183,7 @@
 	Couldn't extract	无法解压
 	Couldn't extract {name}: {why}	无法解压 {name}：{why}
 	Couldn't test {name}: {why}	无法测试 {name}：{why}
+	Cover	封面
 	Create a folder for this torrent	为此种子创建文件夹
 	Created at	创建时间
 	Custom categories	自定义分类
@@ -768,6 +769,7 @@
 	Store to:	存储到:
 	Subtitle {n} ({ext})	字幕 {n} ({ext})
 	Subtitles	字幕
+	Subtitles are saved as files	字幕将保存为独立文件
 	Subtitles only	仅字幕
 	Subtitles only saves them as files, without the video	“仅字幕”会将字幕保存为独立文件，不包含视频
 	Summary	概览

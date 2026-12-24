@@ -208,32 +208,8 @@ pub(crate) fn saved_ext_for(
     mdm_core::video::saved_ext(q, mdm_core::video::container_for(q, container, ffmpeg))
 }
 
-/// Why a video can't start with "Subtitles only" chosen (#2542): no subtitles
-/// are chosen in the Subtitles list.
-pub(crate) fn subs_only_problem(
-    lookup: &mdm_core::video::Lookup,
-    sheet: &AddSheet,
-) -> Option<String> {
-    if lookup.qualities.is_empty() {
-        return None;
-    }
-    let selected = selected_video_indices(lookup, sheet);
-    if selected.is_empty()
-        || !selected
-            .iter()
-            .all(|index| mdm_core::video::subtitles_only(&lookup.qualities[*index]))
-    {
-        return None;
-    }
-    let chosen = mdm_core::video::chosen_subs(&lookup.subtitles, sheet.subtitle_index, false);
-    chosen
-        .langs
-        .is_empty()
-        .then(|| tr("Choose the subtitles to save").to_owned())
-}
-
 /// The video lookup's ticked quality indexes. A sheet whose ticks were not
-/// filled yet stands for its current quality (the best match, by default).
+/// filled yet stands for the best quality the lookup picked.
 pub(crate) fn selected_video_indices(
     lookup: &mdm_core::video::Lookup,
     sheet: &AddSheet,
@@ -257,62 +233,78 @@ pub(crate) fn selected_video_indices(
         .collect()
 }
 
-/// "Subtitles only" chosen with no subtitle language picked (#2731): pick one
-/// at once (the last choice's, else the interface's, the video's own, the
-/// first), so Download works in one click; still changeable. A video quality
-/// chosen again restores the previous list choice unless the language was
-/// changed by hand.
-pub(crate) fn follow_subtitles_only(
-    lookup: &mdm_core::video::Lookup,
-    sheet: &mut AddSheet,
-) {
-    let selected = selected_video_indices(lookup, sheet);
-    let alone = !selected.is_empty()
-        && selected.iter().all(|index| {
-            lookup
-                .qualities
-                .get(*index)
-                .is_some_and(mdm_core::video::subtitles_only)
-        });
-    if alone == sheet.subs_only_was {
-        return;
-    }
-    sheet.subs_only_was = alone;
-    if !alone {
-        if let Some((before, picked)) = sheet.subs_before_only.take()
-            && sheet.subtitle_index == picked
-        {
-            sheet.subtitle_index = before;
-        }
-        return;
-    }
-    if sheet.subtitle_index != 0 {
-        return;
-    }
-    let Some(s) = mdm_tools::resolve::subs_only_pick(
-        &lookup.subtitles,
-        mdm_core::i18n::code(),
-        lookup.language.as_deref(),
-    ) else {
-        return;
-    };
-    let Some(at) = lookup
-        .subtitles
-        .iter()
-        .position(|o| o.code == s.code && o.automatic == s.automatic)
-    else {
-        return;
-    };
-    let picked = at + 2;
-    sheet.subs_before_only = Some((sheet.subtitle_index, picked));
-    sheet.subtitle_index = picked;
+/// One row of the video picker's file table: one of the page's streams, its
+/// picture, or one subtitle language.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum VideoRow {
+    Quality(usize),
+    Cover,
+    Subtitle(usize),
 }
 
-/// The top name after a quality tick changes: one tick is the file's name with
-/// that quality's extension; several ticks are the folder's name without one.
-pub(crate) fn video_selection_name(
+/// Whether a row of the video picker's table is ticked. Ticks not filled yet
+/// stand for the best quality the lookup picked.
+pub(crate) fn video_row_checked(
+    sheet: &AddSheet,
+    lookup: &mdm_core::video::Lookup,
+    row: VideoRow,
+) -> bool {
+    match row {
+        VideoRow::Quality(index) => {
+            if sheet.video_checked.len() != lookup.qualities.len() {
+                return sheet.quality_index.unwrap_or(0) == index;
+            }
+            sheet.video_checked.get(index).copied().unwrap_or(false)
+        }
+        VideoRow::Cover => sheet.thumb_checked,
+        VideoRow::Subtitle(index) => sheet.subs_checked.get(index).copied().unwrap_or(false),
+    }
+}
+
+/// Tick or untick a row of the video picker's table, filling ticks that were
+/// not filled yet from the best quality the lookup picked.
+pub(crate) fn set_video_row(
+    sheet: &mut AddSheet,
+    lookup: &mdm_core::video::Lookup,
+    row: VideoRow,
+    on: bool,
+) {
+    match row {
+        VideoRow::Quality(index) => {
+            if sheet.video_checked.len() != lookup.qualities.len() {
+                sheet.video_checked = vec![false; lookup.qualities.len()];
+                let best = sheet
+                    .quality_index
+                    .unwrap_or(0)
+                    .min(lookup.qualities.len().saturating_sub(1));
+                if let Some(tick) = sheet.video_checked.get_mut(best) {
+                    *tick = true;
+                }
+            }
+            if let Some(tick) = sheet.video_checked.get_mut(index) {
+                *tick = on;
+            }
+        }
+        VideoRow::Cover => sheet.thumb_checked = on,
+        VideoRow::Subtitle(index) => {
+            if sheet.subs_checked.len() != lookup.subtitles.len() {
+                sheet.subs_checked = vec![false; lookup.subtitles.len()];
+            }
+            if let Some(tick) = sheet.subs_checked.get_mut(index) {
+                *tick = on;
+            }
+        }
+    }
+}
+
+/// The top name after the picker's ticks change: one ticked file is named for
+/// its own type (a stream's, the picture's `jpg`, subtitles' `srt`); several
+/// are a folder named after the stem, without a type.
+pub(crate) fn video_picker_name(
     qualities: &[mdm_core::video::Quality],
     selected: &[usize],
+    cover: bool,
+    subs: usize,
     current: &str,
     container: mdm_core::video::VideoContainer,
 ) -> Option<String> {
@@ -321,14 +313,20 @@ pub(crate) fn video_selection_name(
     } else {
         file_stem(current)
     };
-    match selected {
-        [index] => {
-            let quality = qualities.get(*index)?;
-            let ext = saved_ext_for(quality, container);
+    match selected.len() + usize::from(cover) + subs {
+        0 => None,
+        1 => {
+            let ext = if let Some(index) = selected.first() {
+                let quality = qualities.get(*index)?;
+                saved_ext_for(quality, container)
+            } else if cover {
+                "jpg".to_owned()
+            } else {
+                "srt".to_owned()
+            };
             Some(format!("{stem}.{ext}"))
         }
-        [_, _, ..] => Some(stem),
-        [] => None,
+        _ => Some(stem),
     }
 }
 
@@ -349,21 +347,27 @@ pub(crate) struct AddSheet {
     /// The Save to box, editable (#3127): its text sets `dir`.
     pub(crate) dir_input: Entity<InputState>,
     pub(crate) error: Option<String>,
+    /// The same words as `error`, in a read-only box so they can be selected
+    /// and copied (a plain label can't be); kept in step when the sheet draws.
+    pub(crate) error_text: Entity<TextareaState>,
     pub(crate) quality_index: Option<usize>,
     /// Which quality rows of the video lookup are ticked, parallel to its
     /// `qualities`. One tick downloads one file; several download several
     /// files into a folder named after the top name.
     pub(crate) video_checked: Vec<bool>,
-    /// Subtitle choice: 0 = none, 1 = all uploader languages, 2+ = the
-    /// language at `index - 2` in the lookup's `subtitles`.
+    /// The page's picture, ticked as a file of its own (#3524): shown in the
+    /// list only when the page names one.
+    pub(crate) thumb_checked: bool,
+    /// Which subtitle rows of the video lookup are ticked, parallel to its
+    /// `subtitles`: each language is a file of its own (#2542).
+    pub(crate) subs_checked: Vec<bool>,
+    /// A playlist's Subtitle choice: 0 = none, 1 = all uploader languages, 2+
+    /// the language at `index - 2` in its `subtitles`. A single video's
+    /// subtitles are rows of its own list instead.
     pub(crate) subtitle_index: usize,
-    /// Put the subtitles into the video file rather than beside it.
+    /// Put the subtitles into the video file rather than beside it. Offered
+    /// once a video and some subtitles are both ticked.
     pub(crate) embed_subs: bool,
-    /// "Subtitles only" was the chosen quality last time the subtitle choice
-    /// was followed (#2731), and the choice it made by itself (before, picked),
-    /// restored when a video quality is chosen again.
-    pub(crate) subs_only_was: bool,
-    pub(crate) subs_before_only: Option<(usize, usize)>,
     /// The file a video is saved in (#2667): MP4, or MKV (every stream copied
     /// as it comes, needs ffmpeg). The last choice is offered again.
     pub(crate) container: mdm_core::video::VideoContainer,
@@ -855,8 +859,8 @@ impl Shell {
                     add.torrent_probe = None;
                     add.torrent_meta = None;
                     add.video_checked.clear();
-                    add.subs_only_was = false;
-                    add.subs_before_only = None;
+                    add.thumb_checked = false;
+                    add.subs_checked.clear();
                     add.torrent_checked.clear();
                     add.torrent_priorities.clear();
                     add.torrent_status.clear();
@@ -946,6 +950,11 @@ impl Shell {
         );
         self.surfaces._add_query_subscription = Some(query_subscription);
 
+        let error_text = cx.new(|cx| TextareaState::new(window, cx));
+        error_text.update(cx, |state, cx| state.set_readonly(true, cx));
+        if let Some(error) = error.as_ref() {
+            error_text.update(cx, |state, cx| state.set_value(error.clone(), window, cx));
+        }
         let focus = input.read(cx).focus_handle(cx);
         window.focus(&focus, cx);
         self.surfaces.add = Some(AddSheet {
@@ -959,12 +968,13 @@ impl Shell {
             dir: dir.clone(),
             dir_input,
             error,
+            error_text,
             quality_index: None,
             video_checked: Vec::new(),
+            thumb_checked: false,
+            subs_checked: Vec::new(),
             subtitle_index: 0,
             embed_subs: false,
-            subs_only_was: false,
-            subs_before_only: None,
             container: self.settings.video_container,
             gallery: is_gallery_link(&url),
             torrent: is_torrent_link(&url),
@@ -1205,6 +1215,17 @@ impl Shell {
     /// Ask the video engine about a page. Only video-ish links are worth the
     /// lookup; a plain file goes straight to the normal download path, and a
     /// gallery's page has no qualities to list (gallery-dl takes it).
+    /// Why a video page gave nothing, put where the person can select and copy
+    /// the words: the sheet's own error box. The look-up's line goes with the
+    /// look-up, so the two never say the same thing twice.
+    pub(crate) fn video_failed(&mut self, text: impl Into<String>) {
+        let text = text.into();
+        self.video_state.clear();
+        if let Some(sheet) = self.surfaces.add.as_mut() {
+            sheet.error = Some(text);
+        }
+    }
+
     pub(crate) fn lookup_video(&mut self, url: &str) {
         let Some(hub) = &self.video else {
             return;
@@ -1217,8 +1238,8 @@ impl Shell {
         self.video_outdated = false;
         if let Some(sheet) = self.surfaces.add.as_mut() {
             sheet.video_checked.clear();
-            sheet.subs_only_was = false;
-            sheet.subs_before_only = None;
+            sheet.thumb_checked = false;
+            sheet.subs_checked.clear();
         }
         if self.surfaces.add.as_ref().is_some_and(|sheet| sheet.gallery) {
             return;
@@ -1236,6 +1257,8 @@ impl Shell {
             self.video_state = i18n::tc("extension", "Looking up the qualities…").into();
             if let Some(sheet) = self.surfaces.add.as_mut() {
                 sheet.parsing = true;
+                // A failure of the last look-up goes with the new one.
+                sheet.error = None;
             }
         }
     }
@@ -1839,24 +1862,61 @@ impl Shell {
             }
             return;
         }
-        // A video page downloads through the video engine. One ticked quality
-        // saves one file under the top name; several ticked qualities save
-        // several files into a folder named after the top name.
+// A video page downloads through the video engine: every file ticked
+        // in the picker — a stream, the page's picture, a subtitle language —
+        // is saved as a file of its own. One file lands under the top name,
+        // several in a folder named after it.
         if let Some(lookup) = self.video_lookup.clone() {
             let selected = selected_video_indices(&lookup, &sheet);
-            if selected.is_empty() {
+            let subs_checked: Vec<bool> = (0..lookup.subtitles.len())
+                .map(|index| sheet.subs_checked.get(index).copied().unwrap_or(false))
+                .collect();
+            let (uploader, automatic) =
+                mdm_core::video::ticked_subs(&lookup.subtitles, &subs_checked);
+            let cover = lookup.thumbnail && sheet.thumb_checked;
+            if selected.is_empty()
+                && !cover
+                && uploader.langs.is_empty()
+                && automatic.langs.is_empty()
+            {
                 sheet.error = Some(tr("No files selected").into());
                 self.surfaces.add = Some(sheet);
                 cx.notify();
                 return;
             }
-            let ffmpeg = mdm_core::helpers::status(mdm_core::helpers::HelperKind::Ffmpeg)
-                .is_some();
-            let multiple = selected.len() > 1;
-            let folder_name = if sheet.filename.trim().is_empty() {
+            let ffmpeg =
+                mdm_core::helpers::status(mdm_core::helpers::HelperKind::Ffmpeg).is_some();
+            // A stream takes the subtitle tracks with it, one mode per run:
+            // the uploader's when some are ticked, the site's automatic
+            // captions otherwise. Subtitles ticked without a stream save as
+            // files of their own, one run per mode.
+            let attach = if selected.is_empty() {
+                None
+            } else if !uploader.langs.is_empty() {
+                Some(uploader.clone())
+            } else if !automatic.langs.is_empty() {
+                Some(automatic.clone())
+            } else {
+                None
+            };
+            let mut alone_subs: Vec<mdm_core::video::LookupSubs> = Vec::new();
+            if selected.is_empty() {
+                if !uploader.langs.is_empty() {
+                    alone_subs.push(uploader.clone());
+                }
+                if !automatic.langs.is_empty() {
+                    alone_subs.push(automatic.clone());
+                }
+            } else if !uploader.langs.is_empty() && !automatic.langs.is_empty() {
+                alone_subs.push(automatic.clone());
+            }
+            let typed = sheet.filename.trim().to_owned();
+            let count = selected.len() + usize::from(cover) + alone_subs.len();
+            let multiple = count > 1;
+            let folder_name = if typed.is_empty() {
                 sanitize_folder(&safe_stem(&lookup.title))
             } else if multiple {
-                sanitize_folder(sheet.filename.trim())
+                sanitize_folder(&typed)
             } else {
                 String::new()
             };
@@ -1868,99 +1928,131 @@ impl Shell {
                 sheet.dir.clone()
             };
             let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
-            let mut specs: Vec<(
-                String,
-                std::path::PathBuf,
-                String,
-                mdm_core::video::LookupSubs,
-                mdm_core::video::VideoContainer,
-                bool,
-            )> = Vec::new();
-            for index in &selected {
-                let Some(quality) = lookup.qualities.get(*index) else {
-                    continue;
+            // One file of the folder: its name is the folder's, then what the
+            // file is (a quality's own words, "Cover", "Subtitles").
+            let in_folder = |label: &str,
+                             ext: &str,
+                             seen: &mut std::collections::HashSet<String>| {
+                let suffix: String = label
+                    .trim_end_matches(['.', ' '])
+                    .chars()
+                    .take(40)
+                    .collect();
+                let stem = if suffix.is_empty() {
+                    format!("{folder_name} - {ext}")
+                } else {
+                    format!("{folder_name} - {suffix}")
                 };
-                let alone = mdm_core::video::subtitles_only(quality);
-                // "Subtitles only" saves the chosen subtitles as files (#2542):
-                // none chosen, nothing to start for that row.
-                let subs = mdm_core::video::chosen_subs(
-                    &lookup.subtitles,
-                    sheet.subtitle_index,
-                    sheet.embed_subs && !alone,
-                );
-                if alone && subs.langs.is_empty() {
-                    continue;
+                let mut candidate = format!("{stem}.{ext}");
+                let mut counter = 2u32;
+                while !seen.insert(candidate.clone()) {
+                    candidate = format!("{stem} ({counter}).{ext}");
+                    counter += 1;
                 }
-                // The file it is saved in (#2667): an MKV only for a video, and
-                // only with the ffmpeg that moves its streams.
-                let container = mdm_core::video::container_for(quality, sheet.container, ffmpeg);
-                let ext = mdm_core::video::saved_ext(quality, container);
-                let name = if multiple {
-                    let suffix = safe_stem(&quality.label);
-                    let suffix: String = suffix
+                candidate
+            };
+            // The same, without a type: for files whose own run names the type.
+            let in_folder_bare =
+                |label: &str, seen: &mut std::collections::HashSet<String>| {
+                    let suffix: String = label
                         .trim_end_matches(['.', ' '])
                         .chars()
                         .take(40)
                         .collect();
                     let stem = if suffix.is_empty() {
-                        format!("{folder_name} - {}", quality.ext)
+                        folder_name.clone()
                     } else {
                         format!("{folder_name} - {suffix}")
                     };
-                    let mut candidate = format!("{stem}.{ext}");
+                    let mut candidate = stem.clone();
                     let mut counter = 2u32;
-                    while !seen.insert(candidate.clone()) {
-                        candidate = format!("{stem} ({counter}).{ext}");
+                    while !seen.insert(format!("{candidate}.bare")) {
+                        candidate = format!("{stem} ({counter})");
                         counter += 1;
                     }
                     candidate
-                } else {
-                    let name = if sheet.filename.trim().is_empty() {
-                        suggested_filename(&lookup.title, &ext)
-                    } else {
-                        let typed = sheet.filename.trim();
-                        // A name whose type still says what the choice's own is
-                        // follows it into the MKV; one typed otherwise stays.
-                        mdm_core::video::with_type(typed, &quality.ext, &ext)
-                    };
-                    seen.insert(name.clone());
-                    name
                 };
-                specs.push((
-                    quality.selector.clone(),
-                    if multiple {
-                        target_dir.clone()
-                    } else {
-                        sheet.dir.clone()
+            let mut parts: Vec<(
+                String,
+                String,
+                mdm_core::video::LookupSubs,
+                mdm_core::video::VideoContainer,
+            )> = Vec::new();
+            for index in &selected {
+                let Some(quality) = lookup.qualities.get(*index) else {
+                    continue;
+                };
+                let container = mdm_core::video::container_for(quality, sheet.container, ffmpeg);
+                let ext = mdm_core::video::saved_ext(quality, container);
+                let subs = match &attach {
+                    Some(mode) => mdm_core::video::LookupSubs {
+                        // Only a file with a picture takes subtitles inside it.
+                        embed: sheet.embed_subs && quality.height.is_some(),
+                        ..mode.clone()
                     },
+                    None => mdm_core::video::LookupSubs::default(),
+                };
+                let name = if multiple {
+                    in_folder(&safe_stem(&quality.label), &ext, &mut seen)
+                } else if typed.is_empty() {
+                    suggested_filename(&lookup.title, &ext)
+                } else {
+                    // A name whose type still says what the choice's own is
+                    // follows it into the MKV; one typed otherwise stays.
+                    mdm_core::video::with_type(&typed, &quality.ext, &ext)
+                };
+                parts.push((quality.selector.clone(), name, subs, container));
+            }
+            // The picture and the subtitles save as their own files: the engine
+            // adds the type (`<stem>.%(ext)s`, and a subtitle's language too), so
+            // their names come without one.
+            if cover {
+                let name = if multiple {
+                    in_folder_bare(&tr("Cover"), &mut seen)
+                } else if typed.is_empty() {
+                    safe_stem(&lookup.title)
+                } else {
+                    file_stem(&typed)
+                };
+                parts.push((
+                    mdm_core::video::COVER_SELECTOR.to_owned(),
                     name,
-                    subs,
-                    container,
-                    alone,
+                    mdm_core::video::LookupSubs::default(),
+                    mdm_core::video::VideoContainer::Mp4,
                 ));
             }
-            if specs.is_empty() {
+            for subs in &alone_subs {
+                let name = if multiple {
+                    in_folder_bare(&tr("Subtitles"), &mut seen)
+                } else if typed.is_empty() {
+                    safe_stem(&lookup.title)
+                } else {
+                    file_stem(&typed)
+                };
+                parts.push((
+                    mdm_core::video::SUBS_SELECTOR.to_owned(),
+                    name,
+                    subs.clone(),
+                    mdm_core::video::VideoContainer::Mp4,
+                ));
+            }
+            if parts.is_empty() {
                 self.surfaces.add = Some(sheet);
                 cx.notify();
                 return;
             }
             // The Subtitles choice is offered again for the next video (#68).
-            if !lookup.subtitles.is_empty()
-                && let Some((_, _, _, subs, _, alone)) = specs.iter().find(|spec| !spec.5)
-                && !*alone
-                && self.settings.video_subs != *subs
+            if let Some(mode) = &attach
+                && self.settings.video_subs != *mode
             {
-                self.settings.video_subs = subs.clone();
+                self.settings.video_subs = mdm_core::video::LookupSubs {
+                    embed: sheet.embed_subs,
+                    ..mode.clone()
+                };
                 self.persist_settings();
             }
             let context = sheet.context.clone().unwrap_or_default();
             if multiple {
-                let parts = specs
-                    .into_iter()
-                    .map(|(selector, _, name, subs, container, _)| {
-                        (selector, name, subs, container)
-                    })
-                    .collect();
                 if self.start_video_group(
                     lookup.url.clone(),
                     target_dir,
@@ -1978,11 +2070,11 @@ impl Shell {
                 }
                 return;
             }
-            for (selector, dir, name, subs, container, _) in specs {
+            for (selector, name, subs, container) in parts {
                 self.start_video(
                     lookup.url.clone(),
                     selector,
-                    dir,
+                    sheet.dir.clone(),
                     name,
                     context.clone(),
                     lookup.info.clone(),
@@ -2511,9 +2603,108 @@ impl Shell {
             .into_any_element()
     }
 
+    /// One tickable file of the video picker's table: its checkbox, the file's
+    /// icon and name, its type and its size.
+    fn video_file_row(
+        &self,
+        t: &Tokens,
+        id: ElementId,
+        checked: bool,
+        icon: &'static str,
+        label: String,
+        type_label: String,
+        size_label: String,
+        on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> AnyElement {
+        let t = *t;
+        h_flex()
+            .id(id)
+            .role(Role::Button)
+            .aria_label(label.clone())
+            .w_full()
+            .h(px(26.))
+            .items_center()
+            .hover(move |s| s.bg(t.neutral_soft))
+            .on_click(on_click)
+            .child(
+                h_flex()
+                    .w(px(327.))
+                    .h_full()
+                    .items_center()
+                    .pl(px(8.))
+                    .gap(px(6.))
+                    .child(
+                        div()
+                            .w(px(18.))
+                            .flex()
+                            .justify_center()
+                            .child(thunder_check_square(checked, true, &t)),
+                    )
+                    .child(img(icon).w(px(18.)).h(px(18.)).flex_shrink_0())
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .text_size(rems(0.875))
+                            .text_color(t.text_primary)
+                            .child(label),
+                    ),
+            )
+            .child(
+                div()
+                    .w(px(62.))
+                    .pl(px(6.))
+                    .text_size(rems(0.875))
+                    .text_color(t.text_primary)
+                    .child(type_label),
+            )
+            .child(
+                div()
+                    .w(px(89.))
+                    .pl(px(6.))
+                    .text_size(rems(0.875))
+                    .text_color(t.text_primary)
+                    .child(size_label),
+            )
+            .child(div().flex_1())
+            .into_any_element()
+    }
+
+    /// Keep the top name in step with the picker's ticks.
+    fn sync_picker_name(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(lookup) = self.video_lookup.as_ref() else {
+            return;
+        };
+        let Some(sheet) = self.surfaces.add.as_mut() else {
+            return;
+        };
+        let selected = selected_video_indices(lookup, sheet);
+        let cover = lookup.thumbnail && sheet.thumb_checked;
+        let subs = (0..lookup.subtitles.len())
+            .filter(|index| sheet.subs_checked.get(*index).copied().unwrap_or(false))
+            .count();
+        let Some(name) = video_picker_name(
+            &lookup.qualities,
+            &selected,
+            cover,
+            subs,
+            &sheet.filename,
+            sheet.container,
+        ) else {
+            return;
+        };
+        sheet.filename = name.clone();
+        sheet.filename_auto = name.clone();
+        let input = sheet.filename_input.clone();
+        input.update(cx, |state, cx| state.set_value(name, window, cx));
+    }
+
     /// The video section of the video-task dialog: the same file table as the
-    /// BT picker (tickable quality rows, 全选 / 视频 / 音频 type toggles,
-    /// summary and disk-free line), with the subtitle choices underneath.
+    /// BT picker — the page's streams, its picture and each subtitle language
+    /// as tickable files — with 全选 / 视频 / 音频 / 封面 / 字幕 toggles, the
+    /// summary and disk-free line, and the "put them into the video" choice
+    /// once a stream and some subtitles are both ticked.
     pub(crate) fn video_picker(
         &self,
         t: &Tokens,
@@ -2522,19 +2713,28 @@ impl Shell {
     ) -> AnyElement {
         let t = *t;
         let mut column = v_flex().w_full().gap(px(6.));
-        if !self.video_state.is_empty() {
-            column = column.child(
-                div()
-                    .text_xs()
-                    .text_color(t.text_tertiary)
-                    .child(self.video_state.clone()),
-            );
-        }
+        // The look-up's own line ("Looking up the qualities…", a failure)
+        // keeps its height whether it says anything or not, so its words never
+        // move the list below it.
+        column = column.child(
+            div()
+                .w_full()
+                .h(px(18.))
+                .flex_shrink_0()
+                .text_xs()
+                .text_color(t.text_tertiary)
+                .when(!self.video_state.is_empty(), |this| {
+                    this.child(self.video_state.clone())
+                }),
+        );
         if let Some(actions) = self.video_helper_actions(&t, cx) {
             column = column.child(actions);
         }
         if let Some(lookup) = &self.video_lookup {
             let selected = selected_video_indices(lookup, sheet);
+            let subs_ticked = (0..lookup.subtitles.len())
+                .filter(|index| sheet.subs_checked.get(*index).copied().unwrap_or(false))
+                .count();
             let mut rows = v_flex().w_full();
             for (index, quality) in lookup.qualities.iter().enumerate() {
                 let checked = sheet.video_checked.get(index).copied().unwrap_or(false);
@@ -2544,95 +2744,90 @@ impl Shell {
                 } else {
                     crate::assets::icon::FIC_MUSIC
                 };
-                let type_label = quality.ext.to_ascii_uppercase();
-                let size_label = quality_size(quality.size, quality.approx);
-                rows = rows.child(
-                    h_flex()
-                        .id(("video-quality", index as u32))
-                        .role(Role::Button)
-                        .aria_label(label.clone())
-                        .w_full()
-                        .h(px(26.))
-                        .items_center()
-                        .hover(move |s| s.bg(t.neutral_soft))
-                        .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
-                            let Some(lookup) = this.video_lookup.as_ref() else {
-                                return;
-                            };
-                            let Some(sheet) = this.surfaces.add.as_mut() else {
-                                return;
-                            };
-                            if sheet.video_checked.len() != lookup.qualities.len() {
-                                sheet.video_checked = vec![false; lookup.qualities.len()];
-                                if let Some(first) = sheet.video_checked.first_mut() {
-                                    *first = true;
-                                }
+                rows = rows.child(self.video_file_row(
+                    &t,
+                    ElementId::Name(format!("video-quality-{index}").into()),
+                    checked,
+                    icon,
+                    label,
+                    quality.ext.to_ascii_uppercase(),
+                    quality_size(quality.size, quality.approx),
+                    cx.listener(move |this, _: &ClickEvent, window, cx| {
+                        let Some(lookup) = this.video_lookup.as_ref() else {
+                            return;
+                        };
+                        let Some(sheet) = this.surfaces.add.as_mut() else {
+                            return;
+                        };
+                        if sheet.video_checked.len() != lookup.qualities.len() {
+                            sheet.video_checked = vec![false; lookup.qualities.len()];
+                            if let Some(first) = sheet.video_checked.first_mut() {
+                                *first = true;
                             }
-                            if let Some(on) = sheet.video_checked.get_mut(index) {
-                                *on = !*on;
-                            }
-                            sheet.quality_index = Some(index);
-                            follow_subtitles_only(lookup, sheet);
-                            let selected = selected_video_indices(lookup, sheet);
-                            if let Some(name) = video_selection_name(
-                                &lookup.qualities,
-                                &selected,
-                                &sheet.filename,
-                                sheet.container,
-                            ) {
-                                sheet.filename = name.clone();
-                                sheet.filename_auto = name.clone();
-                                let input = sheet.filename_input.clone();
-                                input.update(cx, |state, cx| {
-                                    state.set_value(name, window, cx)
-                                });
-                            }
-                            cx.notify();
-                        }))
-                        .child(
-                            h_flex()
-                                .w(px(327.))
-                                .h_full()
-                                .items_center()
-                                .pl(px(8.))
-                                .gap(px(6.))
-                                .child(
-                                    div()
-                                        .w(px(18.))
-                                        .flex()
-                                        .justify_center()
-                                        .child(thunder_check_square(checked, true, &t)),
-                                )
-                                .child(img(icon).w(px(18.)).h(px(18.)).flex_shrink_0())
-                                .child(
-                                    div()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .truncate()
-                                        .text_size(rems(0.875))
-                                        .text_color(t.text_primary)
-                                        .child(label),
-                                ),
-                        )
-                        .child(
-                            div()
-                                .w(px(62.))
-                                .pl(px(6.))
-                                .text_size(rems(0.875))
-                                .text_color(t.text_primary)
-                                .child(type_label),
-                        )
-                        .child(
-                            div()
-                                .w(px(89.))
-                                .pl(px(6.))
-                                .text_size(rems(0.875))
-                                .text_color(t.text_primary)
-                                .child(size_label),
-                        )
-                        .child(div().flex_1()),
-                );
+                        }
+                        if let Some(on) = sheet.video_checked.get_mut(index) {
+                            *on = !*on;
+                        }
+                        sheet.quality_index = Some(index);
+                        this.sync_picker_name(window, cx);
+                        cx.notify();
+                    }),
+                ));
             }
+            // The page's picture (#3524): a file of its own, listed only when
+            // the page names one.
+            if lookup.thumbnail {
+                rows = rows.child(self.video_file_row(
+                    &t,
+                    ElementId::Name("video-cover".into()),
+                    sheet.thumb_checked,
+                    crate::assets::icon::FIC_IMAGE,
+                    tr("Cover").to_owned(),
+                    "JPG".to_owned(),
+                    "-".to_owned(),
+                    cx.listener(|this, _: &ClickEvent, window, cx| {
+                        let Some(sheet) = this.surfaces.add.as_mut() else {
+                            return;
+                        };
+                        sheet.thumb_checked = !sheet.thumb_checked;
+                        this.sync_picker_name(window, cx);
+                        cx.notify();
+                    }),
+                ));
+            }
+            // Every subtitle language the page offers (#2542): a file of its
+            // own, saved beside the video or put into it.
+            for (index, subtitle) in lookup.subtitles.iter().enumerate() {
+                let checked = sheet.subs_checked.get(index).copied().unwrap_or(false);
+                rows = rows.child(self.video_file_row(
+                    &t,
+                    ElementId::Name(format!("video-subtitle-{index}").into()),
+                    checked,
+                    crate::assets::icon::FIC_TEXT,
+                    subtitle.name.clone(),
+                    "SRT".to_owned(),
+                    "-".to_owned(),
+                    cx.listener(move |this, _: &ClickEvent, window, cx| {
+                        let Some(lookup) = this.video_lookup.as_ref() else {
+                            return;
+                        };
+                        let Some(sheet) = this.surfaces.add.as_mut() else {
+                            return;
+                        };
+                        if sheet.subs_checked.len() != lookup.subtitles.len() {
+                            sheet.subs_checked = vec![false; lookup.subtitles.len()];
+                        }
+                        if let Some(on) = sheet.subs_checked.get_mut(index) {
+                            *on = !*on;
+                        }
+                        this.sync_picker_name(window, cx);
+                        cx.notify();
+                    }),
+                ));
+            }
+            let empty = lookup.qualities.is_empty()
+                && !lookup.thumbnail
+                && lookup.subtitles.is_empty();
             let table = div()
                 .w_full()
                 .h(px(260.))
@@ -2650,7 +2845,7 @@ impl Shell {
                         .flex_1()
                         .min_h_0()
                         .overflow_y_scrollbar()
-                        .when(lookup.qualities.is_empty(), |this| {
+                        .when(empty, |this| {
                             this.child(
                                 div()
                                     .w_full()
@@ -2667,8 +2862,38 @@ impl Shell {
             column = column.child(table);
 
             // The BT table's bottom row, with the same category checkboxes:
-            // 全选 ticks every quality, 视频 only video choices, 音频 only
-            // sound-only choices.
+            // 全选 ticks every file, 视频 only the picture-and-sound streams,
+            // 音频 only the sound-only ones, 封面 the page's picture and 字幕
+            // every subtitle language it offers.
+            let mut all_rows: Vec<VideoRow> = (0..lookup.qualities.len())
+                .map(VideoRow::Quality)
+                .collect();
+            if lookup.thumbnail {
+                all_rows.push(VideoRow::Cover);
+            }
+            all_rows.extend((0..lookup.subtitles.len()).map(VideoRow::Subtitle));
+            let video_rows: Vec<VideoRow> = lookup
+                .qualities
+                .iter()
+                .enumerate()
+                .filter(|(_, q)| q.height.is_some())
+                .map(|(index, _)| VideoRow::Quality(index))
+                .collect();
+            let audio_rows: Vec<VideoRow> = lookup
+                .qualities
+                .iter()
+                .enumerate()
+                .filter(|(_, q)| q.height.is_none())
+                .map(|(index, _)| VideoRow::Quality(index))
+                .collect();
+            let cover_rows: Vec<VideoRow> = lookup
+                .thumbnail
+                .then_some(VideoRow::Cover)
+                .into_iter()
+                .collect();
+            let subtitle_rows: Vec<VideoRow> = (0..lookup.subtitles.len())
+                .map(VideoRow::Subtitle)
+                .collect();
             let total_size = selected.iter().try_fold(0u64, |sum, index| {
                 lookup.qualities.get(*index).and_then(|q| q.size).map(|size| sum + size)
             });
@@ -2685,43 +2910,30 @@ impl Shell {
             } else {
                 "-".to_owned()
             };
+            let picked = selected.len()
+                + usize::from(lookup.thumbnail && sheet.thumb_checked)
+                + subs_ticked;
             let summary = fmt(
                 &tn(
-                    selected.len() as u64,
+                    picked as u64,
                     "Selected {n} file, {size} total",
                     "Selected {n} files, {size} total",
                 ),
-                &[
-                    ("n", &data(selected.len() as u64)),
-                    ("size", &data(size_label)),
-                ],
+                &[("n", &data(picked as u64)), ("size", &data(size_label))],
             );
-            let all_members: Vec<usize> = (0..lookup.qualities.len()).collect();
-            let video_members: Vec<usize> = lookup
-                .qualities
-                .iter()
-                .enumerate()
-                .filter(|(_, q)| q.height.is_some())
-                .map(|(index, _)| index)
-                .collect();
-            let audio_members: Vec<usize> = lookup
-                .qualities
-                .iter()
-                .enumerate()
-                .filter(|(_, q)| q.height.is_none())
-                .map(|(index, _)| index)
-                .collect();
             let mut cats = h_flex().items_center().gap(px(10.));
             for (members, key, label) in [
-                (all_members, "all", tr("Select all")),
-                (video_members, "video", tr("Video")),
-                (audio_members, "audio", tr("Audio")),
+                (all_rows, "all", tr("Select all")),
+                (video_rows, "video", tr("Video")),
+                (audio_rows, "audio", tr("Audio")),
+                (cover_rows, "cover", tr("Cover")),
+                (subtitle_rows, "subtitles", tr("Subtitles")),
             ] {
                 let enabled = !members.is_empty();
                 let checked = enabled
                     && members
                         .iter()
-                        .all(|index| sheet.video_checked.get(*index).copied().unwrap_or(false));
+                        .all(|row| video_row_checked(sheet, lookup, *row));
                 let mut item = h_flex()
                     .id(gpui_kit::SharedString::from(format!("video-kind-{key}")))
                     .h(px(18.))
@@ -2749,35 +2961,13 @@ impl Shell {
                         let Some(sheet) = this.surfaces.add.as_mut() else {
                             return;
                         };
-                        if sheet.video_checked.len() != lookup.qualities.len() {
-                            sheet.video_checked = vec![false; lookup.qualities.len()];
-                            if let Some(first) = sheet.video_checked.first_mut() {
-                                *first = true;
-                            }
+                        let turn_on = !members
+                            .iter()
+                            .all(|row| video_row_checked(sheet, lookup, *row));
+                        for row in &members {
+                            set_video_row(sheet, lookup, *row, turn_on);
                         }
-                        let turn_on = !members.iter().all(|index| {
-                            sheet.video_checked.get(*index).copied().unwrap_or(false)
-                        });
-                        for index in &members {
-                            if let Some(on) = sheet.video_checked.get_mut(*index) {
-                                *on = turn_on;
-                            }
-                        }
-                        follow_subtitles_only(lookup, sheet);
-                        let selected = selected_video_indices(lookup, sheet);
-                        if let Some(name) = video_selection_name(
-                            &lookup.qualities,
-                            &selected,
-                            &sheet.filename,
-                            sheet.container,
-                        ) {
-                            sheet.filename = name.clone();
-                            sheet.filename_auto = name.clone();
-                            let input = sheet.filename_input.clone();
-                            input.update(cx, |state, cx| {
-                                state.set_value(name, window, cx)
-                            });
-                        }
+                        this.sync_picker_name(window, cx);
                         cx.notify();
                     }));
                 }
@@ -2815,70 +3005,40 @@ impl Shell {
                 );
             }
 
-            // Subtitles: the languages this page actually offers, and whether
-            // to put them into the file (ffmpeg is needed for that).
-            if !lookup.subtitles.is_empty() {
-                let alone = !selected.is_empty()
-                    && selected.iter().all(|index| {
-                        lookup
-                            .qualities
-                            .get(*index)
-                            .is_some_and(mdm_core::video::subtitles_only)
-                    });
-                let options: Vec<(usize, String)> = std::iter::once((0usize, tr("None").to_owned()))
-                    .chain(std::iter::once((1usize, tr("All the uploader's").to_owned())))
-                    .chain(
-                        lookup
-                            .subtitles
-                            .iter()
-                            .enumerate()
-                            .map(|(i, s)| (i + 2, s.name.clone())),
-                    )
-                    .collect();
-                column = column
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(t.text_tertiary)
-                            .child(tr("Subtitles")),
-                    )
-                    .child(self.subtitle_choice_row(options, sheet.subtitle_index, cx));
-                if alone {
-                    // "Subtitles only" saves them as files, never into a
-                    // video (#2542).
-                    column = column.child(
-                        div()
-                            .text_xs()
-                            .text_color(t.text_tertiary)
-                            .child(tr("Subtitles only saves them as files, without the video")),
-                    );
-                    if sheet.subtitle_index == 0 {
-                        column = column.child(
-                            div()
-                                .text_xs()
-                                .text_color(t.danger)
-                                .child(tr("Choose the subtitles to save")),
-                        );
-                    }
-                } else if mdm_core::helpers::status(mdm_core::helpers::HelperKind::Ffmpeg).is_some() {
-                    column = column.child(
-                        Button::new("embed-subs")
-                            .label(if sheet.embed_subs {
-                                tr("Put them into the video")
-                            } else {
-                                tr("Keep subtitles beside the video")
-                            })
-                            .ghost()
-                            .small()
-                            .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
-                                if let Some(sheet) = &mut this.surfaces.add {
-                                    sheet.embed_subs = !sheet.embed_subs;
-                                }
-                                cx.notify();
-                            })),
-                    );
-                }
+            // Subtitles beside the video or inside it (#2542): the choice is
+            // the person's own once a stream and some subtitles are both
+            // ticked (ffmpeg puts them in); subtitles on their own are files.
+            let ffmpeg = mdm_core::helpers::status(mdm_core::helpers::HelperKind::Ffmpeg).is_some();
+            // The choice to put the subtitles into the video (or a line saying
+            // they stay files) keeps its height too: ticking a subtitle row
+            // must not move anything else.
+            let mut tail = div().w_full().h(px(26.)).flex_shrink_0().flex().items_center();
+            if subs_ticked > 0 && !selected.is_empty() && ffmpeg {
+                tail = tail.child(
+                    Button::new("embed-subs")
+                        .label(if sheet.embed_subs {
+                            tr("Put them into the video")
+                        } else {
+                            tr("Keep subtitles beside the video")
+                        })
+                        .ghost()
+                        .small()
+                        .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                            if let Some(sheet) = &mut this.surfaces.add {
+                                sheet.embed_subs = !sheet.embed_subs;
+                            }
+                            cx.notify();
+                        })),
+                );
+            } else if subs_ticked > 0 {
+                tail = tail.child(
+                    div()
+                        .text_xs()
+                        .text_color(t.text_tertiary)
+                        .child(tr("Subtitles are saved as files")),
+                );
             }
+            column = column.child(tail);
         }
         column.into_any_element()
     }
@@ -3816,19 +3976,23 @@ impl Shell {
         } else {
             String::new()
         };
-        if !status.is_empty() {
-            let failed = !sheet.parsing
-                && ((sheet.torrent && sheet.torrent_meta.is_none())
-                    || (sheet.gallery && sheet.gallery_preview.is_none())
-                    || (looks_like_video(&primary) && self.video_lookup.is_none()));
-            column = column.child(
-                div()
-                    .pt(px(8.))
-                    .text_size(rems(0.75))
-                    .text_color(if failed { t.danger } else { t.text_secondary })
-                    .child(status),
-            );
-        }
+        // The look-up's line ("Reading the torrent...", a failure) keeps its
+        // height whether it says anything or not: its words never move what
+        // sits under it.
+        let failed = !sheet.parsing
+            && ((sheet.torrent && sheet.torrent_meta.is_none())
+                || (sheet.gallery && sheet.gallery_preview.is_none())
+                || (looks_like_video(&primary) && self.video_lookup.is_none()));
+        column = column.child(
+            div()
+                .w_full()
+                .h(px(26.))
+                .flex_shrink_0()
+                .pt(px(8.))
+                .text_size(rems(0.75))
+                .text_color(if failed { t.danger } else { t.text_secondary })
+                .when(!status.is_empty(), |this| this.child(status)),
+        );
         let _ = cx;
         column.into_any_element()
     }
@@ -4391,30 +4555,26 @@ impl Shell {
     /// ready), 392 tall for an empty link and 632 with the link table.
     pub(crate) fn add_window_size(&self) -> (f32, f32) {
         if let Some(sheet) = &self.surfaces.add {
+            let links = add_link_list(&sheet.url);
             let next_ready = sheet.torrent_meta.is_some()
                 || self.video_lookup.is_some()
                 || self.video_list.is_some()
                 || sheet.gallery_preview.is_some();
-            if next_ready {
+            // A video takes the tall card from its link on, so looking the page
+            // up, saying why that failed and listing its files never resize the
+            // window: the look-up's own line and the error's sit in fixed slots.
+            if next_ready || links.iter().any(|link| looks_like_video(link)) {
                 return (520., 640.);
             }
-            let has_table = add_link_list(&sheet.url)
-                .iter()
-                .any(|link| !is_torrent_link(link) && !looks_like_video(link) && !is_gallery_link(link));
-            let extra = sheet.error.is_some()
-                || !self.video_state.is_empty()
-                || !sheet.torrent_status.is_empty()
-                || !sheet.gallery_status.is_empty()
-                || sheet.parsing;
-            let height = match (has_table, extra) {
-                (true, true) => 664.,
-                (true, false) => 632.,
-                (false, true) => 424.,
-                (false, false) => 392.,
-            };
+            let has_table = links.iter().any(|link| {
+                !is_torrent_link(link) && !looks_like_video(link) && !is_gallery_link(link)
+            });
+            // The look-up's line and the error's box keep their heights whether
+            // they hold words or not, so a message never resizes the card.
+            let height = if has_table { 714. } else { 474. };
             return (596., height);
         }
-        (596., 392.)
+        (596., 474.)
     }
 
     /// Root of the standalone New Task window: the same dialog card the main
@@ -4426,6 +4586,17 @@ impl Shell {
     ) -> AnyElement {
         let t = self.tokens();
         let window_size = window.bounds().size;
+        // The error's read-only box says what the sheet says, so the words it
+        // shows are the ones that can be selected and copied.
+        if let Some(sheet) = self.surfaces.add.as_ref() {
+            let error = sheet.error.clone().unwrap_or_default();
+            let input = sheet.error_text.clone();
+            if input.read(cx).value().as_ref() != error {
+                input.update(cx, |state, cx| {
+                    state.set_value(error.clone(), window, cx)
+                });
+            }
+        }
         let sheet = self.surfaces.add.as_ref().map(|sheet| {
             self.add_sheet(&t, window, sheet, window_size.width, window_size.height, cx)
         });
@@ -4474,16 +4645,8 @@ impl Shell {
         let video_ready = self.video_lookup.is_some() || self.video_list.is_some();
         let gallery_ready = sheet.gallery_preview.is_some();
         let next_ready = torrent_ready || video_ready || gallery_ready;
-        let subs_problem = if video_ready {
-            self.video_lookup
-                .as_ref()
-                .and_then(|lookup| subs_only_problem(lookup, sheet))
-        } else {
-            None
-        };
         let can_start = has_link
             && !sheet.parsing
-            && subs_problem.is_none()
             && (!sheet.torrent || !sheet.parse_started || torrent_ready);
         let title = if torrent_ready {
             tr("New BT task")
@@ -4557,26 +4720,35 @@ impl Shell {
                     .child(self.add_save_row(&t, sheet, tr("Download to:"), cx)),
             );
         }
-        if let Some(error) = sheet.error.clone() {
-            body = body.child(
-                div()
-                    .px(px(24.))
-                    .pt(px(8.))
-                    .text_size(rems(0.75))
-                    .text_color(t.danger)
-                    .child(error),
-            );
-        }
-        if let Some(problem) = subs_problem.clone() {
-            body = body.child(
-                div()
-                    .px(px(24.))
-                    .pt(px(8.))
-                    .text_size(rems(0.75))
-                    .text_color(t.danger)
-                    .child(problem),
-            );
-        }
+        // Why the sheet cannot go on, in a slot of its own height: the words
+        // sit in a read-only box, so they can be selected and copied, and the
+        // card keeps its height whether there are any or not.
+        // Why the sheet cannot go on, in a box of its own height: the words sit
+        // in a read-only editor, so they can be selected and copied, and the
+        // tall cards keep a slot for it so a message never moves them. The
+        // short ones scroll theirs with the rest of the sheet.
+        let error_box = || {
+            div()
+                .w_full()
+                .h(px(56.))
+                .flex_shrink_0()
+                .px(px(24.))
+                .when(sheet.error.is_some(), |this| {
+                    this.child(
+                        Textarea::new(&sheet.error_text)
+                            .small()
+                            .h(px(54.))
+                            .w_full()
+                            .rounded(px(4.))
+                            .border_color(t.dialog_border)
+                            .bg(t.dialog_card)
+                            .text_size(rems(0.75))
+                            .text_color(t.danger),
+                    )
+                })
+                .into_any_element()
+        };
+
         let primary = div()
             .id("add-start")
             .min_w(px(90.))
@@ -4728,6 +4900,7 @@ impl Shell {
                             ),
                     )
                     .child(body)
+                    .child(error_box())
                     .child(footer);
         div()
             .relative()
@@ -7462,7 +7635,7 @@ impl Shell {
 #[cfg(test)]
 mod tests {
     use super::{
-        is_gallery_link, is_torrent_link, looks_like_video, sanitize_folder, video_selection_name,
+        is_gallery_link, is_torrent_link, looks_like_video, sanitize_folder, video_picker_name,
     };
 
     #[test]
@@ -7482,18 +7655,39 @@ mod tests {
         let qualities = vec![quality("mp4", Some(1080)), quality("m4a", None)];
         let container = mdm_core::video::VideoContainer::Mp4;
         assert_eq!(
-            video_selection_name(&qualities, &[0], "clip.mp4", container).as_deref(),
+            video_picker_name(&qualities, &[0], false, 0, "clip.mp4", container).as_deref(),
             Some("clip.mp4")
         );
         assert_eq!(
-            video_selection_name(&qualities, &[0, 1], "clip.mp4", container).as_deref(),
+            video_picker_name(&qualities, &[0, 1], false, 0, "clip.mp4", container).as_deref(),
             Some("clip")
         );
         assert_eq!(
-            video_selection_name(&qualities, &[1], "clip", container).as_deref(),
+            video_picker_name(&qualities, &[1], false, 0, "clip", container).as_deref(),
             Some("clip.m4a")
         );
-        assert_eq!(video_selection_name(&qualities, &[], "clip", container), None);
+        assert_eq!(
+            video_picker_name(&qualities, &[], false, 0, "clip", container),
+            None
+        );
+        // The page's picture and the subtitles name files of their own too.
+        assert_eq!(
+            video_picker_name(&qualities, &[], true, 0, "clip", container).as_deref(),
+            Some("clip.jpg")
+        );
+        assert_eq!(
+            video_picker_name(&qualities, &[], false, 1, "clip", container).as_deref(),
+            Some("clip.srt")
+        );
+        // Two subtitle languages are several files: a folder, as for ticks.
+        assert_eq!(
+            video_picker_name(&qualities, &[], false, 2, "clip", container).as_deref(),
+            Some("clip")
+        );
+        assert_eq!(
+            video_picker_name(&qualities, &[0], true, 0, "clip", container).as_deref(),
+            Some("clip")
+        );
     }
 
     /// The confirmation card follows Thunder's copy and is assembled from

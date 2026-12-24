@@ -120,6 +120,10 @@ pub const LEFT_OUT: &[(&str, Left)] = &[
 pub const NOT_SECRET: &[(&str, &str)] = &[
     ("show_hide_hotkey", "a keyboard shortcut"),
     (
+        "capture_bypass_key",
+        "the keyboard key held while clicking a link to leave it to the browser",
+    ),
+    (
         "video_cookies",
         "the name of the browser yt-dlp reads cookies from",
     ),
@@ -1785,6 +1789,7 @@ mod tests {
             browsers: vec![("Brave".into(), true)],
             excluded_addresses: vec!["https://a.test/x".into()],
             category_dirs: vec![("Music".into(), "/m".into())],
+            category_change_folder: vec![("Music".into(), false)],
             url_history: vec!["https://a.test/S3CRET-history".into()],
             folder_history: vec!["/f".into()],
             conn_exceptions: vec![("a.test".into(), 2)],

@@ -233,68 +233,16 @@ pub(crate) fn selected_video_indices(
         .collect()
 }
 
-/// One row of the video picker's file table: one of the page's streams, its
-/// picture, or one subtitle language.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum VideoRow {
-    Quality(usize),
+/// Which files of the video picker's table are shown: all of them, or one
+/// kind (#3524, #2542). The ticks themselves stay as they were.
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum VideoFilter {
+    #[default]
+    All,
+    Video,
+    Audio,
     Cover,
-    Subtitle(usize),
-}
-
-/// Whether a row of the video picker's table is ticked. Ticks not filled yet
-/// stand for the best quality the lookup picked.
-pub(crate) fn video_row_checked(
-    sheet: &AddSheet,
-    lookup: &mdm_core::video::Lookup,
-    row: VideoRow,
-) -> bool {
-    match row {
-        VideoRow::Quality(index) => {
-            if sheet.video_checked.len() != lookup.qualities.len() {
-                return sheet.quality_index.unwrap_or(0) == index;
-            }
-            sheet.video_checked.get(index).copied().unwrap_or(false)
-        }
-        VideoRow::Cover => sheet.thumb_checked,
-        VideoRow::Subtitle(index) => sheet.subs_checked.get(index).copied().unwrap_or(false),
-    }
-}
-
-/// Tick or untick a row of the video picker's table, filling ticks that were
-/// not filled yet from the best quality the lookup picked.
-pub(crate) fn set_video_row(
-    sheet: &mut AddSheet,
-    lookup: &mdm_core::video::Lookup,
-    row: VideoRow,
-    on: bool,
-) {
-    match row {
-        VideoRow::Quality(index) => {
-            if sheet.video_checked.len() != lookup.qualities.len() {
-                sheet.video_checked = vec![false; lookup.qualities.len()];
-                let best = sheet
-                    .quality_index
-                    .unwrap_or(0)
-                    .min(lookup.qualities.len().saturating_sub(1));
-                if let Some(tick) = sheet.video_checked.get_mut(best) {
-                    *tick = true;
-                }
-            }
-            if let Some(tick) = sheet.video_checked.get_mut(index) {
-                *tick = on;
-            }
-        }
-        VideoRow::Cover => sheet.thumb_checked = on,
-        VideoRow::Subtitle(index) => {
-            if sheet.subs_checked.len() != lookup.subtitles.len() {
-                sheet.subs_checked = vec![false; lookup.subtitles.len()];
-            }
-            if let Some(tick) = sheet.subs_checked.get_mut(index) {
-                *tick = on;
-            }
-        }
-    }
+    Subtitles,
 }
 
 /// The top name after the picker's ticks change: one ticked file is named for
@@ -347,9 +295,10 @@ pub(crate) struct AddSheet {
     /// The Save to box, editable (#3127): its text sets `dir`.
     pub(crate) dir_input: Entity<InputState>,
     pub(crate) error: Option<String>,
-    /// The same words as `error`, in a read-only box so they can be selected
-    /// and copied (a plain label can't be); kept in step when the sheet draws.
-    pub(crate) error_text: Entity<TextareaState>,
+    /// What the card says of itself — why it cannot go on, or what it is doing —
+    /// in a read-only one-line box beside the button, so the words can be
+    /// selected and copied and never take a line of their own.
+    pub(crate) notice: Entity<TextareaState>,
     pub(crate) quality_index: Option<usize>,
     /// Which quality rows of the video lookup are ticked, parallel to its
     /// `qualities`. One tick downloads one file; several download several
@@ -361,6 +310,8 @@ pub(crate) struct AddSheet {
     /// Which subtitle rows of the video lookup are ticked, parallel to its
     /// `subtitles`: each language is a file of its own (#2542).
     pub(crate) subs_checked: Vec<bool>,
+    /// The kind of file the table shows: all of them, or one kind.
+    pub(crate) video_filter: VideoFilter,
     /// A playlist's Subtitle choice: 0 = none, 1 = all uploader languages, 2+
     /// the language at `index - 2` in its `subtitles`. A single video's
     /// subtitles are rows of its own list instead.
@@ -950,10 +901,10 @@ impl Shell {
         );
         self.surfaces._add_query_subscription = Some(query_subscription);
 
-        let error_text = cx.new(|cx| TextareaState::new(window, cx));
-        error_text.update(cx, |state, cx| state.set_readonly(true, cx));
+        let notice = cx.new(|cx| TextareaState::new(window, cx));
+        notice.update(cx, |state, cx| state.set_readonly(true, cx));
         if let Some(error) = error.as_ref() {
-            error_text.update(cx, |state, cx| state.set_value(error.clone(), window, cx));
+            notice.update(cx, |state, cx| state.set_value(error.clone(), window, cx));
         }
         let focus = input.read(cx).focus_handle(cx);
         window.focus(&focus, cx);
@@ -968,11 +919,12 @@ impl Shell {
             dir: dir.clone(),
             dir_input,
             error,
-            error_text,
+            notice,
             quality_index: None,
             video_checked: Vec::new(),
             thumb_checked: false,
             subs_checked: Vec::new(),
+            video_filter: VideoFilter::default(),
             subtitle_index: 0,
             embed_subs: false,
             container: self.settings.video_container,
@@ -2712,21 +2664,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let t = *t;
-        let mut column = v_flex().w_full().gap(px(6.));
-        // The look-up's own line ("Looking up the qualities…", a failure)
-        // keeps its height whether it says anything or not, so its words never
-        // move the list below it.
-        column = column.child(
-            div()
-                .w_full()
-                .h(px(18.))
-                .flex_shrink_0()
-                .text_xs()
-                .text_color(t.text_tertiary)
-                .when(!self.video_state.is_empty(), |this| {
-                    this.child(self.video_state.clone())
-                }),
-        );
+        let mut column = v_flex().w_full().min_h_0().flex_1().gap(px(6.));
         if let Some(actions) = self.video_helper_actions(&t, cx) {
             column = column.child(actions);
         }
@@ -2735,8 +2673,33 @@ impl Shell {
             let subs_ticked = (0..lookup.subtitles.len())
                 .filter(|index| sheet.subs_checked.get(*index).copied().unwrap_or(false))
                 .count();
+            // What the table shows: every file, or one kind of them. The ticks
+            // themselves are left alone, so hiding a kind never untick it.
+            let shows = |kind: VideoFilter| matches!(sheet.video_filter, VideoFilter::All) || sheet.video_filter == kind;
+            let video_kind = lookup
+                .qualities
+                .iter()
+                .enumerate()
+                .filter(|(_, q)| q.height.is_some())
+                .map(|(index, _)| index)
+                .collect::<Vec<_>>();
+            let audio_kind = lookup
+                .qualities
+                .iter()
+                .enumerate()
+                .filter(|(_, q)| q.height.is_none())
+                .map(|(index, _)| index)
+                .collect::<Vec<_>>();
             let mut rows = v_flex().w_full();
             for (index, quality) in lookup.qualities.iter().enumerate() {
+                let kind = if quality.height.is_some() {
+                    VideoFilter::Video
+                } else {
+                    VideoFilter::Audio
+                };
+                if !shows(kind) {
+                    continue;
+                }
                 let checked = sheet.video_checked.get(index).copied().unwrap_or(false);
                 let label = quality.text();
                 let icon = if quality.height.is_some() {
@@ -2776,7 +2739,7 @@ impl Shell {
             }
             // The page's picture (#3524): a file of its own, listed only when
             // the page names one.
-            if lookup.thumbnail {
+            if lookup.thumbnail && shows(VideoFilter::Cover) {
                 rows = rows.child(self.video_file_row(
                     &t,
                     ElementId::Name("video-cover".into()),
@@ -2798,6 +2761,9 @@ impl Shell {
             // Every subtitle language the page offers (#2542): a file of its
             // own, saved beside the video or put into it.
             for (index, subtitle) in lookup.subtitles.iter().enumerate() {
+                if !shows(VideoFilter::Subtitles) {
+                    continue;
+                }
                 let checked = sheet.subs_checked.get(index).copied().unwrap_or(false);
                 rows = rows.child(self.video_file_row(
                     &t,
@@ -2830,7 +2796,8 @@ impl Shell {
                 && lookup.subtitles.is_empty();
             let table = div()
                 .w_full()
-                .h(px(260.))
+                .min_h_0()
+                .flex_1()
                 .mt(px(4.))
                 .flex()
                 .flex_col()
@@ -2861,39 +2828,6 @@ impl Shell {
                 );
             column = column.child(table);
 
-            // The BT table's bottom row, with the same category checkboxes:
-            // 全选 ticks every file, 视频 only the picture-and-sound streams,
-            // 音频 only the sound-only ones, 封面 the page's picture and 字幕
-            // every subtitle language it offers.
-            let mut all_rows: Vec<VideoRow> = (0..lookup.qualities.len())
-                .map(VideoRow::Quality)
-                .collect();
-            if lookup.thumbnail {
-                all_rows.push(VideoRow::Cover);
-            }
-            all_rows.extend((0..lookup.subtitles.len()).map(VideoRow::Subtitle));
-            let video_rows: Vec<VideoRow> = lookup
-                .qualities
-                .iter()
-                .enumerate()
-                .filter(|(_, q)| q.height.is_some())
-                .map(|(index, _)| VideoRow::Quality(index))
-                .collect();
-            let audio_rows: Vec<VideoRow> = lookup
-                .qualities
-                .iter()
-                .enumerate()
-                .filter(|(_, q)| q.height.is_none())
-                .map(|(index, _)| VideoRow::Quality(index))
-                .collect();
-            let cover_rows: Vec<VideoRow> = lookup
-                .thumbnail
-                .then_some(VideoRow::Cover)
-                .into_iter()
-                .collect();
-            let subtitle_rows: Vec<VideoRow> = (0..lookup.subtitles.len())
-                .map(VideoRow::Subtitle)
-                .collect();
             let total_size = selected.iter().try_fold(0u64, |sum, index| {
                 lookup.qualities.get(*index).and_then(|q| q.size).map(|size| sum + size)
             });
@@ -2921,57 +2855,30 @@ impl Shell {
                 ),
                 &[("n", &data(picked as u64)), ("size", &data(size_label))],
             );
-            let mut cats = h_flex().items_center().gap(px(10.));
-            for (members, key, label) in [
-                (all_rows, "all", tr("Select all")),
-                (video_rows, "video", tr("Video")),
-                (audio_rows, "audio", tr("Audio")),
-                (cover_rows, "cover", tr("Cover")),
-                (subtitle_rows, "subtitles", tr("Subtitles")),
+            // What the table shows, as Thunder's own filter row above the
+            // button: every kind, or one of them. A kind the page doesn't have
+            // stays there, greyed; the ticks are the rows' own.
+            let mut filters = h_flex().items_center().gap(px(6.)).flex_shrink_0();
+            for (filter, key, label, enabled) in [
+                (VideoFilter::All, "all", tr("All"), true),
+                (VideoFilter::Video, "video", tr("Video"), !video_kind.is_empty()),
+                (VideoFilter::Audio, "audio", tr("Audio"), !audio_kind.is_empty()),
+                (VideoFilter::Cover, "cover", tr("Cover"), lookup.thumbnail),
+                (VideoFilter::Subtitles, "subtitles", tr("Subtitles"), !lookup.subtitles.is_empty()),
             ] {
-                let enabled = !members.is_empty();
-                let checked = enabled
-                    && members
-                        .iter()
-                        .all(|row| video_row_checked(sheet, lookup, *row));
-                let mut item = h_flex()
-                    .id(gpui_kit::SharedString::from(format!("video-kind-{key}")))
-                    .h(px(18.))
-                    .flex_shrink_0()
-                    .items_center()
-                    .gap(px(3.))
-                    .when(enabled, |this| this.cursor_pointer())
-                    .child(thunder_check_square(checked, enabled, &t))
-                    .child(
-                        div()
-                            .whitespace_nowrap()
-                            .text_size(rems(0.8125))
-                            .text_color(if enabled {
-                                t.text_primary
-                            } else {
-                                t.text_tertiary
-                            })
-                            .child(label),
-                    );
-                if enabled {
-                    item = item.on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
-                        let Some(lookup) = this.video_lookup.as_ref() else {
-                            return;
-                        };
-                        let Some(sheet) = this.surfaces.add.as_mut() else {
-                            return;
-                        };
-                        let turn_on = !members
-                            .iter()
-                            .all(|row| video_row_checked(sheet, lookup, *row));
-                        for row in &members {
-                            set_video_row(sheet, lookup, *row, turn_on);
-                        }
-                        this.sync_picker_name(window, cx);
-                        cx.notify();
-                    }));
-                }
-                cats = cats.child(item);
+                filters = filters.child(
+                    Toggle::new(ElementId::Name(format!("video-filter-{key}").into()))
+                        .label(label)
+                        .xsmall()
+                        .selected(sheet.video_filter == filter)
+                        .disabled(!enabled)
+                        .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                            if let Some(sheet) = &mut this.surfaces.add {
+                                sheet.video_filter = filter;
+                            }
+                            cx.notify();
+                        })),
+                );
             }
             column = column.child(
                 h_flex()
@@ -2980,8 +2887,8 @@ impl Shell {
                     .gap_y(px(6.))
                     .items_center()
                     .justify_between()
-                    .mt(px(16.))
-                    .child(cats)
+                    .mt(px(10.))
+                    .child(filters)
                     .child(
                         div()
                             .min_w_0()
@@ -3757,7 +3664,6 @@ impl Shell {
                     ModernTextarea::new(&sheet.input).w_full().h(px(187.)),
                 ),
         );
-        let primary = links.first().cloned().unwrap_or_default();
         let plain: Vec<(usize, &String)> = links
             .iter()
             .enumerate()
@@ -3939,60 +3845,6 @@ impl Shell {
                 );
             column = column.child(table);
         }
-        // The look-up's own status: "正在查找节点..." / "正在读取种子..." /
-        // the video tool's line, or why a look-up failed.
-        let status = if sheet.parsing {
-            if sheet.torrent {
-                if sheet.torrent_status.is_empty() {
-                    tr("Reading the torrent...").to_owned()
-                } else {
-                    sheet.torrent_status.clone()
-                }
-            } else if sheet.gallery {
-                if sheet.gallery_status.is_empty() {
-                    tr("Looking up the gallery…").to_owned()
-                } else {
-                    sheet.gallery_status.clone()
-                }
-            } else if self.video_state.is_empty() {
-                tr("Looking for peers...").to_owned()
-            } else {
-                self.video_state.clone()
-            }
-        } else if sheet.torrent
-            && sheet.parse_started
-            && sheet.torrent_meta.is_none()
-            && !sheet.torrent_status.is_empty()
-        {
-            sheet.torrent_status.clone()
-        } else if sheet.gallery && !sheet.gallery_status.is_empty() {
-            sheet.gallery_status.clone()
-        } else if looks_like_video(&primary)
-            && self.video_lookup.is_none()
-            && self.video_list.is_none()
-            && !self.video_state.is_empty()
-        {
-            self.video_state.clone()
-        } else {
-            String::new()
-        };
-        // The look-up's line ("Reading the torrent...", a failure) keeps its
-        // height whether it says anything or not: its words never move what
-        // sits under it.
-        let failed = !sheet.parsing
-            && ((sheet.torrent && sheet.torrent_meta.is_none())
-                || (sheet.gallery && sheet.gallery_preview.is_none())
-                || (looks_like_video(&primary) && self.video_lookup.is_none()));
-        column = column.child(
-            div()
-                .w_full()
-                .h(px(26.))
-                .flex_shrink_0()
-                .pt(px(8.))
-                .text_size(rems(0.75))
-                .text_color(if failed { t.danger } else { t.text_secondary })
-                .when(!status.is_empty(), |this| this.child(status)),
-        );
         let _ = cx;
         column.into_any_element()
     }
@@ -4255,7 +4107,7 @@ impl Shell {
         } else {
             crate::assets::icon::FIC_VIDEO
         };
-        let mut body = v_flex().w_full();
+        let mut body = v_flex().w_full().min_h_0().flex_1();
         body = body.child(self.picker_name_row(&t, sheet, icon, &display_name, cx));
         if self.video_list.is_some() {
             body = body.child(
@@ -4269,6 +4121,10 @@ impl Shell {
             body = body.child(
                 div()
                     .w_full()
+                    .min_h_0()
+                    .flex_1()
+                    .flex()
+                    .flex_col()
                     .px(px(20.))
                     .pt(px(16.))
                     .child(self.video_picker(&t, sheet, cx)),
@@ -4553,28 +4409,76 @@ impl Shell {
     /// The New Task window's size for its current state, matching the old
     /// in-window dialog: 596 wide (520 once a torrent/video/gallery list is
     /// ready), 392 tall for an empty link and 632 with the link table.
+    /// What the New Task card says of itself beside its button: why it cannot
+    /// go on (the sheet's error), or what it is reading right now. One line,
+    /// whatever the words; the footer's read-only box shows them.
+    pub(crate) fn add_notice(&self, sheet: &AddSheet) -> Option<String> {
+        if let Some(error) = &sheet.error {
+            return Some(error.clone());
+        }
+        let links = add_link_list(&sheet.url);
+        let primary = links.first().cloned().unwrap_or_default();
+        if sheet.parsing {
+            if sheet.torrent {
+                return Some(if sheet.torrent_status.is_empty() {
+                    tr("Reading the torrent...").to_owned()
+                } else {
+                    sheet.torrent_status.clone()
+                });
+            }
+            if sheet.gallery {
+                return Some(if sheet.gallery_status.is_empty() {
+                    tr("Looking up the gallery…").to_owned()
+                } else {
+                    sheet.gallery_status.clone()
+                });
+            }
+            return Some(if self.video_state.is_empty() {
+                tr("Looking for peers...").to_owned()
+            } else {
+                self.video_state.clone()
+            });
+        }
+        if sheet.torrent
+            && sheet.parse_started
+            && sheet.torrent_meta.is_none()
+            && !sheet.torrent_status.is_empty()
+        {
+            return Some(sheet.torrent_status.clone());
+        }
+        if sheet.gallery && !sheet.gallery_status.is_empty() {
+            return Some(sheet.gallery_status.clone());
+        }
+        if looks_like_video(&primary)
+            && self.video_lookup.is_none()
+            && self.video_list.is_none()
+            && !self.video_state.is_empty()
+        {
+            return Some(self.video_state.clone());
+        }
+        None
+    }
+
     pub(crate) fn add_window_size(&self) -> (f32, f32) {
         if let Some(sheet) = &self.surfaces.add {
-            let links = add_link_list(&sheet.url);
             let next_ready = sheet.torrent_meta.is_some()
                 || self.video_lookup.is_some()
                 || self.video_list.is_some()
                 || sheet.gallery_preview.is_some();
-            // A video takes the tall card from its link on, so looking the page
-            // up, saying why that failed and listing its files never resize the
-            // window: the look-up's own line and the error's sit in fixed slots.
-            if next_ready || links.iter().any(|link| looks_like_video(link)) {
+            if next_ready {
                 return (520., 640.);
             }
-            let has_table = links.iter().any(|link| {
+            // The link card is as tall as what it holds — the box, the folder it
+            // saves to and the button, with nothing left over. A look-up's own
+            // words and its failures sit beside the button, so they never change
+            // it, and a video's link alone changes nothing either.
+            let has_table = add_link_list(&sheet.url).iter().any(|link| {
                 !is_torrent_link(link) && !looks_like_video(link) && !is_gallery_link(link)
             });
-            // The look-up's line and the error's box keep their heights whether
-            // they hold words or not, so a message never resizes the card.
-            let height = if has_table { 714. } else { 474. };
+            let height = if has_table { 578. } else { 330. };
             return (596., height);
         }
-        (596., 474.)
+        (596., 330.)
     }
 
     /// Root of the standalone New Task window: the same dialog card the main
@@ -4586,14 +4490,14 @@ impl Shell {
     ) -> AnyElement {
         let t = self.tokens();
         let window_size = window.bounds().size;
-        // The error's read-only box says what the sheet says, so the words it
-        // shows are the ones that can be selected and copied.
+        // The notice beside the button says what the card says, so the words
+        // it shows are the ones that can be selected and copied.
         if let Some(sheet) = self.surfaces.add.as_ref() {
-            let error = sheet.error.clone().unwrap_or_default();
-            let input = sheet.error_text.clone();
-            if input.read(cx).value().as_ref() != error {
+            let notice = self.add_notice(sheet).unwrap_or_default();
+            let input = sheet.notice.clone();
+            if input.read(cx).value().as_ref() != notice {
                 input.update(cx, |state, cx| {
-                    state.set_value(error.clone(), window, cx)
+                    state.set_value(notice.clone(), window, cx)
                 });
             }
         }
@@ -4638,13 +4542,9 @@ impl Shell {
         let t = *t;
         let links = add_link_list(&sheet.url);
         let has_link = !links.is_empty();
-        let has_table = links.iter().any(|link| {
-            !is_torrent_link(link) && !looks_like_video(link) && !is_gallery_link(link)
-        });
         let torrent_ready = sheet.torrent_meta.is_some();
         let video_ready = self.video_lookup.is_some() || self.video_list.is_some();
         let gallery_ready = sheet.gallery_preview.is_some();
-        let next_ready = torrent_ready || video_ready || gallery_ready;
         let can_start = has_link
             && !sheet.parsing
             && (!sheet.torrent || !sheet.parse_started || torrent_ready);
@@ -4657,13 +4557,9 @@ impl Shell {
         } else {
             tr("New task")
         };
-        let mut body = v_flex()
-            .w_full()
-            .min_h_0()
-            .flex_1()
-            .overflow_y_scrollbar()
-            .flex()
-            .flex_col();
+        // The video's table scrolls its own rows; the card around it never
+        // scrolls, so its name, filter row and folder stay where they are.
+        let mut body = v_flex().w_full().min_h_0().flex_1().flex().flex_col();
         if torrent_ready {
             body = body.child(self.torrent_picker(&t, sheet, cx)).child(
                 div()
@@ -4672,12 +4568,22 @@ impl Shell {
                     .child(self.add_save_row(&t, sheet, tr("Store to:"), cx)),
             );
         } else if video_ready {
-            body = body.child(self.video_task_picker(&t, sheet, cx)).child(
-                div()
-                    .w_full()
-                    .mt(px(28.))
-                    .child(self.add_save_row(&t, sheet, tr("Store to:"), cx)),
-            );
+            body = body
+                .child(
+                    div()
+                        .w_full()
+                        .min_h_0()
+                        .flex_1()
+                        .flex()
+                        .flex_col()
+                        .child(self.video_task_picker(&t, sheet, cx)),
+                )
+                .child(
+                    div()
+                        .w_full()
+                        .pt(px(8.))
+                        .child(self.add_save_row(&t, sheet, tr("Store to:"), cx)),
+                );
         } else if gallery_ready {
             body = body.child(self.gallery_picker(&t, sheet, cx)).child(
                 div()
@@ -4712,42 +4618,42 @@ impl Shell {
                 );
             }
             body = body.child(content);
-            let gap = if has_table { px(33.) } else { px(49.) };
             body = body.child(
                 div()
                     .w_full()
-                    .mt(gap)
+                    .pt(px(8.))
                     .child(self.add_save_row(&t, sheet, tr("Download to:"), cx)),
             );
         }
-        // Why the sheet cannot go on, in a slot of its own height: the words
-        // sit in a read-only box, so they can be selected and copied, and the
-        // card keeps its height whether there are any or not.
-        // Why the sheet cannot go on, in a box of its own height: the words sit
-        // in a read-only editor, so they can be selected and copied, and the
-        // tall cards keep a slot for it so a message never moves them. The
-        // short ones scroll theirs with the rest of the sheet.
-        let error_box = || {
-            div()
-                .w_full()
-                .h(px(56.))
-                .flex_shrink_0()
-                .px(px(24.))
-                .when(sheet.error.is_some(), |this| {
-                    this.child(
-                        Textarea::new(&sheet.error_text)
-                            .small()
-                            .h(px(54.))
-                            .w_full()
-                            .rounded(px(4.))
-                            .border_color(t.dialog_border)
-                            .bg(t.dialog_card)
-                            .text_size(rems(0.75))
-                            .text_color(t.danger),
-                    )
-                })
-                .into_any_element()
-        };
+        // What the card says of itself — why it cannot go on, or that it is
+        // reading the page — sits beside the button, one line high, in a
+        // read-only box so the words can be selected and copied. It never takes
+        // a line of its own, so no message moves the card.
+        let notice = self.add_notice(sheet);
+        let notice_row = div()
+            .flex_1()
+            .min_w_0()
+            .h(px(22.))
+            .flex()
+            .items_center()
+            .when(notice.is_some(), |this| {
+                this.child(
+                    Textarea::new(&sheet.notice)
+                        .xsmall()
+                        .w_full()
+                        .h(px(20.))
+                        .min_h(px(20.))
+                        .px(px(0.))
+                        .border_color(t.dialog_card)
+                        .bg(t.dialog_card)
+                        .text_size(rems(0.75))
+                        .text_color(if sheet.error.is_some() {
+                            t.danger
+                        } else {
+                            t.text_secondary
+                        }),
+                )
+            });
 
         let primary = div()
             .id("add-start")
@@ -4782,10 +4688,11 @@ impl Shell {
             .w_full()
             .flex_shrink_0()
             .px(px(22.))
-            .pt(if next_ready { px(16.) } else { px(29.) })
-            .pb(if next_ready { px(23.) } else { px(22.) })
+            .pt(px(12.))
+            .pb(px(16.))
+            .gap(px(12.))
             .items_center()
-            .justify_end()
+            .child(notice_row)
             .child(primary);
         let dir_menu = if sheet.dir_menu_open {
             Some(self.save_dir_menu(&t, window, sheet, window_w, window_h, cx))
@@ -4899,8 +4806,11 @@ impl Shell {
                                     ),
                             ),
                     )
-                    .child(body)
-                    .child(error_box())
+                    .child(if video_ready {
+                        body.into_any_element()
+                    } else {
+                        body.overflow_y_scrollbar().into_any_element()
+                    })
                     .child(footer);
         div()
             .relative()

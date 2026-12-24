@@ -5819,11 +5819,11 @@ impl Shell {
                             });
                             let remove = ContextMenuItem::new(
                                 tr("Remove tracker"),
-                                move |_, _window, app| {
+                                move |_, window, app| {
                                     let shell = remove_shell.clone();
                                     let tracker = remove_tracker.clone();
                                     let _ = shell.update(app, |shell, cx| {
-                                        shell.open_remove_tracker(id, &tracker, cx);
+                                        shell.open_remove_tracker(id, &tracker, window, cx);
                                     });
                                 },
                             );

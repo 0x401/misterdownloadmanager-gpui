@@ -688,9 +688,7 @@ impl Render for Shell {
             .as_ref()
             .map(|dialog| self.unfinished_import_view(&t, dialog, cx));
         let settings_dialog = self
-            .surfaces
-            .settings_dialog
-            .as_ref()
+            .settings_dialog_for(window)
             .map(|dialog| self.settings_dialog_view(&t, dialog, cx));
         let exit_dialog = self
             .exit_left

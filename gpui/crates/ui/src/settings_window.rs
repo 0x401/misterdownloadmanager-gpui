@@ -88,13 +88,35 @@ pub(crate) fn open(shell: Entity<Shell>, cx: &mut App) {
     SETTINGS_WINDOW_OPENING.store(true, Ordering::Relaxed);
     let task = gpui_kit::open_window(options, cx, move |window, cx| {
         let view = cx.new(|cx| SettingsWindow::new(shell, cx));
-        SETTINGS_WINDOW_ID.store(
-            window.window_handle().window_id().as_u64(),
-            Ordering::Relaxed,
-        );
+        let id = window.window_handle().window_id().as_u64();
+        SETTINGS_WINDOW_ID.store(id, Ordering::Relaxed);
         SETTINGS_WINDOW_OPENING.store(false, Ordering::Relaxed);
         let title = view.read(cx).shell.read(cx).simple_tab_label();
         window.set_window_title(title);
+        // A dialog opened from this window lives in the shared shell: once the
+        // window is gone, so is the dialog. Left behind, it would keep the
+        // main window's list waiting for a sheet nobody can see.
+        let shell = view.read(cx).shell.downgrade();
+        cx.on_window_closed(move |cx, closed| {
+            if closed.as_u64() != id {
+                return;
+            }
+            let Some(shell) = shell.upgrade() else {
+                return;
+            };
+            shell.update(cx, |shell, cx| {
+                let ours = shell
+                    .surfaces
+                    .settings_dialog
+                    .as_ref()
+                    .is_some_and(|dialog| dialog.window.as_u64() == id);
+                if ours {
+                    shell.surfaces.settings_dialog = None;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
         view
     });
     cx.spawn(async move |_| {

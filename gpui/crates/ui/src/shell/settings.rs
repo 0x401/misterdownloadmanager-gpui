@@ -42,6 +42,10 @@ fn note_line(t: &Tokens, text: &str) -> impl IntoElement {
 pub(crate) struct SettingsDialog {
     pub(crate) kind: SettingsDialogKind,
     pub(crate) focus: FocusHandle,
+    /// The window that opened it. The settings window and the main window
+    /// share this shell, so the dialog is drawn only by the one that asked
+    /// for it — not a second time over the download list.
+    pub(crate) window: WindowId,
 }
 
 #[allow(dead_code)] // CategoryEdit / CategoryDelete wait for the category menu's return
@@ -660,14 +664,25 @@ impl Shell {
         self.surfaces.settings_dialog = Some(SettingsDialog {
             kind: SettingsDialogKind::Addresses { input },
             focus,
+            window: window.window_handle().window_id(),
         });
         cx.notify();
     }
 
     /// The title of a dialog opened for `kind`, then focused like the others.
-    fn show_settings_dialog(&mut self, kind: SettingsDialogKind, cx: &mut Context<Self>) {
+    /// `window` is where it is drawn: the one that opened it.
+    fn show_settings_dialog(
+        &mut self,
+        kind: SettingsDialogKind,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
         let focus = cx.focus_handle();
-        self.surfaces.settings_dialog = Some(SettingsDialog { kind, focus });
+        self.surfaces.settings_dialog = Some(SettingsDialog {
+            kind,
+            focus,
+            window: window.window_handle().window_id(),
+        });
         cx.notify();
     }
 
@@ -695,7 +710,7 @@ impl Shell {
                 cx.notify()
             },
         );
-        self.show_settings_dialog(kind(input, vec![sub]), cx);
+        self.show_settings_dialog(kind(input, vec![sub]), window, cx);
     }
 
     /// Trackers → Add trackers... (#3073).
@@ -743,6 +758,7 @@ impl Shell {
         &mut self,
         id: u64,
         tracker: &str,
+        window: &Window,
         cx: &mut Context<Self>,
     ) {
         self.show_settings_dialog(
@@ -750,6 +766,7 @@ impl Shell {
                 id,
                 tracker: tracker.to_owned(),
             },
+            window,
             cx,
         );
     }
@@ -853,6 +870,7 @@ impl Shell {
                 was: share,
                 _subs: subs,
             },
+            window,
             cx,
         );
         cx.notify();
@@ -890,6 +908,7 @@ impl Shell {
                 input,
                 _subs: vec![sub],
             },
+            window,
             cx,
         );
         cx.notify();
@@ -960,6 +979,7 @@ impl Shell {
                 opened: self.settings.capture_opened,
             },
             focus,
+            window: window.window_handle().window_id(),
         });
         cx.notify();
     }
@@ -981,6 +1001,7 @@ impl Shell {
                 sites,
             },
             focus,
+            window: window.window_handle().window_id(),
         });
         cx.notify();
     }
@@ -994,6 +1015,7 @@ impl Shell {
         self.surfaces.settings_dialog = Some(SettingsDialog {
             kind: SettingsDialogKind::TestBrowser { checks },
             focus,
+            window: window.window_handle().window_id(),
         });
         cx.notify();
     }
@@ -1433,6 +1455,7 @@ impl Shell {
                                 name,
                                 share: share.unwrap(),
                             },
+                            window: window.window_handle().window_id(),
                         };
                         self.surfaces.settings_dialog = Some(dialog);
                         cx.notify();
@@ -1468,6 +1491,16 @@ impl Shell {
             .unwrap_or_else(|| self.focus.clone());
         window.focus(&focus, cx);
         cx.notify();
+    }
+
+    /// The settings dialog, when `window` is the one that opened it: the
+    /// settings window and the main window share this shell, so each draws
+    /// only what was asked for from itself.
+    pub(crate) fn settings_dialog_for(&self, window: &Window) -> Option<&SettingsDialog> {
+        self.surfaces
+            .settings_dialog
+            .as_ref()
+            .filter(|dialog| dialog.window == window.window_handle().window_id())
     }
 
     pub(crate) fn settings_dialog_view(
@@ -2435,6 +2468,7 @@ impl Shell {
                                 dont_show: kept,
                             },
                             focus,
+                            window: window.window_handle().window_id(),
                         });
                         cx.notify();
                     }
@@ -2603,6 +2637,7 @@ impl Shell {
                 scroll: ScrollHandle::default(),
             },
             focus,
+            window: window.window_handle().window_id(),
         });
         cx.notify();
     }

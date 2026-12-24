@@ -878,6 +878,7 @@
 	This year	今年
 	Thread: {thread}\nWhere: {where}\n\n{payload}\n\n{backtrace}	线程：{thread}\n位置：{where}\n\n{payload}\n\n{backtrace}
 	Thursday	星期四
+	Thumbnail only	仅缩略图
 	Time	时间
 	time	时间
 	Time left	剩余时间

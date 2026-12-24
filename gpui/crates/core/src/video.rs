@@ -600,14 +600,15 @@ impl VideoHub {
                         // ask for the actual program instead: a chosen copy, our
                         // install, or the system's (Homebrew on macOS).
                         let can_merge = mdm_tools::ffmpeg::installed(&tools).is_some();
-                        // "Subtitles only" last when the page has subtitles
-                        // (#2542); never in the browser's quality menu, whose
-                        // choice downloads at once with no subtitles chosen.
+                        // The lines that save no video or sound last: "Thumbnail
+                        // only" (#3524), then "Subtitles only" when the page has
+                        // subtitles (#2542); never in the browser's quality menu,
+                        // whose choice downloads at once with none chosen.
                         let choices = mdm_tools::resolve::choices(&video, can_merge);
                         let choices = if browser_menu {
                             choices
                         } else {
-                            mdm_tools::resolve::with_subtitles_only(choices, &video)
+                            mdm_tools::resolve::with_lines_alone(choices, &video)
                         };
                         let qualities = choices
                             .into_iter()

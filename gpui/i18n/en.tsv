@@ -876,6 +876,7 @@
 	This year	This year
 	Thread: {thread}\nWhere: {where}\n\n{payload}\n\n{backtrace}	Thread: {thread}\nWhere: {where}\n\n{payload}\n\n{backtrace}
 	Thursday	Thursday
+	Thumbnail only	Thumbnail only
 	Time	Time
 	time	time
 	Time left	Time left

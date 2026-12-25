@@ -3769,6 +3769,14 @@ mod tests {
     async fn a_torrent_without_peers_shows_no_speed() {
         let pair = Pair::new().await;
         let mut item = pair.download(false).await;
+        // Its files are checked first, however long a busy computer takes; the time left shown
+        // then is the check's.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while pair.session.stats(&pair.hash).unwrap().phase == Phase::Checking {
+            assert!(std::time::Instant::now() < deadline, "never checked");
+            // sleep-ok: a pause between polls, under the deadline above
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
         let until = std::time::Instant::now() + std::time::Duration::from_secs(2);
         while std::time::Instant::now() < until {
             item.poll();
@@ -3958,11 +3966,8 @@ mod tests {
         })
         .await
         .unwrap();
-        assert!(
-            crate::dialogs::told()
-                .iter()
-                .any(|(title, text)| *title == "Delete" && text.contains(&name))
-        );
+        let ours = crate::dialogs::told_with(&name);
+        assert!(ours.iter().any(|(title, _)| *title == "Delete"));
         assert_eq!(std::fs::read(file).unwrap(), b"keep metadata");
     }
 
@@ -4381,12 +4386,7 @@ mod tests {
         assert!(over.await.unwrap());
         assert_eq!(t.left(), ["a.bin", "b.bin", "sub/c.bin"]);
         assert!(!host.recording_deletes() && !host.unwritten_deletes());
-        // Other tests' messages may be there too: they are put back.
-        let (ours, others): (Vec<_>, Vec<_>) = (crate::dialogs::told().into_iter())
-            .partition(|(_, text)| text.contains("The one that broke"));
-        others
-            .into_iter()
-            .for_each(|(t, text)| crate::dialogs::tell(t, text));
+        let ours = crate::dialogs::told_with("The one that broke");
         assert_eq!(ours.len(), 1);
     }
 

@@ -6224,6 +6224,220 @@ pub fn process_alive(pid: u32) -> bool {
     unsafe { libc::kill(pid as libc::pid_t, 0) == 0 }
 }
 
+/// The socket of the X11 connection winit opened ([`remember_x11_connection`]), for
+/// [`wait_without_window`].
+#[cfg(target_os = "linux")]
+static X11_CONNECTION: std::sync::OnceLock<libc::c_int> = std::sync::OnceLock::new();
+
+/// Linux, X11 (XWayland too): the crash monitor's report window is open on `display` (eframe's
+/// creation context); its connection is closed once the window is ([`wait_without_window`]).
+#[cfg(target_os = "linux")]
+#[allow(unsafe_code)]
+pub fn remember_x11_connection(display: &impl raw_window_handle::HasDisplayHandle) {
+    let Ok(raw_window_handle::RawDisplayHandle::Xlib(h)) =
+        display.display_handle().map(|h| h.as_raw())
+    else {
+        return;
+    };
+    let Some(dpy) = h.display else { return };
+    // SAFETY: NUL-terminated names; RTLD_NOLOAD only finds the library winit already loaded.
+    let number = unsafe {
+        let lib = libc::dlopen(
+            c"libX11.so.6".as_ptr(),
+            libc::RTLD_LAZY | libc::RTLD_LOCAL | libc::RTLD_NOLOAD,
+        );
+        if lib.is_null() {
+            return;
+        }
+        libc::dlsym(lib, c"XConnectionNumber".as_ptr())
+    };
+    if number.is_null() {
+        return;
+    }
+    type ConnectionNumber = unsafe extern "C" fn(*mut std::ffi::c_void) -> libc::c_int;
+    // SAFETY: the symbol is Xlib's XConnectionNumber, of this signature (Xlib.h).
+    let number = unsafe { std::mem::transmute::<*mut std::ffi::c_void, ConnectionNumber>(number) };
+    // SAFETY: winit's display, open for the program's life.
+    let _ = X11_CONNECTION.set(unsafe { number(dpy.as_ptr()) });
+}
+
+/// Wait for `later` (the crash monitor's thread that hears MDM) once the report window is closed.
+/// eframe keeps winit's event loop, and its connection to the X server, for the thread's life.
+/// winit asked there for every movement of the mouse; nothing reads them now, and the X server
+/// would keep them all. So the connection ends here. (Wayland sends nothing to a program without
+/// a window that would pile up.)
+#[cfg(all(unix, not(target_os = "macos")))]
+#[cfg_attr(target_os = "linux", allow(unsafe_code))]
+pub fn wait_without_window(later: std::thread::JoinHandle<()>) -> std::thread::Result<()> {
+    #[cfg(target_os = "linux")]
+    if let Some(socket) = X11_CONNECTION.get() {
+        // SAFETY: a socket's number; it stays open (Xlib's), only its connection ends. Nothing
+        // calls Xlib any more: the windows are gone, and the process ends by `exit_now`.
+        unsafe { libc::shutdown(*socket, libc::SHUT_RDWR) };
+    }
+    later.join()
+}
+
+/// The program in front before the crash monitor's report window ([`macos_remember_front`]), by its
+/// process; 0: none known.
+#[cfg(target_os = "macos")]
+static FRONT_BEFORE: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+
+/// Remember the program in front, called before the crash monitor's report window takes its place;
+/// `parent` (MDM) when macOS names none, or the monitor itself.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn macos_remember_front(parent: u32) {
+    use objc2::msg_send;
+    use objc2::rc::autoreleasepool;
+    use objc2::runtime::AnyObject;
+    use objc2_app_kit::NSWorkspace;
+
+    let front: i32 = autoreleasepool(|_| {
+        let workspace = NSWorkspace::sharedWorkspace();
+        // SAFETY: `frontmostApplication` is an NSRunningApplication or nil, alive in this pool.
+        unsafe {
+            let app: *mut AnyObject = msg_send![&*workspace, frontmostApplication];
+            if app.is_null() {
+                0
+            } else {
+                msg_send![app, processIdentifier]
+            }
+        }
+    });
+    let own = std::process::id().cast_signed();
+    let front = if front > 0 && front != own {
+        front
+    } else {
+        parent.cast_signed()
+    };
+    FRONT_BEFORE.store(front, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Ask macOS to bring the program of [`macos_remember_front`] to the front; whether it still runs.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+fn macos_front_back() -> bool {
+    use objc2::msg_send;
+    use objc2::rc::autoreleasepool;
+    use objc2::runtime::{AnyClass, AnyObject, Bool};
+
+    let pid = FRONT_BEFORE.load(std::sync::atomic::Ordering::Relaxed);
+    let Some(class) = AnyClass::get(c"NSRunningApplication").filter(|_| pid > 0) else {
+        return false;
+    };
+    autoreleasepool(|_| {
+        // SAFETY: on the main thread; the answer is an NSRunningApplication or nil, alive in this
+        // pool, and no option is set.
+        unsafe {
+            let app: *mut AnyObject =
+                msg_send![class, runningApplicationWithProcessIdentifier: pid];
+            if app.is_null() {
+                return false;
+            }
+            let _: Bool = msg_send![app, activateWithOptions: 0usize];
+        }
+        true
+    })
+}
+
+/// Wait for `later` (the crash monitor's thread that hears MDM) once the report window is closed:
+/// MDM's second icon leaves the Dock, the program used before comes to the front, and the system's
+/// events are still answered (else macOS calls the monitor "not responding", and it could hold up
+/// a logout). Keys aren't: Cmd+Q as the window closes would end the monitor, not MDM. Sleeps until
+/// an event or the thread's end.
+#[cfg(target_os = "macos")]
+pub fn wait_without_window(later: std::thread::JoinHandle<()>) -> std::thread::Result<()> {
+    use objc2::MainThreadMarker;
+    use objc2::rc::autoreleasepool;
+    use objc2_app_kit::{NSApplication, NSEventMask, NSEventType};
+    use objc2_foundation::{NSDate, NSString};
+
+    let Some(mtm) = MainThreadMarker::new() else {
+        return later.join();
+    };
+    let app = NSApplication::sharedApplication(mtm);
+    // NSDefaultRunLoopMode's own value.
+    let mode = NSString::from_str("kCFRunLoopDefaultMode");
+    // The next event until `until`, answered.
+    let serve = |until: &NSDate| {
+        autoreleasepool(|_| {
+            let next = app.nextEventMatchingMask_untilDate_inMode_dequeue(
+                NSEventMask::Any,
+                Some(until),
+                &mode,
+                true,
+            );
+            if let Some(event) = next
+                && !matches!(event.r#type(), NSEventType::KeyDown | NSEventType::KeyUp)
+            {
+                app.sendEvent(&event);
+            }
+        });
+    };
+    // The front goes back to the program that had it, by events, and only then does the monitor
+    // hide and leave the Dock. Hiding alone leaves the choice to macOS, which kept the monitor in
+    // front, without a window: MDM got no key.
+    if app.isActive() && !macos_front_back() {
+        tracing::warn!("crash monitor: the program used before it is gone");
+    }
+    let given_up = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    while app.isActive() && std::time::Instant::now() < given_up {
+        serve(&NSDate::dateWithTimeIntervalSinceNow(0.05));
+    }
+    if app.isActive() {
+        tracing::warn!("crash monitor: macOS keeps it in front");
+    }
+    app.hide(None);
+    macos_show_in_dock(false);
+    let (tell, told) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tell.send(later.join());
+        macos_wake_main_loop();
+    });
+    loop {
+        match told.try_recv() {
+            Ok(ended) => return ended,
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => return Ok(()),
+            Err(std::sync::mpsc::TryRecvError::Empty) => {}
+        }
+        serve(&NSDate::distantFuture());
+    }
+}
+
+/// An empty event for the main thread, from any thread: it wakes [`wait_without_window`], and is
+/// kept for it when it isn't waiting yet.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+fn macos_wake_main_loop() {
+    use objc2::rc::autoreleasepool;
+    use objc2::runtime::AnyObject;
+    use objc2::{class, msg_send};
+    use objc2_app_kit::{NSEvent, NSEventModifierFlags, NSEventType};
+    use objc2_foundation::NSPoint;
+
+    autoreleasepool(|_| {
+        let event = NSEvent::otherEventWithType_location_modifierFlags_timestamp_windowNumber_context_subtype_data1_data2(
+            NSEventType::ApplicationDefined,
+            NSPoint::new(0.0, 0.0),
+            NSEventModifierFlags::empty(),
+            0.0,
+            0,
+            None,
+            0,
+            0,
+            0,
+        );
+        let Some(event) = event else { return };
+        // SAFETY: the shared application exists (its loop has run); AppKit allows
+        // postEvent:atStart: from any thread, with an event it keeps.
+        unsafe {
+            let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+            let _: () = msg_send![app, postEvent: &*event, atStart: false];
+        }
+    });
+}
+
 /// The OpenGL driver in its own words, for the log and the crash reports (#280): its renderer
 /// (the graphics card) and version (Mesa's carries its own: "4.6 (Core Profile) Mesa 24.0.5").
 /// Windows: win32.rs.
@@ -10986,6 +11200,419 @@ mod mac_drag {
         let time = app.currentEvent().map_or(0.0, |e| e.timestamp());
         if let Some(up) = mouse_event(&window, NSEventType::LeftMouseUp, time, 0.0) {
             app.postEvent_atStart(&up, false);
+        }
+    }
+}
+
+/// macOS: the system's Quick Look panel, for the file selected in the list (quicklook.rs says
+/// when; discussion #3563).
+///
+/// AppKit has one such panel per app. It takes its file from the first object along the main
+/// window's chain of responders that offers to control it: [`Controller`], put behind MDM's main
+/// window. It is the key window while it is open, so it answers its own keys; those it has no
+/// use for come back to the controller, which sends the arrows on to the list.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub mod quick_look {
+    use std::cell::{Cell, OnceCell, RefCell};
+    use std::path::Path;
+    use std::ptr::NonNull;
+    use std::time::{Duration, Instant};
+
+    use crate::quicklook::{HeldSpace, Sent};
+    use objc2::rc::Retained;
+    use objc2::runtime::{NSObjectProtocol, ProtocolObject};
+    use objc2::{DefinedClass as _, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
+    use objc2_app_kit::{
+        NSApplication, NSApplicationWillHideNotification, NSEvent, NSEventMask,
+        NSEventModifierFlags, NSEventType, NSResponder, NSWindow, NSWindowDelegate,
+        NSWindowWillMiniaturizeNotification,
+    };
+    use objc2_foundation::{NSInteger, NSNotification, NSNotificationCenter, NSString, NSURL};
+    use objc2_quick_look_ui::{
+        QLPreviewItem, QLPreviewPanel, QLPreviewPanelDataSource, QLPreviewPanelDelegate,
+    };
+
+    /// Virtual key codes (HIToolbox's Events.h): places on the keyboard, the same in every layout.
+    const SPACE: u16 = 49;
+    const ESCAPE: u16 = 53;
+    /// Home, Page Up, End, Page Down, Down, Up: what moves the list's selection.
+    const MOVES: [u16; 6] = [115, 116, 119, 121, 125, 126];
+
+    /// What the controller holds.
+    #[derive(Default)]
+    pub struct Ivars {
+        /// The file on show; none: MDM offers nothing to the panel.
+        file: RefCell<Option<Retained<NSURL>>>,
+        /// The panel is MDM's to fill.
+        controls: Cell<bool>,
+        /// The Space it opened or closed on.
+        held: RefCell<HeldSpace>,
+        /// Since when the panel owes its word that it shows `file` ([`say`]).
+        unsaid: Cell<Option<Instant>>,
+        ctx: RefCell<Option<egui::Context>>,
+    }
+
+    define_class!(
+        // SAFETY: NSResponder may be subclassed, and Controller doesn't implement Drop.
+        #[unsafe(super(NSResponder))]
+        #[thread_kind = MainThreadOnly]
+        #[name = "MDMQuickLook"]
+        #[ivars = Ivars]
+        pub struct Controller;
+
+        unsafe impl NSObjectProtocol for Controller {}
+
+        /// The panel's search for a controller (QLPreviewPanelController, an informal protocol).
+        impl Controller {
+            #[unsafe(method(acceptsPreviewPanelControl:))]
+            fn accepts(&self, _panel: Option<&QLPreviewPanel>) -> bool {
+                self.ivars().file.borrow().is_some()
+            }
+
+            #[unsafe(method(beginPreviewPanelControl:))]
+            fn begins(&self, panel: Option<&QLPreviewPanel>) {
+                self.ivars().controls.set(true);
+                if let Some(panel) = panel {
+                    // SAFETY: the panel is this controller's from here to `ends`, and the
+                    // controller lives as long as MDM (`CONTROLLER`), so neither outlives it.
+                    unsafe {
+                        panel.setDataSource(Some(ProtocolObject::from_ref(self)));
+                        panel.setDelegate(Some(self));
+                    }
+                }
+            }
+
+            /// Closed, or the system gives the panel to another window.
+            #[unsafe(method(endPreviewPanelControl:))]
+            fn ends(&self, panel: Option<&QLPreviewPanel>) {
+                let mine = self.ivars();
+                mine.controls.set(false);
+                mine.held.borrow_mut().turned();
+                mine.unsaid.set(None);
+                if let Some(panel) = panel {
+                    // SAFETY: as in `begins`; the panel is still this controller's in here.
+                    unsafe {
+                        panel.setDataSource(None);
+                        panel.setDelegate(None);
+                    }
+                }
+                tracing::info!("Quick Look: closed");
+                // The window learns of it (quicklook.rs `tend`), whoever closed it.
+                let ctx = mine.ctx.borrow().clone();
+                if let Some(ctx) = ctx {
+                    ctx.request_repaint();
+                }
+            }
+        }
+
+        impl Controller {
+            /// MDM is about to hide (Cmd+H) or a window of its to go to the Dock. The panel goes
+            /// first: with it open macOS showed MDM's windows again at once after Cmd+H, and it
+            /// stayed on the screen by itself without the minimized window, which draws nothing
+            /// and so can't close it.
+            #[unsafe(method(mdmLeaves:))]
+            fn leaves(&self, _note: Option<&NSNotification>) {
+                if self.ivars().controls.get()
+                    && let Some(panel) = existing(self.mtm())
+                {
+                    panel.orderOut(None);
+                }
+            }
+        }
+
+        unsafe impl QLPreviewPanelDataSource for Controller {
+            #[unsafe(method(numberOfPreviewItemsInPreviewPanel:))]
+            fn count(&self, _panel: Option<&QLPreviewPanel>) -> NSInteger {
+                self.ivars().file.borrow().is_some().into()
+            }
+
+            #[unsafe(method_id(previewPanel:previewItemAtIndex:))]
+            fn item(
+                &self,
+                _panel: Option<&QLPreviewPanel>,
+                _index: NSInteger,
+            ) -> Option<Retained<ProtocolObject<dyn QLPreviewItem>>> {
+                let file = self.ivars().file.borrow().clone();
+                file.map(ProtocolObject::from_retained)
+            }
+        }
+
+        unsafe impl NSWindowDelegate for Controller {}
+
+        unsafe impl QLPreviewPanelDelegate for Controller {
+            /// A key or click the panel has no use for.
+            #[unsafe(method(previewPanel:handleEvent:))]
+            fn unused(&self, panel: Option<&QLPreviewPanel>, event: Option<&NSEvent>) -> bool {
+                self.take_unused(panel, event)
+            }
+        }
+    );
+
+    impl Controller {
+        /// A key the panel left over: Space and Esc close it, the keys that move the list's
+        /// selection go on to the list. True: used.
+        fn take_unused(&self, panel: Option<&QLPreviewPanel>, event: Option<&NSEvent>) -> bool {
+            let (Some(panel), Some(event)) = (panel, event) else {
+                return false;
+            };
+            let down = event.r#type() == NSEventType::KeyDown;
+            if !down && event.r#type() != NSEventType::KeyUp {
+                return false;
+            }
+            let held = NSEventModifierFlags::Command
+                | NSEventModifierFlags::Option
+                | NSEventModifierFlags::Control
+                | NSEventModifierFlags::Shift;
+            if event.modifierFlags().intersects(held) {
+                return false;
+            }
+            match event.keyCode() {
+                // The panel closes on these by itself; should a macOS leave them to its
+                // delegate, they do the same.
+                SPACE | ESCAPE if down && !event.isARepeat() => {
+                    panel.orderOut(None);
+                    true
+                }
+                key if MOVES.contains(&key) => {
+                    let app = NSApplication::sharedApplication(self.mtm());
+                    let Some(view) = app.mainWindow().and_then(|w| w.contentView()) else {
+                        return false;
+                    };
+                    if down {
+                        view.keyDown(event);
+                    } else {
+                        view.keyUp(event);
+                    }
+                    true
+                }
+                _ => false,
+            }
+        }
+    }
+
+    thread_local! {
+        /// Made at the first Space and kept: neither the window nor the panel keeps it.
+        static CONTROLLER: OnceCell<Retained<Controller>> = const { OnceCell::new() };
+    }
+
+    fn controller(mtm: MainThreadMarker) -> Retained<Controller> {
+        CONTROLLER.with(|c| {
+            c.get_or_init(|| {
+                let this = Controller::alloc(mtm).set_ivars(Ivars::default());
+                // SAFETY: NSResponder's init, on the object just allocated with its ivars set.
+                let this: Retained<Controller> = unsafe { msg_send![super(this), init] };
+                end_held_space(&this);
+                // SAFETY: `leaves` takes a notification, and the controller lives as long as MDM.
+                unsafe {
+                    let center = NSNotificationCenter::defaultCenter();
+                    for name in [
+                        NSApplicationWillHideNotification,
+                        NSWindowWillMiniaturizeNotification,
+                    ] {
+                        center.addObserver_selector_name_object(
+                            &this,
+                            sel!(mdmLeaves:),
+                            Some(name),
+                            None,
+                        );
+                    }
+                }
+                this
+            })
+            .clone()
+        })
+    }
+
+    /// From now on a Space held down since the panel opened or closed sends nothing more, but
+    /// for its release to a window of MDM's ([`HeldSpace`]).
+    fn end_held_space(controller: &Retained<Controller>) {
+        let controller = controller.clone();
+        let look = block2::RcBlock::new(move |event: NonNull<NSEvent>| -> *mut NSEvent {
+            // SAFETY: AppKit hands the block a live event.
+            let key = unsafe { event.as_ref() };
+            if key.keyCode() == SPACE {
+                let sent = if key.r#type() == NSEventType::KeyUp {
+                    Sent::Up
+                } else if key.isARepeat() {
+                    Sent::Repeat
+                } else {
+                    Sent::Down
+                };
+                // A key goes to the key window.
+                let panel = existing(controller.mtm()).is_some_and(|p| p.isKeyWindow());
+                let kept = controller.ivars().held.borrow_mut().keeps(sent, panel);
+                tracing::debug!("Quick Look: Space {sent:?}, kept from the windows: {kept}");
+                if kept {
+                    return std::ptr::null_mut();
+                }
+            }
+            event.as_ptr()
+        });
+        // SAFETY: the block returns the event it was given or null, as AppKit asks.
+        let monitor = unsafe {
+            NSEvent::addLocalMonitorForEventsMatchingMask_handler(
+                NSEventMask::KeyDown | NSEventMask::KeyUp,
+                &look,
+            )
+        };
+        // Watches as long as MDM runs, as the controller does.
+        std::mem::forget(monitor);
+    }
+
+    /// Whether `controller` is where [`stand_behind`] puts it.
+    fn stands_behind(window: &NSWindow, controller: &Controller) -> bool {
+        let me: &NSResponder = controller;
+        // SAFETY: a plain getter, on the main thread; what stands there lives as long as the
+        // window, or as MDM (the controller).
+        let next = unsafe { window.nextResponder() };
+        next.as_deref().is_some_and(|n| std::ptr::eq(n, me))
+    }
+
+    /// `controller` at the end of `window`'s chain of responders, where the panel finds it.
+    fn stand_behind(window: &NSWindow, controller: &Controller) {
+        if stands_behind(window, controller) {
+            return;
+        }
+        // SAFETY: a window's next responder isn't retained: the controller lives as long as MDM,
+        // and what stood there before it is the window's own, as it was.
+        unsafe {
+            let next = window.nextResponder();
+            let me: &NSResponder = controller;
+            controller.setNextResponder(next.as_deref());
+            window.setNextResponder(Some(me));
+        }
+    }
+
+    /// The file the panel says it shows.
+    fn current(panel: &QLPreviewPanel) -> Option<String> {
+        // SAFETY: plain getters, on the main thread (the panel can't be had elsewhere).
+        let url = unsafe { panel.currentPreviewItem()?.previewItemURL()? };
+        Some(url.path()?.to_string())
+    }
+
+    /// How long the panel may take to turn to another file, before the log says it didn't.
+    const TURN_WITHIN: Duration = Duration::from_secs(5);
+
+    /// Logs the file on show in the panel's own word, which the macOS checks read
+    /// (tools/lab/macos). The panel turns to a new file some time after it is told to, and
+    /// names the old one until then: asked again until it names the new one.
+    fn say(panel: &QLPreviewPanel, mine: &Ivars) {
+        let Some(since) = mine.unsaid.get() else {
+            return;
+        };
+        let file = mine.file.borrow().clone();
+        let file = file.and_then(|f| f.path()).map(|p| p.to_string());
+        let shows = current(panel);
+        if shows.is_some() && shows == file {
+            mine.unsaid.set(None);
+            tracing::info!("Quick Look: shows \"{}\"", shows.unwrap_or_default());
+        } else if since.elapsed() >= TURN_WITHIN {
+            mine.unsaid.set(None);
+            tracing::warn!("Quick Look: told to show {file:?}, the panel still names {shows:?}");
+        } else if let Some(ctx) = mine.ctx.borrow().as_ref() {
+            ctx.request_repaint_after(Duration::from_millis(100));
+        }
+    }
+
+    /// The shared panel, if this app has made it.
+    fn existing(mtm: MainThreadMarker) -> Option<Retained<QLPreviewPanel>> {
+        // SAFETY: plain class getters, on the main thread.
+        unsafe {
+            QLPreviewPanel::sharedPreviewPanelExists(mtm)
+                .then(|| QLPreviewPanel::sharedPreviewPanel(mtm))
+                .flatten()
+        }
+    }
+
+    pub struct SystemPanel;
+
+    impl crate::quicklook::Panel for SystemPanel {
+        fn show(&mut self, ctx: &egui::Context, file: &Path) -> bool {
+            let Some(mtm) = MainThreadMarker::new() else {
+                return false;
+            };
+            let Some(path) = file.to_str() else {
+                return false;
+            };
+            // SAFETY: the shared panel, on the main thread.
+            let Some(panel) = (unsafe { QLPreviewPanel::sharedPreviewPanel(mtm) }) else {
+                tracing::warn!("Quick Look: the system gives no panel");
+                return false;
+            };
+            let controller = controller(mtm);
+            let mine = controller.ivars();
+            // Known to be a file: asked of the disk, `fileURLWithPath:` would wait for it here.
+            let url = NSURL::fileURLWithPath_isDirectory(&NSString::from_str(path), false);
+            mine.file.replace(Some(url));
+            mine.ctx.replace(Some(ctx.clone()));
+            if !(mine.controls.get() && panel.isVisible()) {
+                let app = NSApplication::sharedApplication(mtm);
+                let Some(window) = app.mainWindow().or_else(|| app.keyWindow()) else {
+                    tracing::warn!("Quick Look: no window of MDM's is in front");
+                    mine.file.replace(None);
+                    return false;
+                };
+                stand_behind(&window, &controller);
+                mine.held.borrow_mut().turned();
+                // SAFETY: on the main thread, with the controller in place.
+                unsafe { panel.updateController() };
+                panel.makeKeyAndOrderFront(None);
+                if !mine.controls.get() {
+                    tracing::warn!("Quick Look: the panel didn't take MDM's file");
+                    mine.file.replace(None);
+                    panel.orderOut(None);
+                    return false;
+                }
+            }
+            // SAFETY: the panel is the controller's now, which is what a reload asks for.
+            unsafe { panel.reloadData() };
+            mine.unsaid.set(Some(Instant::now()));
+            say(&panel, mine);
+            true
+        }
+
+        fn close(&mut self) {
+            let Some(mtm) = MainThreadMarker::new() else {
+                return;
+            };
+            if let Some(panel) = existing(mtm)
+                && panel.isVisible()
+            {
+                panel.orderOut(None);
+            }
+            controller(mtm).ivars().file.replace(None);
+            // AppKit gives the keys to the window in front by itself; this is for a panel that
+            // went without them being given on.
+            let app = NSApplication::sharedApplication(mtm);
+            if app.isActive()
+                && !app.isHidden()
+                && app.keyWindow().is_none()
+                && let Some(window) = app.mainWindow()
+            {
+                window.makeKeyWindow();
+            }
+        }
+
+        fn is_open(&self) -> bool {
+            let Some(mtm) = MainThreadMarker::new() else {
+                return false;
+            };
+            existing(mtm).is_some_and(|panel| {
+                let controller = controller(mtm);
+                let app = NSApplication::sharedApplication(mtm);
+                // Another window of MDM's in front (Options, a new download's): the panel floats
+                // above them all and would hide it, and AppKit leaves it there.
+                let elsewhere = app
+                    .mainWindow()
+                    .is_some_and(|w| !stands_behind(&w, &controller));
+                let open = controller.ivars().controls.get() && !elsewhere && panel.isVisible();
+                if open {
+                    // Asked at every tick while it is open: the time to hear its word.
+                    say(&panel, controller.ivars());
+                }
+                open
+            })
         }
     }
 }

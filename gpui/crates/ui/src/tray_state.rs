@@ -98,7 +98,11 @@ pub fn shell_is_running() -> bool {
 /// Refresh the figures from the process-wide engines while no window exists.
 /// Downloads and the menu both keep working after the last window closes.
 pub fn poll_hidden_engines() {
-    if shell_is_running() {
+    // While a list window is open its shell owns the rows and the list file.
+    // This snapshot is a copy for the menu bar, so writing it back would put a
+    // stale list over the window's — and polling the jobs from both sides
+    // would corrupt the rates the window shows.
+    if crate::has_main_window() || shell_is_running() {
         return;
     }
     let engines = engine();

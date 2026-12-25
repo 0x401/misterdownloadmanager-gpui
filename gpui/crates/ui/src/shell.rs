@@ -1910,14 +1910,19 @@ impl Shell {
         }
 
         // The rows the engine drives are refreshed on this loop; nothing else
-        // wakes the window while a download runs.
-        cx.spawn(async move |this, cx| {
+        // wakes the window while a download runs. It holds the window it was
+        // opened in (`spawn_in`), not the Shell's own "current window": the New
+        // Task window shares this Shell, so its frames make it the Shell's
+        // current window for as long as it is open, and once it closes
+        // `update_in` would find none and end this loop for good — the list
+        // would freeze while the engine kept downloading.
+        cx.spawn_in(window, async move |this, cx| {
             loop {
                 cx.background_executor()
                     .timer(std::time::Duration::from_millis(120))
                     .await;
-                if this
-                    .update_in(cx, |shell, window, cx| {
+                let stepped = cx.update(|window, app| {
+                    this.update(app, |shell, cx| {
                         // Links from another launch join the queue like any
                         // other download; the shell owns the whole pipeline.
                         for url in crate::take_links() {
@@ -1995,8 +2000,10 @@ impl Shell {
                         }
                         shell.save_bounds_if_dirty();
                     })
-                    .is_err()
-                {
+                    .is_ok()
+                });
+                // The window or the shell is gone: nothing left to tick.
+                if !matches!(stepped, Ok(true)) {
                     break;
                 }
             }

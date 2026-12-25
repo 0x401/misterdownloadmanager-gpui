@@ -137,10 +137,13 @@ pub(crate) fn element(
                 continue;
             };
             let torrent_info = if task.torrent_id.is_some() || task.torrent_hash.is_some() {
+                // Ticked files only: unticking some of a torrent's files in
+                // the Add dialog or the Files tab leaves the others out of the
+                // download, and the row says how many it actually fetches.
                 let count = task
                     .torrent_id
                     .and_then(|job| state.torrent.as_ref().and_then(|hub| hub.swarm(job)))
-                    .map(|swarm| swarm.files.len())
+                    .map(|swarm| swarm.files.iter().filter(|file| file.chosen).count())
                     .or_else(|| task.torrent_files.as_ref().map(|files| files.len()))
                     .unwrap_or(0);
                 Some((task.torrent_id.unwrap_or(0), count))

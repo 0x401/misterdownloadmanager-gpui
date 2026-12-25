@@ -87,29 +87,65 @@ fn divider(t: &Tokens) -> AnyElement {
         .into_any_element()
 }
 
+/// One settings section: a 124px right-aligned title column beside the rows.
+///
+/// The title shares a flex line with the *first* row rather than sitting in a
+/// column of its own, so it always centres on that row's text: rows differ in
+/// height (a check row is ~16px, a labelled input row is taller), which a fixed
+/// top padding cannot line up with both.
 fn form_group(t: &Tokens, title: impl Into<SharedString>, rows: Vec<AnyElement>) -> AnyElement {
-    h_flex()
-        .w_full()
-        .items_start()
-        .gap(px(16.))
-        .child(
-            div()
-                .w(px(124.))
-                .flex_shrink_0()
-                .pt(px(1.))
-                .text_right()
-                .text_size(rems(0.8125))
-                .font_semibold()
-                .text_color(t.text_primary)
-                .child(title.into()),
-        )
-        .child(
-            v_flex()
-                .flex_1()
-                .min_w_0()
-                .gap(px(12.))
-                .children(rows),
-        )
+    form_group_aligned(t, title, rows, true)
+}
+
+/// Like [`form_group`], for sections whose first row is a tall block (a helper
+/// card with a name line, a status line and buttons): the title then lines up
+/// with the block's first line instead of its middle.
+fn form_group_top(t: &Tokens, title: impl Into<SharedString>, rows: Vec<AnyElement>) -> AnyElement {
+    form_group_aligned(t, title, rows, false)
+}
+
+fn form_group_aligned(
+    t: &Tokens,
+    title: impl Into<SharedString>,
+    rows: Vec<AnyElement>,
+    centre_title: bool,
+) -> AnyElement {
+    let title = div()
+        .w(px(124.))
+        .flex_shrink_0()
+        .text_right()
+        .text_size(rems(0.8125))
+        .font_semibold()
+        .text_color(t.text_primary)
+        .child(title.into());
+    let title = if centre_title { title } else { title.pt(px(3.)) };
+    let header = || {
+        let header = h_flex().w_full().gap(px(16.));
+        if centre_title {
+            header.items_center()
+        } else {
+            header.items_start()
+        }
+    };
+
+    let mut rows = rows.into_iter();
+    let mut group = v_flex().w_full().gap(px(12.));
+    match rows.next() {
+        Some(first) => {
+            group = group.child(header().child(title).child(div().flex_1().min_w_0().child(first)));
+        }
+        None => {
+            group = group.child(header().child(title));
+        }
+    }
+    group
+        .children(rows.map(|row| {
+            h_flex()
+                .w_full()
+                .gap(px(16.))
+                .child(div().w(px(124.)).flex_shrink_0())
+                .child(div().flex_1().min_w_0().child(row))
+        }))
         .into_any_element()
 }
 
@@ -2255,7 +2291,7 @@ impl Shell {
             divider(&t),
             browser_actions,
             divider(&t),
-            form_group(&t, tr("Helpers"), helpers),
+            form_group_top(&t, tr("Helpers"), helpers),
             divider(&t),
             transfer,
         ];

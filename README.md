@@ -1,8 +1,16 @@
 # Mister Download Manager GPUI
 
-[Simplified Chinese](README.zh-CN.md)
+<p align="center">
+  <img src="docs/images/logo.png" alt="Mister Download Manager's logo" width="160">
+</p>
+
+English ｜ [简体中文](README.zh-CN.md)
 
 Mister Download Manager is a cross-platform download manager whose desktop interface is built with **GPUI / GPUI Kit**, reusing the upstream download, torrent, video and gallery engines while providing a modern desktop experience.
+
+<p align="center">
+  <img src="/gpui/docs/images/main.png" alt="Mister Download Manager's Main Windows">
+</p>
 
 ## Repository layout
 

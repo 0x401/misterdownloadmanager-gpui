@@ -1,8 +1,16 @@
 # Mister Download Manager GPUI
 
-[English](README.md)
+<p align="center">
+  <img src="docs/images/logo.png" alt="Mister Download Manager's logo" width="160">
+</p>
+
+[English](README.md) ｜ 简体中文
 
 Mister Download Manager 是一款跨平台下载管理器，其桌面端界面用 **GPUI / GPUI Kit** 构建，在复用上游下载、种子、视频与图库等引擎能力的基础上，提供更现代的桌面体验。
+
+<p align="center">
+  <img src="/gpui/docs/images/main.png" alt="Mister Download Manager's Main Windows">
+</p>
 
 ## 代码结构
 

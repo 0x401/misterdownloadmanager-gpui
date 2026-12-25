@@ -6,8 +6,11 @@
 //! question); with the record off (Options → General → Keep download
 //! statistics), the page says so and offers to turn it on.
 
-use gpui_kit_modern::components::button::Button;
-use gpui_kit_modern::components::tabs::{Tab, TabBar};
+use gpui_kit::component::button::Button;
+use gpui_kit::component::tab::{Tab, TabBar};
+use gpui_kit::component::Sizable as _;
+use gpui_kit::component::button::ButtonVariants as _;
+use gpui_kit::component::Disableable as _;
 use gpui_kit::base::{h_flex, v_flex};
 use gpui_kit::Rgba;
 use mdm_core::i18n::{fmt, integer, t as tr, tn, percent};

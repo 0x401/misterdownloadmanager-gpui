@@ -8,8 +8,8 @@
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::{h_flex, v_flex};
-use gpui_kit_modern::Icon;
-use gpui_kit_modern::components::tooltip::HoverTip;
+use gpui_kit::component::Icon;
+use super::controls::HoverTip;
 use mdm_core::i18n::{fmt, integer, t as tr, tc};
 use mdm_core::{Category, Pick, Status, Task, bytes, rate};
 

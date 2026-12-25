@@ -12,9 +12,10 @@ use std::ops::Range;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::{ElementExt as _, h_flex, v_flex};
-use gpui_kit_modern::components::input::Input as BareInput;
-use gpui_kit_modern::components::tooltip::HoverTip;
-use gpui_kit_modern::Icon;
+use gpui_kit::component::input::Input as BareInput;
+use super::controls::HoverTip;
+use gpui_kit::component::Icon;
+use gpui_kit::component::Sizable as _;
 use mdm_core::i18n::t as tr;
 use mdm_core::{Category, Status, Task};
 

@@ -30,11 +30,9 @@ use gpui_kit::StatefulInteractiveElement as _;
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::base::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::base::{h_flex, v_flex};
-use gpui_kit_modern::components::scroll::ScrollableElement as _;
-use gpui_kit_modern::components::toast::{ToastCard, ToastKind as ModernToastKind};
-use gpui_kit_modern::components::tooltip::{HoverTip, tooltip_overlay};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use controls::{HoverTip, ScrollableElement as _, toast_card, tooltip_overlay};
 // The look-up is `tr`, not `t`: in this crate `t` is the theme's tokens.
 use mdm_core::i18n::{fmt, t as tr, tc};
 use mdm_core::settings::ProxyMode;
@@ -2369,11 +2367,7 @@ impl Shell {
         .detach();
     }
 
-    fn toast_view(&self, _t: &Tokens, toast: &ToastState) -> AnyElement {
-        let kind = match toast.kind {
-            ToastKind::Success => ModernToastKind::Success,
-            ToastKind::Failure => ModernToastKind::Failure,
-        };
+    fn toast_view(&self, t: &Tokens, toast: &ToastState) -> AnyElement {
         div()
             .absolute()
             .top(px(82.))
@@ -2381,7 +2375,7 @@ impl Shell {
             .right(px(0.))
             .flex()
             .justify_center()
-            .child(ToastCard::new(toast.text.clone(), kind))
+            .child(toast_card(toast.text.clone(), toast.kind, t, self.dark))
             .into_any_element()
     }
 

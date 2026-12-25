@@ -1,8 +1,8 @@
 //! The picked-one-of-several controls a settings page draws: segmented
 //! choices, folder picks, step buttons, and the proxy and site-rule fields.
 
-use gpui_kit_modern::components::switch::Switch;
-use gpui_kit_modern::components::toggle::Toggle;
+use gpui_kit::component::button::Toggle;
+use gpui_kit::component::switch::Switch;
 use mdm_core::i18n::t as tr;
 
 use super::*;
@@ -57,8 +57,8 @@ impl Shell {
         Toggle::new(ElementId::Name(format!("row-speed-{id}-{bytes}").into()))
             .label(label)
             .xsmall()
-            .selected(active)
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+            .checked(active)
+            .on_click(cx.listener(move |this, _: &bool, _window, cx| {
                 if let Some(at) = this.tasks.iter().position(|task| task.id == id) {
                     this.tasks[at].speed_limit = bytes;
                     this.apply_limit(at, cx);

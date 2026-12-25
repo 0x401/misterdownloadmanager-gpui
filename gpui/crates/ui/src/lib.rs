@@ -295,13 +295,13 @@ pub fn open_main_window(cx: &mut App) {
     // the taskbar and Alt+Tab.
     #[cfg(windows)]
     let titlebar = {
-        let mut options = gpui_kit_modern::title_bar_options();
+        let mut options = gpui_kit::component::TitleBar::title_bar_options();
         options.title = Some(SharedString::from("Mister Download Manager"));
         options.traffic_light_position = None;
         options
     };
     #[cfg(not(windows))]
-    let titlebar = gpui_kit_modern::title_bar_options();
+    let titlebar = gpui_kit::component::TitleBar::title_bar_options();
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         window_min_size: Some(size(px(WINDOW_MIN_W), px(WINDOW_MIN_H))),

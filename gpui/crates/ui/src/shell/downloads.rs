@@ -2,12 +2,13 @@
 //! polling, selection, the keyboard, and the properties strip.
 
 use gpui_kit::base::input::InputState;
-use gpui_kit_modern::components::button::Button;
+use gpui_kit::component::button::Button;
 use super::notify::Notification;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::{h_flex, v_flex};
-use gpui_kit_modern::Icon;
-use gpui_kit_modern::components::button::{pill_button, pill_danger_button};
+use gpui_kit::component::Icon;
+use gpui_kit::component::Sizable as _;
+use super::controls::{pill_button, pill_danger_button};
 use mdm_core::i18n::{self, fmt, t as tr, tn};
 use mdm_core::{Pick, Status, Task, bytes, duration, eta, rate};
 
@@ -3922,7 +3923,7 @@ impl Shell {
         let hover_tip = self
             .hover_tip
             .as_ref()
-            .map(|tip| gpui_kit_modern::components::tooltip::tooltip_overlay(tip, t, bounds.width));
+            .map(|tip| tooltip_overlay(tip, t, bounds.width));
         let row_menu = if self.row_menu.is_some() {
             Some(self.row_menu_view(t, window, cx, bounds.width, bounds.height))
         } else {
@@ -4416,14 +4417,14 @@ impl Shell {
             ("plus-add-bt", IconName::Magnet, tr("Add BT"), 1u8),
             ("plus-add-batch", IconName::ListPlus, tr("Batch add tasks"), 2u8),
         ];
-        let max_text_w = gpui_kit_modern::text::max_text_width(
+        let max_text_w = max_text_width(
             window,
             items.iter().map(|(_, _, label, _)| *label),
             px(14.),
             FontWeight::NORMAL,
         );
         // icon_menu_item: px(10)*2 + icon 16 + gap 8 = 44px row chrome.
-        let min_w = gpui_kit_modern::components::menu::menu_panel_width(
+        let min_w = menu_panel_width(
             max_text_w,
             px(44.),
             px(6.),
@@ -4481,7 +4482,7 @@ impl Shell {
         window_h: Pixels,
     ) -> AnyElement {
         let t = *t;
-        let max_text_w = gpui_kit_modern::text::max_text_width(
+        let max_text_w = max_text_width(
             window,
             [
                 tr("By time"),
@@ -4495,7 +4496,7 @@ impl Shell {
             FontWeight::NORMAL,
         );
         // check_menu_item: px(16)*2 + check 18 + gap 8 = 58px row chrome.
-        let min_w = gpui_kit_modern::components::menu::menu_panel_width(
+        let min_w = menu_panel_width(
             max_text_w,
             px(58.),
             px(6.),
@@ -4581,13 +4582,13 @@ impl Shell {
     ) -> AnyElement {
         let t = *t;
         let shell = cx.entity();
-        let max_text_w = gpui_kit_modern::text::max_text_width(
+        let max_text_w = max_text_width(
             window,
             DoneFilter::ALL.into_iter().map(|f| f.label()),
             px(14.),
             FontWeight::NORMAL,
         );
-        let min_width = gpui_kit_modern::components::menu::menu_panel_width(
+        let min_width = menu_panel_width(
             max_text_w,
             px(58.),
             px(6.),
@@ -4648,7 +4649,7 @@ impl Shell {
         let item_count = menu.entries.iter().filter(|entry| entry.is_some()).count();
         let sep_count = menu.entries.iter().filter(|entry| entry.is_none()).count();
         let est_h = px(12. + item_count as f32 * 30. + sep_count as f32 * 8.);
-        let max_text_w = gpui_kit_modern::text::max_text_width(
+        let max_text_w = max_text_width(
             window,
             menu
                 .entries
@@ -4658,7 +4659,7 @@ impl Shell {
             px(14.),
             FontWeight::NORMAL,
         );
-        let width = gpui_kit_modern::components::menu::menu_panel_width(
+        let width = menu_panel_width(
             max_text_w,
             px(22.),
             px(6.),

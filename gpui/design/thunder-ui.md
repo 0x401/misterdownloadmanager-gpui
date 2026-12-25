@@ -344,3 +344,10 @@ Nib 是 NIBArchive 二进制，`ibtool` / `plutil` 打不开；要完整对象�
 
 - 统计页构成类卡片统一（2026-12-23）：`breakdown` = 12px 连续首尾圆角分段条 + 竖排明细（圆点/名称/数值/占比/可选文件数），应用于「按类型」「按分类」「完成情况」「最常见的失败原因」；并排卡片行使用 `items_stretch` + `half()` 拉伸，同排卡片等高。
 
+
+- 界面控件改用 `gpui-kit` 自带组件库（2026-12-25）：
+  - 依赖层不再使用 `gpui-kit-modern`：`gpui/Cargo.toml` 的 `gpui-kit` 打开 `component` feature（即 `gpui-component` 1.0.0），`gpui-kit-modern` 0.4.1 从 workspace 与 `mdm-ui` 依赖中删除。控件视觉以 `gpui-kit` 组件为准，Thunder 布局与几何不变，允许字号（按钮标签 13→14px）、输入框描边色等细微差异。
+  - `theme.rs` 改为应用内设计令牌（`Tokens`、`light()`/`dark()`、`layout`、侧边栏与设置页辅助色）加 `apply()` 桥接：`Theme::change(mode, None, cx)` 后用 `Theme::update` 写入 `radius`/`radius_lg`、关闭组件阴影与焦点环，并把 `theme.colors` 全量映射到令牌（surface/text、border/input、accent、neutral、danger、popover、selection、switch、scrollbar、list、tab 等）。
+  - `shell/controls/` 目录承接 Thunder 专有外壳：`menu`（锚定菜单、面板宽度、分隔线）、`dialog`（确认卡与按钮）、`pill`（工具栏药丸按钮）、`tooltip`、`toast`、`scroll`（滚动条助手）、`text`（实测文字宽度）、`chip`（替代 `ToggleGroup` 的 chip 行，保留各自点击回调，因为组件的 `ToggleGroup` 会用自身 `on_click` 覆盖子项回调）。
+  - 组件替换：`Icon`、`Button`、`Toggle`、`Checkbox`、`Switch`、`Radio`、`Input`/`Textarea`、`NumberInput`、`Tab`/`TabBar` 全部改从 `gpui_kit::component` 导入；`Icon` 走 `Icon::new(IconName).with_size(...)`，数字输入居中改在 `InputState::set_text_align` 上设置。
+  - 验证：`cargo check`/`cargo test`（`mdm-ui` 40 项、`mdm-core` 227 项、`mdm-jobs` 2 项）通过；隔离数据实机截图核对浅色/暗色主窗口、设置窗口通用页与下载页，侧边栏 `#AEAEAE` 三级文字、药丸按钮、勾选/单选框、输入框与数字步进显示正常。

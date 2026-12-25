@@ -6,9 +6,10 @@ use std::rc::Rc;
 
 use gpui_kit::base::{h_flex, v_flex};
 use gpui_kit::assets::IconName;
-use gpui_kit_modern::Icon;
+use gpui_kit::component::Icon;
+use gpui_kit::component::Sizable as _;
 
-use super::controls::dismissible_menu;
+use super::controls::{dismissible_menu, max_text_width, menu_panel_width};
 use super::*;
 use crate::theme::Tokens;
 
@@ -82,7 +83,7 @@ impl Shell {
             .filter(|row| matches!(row, ContextMenuRow::Separator))
             .count();
         let est_h = px(12. + item_count as f32 * 30. + sep_count as f32 * 8.);
-        let max_text_w = gpui_kit_modern::text::max_text_width(
+        let max_text_w = max_text_width(
             window,
             menu.rows.iter().filter_map(|row| match row {
                 ContextMenuRow::Item(item) => Some(item.label.as_str()),
@@ -91,7 +92,7 @@ impl Shell {
             px(14.),
             FontWeight::NORMAL,
         );
-        let width = gpui_kit_modern::components::menu::menu_panel_width(
+        let width = menu_panel_width(
             max_text_w,
             px(50.),
             px(6.),

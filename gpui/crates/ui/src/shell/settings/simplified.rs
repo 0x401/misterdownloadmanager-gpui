@@ -8,14 +8,12 @@ use std::rc::Rc;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::input::InputEvent;
 use gpui_kit::base::{h_flex, v_flex};
-use gpui_kit_modern::Icon;
-use gpui_kit_modern::components::button::Button;
-use gpui_kit_modern::components::checkbox::Checkbox;
-use gpui_kit_modern::components::input::{TextArea as Textarea, TextInput as Input};
-use gpui_kit_modern::components::number_input::NumberInput;
-use gpui_kit_modern::components::radio::Radio;
-use gpui_kit_modern::components::scroll::scrollbar_overlay;
-use gpui_kit_modern::components::toggle::{Toggle, ToggleGroup};
+use gpui_kit::component::Icon;
+use gpui_kit::component::button::{Button, Toggle};
+use gpui_kit::component::checkbox::Checkbox;
+use gpui_kit::component::input::{Input, NumberInput, Textarea};
+use gpui_kit::component::radio::Radio;
+use crate::shell::controls::{chip_row, measure_text_width, scrollbar_overlay};
 use mdm_core::i18n::{t as tr, tc};
 
 use super::*;
@@ -176,6 +174,7 @@ fn check_row<F>(
 where
     F: Fn(&mut Shell, bool) + 'static,
 {
+    let label: SharedString = label.into();
     Checkbox::new(id)
         .label(label)
         .checked(checked)
@@ -198,6 +197,7 @@ fn radio_choice<F>(
 where
     F: Fn(&mut Shell) + 'static,
 {
+    let label: SharedString = label.into();
     Radio::new(ElementId::Name(id.into()))
         .label(label)
         .checked(checked)
@@ -296,13 +296,15 @@ fn simple_number_input(
         }
     });
     let input = state_entity.read(cx).input.clone();
+    // The compact field centres its value; the alignment lives on the editing
+    // state, so it survives re-renders and reuses of the keyed field.
+    input.update(cx, |input, cx| input.set_text_align(TextAlign::Center, cx));
     // 97px outer width leaves an even 72px value slot beside the 23px
     // stepper (after the 2px frame), so both the centred value and the
     // chevrons land on whole pixels.
     NumberInput::new(&input)
         .small()
         .w(px(97.))
-        .text_align(TextAlign::Center)
         .accessibility_label(label)
         .into_any_element()
 }
@@ -540,6 +542,7 @@ impl Shell {
         set: impl Fn(&mut Shell, bool) + 'static,
     ) -> AnyElement {
         let t = self.tokens();
+        let label: SharedString = label.into();
         let input = Input::new(input).small().w(px(64.)).disabled(!checked);
         v_flex()
             .gap(px(6.))
@@ -1143,8 +1146,8 @@ impl Shell {
                     format!("simple-test-archives-gb-{gb}").into(),
                 ))
                 .label(format!("{gb} GB"))
-                .selected(self.settings.test_archives_gb == gb)
-                .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                .checked(self.settings.test_archives_gb == gb)
+                .on_click(cx.listener(move |this, _: &bool, _window, cx| {
                     this.settings.test_archives_gb = gb;
                     this.persist_settings();
                     cx.notify();
@@ -1160,7 +1163,7 @@ impl Shell {
                     .text_color(t.text_primary)
                     .child(tr("Test archives up to")),
             )
-            .child(ToggleGroup::new("simple-test-archives-gb").children(gb_choices))
+            .child(chip_row(gb_choices))
             .into_any_element();
         let chosen_zip = self.settings.seven_zip_path.trim().to_owned();
         let zip_program = if chosen_zip.is_empty() {
@@ -1312,7 +1315,7 @@ impl Shell {
         );
 
         // Site rules: header column width adapts to the label text.
-        let conn_col_w = (gpui_kit_modern::text::measure_text_width(
+        let conn_col_w = (measure_text_width(
             window,
             tr("Connection"),
             px(11.2),
@@ -1468,9 +1471,9 @@ impl Shell {
         let mut cookie_buttons = vec![
             Toggle::new("simple-cookie-off")
                 .small()
-                .selected(choice.is_empty())
+                .checked(choice.is_empty())
                 .label(tr("Off"))
-                .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                .on_click(cx.listener(|this, _: &bool, _window, cx| {
                     this.settings.video_cookies.clear();
                     this.persist_settings();
                     cx.notify();
@@ -1482,9 +1485,9 @@ impl Shell {
             cookie_buttons.push(
                 Toggle::new(ElementId::Name(format!("simple-cookie-browser-{name}").into()))
                     .small()
-                    .selected(choice == name)
+                    .checked(choice == name)
                     .label(mdm_core::settings::cookie_browser_label(name))
-                    .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                    .on_click(cx.listener(move |this, _: &bool, _window, cx| {
                         this.settings.video_cookies = name.to_owned();
                         this.persist_settings();
                         cx.notify();
@@ -1495,9 +1498,9 @@ impl Shell {
         cookie_buttons.push(
             Toggle::new("simple-cookie-from-file")
                 .small()
-                .selected(from_file)
+                .checked(from_file)
                 .label(tr("From a file:"))
-                .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                .on_click(cx.listener(|this, _: &bool, _window, cx| {
                     this.settings.video_cookies = mdm_core::settings::VIDEO_COOKIES_FILE.to_owned();
                     this.persist_settings();
                     cx.notify();
@@ -1641,8 +1644,8 @@ impl Shell {
                 Toggle::new(ElementId::Name(format!("simple-debrid-service-{ix}").into()))
                     .label(kind.name())
                     .small()
-                    .selected(ix == self.debrid_service)
-                    .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                    .checked(ix == self.debrid_service)
+                    .on_click(cx.listener(move |this, _: &bool, _window, cx| {
                         this.debrid_service = ix;
                         cx.notify();
                     }))
@@ -2614,8 +2617,8 @@ impl Shell {
             tabs.push(
                 Toggle::new(ElementId::Name(format!("simple-save-cat-{key}").into()))
                     .label(label.clone())
-                    .selected(selected)
-                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                    .checked(selected)
+                    .on_click(cx.listener(move |this, _: &bool, window, cx| {
                         this.save_category = key_click.clone();
                         this.sync_save_category_inputs(window, cx);
                         cx.notify();
@@ -2893,13 +2896,13 @@ impl Shell {
                     let label = format!("{} MB/s", bytes / 1_000_000);
                     Toggle::new(ElementId::Name(format!("simple-speed-{bytes}").into()))
                         .label(label)
-                        .selected(selected)
-                        .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                        .checked(selected)
+                        .on_click(cx.listener(move |this, _: &bool, _window, cx| {
                             this.set_global_speed_limit(bytes, cx);
                         }))
                 })
                 .collect::<Vec<_>>();
-            rows.push(ToggleGroup::new("simple-speed-choices").children(chips).into_any_element());
+            rows.push(chip_row(chips).into_any_element());
         }
 
         v_flex()

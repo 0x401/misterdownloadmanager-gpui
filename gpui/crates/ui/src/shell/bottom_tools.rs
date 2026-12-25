@@ -4,9 +4,11 @@
 use chrono::{Local, TimeZone as _};
 use gpui_kit::assets::IconName;
 use gpui_kit::base::{h_flex, v_flex};
-use gpui_kit_modern::Icon;
-use gpui_kit_modern::components::button::Button;
-use gpui_kit_modern::components::input::TextInput as Input;
+use gpui_kit::component::Icon;
+use gpui_kit::component::button::Button;
+use gpui_kit::component::input::Input;
+use gpui_kit::component::Sizable as _;
+use gpui_kit::component::button::ButtonVariants as _;
 use mdm_core::i18n::t as tr;
 use mdm_core::settings::SPEED_CHOICES;
 use mdm_core::Status;
@@ -302,7 +304,7 @@ impl Shell {
         window_h: Pixels,
     ) -> AnyElement {
         let t = *t;
-        let max_text_w = gpui_kit_modern::text::max_text_width(
+        let max_text_w = max_text_width(
             window,
             SPEED_CHOICES.map(|bytes| {
                 if bytes == 0 {
@@ -314,7 +316,7 @@ impl Shell {
             px(14.),
             FontWeight::NORMAL,
         );
-        let width = gpui_kit_modern::components::menu::menu_panel_width(
+        let width = menu_panel_width(
             max_text_w,
             px(58.),
             px(6.),

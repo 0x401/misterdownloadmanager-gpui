@@ -5,16 +5,18 @@ use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::FocusTrapElement as _;
-use gpui_kit_modern::components::button::Button;
-use gpui_kit_modern::components::checkbox::Checkbox;
+use gpui_kit::component::button::Button;
+use gpui_kit::component::checkbox::Checkbox;
 use super::notify::Notification;
 use gpui_kit::base::input::{InputEvent, InputState, TextareaState};
-use gpui_kit_modern::components::input::{TextArea as Textarea, TextInput as Input};
-use gpui_kit_modern::components::radio::{Radio, RadioGroup};
-use gpui_kit_modern::components::toggle::{Toggle, ToggleGroup};
+use gpui_kit::component::button::Toggle;
+use gpui_kit::component::input::{Input, Textarea};
+use gpui_kit::component::radio::{Radio, RadioGroup};
 use gpui_kit::base::{h_flex, v_flex};
-use gpui_kit_modern::Icon;
-use gpui_kit_modern::components::input::{Input as ModernInput, Textarea as ModernTextarea};
+use gpui_kit::component::Icon;
+use gpui_kit::component::Sizable as _;
+use gpui_kit::component::button::ButtonVariants as _;
+use gpui_kit::component::Disableable as _;
 use mdm_core::i18n::{self, fmt, t as tr, tn};
 
 use crate::theme::{Tokens, layout};
@@ -2132,7 +2134,7 @@ impl Shell {
                 .flex()
                 .items_center()
                 .child(
-                    ModernInput::new(&sheet.filename_input).w_full(),
+                    Input::new(&sheet.filename_input).w_full(),
                 )
                 .into_any_element()
         } else {
@@ -2541,8 +2543,8 @@ impl Shell {
             .map(|(index, label)| {
                 Toggle::new(ElementId::Name(format!("subtitle-choice-{index}").into()))
                     .label(label)
-                    .selected(selected == index)
-                    .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                    .checked(selected == index)
+                    .on_click(cx.listener(move |this, _: &bool, _window, cx| {
                         if let Some(sheet) = &mut this.surfaces.add {
                             sheet.subtitle_index = index;
                         }
@@ -2550,9 +2552,7 @@ impl Shell {
                     }))
             })
             .collect::<Vec<_>>();
-        ToggleGroup::new("subtitle-choices")
-            .children(toggles)
-            .into_any_element()
+        chip_row(toggles).into_any_element()
     }
 
     /// One tickable file of the video picker's table: its checkbox, the file's
@@ -2870,9 +2870,9 @@ impl Shell {
                     Toggle::new(ElementId::Name(format!("video-filter-{key}").into()))
                         .label(label)
                         .xsmall()
-                        .selected(sheet.video_filter == filter)
+                        .checked(sheet.video_filter == filter)
                         .disabled(!enabled)
-                        .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                        .on_click(cx.listener(move |this, _: &bool, _window, cx| {
                             if let Some(sheet) = &mut this.surfaces.add {
                                 sheet.video_filter = filter;
                             }
@@ -3362,13 +3362,13 @@ impl Shell {
         let min_w = field
             .map(|bounds| (bounds.size.width - px(14.)).max(px(220.)))
             .unwrap_or(px(332.));
-        let max_label_w = gpui_kit_modern::text::max_text_width(
+        let max_label_w = max_text_width(
             window,
             choices.iter().map(|(label, _)| label.as_str()),
             px(15.),
             FontWeight::NORMAL,
         );
-        let width = gpui_kit_modern::components::menu::menu_panel_width(
+        let width = menu_panel_width(
             max_label_w,
             px(68.),
             px(5.),
@@ -3661,7 +3661,7 @@ impl Shell {
                 .border_color(t.dialog_border)
                 .bg(t.surface)
                 .child(
-                    ModernTextarea::new(&sheet.input).w_full().h(px(187.)),
+                    Textarea::new(&sheet.input).w_full().h(px(187.)),
                 ),
         );
         let plain: Vec<(usize, &String)> = links
@@ -3686,7 +3686,7 @@ impl Shell {
                         .flex()
                         .items_center()
                         .child(
-                            ModernInput::new(&sheet.filename_input).h(px(24.)).w_full(),
+                            Input::new(&sheet.filename_input).h(px(24.)).w_full(),
                         )
                         .into_any_element()
                 } else {
@@ -3873,7 +3873,7 @@ impl Shell {
                 .px(px(8.))
                 .flex()
                 .items_center()
-                .child(ModernInput::new(&sheet.filename_input).w_full())
+                .child(Input::new(&sheet.filename_input).w_full())
                 .into_any_element()
         } else {
             div()

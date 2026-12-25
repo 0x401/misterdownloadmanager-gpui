@@ -115,6 +115,10 @@ fn form_group_aligned(
         .flex_shrink_0()
         .text_right()
         .text_size(rems(0.8125))
+        // A one-line box, so sharing a flex line with the first row does not
+        // stretch that line and push the second row down: the default 1.6 line
+        // box is taller than a check row.
+        .line_height(px(16.))
         .font_semibold()
         .text_color(t.text_primary)
         .child(title.into());

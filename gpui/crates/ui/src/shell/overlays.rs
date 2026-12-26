@@ -3652,16 +3652,18 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let t = *t;
-        let mut column = v_flex().w_full().child(
+        let mut column = v_flex().w_full().min_h_0().flex_shrink_1().child(
             div()
                 .w_full()
                 .h(px(189.))
+                .min_h(px(120.))
+                .overflow_hidden()
                 .rounded(px(6.))
                 .border_1()
                 .border_color(t.dialog_border)
                 .bg(t.surface)
                 .child(
-                    Textarea::new(&sheet.input).w_full().h(px(187.)),
+                    Textarea::new(&sheet.input).w_full().h_full(),
                 ),
         );
         let plain: Vec<(usize, &String)> = links
@@ -3815,6 +3817,7 @@ impl Shell {
             let table = div()
                 .w_full()
                 .h(px(240.))
+                .flex_shrink_0()
                 .mt(px(16.))
                 .rounded(px(4.))
                 .border_1()
@@ -4597,6 +4600,8 @@ impl Shell {
         } else {
             let mut content = v_flex()
                 .w_full()
+                .min_h_0()
+                .flex_shrink_1()
                 .px(px(24.))
                 .gap(px(0.))
                 .child(self.thunder_link_step(&t, sheet, &links, cx).into_any_element());
@@ -4604,9 +4609,13 @@ impl Shell {
                 && looks_like_video(primary)
                 && let Some(actions) = self.video_helper_actions(&t, cx)
             {
+                // The helper buttons can outgrow the card (a missing or
+                // outdated yt-dlp): they keep their height and the link box
+                // gives the room up, so the card itself never scrolls.
                 content = content.child(
                     div()
                         .w_full()
+                        .flex_shrink_0()
                         .pt(px(8.))
                         .child(actions),
                 );
@@ -4614,6 +4623,7 @@ impl Shell {
             if sheet.gallery && links.len() == 1 && !sheet.parse_started {
                 content = content.child(
                     div()
+                        .flex_shrink_0()
                         .pt(px(6.))
                         .text_size(rems(0.75))
                         .text_color(t.text_secondary)
@@ -4624,6 +4634,7 @@ impl Shell {
             body = body.child(
                 div()
                     .w_full()
+                    .flex_shrink_0()
                     .pt(px(8.))
                     .child(self.add_save_row(&t, sheet, tr("Download to:"), cx)),
             );
@@ -4809,10 +4820,16 @@ impl Shell {
                                     ),
                             ),
                     )
-                    .child(if video_ready {
-                        body.into_any_element()
-                    } else {
+                    .child(if torrent_ready || gallery_ready {
+                        // The BT and image pickers hold a list whose length the
+                        // card cannot know beforehand; they scroll on their own.
                         body.overflow_y_scrollbar().into_any_element()
+                    } else {
+                        // The link and video cards are laid out to their size
+                        // (see `add_window_size`, and the file table scrolls its
+                        // own rows): a scrollbar here would sit over a card with
+                        // nothing to scroll.
+                        body.into_any_element()
                     })
                     .child(footer);
         div()

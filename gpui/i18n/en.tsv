@@ -57,7 +57,9 @@
 	Agent written, but launchctl did not load it: {why}	Agent written, but launchctl did not load it: {why}
 	All	All
 	All Downloads	All Downloads
+	Browser-like	Browser-like
 	Cookie and Authorization on to unprotected (http) addresses	Cookie and Authorization on to unprotected (http) addresses
+	No site rules yet	No site rules yet
 	Seeds	Seeds
 	all downloads	all downloads
 	All the uploader's	All the uploader's
@@ -352,6 +354,7 @@
 	Ignore file modification time changes when resuming a download	Ignore file modification time changes when resuming a download
 	Ignore the server's last-modified time	Ignore the server's last-modified time
 	Image	Image
+	http credentials	http credentials
 	image	image
 	Import	Import
 	Import download list	Import download list

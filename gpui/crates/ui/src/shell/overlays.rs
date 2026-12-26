@@ -156,7 +156,7 @@ fn torrent_file_icon(path: &str) -> &'static str {
 
 /// The square tick Thunder's new-task / BT dialogs draw: blue filled with a
 /// white check, outlined when active and unchecked, grey when disabled.
-fn thunder_check_square(checked: bool, enabled: bool, t: &Tokens) -> AnyElement {
+pub(crate) fn thunder_check_square(checked: bool, enabled: bool, t: &Tokens) -> AnyElement {
     let mut square = div()
         .w(px(18.))
         .h(px(18.))

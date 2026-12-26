@@ -2,38 +2,12 @@
 //! choices, folder picks, step buttons, and the proxy and site-rule fields.
 
 use gpui_kit::component::button::Toggle;
-use gpui_kit::component::switch::Switch;
 use mdm_core::i18n::t as tr;
 
 use super::*;
 
 impl Shell {
     /// The sound-on-finish boolean, as one switch.
-
-    /// A boolean setting shown as one `Switch`, replacing the old On/Off
-    /// button pair. `label` names the setting, so the control has an
-    /// accessible name even when it sits beside an existing caption.
-    /// A switch whose meaning comes from the row's caption, not its own text.
-    /// The caption is announced through `accessibility_label` instead of being
-    /// painted twice; the checked state itself stays visible on the track.
-    pub(crate) fn bool_switch_named(
-        &self,
-        id: impl Into<ElementId>,
-        name: &str,
-        checked: bool,
-        cx: &mut Context<Self>,
-        set: impl Fn(&mut Self, bool) + 'static,
-    ) -> AnyElement {
-        Switch::new(id)
-            .accessibility_label(name.to_owned())
-            .checked(checked)
-            .on_change(cx.listener(move |this, on: &bool, _, cx| {
-                set(this, *on);
-                this.persist_settings();
-                cx.notify();
-            }))
-            .into_any_element()
-    }
 
     pub(crate) fn row_limit_choice(
         &self,

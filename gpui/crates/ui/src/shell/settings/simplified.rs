@@ -13,7 +13,7 @@ use gpui_kit::component::button::{Button, Toggle};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, NumberInput, Textarea};
 use gpui_kit::component::radio::Radio;
-use crate::shell::controls::{chip_row, measure_text_width, scrollbar_overlay};
+use crate::shell::controls::{chip_row, scrollbar_overlay};
 use mdm_core::i18n::{t as tr, tc};
 
 use super::*;
@@ -1354,44 +1354,24 @@ impl Shell {
             set_simple_retry_failed,
         );
 
-        // Site rules: header column width adapts to the label text.
-        let conn_col_w = (measure_text_width(
-            window,
-            tr("Connection"),
-            px(11.2),
-            FontWeight::NORMAL,
-        ) + px(10.))
-        .max(px(48.));
-        let mut rule_rows = vec![
+        // Site rules: the new-task window's table (a header naming each column,
+        // a row per rule), then the button that adds one.
+        let rule_rows = vec![
+            self.site_rules_table(&t, cx),
             h_flex()
                 .w_full()
-                .gap(px(6.))
-                .text_size(rems(0.7))
-                .text_color(t.text_tertiary)
-                .child(div().flex_1().min_w_0().child(tr("Site")))
-                .child(div().w(conn_col_w).whitespace_nowrap().child(tr("Connection")))
-                .child(div().flex_1().min_w_0().child("User-Agent"))
-                .child(div().flex_1().min_w_0().child(tr("Headers")))
-                .child(div().w(px(44.)).child(""))
-                // The second switch: its own credentials on to http addresses.
-                .child(div().w(px(44.)).child(""))
-                .child(div().w(px(22.)).child(""))
+                .justify_end()
+                .pt(px(6.))
+                .child(
+                    Button::new("simple-site-rule-add")
+                        .label(tr("Add a rule"))
+                        .small()
+                        .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                            this.add_site_rule(window, cx);
+                        })),
+                )
                 .into_any_element(),
         ];
-        for at in 0..self.settings.site_rules.len() {
-            rule_rows.push(self.site_rule_row(&t, at, conn_col_w, cx));
-        }
-        rule_rows.push(
-            h_flex().w_full().justify_end().child(
-                Button::new("simple-site-rule-add")
-                    .label(tr("Add a rule"))
-                    .small()
-                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                        this.add_site_rule(window, cx);
-                    })),
-            )
-            .into_any_element(),
-        );
 
         // Proxy
         let proxy_mode = self.settings.proxy.mode;

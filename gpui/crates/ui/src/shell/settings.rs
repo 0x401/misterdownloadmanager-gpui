@@ -4,23 +4,22 @@
 
 use std::path::PathBuf;
 
+use super::controls::{modal_card, scrollbar_overlay};
+use super::notify::Notification;
 use super::{Shell, SiteRuleInputs, data};
 use crate::shell::controls::ScrollableElement as _;
 use crate::theme::{Tokens, layout};
 use gpui_kit::StatefulInteractiveElement as _;
-use gpui_kit::base::FocusTrapElement as _;
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::base::input::{InputEvent, InputState, TextareaState};
+use gpui_kit::base::{h_flex, v_flex};
+use gpui_kit::component::Disableable as _;
+use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::Button;
+use gpui_kit::component::button::ButtonVariants as _;
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, Textarea};
-use super::notify::Notification;
 use gpui_kit::component::radio::{Radio, RadioGroup};
-use gpui_kit::component::Sizable as _;
-use gpui_kit::component::button::ButtonVariants as _;
-use gpui_kit::component::Disableable as _;
-use super::controls::scrollbar_overlay;
-use gpui_kit::base::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 // The look-up is `tr`, not `t`: in this crate `t` is the theme's tokens.
@@ -33,11 +32,12 @@ mod simplified;
 mod siterules;
 pub(crate) use simplified::SimpleTab;
 
-
-
 /// A quiet hint under a dialog's box.
 fn note_line(t: &Tokens, text: &str) -> impl IntoElement {
-    div().text_xs().text_color(t.text_tertiary).child(text.to_owned())
+    div()
+        .text_xs()
+        .text_color(t.text_tertiary)
+        .child(text.to_owned())
 }
 
 /// Options → File types / Save to: the two dialogs the original opens from
@@ -54,7 +54,9 @@ pub(crate) struct SettingsDialog {
 
 #[allow(dead_code)] // CategoryEdit / CategoryDelete wait for the category menu's return
 pub(crate) enum SettingsDialogKind {
-    Addresses { input: Entity<TextareaState> },
+    Addresses {
+        input: Entity<TextareaState>,
+    },
     /// The sidebar's Properties / Add category: the original's own category
     /// dialog — name, file types and folder — instead of jumping to Options →
     /// Save to. General and Other keep their name and types, as there.
@@ -80,7 +82,9 @@ pub(crate) enum SettingsDialogKind {
     SiteRules,
     /// Options → General → "Keys...": what a download's link may do in the
     /// browser (also take the files it would open itself).
-    Keys { opened: bool },
+    Keys {
+        opened: bool,
+    },
     /// Options → General → Download panels → Edit...: the download button over
     /// videos, its size, its scale and the sites it stays off.
     Panels {
@@ -91,7 +95,9 @@ pub(crate) enum SettingsDialogKind {
     },
     /// Options → General → "Test browser integration...": what stands between
     /// a browser and this copy, in the order a connection needs it.
-    TestBrowser { checks: Vec<BrowserCheck> },
+    TestBrowser {
+        checks: Vec<BrowserCheck>,
+    },
     /// Options → Export / Import settings (#1891): what importing a text
     /// would change, with a box each for the changes to make.
     Import {
@@ -109,7 +115,9 @@ pub(crate) enum SettingsDialogKind {
     },
     /// Add torrent → Excluded names... (#2696): the file names whose files
     /// start unticked, one a line.
-    ExcludedNames { input: Entity<TextareaState> },
+    ExcludedNames {
+        input: Entity<TextareaState>,
+    },
     /// Torrent → Trackers → Add trackers... (#3073): what the torrent is
     /// given, one address a line.
     AddTrackers {
@@ -126,7 +134,10 @@ pub(crate) enum SettingsDialogKind {
         _subs: Vec<Subscription>,
     },
     /// Trackers → Remove tracker (#3073): the question before it goes.
-    RemoveTracker { id: u64, tracker: String },
+    RemoveTracker {
+        id: u64,
+        tracker: String,
+    },
     /// Peers → Add peers... (#3071): addresses and ports, one a line.
     AddPeers {
         id: u64,
@@ -194,8 +205,7 @@ fn category_name_taken(
     }
     let name = name.to_lowercase();
     save_categories(settings).iter().any(|(key, label)| {
-        Some(key.as_str()) != own
-            && (label.to_lowercase() == name || key.to_lowercase() == name)
+        Some(key.as_str()) != own && (label.to_lowercase() == name || key.to_lowercase() == name)
     })
 }
 
@@ -238,9 +248,9 @@ fn tidy_builtin(settings: &mut mdm_core::settings::Settings) {
 /// Restore the five by-file-type categories as shipped: names, types, folders
 /// and deleted flags. General, Other and the user's own are left alone.
 pub(crate) fn restore_builtin_categories(settings: &mut mdm_core::settings::Settings) {
-    settings.builtin_categories.retain(|e| {
-        category_from_key(&e.category).is_none_or(|category| !category.editable())
-    });
+    settings
+        .builtin_categories
+        .retain(|e| category_from_key(&e.category).is_none_or(|category| !category.editable()));
     settings
         .rules
         .retain(|rule| rule.category == Category::Other);
@@ -508,7 +518,9 @@ pub(crate) fn add_save_category(settings: &mut mdm_core::settings::Settings) -> 
         name = format!("{} {}", tr("Add category"), n);
         n += 1;
     }
-    settings.custom_categories.push(custom_category(&name, "", "", ""));
+    settings
+        .custom_categories
+        .push(custom_category(&name, "", "", ""));
     name
 }
 
@@ -655,11 +667,7 @@ fn helper_status(
 impl Shell {
     /// File types → "Edit list ...": one whole address per line, as the
     /// original's list dialog holds it.
-    pub(crate) fn open_addresses_dialog(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn open_addresses_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let value = self.settings.excluded_addresses.join("\n");
         let input = cx.new(|cx| {
             let mut state = TextareaState::new(window, cx);
@@ -802,11 +810,7 @@ impl Shell {
     }
 
     /// Options → Torrents → Banned peers... (#3071).
-    pub(crate) fn open_banned_peers(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn open_banned_peers(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let value = self.settings.torrent_banned.join("\n");
         self.open_lines_dialog(
             |input, _subs| SettingsDialogKind::BannedPeers { input, _subs },
@@ -842,12 +846,9 @@ impl Shell {
             .map(u64::from)
             .or(global.secs.map(|secs| secs / 60))
             .unwrap_or(60);
-        let ratio = cx.new(|cx| {
-            InputState::new(window, cx).default_value(format!("{ratio:.2}"))
-        });
-        let minutes = cx.new(|cx| {
-            InputState::new(window, cx).default_value(minutes.max(1).to_string())
-        });
+        let ratio = cx.new(|cx| InputState::new(window, cx).default_value(format!("{ratio:.2}")));
+        let minutes =
+            cx.new(|cx| InputState::new(window, cx).default_value(minutes.max(1).to_string()));
         let idle = cx.new(|cx| {
             InputState::new(window, cx)
                 .default_value(s.idle_minutes.unwrap_or(30).max(1).to_string())
@@ -896,15 +897,11 @@ impl Shell {
     ) {
         let value = old.to_owned();
         let old = old.to_owned();
-        let input = cx.new(|cx| {
-            InputState::new(window, cx).default_value(value.clone())
-        });
+        let input = cx.new(|cx| InputState::new(window, cx).default_value(value.clone()));
         let sub = cx.subscribe_in(
             &input,
             window,
-            |_: &mut Self, _: &Entity<InputState>, _: &InputEvent, _: &mut Window, cx| {
-                cx.notify()
-            },
+            |_: &mut Self, _: &Entity<InputState>, _: &InputEvent, _: &mut Window, cx| cx.notify(),
         );
         self.show_settings_dialog(
             SettingsDialogKind::RenameTorrentFile {
@@ -1088,11 +1085,7 @@ impl Shell {
         out
     }
 
-    pub(crate) fn close_settings_dialog(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn close_settings_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(SettingsDialog {
             kind: SettingsDialogKind::StartCheck { dont_show, .. },
             ..
@@ -1212,14 +1205,10 @@ impl Shell {
                     input,
                     ..
                 } => {
-                    if self
-                        .torrent
-                        .as_ref()
-                        .is_none_or(|hub| {
-                            hub.check_rename(*id, *index, *depth, &input.read(cx).value())
-                                .is_err()
-                        })
-                    {
+                    if self.torrent.as_ref().is_none_or(|hub| {
+                        hub.check_rename(*id, *index, *depth, &input.read(cx).value())
+                            .is_err()
+                    }) {
                         return;
                     }
                 }
@@ -1316,7 +1305,8 @@ impl Shell {
                 self.settings.video_panel = on;
                 self.settings.set_video_panel_size(size);
                 self.settings.video_panel_scale = mdm_ipc::capture::clean_video_panel_scale(scale);
-                self.settings.video_panel_sites = sites.split_whitespace().collect::<Vec<_>>().join(" ");
+                self.settings.video_panel_sites =
+                    sites.split_whitespace().collect::<Vec<_>>().join(" ");
             }
             // Nothing to save: the checks are read at each opening.
             SettingsDialogKind::TestBrowser { .. } => {}
@@ -1335,13 +1325,9 @@ impl Shell {
                 }
             }
             SettingsDialogKind::StartCheck {
-                folder,
-                dont_show,
-                ..
+                folder, dont_show, ..
             } => {
-                self.settings
-                    .start_checks_off
-                    .retain(|id| id != "helpers");
+                self.settings.start_checks_off.retain(|id| id != "helpers");
                 if dont_show {
                     self.settings.start_checks_off.push("helpers".to_owned());
                 }
@@ -1361,44 +1347,33 @@ impl Shell {
                     self.settings.torrent_excluded = names;
                     // The torrent open in Add torrent: its files this list
                     // names stop being ticked (#2696).
-                    let excluded = mdm_core::filematch::Excluded::new(
-                        &self.settings.torrent_excluded,
-                    );
+                    let excluded =
+                        mdm_core::filematch::Excluded::new(&self.settings.torrent_excluded);
                     if let Some(sheet) = &mut self.surfaces.add
                         && let Some(meta) = &sheet.torrent_meta
                     {
-                        for (ticked, file) in
-                            sheet.torrent_checked.iter_mut().zip(&meta.files)
-                        {
+                        for (ticked, file) in sheet.torrent_checked.iter_mut().zip(&meta.files) {
                             *ticked = *ticked && !excluded.excludes(&file.path);
                         }
                     }
                 }
             }
             SettingsDialogKind::AddTrackers { id, input, .. } => {
-                if let Ok(list) =
-                    mdm_core::torrent::parse_tracker_lines(&input.read(cx).value())
+                if let Ok(list) = mdm_core::torrent::parse_tracker_lines(&input.read(cx).value())
                     && let Some(hub) = &self.torrent
                     && let Err(why) = hub.add_trackers_to(id, &list)
                 {
-                    self.show_notification(
-                        Notification::error(why).title(tr("Add trackers")),
-                        cx,
-                    );
+                    self.show_notification(Notification::error(why).title(tr("Add trackers")), cx);
                 }
             }
             SettingsDialogKind::EditTracker {
                 id, from, input, ..
             } => {
-                if let Ok(list) =
-                    mdm_core::torrent::parse_tracker_lines(&input.read(cx).value())
+                if let Ok(list) = mdm_core::torrent::parse_tracker_lines(&input.read(cx).value())
                     && let Some(hub) = &self.torrent
                     && let Err(why) = hub.edit_trackers(id, &from, &list)
                 {
-                    self.show_notification(
-                        Notification::error(why).title(tr("Edit tracker")),
-                        cx,
-                    );
+                    self.show_notification(Notification::error(why).title(tr("Edit tracker")), cx);
                 }
             }
             SettingsDialogKind::RemoveTracker { id, tracker } => {
@@ -1420,13 +1395,10 @@ impl Shell {
                 }
             }
             SettingsDialogKind::BannedPeers { input, .. } => {
-                if let Ok(list) =
-                    mdm_core::torrent::parse_banned_lines(&input.read(cx).value())
-                {
+                if let Ok(list) = mdm_core::torrent::parse_banned_lines(&input.read(cx).value()) {
                     let all: Vec<std::net::IpAddr> =
                         list.iter().filter_map(|ip| ip.parse().ok()).collect();
-                    let before: Vec<std::net::IpAddr> =
-                        self.settings.banned_peers();
+                    let before: Vec<std::net::IpAddr> = self.settings.banned_peers();
                     let newly_banned = all.iter().find(|ip| !before.contains(ip)).copied();
                     self.settings.torrent_banned = list;
                     if let Some(hub) = &self.torrent {
@@ -1464,10 +1436,10 @@ impl Shell {
                     &text(&idle),
                     then,
                 ) {
-                    let asks = share.is_some_and(|s| {
-                        s.then == mdm_core::torrent::ShareEnd::RemoveWithFiles
-                    }) && was.map(|w| w.then)
-                        != Some(mdm_core::torrent::ShareEnd::RemoveWithFiles);
+                    let asks = share
+                        .is_some_and(|s| s.then == mdm_core::torrent::ShareEnd::RemoveWithFiles)
+                        && was.map(|w| w.then)
+                            != Some(mdm_core::torrent::ShareEnd::RemoveWithFiles);
                     if asks {
                         // Ask once before the files would be deleted when a
                         // limit is reached (#2738).
@@ -1535,7 +1507,9 @@ impl Shell {
         let deleting = matches!(&dialog.kind, SettingsDialogKind::CategoryDelete { .. });
         let editing = matches!(&dialog.kind, SettingsDialogKind::CategoryEdit { .. });
         let title = match &dialog.kind {
-            SettingsDialogKind::Addresses { .. } => tr("Don't start downloading automatically from the following addresses:"),
+            SettingsDialogKind::Addresses { .. } => {
+                tr("Don't start downloading automatically from the following addresses:")
+            }
             SettingsDialogKind::CategoryEdit { key: None, .. } => tr("Add category"),
             SettingsDialogKind::CategoryEdit { key: Some(_), .. } => tr("Category properties"),
             SettingsDialogKind::CategoryDelete { .. } => tr("Delete category"),
@@ -2404,36 +2378,18 @@ impl Shell {
                     .into_any_element()
             }
         };
-        div()
-            .absolute()
-            .inset_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .bg(t.scrim)
-                    .id("settings-dialog-scrim")
-                    .occlude()
-                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                        this.close_settings_dialog(window, cx);
-                    })),
-            )
-            .child(
-                v_flex()
-                    .w(width)
-                    .p_5()
-                    .gap_3()
-                    .rounded(layout::RADIUS_XL)
-                    .bg(t.surface)
-                    .border_1()
-                    .border_color(t.border_strong)
-                    .occlude()
-                    .track_focus(&dialog.focus)
-                    .focus_trap("settings-dialog", &dialog.focus)
-                    .child(div().text_sm().font_semibold().child(title))
+        modal_card(
+            &t,
+            "settings-dialog-scrim",
+            cx.listener(|this, _: &ClickEvent, window, cx| {
+                this.close_settings_dialog(window, cx);
+            }),
+            width,
+            rems(0.75),
+            &dialog.focus,
+            "settings-dialog",
+            |card| {
+                card.child(div().text_sm().font_semibold().child(title))
                     .child(body)
                     .child(
                         h_flex()
@@ -2458,9 +2414,9 @@ impl Shell {
                                         this.commit_settings_dialog(window, cx);
                                     })),
                             ),
-                    ),
-            )
-            .into_any_element()
+                    )
+            },
+        )
     }
 
     /// The start check (#2544): asks the helpers' folder off the window's
@@ -2493,7 +2449,8 @@ impl Shell {
             let _ = this.update_in(cx, |shell, window, cx| {
                 let folder = dir.or(folder);
                 match found {
-                    mdm_core::startcheck::Found::Ok(_) | mdm_core::startcheck::Found::Skipped(_) => {
+                    mdm_core::startcheck::Found::Ok(_)
+                    | mdm_core::startcheck::Found::Skipped(_) => {
                         if still {
                             shell.close_settings_dialog(window, cx);
                         }
@@ -2511,7 +2468,10 @@ impl Shell {
                         };
                         let kept = matches!(
                             shell.surfaces.settings_dialog.as_ref().map(|d| &d.kind),
-                            Some(SettingsDialogKind::StartCheck { dont_show: true, .. })
+                            Some(SettingsDialogKind::StartCheck {
+                                dont_show: true,
+                                ..
+                            })
                         );
                         let focus = cx.focus_handle();
                         window.focus(&focus, cx);
@@ -2587,10 +2547,8 @@ impl Shell {
             .is_some_and(|mut clipboard| clipboard.set_text(text).is_ok());
         if copied {
             self.show_notification(
-                Notification::info(tr(
-                    "Copied. Paste them in the other MDM with Paste text.",
-                ))
-                .title(title),
+                Notification::info(tr("Copied. Paste them in the other MDM with Paste text."))
+                    .title(title),
                 cx,
             );
         } else {
@@ -2665,10 +2623,7 @@ impl Shell {
         let incoming = match mdm_core::settingsio::read(&text) {
             Ok(incoming) => incoming,
             Err(refused) => {
-                self.show_notification(
-                    Notification::error(refused.text()).title(title),
-                    cx,
-                );
+                self.show_notification(Notification::error(refused.text()).title(title), cx);
                 return;
             }
         };
@@ -2844,25 +2799,20 @@ impl Shell {
                                             // Back from the person's own program:
                                             // MDM's own comes where nothing is
                                             // left, as the button said.
-                                            OwnButton::Forget => {
-                                                match hub.forget_helper(kind) {
-                                                    Ok(()) => {
-                                                        if has_own
-                                                            && mdm_core::helpers::status(kind)
-                                                                .is_none()
-                                                        {
-                                                            this.helper_busy = Some(kind);
-                                                            hub.install_helper(
-                                                                kind,
-                                                                &this.settings.proxy,
-                                                            );
-                                                        }
-                                                    }
-                                                    Err(why) => {
-                                                        this.helper_error = Some((kind, why))
+                                            OwnButton::Forget => match hub.forget_helper(kind) {
+                                                Ok(()) => {
+                                                    if has_own
+                                                        && mdm_core::helpers::status(kind).is_none()
+                                                    {
+                                                        this.helper_busy = Some(kind);
+                                                        hub.install_helper(
+                                                            kind,
+                                                            &this.settings.proxy,
+                                                        );
                                                     }
                                                 }
-                                            }
+                                                Err(why) => this.helper_error = Some((kind, why)),
+                                            },
                                             OwnButton::Install | OwnButton::Replace => {
                                                 this.helper_busy = Some(kind);
                                                 hub.install_helper(kind, &this.settings.proxy);
@@ -2968,7 +2918,6 @@ impl Shell {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::category_name_taken;
@@ -2983,4 +2932,3 @@ mod tests {
         assert!(!category_name_taken(&settings, "a name nobody has", None));
     }
 }
-

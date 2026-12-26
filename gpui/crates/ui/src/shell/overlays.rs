@@ -3,20 +3,20 @@
 
 use std::rc::Rc;
 
+use super::notify::Notification;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::FocusTrapElement as _;
-use gpui_kit::component::button::Button;
-use gpui_kit::component::checkbox::Checkbox;
-use super::notify::Notification;
 use gpui_kit::base::input::{InputEvent, InputState, TextareaState};
-use gpui_kit::component::button::Toggle;
-use gpui_kit::component::input::{Input, Textarea};
-use gpui_kit::component::radio::{Radio, RadioGroup};
 use gpui_kit::base::{h_flex, v_flex};
+use gpui_kit::component::Disableable as _;
 use gpui_kit::component::Icon;
 use gpui_kit::component::Sizable as _;
+use gpui_kit::component::button::Button;
 use gpui_kit::component::button::ButtonVariants as _;
-use gpui_kit::component::Disableable as _;
+use gpui_kit::component::button::Toggle;
+use gpui_kit::component::checkbox::Checkbox;
+use gpui_kit::component::input::{Input, Textarea};
+use gpui_kit::component::radio::{Radio, RadioGroup};
 use mdm_core::i18n::{self, fmt, t as tr, tn};
 
 use crate::theme::{Tokens, layout};
@@ -85,7 +85,9 @@ pub(crate) fn preview_type(name: &str) -> String {
     let ext = name
         .rsplit_once('.')
         .map(|(_, ext)| ext.trim())
-        .filter(|ext| !ext.is_empty() && ext.len() <= 6 && ext.chars().all(|c| c.is_ascii_alphanumeric()))
+        .filter(|ext| {
+            !ext.is_empty() && ext.len() <= 6 && ext.chars().all(|c| c.is_ascii_alphanumeric())
+        })
         .unwrap_or("");
     if ext.is_empty() {
         "-".to_owned()
@@ -193,10 +195,7 @@ pub(crate) fn torrent_start_failure(hub: Option<&mdm_core::torrent::TorrentHub>)
     let why = hub
         .and_then(|hub| hub.start_error())
         .unwrap_or_else(|| tr("unknown").to_owned());
-    fmt(
-        tr("torrents could not start: {error}"),
-        &[("error", &why)],
-    )
+    fmt(tr("torrents could not start: {error}"), &[("error", &why)])
 }
 
 /// The type a video's file gets here (#2667): the choice's own, or `mkv`
@@ -622,7 +621,12 @@ impl Shell {
     /// Open the same sheet with a link handed over by another launch. Torrents
     /// arriving this way still wait for the file choice instead of entering
     /// the list on their own.
-    pub(crate) fn open_add_url(&mut self, url: String, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn open_add_url(
+        &mut self,
+        url: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.open_add_with(url, None, None, window, cx);
     }
     /// Pick up a magnet queued by a path that had no window at the time, or a
@@ -747,8 +751,9 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         let input = cx.new(|cx| {
-            let mut state = TextareaState::new(window, cx)
-                .placeholder(tr("When adding multiple download links, make sure there is only one link per line."));
+            let mut state = TextareaState::new(window, cx).placeholder(tr(
+                "When adding multiple download links, make sure there is only one link per line.",
+            ));
             state.set_value(&url, window, cx);
             state
         });
@@ -826,8 +831,7 @@ impl Shell {
                     if !add.filename_dirty && single {
                         let hint = file_hint(&primary);
                         if !hint.is_empty() && hint != "download" {
-                            let name: String =
-                                hint.chars().take(SUGGESTED_STEM_MAX + 8).collect();
+                            let name: String = hint.chars().take(SUGGESTED_STEM_MAX + 8).collect();
                             add.filename_auto = name.clone();
                             add.filename = name.clone();
                             auto_name = Some(name);
@@ -835,7 +839,11 @@ impl Shell {
                     }
                 }
                 if let Some(name) = auto_name {
-                    let field = this.surfaces.add.as_ref().map(|add| add.filename_input.clone());
+                    let field = this
+                        .surfaces
+                        .add
+                        .as_ref()
+                        .map(|add| add.filename_input.clone());
                     if let Some(field) = field {
                         field.update(cx, |state, cx| state.set_value(name, window, cx));
                     }
@@ -885,9 +893,8 @@ impl Shell {
 
         // The torrent's file search (#2814): compiled on each change, so a
         // half-typed `/regex/` filters nothing instead of failing.
-        let torrent_query = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(mdm_core::filematch::hint())
-        });
+        let torrent_query =
+            cx.new(|cx| InputState::new(window, cx).placeholder(mdm_core::filematch::hint()));
         let query_subscription = cx.subscribe_in(
             &torrent_query,
             window,
@@ -1050,11 +1057,7 @@ impl Shell {
         self.lookup_video(url);
     }
 
-    pub(crate) fn close_video_or_playlist(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn close_video_or_playlist(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.surfaces.video_or_playlist = None;
         if let Some(sheet) = self.surfaces.add.as_mut() {
             sheet.parsing = false;
@@ -1195,7 +1198,12 @@ impl Shell {
             sheet.thumb_checked = false;
             sheet.subs_checked.clear();
         }
-        if self.surfaces.add.as_ref().is_some_and(|sheet| sheet.gallery) {
+        if self
+            .surfaces
+            .add
+            .as_ref()
+            .is_some_and(|sheet| sheet.gallery)
+        {
             return;
         }
         if looks_like_video(url) {
@@ -1268,9 +1276,10 @@ impl Shell {
     ) {
         let Some(hub) = self.gallery.as_ref() else {
             if let Some(sheet) = self.surfaces.add.as_mut() {
-                sheet.gallery_status =
-                    tr("gallery-dl is not installed (Add URL with a gallery's address installs it)")
-                        .into();
+                sheet.gallery_status = tr(
+                    "gallery-dl is not installed (Add URL with a gallery's address installs it)",
+                )
+                .into();
                 sheet.parsing = false;
             }
             return;
@@ -1318,11 +1327,18 @@ impl Shell {
                     }
                 }
             } else if support == mdm_core::gallery::PreviewSupport::Missing {
-                status = tr("gallery-dl is not installed (Add URL with a gallery's address installs it)").into();
+                status = tr(
+                    "gallery-dl is not installed (Add URL with a gallery's address installs it)",
+                )
+                .into();
             }
         }
         if let Some(name) = auto_name {
-            let field = self.surfaces.add.as_ref().map(|add| add.filename_input.clone());
+            let field = self
+                .surfaces
+                .add
+                .as_ref()
+                .map(|add| add.filename_input.clone());
             if let Some(field) = field {
                 field.update(cx, |state, cx| state.set_value(name, window, cx));
             }
@@ -1384,9 +1400,8 @@ impl Shell {
                 match answer {
                     Ok(meta) => {
                         // Excluded names (#2696) start unticked.
-                        let excluded = mdm_core::filematch::Excluded::new(
-                            &self.settings.torrent_excluded,
-                        );
+                        let excluded =
+                            mdm_core::filematch::Excluded::new(&self.settings.torrent_excluded);
                         sheet.torrent_checked = excluded.chosen(&meta.files);
                         sheet.torrent_priorities.clear();
                         if !sheet.filename_dirty {
@@ -1401,7 +1416,11 @@ impl Shell {
                 }
             }
             if let Some(name) = auto_name {
-                let field = self.surfaces.add.as_ref().map(|add| add.filename_input.clone());
+                let field = self
+                    .surfaces
+                    .add
+                    .as_ref()
+                    .map(|add| add.filename_input.clone());
                 if let Some(field) = field {
                     field.update(cx, |state, cx| state.set_value(name, window, cx));
                 }
@@ -1590,10 +1609,9 @@ impl Shell {
         // Thunder's file table; torrent / video / gallery links each need
         // their own choice screen and are added one at a time.
         if links.len() > 1 {
-            if links
-                .iter()
-                .any(|link| is_torrent_link(link) || looks_like_video(link) || is_gallery_link(link))
-            {
+            if links.iter().any(|link| {
+                is_torrent_link(link) || looks_like_video(link) || is_gallery_link(link)
+            }) {
                 sheet.error = Some(
                     tr("Torrent, video and gallery links can only be added one at a time").into(),
                 );
@@ -1630,10 +1648,9 @@ impl Shell {
         // next one adds the download. Options → Downloads can parse as it is
         // typed. A gallery-dl too old to list keeps the old one-click start.
         let gallery_preview = sheet.gallery
-            && self
-                .gallery
-                .as_ref()
-                .is_some_and(|hub| hub.preview_support() == mdm_core::gallery::PreviewSupport::Ready);
+            && self.gallery.as_ref().is_some_and(|hub| {
+                hub.preview_support() == mdm_core::gallery::PreviewSupport::Ready
+            });
         if !sheet.parse_started && (torrent || video || gallery_preview) {
             sheet.parse_started = true;
             sheet.parsing = true;
@@ -1679,8 +1696,7 @@ impl Shell {
             // The same torrent added again (#2816): upstream offers the
             // trackers the list's copy lacks instead of a second row.
             if let Some(existing) = self.listed_torrent(&meta.info_hash) {
-                let offered =
-                    mdm_core::torrent::offered_trackers(&sheet.url, Some(&meta.torrent));
+                let offered = mdm_core::torrent::offered_trackers(&sheet.url, Some(&meta.torrent));
                 let missing = mdm_core::torrent::missing_trackers(
                     &meta.info_hash,
                     &offered,
@@ -1699,11 +1715,7 @@ impl Shell {
                 match added {
                     Some(Ok(added)) => {
                         let text = fmt(
-                            &tn(
-                                added as u64,
-                                "{n} tracker added",
-                                "{n} trackers added",
-                            ),
+                            &tn(added as u64, "{n} tracker added", "{n} trackers added"),
                             &[("n", &data(added as u64))],
                         );
                         self.show_notification(
@@ -1816,7 +1828,7 @@ impl Shell {
             }
             return;
         }
-// A video page downloads through the video engine: every file ticked
+        // A video page downloads through the video engine: every file ticked
         // in the picker — a stream, the page's picture, a subtitle language —
         // is saved as a file of its own. One file lands under the top name,
         // several in a folder named after it.
@@ -1838,8 +1850,7 @@ impl Shell {
                 cx.notify();
                 return;
             }
-            let ffmpeg =
-                mdm_core::helpers::status(mdm_core::helpers::HelperKind::Ffmpeg).is_some();
+            let ffmpeg = mdm_core::helpers::status(mdm_core::helpers::HelperKind::Ffmpeg).is_some();
             // A stream takes the subtitle tracks with it, one mode per run:
             // the uploader's when some are ticked, the site's automatic
             // captions otherwise. Subtitles ticked without a stream save as
@@ -1884,48 +1895,46 @@ impl Shell {
             let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
             // One file of the folder: its name is the folder's, then what the
             // file is (a quality's own words, "Cover", "Subtitles").
-            let in_folder = |label: &str,
-                             ext: &str,
-                             seen: &mut std::collections::HashSet<String>| {
-                let suffix: String = label
-                    .trim_end_matches(['.', ' '])
-                    .chars()
-                    .take(40)
-                    .collect();
-                let stem = if suffix.is_empty() {
-                    format!("{folder_name} - {ext}")
-                } else {
-                    format!("{folder_name} - {suffix}")
-                };
-                let mut candidate = format!("{stem}.{ext}");
-                let mut counter = 2u32;
-                while !seen.insert(candidate.clone()) {
-                    candidate = format!("{stem} ({counter}).{ext}");
-                    counter += 1;
-                }
-                candidate
-            };
-            // The same, without a type: for files whose own run names the type.
-            let in_folder_bare =
-                |label: &str, seen: &mut std::collections::HashSet<String>| {
+            let in_folder =
+                |label: &str, ext: &str, seen: &mut std::collections::HashSet<String>| {
                     let suffix: String = label
                         .trim_end_matches(['.', ' '])
                         .chars()
                         .take(40)
                         .collect();
                     let stem = if suffix.is_empty() {
-                        folder_name.clone()
+                        format!("{folder_name} - {ext}")
                     } else {
                         format!("{folder_name} - {suffix}")
                     };
-                    let mut candidate = stem.clone();
+                    let mut candidate = format!("{stem}.{ext}");
                     let mut counter = 2u32;
-                    while !seen.insert(format!("{candidate}.bare")) {
-                        candidate = format!("{stem} ({counter})");
+                    while !seen.insert(candidate.clone()) {
+                        candidate = format!("{stem} ({counter}).{ext}");
                         counter += 1;
                     }
                     candidate
                 };
+            // The same, without a type: for files whose own run names the type.
+            let in_folder_bare = |label: &str, seen: &mut std::collections::HashSet<String>| {
+                let suffix: String = label
+                    .trim_end_matches(['.', ' '])
+                    .chars()
+                    .take(40)
+                    .collect();
+                let stem = if suffix.is_empty() {
+                    folder_name.clone()
+                } else {
+                    format!("{folder_name} - {suffix}")
+                };
+                let mut candidate = stem.clone();
+                let mut counter = 2u32;
+                while !seen.insert(format!("{candidate}.bare")) {
+                    candidate = format!("{stem} ({counter})");
+                    counter += 1;
+                }
+                candidate
+            };
             let mut parts: Vec<(
                 String,
                 String,
@@ -2133,9 +2142,7 @@ impl Shell {
                 .px(px(8.))
                 .flex()
                 .items_center()
-                .child(
-                    Input::new(&sheet.filename_input).w_full(),
-                )
+                .child(Input::new(&sheet.filename_input).w_full())
                 .into_any_element()
         } else {
             div()
@@ -2675,7 +2682,9 @@ impl Shell {
                 .count();
             // What the table shows: every file, or one kind of them. The ticks
             // themselves are left alone, so hiding a kind never untick it.
-            let shows = |kind: VideoFilter| matches!(sheet.video_filter, VideoFilter::All) || sheet.video_filter == kind;
+            let shows = |kind: VideoFilter| {
+                matches!(sheet.video_filter, VideoFilter::All) || sheet.video_filter == kind
+            };
             let video_kind = lookup
                 .qualities
                 .iter()
@@ -2791,9 +2800,8 @@ impl Shell {
                     }),
                 ));
             }
-            let empty = lookup.qualities.is_empty()
-                && !lookup.thumbnail
-                && lookup.subtitles.is_empty();
+            let empty =
+                lookup.qualities.is_empty() && !lookup.thumbnail && lookup.subtitles.is_empty();
             let table = div()
                 .w_full()
                 .min_h_0()
@@ -2829,7 +2837,11 @@ impl Shell {
             column = column.child(table);
 
             let total_size = selected.iter().try_fold(0u64, |sum, index| {
-                lookup.qualities.get(*index).and_then(|q| q.size).map(|size| sum + size)
+                lookup
+                    .qualities
+                    .get(*index)
+                    .and_then(|q| q.size)
+                    .map(|size| sum + size)
             });
             let approx = selected.iter().any(|index| {
                 lookup
@@ -2844,9 +2856,8 @@ impl Shell {
             } else {
                 "-".to_owned()
             };
-            let picked = selected.len()
-                + usize::from(lookup.thumbnail && sheet.thumb_checked)
-                + subs_ticked;
+            let picked =
+                selected.len() + usize::from(lookup.thumbnail && sheet.thumb_checked) + subs_ticked;
             let summary = fmt(
                 &tn(
                     picked as u64,
@@ -2861,10 +2872,25 @@ impl Shell {
             let mut filters = h_flex().items_center().gap(px(6.)).flex_shrink_0();
             for (filter, key, label, enabled) in [
                 (VideoFilter::All, "all", tr("All"), true),
-                (VideoFilter::Video, "video", tr("Video"), !video_kind.is_empty()),
-                (VideoFilter::Audio, "audio", tr("Audio"), !audio_kind.is_empty()),
+                (
+                    VideoFilter::Video,
+                    "video",
+                    tr("Video"),
+                    !video_kind.is_empty(),
+                ),
+                (
+                    VideoFilter::Audio,
+                    "audio",
+                    tr("Audio"),
+                    !audio_kind.is_empty(),
+                ),
                 (VideoFilter::Cover, "cover", tr("Cover"), lookup.thumbnail),
-                (VideoFilter::Subtitles, "subtitles", tr("Subtitles"), !lookup.subtitles.is_empty()),
+                (
+                    VideoFilter::Subtitles,
+                    "subtitles",
+                    tr("Subtitles"),
+                    !lookup.subtitles.is_empty(),
+                ),
             ] {
                 filters = filters.child(
                     Toggle::new(ElementId::Name(format!("video-filter-{key}").into()))
@@ -2919,7 +2945,12 @@ impl Shell {
             // The choice to put the subtitles into the video (or a line saying
             // they stay files) keeps its height too: ticking a subtitle row
             // must not move anything else.
-            let mut tail = div().w_full().h(px(26.)).flex_shrink_0().flex().items_center();
+            let mut tail = div()
+                .w_full()
+                .h(px(26.))
+                .flex_shrink_0()
+                .flex()
+                .items_center();
             if subs_ticked > 0 && !selected.is_empty() && ffmpeg {
                 tail = tail.child(
                     Button::new("embed-subs")
@@ -2953,7 +2984,12 @@ impl Shell {
     /// Add each ticked video of a playlist as its own download, all with one
     /// quality, into a folder named after the list. The entries' own pages are
     /// downloaded (not the playlist address), with the browser's context.
-    fn add_playlist(&mut self, list: &super::browser::PlaylistState, sheet: &AddSheet, cx: &mut Context<Self>) {
+    fn add_playlist(
+        &mut self,
+        list: &super::browser::PlaylistState,
+        sheet: &AddSheet,
+        cx: &mut Context<Self>,
+    ) {
         let folder_name = if sheet.filename.trim().is_empty() {
             list.title.clone()
         } else {
@@ -2986,11 +3022,8 @@ impl Shell {
         let width = mdm_core::video::playlist_number_width(list.total, &list.entries);
         // The Subtitles row's choice for every video (#2670), none for a
         // sound-only playlist; put into the videos only with ffmpeg.
-        let chosen = mdm_core::video::chosen_subs(
-            &list.subtitles,
-            sheet.subtitle_index,
-            sheet.embed_subs,
-        );
+        let chosen =
+            mdm_core::video::chosen_subs(&list.subtitles, sheet.subtitle_index, sheet.embed_subs);
         let video_subs = mdm_core::video::LookupSubs {
             embed: chosen.embed && merge,
             ..chosen.clone()
@@ -3029,11 +3062,7 @@ impl Shell {
 
     /// The playlist section of the Add sheet: the videos as they are listed,
     /// each tickable, and one quality for all of them.
-    pub(crate) fn playlist_picker(
-        &self,
-        t: &Tokens,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    pub(crate) fn playlist_picker(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let Some(list) = &self.video_list else {
             return v_flex().into_any_element();
         };
@@ -3070,12 +3099,7 @@ impl Shell {
         );
         column = column.child(div().text_xs().child(status));
         if let Some(error) = &list.error {
-            column = column.child(
-                div()
-                    .text_xs()
-                    .text_color(t.danger)
-                    .child(error.clone()),
-            );
+            column = column.child(div().text_xs().text_color(t.danger).child(error.clone()));
         }
         column = column.child(
             Button::new("toggle-all-videos")
@@ -3155,9 +3179,7 @@ impl Shell {
                             let next = mdm_core::video::template_with_field(&list.template, field);
                             list.template = next.clone();
                             let input = list.template_input.clone();
-                            input.update(cx, |state, cx| {
-                                state.set_value(next.clone(), window, cx)
-                            });
+                            input.update(cx, |state, cx| state.set_value(next.clone(), window, cx));
                             this.settings.playlist_name_template = next;
                             this.persist_settings();
                             cx.notify();
@@ -3176,8 +3198,7 @@ impl Shell {
             .map(|(_, entry)| entry)
             .or_else(|| list.entries.first());
         if let Some(entry) = chosen_entry {
-            let merge =
-                mdm_core::helpers::status(mdm_core::helpers::HelperKind::Ffmpeg).is_some();
+            let merge = mdm_core::helpers::status(mdm_core::helpers::HelperKind::Ffmpeg).is_some();
             let container = if merge {
                 self.surfaces
                     .add
@@ -3194,15 +3215,10 @@ impl Shell {
             let width = mdm_core::video::playlist_number_width(list.total, &list.entries);
             let filled = mdm_core::video::playlist_name(&template, entry, width);
             let name = suggested_filename(&filled, ext);
-            column = column.child(
-                div()
-                    .text_xs()
-                    .text_color(t.text_tertiary)
-                    .child(fmt(
-                        tr("First file: {name}"),
-                        &[("name", &i18n::isolate(&name))],
-                    )),
-            );
+            column = column.child(div().text_xs().text_color(t.text_tertiary).child(fmt(
+                tr("First file: {name}"),
+                &[("name", &i18n::isolate(&name))],
+            )));
         }
         // A playlist's Subtitles row (#2670): the videos aren't looked up one
         // by one, so it offers the last choice's languages, the interface's
@@ -3233,10 +3249,7 @@ impl Shell {
                     .child(tr("Subtitles")),
             )
             .child(self.subtitle_choice_row(sub_options, selected_subs, cx));
-        let mut rows = v_flex()
-            .gap_1()
-            .max_h(rems(13.75))
-            .overflow_y_scrollbar();
+        let mut rows = v_flex().gap_1().max_h(rems(13.75)).overflow_y_scrollbar();
         for (index, entry) in list.entries.iter().enumerate() {
             let on = list.checked.get(index).copied().unwrap_or(false);
             rows = rows.child(
@@ -3258,13 +3271,11 @@ impl Shell {
                         }
                         cx.notify();
                     }))
-                    .child(
-                        div()
-                            .w(rems(1.0))
-                            .flex()
-                            .justify_center()
-                            .child(if on { "✓" } else { "" }),
-                    )
+                    .child(div().w(rems(1.0)).flex().justify_center().child(if on {
+                        "✓"
+                    } else {
+                        ""
+                    }))
                     .child(div().text_xs().child(entry.title.clone())),
             );
         }
@@ -3368,13 +3379,7 @@ impl Shell {
             px(15.),
             FontWeight::NORMAL,
         );
-        let width = menu_panel_width(
-            max_label_w,
-            px(68.),
-            px(5.),
-            min_w,
-            window_w - px(16.),
-        );
+        let width = menu_panel_width(max_label_w, px(68.), px(5.), min_w, window_w - px(16.));
         let height = px(choices.len() as f32 * 24. + 10.);
         let (x, y) = match field {
             Some(bounds) => {
@@ -3418,8 +3423,7 @@ impl Shell {
                         let just_opened = shell.surfaces.add.as_ref().is_some_and(|sheet| {
                             sheet.dir_menu_open
                                 && sheet.dir_menu_opened_at.is_some_and(|opened| {
-                                    opened.elapsed()
-                                        < std::time::Duration::from_millis(200)
+                                    opened.elapsed() < std::time::Duration::from_millis(200)
                                 })
                         });
                         if just_opened {
@@ -3475,12 +3479,20 @@ impl Shell {
             rows.push(row.into_any_element());
         }
         let panel = menu_panel(&t, self.dark, width, px(5.), rows);
-        dismissible_menu(shell, window_w, window_h, x, y, panel, |shell: &mut Shell| {
-            if let Some(sheet) = &mut shell.surfaces.add {
-                sheet.dir_menu_open = false;
-                sheet.dir_menu_opened_at = None;
-            }
-        })
+        dismissible_menu(
+            shell,
+            window_w,
+            window_h,
+            x,
+            y,
+            panel,
+            |shell: &mut Shell| {
+                if let Some(sheet) = &mut shell.surfaces.add {
+                    sheet.dir_menu_open = false;
+                    sheet.dir_menu_opened_at = None;
+                }
+            },
+        )
     }
 
     /// Opens the folder picker for the new-task dialog's save row.
@@ -3662,9 +3674,7 @@ impl Shell {
                 .border_1()
                 .border_color(t.dialog_border)
                 .bg(t.surface)
-                .child(
-                    Textarea::new(&sheet.input).w_full().h_full(),
-                ),
+                .child(Textarea::new(&sheet.input).w_full().h_full()),
         );
         let plain: Vec<(usize, &String)> = links
             .iter()
@@ -3687,9 +3697,7 @@ impl Shell {
                         .min_w_0()
                         .flex()
                         .items_center()
-                        .child(
-                            Input::new(&sheet.filename_input).h(px(24.)).w_full(),
-                        )
+                        .child(Input::new(&sheet.filename_input).h(px(24.)).w_full())
                         .into_any_element()
                 } else {
                     div()
@@ -3727,8 +3735,7 @@ impl Shell {
                                         .on_click(cx.listener(
                                             move |this, _: &ClickEvent, _, cx| {
                                                 if let Some(sheet) = &mut this.surfaces.add {
-                                                    if let Some(on) =
-                                                        sheet.link_checked.get_mut(ix)
+                                                    if let Some(on) = sheet.link_checked.get_mut(ix)
                                                     {
                                                         *on = !*on;
                                                     }
@@ -3827,13 +3834,7 @@ impl Shell {
                 .flex()
                 .flex_col()
                 .child(header)
-                .child(
-                    div()
-                        .flex_1()
-                        .min_h_0()
-                        .overflow_y_scrollbar()
-                        .child(rows),
-                )
+                .child(div().flex_1().min_h_0().overflow_y_scrollbar().child(rows))
                 .child(
                     h_flex()
                         .w_full()
@@ -4102,9 +4103,10 @@ impl Shell {
             sheet.filename.trim().to_owned()
         };
         let folder = self.video_list.is_some()
-            || self.video_lookup.as_ref().is_some_and(|lookup| {
-                selected_video_indices(lookup, sheet).len() > 1
-            });
+            || self
+                .video_lookup
+                .as_ref()
+                .is_some_and(|lookup| selected_video_indices(lookup, sheet).len() > 1);
         let icon = if folder {
             crate::assets::icon::FIC_FOLDER
         } else {
@@ -4138,12 +4140,7 @@ impl Shell {
 
     /// The second dialog for an image gallery: the BT file-picker shell with
     /// the pictures gallery-dl listed, tickable one by one or by type.
-    fn gallery_picker(
-        &self,
-        t: &Tokens,
-        sheet: &AddSheet,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    fn gallery_picker(&self, t: &Tokens, sheet: &AddSheet, cx: &mut Context<Self>) -> AnyElement {
         let t = *t;
         let Some(preview) = sheet.gallery_preview.as_ref() else {
             return v_flex().into_any_element();
@@ -4502,9 +4499,7 @@ impl Shell {
             let notice = self.add_notice(sheet).unwrap_or_default();
             let input = sheet.notice.clone();
             if input.read(cx).value().as_ref() != notice {
-                input.update(cx, |state, cx| {
-                    state.set_value(notice.clone(), window, cx)
-                });
+                input.update(cx, |state, cx| state.set_value(notice.clone(), window, cx));
             }
         }
         let sheet = self.surfaces.add.as_ref().map(|sheet| {
@@ -4551,9 +4546,8 @@ impl Shell {
         let torrent_ready = sheet.torrent_meta.is_some();
         let video_ready = self.video_lookup.is_some() || self.video_list.is_some();
         let gallery_ready = sheet.gallery_preview.is_some();
-        let can_start = has_link
-            && !sheet.parsing
-            && (!sheet.torrent || !sheet.parse_started || torrent_ready);
+        let can_start =
+            has_link && !sheet.parsing && (!sheet.torrent || !sheet.parse_started || torrent_ready);
         let title = if torrent_ready {
             tr("New BT task")
         } else if video_ready {
@@ -4584,12 +4578,12 @@ impl Shell {
                         .flex_col()
                         .child(self.video_task_picker(&t, sheet, cx)),
                 )
-                .child(
-                    div()
-                        .w_full()
-                        .pt(px(8.))
-                        .child(self.add_save_row(&t, sheet, tr("Store to:"), cx)),
-                );
+                .child(div().w_full().pt(px(8.)).child(self.add_save_row(
+                    &t,
+                    sheet,
+                    tr("Store to:"),
+                    cx,
+                )));
         } else if gallery_ready {
             body = body.child(self.gallery_picker(&t, sheet, cx)).child(
                 div()
@@ -4604,7 +4598,10 @@ impl Shell {
                 .flex_shrink_1()
                 .px(px(24.))
                 .gap(px(0.))
-                .child(self.thunder_link_step(&t, sheet, &links, cx).into_any_element());
+                .child(
+                    self.thunder_link_step(&t, sheet, &links, cx)
+                        .into_any_element(),
+                );
             if let Some(primary) = links.first()
                 && looks_like_video(primary)
                 && let Some(actions) = self.video_helper_actions(&t, cx)
@@ -4612,13 +4609,7 @@ impl Shell {
                 // The helper buttons can outgrow the card (a missing or
                 // outdated yt-dlp): they keep their height and the link box
                 // gives the room up, so the card itself never scrolls.
-                content = content.child(
-                    div()
-                        .w_full()
-                        .flex_shrink_0()
-                        .pt(px(8.))
-                        .child(actions),
-                );
+                content = content.child(div().w_full().flex_shrink_0().pt(px(8.)).child(actions));
             }
             if sheet.gallery && links.len() == 1 && !sheet.parse_started {
                 content = content.child(
@@ -4714,124 +4705,110 @@ impl Shell {
             None
         };
         let card = v_flex()
-                    .size_full()
-                    .occlude()
-                    .rounded(px(12.))
-                    .bg(t.dialog_card)
-                    .when(self.dark, |this| {
-                        this.border_1().border_color(t.dialog_border)
-                    })
-                    .shadow(vec![
-                        gpui_kit::BoxShadow::new(
-                            px(0.),
-                            px(18.),
-                            gpui_kit::hsla(0., 0., 0., if self.dark { 0.55 } else { 0.22 }),
-                        )
-                        .blur_radius(px(48.))
-                        .spread_radius(px(0.)),
-                    ])
-                    .track_focus(&sheet.focus)
-                    .focus_trap("add-sheet", &sheet.focus)
-                    .capture_key_down(cx.listener(
-                        |this, event: &KeyDownEvent, window, cx| {
-                            let command = event.keystroke.modifiers.platform
-                                || event.keystroke.modifiers.control;
-                            if event.keystroke.key.as_str() == "enter" && command {
-                                cx.stop_propagation();
-                                this.confirm_add(window, cx);
-                            }
-                        },
-                    ))
-                    .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
-                        if event.keystroke.key.as_str() == "escape" {
-                            cx.stop_propagation();
-                            if let Some(sheet) = &mut this.surfaces.add
-                                && sheet.dir_menu_open
-                            {
-                                sheet.dir_menu_open = false;
-                                sheet.dir_menu_opened_at = None;
-                                cx.notify();
-                                return;
-                            }
-                            this.close_add(window, cx);
+            .size_full()
+            .occlude()
+            .rounded(px(12.))
+            .bg(t.dialog_card)
+            .when(self.dark, |this| {
+                this.border_1().border_color(t.dialog_border)
+            })
+            .shadow(vec![
+                gpui_kit::BoxShadow::new(
+                    px(0.),
+                    px(18.),
+                    gpui_kit::hsla(0., 0., 0., if self.dark { 0.55 } else { 0.22 }),
+                )
+                .blur_radius(px(48.))
+                .spread_radius(px(0.)),
+            ])
+            .track_focus(&sheet.focus)
+            .focus_trap("add-sheet", &sheet.focus)
+            .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                let command =
+                    event.keystroke.modifiers.platform || event.keystroke.modifiers.control;
+                if event.keystroke.key.as_str() == "enter" && command {
+                    cx.stop_propagation();
+                    this.confirm_add(window, cx);
+                }
+            }))
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                if event.keystroke.key.as_str() == "escape" {
+                    cx.stop_propagation();
+                    if let Some(sheet) = &mut this.surfaces.add
+                        && sheet.dir_menu_open
+                    {
+                        sheet.dir_menu_open = false;
+                        sheet.dir_menu_opened_at = None;
+                        cx.notify();
+                        return;
+                    }
+                    this.close_add(window, cx);
+                }
+            }))
+            .child(
+                div()
+                    .relative()
+                    .w_full()
+                    .h(px(47.))
+                    .flex_shrink_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    // Windows has no system caption for this fixed card:
+                    // its head moves the window, except where the close
+                    // button sits (44px on the right).
+                    .when(cfg!(windows), |this| {
+                        #[cfg(windows)]
+                        {
+                            this.child(crate::windows_titlebar::drag_strip("add-drag", 47.0, 44.0))
                         }
-                    }))
+                        #[cfg(not(windows))]
+                        {
+                            this
+                        }
+                    })
                     .child(
                         div()
-                            .relative()
-                            .w_full()
-                            .h(px(47.))
-                            .flex_shrink_0()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            // Windows has no system caption for this fixed card:
-                            // its head moves the window, except where the close
-                            // button sits (44px on the right).
-                            .when(cfg!(windows), |this| {
-                                #[cfg(windows)]
-                                {
-                                    this.child(crate::windows_titlebar::drag_strip(
-                                        "add-drag",
-                                        47.0,
-                                        44.0,
-                                    ))
-                                }
-                                #[cfg(not(windows))]
-                                {
-                                    this
-                                }
-                            })
-                            .child(
-                                div()
-                                    .text_size(rems(1.25))
-                                    .font_semibold()
-                                    .text_color(t.text_primary)
-                                    .child(title),
-                            )
-                            .child(
-                                div()
-                                    .absolute()
-                                    .right(px(14.))
-                                    .top(px(14.))
-                                    .child(
-                                        div()
-                                            .id("add-close")
-                                            .w(px(28.))
-                                            .h(px(28.))
-                                            .rounded(px(6.))
-                                            .flex()
-                                            .items_center()
-                                            .justify_center()
-                                            .cursor_pointer()
-                                            .hover(move |s| s.bg(t.neutral_soft))
-                                            .on_click(cx.listener(
-                                                |this, _: &ClickEvent, window, cx| {
-                                                    this.close_add(window, cx);
-                                                },
-                                            ))
-                                            .child(
-                                                Icon::new(IconName::X)
-                                                    .with_size(
-                                                        px(18.),
-                                                    )
-                                                    .text_color(t.text_primary),
-                                            ),
-                                    ),
-                            ),
+                            .text_size(rems(1.25))
+                            .font_semibold()
+                            .text_color(t.text_primary)
+                            .child(title),
                     )
-                    .child(if torrent_ready || gallery_ready {
-                        // The BT and image pickers hold a list whose length the
-                        // card cannot know beforehand; they scroll on their own.
-                        body.overflow_y_scrollbar().into_any_element()
-                    } else {
-                        // The link and video cards are laid out to their size
-                        // (see `add_window_size`, and the file table scrolls its
-                        // own rows): a scrollbar here would sit over a card with
-                        // nothing to scroll.
-                        body.into_any_element()
-                    })
-                    .child(footer);
+                    .child(
+                        div().absolute().right(px(14.)).top(px(14.)).child(
+                            div()
+                                .id("add-close")
+                                .w(px(28.))
+                                .h(px(28.))
+                                .rounded(px(6.))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .cursor_pointer()
+                                .hover(move |s| s.bg(t.neutral_soft))
+                                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                    this.close_add(window, cx);
+                                }))
+                                .child(
+                                    Icon::new(IconName::X)
+                                        .with_size(px(18.))
+                                        .text_color(t.text_primary),
+                                ),
+                        ),
+                    ),
+            )
+            .child(if torrent_ready || gallery_ready {
+                // The BT and image pickers hold a list whose length the
+                // card cannot know beforehand; they scroll on their own.
+                body.overflow_y_scrollbar().into_any_element()
+            } else {
+                // The link and video cards are laid out to their size
+                // (see `add_window_size`, and the file table scrolls its
+                // own rows): a scrollbar here would sit over a card with
+                // nothing to scroll.
+                body.into_any_element()
+            })
+            .child(footer);
         div()
             .relative()
             .size_full()
@@ -4912,80 +4889,58 @@ impl Shell {
     ) -> AnyElement {
         let text = dialog.input.read(cx).value().to_string();
         let valid = Self::wanted_connections(&text, dialog.max).is_some();
-        div()
-            .absolute()
-            .inset_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .bg(t.scrim)
-                    .id("connections-scrim")
-                    .occlude()
-                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                        this.surfaces.connections_dialog = None;
-                        window.focus(&this.focus.clone(), cx);
-                        cx.notify();
-                    })),
-            )
-            .child(
-                v_flex()
-                    .w(rems(24.0))
-                    .p_5()
-                    .gap_3()
-                    .rounded(layout::RADIUS_XL)
-                    .bg(t.surface)
-                    .border_1()
-                    .border_color(t.border_strong)
-                    .occlude()
-                    .track_focus(&dialog.focus)
-                    .focus_trap("connections-dialog", &dialog.focus)
-                    .child(
-                        div()
-                            .text_size(rems(1.0))
-                            .font_semibold()
-                            .child(tr("Number of connections:")),
-                    )
-                    .child(Input::new(&dialog.input).w_full())
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(if valid { t.text_tertiary } else { t.danger })
-                            .child(format!("1–{}", dialog.max)),
-                    )
-                    .child(
-                        h_flex()
-                            .justify_end()
-                            .gap_2()
-                            .child(
-                                Button::new("connections-cancel")
-                                    .label(tr("Cancel"))
-                                    .ghost()
-                                    .on_click(cx.listener(
-                                        |this, _: &ClickEvent, window, cx| {
-                                            this.surfaces.connections_dialog = None;
-                                            window.focus(&this.focus.clone(), cx);
-                                            cx.notify();
-                                        },
-                                    )),
-                            )
-                            .child(
-                                Button::new("connections-ok")
-                                    .label(tr("OK"))
-                                    .primary()
-                                    .disabled(!valid)
-                                    .on_click(cx.listener(
-                                        |this, _: &ClickEvent, window, cx| {
-                                            this.accept_connections(window, cx);
-                                        },
-                                    )),
-                            ),
-                    ),
-            )
-            .into_any_element()
+        modal_card(
+            &t,
+            "connections-scrim",
+            cx.listener(|this, _: &ClickEvent, window, cx| {
+                this.surfaces.connections_dialog = None;
+                window.focus(&this.focus.clone(), cx);
+                cx.notify();
+            }),
+            rems(24.0),
+            rems(0.75),
+            &dialog.focus,
+            "connections-dialog",
+            |card| {
+                card.child(
+                    div()
+                        .text_size(rems(1.0))
+                        .font_semibold()
+                        .child(tr("Number of connections:")),
+                )
+                .child(Input::new(&dialog.input).w_full())
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(if valid { t.text_tertiary } else { t.danger })
+                        .child(format!("1–{}", dialog.max)),
+                )
+                .child(
+                    h_flex()
+                        .justify_end()
+                        .gap_2()
+                        .child(
+                            Button::new("connections-cancel")
+                                .label(tr("Cancel"))
+                                .ghost()
+                                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                    this.surfaces.connections_dialog = None;
+                                    window.focus(&this.focus.clone(), cx);
+                                    cx.notify();
+                                })),
+                        )
+                        .child(
+                            Button::new("connections-ok")
+                                .label(tr("OK"))
+                                .primary()
+                                .disabled(!valid)
+                                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                    this.accept_connections(window, cx);
+                                })),
+                        ),
+                )
+            },
+        )
     }
 
     /// Opens a download's Connection settings window (#1778, #2429), its
@@ -5013,15 +4968,11 @@ impl Shell {
             .unwrap_or(max)
             .clamp(1, max);
         let edit = mdm_core::ownrequest::RequestEdit::download(&task.own, current);
-        let user_agent = cx.new(|cx| {
-            InputState::new(window, cx).default_value(edit.user_agent.clone())
-        });
-        let conns = cx.new(|cx| {
-            InputState::new(window, cx).default_value(edit.conns.clone())
-        });
-        let proxy_addr = cx.new(|cx| {
-            InputState::new(window, cx).default_value(edit.proxy_addr.clone())
-        });
+        let user_agent =
+            cx.new(|cx| InputState::new(window, cx).default_value(edit.user_agent.clone()));
+        let conns = cx.new(|cx| InputState::new(window, cx).default_value(edit.conns.clone()));
+        let proxy_addr =
+            cx.new(|cx| InputState::new(window, cx).default_value(edit.proxy_addr.clone()));
         let headers = cx.new(|cx| {
             let mut state = TextareaState::new(window, cx);
             state.set_value(&edit.headers, window, cx);
@@ -5036,23 +4987,17 @@ impl Shell {
         subs.push(cx.subscribe_in(
             &user_agent,
             window,
-            |_: &mut Self, _: &Entity<InputState>, _: &InputEvent, _: &mut Window, cx| {
-                cx.notify()
-            },
+            |_: &mut Self, _: &Entity<InputState>, _: &InputEvent, _: &mut Window, cx| cx.notify(),
         ));
         subs.push(cx.subscribe_in(
             &conns,
             window,
-            |_: &mut Self, _: &Entity<InputState>, _: &InputEvent, _: &mut Window, cx| {
-                cx.notify()
-            },
+            |_: &mut Self, _: &Entity<InputState>, _: &InputEvent, _: &mut Window, cx| cx.notify(),
         ));
         subs.push(cx.subscribe_in(
             &proxy_addr,
             window,
-            |_: &mut Self, _: &Entity<InputState>, _: &InputEvent, _: &mut Window, cx| {
-                cx.notify()
-            },
+            |_: &mut Self, _: &Entity<InputState>, _: &InputEvent, _: &mut Window, cx| cx.notify(),
         ));
         subs.push(cx.subscribe_in(
             &headers,
@@ -5152,183 +5097,142 @@ impl Shell {
         let error = parsed.as_ref().err().cloned().unwrap_or_default();
         let valid = parsed.is_ok() && !running;
         let proxy_input = dialog.proxy == 2 && !running;
-        div()
-            .absolute()
-            .inset_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .bg(t.scrim)
-                    .id("request-scrim")
-                    .occlude()
-                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                        this.close_request_settings(window, cx);
-                    })),
-            )
-            .child(
-                        v_flex()
-                            .w(rems(31.0))
-                            .p_5()
-                            .gap_2()
-                            .rounded(layout::RADIUS_XL)
-                            .bg(t.surface)
-                            .border_1()
-                            .border_color(t.border_strong)
-                            .occlude()
-                            .track_focus(&dialog.focus)
-                            .focus_trap("request-dialog", &dialog.focus)
-                            .child(
-                                div()
-                                    .text_size(rems(1.0))
-                                    .font_semibold()
-                                    .child(tr("Connection settings")),
-                            )
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(t.text_secondary)
-                                    .child(tr("User-Agent:")),
-                            )
-                            .child(Input::new(&dialog.user_agent).w_full().disabled(running))
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(t.text_tertiary)
-                                    .child(tr(
-                                        "Empty: the browser's, or the one set in Options",
-                                    )),
-                            )
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(t.text_secondary)
-                                    .child(tr(
-                                        "Request headers, one a line (Name: value):",
-                                    )),
-                            )
-                            .child(
-                                Textarea::new(&dialog.headers)
-                                    .h(rems(4.5))
-                                    .w_full()
-                                    .disabled(running),
-                            )
-                            .child(
-                                h_flex()
-                                    .gap_2()
-                                    .items_center()
-                                    .child(
-                                        Checkbox::new("request-own-conns")
-                                            .label(tr("Number of connections:"))
-                                            .checked(dialog.own_conns)
-                                            .disabled(running)
-                                            .on_click(cx.listener(
-                                                |this, checked: &bool, _window, cx| {
-                                                    if let Some(dialog) =
-                                                        this.surfaces.request_dialog.as_mut()
-                                                    {
-                                                        dialog.own_conns = *checked;
-                                                    }
-                                                    cx.notify();
-                                                },
-                                            )),
-                                    )
-                                    .child(
-                                        Input::new(&dialog.conns)
-                                            .w(rems(4.5))
-                                            .disabled(!dialog.own_conns || running),
-                                    )
-                                    .child(
-                                        div()
-                                            .text_xs()
-                                            .text_color(t.text_tertiary)
-                                            .child(format!("1–{}", limit)),
-                                    ),
-                            )
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(t.text_secondary)
-                                    .child(tr("Proxy:")),
-                            )
-                            .child(
-                                RadioGroup::horizontal("request-proxy")
-                                    .selected_index(Some(dialog.proxy))
-                                    .disabled(running)
-                                    .children(
-                                        mdm_core::ownrequest::PROXY_CHOICES
-                                            .iter()
-                                            .enumerate()
-                                            .map(|(ix, label)| {
-                                                Radio::new(format!("request-proxy-{ix}"))
-                                                    .label(tr(*label))
-                                            }),
-                                    )
-                                    .on_click(cx.listener(
-                                        |this, ix: &usize, _window, cx| {
-                                            if let Some(dialog) =
-                                                this.surfaces.request_dialog.as_mut()
-                                            {
-                                                dialog.proxy = *ix;
-                                            }
-                                            cx.notify();
-                                        },
-                                    )),
-                            )
-                            .child(Input::new(&dialog.proxy_addr).w_full().disabled(!proxy_input))
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(t.text_secondary)
-                                    .child(tr(
-                                        "Mirrors, other addresses of the same file, one a line:",
-                                    )),
-                            )
-                            .child(
-                                Textarea::new(&dialog.mirrors)
-                                    .h(rems(4.0))
-                                    .w_full()
-                                    .disabled(running),
-                            )
-                            .when(!error.is_empty(), |this| {
-                                this.child(
-                                    div()
-                                        .text_xs()
-                                        .text_color(t.danger)
-                                        .child(error.clone()),
-                                )
-                            })
-                            .child(
-                                h_flex()
-                                    .justify_end()
-                                    .gap_2()
-                                    .child(
-                                        Button::new("request-cancel")
-                                            .label(tr("Cancel"))
-                                            .ghost()
-                                            .on_click(cx.listener(
-                                                |this, _: &ClickEvent, window, cx| {
-                                                    this.close_request_settings(window, cx);
-                                                },
-                                            )),
-                                    )
-                                    .child(
-                                        Button::new("request-ok")
-                                            .label(tr("OK"))
-                                            .primary()
-                                            .disabled(!valid)
-                                            .on_click(cx.listener(
-                                                |this, _: &ClickEvent, window, cx| {
-                                                    this.accept_request_settings(window, cx);
-                                                },
-                                            )),
-                                    ),
-                            ),
-            )
-            .into_any_element()
+        modal_card(
+            &t,
+            "request-scrim",
+            cx.listener(|this, _: &ClickEvent, window, cx| {
+                this.close_request_settings(window, cx);
+            }),
+            rems(31.0),
+            rems(0.5),
+            &dialog.focus,
+            "request-dialog",
+            |card| {
+                card.child(
+                    div()
+                        .text_size(rems(1.0))
+                        .font_semibold()
+                        .child(tr("Connection settings")),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(t.text_secondary)
+                        .child(tr("User-Agent:")),
+                )
+                .child(Input::new(&dialog.user_agent).w_full().disabled(running))
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(t.text_tertiary)
+                        .child(tr("Empty: the browser's, or the one set in Options")),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(t.text_secondary)
+                        .child(tr("Request headers, one a line (Name: value):")),
+                )
+                .child(
+                    Textarea::new(&dialog.headers)
+                        .h(rems(4.5))
+                        .w_full()
+                        .disabled(running),
+                )
+                .child(
+                    h_flex()
+                        .gap_2()
+                        .items_center()
+                        .child(
+                            Checkbox::new("request-own-conns")
+                                .label(tr("Number of connections:"))
+                                .checked(dialog.own_conns)
+                                .disabled(running)
+                                .on_click(cx.listener(|this, checked: &bool, _window, cx| {
+                                    if let Some(dialog) = this.surfaces.request_dialog.as_mut() {
+                                        dialog.own_conns = *checked;
+                                    }
+                                    cx.notify();
+                                })),
+                        )
+                        .child(
+                            Input::new(&dialog.conns)
+                                .w(rems(4.5))
+                                .disabled(!dialog.own_conns || running),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(t.text_tertiary)
+                                .child(format!("1–{}", limit)),
+                        ),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(t.text_secondary)
+                        .child(tr("Proxy:")),
+                )
+                .child(
+                    RadioGroup::horizontal("request-proxy")
+                        .selected_index(Some(dialog.proxy))
+                        .disabled(running)
+                        .children(mdm_core::ownrequest::PROXY_CHOICES.iter().enumerate().map(
+                            |(ix, label)| {
+                                Radio::new(format!("request-proxy-{ix}")).label(tr(*label))
+                            },
+                        ))
+                        .on_click(cx.listener(|this, ix: &usize, _window, cx| {
+                            if let Some(dialog) = this.surfaces.request_dialog.as_mut() {
+                                dialog.proxy = *ix;
+                            }
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    Input::new(&dialog.proxy_addr)
+                        .w_full()
+                        .disabled(!proxy_input),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(t.text_secondary)
+                        .child(tr("Mirrors, other addresses of the same file, one a line:")),
+                )
+                .child(
+                    Textarea::new(&dialog.mirrors)
+                        .h(rems(4.0))
+                        .w_full()
+                        .disabled(running),
+                )
+                .when(!error.is_empty(), |this| {
+                    this.child(div().text_xs().text_color(t.danger).child(error.clone()))
+                })
+                .child(
+                    h_flex()
+                        .justify_end()
+                        .gap_2()
+                        .child(
+                            Button::new("request-cancel")
+                                .label(tr("Cancel"))
+                                .ghost()
+                                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                    this.close_request_settings(window, cx);
+                                })),
+                        )
+                        .child(
+                            Button::new("request-ok")
+                                .label(tr("OK"))
+                                .primary()
+                                .disabled(!valid)
+                                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                    this.accept_request_settings(window, cx);
+                                })),
+                        ),
+                )
+            },
+        )
     }
 
     /// Right-click → Refresh download address (#1744): the download waits for
@@ -5345,10 +5249,7 @@ impl Shell {
         if !task.refreshable() {
             return;
         }
-        let page = task
-            .referer
-            .clone()
-            .filter(|page| !page.trim().is_empty());
+        let page = task.referer.clone().filter(|page| !page.trim().is_empty());
         if let Some(slot) = self.tasks.iter_mut().find(|task| task.id == id)
             && !slot.waits_for_address
         {
@@ -5387,11 +5288,7 @@ impl Shell {
 
     /// Closes the Refresh download address window; the download stays
     /// waiting for a new address from the browser.
-    pub(crate) fn close_refresh_dialog(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn close_refresh_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.surfaces.refresh_dialog = None;
         window.focus(&self.focus.clone(), cx);
         cx.notify();
@@ -5458,8 +5355,7 @@ impl Shell {
         match &source {
             RefreshSource::Browser(cmd) => {
                 request_task.source = url_text.clone();
-                request_task.final_url =
-                    cmd.final_url.clone().filter(|u| !u.trim().is_empty());
+                request_task.final_url = cmd.final_url.clone().filter(|u| !u.trim().is_empty());
                 request_task.cookies = cmd.cookies.clone();
                 request_task.referer = cmd
                     .referer
@@ -5540,18 +5436,18 @@ impl Shell {
 
     /// Pulls a finished fresh-address check into the window: a match closes
     /// it and puts the new address in place; a mismatch or failure says why.
-    pub(crate) fn poll_refresh_dialog(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn poll_refresh_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(dialog) = self.surfaces.refresh_dialog.as_ref() else {
             return;
         };
         let id = dialog.id;
-        let still = self.tasks.iter().find(|task| task.id == id).is_some_and(|task| {
-            task.waits_for_address && !task.status.is_active() && task.status != Status::Done
-        });
+        let still = self
+            .tasks
+            .iter()
+            .find(|task| task.id == id)
+            .is_some_and(|task| {
+                task.waits_for_address && !task.status.is_active() && task.status != Status::Done
+            });
         if !still {
             self.surfaces.refresh_dialog = None;
             window.focus(&self.focus.clone(), cx);
@@ -5670,8 +5566,7 @@ impl Shell {
         cmd: &mdm_ipc::Command,
         cx: &mut Context<Self>,
     ) -> Option<u64> {
-        let from_browser =
-            cmd.browser_handoff && !cmd.remote && !cmd.private && cmd.post.is_none();
+        let from_browser = cmd.browser_handoff && !cmd.remote && !cmd.private && cmd.post.is_none();
         if !from_browser {
             return None;
         }
@@ -5708,7 +5603,11 @@ impl Shell {
 
     /// A newly copied link while the Refresh download address window is open:
     /// one that may well be the same file starts checking by itself (#1744).
-    pub(crate) fn refresh_clipboard(&mut self, text: Option<String>, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn refresh_clipboard(
+        &mut self,
+        text: Option<String>,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let Some(text) = text else {
             return false;
         };
@@ -5768,35 +5667,18 @@ impl Shell {
                 t.text_tertiary,
             )
         };
-        div()
-            .absolute()
-            .inset_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .bg(t.scrim)
-                    .id("refresh-scrim")
-                    .occlude()
-                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                        this.close_refresh_dialog(window, cx);
-                    })),
-            )
-            .child(
-                v_flex()
-                    .w(rems(30.0))
-                    .p_5()
-                    .gap_2()
-                    .rounded(layout::RADIUS_XL)
-                    .bg(t.surface)
-                    .border_1()
-                    .border_color(t.border_strong)
-                    .occlude()
-                    .track_focus(&dialog.focus)
-                    .focus_trap("refresh-dialog", &dialog.focus)
+        modal_card(
+            &t,
+            "refresh-scrim",
+            cx.listener(|this, _: &ClickEvent, window, cx| {
+                this.close_refresh_dialog(window, cx);
+            }),
+            rems(30.0),
+            rems(0.5),
+            &dialog.focus,
+            "refresh-dialog",
+            |card| {
+                card
                     .on_key_down(cx.listener(
                         |this, event: &KeyDownEvent, window, cx| {
                             let key = event.keystroke.key.as_str();
@@ -5904,9 +5786,9 @@ impl Shell {
                                             )),
                                     ),
                             ),
-                    ),
-            )
-            .into_any_element()
+                    )
+            },
+        )
     }
 
     /// The checksum dialog: paste a published hash, check the saved file, or
@@ -5958,146 +5840,132 @@ impl Shell {
         // Upstream: a finished file is checked now (Verify, Close); one still
         // downloading just keeps the hash for the engine (OK, Cancel).
         let primary = if file_exists { tr("Verify") } else { tr("OK") };
-        let secondary = if file_exists { tr("Close") } else { tr("Cancel") };
-        div()
-            .absolute()
-            .inset_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .bg(t.scrim)
-                    .id("checksum-scrim")
-                    .occlude()
-                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                        this.close_checksum(window, cx);
-                    })),
-            )
-            .child(
-                v_flex()
-                    .w(rems(25.0))
-                    .p_5()
-                    .gap_3()
-                    .rounded(layout::RADIUS_XL)
-                    .bg(t.surface)
-                    .border_1()
-                    .border_color(t.border_strong)
-                    .occlude()
-                    .track_focus(&dialog.focus)
-                    .focus_trap("checksum-dialog", &dialog.focus)
-                    .child(
-                        div()
-                            .text_size(rems(1.0))
-                            .font_semibold()
-                            .child(tr("Verify checksum")),
-                    )
-                    .child(
+        let secondary = if file_exists {
+            tr("Close")
+        } else {
+            tr("Cancel")
+        };
+        modal_card(
+            &t,
+            "checksum-scrim",
+            cx.listener(|this, _: &ClickEvent, window, cx| {
+                this.close_checksum(window, cx);
+            }),
+            rems(25.0),
+            rems(0.75),
+            &dialog.focus,
+            "checksum-dialog",
+            |card| {
+                card.child(
+                    div()
+                        .text_size(rems(1.0))
+                        .font_semibold()
+                        .child(tr("Verify checksum")),
+                )
+                .child(div().text_xs().text_color(t.text_tertiary).child(tr(
+                    "Expected checksum (MD5, SHA-1, SHA-256, SHA-512 or CRC32):",
+                )))
+                .child(Input::new(&dialog.input).w_full())
+                .when(!status.is_empty(), |this| {
+                    this.child(
                         div()
                             .text_xs()
-                            .text_color(t.text_tertiary)
-                            .child(tr("Expected checksum (MD5, SHA-1, SHA-256, SHA-512 or CRC32):")),
+                            .text_color(result_color)
+                            .child(status.clone()),
                     )
-                    .child(Input::new(&dialog.input).w_full())
-                    .when(!status.is_empty(), |this| {
-                        this.child(
-                            div()
-                                .text_xs()
-                                .text_color(result_color)
-                                .child(status.clone()),
+                })
+                .child(
+                    h_flex()
+                        .justify_end()
+                        .gap_2()
+                        .child(
+                            Button::new("checksum-close")
+                                .label(secondary)
+                                .ghost()
+                                .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                                    this.surfaces.checksum_dialog = None;
+                                    cx.notify();
+                                })),
                         )
-                    })
-                    .child(
-                        h_flex()
-                            .justify_end()
-                            .gap_2()
-                            .child(
-                                Button::new("checksum-close")
-                                    .label(secondary)
-                                    .ghost()
-                                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
-                                        this.surfaces.checksum_dialog = None;
-                                        cx.notify();
-                                    })),
-                            )
-                            .child(
-                                Button::new("checksum-verify")
-                                    .label(primary)
-                                    .primary()
-                                    .disabled(parsed.is_none())
-                                    .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                                        let Some(dlg) = &this.surfaces.checksum_dialog else { return };
-                                        let text = dlg.input.read(cx).value().to_string();
-                                        let Some(task) = this.tasks.get(row).cloned() else { return };
-                                        let path = task.path();
-                                        if !path.is_file() {
-                                            // OK: keep the hash; the engine checks
-                                            // the file before its final rename.
-                                            if mdm_core::checksum::hash_valid(&text)
-                                                && let Some(slot) = this
-                                                    .tasks
-                                                    .iter_mut()
-                                                    .find(|t| t.id == task.id)
-                                            {
-                                                slot.checksum = text;
-                                                this.persist();
-                                            }
-                                            this.surfaces.checksum_dialog = None;
-                                            cx.notify();
-                                            return;
-                                        }
-                                        let verdict = mdm_core::checksum::verify_file(&path, &text);
-                                        let algorithm = mdm_engine::verify::Hash::parse(&text)
-                                            .map(|h| h.algo.name().to_owned())
-                                            .unwrap_or_default();
-                                        let (message, ok) = match verdict {
-                                            mdm_core::checksum::Verdict::Match => (
-                                                fmt(
-                                                    tr("The file matches ({algorithm})"),
-                                                    &[("algorithm", &algorithm)],
-                                                ),
-                                                true,
-                                            ),
-                                            mdm_core::checksum::Verdict::Mismatch(_) => (
-                                                fmt(
-                                                    tr("The file does NOT match ({algorithm})"),
-                                                    &[("algorithm", &algorithm)],
-                                                ),
-                                                false,
-                                            ),
-                                            mdm_core::checksum::Verdict::BadHash => (
-                                                tr("Not a checksum this can read").to_string(),
-                                                false,
-                                            ),
-                                            mdm_core::checksum::Verdict::Unreadable(why) => (
-                                                fmt(
-                                                    tr("Cannot read the file: {error}"),
-                                                    &[("error", &why)],
-                                                ),
-                                                false,
-                                            ),
-                                        };
-                                        // Keep a valid hash on the task too, so a
-                                        // later re-check or the engine has it.
-                                        if mdm_core::checksum::hash_valid(&text) {
-                                            if let Some(slot) = this.tasks.iter_mut().find(|t| t.id == task.id) {
-                                                slot.checksum = text.clone();
-                                            }
+                        .child(
+                            Button::new("checksum-verify")
+                                .label(primary)
+                                .primary()
+                                .disabled(parsed.is_none())
+                                .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                                    let Some(dlg) = &this.surfaces.checksum_dialog else {
+                                        return;
+                                    };
+                                    let text = dlg.input.read(cx).value().to_string();
+                                    let Some(task) = this.tasks.get(row).cloned() else {
+                                        return;
+                                    };
+                                    let path = task.path();
+                                    if !path.is_file() {
+                                        // OK: keep the hash; the engine checks
+                                        // the file before its final rename.
+                                        if mdm_core::checksum::hash_valid(&text)
+                                            && let Some(slot) =
+                                                this.tasks.iter_mut().find(|t| t.id == task.id)
+                                        {
+                                            slot.checksum = text;
                                             this.persist();
                                         }
-                                        if let Some(dlg) = &mut this.surfaces.checksum_dialog {
-                                            dlg.result = message;
-                                            dlg.result_ok = Some(ok);
-                                            dlg.result_for = text;
-                                        }
+                                        this.surfaces.checksum_dialog = None;
                                         cx.notify();
-                                    })),
-                            ),
-                    ),
-            )
-            .into_any_element()
+                                        return;
+                                    }
+                                    let verdict = mdm_core::checksum::verify_file(&path, &text);
+                                    let algorithm = mdm_engine::verify::Hash::parse(&text)
+                                        .map(|h| h.algo.name().to_owned())
+                                        .unwrap_or_default();
+                                    let (message, ok) = match verdict {
+                                        mdm_core::checksum::Verdict::Match => (
+                                            fmt(
+                                                tr("The file matches ({algorithm})"),
+                                                &[("algorithm", &algorithm)],
+                                            ),
+                                            true,
+                                        ),
+                                        mdm_core::checksum::Verdict::Mismatch(_) => (
+                                            fmt(
+                                                tr("The file does NOT match ({algorithm})"),
+                                                &[("algorithm", &algorithm)],
+                                            ),
+                                            false,
+                                        ),
+                                        mdm_core::checksum::Verdict::BadHash => {
+                                            (tr("Not a checksum this can read").to_string(), false)
+                                        }
+                                        mdm_core::checksum::Verdict::Unreadable(why) => (
+                                            fmt(
+                                                tr("Cannot read the file: {error}"),
+                                                &[("error", &why)],
+                                            ),
+                                            false,
+                                        ),
+                                    };
+                                    // Keep a valid hash on the task too, so a
+                                    // later re-check or the engine has it.
+                                    if mdm_core::checksum::hash_valid(&text) {
+                                        if let Some(slot) =
+                                            this.tasks.iter_mut().find(|t| t.id == task.id)
+                                        {
+                                            slot.checksum = text.clone();
+                                        }
+                                        this.persist();
+                                    }
+                                    if let Some(dlg) = &mut this.surfaces.checksum_dialog {
+                                        dlg.result = message;
+                                        dlg.result_ok = Some(ok);
+                                        dlg.result_for = text;
+                                    }
+                                    cx.notify();
+                                })),
+                        ),
+                )
+            },
+        )
     }
     /// The exit countdown (#2487): "Mister Download Manager will exit in {n}
     /// seconds." with "Exit now" and "Cancel"; Escape cancels, keeping MDM
@@ -6112,86 +5980,60 @@ impl Shell {
             tr("Mister Download Manager will exit in {n} seconds."),
             &[("n", &data(left))],
         );
-        div()
-            .absolute()
-            .inset_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .bg(t.scrim)
-                    .id("exit-scrim")
-                    .occlude()
-                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+        modal_card(
+            &t,
+            "exit-scrim",
+            cx.listener(|this, _: &ClickEvent, window, cx| {
+                this.cancel_exit(window, cx);
+            }),
+            rems(26.0),
+            rems(0.75),
+            &self.exit_focus,
+            "exit-dialog",
+            |card| {
+                card.capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                    if event.keystroke.key.as_str() == "escape" {
+                        cx.stop_propagation();
                         this.cancel_exit(window, cx);
-                    })),
-            )
-            .child(
-                v_flex()
-                    .w(rems(26.0))
-                    .p_5()
-                    .gap_3()
-                    .rounded(layout::RADIUS_XL)
-                    .bg(t.surface)
-                    .border_1()
-                    .border_color(t.border_strong)
-                    .occlude()
-                    .track_focus(&self.exit_focus)
-                    .focus_trap("exit-dialog", &self.exit_focus)
-                    .capture_key_down(cx.listener(
-                        |this, event: &KeyDownEvent, window, cx| {
-                            if event.keystroke.key.as_str() == "escape" {
-                                cx.stop_propagation();
-                                this.cancel_exit(window, cx);
-                            }
-                        },
-                    ))
-                    .child(
-                        div()
-                            .text_sm()
-                            .font_semibold()
-                            .child(tr("Exit MDM when all downloads finish")),
-                    )
-                    .child(
-                        h_flex()
-                            .w_full()
-                            .gap_2()
-                            .items_start()
-                            .child(Icon::new(IconName::Info).text_color(t.accent))
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .text_size(rems(0.875))
-                                    .child(text),
-                            ),
-                    )
-                    .child(
-                        h_flex()
-                            .justify_end()
-                            .gap_2()
-                            .child(
-                                Button::new("exit-cancel")
-                                    .label(tr("Cancel"))
-                                    .ghost()
-                                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                                        this.cancel_exit(window, cx);
-                                    })),
-                            )
-                            .child(
-                                Button::new("exit-now")
-                                    .label(tr("Exit now"))
-                                    .primary()
-                                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
-                                        this.exit_now(cx);
-                                    })),
-                            ),
-                    ),
-            )
-            .into_any_element()
+                    }
+                }))
+                .child(
+                    div()
+                        .text_sm()
+                        .font_semibold()
+                        .child(tr("Exit MDM when all downloads finish")),
+                )
+                .child(
+                    h_flex()
+                        .w_full()
+                        .gap_2()
+                        .items_start()
+                        .child(Icon::new(IconName::Info).text_color(t.accent))
+                        .child(div().flex_1().min_w_0().text_size(rems(0.875)).child(text)),
+                )
+                .child(
+                    h_flex()
+                        .justify_end()
+                        .gap_2()
+                        .child(
+                            Button::new("exit-cancel")
+                                .label(tr("Cancel"))
+                                .ghost()
+                                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                    this.cancel_exit(window, cx);
+                                })),
+                        )
+                        .child(
+                            Button::new("exit-now")
+                                .label(tr("Exit now"))
+                                .primary()
+                                .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                                    this.exit_now(cx);
+                                })),
+                        ),
+                )
+            },
+        )
     }
 
     /// Asks before a delete. The panel traps the keyboard while it is up and
@@ -6287,84 +6129,66 @@ impl Shell {
         dialog: &DuplicateAdd,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        div()
-            .absolute()
-            .inset_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .bg(t.scrim)
-                    .id("duplicate-scrim")
-                    .occlude()
-                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                        this.close_duplicate(window, cx);
-                    })),
-            )
-            .child(
-                v_flex()
-                    .w(rems(32.0))
-                    .p_5()
-                    .gap_3()
-                    .rounded(layout::RADIUS_XL)
-                    .bg(t.surface)
-                    .border_1()
-                    .border_color(t.border_strong)
-                    .occlude()
-                    .track_focus(&dialog.focus)
-                    .focus_trap("duplicate-dialog", &dialog.focus)
-                    .child(
-                        div()
-                            .text_sm()
-                            .font_semibold()
-                            .child(tr("Duplicate download link")),
-                    )
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(t.text_secondary)
-                            .child(tr("A file with this name is already there:")),
-                    )
-                    .child(div().text_xs().child(dialog.url.clone()))
-                    .child(
-                        h_flex()
-                            .justify_end()
-                            .gap_2()
-                            .child(
-                                Button::new("duplicate-cancel")
-                                    .label(tr("Cancel"))
-                                    .ghost()
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.close_duplicate(window, cx);
-                                    })),
-                            )
-                            .child(
-                                Button::new("duplicate-numbered")
-                                    .label(tr("Add with numbered name"))
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.answer_duplicate(1, window, cx);
-                                    })),
-                            )
-                            .child(
-                                Button::new("duplicate-overwrite")
-                                    .label(tr("Overwrite existing file"))
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.answer_duplicate(2, window, cx);
-                                    })),
-                            )
-                            .child(
-                                Button::new("duplicate-existing")
-                                    .label(tr("Use the existing download"))
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.answer_duplicate(3, window, cx);
-                                    })),
-                            ),
-                    ),
-            )
-            .into_any_element()
+        modal_card(
+            &t,
+            "duplicate-scrim",
+            cx.listener(|this, _: &ClickEvent, window, cx| {
+                this.close_duplicate(window, cx);
+            }),
+            rems(32.0),
+            rems(0.75),
+            &dialog.focus,
+            "duplicate-dialog",
+            |card| {
+                card.child(
+                    div()
+                        .text_sm()
+                        .font_semibold()
+                        .child(tr("Duplicate download link")),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(t.text_secondary)
+                        .child(tr("A file with this name is already there:")),
+                )
+                .child(div().text_xs().child(dialog.url.clone()))
+                .child(
+                    h_flex()
+                        .justify_end()
+                        .gap_2()
+                        .child(
+                            Button::new("duplicate-cancel")
+                                .label(tr("Cancel"))
+                                .ghost()
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.close_duplicate(window, cx);
+                                })),
+                        )
+                        .child(
+                            Button::new("duplicate-numbered")
+                                .label(tr("Add with numbered name"))
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.answer_duplicate(1, window, cx);
+                                })),
+                        )
+                        .child(
+                            Button::new("duplicate-overwrite")
+                                .label(tr("Overwrite existing file"))
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.answer_duplicate(2, window, cx);
+                                })),
+                        )
+                        .child(
+                            Button::new("duplicate-existing")
+                                .label(tr("Use the existing download"))
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.answer_duplicate(3, window, cx);
+                                })),
+                        ),
+                )
+            },
+        )
     }
 
     /// Closes the checksum question and returns the keyboard to the list.
@@ -6408,12 +6232,7 @@ impl Shell {
     /// "Keep sharing?" answered (#2577): yes keeps finished torrents sharing
     /// (and shares the waiting ones now); no stops them. The answer is kept
     /// in Torrent settings too.
-    pub(crate) fn answer_share(
-        &mut self,
-        yes: bool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn answer_share(&mut self, yes: bool, window: &mut Window, cx: &mut Context<Self>) {
         if self.surfaces.share_ask.take().is_none() {
             return;
         }
@@ -6509,35 +6328,18 @@ impl Shell {
                     .child(div().flex_1().min_w_0().child(point)),
             );
         }
-        div()
-            .absolute()
-            .inset_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .bg(t.scrim)
-                    .id("share-ask-scrim")
-                    .occlude()
-                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                        this.dismiss_share(window, cx);
-                    })),
-            )
-            .child(
-                v_flex()
-                    .w(rems(29.5))
-                    .p_5()
-                    .gap_3()
-                    .rounded(layout::RADIUS_XL)
-                    .bg(t.surface)
-                    .border_1()
-                    .border_color(t.border_strong)
-                    .occlude()
-                    .track_focus(&ask.focus)
-                    .focus_trap("share-ask", &ask.focus)
+        modal_card(
+            &t,
+            "share-ask-scrim",
+            cx.listener(|this, _: &ClickEvent, window, cx| {
+                this.dismiss_share(window, cx);
+            }),
+            rems(29.5),
+            rems(0.75),
+            &ask.focus,
+            "share-ask",
+            |card| {
+                card
                     .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
                         if event.keystroke.key.as_str() == "escape" {
                             cx.stop_propagation();
@@ -6580,9 +6382,9 @@ impl Shell {
                                         this.answer_share(true, window, cx);
                                     })),
                             ),
-                    ),
-            )
-            .into_any_element()
+                    )
+            },
+        )
     }
 
     /// Tasks → Import → From clipboard (#2913): reads the links or `.ef2`
@@ -6641,11 +6443,7 @@ impl Shell {
         cx.notify();
     }
 
-    pub(crate) fn close_clipboard_import(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn close_clipboard_import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.surfaces.clipboard_import = None;
         window.focus(&self.focus.clone(), cx);
         cx.notify();
@@ -6654,11 +6452,7 @@ impl Shell {
     /// The clipboard import's Add to queue: every link found becomes a
     /// download (magnet links open an Add sheet in turn), each with what the
     /// text gave of its request context.
-    pub(crate) fn confirm_clipboard_import(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn confirm_clipboard_import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(dialog) = self.surfaces.clipboard_import.take() else {
             return;
         };
@@ -6713,82 +6507,61 @@ impl Shell {
                     .child(line),
             );
         }
-        div()
-            .absolute()
-            .inset_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .bg(t.scrim)
-                    .id("clipboard-import-scrim")
-                    .occlude()
-                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                        this.close_clipboard_import(window, cx);
-                    })),
-            )
-            .child(
-                v_flex()
-                    .w(rems(34.0))
-                    .p_5()
-                    .gap_3()
-                    .rounded(layout::RADIUS_XL)
-                    .bg(t.surface)
-                    .border_1()
-                    .border_color(t.border_strong)
-                    .occlude()
-                    .track_focus(&dialog.focus)
-                    .focus_trap("clipboard-import", &dialog.focus)
-                    .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
-                        match event.keystroke.key.as_str() {
-                            "escape" => {
-                                cx.stop_propagation();
-                                this.close_clipboard_import(window, cx);
-                            }
-                            "enter" if !event.keystroke.modifiers.platform
-                                && !event.keystroke.modifiers.control =>
-                            {
-                                cx.stop_propagation();
-                                this.confirm_clipboard_import(window, cx);
-                            }
-                            _ => {}
+        modal_card(
+            &t,
+            "clipboard-import-scrim",
+            cx.listener(|this, _: &ClickEvent, window, cx| {
+                this.close_clipboard_import(window, cx);
+            }),
+            rems(34.0),
+            rems(0.75),
+            &dialog.focus,
+            "clipboard-import",
+            |card| {
+                card.capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                    match event.keystroke.key.as_str() {
+                        "escape" => {
+                            cx.stop_propagation();
+                            this.close_clipboard_import(window, cx);
                         }
-                    }))
-                    .child(div().text_sm().font_semibold().child(match &dialog.source {
-                        Some(source) => format!("{} ({count})", source),
-                        None => format!("{} ({count})", tr("Add batch download from clipboard")),
-                    }))
-                    .child(list)
-                    .child(
-                        h_flex()
-                            .justify_end()
-                            .gap_2()
-                            .child(
-                                Button::new("clipboard-import-cancel")
-                                    .label(tr("Cancel"))
-                                    .ghost()
-                                    .on_click(cx.listener(
-                                        |this, _: &ClickEvent, window, cx| {
-                                            this.close_clipboard_import(window, cx);
-                                        },
-                                    )),
-                            )
-                            .child(
-                                Button::new("clipboard-import-add")
-                                    .label(tr("Add to queue"))
-                                    .primary()
-                                    .on_click(cx.listener(
-                                        |this, _: &ClickEvent, window, cx| {
-                                            this.confirm_clipboard_import(window, cx);
-                                        },
-                                    )),
-                            ),
-                    ),
-            )
-            .into_any_element()
+                        "enter"
+                            if !event.keystroke.modifiers.platform
+                                && !event.keystroke.modifiers.control =>
+                        {
+                            cx.stop_propagation();
+                            this.confirm_clipboard_import(window, cx);
+                        }
+                        _ => {}
+                    }
+                }))
+                .child(div().text_sm().font_semibold().child(match &dialog.source {
+                    Some(source) => format!("{} ({count})", source),
+                    None => format!("{} ({count})", tr("Add batch download from clipboard")),
+                }))
+                .child(list)
+                .child(
+                    h_flex()
+                        .justify_end()
+                        .gap_2()
+                        .child(
+                            Button::new("clipboard-import-cancel")
+                                .label(tr("Cancel"))
+                                .ghost()
+                                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                    this.close_clipboard_import(window, cx);
+                                })),
+                        )
+                        .child(
+                            Button::new("clipboard-import-add")
+                                .label(tr("Add to queue"))
+                                .primary()
+                                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                    this.confirm_clipboard_import(window, cx);
+                                })),
+                        ),
+                )
+            },
+        )
     }
 
     /// Opens the Import download list window (#3051) for a backup that was
@@ -6829,11 +6602,7 @@ impl Shell {
     /// (worked out again against the list as it is now), its new categories,
     /// and — when ticked — shows the settings through Options' own import
     /// review.
-    pub(crate) fn confirm_list_import(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn confirm_list_import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(dialog) = self.surfaces.list_import.take() else {
             return;
         };
@@ -6891,117 +6660,88 @@ impl Shell {
             || (has_settings && ticked);
         let mut body = v_flex().gap_2().max_h(rems(18.0)).overflow_y_scrollbar();
         for line in lines {
-            body = body.child(
-                div()
-                    .text_xs()
-                    .text_color(t.text_secondary)
-                    .child(line),
-            );
+            body = body.child(div().text_xs().text_color(t.text_secondary).child(line));
         }
-        div()
-            .absolute()
-            .inset_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .bg(t.scrim)
-                    .id("list-import-scrim")
-                    .occlude()
-                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                        this.close_list_import(window, cx);
-                    })),
-            )
-            .child(
-                v_flex()
-                    .w(rems(32.0))
-                    .p_5()
-                    .gap_3()
-                    .rounded(layout::RADIUS_XL)
-                    .bg(t.surface)
-                    .border_1()
-                    .border_color(t.border_strong)
-                    .occlude()
-                    .track_focus(&dialog.focus)
-                    .focus_trap("list-import", &dialog.focus)
-                    .capture_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
-                        match event.keystroke.key.as_str() {
-                            "escape" => {
-                                cx.stop_propagation();
-                                this.close_list_import(window, cx);
-                            }
-                            "enter" if !event.keystroke.modifiers.platform
-                                && !event.keystroke.modifiers.control =>
-                            {
-                                cx.stop_propagation();
-                                let ok = this.surfaces.list_import.as_ref().is_some_and(|d| {
-                                    !d.plan.add.is_empty()
-                                        || d.plan.new_categories > 0
-                                        || (d.settings_ticked
-                                            && d.incoming.settings.is_some())
-                                });
-                                if ok {
-                                    this.confirm_list_import(window, cx);
-                                }
-                            }
-                            _ => {}
+        modal_card(
+            &t,
+            "list-import-scrim",
+            cx.listener(|this, _: &ClickEvent, window, cx| {
+                this.close_list_import(window, cx);
+            }),
+            rems(32.0),
+            rems(0.75),
+            &dialog.focus,
+            "list-import",
+            |card| {
+                card.capture_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
+                    match event.keystroke.key.as_str() {
+                        "escape" => {
+                            cx.stop_propagation();
+                            this.close_list_import(window, cx);
                         }
-                    }))
-                    .child(
-                        div()
-                            .text_sm()
-                            .font_semibold()
-                            .child(tr("Import download list")),
+                        "enter"
+                            if !event.keystroke.modifiers.platform
+                                && !event.keystroke.modifiers.control =>
+                        {
+                            cx.stop_propagation();
+                            let ok = this.surfaces.list_import.as_ref().is_some_and(|d| {
+                                !d.plan.add.is_empty()
+                                    || d.plan.new_categories > 0
+                                    || (d.settings_ticked && d.incoming.settings.is_some())
+                            });
+                            if ok {
+                                this.confirm_list_import(window, cx);
+                            }
+                        }
+                        _ => {}
+                    }
+                }))
+                .child(
+                    div()
+                        .text_sm()
+                        .font_semibold()
+                        .child(tr("Import download list")),
+                )
+                .child(body)
+                .when(has_settings, |this| {
+                    this.child(
+                        Checkbox::new("list-import-settings")
+                            .label(tr(
+                                "Also import the settings (you see each change before it is made)",
+                            ))
+                            .checked(ticked)
+                            .on_change(cx.listener(|this, next: &bool, _window, cx| {
+                                if let Some(dialog) = &mut this.surfaces.list_import {
+                                    dialog.settings_ticked = *next;
+                                }
+                                cx.notify();
+                            })),
                     )
-                    .child(body)
-                    .when(has_settings, |this| {
-                        this.child(
-                            Checkbox::new("list-import-settings")
-                                .label(tr(
-                                    "Also import the settings (you see each change before it is made)",
-                                ))
-                                .checked(ticked)
-                                .on_change(cx.listener(
-                                    |this, next: &bool, _window, cx| {
-                                        if let Some(dialog) = &mut this.surfaces.list_import {
-                                            dialog.settings_ticked = *next;
-                                        }
-                                        cx.notify();
-                                    },
-                                )),
+                })
+                .child(
+                    h_flex()
+                        .justify_end()
+                        .gap_2()
+                        .child(
+                            Button::new("list-import-cancel")
+                                .label(tr("Cancel"))
+                                .ghost()
+                                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                    this.close_list_import(window, cx);
+                                })),
                         )
-                    })
-                    .child(
-                        h_flex()
-                            .justify_end()
-                            .gap_2()
-                            .child(
-                                Button::new("list-import-cancel")
-                                    .label(tr("Cancel"))
-                                    .ghost()
-                                    .on_click(cx.listener(
-                                        |this, _: &ClickEvent, window, cx| {
-                                            this.close_list_import(window, cx);
-                                        },
-                                    )),
-                            )
-                            .child(
-                                Button::new("list-import-go")
-                                    .label(tr("Import"))
-                                    .primary()
-                                    .disabled(!can_import)
-                                    .on_click(cx.listener(
-                                        |this, _: &ClickEvent, window, cx| {
-                                            this.confirm_list_import(window, cx);
-                                        },
-                                    )),
-                            ),
-                    ),
-            )
-            .into_any_element()
+                        .child(
+                            Button::new("list-import-go")
+                                .label(tr("Import"))
+                                .primary()
+                                .disabled(!can_import)
+                                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                    this.confirm_list_import(window, cx);
+                                })),
+                        ),
+                )
+            },
+        )
     }
 
     /// Export unfinished download... (#2698, #3117): opened for one stopped
@@ -7029,11 +6769,7 @@ impl Shell {
         cx.notify();
     }
 
-    pub(crate) fn close_unfinished_export(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn close_unfinished_export(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.surfaces.unfinished_export = None;
         window.focus(&self.focus.clone(), cx);
         cx.notify();
@@ -7053,9 +6789,7 @@ impl Shell {
         cx.spawn_in(window, async move |this, cx| {
             let picked = cx
                 .background_executor()
-                .spawn(async move {
-                    crate::shell::pick_save_path(&prompt, &suggested)
-                })
+                .spawn(async move { crate::shell::pick_save_path(&prompt, &suggested) })
                 .await;
             let Some(path) = picked else {
                 return;
@@ -7084,10 +6818,9 @@ impl Shell {
                         .title(title),
                         cx,
                     ),
-                    Err(why) => shell.show_notification(
-                        Notification::error(why.text()).title(title),
-                        cx,
-                    ),
+                    Err(why) => {
+                        shell.show_notification(Notification::error(why.text()).title(title), cx)
+                    }
                 }
             });
         })
@@ -7104,8 +6837,7 @@ impl Shell {
                 .background_executor()
                 .spawn(async move {
                     let path = crate::shell::pick_import_file(&prompt)?;
-                    let result =
-                        mdm_core::partpack::read(std::path::Path::new(&path));
+                    let result = mdm_core::partpack::read(std::path::Path::new(&path));
                     Some((path, result))
                 })
                 .await;
@@ -7118,27 +6850,20 @@ impl Shell {
                     Ok(incoming) => {
                         let focus = cx.focus_handle();
                         focus.focus(window, cx);
-                        shell.surfaces.unfinished_import = Some(UnfinishedImport {
-                            incoming,
-                            focus,
-                        });
+                        shell.surfaces.unfinished_import =
+                            Some(UnfinishedImport { incoming, focus });
                         cx.notify();
                     }
-                    Err(why) => shell.show_notification(
-                        Notification::error(why.text()).title(title),
-                        cx,
-                    ),
+                    Err(why) => {
+                        shell.show_notification(Notification::error(why.text()).title(title), cx)
+                    }
                 }
             });
         })
         .detach();
     }
 
-    pub(crate) fn close_unfinished_import(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn close_unfinished_import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.surfaces.unfinished_import = None;
         window.focus(&self.focus.clone(), cx);
         cx.notify();
@@ -7166,11 +6891,8 @@ impl Shell {
                         return None;
                     };
                     let copying = mdm_core::partpack::Copying::default();
-                    let result = mdm_core::partpack::take(
-                        &inc,
-                        std::path::Path::new(&folder),
-                        &copying,
-                    );
+                    let result =
+                        mdm_core::partpack::take(&inc, std::path::Path::new(&folder), &copying);
                     Some((inc, result))
                 })
                 .await;
@@ -7193,10 +6915,9 @@ impl Shell {
                             cx,
                         );
                     }
-                    Err(why) => shell.show_notification(
-                        Notification::error(why.text()).title(title),
-                        cx,
-                    ),
+                    Err(why) => {
+                        shell.show_notification(Notification::error(why.text()).title(title), cx)
+                    }
                 }
             });
         })
@@ -7215,110 +6936,84 @@ impl Shell {
     ) -> AnyElement {
         let mut lines = v_flex().gap_2();
         for line in mdm_core::partpack::export_lines(&dialog.src) {
-            lines = lines.child(
-                div()
-                    .text_xs()
-                    .text_color(t.text_secondary)
-                    .child(line),
-            );
+            lines = lines.child(div().text_xs().text_color(t.text_secondary).child(line));
         }
         let note = mdm_core::partpack::private_note(&dialog.src);
-        div()
-            .absolute()
-            .inset_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .bg(t.scrim)
-                    .id("unfinished-export-scrim")
-                    .occlude()
-                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                        this.close_unfinished_export(window, cx);
-                    })),
-            )
-            .child(
-                v_flex()
-                    .w(rems(30.0))
-                    .p_5()
-                    .gap_3()
-                    .rounded(layout::RADIUS_XL)
-                    .bg(t.surface)
-                    .border_1()
-                    .border_color(t.border_strong)
-                    .occlude()
-                    .track_focus(&dialog.focus)
-                    .focus_trap("unfinished-export", &dialog.focus)
-                    .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
-                        match event.keystroke.key.as_str() {
-                            "escape" => {
-                                cx.stop_propagation();
-                                this.close_unfinished_export(window, cx);
-                            }
-                            "enter" if !event.keystroke.modifiers.platform
-                                && !event.keystroke.modifiers.control =>
-                            {
-                                cx.stop_propagation();
-                                this.export_unfinished(window, cx);
-                            }
-                            _ => {}
+        modal_card(
+            &t,
+            "unfinished-export-scrim",
+            cx.listener(|this, _: &ClickEvent, window, cx| {
+                this.close_unfinished_export(window, cx);
+            }),
+            rems(30.0),
+            rems(0.75),
+            &dialog.focus,
+            "unfinished-export",
+            |card| {
+                card.capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                    match event.keystroke.key.as_str() {
+                        "escape" => {
+                            cx.stop_propagation();
+                            this.close_unfinished_export(window, cx);
                         }
-                    }))
-                    .child(
-                        div()
-                            .text_sm()
-                            .font_semibold()
-                            .child(tr("Export unfinished download")),
-                    )
-                    .child(lines)
-                    .child(
-                        Checkbox::new("unfinished-export-private")
-                            .label(tr("Include request headers and cookies"))
-                            .checked(dialog.private)
-                            .on_change(cx.listener(|this, next: &bool, _window, cx| {
-                                if let Some(dialog) = &mut this.surfaces.unfinished_export {
-                                    dialog.private = *next;
-                                }
-                                cx.notify();
-                            })),
-                    )
-                    .child(
-                        div()
-                            .pl(rems(1.5))
-                            .text_xs()
-                            .text_color(t.text_tertiary)
-                            .child(note),
-                    )
-                    .child(
-                        h_flex()
-                            .justify_end()
-                            .gap_2()
-                            .child(
-                                Button::new("unfinished-export-cancel")
-                                    .label(tr("Cancel"))
-                                    .ghost()
-                                    .on_click(cx.listener(
-                                        |this, _: &ClickEvent, window, cx| {
-                                            this.close_unfinished_export(window, cx);
-                                        },
-                                    )),
-                            )
-                            .child(
-                                Button::new("unfinished-export-go")
-                                    .label(tr("Export..."))
-                                    .primary()
-                                    .on_click(cx.listener(
-                                        |this, _: &ClickEvent, window, cx| {
-                                            this.export_unfinished(window, cx);
-                                        },
-                                    )),
-                            ),
-                    ),
-            )
-            .into_any_element()
+                        "enter"
+                            if !event.keystroke.modifiers.platform
+                                && !event.keystroke.modifiers.control =>
+                        {
+                            cx.stop_propagation();
+                            this.export_unfinished(window, cx);
+                        }
+                        _ => {}
+                    }
+                }))
+                .child(
+                    div()
+                        .text_sm()
+                        .font_semibold()
+                        .child(tr("Export unfinished download")),
+                )
+                .child(lines)
+                .child(
+                    Checkbox::new("unfinished-export-private")
+                        .label(tr("Include request headers and cookies"))
+                        .checked(dialog.private)
+                        .on_change(cx.listener(|this, next: &bool, _window, cx| {
+                            if let Some(dialog) = &mut this.surfaces.unfinished_export {
+                                dialog.private = *next;
+                            }
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    div()
+                        .pl(rems(1.5))
+                        .text_xs()
+                        .text_color(t.text_tertiary)
+                        .child(note),
+                )
+                .child(
+                    h_flex()
+                        .justify_end()
+                        .gap_2()
+                        .child(
+                            Button::new("unfinished-export-cancel")
+                                .label(tr("Cancel"))
+                                .ghost()
+                                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                    this.close_unfinished_export(window, cx);
+                                })),
+                        )
+                        .child(
+                            Button::new("unfinished-export-go")
+                                .label(tr("Export..."))
+                                .primary()
+                                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                    this.export_unfinished(window, cx);
+                                })),
+                        ),
+                )
+            },
+        )
     }
 
     /// Import unfinished download's window (#2698, #3117): what the package
@@ -7331,91 +7026,65 @@ impl Shell {
     ) -> AnyElement {
         let mut lines = v_flex().gap_2();
         for line in mdm_core::partpack::import_lines(&dialog.incoming) {
-            lines = lines.child(
-                div()
-                    .text_xs()
-                    .text_color(t.text_secondary)
-                    .child(line),
-            );
+            lines = lines.child(div().text_xs().text_color(t.text_secondary).child(line));
         }
-        div()
-            .absolute()
-            .inset_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .bg(t.scrim)
-                    .id("unfinished-import-scrim")
-                    .occlude()
-                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                        this.close_unfinished_import(window, cx);
-                    })),
-            )
-            .child(
-                v_flex()
-                    .w(rems(30.0))
-                    .p_5()
-                    .gap_3()
-                    .rounded(layout::RADIUS_XL)
-                    .bg(t.surface)
-                    .border_1()
-                    .border_color(t.border_strong)
-                    .occlude()
-                    .track_focus(&dialog.focus)
-                    .focus_trap("unfinished-import", &dialog.focus)
-                    .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
-                        match event.keystroke.key.as_str() {
-                            "escape" => {
-                                cx.stop_propagation();
-                                this.close_unfinished_import(window, cx);
-                            }
-                            "enter" if !event.keystroke.modifiers.platform
-                                && !event.keystroke.modifiers.control =>
-                            {
-                                cx.stop_propagation();
-                                this.confirm_unfinished_import(window, cx);
-                            }
-                            _ => {}
+        modal_card(
+            &t,
+            "unfinished-import-scrim",
+            cx.listener(|this, _: &ClickEvent, window, cx| {
+                this.close_unfinished_import(window, cx);
+            }),
+            rems(30.0),
+            rems(0.75),
+            &dialog.focus,
+            "unfinished-import",
+            |card| {
+                card.capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                    match event.keystroke.key.as_str() {
+                        "escape" => {
+                            cx.stop_propagation();
+                            this.close_unfinished_import(window, cx);
                         }
-                    }))
-                    .child(
-                        div()
-                            .text_sm()
-                            .font_semibold()
-                            .child(tr("Import unfinished download")),
-                    )
-                    .child(lines)
-                    .child(
-                        h_flex()
-                            .justify_end()
-                            .gap_2()
-                            .child(
-                                Button::new("unfinished-import-cancel")
-                                    .label(tr("Cancel"))
-                                    .ghost()
-                                    .on_click(cx.listener(
-                                        |this, _: &ClickEvent, window, cx| {
-                                            this.close_unfinished_import(window, cx);
-                                        },
-                                    )),
-                            )
-                            .child(
-                                Button::new("unfinished-import-go")
-                                    .label(tr("Import"))
-                                    .primary()
-                                    .on_click(cx.listener(
-                                        |this, _: &ClickEvent, window, cx| {
-                                            this.confirm_unfinished_import(window, cx);
-                                        },
-                                    )),
-                            ),
-                    ),
-            )
-            .into_any_element()
+                        "enter"
+                            if !event.keystroke.modifiers.platform
+                                && !event.keystroke.modifiers.control =>
+                        {
+                            cx.stop_propagation();
+                            this.confirm_unfinished_import(window, cx);
+                        }
+                        _ => {}
+                    }
+                }))
+                .child(
+                    div()
+                        .text_sm()
+                        .font_semibold()
+                        .child(tr("Import unfinished download")),
+                )
+                .child(lines)
+                .child(
+                    h_flex()
+                        .justify_end()
+                        .gap_2()
+                        .child(
+                            Button::new("unfinished-import-cancel")
+                                .label(tr("Cancel"))
+                                .ghost()
+                                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                    this.close_unfinished_import(window, cx);
+                                })),
+                        )
+                        .child(
+                            Button::new("unfinished-import-go")
+                                .label(tr("Import"))
+                                .primary()
+                                .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                                    this.confirm_unfinished_import(window, cx);
+                                })),
+                        ),
+                )
+            },
+        )
     }
 
     pub(crate) fn close_confirm(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -7530,15 +7199,11 @@ impl Shell {
         } else {
             DialogButtonKind::Danger
         };
-        let confirm = dialog_button(
-            "confirm-delete",
-            confirm_label,
-            confirm_kind,
-            &t,
-        )
-        .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-            this.accept_confirm(window, cx);
-        }));
+        let confirm = dialog_button("confirm-delete", confirm_label, confirm_kind, &t).on_click(
+            cx.listener(|this, _: &ClickEvent, window, cx| {
+                this.accept_confirm(window, cx);
+            }),
+        );
         let card = confirm_card_layout(
             &t,
             self.dark,
@@ -7690,11 +7355,16 @@ mod tests {
     #[test]
     fn the_connections_box_takes_one_to_the_limit_and_nothing_else() {
         assert_eq!(crate::shell::Shell::wanted_connections("2", 32), Some(2));
-        assert_eq!(crate::shell::Shell::wanted_connections(" 32 ", 32), Some(32));
+        assert_eq!(
+            crate::shell::Shell::wanted_connections(" 32 ", 32),
+            Some(32)
+        );
         assert_eq!(crate::shell::Shell::wanted_connections("33", 32), None);
         assert_eq!(crate::shell::Shell::wanted_connections("0", 32), None);
         assert_eq!(crate::shell::Shell::wanted_connections("", 32), None);
-        assert_eq!(crate::shell::Shell::wanted_connections("100", 128), Some(100));
+        assert_eq!(
+            crate::shell::Shell::wanted_connections("100", 128),
+            Some(100)
+        );
     }
-
 }

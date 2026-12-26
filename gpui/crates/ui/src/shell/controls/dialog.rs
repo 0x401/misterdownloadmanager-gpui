@@ -1,12 +1,62 @@
 //! Modal frames, confirmation cards and their buttons/checks.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::base::{StyledExt as _, h_flex, v_flex};
+use gpui_kit::base::{FocusTrapElement as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::component::Icon;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::*;
 
-use crate::theme::Tokens;
+use crate::theme::{Tokens, layout};
+
+/// A centred modal dialog: the scrim that dismisses it, and the card it
+/// centres, already sized, rounded, bordered and focus-trapped.
+///
+/// Every dialog in the windows is this frame with a different body, so the
+/// body is filled in through `card` — the builders it may still need
+/// (`capture_key_down`, conditional children) stay at the call site.
+pub(crate) fn modal_card(
+    t: &Tokens,
+    scrim_id: &'static str,
+    on_scrim: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    width: impl Into<Length> + Clone,
+    gap: impl Into<DefiniteLength> + Clone,
+    focus: &FocusHandle,
+    trap: &'static str,
+    card: impl FnOnce(Div) -> Div,
+) -> AnyElement {
+    let t = *t;
+    div()
+        .absolute()
+        .inset_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(
+            div()
+                .absolute()
+                .inset_0()
+                .bg(t.scrim)
+                .id(scrim_id)
+                .occlude()
+                .on_click(on_scrim),
+        )
+        .child(
+            card(
+                v_flex()
+                    .w(width)
+                    .p_5()
+                    .gap(gap)
+                    .rounded(layout::RADIUS_XL)
+                    .bg(t.surface)
+                    .border_1()
+                    .border_color(t.border_strong)
+                    .occlude(),
+            )
+            .track_focus(focus)
+            .focus_trap(trap, focus),
+        )
+        .into_any_element()
+}
 
 /// A centred modal layer with a click-to-dismiss scrim and one card.
 pub(crate) fn modal_frame(

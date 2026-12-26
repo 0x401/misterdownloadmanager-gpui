@@ -6,7 +6,6 @@
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::{h_flex, v_flex};
-use super::controls::HoverTip;
 use gpui_kit::component::Icon;
 use gpui_kit::component::Sizable as _;
 use mdm_core::i18n::{t as tr, tc};
@@ -47,11 +46,11 @@ impl Shell {
             .flex_shrink_0()
             .items_center()
             .justify_center()
-            .child(
-                Icon::new(icon)
-                    .with_size(px(24.))
-                    .text_color(if active { selected_fg } else { idle_fg }),
-            )
+            .child(Icon::new(icon).with_size(px(24.)).text_color(if active {
+                selected_fg
+            } else {
+                idle_fg
+            }))
             .into_any_element();
         h_flex()
             .id(id)
@@ -64,7 +63,9 @@ impl Shell {
             .gap(px(14.))
             .rounded(px(10.))
             .cursor_pointer()
-            .when(active, |this| this.bg(theme::sidebar_selected_bg(self.dark)))
+            .when(active, |this| {
+                this.bg(theme::sidebar_selected_bg(self.dark))
+            })
             .when(!active, |this| this.hover(move |s| s.bg(t.sidebar_hover)))
             .on_click(move |_, _, cx| {
                 let route = route.clone();
@@ -173,17 +174,6 @@ impl Shell {
         let theme_tip = theme_label.to_owned();
         let settings_label = tc("extension", "Settings");
         let settings_tip = settings_label.to_owned();
-        // Anchor the tooltips to the buttons' own centres, not the pointer:
-        // entering the button from any direction puts the label in the same
-        // place above the icon.
-        let theme_tip_bounds: std::rc::Rc<std::cell::Cell<Option<gpui_kit::Bounds<Pixels>>>> =
-            std::rc::Rc::new(std::cell::Cell::new(None));
-        let theme_bounds_cell = theme_tip_bounds.clone();
-        let theme_hover_bounds = theme_tip_bounds.clone();
-        let theme_click_bounds = theme_tip_bounds.clone();
-        let settings_tip_bounds: std::rc::Rc<std::cell::Cell<Option<gpui_kit::Bounds<Pixels>>>> =
-            std::rc::Rc::new(std::cell::Cell::new(None));
-        let settings_bounds_cell = settings_tip_bounds.clone();
 
         let footer = h_flex()
             .w_full()
@@ -191,55 +181,19 @@ impl Shell {
             .gap(px(38.))
             .pb(px(22.))
             .child(
-                div()
-                    .flex_shrink_0()
-                    .on_children_prepainted(move |bounds, _window, _cx| {
-                        if let Some(bounds) = bounds.first() {
-                            theme_bounds_cell.set(Some(*bounds));
-                        }
-                    })
-                    .child(
-                div()
-                    .id("theme-toggle")
-                    .role(Role::Button)
-                    .aria_label(theme_label)
-                    .w(px(42.))
-                    .h(px(42.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded(px(10.))
-                    .cursor_pointer()
-                    .hover(move |s| s.bg(t.sidebar_hover))
-                    .on_hover(move |hovered, window, cx| {
-                        let tip = theme_tip.clone();
-                        let bounds = theme_hover_bounds.clone();
-                        theme_hover_shell.update(cx, |shell, cx| {
-                            if *hovered {
-                                let tip = bounds
-                                    .get()
-                                    .map(|bounds| HoverTip::new(tip.clone(), bounds))
-                                    .unwrap_or_else(|| {
-                                        HoverTip::at_pointer(
-                                            tip.clone(),
-                                            window.mouse_position(),
-                                            42.0,
-                                        )
-                                    });
-                                shell.sidebar_tip = Some(tip);
-                                cx.notify();
-                            } else if shell
-                                .sidebar_tip
-                                .as_ref()
-                                .is_some_and(|hover| hover.text.as_ref() == tip)
-                            {
-                                shell.sidebar_tip = None;
-                                cx.notify();
-                            }
-                        });
-                    })
-                    .on_click(move |_, window, cx| {
-                        let bounds = theme_click_bounds.clone();
+                controls::IconButton::new("theme-toggle", theme_icon)
+                    .size(px(42.))
+                    .radius(px(10.))
+                    .icon_size(px(24.))
+                    .text_color(footer_fg)
+                    .hover_bg(t.sidebar_hover)
+                    .tooltip(
+                        &theme_hover_shell,
+                        controls::TipSlot::Sidebar,
+                        theme_tip.clone(),
+                    )
+                    .on_click(move |_, _, cx| {
+                        let next_tip = theme_tip.clone();
                         theme_shell.update(cx, |shell, cx| {
                             shell.dark = !shell.dark;
                             // The person chose: the system's mode no longer
@@ -248,94 +202,39 @@ impl Shell {
                             shell.dark_pinned = true;
                             shell.settings.dark_mode = Some(shell.dark);
                             theme::apply(cx, shell.dark);
-                            if shell.sidebar_tip.is_some() {
-                                let next = if shell.dark {
-                                    tr("Switch to light mode")
-                                } else {
-                                    tr("Switch to dark mode")
-                                };
-                                let tip = bounds
-                                    .get()
-                                    .map(|bounds| HoverTip::new(next.to_owned(), bounds))
-                                    .unwrap_or_else(|| {
-                                        HoverTip::at_pointer(
-                                            next.to_owned(),
-                                            window.mouse_position(),
-                                            42.0,
-                                        )
-                                    });
-                                shell.sidebar_tip = Some(tip);
-                            }
+                            let next = if shell.dark {
+                                tr("Switch to light mode")
+                            } else {
+                                tr("Switch to dark mode")
+                            };
+                            controls::replace_tip(
+                                shell,
+                                controls::TipSlot::Sidebar,
+                                &next_tip,
+                                next,
+                            );
                             shell.persist_settings();
                             cx.notify();
                         });
-                    })
-                    .child(
-                        Icon::new(theme_icon)
-                            .with_size(px(24.))
-                            .text_color(footer_fg),
-                    ),
-                    ),
+                    }),
             )
             .child(
-                div()
-                    .flex_shrink_0()
-                    .on_children_prepainted(move |bounds, _window, _cx| {
-                        if let Some(bounds) = bounds.first() {
-                            settings_bounds_cell.set(Some(*bounds));
-                        }
-                    })
-                    .child(
-                div()
-                    .id("nav-settings-foot")
-                    .role(Role::Button)
-                    .aria_label(settings_label)
-                    .w(px(42.))
-                    .h(px(42.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded(px(10.))
-                    .cursor_pointer()
-                    .hover(move |s| s.bg(t.sidebar_hover))
-                    .on_hover(move |hovered, window, cx| {
-                        let tip = settings_tip.clone();
-                        let bounds = settings_tip_bounds.clone();
-                        settings_hover_shell.update(cx, |shell, cx| {
-                            if *hovered {
-                                let tip = bounds
-                                    .get()
-                                    .map(|bounds| HoverTip::new(tip.clone(), bounds))
-                                    .unwrap_or_else(|| {
-                                        HoverTip::at_pointer(
-                                            tip.clone(),
-                                            window.mouse_position(),
-                                            42.0,
-                                        )
-                                    });
-                                shell.sidebar_tip = Some(tip);
-                                cx.notify();
-                            } else if shell
-                                .sidebar_tip
-                                .as_ref()
-                                .is_some_and(|hover| hover.text.as_ref() == tip)
-                            {
-                                shell.sidebar_tip = None;
-                                cx.notify();
-                            }
-                        });
-                    })
+                controls::IconButton::new("nav-settings-foot", IconName::Settings)
+                    .size(px(42.))
+                    .radius(px(10.))
+                    .icon_size(px(24.))
+                    .text_color(footer_fg)
+                    .hover_bg(t.sidebar_hover)
+                    .tooltip(
+                        &settings_hover_shell,
+                        controls::TipSlot::Sidebar,
+                        settings_tip.clone(),
+                    )
                     .on_click(move |_, _, cx| {
                         settings_shell.update(cx, |shell, cx| {
                             shell.open_settings_tab(settings::SimpleTab::General, cx);
                         });
-                    })
-                    .child(
-                        Icon::new(IconName::Settings)
-                            .with_size(px(24.))
-                            .text_color(footer_fg),
-                    ),
-                    ),
+                    }),
             );
 
         v_flex()

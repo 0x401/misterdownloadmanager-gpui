@@ -1,14 +1,10 @@
-//! The shell's own floating pieces: dropdown geometry and cards, the modal
-//! card and its buttons, the toast pill, the hover tooltip, the toolbar pills
-//! and the scrolling helper.
-//!
-//! The interactive controls themselves — push buttons, fields, checks,
-//! switches, radios, toggles — come from `gpui_kit`'s component library. What
-//! lives here is the Thunder chrome around them: the app paints it from its
-//! own tokens, so the menus, dialogs and toasts keep Thunder's geometry.
+//! The shell's own floating pieces: icon buttons with their tooltips, dropdown
+//! geometry and cards, the modal card and its buttons, the toast pill, the
+//! hover tooltip, the toolbar pills and the scrolling helper.
 
 mod chip;
 mod dialog;
+mod icon_button;
 mod menu;
 mod pill;
 mod scroll;
@@ -25,6 +21,7 @@ pub(crate) use dialog::{
     DialogButtonKind, confirm_card_layout, confirm_check_row, dialog_actions, dialog_button,
     modal_frame,
 };
+pub(crate) use icon_button::{IconButton, TipSlot, replace_tip};
 pub(crate) use menu::dismissible_menu as dismissible_menu_overlay;
 pub(crate) use menu::{
     AnchorBounds, anchor_bounds, anchored_trigger, check_menu_item, dropdown_box, icon_menu_item,

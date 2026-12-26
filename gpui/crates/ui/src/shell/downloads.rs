@@ -1,14 +1,14 @@
 //! The download list and what keeps it true: the queue pump, the engine
 //! polling, selection, the keyboard, and the properties strip.
 
-use gpui_kit::base::input::InputState;
-use gpui_kit::component::button::Button;
+use super::controls::{pill_button, pill_danger_button};
 use super::notify::Notification;
 use gpui_kit::assets::IconName;
+use gpui_kit::base::input::InputState;
 use gpui_kit::base::{h_flex, v_flex};
 use gpui_kit::component::Icon;
 use gpui_kit::component::Sizable as _;
-use super::controls::{pill_button, pill_danger_button};
+use gpui_kit::component::button::Button;
 use mdm_core::i18n::{self, fmt, t as tr, tn};
 use mdm_core::{Pick, Status, Task, bytes, duration, eta, rate};
 
@@ -613,11 +613,7 @@ impl Shell {
     /// Downloading / Finished move the selected rows to the software recycle
     /// bin untouched; the recycle-bin tab asks before deleting them for good
     /// (like its row action and "Empty recycle bin").
-    pub(crate) fn backspace_selected(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn backspace_selected(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let ids = self.selection.ids().to_vec();
         if ids.is_empty() {
             return;
@@ -625,11 +621,7 @@ impl Shell {
         if matches!(self.view(), View::Trash) {
             let trashed: Vec<u64> = ids
                 .into_iter()
-                .filter(|id| {
-                    self.tasks
-                        .iter()
-                        .any(|task| task.id == *id && task.trashed)
-                })
+                .filter(|id| self.tasks.iter().any(|task| task.id == *id && task.trashed))
                 .collect();
             if !trashed.is_empty() {
                 self.confirm_trash_delete(trashed, window, cx);
@@ -1147,9 +1139,7 @@ impl Shell {
             }
             ("space", false) => self.toggle_selected(cx),
             // Shift+Delete asks with the file box ticked, as upstream does.
-            ("delete", _) | ("backspace", _) if shift => {
-                self.delete_selected(true, window, cx)
-            }
+            ("delete", _) | ("backspace", _) if shift => self.delete_selected(true, window, cx),
             // Plain Delete / Backspace follows the tab: Downloading / Finished
             // move to the recycle bin, Recycle bin asks before deleting.
             ("delete", _) | ("backspace", _) => self.backspace_selected(window, cx),
@@ -1174,8 +1164,7 @@ impl Shell {
         let agent = self.own_user_agent();
         let manual = self.settings.only_add_to_queue;
         self.queue_download(
-            url, checksum, None, None, None, None, None, None, false, None, None, agent, manual,
-            cx,
+            url, checksum, None, None, None, None, None, None, false, None, None, agent, manual, cx,
         );
     }
 
@@ -1367,15 +1356,10 @@ impl Shell {
         only: Option<Vec<std::path::PathBuf>>,
         cx: &mut Context<Self>,
     ) -> bool {
-        let started = self.gallery.as_ref().and_then(|hub| {
-            hub.start(
-                url.clone(),
-                folder.clone(),
-                context,
-                &self.settings,
-                only,
-            )
-        });
+        let started = self
+            .gallery
+            .as_ref()
+            .and_then(|hub| hub.start(url.clone(), folder.clone(), context, &self.settings, only));
         let Some(gallery_id) = started else {
             let message: String =
                 tr("gallery-dl is not installed (Add URL with a gallery's address installs it)")
@@ -1895,8 +1879,8 @@ impl Shell {
                 continue;
             };
             let was = slot.status;
-            let next_stage = matches!(progress.state, mdm_core::video::State::Running)
-                .then_some(progress.stage);
+            let next_stage =
+                matches!(progress.state, mdm_core::video::State::Running).then_some(progress.stage);
             if slot.video_stage != next_stage {
                 slot.video_stage = next_stage;
                 changed = true;
@@ -2037,10 +2021,7 @@ impl Shell {
                 slot.size = size;
                 changed = true;
             }
-            let error = slot
-                .video_files
-                .iter()
-                .find_map(|part| part.error.clone());
+            let error = slot.video_files.iter().find_map(|part| part.error.clone());
             if slot.error != error {
                 slot.error = error;
                 changed = true;
@@ -2499,12 +2480,7 @@ impl Shell {
 
     /// Open the right-hand properties panel on a torrent's 文件列表 tab, as
     /// clicking Thunder's "(共 N 个文件)" link does.
-    pub(crate) fn open_torrent_panel(
-        &mut self,
-        task_id: u64,
-        job: u64,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn open_torrent_panel(&mut self, task_id: u64, job: u64, cx: &mut Context<Self>) {
         self.selection.set(task_id);
         self.detail_panel = Some(task_id);
         self.torrent_details.panel_tab = PanelTab::Files;
@@ -2822,18 +2798,13 @@ impl Shell {
                         ),
                 )
                 .child(
-                    div()
-                        .w_full()
-                        .h(px(4.))
-                        .rounded(px(2.))
-                        .bg(t.track)
-                        .child(
-                            div()
-                                .h(px(4.))
-                                .rounded(px(2.))
-                                .w(relative(progress))
-                                .bg(t.accent),
-                        ),
+                    div().w_full().h(px(4.)).rounded(px(2.)).bg(t.track).child(
+                        div()
+                            .h(px(4.))
+                            .rounded(px(2.))
+                            .w(relative(progress))
+                            .bg(t.accent),
+                    ),
                 ),
         );
         if let Some(error) = task.error.clone() {
@@ -2953,7 +2924,11 @@ impl Shell {
                                 copy_source.clone(),
                             ));
                             copy_toast_shell.update(cx, |shell, cx| {
-                                shell.show_toast(tr("Copied to the clipboard."), ToastKind::Success, cx)
+                                shell.show_toast(
+                                    tr("Copied to the clipboard."),
+                                    ToastKind::Success,
+                                    cx,
+                                )
                             });
                         }),
                     ),
@@ -3009,11 +2984,7 @@ impl Shell {
                 ),
         );
         if !task.checksum.is_empty() {
-            body = body.child(panel_row(
-                t,
-                tr("Checksum"),
-                shorten(&task.checksum, 40),
-            ));
+            body = body.child(panel_row(t, tr("Checksum"), shorten(&task.checksum, 40)));
         }
         if let Some(note) = task.extract.clone() {
             let color = if note.starts_with(tr("Couldn't extract")) {
@@ -3026,12 +2997,7 @@ impl Shell {
                     .w_full()
                     .gap(px(4.))
                     .child(panel_label(t, tr("Extract")))
-                    .child(
-                        div()
-                            .text_size(rems(0.8125))
-                            .text_color(color)
-                            .child(note),
-                    ),
+                    .child(div().text_size(rems(0.8125)).text_color(color).child(note)),
             );
         }
 
@@ -3045,7 +3011,8 @@ impl Shell {
                     .text_color(t.text_primary)
                     .child(tr("Torrent details")),
             );
-            for (label, value) in torrent_general_rows(task, &self.torrent_details, &self.settings) {
+            for (label, value) in torrent_general_rows(task, &self.torrent_details, &self.settings)
+            {
                 body = body.child(panel_row(t, &label, value));
             }
             let info_tab = self.torrent_details.info_tab;
@@ -3102,7 +3069,9 @@ impl Shell {
         let all_indices: Vec<usize> = files.iter().map(|file| file.index).collect();
         let check_border = t.border_strong;
         let left = h_flex()
-            .id(gpui_kit::SharedString::from(format!("panel-select-all-{row}")))
+            .id(gpui_kit::SharedString::from(format!(
+                "panel-select-all-{row}"
+            )))
             .role(Role::Button)
             .aria_label(tr("Select all"))
             .h(px(42.))
@@ -3122,9 +3091,7 @@ impl Shell {
                 .blur_radius(px(6.))
                 .spread_radius(px(0.)),
             ])
-            .when(any_files, |this| {
-                this.hover(move |s| s.bg(t.neutral_soft))
-            })
+            .when(any_files, |this| this.hover(move |s| s.bg(t.neutral_soft)))
             .child(
                 div()
                     .w(px(18.))
@@ -3167,7 +3134,9 @@ impl Shell {
                 }))
             });
         let right = h_flex()
-            .id(gpui_kit::SharedString::from(format!("panel-download-selected-{row}")))
+            .id(gpui_kit::SharedString::from(format!(
+                "panel-download-selected-{row}"
+            )))
             .role(Role::Button)
             .aria_label(tr("Download selected files"))
             .h(px(42.))
@@ -3218,12 +3187,7 @@ impl Shell {
     /// 文件列表 for a grouped video task: one Thunder-style row per video file
     /// the task downloads. Finished files can be opened; unfinished ones keep
     /// their 打开 pill disabled.
-    fn panel_video_files_tab(
-        &self,
-        t: &Tokens,
-        task: &Task,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    fn panel_video_files_tab(&self, t: &Tokens, task: &Task, cx: &mut Context<Self>) -> AnyElement {
         if task.video_files.is_empty() {
             return v_flex()
                 .w_full()
@@ -3364,7 +3328,11 @@ impl Shell {
             let full_path = task.dir.join(&path);
             let can_open = file.size > 0 && file.done >= file.size;
             let leaf_depth = normalized.split('/').count().saturating_sub(1);
-            let old_name = normalized.rsplit('/').next().unwrap_or(&normalized).to_owned();
+            let old_name = normalized
+                .rsplit('/')
+                .next()
+                .unwrap_or(&normalized)
+                .to_owned();
             let files_for_menu = files.clone();
             let levels_owned = levels.clone();
             let picked_owned = picked.clone();
@@ -3410,18 +3378,13 @@ impl Shell {
                                 let update_shell = menu_shell.clone();
                                 let targets = menu_targets.clone();
                                 rows.push(ContextMenuRow::Item(
-                                    ContextMenuItem::new(
-                                        priority_label(each),
-                                        move |_, _, app| {
-                                            let update_shell = update_shell.clone();
-                                            let targets = targets.clone();
-                                            app.update_entity(&update_shell, |shell, cx| {
-                                                shell.set_files_priority(
-                                                    row, job, &targets, each, cx,
-                                                )
-                                            });
-                                        },
-                                    )
+                                    ContextMenuItem::new(priority_label(each), move |_, _, app| {
+                                        let update_shell = update_shell.clone();
+                                        let targets = targets.clone();
+                                        app.update_entity(&update_shell, |shell, cx| {
+                                            shell.set_files_priority(row, job, &targets, each, cx)
+                                        });
+                                    })
                                     .checked(all_same),
                                 ));
                             }
@@ -3436,12 +3399,7 @@ impl Shell {
                                         let old = old.clone();
                                         let _ = rename_shell.update(app, |shell, cx| {
                                             shell.open_rename_torrent_file(
-                                                job,
-                                                index,
-                                                leaf_depth,
-                                                &old,
-                                                window,
-                                                cx,
+                                                job, index, leaf_depth, &old, window, cx,
                                             );
                                         });
                                     },
@@ -3474,11 +3432,9 @@ impl Shell {
                             .when(!chosen, |this| {
                                 this.border_1().border_color(t.border_strong)
                             })
-                            .on_click(cx.listener(
-                                move |this, _: &ClickEvent, _window, cx| {
-                                    this.toggle_panel_file(row, index, cx);
-                                },
-                            )),
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                                this.toggle_panel_file(row, index, cx);
+                            })),
                     )
                     .child(img(icon).w(px(32.)).h(px(32.)).flex_shrink_0())
                     .child(
@@ -3503,9 +3459,7 @@ impl Shell {
                     )
                     .child({
                         let open = panel_pill(
-                            gpui_kit::SharedString::from(format!(
-                                "panel-open-{row}-{index}"
-                            )),
+                            gpui_kit::SharedString::from(format!("panel-open-{row}-{index}")),
                             tr("Open").to_owned(),
                             can_open,
                             t,
@@ -3898,14 +3852,12 @@ impl Shell {
         let tabs = self.download_tabs(t, cx);
         let bounds = window.bounds().size;
         let toolbar = self.download_toolbar(t, cx);
-        let sort_menu = if self.sort_menu_open
-            && !matches!(view, View::Done)
-            && !self.visible().is_empty()
-        {
-            Some(self.sort_menu(t, window, cx, bounds.width, bounds.height))
-        } else {
-            None
-        };
+        let sort_menu =
+            if self.sort_menu_open && !matches!(view, View::Done) && !self.visible().is_empty() {
+                Some(self.sort_menu(t, window, cx, bounds.width, bounds.height))
+            } else {
+                None
+            };
         let plus_menu = if self.plus_menu_open {
             Some(self.plus_menu_view(t, window, cx, bounds.width, bounds.height))
         } else {
@@ -3998,18 +3950,8 @@ impl Shell {
                             .text_size(rems(0.8125))
                             .text_color(t.text_tertiary)
                             .child(div().flex_1().child(tr("Name")))
-                            .child(
-                                div()
-                                    .w(size_col_w)
-                                    .flex_shrink_0()
-                                    .child(tr("Size")),
-                            )
-                            .child(
-                                div()
-                                    .w(status_col_w)
-                                    .flex_shrink_0()
-                                    .child(status_header),
-                            ),
+                            .child(div().w(size_col_w).flex_shrink_0().child(tr("Size")))
+                            .child(div().w(status_col_w).flex_shrink_0().child(status_header)),
                     ),
             )
             .child({
@@ -4123,44 +4065,30 @@ impl Shell {
             .child(h_flex().items_center().gap(px(36.)).children(tabs))
             .child(div().flex_1())
             .child(
-                div()
-                    .id("thunder-search")
-                    .w(px(40.))
-                    .h(px(40.))
-                    .flex_shrink_0()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded_full()
+                controls::IconButton::new("thunder-search", IconName::Search)
+                    .aria_label(tr("Search..."))
+                    .size(px(40.))
+                    .circle()
+                    .icon_size(px(20.))
+                    .text_color(t.text_label)
                     .bg(t.surface)
-                    .border_1()
                     .border_color(t.border)
-                    .cursor_pointer()
-                    .hover(move |s| s.bg(t.menu_hover))
+                    .hover_bg(t.menu_hover)
                     .on_click(move |_, window, cx| {
                         search_shell.update(cx, |shell, cx| shell.open_search(window, cx));
-                    })
-                    .child(
-                        Icon::new(IconName::Search)
-                            .with_size(px(20.))
-                            .text_color(t.text_label),
-                    ),
+                    }),
             )
             .child(
                 anchored_trigger(
                     plus_bounds,
-                    div()
-                        .id("thunder-new-task")
-                        .w(px(40.))
-                        .h(px(40.))
-                        .flex_shrink_0()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded_full()
+                    controls::IconButton::new("thunder-new-task", IconName::Plus)
+                        .aria_label(tr("New task"))
+                        .size(px(40.))
+                        .circle()
+                        .icon_size(px(22.))
+                        .text_color(t.accent_fg)
                         .bg(t.accent)
-                        .cursor_pointer()
-                        .hover(move |s| s.bg(t.accent_hover))
+                        .hover_bg(t.accent_hover)
                         .on_click(move |_, _window, cx| {
                             plus_shell.update(cx, |shell, cx| {
                                 shell.plus_menu_open = !shell.plus_menu_open;
@@ -4169,12 +4097,7 @@ impl Shell {
                                 shell.row_menu = None;
                                 cx.notify();
                             });
-                        })
-                        .child(
-                            Icon::new(IconName::Plus)
-                                .with_size(px(22.))
-                                .text_color(t.accent_fg),
-                        ),
+                        }),
                 )
                 .ml(px(6.)),
             )
@@ -4302,16 +4225,22 @@ impl Shell {
                 .child(
                     anchored_trigger(
                         sort_bounds_pills,
-                        pill_button("download-sort", IconName::ArrowUpDown, sort_label, has_rows, t)
-                            .ml(px(0.))
-                            .when(has_rows, move |this| {
-                                this.on_click(move |_, _, cx| {
-                                    sort_shell.update(cx, |shell, cx| {
-                                        shell.sort_menu_open = !shell.sort_menu_open;
-                                        cx.notify();
-                                    });
-                                })
-                            }),
+                        pill_button(
+                            "download-sort",
+                            IconName::ArrowUpDown,
+                            sort_label,
+                            has_rows,
+                            t,
+                        )
+                        .ml(px(0.))
+                        .when(has_rows, move |this| {
+                            this.on_click(move |_, _, cx| {
+                                sort_shell.update(cx, |shell, cx| {
+                                    shell.sort_menu_open = !shell.sort_menu_open;
+                                    cx.notify();
+                                });
+                            })
+                        }),
                     )
                     .ml(px(8.)),
                 )
@@ -4327,15 +4256,15 @@ impl Shell {
                             has_done,
                             t,
                         )
-                            .ml(px(0.))
-                            .when(has_done, move |this| {
-                                this.on_click(move |_, _, cx| {
-                                    filter_shell.update(cx, |shell, cx| {
-                                        shell.done_filter_open = !shell.done_filter_open;
-                                        cx.notify();
-                                    });
-                                })
-                            }),
+                        .ml(px(0.))
+                        .when(has_done, move |this| {
+                            this.on_click(move |_, _, cx| {
+                                filter_shell.update(cx, |shell, cx| {
+                                    shell.done_filter_open = !shell.done_filter_open;
+                                    cx.notify();
+                                });
+                            })
+                        }),
                     )
                     .ml(px(8.)),
                 )
@@ -4349,9 +4278,8 @@ impl Shell {
                     )
                     .when(has_invalid, move |this| {
                         this.on_click(move |_, window, cx| {
-                            clear_shell.update(cx, |shell, cx| {
-                                shell.ask_delete_missing(window, cx)
-                            });
+                            clear_shell
+                                .update(cx, |shell, cx| shell.ask_delete_missing(window, cx));
                         })
                     }),
                 )
@@ -4367,9 +4295,8 @@ impl Shell {
                     )
                     .when(has_trash, move |this| {
                         this.on_click(move |_, window, cx| {
-                            let opened = empty_shell.update(cx, |shell, cx| {
-                                shell.confirm_empty_trash(window, cx)
-                            });
+                            let opened = empty_shell
+                                .update(cx, |shell, cx| shell.confirm_empty_trash(window, cx));
                             if !opened {
                                 empty_shell.update(cx, |shell, cx| {
                                     shell.show_toast(
@@ -4415,7 +4342,12 @@ impl Shell {
         let items = [
             ("plus-add-link", IconName::Link, tr("Add link"), 0u8),
             ("plus-add-bt", IconName::Magnet, tr("Add BT"), 1u8),
-            ("plus-add-batch", IconName::ListPlus, tr("Batch add tasks"), 2u8),
+            (
+                "plus-add-batch",
+                IconName::ListPlus,
+                tr("Batch add tasks"),
+                2u8,
+            ),
         ];
         let max_text_w = max_text_width(
             window,
@@ -4424,13 +4356,7 @@ impl Shell {
             FontWeight::NORMAL,
         );
         // icon_menu_item: px(10)*2 + icon 16 + gap 8 = 44px row chrome.
-        let min_w = menu_panel_width(
-            max_text_w,
-            px(44.),
-            px(6.),
-            px(146.),
-            window_w - px(16.),
-        );
+        let min_w = menu_panel_width(max_text_w, px(44.), px(6.), px(146.), window_w - px(16.));
         let (width, x, y) = dropdown_box(
             self.plus_button_bounds.get(),
             min_w,
@@ -4444,32 +4370,35 @@ impl Shell {
         let mut rows: Vec<AnyElement> = Vec::new();
         for (id, icon, label, action) in items {
             let item_shell = shell.clone();
-            let row = icon_menu_item(
-                gpui_kit::SharedString::from(id),
-                icon.path(),
-                label,
-                &t,
-            )
-            .on_click(move |_, window, cx| {
-                item_shell.update(cx, |shell, cx| {
-                    shell.plus_menu_open = false;
-                    match action {
-                        0 => shell.open_add(window, cx),
-                        1 => shell.open_add_torrent(window, cx),
-                        _ => {
-                            let text = crate::shell::read_clipboard();
-                            shell.open_clipboard_import(text, window, cx);
+            let row = icon_menu_item(gpui_kit::SharedString::from(id), icon.path(), label, &t)
+                .on_click(move |_, window, cx| {
+                    item_shell.update(cx, |shell, cx| {
+                        shell.plus_menu_open = false;
+                        match action {
+                            0 => shell.open_add(window, cx),
+                            1 => shell.open_add_torrent(window, cx),
+                            _ => {
+                                let text = crate::shell::read_clipboard();
+                                shell.open_clipboard_import(text, window, cx);
+                            }
                         }
-                    }
-                    cx.notify();
+                        cx.notify();
+                    });
                 });
-            });
             rows.push(row.into_any_element());
         }
         let panel = menu_panel(&t, self.dark, width, px(6.), rows);
-        dismissible_menu(shell, window_w, window_h, x, y, panel, |shell: &mut Shell| {
-            shell.plus_menu_open = false;
-        })
+        dismissible_menu(
+            shell,
+            window_w,
+            window_h,
+            x,
+            y,
+            panel,
+            |shell: &mut Shell| {
+                shell.plus_menu_open = false;
+            },
+        )
     }
     /// Thunder's sort dropdown, open 6px below the 按时间排序 pill at the
     /// pill's width: 按时间 / 按状态 / 按名称 / 按大小, a divider, then 升序 / 降序.
@@ -4496,13 +4425,7 @@ impl Shell {
             FontWeight::NORMAL,
         );
         // check_menu_item: px(16)*2 + check 18 + gap 8 = 58px row chrome.
-        let min_w = menu_panel_width(
-            max_text_w,
-            px(58.),
-            px(6.),
-            px(0.),
-            window_w - px(16.),
-        );
+        let min_w = menu_panel_width(max_text_w, px(58.), px(6.), px(0.), window_w - px(16.));
         let (width, x, y) = dropdown_box(
             self.sort_button_bounds.get(),
             min_w.max(px(156.)),
@@ -4538,16 +4461,18 @@ impl Shell {
             rows.push(row.into_any_element());
         }
         let mut last_key = SortKey::Added;
-        for key in [SortKey::Added, SortKey::Status, SortKey::Name, SortKey::Size] {
+        for key in [
+            SortKey::Added,
+            SortKey::Status,
+            SortKey::Name,
+            SortKey::Size,
+        ] {
             if self.sort == key {
                 last_key = key;
             }
         }
         rows.push(menu_divider(&t, px(12.)));
-        for (ascending, label) in [
-            (true, tr("Ascending")),
-            (false, tr("Descending")),
-        ] {
+        for (ascending, label) in [(true, tr("Ascending")), (false, tr("Descending"))] {
             let row_shell = shell.clone();
             let row = check_menu_item(
                 gpui_kit::SharedString::from(format!("sort-item-{last_key:?}-{ascending}")),
@@ -4566,9 +4491,17 @@ impl Shell {
             rows.push(row.into_any_element());
         }
         let panel = menu_panel(&t, self.dark, width, px(6.), rows);
-        dismissible_menu(shell, window_w, window_h, x, y, panel, |shell: &mut Shell| {
-            shell.sort_menu_open = false;
-        })
+        dismissible_menu(
+            shell,
+            window_w,
+            window_h,
+            x,
+            y,
+            panel,
+            |shell: &mut Shell| {
+                shell.sort_menu_open = false;
+            },
+        )
     }
     /// The 已完成 tab's 全部 dropdown, anchored 6px below the funnel pill:
     /// 全部 / 视频 / 软件 / 种子 / 音乐 / 文档 / 压缩包 with a blue check.
@@ -4588,13 +4521,7 @@ impl Shell {
             px(14.),
             FontWeight::NORMAL,
         );
-        let min_width = menu_panel_width(
-            max_text_w,
-            px(58.),
-            px(6.),
-            px(112.),
-            window_w - px(16.),
-        );
+        let min_width = menu_panel_width(max_text_w, px(58.), px(6.), px(112.), window_w - px(16.));
         let (width, x, y) = dropdown_box(
             self.done_filter_button_bounds.get(),
             min_width,
@@ -4626,9 +4553,17 @@ impl Shell {
             })
             .collect();
         let panel = menu_panel(&t, self.dark, width, px(6.), rows);
-        dismissible_menu(shell, window_w, window_h, x, y, panel, |shell: &mut Shell| {
-            shell.done_filter_open = false;
-        })
+        dismissible_menu(
+            shell,
+            window_w,
+            window_h,
+            x,
+            y,
+            panel,
+            |shell: &mut Shell| {
+                shell.done_filter_open = false;
+            },
+        )
     }
     /// The little dark bubble naming the row action button under the pointer.
     /// The right-click menu in Thunder's compact style: 160–200px white card,
@@ -4651,24 +4586,15 @@ impl Shell {
         let est_h = px(12. + item_count as f32 * 30. + sep_count as f32 * 8.);
         let max_text_w = max_text_width(
             window,
-            menu
-                .entries
+            menu.entries
                 .iter()
                 .flatten()
                 .map(|entry| entry.label.as_str()),
             px(14.),
             FontWeight::NORMAL,
         );
-        let width = menu_panel_width(
-            max_text_w,
-            px(22.),
-            px(6.),
-            px(200.),
-            window_w - px(16.),
-        );
-        let x = (menu.position.x)
-            .min(window_w - width - px(8.))
-            .max(px(8.));
+        let width = menu_panel_width(max_text_w, px(22.), px(6.), px(200.), window_w - px(16.));
+        let x = (menu.position.x).min(window_w - width - px(8.)).max(px(8.));
         let y = (menu.position.y - px(5.))
             .min(window_h - est_h - px(8.))
             .max(px(8.));
@@ -4683,13 +4609,7 @@ impl Shell {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .child(
-                            div()
-                                .w_full()
-                                .mx(px(20.))
-                                .h(px(1.))
-                                .bg(t.border),
-                        )
+                        .child(div().w_full().mx(px(20.)).h(px(1.)).bg(t.border))
                         .into_any_element(),
                 ),
                 Some(entry) => {
@@ -4746,9 +4666,17 @@ impl Shell {
             .occlude()
             .children(children)
             .into_any_element();
-        dismissible_menu(shell, window_w, window_h, x, y, panel, |shell: &mut Shell| {
-            shell.row_menu = None;
-        })
+        dismissible_menu(
+            shell,
+            window_w,
+            window_h,
+            x,
+            y,
+            panel,
+            |shell: &mut Shell| {
+                shell.row_menu = None;
+            },
+        )
     }
 
     /// Runs a row menu's action on every download it was opened for. A menu
@@ -5363,7 +5291,6 @@ impl Shell {
         let old = path.rsplit('/').next().unwrap_or(&path).to_owned();
         self.open_rename_torrent_file(job, index, depth, &old, window, cx);
     }
-
 }
 
 /// A property-sheet label with the language's colon: 资源大小： / Resource size:.
@@ -5691,13 +5618,14 @@ impl Shell {
                         cx.listener(move |this, event: &MouseDownEvent, _window, cx| {
                             let shell = ban_shell.clone();
                             let addr = ban_addr.clone();
-                            let row = ContextMenuItem::new(tr("Ban this peer"), move |_, _, app| {
-                                let shell = shell.clone();
-                                let addr = addr.clone();
-                                let _ = shell.update(app, |shell, cx| {
-                                    shell.ban_peer_address(id, &addr, cx);
+                            let row =
+                                ContextMenuItem::new(tr("Ban this peer"), move |_, _, app| {
+                                    let shell = shell.clone();
+                                    let addr = addr.clone();
+                                    let _ = shell.update(app, |shell, cx| {
+                                        shell.ban_peer_address(id, &addr, cx);
+                                    });
                                 });
-                            });
                             this.open_context_menu(
                                 event.position,
                                 vec![ContextMenuRow::Item(row)],
@@ -5732,7 +5660,12 @@ impl Shell {
                     .child(detail),
             );
         }
-        v_flex().w_full().gap(px(6.)).child(header).child(rows).into_any_element()
+        v_flex()
+            .w_full()
+            .gap(px(6.))
+            .child(header)
+            .child(rows)
+            .into_any_element()
     }
 
     /// Ban a peer by the address the Peers tab shows (#3071): its IP joins the
@@ -5818,13 +5751,14 @@ impl Shell {
                             let remove_shell = shell.clone();
                             let edit_tracker = tracker.clone();
                             let remove_tracker = tracker.clone();
-                            let edit = ContextMenuItem::new(tr("Edit tracker"), move |_, window, app| {
-                                let shell = edit_shell.clone();
-                                let tracker = edit_tracker.clone();
-                                let _ = shell.update(app, |shell, cx| {
-                                    shell.open_edit_tracker(id, &tracker, window, cx);
+                            let edit =
+                                ContextMenuItem::new(tr("Edit tracker"), move |_, window, app| {
+                                    let shell = edit_shell.clone();
+                                    let tracker = edit_tracker.clone();
+                                    let _ = shell.update(app, |shell, cx| {
+                                        shell.open_edit_tracker(id, &tracker, window, cx);
+                                    });
                                 });
-                            });
                             let remove = ContextMenuItem::new(
                                 tr("Remove tracker"),
                                 move |_, window, app| {
@@ -5888,13 +5822,7 @@ fn torrent_pieces(t: &Tokens, detail: &TorrentDetails) -> AnyElement {
                 1 => t.accent_soft,
                 _ => t.track,
             };
-            line = line.child(
-                div()
-                    .w(px(6.))
-                    .h(px(6.))
-                    .rounded(px(1.))
-                    .bg(color),
-            );
+            line = line.child(div().w(px(6.)).h(px(6.)).rounded(px(1.)).bg(color));
         }
         grid = grid.child(line);
     }
@@ -6006,7 +5934,14 @@ mod tests {
         let moving = unfinished_heading(6_100_000, true).unwrap();
         assert!(moving.starts_with("6.1M"), "speed heading was {moving}");
         assert!(!moving.contains(' '), "Thunder writes 6.1MB/s with no gap");
-        assert!(unfinished_heading(0, true).is_some(), "paused tasks show 已暂停");
-        assert_eq!(unfinished_heading(0, false), None, "an empty list has no heading");
+        assert!(
+            unfinished_heading(0, true).is_some(),
+            "paused tasks show 已暂停"
+        );
+        assert_eq!(
+            unfinished_heading(0, false),
+            None,
+            "an empty list has no heading"
+        );
     }
 }

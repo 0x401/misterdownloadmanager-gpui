@@ -11,11 +11,10 @@
 use std::ops::Range;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::base::{ElementExt as _, h_flex, v_flex};
-use gpui_kit::component::input::Input as BareInput;
-use super::controls::HoverTip;
+use gpui_kit::base::{h_flex, v_flex};
 use gpui_kit::component::Icon;
 use gpui_kit::component::Sizable as _;
+use gpui_kit::component::input::Input as BareInput;
 use mdm_core::i18n::t as tr;
 use mdm_core::{Category, Status, Task};
 
@@ -227,19 +226,14 @@ impl Shell {
     }
 
     /// The 620×486 Thunder-style search card floating over the window.
-    pub(crate) fn search_popup_view(
-        &self,
-        t: &Tokens,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    pub(crate) fn search_popup_view(&self, t: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let close_shell = cx.entity();
-        let scrim = div()
-            .absolute()
-            .inset_0()
-            .occlude()
-            .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+        let scrim = div().absolute().inset_0().occlude().on_mouse_down(
+            MouseButton::Left,
+            move |_, window, cx| {
                 close_shell.update(cx, |shell, cx| shell.close_search(window, cx));
-            });
+            },
+        );
         let has_query = !self.query.trim().is_empty();
         let mut card = v_flex()
             .relative()
@@ -313,16 +307,12 @@ impl Shell {
             .pr(px(EDGE_PAD))
             .gap(px(16.))
             .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .pl(px(7.))
-                    .child(
-                        BareInput::new(&self.search)
-                            .w_full()
-                            .text_size(rems(1.0))
-                            .text_color(t.text_primary),
-                    ),
+                div().flex_1().min_w_0().pl(px(7.)).child(
+                    BareInput::new(&self.search)
+                        .w_full()
+                        .text_size(rems(1.0))
+                        .text_color(t.text_primary),
+                ),
             )
             .when(has_query, |this| {
                 this.child(
@@ -342,7 +332,13 @@ impl Shell {
                         })
                         .child(tr("Clear")),
                 )
-                .child(div().w(px(1.)).h(px(16.)).flex_shrink_0().bg(t.border_strong))
+                .child(
+                    div()
+                        .w(px(1.))
+                        .h(px(16.))
+                        .flex_shrink_0()
+                        .bg(t.border_strong),
+                )
             })
             .child(
                 div()
@@ -524,12 +520,6 @@ impl Shell {
             t.border_strong
         };
         let locate_shell = cx.entity();
-        let hover_shell = locate_shell.clone();
-        let tip_text = tr("Locate file").to_owned();
-        let tip_clear = tip_text.clone();
-        let locate_bounds: std::rc::Rc<std::cell::Cell<Option<gpui_kit::Bounds<Pixels>>>> =
-            std::rc::Rc::new(std::cell::Cell::new(None));
-        let locate_bounds_cell = locate_bounds.clone();
         h_flex()
             .id(ElementId::Name(format!("search-row-{task_id}").into()))
             .w_full()
@@ -540,12 +530,7 @@ impl Shell {
             .pr(px(24.))
             .gap(px(9.))
             .hover(move |s| s.bg(t.menu_hover))
-            .child(
-                img(icon)
-                    .w(px(18.))
-                    .h(px(18.))
-                    .flex_shrink_0(),
-            )
+            .child(img(icon).w(px(18.)).h(px(18.)).flex_shrink_0())
             .child(
                 div()
                     .flex_1()
@@ -556,60 +541,21 @@ impl Shell {
                     .child(highlighted_text(&name, query, t)),
             )
             .child(
-                div()
-                    .id(ElementId::Name(format!("search-locate-{task_id}").into()))
-                    .role(Role::Button)
-                    .aria_label(tr("Locate file"))
-                    .w(px(30.))
-                    .h(px(30.))
-                    .flex_shrink_0()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded(px(8.))
-                    .cursor_pointer()
-                    .hover(move |s| s.bg(t.neutral_soft))
-                    .on_prepaint(move |bounds, _window, _cx| {
-                        locate_bounds_cell.set(Some(bounds));
-                    })
-                    .on_hover(move |hovered, window, cx| {
-                        let tip_text = tip_text.clone();
-                        let tip_clear = tip_clear.clone();
-                        let locate_bounds = locate_bounds.clone();
-                        hover_shell.update(cx, |shell, cx| {
-                            if *hovered {
-                                let tip = locate_bounds
-                                    .get()
-                                    .map(|bounds| HoverTip::new(tip_text.clone(), bounds))
-                                    .unwrap_or_else(|| {
-                                        HoverTip::at_pointer(
-                                            tip_text,
-                                            window.mouse_position(),
-                                            30.0,
-                                        )
-                                    });
-                                shell.hover_tip = Some(tip);
-                                cx.notify();
-                            } else if shell
-                                .hover_tip
-                                .as_ref()
-                                .is_some_and(|hover| hover.text.as_ref() == tip_clear)
-                            {
-                                shell.hover_tip = None;
-                                cx.notify();
-                            }
-                        });
-                    })
-                    .on_click(move |_, window, cx| {
-                        locate_shell.update(cx, |shell, cx| {
-                            shell.locate_task(task_id, window, cx);
-                        });
-                    })
-                    .child(
-                        Icon::new(IconName::LocateFixed)
-                            .with_size(px(20.))
-                            .text_color(locate_color),
-                    ),
+                controls::IconButton::new(
+                    ElementId::Name(format!("search-locate-{task_id}").into()),
+                    IconName::LocateFixed,
+                )
+                .size(px(30.))
+                .radius(px(8.))
+                .icon_size(px(20.))
+                .text_color(locate_color)
+                .hover_bg(t.neutral_soft)
+                .tooltip(&locate_shell, controls::TipSlot::Page, tr("Locate file"))
+                .on_click(move |_, window, cx| {
+                    locate_shell.update(cx, |shell, cx| {
+                        shell.locate_task(task_id, window, cx);
+                    });
+                }),
             )
             .into_any_element()
     }
@@ -617,7 +563,7 @@ impl Shell {
 
 #[cfg(test)]
 mod tests {
-    use super::{highlight_ranges, matches_query, SearchTab};
+    use super::{SearchTab, highlight_ranges, matches_query};
     use mdm_core::{Category, Task};
 
     #[test]
@@ -632,7 +578,10 @@ mod tests {
 
     #[test]
     fn highlight_ranges_find_every_occurrence() {
-        assert_eq!(highlight_ranges("Alpha beta ALPHA", "alpha"), vec![0..5, 11..16]);
+        assert_eq!(
+            highlight_ranges("Alpha beta ALPHA", "alpha"),
+            vec![0..5, 11..16]
+        );
         assert_eq!(highlight_ranges("中文视频中文", "中文"), vec![0..6, 12..18]);
         assert!(highlight_ranges("Alpha", " ").is_empty());
     }

@@ -8,8 +8,6 @@
 
 use gpui_kit::assets::IconName;
 use gpui_kit::base::{h_flex, v_flex};
-use gpui_kit::component::Icon;
-use super::controls::HoverTip;
 use mdm_core::i18n::{fmt, integer, t as tr, tc};
 use mdm_core::{Category, Pick, Status, Task, bytes, rate};
 
@@ -399,7 +397,10 @@ fn task_row(
         let deleted = tr("Deleted");
         status_label = if task.trashed_at > 0 {
             use chrono::TimeZone as _;
-            match chrono::Local.timestamp_opt(task.trashed_at as i64, 0).single() {
+            match chrono::Local
+                .timestamp_opt(task.trashed_at as i64, 0)
+                .single()
+            {
                 Some(at) => format!("{} {deleted}", at.format("%Y/%m/%d %H:%M")),
                 None => deleted.to_owned(),
             }
@@ -413,8 +414,7 @@ fn task_row(
     } else {
         task.retry_text(std::time::Instant::now())
     };
-    let is_running =
-        task.status == Status::Running && !missing && !in_trash && retry.is_none();
+    let is_running = task.status == Status::Running && !missing && !in_trash && retry.is_none();
     let stage_label = if !is_running {
         None
     } else {
@@ -449,9 +449,17 @@ fn task_row(
     };
     let show_progress = !matches!(view, View::Done | View::Trash);
     let actions = row_actions(view, task, missing);
-    let name_color = if missing { t.text_tertiary } else { t.text_primary };
+    let name_color = if missing {
+        t.text_tertiary
+    } else {
+        t.text_primary
+    };
     let (size_col_w, status_col_w) = column_widths(view);
-    let size_color = if missing { t.text_tertiary } else { t.text_secondary };
+    let size_color = if missing {
+        t.text_tertiary
+    } else {
+        t.text_secondary
+    };
     let mut action_children: Vec<AnyElement> = Vec::with_capacity(actions.len() * 2);
     for (ix, def) in actions.into_iter().enumerate() {
         if ix > 0 {
@@ -493,9 +501,7 @@ fn task_row(
         .border_b_1()
         .border_color(t.border)
         .when(selected, |this| this.bg(t.row_selected))
-        .when(!selected, |this| {
-            this.hover(move |s| s.bg(t.neutral_soft))
-        })
+        .when(!selected, |this| this.hover(move |s| s.bg(t.neutral_soft)))
         .on_click(move |event: &ClickEvent, window, cx| {
             handle_click(click_shell.clone(), index, event, window, cx);
         })
@@ -581,9 +587,8 @@ fn task_row(
                         .child(label)
                         .on_click(move |_, _window, cx| {
                             cx.stop_propagation();
-                            link_shell.update(cx, |shell, cx| {
-                                shell.open_torrent_panel(id, job, cx)
-                            });
+                            link_shell
+                                .update(cx, |shell, cx| shell.open_torrent_panel(id, job, cx));
                         }),
                 );
             }
@@ -626,9 +631,7 @@ fn task_row(
                 .flex_shrink_0()
                 .justify_center()
                 .gap(px(6.))
-                .when(show_progress, |this| {
-                    this.child(progress_bar(task, &t))
-                })
+                .when(show_progress, |this| this.child(progress_bar(task, &t)))
                 .child(
                     div()
                         .text_size(rems(0.8125))
@@ -697,7 +700,9 @@ struct RowActionDef {
 
 fn is_video_name(name: &str) -> bool {
     matches!(
-        name.rsplit_once('.').map(|(_, ext)| ext.to_ascii_lowercase()).as_deref(),
+        name.rsplit_once('.')
+            .map(|(_, ext)| ext.to_ascii_lowercase())
+            .as_deref(),
         Some(
             "mp4"
                 | "mkv"
@@ -785,8 +790,8 @@ fn row_actions(view: &View, task: &Task, missing: bool) -> Vec<RowActionDef> {
             },
         ],
         _ => {
-            let active = task.status.is_active()
-                || (task.status == Status::Queued && !task.manual_queue);
+            let active =
+                task.status.is_active() || (task.status == Status::Queued && !task.manual_queue);
             let mut out = vec![RowActionDef {
                 kind: RowActionKind::Toggle,
                 icon: if active {
@@ -831,104 +836,54 @@ fn row_action_button(
     def: RowActionDef,
     t: Tokens,
 ) -> AnyElement {
-    let tip = def.tip;
     let kind = def.kind;
-    let icon = def.icon;
     let icon_color = match kind {
         RowActionKind::Restore => t.text_tertiary,
         _ => t.text_secondary,
     };
-    let hover_shell = shell.clone();
-    let click_shell = shell;
-    let tip_bounds: std::rc::Rc<std::cell::Cell<Option<gpui_kit::Bounds<Pixels>>>> =
-        std::rc::Rc::new(std::cell::Cell::new(None));
-    let bounds_cell = tip_bounds.clone();
-    let button = div()
-        .id(gpui_kit::SharedString::from(format!(
+    let click_shell = shell.clone();
+    controls::IconButton::new(
+        ElementId::Name(gpui_kit::SharedString::from(format!(
             "row-action-{id}-{kind:?}"
-        )))
-        .role(Role::Button)
-        .aria_label(tip)
-        .w(px(30.))
-        .h(px(30.))
-        .flex_shrink_0()
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded(px(6.))
-        .cursor_pointer()
-        .hover(move |s| s.bg(t.row_action_hover))
-        .on_hover(move |hovered, window, cx| {
-            let tip = tip.to_string();
-            hover_shell.update(cx, |shell, cx| {
-                if *hovered {
-                    let tip = tip_bounds
-                        .get()
-                        .map(|bounds| HoverTip::new(tip.clone(), bounds))
-                        .unwrap_or_else(|| {
-                            HoverTip::at_pointer(tip.clone(), window.mouse_position(), 30.0)
-                        });
-                    shell.hover_tip = Some(tip);
-                } else if shell
-                    .hover_tip
-                    .as_ref()
-                    .is_some_and(|hover| hover.text.as_ref() == tip)
-                {
-                    shell.hover_tip = None;
-                }
+        ))),
+        def.icon,
+    )
+    .text_color(icon_color)
+    .hover_bg(t.row_action_hover)
+    .tooltip(&shell, controls::TipSlot::Page, def.tip)
+    .on_click(move |_, window, cx| {
+        cx.stop_propagation();
+        match kind {
+            RowActionKind::Toggle => click_shell.update(cx, |shell, cx| shell.toggle_at(index, cx)),
+            RowActionKind::Play => click_shell.update(cx, |shell, cx| {
+                shell.menu_do(MenuAction::Preview, vec![id], window, cx)
+            }),
+            RowActionKind::Open => click_shell.update(cx, |shell, cx| {
+                shell.menu_do(MenuAction::Open, vec![id], window, cx)
+            }),
+            RowActionKind::Folder => {
+                // Single-file rows locate the file itself; folder rows
+                // (torrents, galleries) locate their folder. Fall back to
+                // the folder while a file does not exist yet.
+                let target = if reveal.exists() { &reveal } else { &dir };
+                shell::open_with(target, true);
+            }
+            RowActionKind::Trash => {
+                click_shell.update(cx, |shell, cx| shell.move_to_trash(&[id], cx))
+            }
+            RowActionKind::ClearInvalid => click_shell.update(cx, |shell, cx| {
+                shell.remove_rows(&[id], cx);
                 cx.notify();
-            });
-        })
-        .on_click(move |_, window, cx| {
-            cx.stop_propagation();
-            match kind {
-                RowActionKind::Toggle => {
-                    click_shell.update(cx, |shell, cx| shell.toggle_at(index, cx))
-                }
-                RowActionKind::Play => click_shell.update(cx, |shell, cx| {
-                    shell.menu_do(MenuAction::Preview, vec![id], window, cx)
-                }),
-                RowActionKind::Open => click_shell.update(cx, |shell, cx| {
-                    shell.menu_do(MenuAction::Open, vec![id], window, cx)
-                }),
-                RowActionKind::Folder => {
-                    // Single-file rows locate the file itself; folder rows
-                    // (torrents, galleries) locate their folder. Fall back to
-                    // the folder while a file does not exist yet.
-                    let target = if reveal.exists() { &reveal } else { &dir };
-                    shell::open_with(target, true);
-                }
-                RowActionKind::Trash => click_shell.update(cx, |shell, cx| {
-                    shell.move_to_trash(&[id], cx)
-                }),
-                RowActionKind::ClearInvalid => {
-                    click_shell.update(cx, |shell, cx| {
-                        shell.remove_rows(&[id], cx);
-                        cx.notify();
-                    })
-                }
-                RowActionKind::Restore => click_shell.update(cx, |shell, cx| {
-                    shell.restore_rows(&[id], cx)
-                }),
-                RowActionKind::Remove => click_shell.update(cx, |shell, cx| {
-                    shell.confirm_trash_delete(vec![id], window, cx)
-                }),
+            }),
+            RowActionKind::Restore => {
+                click_shell.update(cx, |shell, cx| shell.restore_rows(&[id], cx))
             }
-        })
-        .child(
-            Icon::new(icon)
-                .with_size(px(18.))
-                .text_color(icon_color),
-        );
-    div()
-        .flex_shrink_0()
-        .on_children_prepainted(move |bounds, _window, _cx| {
-            if let Some(bounds) = bounds.first() {
-                bounds_cell.set(Some(*bounds));
-            }
-        })
-        .child(button)
-        .into_any_element()
+            RowActionKind::Remove => click_shell.update(cx, |shell, cx| {
+                shell.confirm_trash_delete(vec![id], window, cx)
+            }),
+        }
+    })
+    .into_any_element()
 }
 
 /// The thin line over the status text: Thunder's progress bar, built from the
@@ -1514,7 +1469,10 @@ mod tests {
             let (size_w, status_w) = column_widths(&view);
             let inner_right = 1120.0 - 40.0;
             assert_eq!(inner_right - f32::from(status_w), status_x);
-            assert_eq!(inner_right - f32::from(status_w) - f32::from(size_w), size_x);
+            assert_eq!(
+                inner_right - f32::from(status_w) - f32::from(size_w),
+                size_x
+            );
         }
     }
 

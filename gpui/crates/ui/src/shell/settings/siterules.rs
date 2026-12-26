@@ -176,7 +176,7 @@ impl Shell {
                     cx.notify();
                 }
             }))
-            .child(crate::shell::overlays::thunder_check_square(checked, true, &t))
+            .child(crate::shell::controls::thunder_check_square(checked, true, &t))
             .into_any_element()
     }
 

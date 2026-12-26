@@ -158,31 +158,6 @@ fn torrent_file_icon(path: &str) -> &'static str {
 
 /// The square tick Thunder's new-task / BT dialogs draw: blue filled with a
 /// white check, outlined when active and unchecked, grey when disabled.
-pub(crate) fn thunder_check_square(checked: bool, enabled: bool, t: &Tokens) -> AnyElement {
-    let mut square = div()
-        .w(px(18.))
-        .h(px(18.))
-        .rounded(px(4.))
-        .flex()
-        .items_center()
-        .justify_center();
-    if checked {
-        square = square.bg(t.dialog_accent).child(
-            Icon::new(IconName::Check)
-                .with_size(px(12.))
-                .text_color(t.accent_fg),
-        );
-    } else if enabled {
-        square = square
-            .bg(t.surface)
-            .border_1()
-            .border_color(t.dialog_border);
-    } else {
-        square = square.bg(t.dialog_disabled_field);
-    }
-    square.into_any_element()
-}
-
 fn torrent_status(_status: &mdm_core::torrent::LookupStatus) -> String {
     // Upstream shows one line while a magnet's file list is looked up; the
     // peer counts it keeps for the Peers tab are not part of it.
@@ -2129,124 +2104,16 @@ impl Shell {
         };
         let mut body = v_flex().w_full();
 
-        // Name row: BT folder icon, two-line torrent name, blue pencil.
-        let name_area: AnyElement = if sheet.name_editing {
-            div()
-                .flex_1()
-                .min_w_0()
-                .h(px(30.))
-                .rounded(px(4.))
-                .border_1()
-                .border_color(t.dialog_border)
-                .bg(t.surface)
-                .px(px(8.))
-                .flex()
-                .items_center()
-                .child(Input::new(&sheet.filename_input).w_full())
-                .into_any_element()
-        } else {
-            div()
-                .flex_1()
-                .min_w_0()
-                .text_size(rems(0.9375))
-                .text_color(t.text_primary)
-                .whitespace_normal()
-                .line_clamp(2)
-                .child(display_name)
-                .into_any_element()
-        };
-        let edit_shell = cx.entity();
-        let pencil = div()
-            .id("bt-name-edit")
-            .w(px(24.))
-            .h(px(24.))
-            .flex_shrink_0()
-            .rounded(px(4.))
-            .flex()
-            .items_center()
-            .justify_center()
-            .cursor_pointer()
-            .hover(move |s| s.bg(t.neutral_soft))
-            .on_click(move |_, window, cx| {
-                edit_shell.update(cx, |shell, cx| {
-                    if let Some(sheet) = &mut shell.surfaces.add {
-                        sheet.name_editing = !sheet.name_editing;
-                        if sheet.name_editing {
-                            let focus = sheet.filename_input.read(cx).focus_handle(cx);
-                            window.focus(&focus, cx);
-                        }
-                    }
-                    cx.notify();
-                });
-            })
-            .child(
-                Icon::new(if sheet.name_editing {
-                    IconName::Check
-                } else {
-                    IconName::Pencil
-                })
-                .with_size(px(18.))
-                .text_color(t.dialog_accent),
-            );
-        body = body.child(
-            h_flex()
-                .w_full()
-                .items_center()
-                .gap(px(8.))
-                .pl(px(19.))
-                .pr(px(19.))
-                .child(
-                    img(crate::assets::icon::FIC_BTFOLDER)
-                        .w(px(34.))
-                        .h(px(34.))
-                        .flex_shrink_0(),
-                )
-                .child(name_area)
-                .child(pencil),
-        );
+        body = body.child(self.picker_name_row(
+            &t,
+            sheet,
+            crate::assets::icon::FIC_BTFOLDER,
+            &display_name,
+            cx,
+        ));
 
-        let header = h_flex()
-            .w_full()
-            .h(px(28.))
-            .flex_shrink_0()
-            .items_center()
-            .border_b_1()
-            .border_color(t.dialog_border)
-            .text_size(rems(0.875))
-            .text_color(t.text_primary)
-            .child(
-                div()
-                    .w(px(327.))
-                    .h_full()
-                    .flex()
-                    .items_center()
-                    .pl(px(12.))
-                    .child(tr("File name")),
-            )
-            .child(
-                div()
-                    .w(px(62.))
-                    .h_full()
-                    .flex()
-                    .items_center()
-                    .pl(px(6.))
-                    .border_l_1()
-                    .border_color(t.dialog_border)
-                    .child(tr("Type")),
-            )
-            .child(
-                div()
-                    .w(px(89.))
-                    .h_full()
-                    .flex()
-                    .items_center()
-                    .pl(px(6.))
-                    .border_l_1()
-                    .border_color(t.dialog_border)
-                    .child(tr("Size")),
-            )
-            .child(div().flex_1());
-        let mut rows = v_flex().w_full();
+        let header = FileColumns::wide().header(&t);
+        let mut rows: Vec<AnyElement> = Vec::new();
         for index in &files {
             let index = *index;
             let file = &meta.files[index];
@@ -2257,14 +2124,17 @@ impl Shell {
             let size_label = thunder_size(file.size);
             let name_label = file.path.to_string_lossy().to_string();
             let icon = torrent_file_icon(&path);
-            let row = h_flex()
-                .id(gpui_kit::SharedString::from(format!("torrent-row-{index}")))
-                .role(Role::Button)
-                .aria_label(name_label.clone())
-                .w_full()
-                .h(px(26.))
-                .items_center()
-                .hover(move |s| s.bg(t.neutral_soft))
+            let row = FileColumns::wide().row(
+                &t,
+                ElementId::Name(gpui_kit::SharedString::from(format!(
+                    "torrent-row-{index}"
+                ))),
+                checked,
+                icon,
+                name_label.clone(),
+                &type_label,
+                &size_label,
+            )
                 .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                     if let Some(sheet) = &mut this.surfaces.add {
                         if let Some(on) = sheet.torrent_checked.get_mut(index) {
@@ -2323,82 +2193,16 @@ impl Shell {
                         this.open_context_menu(event.position, rows, cx);
                     }),
                 )
-                .child(
-                    h_flex()
-                        .w(px(327.))
-                        .h_full()
-                        .items_center()
-                        .pl(px(8.))
-                        .gap(px(6.))
-                        .child(
-                            div()
-                                .w(px(18.))
-                                .flex()
-                                .justify_center()
-                                .child(thunder_check_square(checked, true, &t)),
-                        )
-                        .child(img(icon).w(px(18.)).h(px(18.)).flex_shrink_0())
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .truncate()
-                                .text_size(rems(0.875))
-                                .text_color(t.text_primary)
-                                .child(name_label),
-                        ),
-                )
-                .child(
-                    div()
-                        .w(px(62.))
-                        .pl(px(6.))
-                        .text_size(rems(0.875))
-                        .text_color(t.text_primary)
-                        .child(type_label),
-                )
-                .child(
-                    div()
-                        .w(px(89.))
-                        .pl(px(6.))
-                        .text_size(rems(0.875))
-                        .text_color(t.text_primary)
-                        .child(size_label),
-                )
-                .child(div().flex_1());
-            rows = rows.child(row);
+                ;
+            rows.push(row.into_any_element());
         }
-        let table = div()
-            .w(px(480.))
-            .h(px(260.))
-            .mx(px(20.))
-            .mt(px(29.))
-            .flex()
-            .flex_col()
-            .rounded(px(4.))
-            .border_1()
-            .border_color(t.dialog_border)
-            .bg(t.surface)
-            .overflow_hidden()
-            .child(header)
-            .child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scrollbar()
-                    .when(total == 0, |this| {
-                        this.child(
-                            div()
-                                .w_full()
-                                .pt(px(24.))
-                                .flex()
-                                .justify_center()
-                                .text_size(rems(0.8125))
-                                .text_color(t.text_tertiary)
-                                .child(tr("No files")),
-                        )
-                    })
-                    .child(rows),
-            );
+        let table = fixed_file_table(
+            &t,
+            px(29.),
+            header,
+            v_flex().w_full().children(rows),
+            (total == 0).then(|| empty_files_note(&t)),
+        );
         body = body.child(table);
 
         // 全选 / 视频 / 音乐 / 图片 / 其他 are type toggles, as Thunder's
@@ -2562,73 +2366,6 @@ impl Shell {
         chip_row(toggles).into_any_element()
     }
 
-    /// One tickable file of the video picker's table: its checkbox, the file's
-    /// icon and name, its type and its size.
-    fn video_file_row(
-        &self,
-        t: &Tokens,
-        id: ElementId,
-        checked: bool,
-        icon: &'static str,
-        label: String,
-        type_label: String,
-        size_label: String,
-        on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-    ) -> AnyElement {
-        let t = *t;
-        h_flex()
-            .id(id)
-            .role(Role::Button)
-            .aria_label(label.clone())
-            .w_full()
-            .h(px(26.))
-            .items_center()
-            .hover(move |s| s.bg(t.neutral_soft))
-            .on_click(on_click)
-            .child(
-                h_flex()
-                    .w(px(327.))
-                    .h_full()
-                    .items_center()
-                    .pl(px(8.))
-                    .gap(px(6.))
-                    .child(
-                        div()
-                            .w(px(18.))
-                            .flex()
-                            .justify_center()
-                            .child(thunder_check_square(checked, true, &t)),
-                    )
-                    .child(img(icon).w(px(18.)).h(px(18.)).flex_shrink_0())
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .text_size(rems(0.875))
-                            .text_color(t.text_primary)
-                            .child(label),
-                    ),
-            )
-            .child(
-                div()
-                    .w(px(62.))
-                    .pl(px(6.))
-                    .text_size(rems(0.875))
-                    .text_color(t.text_primary)
-                    .child(type_label),
-            )
-            .child(
-                div()
-                    .w(px(89.))
-                    .pl(px(6.))
-                    .text_size(rems(0.875))
-                    .text_color(t.text_primary)
-                    .child(size_label),
-            )
-            .child(div().flex_1())
-            .into_any_element()
-    }
 
     /// Keep the top name in step with the picker's ticks.
     fn sync_picker_name(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -2716,15 +2453,16 @@ impl Shell {
                 } else {
                     crate::assets::icon::FIC_MUSIC
                 };
-                rows = rows.child(self.video_file_row(
+                rows = rows.child(FileColumns::wide().row(
                     &t,
                     ElementId::Name(format!("video-quality-{index}").into()),
                     checked,
                     icon,
                     label,
-                    quality.ext.to_ascii_uppercase(),
-                    quality_size(quality.size, quality.approx),
-                    cx.listener(move |this, _: &ClickEvent, window, cx| {
+                    &quality.ext.to_ascii_uppercase(),
+                    &quality_size(quality.size, quality.approx),
+                )
+                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                         let Some(lookup) = this.video_lookup.as_ref() else {
                             return;
                         };
@@ -2749,15 +2487,16 @@ impl Shell {
             // The page's picture (#3524): a file of its own, listed only when
             // the page names one.
             if lookup.thumbnail && shows(VideoFilter::Cover) {
-                rows = rows.child(self.video_file_row(
+                rows = rows.child(FileColumns::wide().row(
                     &t,
                     ElementId::Name("video-cover".into()),
                     sheet.thumb_checked,
                     crate::assets::icon::FIC_IMAGE,
-                    tr("Cover").to_owned(),
-                    "JPG".to_owned(),
-                    "-".to_owned(),
-                    cx.listener(|this, _: &ClickEvent, window, cx| {
+                    tr("Cover"),
+                    "JPG",
+                    "-",
+                )
+                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                         let Some(sheet) = this.surfaces.add.as_mut() else {
                             return;
                         };
@@ -2774,15 +2513,16 @@ impl Shell {
                     continue;
                 }
                 let checked = sheet.subs_checked.get(index).copied().unwrap_or(false);
-                rows = rows.child(self.video_file_row(
+                rows = rows.child(FileColumns::wide().row(
                     &t,
                     ElementId::Name(format!("video-subtitle-{index}").into()),
                     checked,
                     crate::assets::icon::FIC_TEXT,
                     subtitle.name.clone(),
-                    "SRT".to_owned(),
-                    "-".to_owned(),
-                    cx.listener(move |this, _: &ClickEvent, window, cx| {
+                    "SRT",
+                    "-",
+                )
+                    .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                         let Some(lookup) = this.video_lookup.as_ref() else {
                             return;
                         };
@@ -2807,33 +2547,12 @@ impl Shell {
                 .min_h_0()
                 .flex_1()
                 .mt(px(4.))
-                .flex()
-                .flex_col()
-                .rounded(px(4.))
-                .border_1()
-                .border_color(t.dialog_border)
-                .bg(t.surface)
-                .overflow_hidden()
-                .child(self.picker_table_header(&t))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_h_0()
-                        .overflow_y_scrollbar()
-                        .when(empty, |this| {
-                            this.child(
-                                div()
-                                    .w_full()
-                                    .pt(px(24.))
-                                    .flex()
-                                    .justify_center()
-                                    .text_size(rems(0.8125))
-                                    .text_color(t.text_tertiary)
-                                    .child(tr("No files")),
-                            )
-                        })
-                        .child(rows),
-                );
+                .child(fill_file_table(
+                    &t,
+                    FileColumns::wide().header(&t),
+                    rows,
+                    empty.then(|| empty_files_note(&t)),
+                ));
             column = column.child(table);
 
             let total_size = selected.iter().try_fold(0u64, |sum, index| {
@@ -3935,52 +3654,6 @@ impl Shell {
             .into_any_element()
     }
 
-    /// The 480-wide file table header shared by the BT, video and image pickers.
-    fn picker_table_header(&self, t: &Tokens) -> AnyElement {
-        let t = *t;
-        h_flex()
-            .w_full()
-            .h(px(28.))
-            .flex_shrink_0()
-            .items_center()
-            .border_b_1()
-            .border_color(t.dialog_border)
-            .text_size(rems(0.875))
-            .text_color(t.text_primary)
-            .child(
-                div()
-                    .w(px(327.))
-                    .h_full()
-                    .flex()
-                    .items_center()
-                    .pl(px(12.))
-                    .child(tr("File name")),
-            )
-            .child(
-                div()
-                    .w(px(62.))
-                    .h_full()
-                    .flex()
-                    .items_center()
-                    .pl(px(6.))
-                    .border_l_1()
-                    .border_color(t.dialog_border)
-                    .child(tr("Type")),
-            )
-            .child(
-                div()
-                    .w(px(89.))
-                    .h_full()
-                    .flex()
-                    .items_center()
-                    .pl(px(6.))
-                    .border_l_1()
-                    .border_color(t.dialog_border)
-                    .child(tr("Size")),
-            )
-            .child(div().flex_1())
-            .into_any_element()
-    }
 
     /// Install and remedy buttons for the video look-up (yt-dlp, Node.js, an
     /// outdated system copy): shown on the first step when a look-up failed
@@ -4183,14 +3856,17 @@ impl Shell {
             let checked = sheet.gallery_checked.get(index).copied().unwrap_or(false);
             let type_label = preview_type(name);
             let file_icon = torrent_file_icon(name);
-            let row = h_flex()
-                .id(gpui_kit::SharedString::from(format!("gallery-row-{index}")))
-                .role(Role::Button)
-                .aria_label(name.clone())
-                .w_full()
-                .h(px(26.))
-                .items_center()
-                .hover(move |s| s.bg(t.neutral_soft))
+            let row = FileColumns::wide().row(
+                &t,
+                ElementId::Name(gpui_kit::SharedString::from(format!(
+                    "gallery-row-{index}"
+                ))),
+                checked,
+                file_icon,
+                name.clone(),
+                &type_label,
+                "-",
+            )
                 .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                     if let Some(sheet) = &mut this.surfaces.add {
                         if let Some(on) = sheet.gallery_checked.get_mut(index) {
@@ -4200,82 +3876,16 @@ impl Shell {
                     }
                     cx.notify();
                 }))
-                .child(
-                    h_flex()
-                        .w(px(327.))
-                        .h_full()
-                        .items_center()
-                        .pl(px(8.))
-                        .gap(px(6.))
-                        .child(
-                            div()
-                                .w(px(18.))
-                                .flex()
-                                .justify_center()
-                                .child(thunder_check_square(checked, true, &t)),
-                        )
-                        .child(img(file_icon).w(px(18.)).h(px(18.)).flex_shrink_0())
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .truncate()
-                                .text_size(rems(0.875))
-                                .text_color(t.text_primary)
-                                .child(name.clone()),
-                        ),
-                )
-                .child(
-                    div()
-                        .w(px(62.))
-                        .pl(px(6.))
-                        .text_size(rems(0.875))
-                        .text_color(t.text_primary)
-                        .child(type_label),
-                )
-                .child(
-                    div()
-                        .w(px(89.))
-                        .pl(px(6.))
-                        .text_size(rems(0.875))
-                        .text_color(t.text_primary)
-                        .child("-"),
-                )
-                .child(div().flex_1());
+                ;
             rows = rows.child(row);
         }
-        let table = div()
-            .w(px(480.))
-            .h(px(260.))
-            .mx(px(20.))
-            .mt(px(16.))
-            .flex()
-            .flex_col()
-            .rounded(px(4.))
-            .border_1()
-            .border_color(t.dialog_border)
-            .bg(t.surface)
-            .overflow_hidden()
-            .child(self.picker_table_header(&t))
-            .child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scrollbar()
-                    .when(total == 0, |this| {
-                        this.child(
-                            div()
-                                .w_full()
-                                .pt(px(24.))
-                                .flex()
-                                .justify_center()
-                                .text_size(rems(0.8125))
-                                .text_color(t.text_tertiary)
-                                .child(tr("No files")),
-                        )
-                    })
-                    .child(rows),
-            );
+        let table = fixed_file_table(
+            &t,
+            px(16.),
+            FileColumns::wide().header(&t),
+            rows,
+            (total == 0).then(|| empty_files_note(&t)),
+        );
         body = body.child(table);
 
         let mut cats = h_flex().items_center().gap(px(10.));

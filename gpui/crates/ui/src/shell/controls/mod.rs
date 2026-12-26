@@ -2,8 +2,10 @@
 //! geometry and cards, the modal card and its buttons, the toast pill, the
 //! hover tooltip, the toolbar pills and the scrolling helper.
 
+mod check_square;
 mod chip;
 mod dialog;
+mod file_table;
 mod icon_button;
 mod menu;
 mod pill;
@@ -16,10 +18,14 @@ use gpui_kit::*;
 
 use crate::shell::Shell;
 
+pub(crate) use check_square::thunder_check_square;
 pub(crate) use chip::chip_row;
 pub(crate) use dialog::{
     DialogButtonKind, confirm_card_layout, confirm_check_row, dialog_actions, dialog_button,
     modal_card, modal_frame,
+};
+pub(crate) use file_table::{
+    FileColumns, empty_files_note, fill_file_table, fixed_file_table,
 };
 pub(crate) use icon_button::{IconButton, TipSlot, replace_tip};
 pub(crate) use menu::dismissible_menu as dismissible_menu_overlay;

@@ -2022,22 +2022,23 @@ impl Shell {
         //   (rows, cells, toolbars) that paint nothing, and is hidden by the
         //   ones that do. Debug builds only, as gpui compiles it out otherwise.
         // - the scene overlay in `outline.rs` strokes every box that *was*
-        //   painted, above the content. It reads the previous frame, so the
-        //   window needs a second one: hence the few redraws below.
+        //   painted, above the content. It can only read the frame before, so
+        //   it lags one frame behind: a view that just changed would keep the
+        //   old view's outlines until something repainted. A slow tick — ten
+        //   frames a second, while the outline is on — keeps them a blink
+        //   behind instead of stuck.
         //
         // Red means "layout only, draws nothing"; magenta means "painted box".
         if crate::outline::on() {
             #[cfg(debug_assertions)]
             cx.set_global(gpui_kit::DebugBelow);
             if crate::outline::built_in() {
-                cx.spawn(async move |this, cx| {
-                    for _ in 0..3 {
-                        cx.background_executor()
-                            .timer(std::time::Duration::from_millis(120))
-                            .await;
-                        if this.update(cx, |_, cx| cx.notify()).is_err() {
-                            break;
-                        }
+                cx.spawn(async move |this, cx| loop {
+                    cx.background_executor()
+                        .timer(std::time::Duration::from_millis(100))
+                        .await;
+                    if this.update(cx, |_, cx| cx.notify()).is_err() {
+                        break;
                     }
                 })
                 .detach();

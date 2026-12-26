@@ -44,6 +44,10 @@ pub(crate) fn overlay() -> AnyElement {
                 .rendered_scene()
                 .quads
                 .iter()
+                // The last frame's own strokes are quads too: stroking them
+                // again would add a layer a frame, for ever. One with this
+                // colour, no fill and a 1px edge is ours.
+                .filter(|quad| !is_ours(quad, scale))
                 .map(|quad| {
                     let at = |origin: Point<ScaledPixels>, extent: Size<ScaledPixels>| Bounds {
                         origin: point(px(origin.x.0 / scale), px(origin.y.0 / scale)),
@@ -72,6 +76,24 @@ pub(crate) fn overlay() -> AnyElement {
     .left_0()
     .size_full()
     .into_any_element()
+}
+
+/// Is this quad one of the outlines drawn last frame?
+#[cfg(feature = "outline")]
+fn is_ours(quad: &Quad, scale: f32) -> bool {
+    let ink = ink();
+    let same = |color: Hsla| {
+        (color.h - ink.h).abs() < 0.01
+            && (color.s - ink.s).abs() < 0.01
+            && (color.l - ink.l).abs() < 0.01
+    };
+    // A stroke is either kept as one bordered quad, or — for a plain 1px
+    // border, as ours is — split by gpui into four filled strips.
+    let as_border = quad.border_widths == Edges::all(ScaledPixels(scale))
+        && same(quad.border_color);
+    let as_strip = quad.border_widths == Edges::default()
+        && quad.background.as_solid().is_some_and(same);
+    as_border || as_strip
 }
 
 /// Without the `outline` feature gpui hands out no scene, so there is nothing

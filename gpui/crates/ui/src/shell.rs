@@ -26,13 +26,13 @@
 //! for everything that floats above the list.
 
 use crate::theme::{self, Tokens};
+use controls::{HoverTip, ScrollableElement as _, toast_card, tooltip_overlay};
 use gpui_kit::StatefulInteractiveElement as _;
 use gpui_kit::base::StyledExt as _;
 use gpui_kit::base::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::base::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use controls::{HoverTip, ScrollableElement as _, toast_card, tooltip_overlay};
 // The look-up is `tr`, not `t`: in this crate `t` is the theme's tokens.
 use mdm_core::i18n::{fmt, t as tr, tc};
 use mdm_core::settings::ProxyMode;
@@ -47,11 +47,11 @@ mod chrome;
 mod context_menu;
 mod controls;
 pub(crate) use context_menu::{ContextMenuItem, ContextMenuRow};
+mod bottom_tools;
 mod downloads;
 mod drops;
 mod files;
 mod notify;
-mod bottom_tools;
 mod overlays;
 mod search;
 mod sendto;
@@ -60,8 +60,8 @@ mod stats;
 mod widgets;
 
 // What the window itself reaches for, from the modules that own it.
-use browser::{BrowserLookup, PlaylistState};
 pub(crate) use browser::query_host_status;
+use browser::{BrowserLookup, PlaylistState};
 pub(crate) use files::*;
 use overlays::OverlayState;
 /// Which downloads the list shows: the sidebar's rows.
@@ -691,13 +691,11 @@ impl Render for Shell {
         let exit_dialog = self
             .exit_left
             .map(|left| self.exit_dialog_view(&t, left, cx));
-        let toast = self
-            .toast
+        let toast = self.toast.as_ref().map(|toast| self.toast_view(&t, toast));
+        let context_menu = self
+            .context_menu
             .as_ref()
-            .map(|toast| self.toast_view(&t, toast));
-        let context_menu = self.context_menu.as_ref().map(|_| {
-            self.context_menu_view(&t, window, cx, window_size.width, window_size.height)
-        });
+            .map(|_| self.context_menu_view(&t, window, cx, window_size.width, window_size.height));
         let search_popup = self.search_open.then(|| self.search_popup_view(&t, cx));
         let search_tip = if self.search_open {
             self.hover_tip
@@ -741,42 +739,22 @@ impl Render for Shell {
                 // the shortcut. Every key is taken here while it waits, so it
                 // can't also delete a row or tick a switch.
                 if this.recording_hotkey {
-                    let keys = &event.keystroke;
-                    let ctrl = keys.modifiers.control;
-                    let alt = keys.modifiers.alt;
-                    let shift = keys.modifiers.shift;
-                    let cmd = keys.modifiers.platform;
-                    let key = keys.key.as_str();
                     cx.stop_propagation();
-                    if !(ctrl || alt || shift || cmd) {
-                        match key {
-                            "escape" => this.recording_hotkey = false,
-                            "backspace" | "delete" => {
-                                this.settings.show_hide_hotkey.clear();
-                                this.recording_hotkey = false;
-                                this.persist_settings();
-                            }
-                            _ => {}
+                    match widgets::recorded_shortcut(event) {
+                        widgets::HotkeyRecording::Keep => {}
+                        widgets::HotkeyRecording::Cancel => this.recording_hotkey = false,
+                        widgets::HotkeyRecording::Clear => {
+                            this.settings.show_hide_hotkey.clear();
+                            this.recording_hotkey = false;
+                            this.persist_settings();
                         }
-                        cx.notify();
-                        return;
+                        widgets::HotkeyRecording::Set(code) => {
+                            this.settings.show_hide_hotkey = code;
+                            this.recording_hotkey = false;
+                            this.persist_settings();
+                        }
                     }
-                    let Some(code) = mdm_core::hotkey::KeyCode::from_keystroke(key) else {
-                        return;
-                    };
-                    let shortcut = mdm_core::hotkey::Shortcut {
-                        ctrl,
-                        alt,
-                        shift,
-                        cmd,
-                        key: code,
-                    };
-                    if shortcut.is_allowed() {
-                        this.settings.show_hide_hotkey = shortcut.canonical();
-                        this.recording_hotkey = false;
-                        this.persist_settings();
-                        cx.notify();
-                    }
+                    cx.notify();
                     return;
                 }
             }))
@@ -793,11 +771,9 @@ impl Render for Shell {
             )
             // Files dropped on the window (#2684): shortcuts, lists, torrents,
             // links.
-            .on_drop(cx.listener(
-                |this, paths: &ExternalPaths, window, cx| {
-                    this.drop_paths(paths.clone(), window, cx);
-                },
-            ));
+            .on_drop(cx.listener(|this, paths: &ExternalPaths, window, cx| {
+                this.drop_paths(paths.clone(), window, cx);
+            }));
         // Windows draws no system caption, so the interface carries the title
         // bar: the app's name, dragging, and minimize / maximize / close.
         #[cfg(windows)]
@@ -834,9 +810,7 @@ impl Render for Shell {
             .when_some(checksum_dialog, |this, dialog| this.child(dialog))
             .when_some(settings_dialog, |this, dialog| this.child(dialog))
             .when_some(confirm_dialog, |this, dialog| this.child(dialog))
-            .when_some(connections_dialog, |this, dialog| {
-                this.child(dialog)
-            })
+            .when_some(connections_dialog, |this, dialog| this.child(dialog))
             .when_some(request_dialog, |this, dialog| this.child(dialog))
             .when_some(exit_dialog, |this, dialog| this.child(dialog))
             .when_some(refresh_dialog, |this, dialog| this.child(dialog))
@@ -1031,9 +1005,8 @@ impl Shell {
         // and the properties strip under it stays out of the way until one is.
         let selection = Selection::default();
         let next_id = tasks.iter().map(|t| t.id).max().unwrap_or(0);
-        let search = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(tc("extension", "Search downloads"))
-        });
+        let search = cx
+            .new(|cx| InputState::new(window, cx).placeholder(tc("extension", "Search downloads")));
         // Typing has to re-run the filter, so the field's changes wake the shell.
         let subscription = cx.subscribe_in(
             &search,
@@ -1055,16 +1028,15 @@ impl Shell {
         } else {
             settings.user_agent.clone()
         };
-        let user_agent_input = cx.new(|cx| {
-            InputState::new(window, cx).default_value(agent_shown)
-        });
+        let user_agent_input = cx.new(|cx| InputState::new(window, cx).default_value(agent_shown));
         let _user_agent_subscription = cx.subscribe_in(
             &user_agent_input,
             window,
             |this: &mut Self, state, event: &InputEvent, _window, cx| {
                 // With the switch off the box is disabled and shows the
                 // automatic agent; a change is then only ours, not a choice.
-                if matches!(event, InputEvent::Change) && !this.settings.user_agent.trim().is_empty()
+                if matches!(event, InputEvent::Change)
+                    && !this.settings.user_agent.trim().is_empty()
                 {
                     this.settings.user_agent = state.read(cx).value().to_string();
                     this.persist_settings();
@@ -1109,9 +1081,8 @@ impl Shell {
                 },
             ));
         }
-        let remote_port = cx.new(|cx| {
-            InputState::new(window, cx).default_value(settings.remote_port.to_string())
-        });
+        let remote_port = cx
+            .new(|cx| InputState::new(window, cx).default_value(settings.remote_port.to_string()));
         let remote_listen = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder(tr("Every local network address"))
@@ -1141,9 +1112,8 @@ impl Shell {
                 },
             ));
         }
-        let aria2_port = cx.new(|cx| {
-            InputState::new(window, cx).default_value(settings.aria2_port.to_string())
-        });
+        let aria2_port =
+            cx.new(|cx| InputState::new(window, cx).default_value(settings.aria2_port.to_string()));
         let aria2_token = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder(tr("A secret of at least 16 characters"))
@@ -1177,12 +1147,10 @@ impl Shell {
             InputState::new(window, cx).placeholder("192.168.1.20  or  https://192.168.1.20:8463")
         });
         let sendto_code = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Pairing code")));
-        let sendto_device = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(tr("A paired device's name or id"))
-        });
-        let sendto_link = cx.new(|cx| {
-            InputState::new(window, cx).placeholder("https://example.com/file")
-        });
+        let sendto_device = cx
+            .new(|cx| InputState::new(window, cx).placeholder(tr("A paired device's name or id")));
+        let sendto_link =
+            cx.new(|cx| InputState::new(window, cx).placeholder("https://example.com/file"));
         let torrent_blocklist = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder("https://example.org/blocklist.gz")
@@ -1199,15 +1167,16 @@ impl Shell {
                 }
             },
         );
-        let torrent_port = cx.new(|cx| {
-            InputState::new(window, cx).default_value(settings.torrent_port.to_string())
-        });
+        let torrent_port = cx
+            .new(|cx| InputState::new(window, cx).default_value(settings.torrent_port.to_string()));
         let torrent_upload = cx.new(|cx| {
             InputState::new(window, cx).default_value(settings.torrent_upload_kb.to_string())
         });
         let torrent_ratio = cx.new(|cx| {
-            InputState::new(window, cx)
-                .default_value(format!("{:.2}", f64::from(settings.torrent_stop_ratio) / 100.0))
+            InputState::new(window, cx).default_value(format!(
+                "{:.2}",
+                f64::from(settings.torrent_stop_ratio) / 100.0
+            ))
         });
         let torrent_minutes = cx.new(|cx| {
             InputState::new(window, cx).default_value(settings.torrent_stop_minutes.to_string())
@@ -1276,8 +1245,7 @@ impl Shell {
             window,
             |this: &mut Self, state, event: &InputEvent, _window, cx| {
                 if matches!(event, InputEvent::Change) {
-                    this.settings.torrent_watch_dir =
-                        state.read(cx).value().trim().to_owned();
+                    this.settings.torrent_watch_dir = state.read(cx).value().trim().to_owned();
                     this.persist_settings();
                     cx.notify();
                 }
@@ -1418,8 +1386,7 @@ impl Shell {
             },
         );
         let save_to_dir = cx.new(|cx| {
-            InputState::new(window, cx)
-                .default_value(settings.save_to.display().to_string())
+            InputState::new(window, cx).default_value(settings.save_to.display().to_string())
         });
         let save_to_dir_subscription = cx.subscribe_in(
             &save_to_dir,
@@ -1496,7 +1463,8 @@ impl Shell {
             InputState::new(window, cx).placeholder(tr("example.com or *.example.com/path"))
         });
         let login_user = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Username")));
-        let login_password = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Password or access token")));
+        let login_password =
+            cx.new(|cx| InputState::new(window, cx).placeholder(tr("Password or access token")));
         let video_cookie_profile = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder(tr("Profile (optional):"))
@@ -1508,10 +1476,7 @@ impl Shell {
                 .default_value(settings.video_cookies_file.clone())
         });
         let mut video_cookie_subscriptions = Vec::new();
-        for (is_profile, input) in [
-            (true, &video_cookie_profile),
-            (false, &video_cookie_file),
-        ] {
+        for (is_profile, input) in [(true, &video_cookie_profile), (false, &video_cookie_file)] {
             video_cookie_subscriptions.push(cx.subscribe_in(
                 input,
                 window,
@@ -1529,8 +1494,10 @@ impl Shell {
                 },
             ));
         }
-        let debrid_secret = cx.new(|cx| InputState::new(window, cx).placeholder(tr("API key, or user:password")));
-        let debrid_user = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Account name (optional)")));
+        let debrid_secret =
+            cx.new(|cx| InputState::new(window, cx).placeholder(tr("API key, or user:password")));
+        let debrid_user =
+            cx.new(|cx| InputState::new(window, cx).placeholder(tr("Account name (optional)")));
         let mut debrid = mdm_core::debrid::DebridHub::new();
         debrid.set_accounts(&settings.debrid_accounts, &settings.proxy);
         let site_inputs = settings
@@ -1564,9 +1531,8 @@ impl Shell {
                 }
             },
         );
-        let minimize_to_tray = cx.observe_window_visibility(
-            window,
-            |this, visibility, window, _cx| {
+        let minimize_to_tray =
+            cx.observe_window_visibility(window, |this, visibility, window, _cx| {
                 if visibility.is_visible()
                     || !this.settings.minimize_to_tray
                     || crate::is_main_window_hidden()
@@ -1585,8 +1551,7 @@ impl Shell {
                     // shell stays alive and show_main_window restores it.
                     crate::close_main_window_to_tray(window);
                 }
-            },
-        );
+            });
         // The traffic light with "Keep running when closing the window" on:
         // order the window out instead of closing it, so the shell keeps its
         // clipboard watch and downloads while hidden in the menu bar.
@@ -1991,8 +1956,8 @@ impl Shell {
                                 // While Refresh download address is open, a
                                 // copied link that may be the same file starts
                                 // checking by itself (#1744).
-                                let taken = refresh_open
-                                    && shell.refresh_clipboard(text.clone(), cx);
+                                let taken =
+                                    refresh_open && shell.refresh_clipboard(text.clone(), cx);
                                 if !taken && shell.settings.clipboard_autostart {
                                     shell.take_copied_link(text, window, cx);
                                 }
@@ -2035,11 +2000,7 @@ impl Shell {
     /// Opens (or brings to front) the standalone simplified settings window on
     /// `tab` after clearing transient menus on the main window. Settings never
     /// take over the main window's route.
-    pub(crate) fn open_settings_tab(
-        &mut self,
-        tab: settings::SimpleTab,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn open_settings_tab(&mut self, tab: settings::SimpleTab, cx: &mut Context<Self>) {
         self.simple_tab = tab;
         self.simple_scroll = ScrollHandle::default();
         self.sort_menu_open = false;
@@ -2155,7 +2116,11 @@ impl Shell {
             self.schedule_error = None;
             self.persist_settings();
             self.start_all_tasks(cx);
-            self.show_toast(tr("Scheduled task started all downloads"), ToastKind::Success, cx);
+            self.show_toast(
+                tr("Scheduled task started all downloads"),
+                ToastKind::Success,
+                cx,
+            );
             cx.notify();
             return;
         }
@@ -2199,10 +2164,7 @@ impl Shell {
         let clear = !self.tasks.iter().any(Task::is_pending) && !scheduled;
         // #2487: ten seconds once nothing runs, with a Cancel that keeps MDM
         // open; "Exit now" skips the rest.
-        match self
-            .exit_when
-            .tick(std::time::Instant::now(), armed, clear)
-        {
+        match self.exit_when.tick(std::time::Instant::now(), armed, clear) {
             mdm_core::exitwhen::ExitStep::Idle => {
                 if self.exit_left.take().is_some() {
                     cx.notify();
@@ -2307,17 +2269,25 @@ impl Shell {
             match event {
                 Event::Started(_) => {}
                 Event::State(_, state) => {
-                    if let SignInState::Done { user, state, secret } = state.clone() {
+                    if let SignInState::Done {
+                        user,
+                        state,
+                        secret,
+                    } = state.clone()
+                    {
                         let id = self.settings.next_debrid_id();
-                        let service = mdm_core::debrid::ServiceKind::ALL[self.debrid_service.min(4)];
-                        self.settings.debrid_accounts.push(mdm_core::credentials::DebridAccount {
-                            id,
-                            service,
-                            enabled: true,
-                            user,
-                            state,
-                            secret,
-                        });
+                        let service =
+                            mdm_core::debrid::ServiceKind::ALL[self.debrid_service.min(4)];
+                        self.settings
+                            .debrid_accounts
+                            .push(mdm_core::credentials::DebridAccount {
+                                id,
+                                service,
+                                enabled: true,
+                                user,
+                                state,
+                                secret,
+                            });
                         self.debrid_note = tr("Account added.").to_string();
                         changed = true;
                     }

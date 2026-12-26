@@ -5,6 +5,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use crate::shell::controls::{chip_row, scrollbar_overlay};
 use gpui_kit::assets::IconName;
 use gpui_kit::base::input::InputEvent;
 use gpui_kit::base::{h_flex, v_flex};
@@ -13,7 +14,6 @@ use gpui_kit::component::button::{Button, Toggle};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, NumberInput, Textarea};
 use gpui_kit::component::radio::Radio;
-use crate::shell::controls::{chip_row, scrollbar_overlay};
 use mdm_core::i18n::{t as tr, tc};
 
 use super::*;
@@ -122,7 +122,11 @@ fn form_group_aligned(
         .font_semibold()
         .text_color(t.text_primary)
         .child(title.into());
-    let title = if centre_title { title } else { title.pt(px(3.)) };
+    let title = if centre_title {
+        title
+    } else {
+        title.pt(px(3.))
+    };
     let header = || {
         let header = h_flex().w_full().gap(px(16.));
         if centre_title {
@@ -136,7 +140,11 @@ fn form_group_aligned(
     let mut group = v_flex().w_full().gap(px(12.));
     match rows.next() {
         Some(first) => {
-            group = group.child(header().child(title).child(div().flex_1().min_w_0().child(first)));
+            group = group.child(
+                header()
+                    .child(title)
+                    .child(div().flex_1().min_w_0().child(first)),
+            );
         }
         None => {
             group = group.child(header().child(title));
@@ -197,10 +205,7 @@ fn input_row(
     labeled_row(
         t,
         label,
-        Input::new(input)
-            .small()
-            .w(px(width))
-            .into_any_element(),
+        Input::new(input).small().w(px(width)).into_any_element(),
     )
 }
 
@@ -375,40 +380,22 @@ impl Shell {
             .text_size(rems(0.8125))
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, _window, cx| {
                 if this.recording_hotkey {
-                    let keys = &event.keystroke;
-                    let ctrl = keys.modifiers.control;
-                    let alt = keys.modifiers.alt;
-                    let shift = keys.modifiers.shift;
-                    let cmd = keys.modifiers.platform;
-                    let key = keys.key.as_str();
                     cx.stop_propagation();
-                    if !(ctrl || alt || shift || cmd) {
-                        match key {
-                            "escape" => this.recording_hotkey = false,
-                            "backspace" | "delete" => {
-                                this.settings.show_hide_hotkey.clear();
-                                this.recording_hotkey = false;
-                                this.persist_settings();
-                            }
-                            _ => {}
+                    match crate::shell::widgets::recorded_shortcut(event) {
+                        crate::shell::widgets::HotkeyRecording::Keep => {}
+                        crate::shell::widgets::HotkeyRecording::Cancel => {
+                            this.recording_hotkey = false
                         }
-                        cx.notify();
-                        return;
-                    }
-                    let Some(code) = mdm_core::hotkey::KeyCode::from_keystroke(key) else {
-                        return;
-                    };
-                    let shortcut = mdm_core::hotkey::Shortcut {
-                        ctrl,
-                        alt,
-                        shift,
-                        cmd,
-                        key: code,
-                    };
-                    if shortcut.is_allowed() {
-                        this.settings.show_hide_hotkey = shortcut.canonical();
-                        this.recording_hotkey = false;
-                        this.persist_settings();
+                        crate::shell::widgets::HotkeyRecording::Clear => {
+                            this.settings.show_hide_hotkey.clear();
+                            this.recording_hotkey = false;
+                            this.persist_settings();
+                        }
+                        crate::shell::widgets::HotkeyRecording::Set(code) => {
+                            this.settings.show_hide_hotkey = code;
+                            this.recording_hotkey = false;
+                            this.persist_settings();
+                        }
                     }
                     cx.notify();
                     return;
@@ -546,10 +533,7 @@ impl Shell {
                             .child(body),
                     )
                     .child(scrollbar_overlay(
-                        SharedString::from(format!(
-                            "simple-settings-scrollbar-{}",
-                            tab.index()
-                        )),
+                        SharedString::from(format!("simple-settings-scrollbar-{}", tab.index())),
                         &self.simple_scroll,
                     )),
             )
@@ -713,20 +697,10 @@ impl Shell {
             form_group(
                 &t,
                 tc("simplified", "General"),
-                vec![
-                    launch,
-                    stats,
-                    clipboard,
-                    delete_for_good,
-                    keep_private,
-                ],
+                vec![launch, stats, clipboard, delete_for_good, keep_private],
             ),
             divider(&t),
-            form_group(
-                &t,
-                tr("System tray"),
-                vec![minimize, close_to_tray, hotkey],
-            ),
+            form_group(&t, tr("System tray"), vec![minimize, close_to_tray, hotkey]),
             divider(&t),
             form_group(&t, tr("Sounds"), sound_rows),
             divider(&t),
@@ -825,18 +799,17 @@ impl Shell {
             .enumerate()
             .map(|(index, event)| {
                 let (on, file) = self.settings.sounds[index].clone();
-                let checkbox = Checkbox::new(ElementId::Name(
-                    format!("simple-sound-on-{index}").into(),
-                ))
-                .label(tr(event))
-                .checked(on)
-                .text_size(rems(0.8125))
-                .on_click(cx.listener(move |this, value: &bool, _window, cx| {
-                    this.settings.sounds[index].0 = *value;
-                    this.persist_settings();
-                    cx.notify();
-                }))
-                .into_any_element();
+                let checkbox =
+                    Checkbox::new(ElementId::Name(format!("simple-sound-on-{index}").into()))
+                        .label(tr(event))
+                        .checked(on)
+                        .text_size(rems(0.8125))
+                        .on_click(cx.listener(move |this, value: &bool, _window, cx| {
+                            this.settings.sounds[index].0 = *value;
+                            this.persist_settings();
+                            cx.notify();
+                        }))
+                        .into_any_element();
                 let mut row = v_flex().gap(px(6.)).child(checkbox);
                 if on {
                     let shown = std::path::Path::new(&file)
@@ -875,23 +848,29 @@ impl Shell {
                     ))
                     .label(tr("Choose sound"))
                     .small()
-                    .on_click(cx.listener(move |_this, _: &ClickEvent, _window, cx| {
-                        cx.spawn(async move |this, cx| {
-                            let picked = cx
-                                .background_executor()
-                                .spawn(async move { crate::shell::pick_sound_file() })
-                                .await;
-                            if let Some(path) = picked {
-                                let _ = this.update(cx, |shell, cx| {
-                                    shell.settings.sounds[index] = (true, path);
-                                    shell.persist_settings();
-                                    cx.notify();
-                                });
-                            }
-                        })
-                        .detach();
-                    }));
-                    let mut controls = h_flex().items_center().gap(px(8.)).child(field).child(choose);
+                    .on_click(cx.listener(
+                        move |_this, _: &ClickEvent, _window, cx| {
+                            cx.spawn(async move |this, cx| {
+                                let picked = cx
+                                    .background_executor()
+                                    .spawn(async move { crate::shell::pick_sound_file() })
+                                    .await;
+                                if let Some(path) = picked {
+                                    let _ = this.update(cx, |shell, cx| {
+                                        shell.settings.sounds[index] = (true, path);
+                                        shell.persist_settings();
+                                        cx.notify();
+                                    });
+                                }
+                            })
+                            .detach();
+                        },
+                    ));
+                    let mut controls = h_flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .child(field)
+                        .child(choose);
                     if !file.is_empty() {
                         controls = controls.child(
                             Button::new(ElementId::Name(
@@ -900,11 +879,13 @@ impl Shell {
                             .label(tr("Remove"))
                             .small()
                             .ghost()
-                            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                                this.settings.sounds[index] = (false, String::new());
-                                this.persist_settings();
-                                cx.notify();
-                            })),
+                            .on_click(cx.listener(
+                                move |this, _: &ClickEvent, _window, cx| {
+                                    this.settings.sounds[index] = (false, String::new());
+                                    this.persist_settings();
+                                    cx.notify();
+                                },
+                            )),
                         );
                     }
                     row = row.child(controls);
@@ -1011,10 +992,7 @@ impl Shell {
             ("Ask what to do", 0),
             ("Add with numbered name", 1),
             ("Overwrite existing file", 2),
-            (
-                "Resume if incomplete",
-                3,
-            ),
+            ("Resume if incomplete", 3),
         ];
         let current_duplicate = self.settings.duplicate_action;
         let duplicate_rows = duplicate_options
@@ -1038,8 +1016,7 @@ impl Shell {
             .text_size(rems(0.8125))
             .on_click(cx.listener(|this, on: &bool, window, cx| {
                 if *on {
-                    this.settings.user_agent =
-                        this.user_agent_input.read(cx).value().to_string();
+                    this.settings.user_agent = this.user_agent_input.read(cx).value().to_string();
                 } else {
                     this.settings.user_agent.clear();
                     let automatic = mdm_engine::agent::automatic();
@@ -1216,8 +1193,9 @@ impl Shell {
                 tr("7z and RAR archives are extracted by 7-Zip ({path})."),
                 &[("path", &data(path.display()))],
             ),
-            None => tr("7z and RAR archives need 7-Zip (7-zip.org), which isn't installed.")
-                .to_string(),
+            None => {
+                tr("7z and RAR archives need 7-Zip (7-zip.org), which isn't installed.").to_string()
+            }
         };
         let mut zip_block = v_flex()
             .w_full()
@@ -1260,9 +1238,7 @@ impl Shell {
         let archive_passwords = field_block(
             &t,
             tr("Archive passwords"),
-            Textarea::new(&self.archive_passwords)
-                .h(rems(3.5))
-                .w_full(),
+            Textarea::new(&self.archive_passwords).h(rems(3.5)).w_full(),
         );
 
         self.simple_page(vec![
@@ -1286,16 +1262,20 @@ impl Shell {
                     exit_when_done,
                     chapters,
                     split_chapters,
-                    field_block(&t, tr("If a duplicate download link is added:"), v_flex().gap(px(6.)).children(duplicate_rows)),
-                    field_block(&t, tr("User-Agent for manually added downloads:"), agent_block),
+                    field_block(
+                        &t,
+                        tr("If a duplicate download link is added:"),
+                        v_flex().gap(px(6.)).children(duplicate_rows),
+                    ),
+                    field_block(
+                        &t,
+                        tr("User-Agent for manually added downloads:"),
+                        agent_block,
+                    ),
                 ],
             ),
             divider(&t),
-            form_group(
-                &t,
-                tr("Download location"),
-                vec![location, one_folder],
-            ),
+            form_group(&t, tr("Download location"), vec![location, one_folder]),
             divider(&t),
             self.simple_save_categories(&t, cx),
             divider(&t),
@@ -1462,7 +1442,13 @@ impl Shell {
                     .w_full()
                     .gap(px(8.))
                     .items_center()
-                    .child(div().flex_1().min_w_0().truncate().child(entry.site.clone()))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .child(entry.site.clone()),
+                    )
                     .child(
                         div()
                             .w(px(100.))
@@ -1495,15 +1481,18 @@ impl Shell {
             );
         }
         login_rows.push(
-            h_flex().w_full().justify_end().child(
-                Button::new("simple-login-add")
-                    .label(tr("New"))
-                    .small()
-                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                        this.add_site_login(window, cx);
-                    })),
-            )
-            .into_any_element(),
+            h_flex()
+                .w_full()
+                .justify_end()
+                .child(
+                    Button::new("simple-login-add")
+                        .label(tr("New"))
+                        .small()
+                        .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                            this.add_site_login(window, cx);
+                        })),
+                )
+                .into_any_element(),
         );
 
         // Video cookies
@@ -1525,16 +1514,18 @@ impl Shell {
         for browser in &browsers {
             let name = *browser;
             cookie_buttons.push(
-                Toggle::new(ElementId::Name(format!("simple-cookie-browser-{name}").into()))
-                    .small()
-                    .checked(choice == name)
-                    .label(mdm_core::settings::cookie_browser_label(name))
-                    .on_click(cx.listener(move |this, _: &bool, _window, cx| {
-                        this.settings.video_cookies = name.to_owned();
-                        this.persist_settings();
-                        cx.notify();
-                    }))
-                    .into_any_element(),
+                Toggle::new(ElementId::Name(
+                    format!("simple-cookie-browser-{name}").into(),
+                ))
+                .small()
+                .checked(choice == name)
+                .label(mdm_core::settings::cookie_browser_label(name))
+                .on_click(cx.listener(move |this, _: &bool, _window, cx| {
+                    this.settings.video_cookies = name.to_owned();
+                    this.persist_settings();
+                    cx.notify();
+                }))
+                .into_any_element(),
             );
         }
         cookie_buttons.push(
@@ -1578,9 +1569,9 @@ impl Shell {
                                 cx.spawn_in(window, async move |this, cx| {
                                     let picked = cx
                                         .background_executor()
-                                        .spawn(async move {
-                                            crate::shell::pick_cookie_file(&prompt)
-                                        })
+                                        .spawn(
+                                            async move { crate::shell::pick_cookie_file(&prompt) },
+                                        )
                                         .await;
                                     if let Some(path) = picked {
                                         let _ = this.update_in(cx, |shell, window, cx| {
@@ -1603,7 +1594,9 @@ impl Shell {
                     div()
                         .text_size(rems(0.75))
                         .text_color(t.danger)
-                        .child(tr("Choose the cookie file: until then, no cookies are used."))
+                        .child(tr(
+                            "Choose the cookie file: until then, no cookies are used.",
+                        ))
                         .into_any_element(),
                 );
             }
@@ -1683,15 +1676,17 @@ impl Shell {
             .iter()
             .enumerate()
             .map(|(ix, kind)| {
-                Toggle::new(ElementId::Name(format!("simple-debrid-service-{ix}").into()))
-                    .label(kind.name())
-                    .small()
-                    .checked(ix == self.debrid_service)
-                    .on_click(cx.listener(move |this, _: &bool, _window, cx| {
-                        this.debrid_service = ix;
-                        cx.notify();
-                    }))
-                    .into_any_element()
+                Toggle::new(ElementId::Name(
+                    format!("simple-debrid-service-{ix}").into(),
+                ))
+                .label(kind.name())
+                .small()
+                .checked(ix == self.debrid_service)
+                .on_click(cx.listener(move |this, _: &bool, _window, cx| {
+                    this.debrid_service = ix;
+                    cx.notify();
+                }))
+                .into_any_element()
             })
             .collect::<Vec<_>>();
         account_rows.push(
@@ -1770,11 +1765,7 @@ impl Shell {
             divider(&t),
             form_group(&t, tr("Proxy / Socks"), proxy_rows),
             divider(&t),
-            form_group(
-                &t,
-                tr("Sites Logins"),
-                login_rows,
-            ),
+            form_group(&t, tr("Sites Logins"), login_rows),
             divider(&t),
             form_group(&t, tr("Cookies for video sites"), cookie_rows),
             divider(&t),
@@ -1873,10 +1864,8 @@ impl Shell {
                     ("cap", &mdm_core::rate(mdm_core::sharecap::cap_of(m.bps))),
                 ],
             ),
-            None => tr(
-                "Measured for 30 seconds the first time a torrent shares on each network.",
-            )
-            .to_owned(),
+            None => tr("Measured for 30 seconds the first time a torrent shares on each network.")
+                .to_owned(),
         };
 
         let incoming = self.toggle_with_input(
@@ -1939,8 +1928,7 @@ impl Shell {
                     tr(label),
                     enc_current == value,
                     move |this| {
-                        this.settings.torrent_encryption =
-                            mdm_core::settings::encryption_of(value)
+                        this.settings.torrent_encryption = mdm_core::settings::encryption_of(value)
                     },
                 )
             })
@@ -2000,7 +1988,12 @@ impl Shell {
             .w_full()
             .gap(px(8.))
             .items_center()
-            .child(Input::new(&self.torrent_watch_dir).small().flex_1().min_w_0())
+            .child(
+                Input::new(&self.torrent_watch_dir)
+                    .small()
+                    .flex_1()
+                    .min_w_0(),
+            )
             .child(
                 Button::new("simple-torrent-watch-browse")
                     .small()
@@ -2014,9 +2007,9 @@ impl Shell {
                                 .await;
                             if let Some(path) = picked {
                                 let _ = this.update_in(cx, |shell, window, cx| {
-                                    shell.torrent_watch_dir.update(cx, |state, cx| {
-                                        state.set_value(&path, window, cx)
-                                    });
+                                    shell
+                                        .torrent_watch_dir
+                                        .update(cx, |state, cx| state.set_value(&path, window, cx));
                                     shell.settings.torrent_watch_dir = path;
                                     shell.persist_settings();
                                     cx.notify();
@@ -2091,7 +2084,12 @@ impl Shell {
                 tr("Torrents"),
                 vec![
                     watch_block,
-                    input_row(&t, tr("Block the addresses in this list (P2P or eMule format):"), &self.torrent_blocklist, 220.),
+                    input_row(
+                        &t,
+                        tr("Block the addresses in this list (P2P or eMule format):"),
+                        &self.torrent_blocklist,
+                        220.,
+                    ),
                     input_row(&t, tr("Custom trackers"), &self.torrent_trackers, 220.),
                     labeled_row(
                         &t,
@@ -2155,8 +2153,20 @@ impl Shell {
                     .w_full()
                     .items_start()
                     .gap(px(12.))
-                    .child(v_flex().flex_1().min_w_0().gap(px(6.)).children(browser_cols[0].drain(..)))
-                    .child(v_flex().flex_1().min_w_0().gap(px(6.)).children(browser_cols[1].drain(..)))
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .gap(px(6.))
+                            .children(browser_cols[0].drain(..)),
+                    )
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .gap(px(6.))
+                            .children(browser_cols[1].drain(..)),
+                    )
                     .into_any_element(),
             );
         }
@@ -2191,7 +2201,11 @@ impl Shell {
                 ),
                 labeled_row(
                     &t,
-                    format!("{} · {}", tr("Customize MDM Download panels in browsers"), panel_state),
+                    format!(
+                        "{} · {}",
+                        tr("Customize MDM Download panels in browsers"),
+                        panel_state
+                    ),
                     Button::new("simple-general-panels")
                         .label(tr("Edit..."))
                         .small()
@@ -2358,20 +2372,22 @@ impl Shell {
         out.push(divider(&t));
         out.push(form_group(&t, tr("Remote control"), remote_rows));
 
-        let mut pair_rows: Vec<AnyElement> = vec![h_flex()
-            .w_full()
-            .justify_end()
-            .child(
-                Button::new("simple-remote-pair")
-                    .label(tr("Pair a device"))
-                    .small()
-                    .disabled(!self.settings.remote_on)
-                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
-                        mdm_core::remote::start_pairing();
-                        this.poll_pair(cx);
-                    })),
-            )
-            .into_any_element()];
+        let mut pair_rows: Vec<AnyElement> = vec![
+            h_flex()
+                .w_full()
+                .justify_end()
+                .child(
+                    Button::new("simple-remote-pair")
+                        .label(tr("Pair a device"))
+                        .small()
+                        .disabled(!self.settings.remote_on)
+                        .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                            mdm_core::remote::start_pairing();
+                            this.poll_pair(cx);
+                        })),
+                )
+                .into_any_element(),
+        ];
         if let Some((code, minutes)) = &self.pair_code {
             pair_rows.push(
                 div()
@@ -2495,15 +2511,19 @@ impl Shell {
                             .child(device.name),
                     )
                     .child(
-                        Button::new(ElementId::Name(format!("simple-sendto-use-{address}").into()))
-                            .label(tr("Use address"))
-                            .small()
-                            .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                        Button::new(ElementId::Name(
+                            format!("simple-sendto-use-{address}").into(),
+                        ))
+                        .label(tr("Use address"))
+                        .small()
+                        .on_click(cx.listener(
+                            move |this, _: &ClickEvent, window, cx| {
                                 this.sendto_address.update(cx, |input, cx| {
                                     input.set_value(&fill, window, cx);
                                 });
                                 cx.notify();
-                            })),
+                            },
+                        )),
                     )
                     .into_any_element(),
             );
@@ -2511,24 +2531,37 @@ impl Shell {
         send_rows.push(input_row(&t, tr("Address"), &self.sendto_address, 220.));
         send_rows.push(input_row(&t, tr("Pairing code"), &self.sendto_code, 160.));
         send_rows.push(
-            h_flex().w_full().justify_end().child(
-                Button::new("simple-sendto-pair")
-                    .label(tr("Pair with this device"))
-                    .small()
-                    .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
-                        let address = this.sendto_address.read(cx).value().to_string();
-                        let code = this.sendto_code.read(cx).value().to_string();
-                        if !address.trim().is_empty() && !code.trim().is_empty() {
-                            this.cli_pairing = mdm_core::remote::pair_with(&address, &code);
-                            this.cli_paired = Some(tr("Pairing...").to_string());
-                        }
-                        cx.notify();
-                    })),
-            )
-            .into_any_element(),
+            h_flex()
+                .w_full()
+                .justify_end()
+                .child(
+                    Button::new("simple-sendto-pair")
+                        .label(tr("Pair with this device"))
+                        .small()
+                        .on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
+                            let address = this.sendto_address.read(cx).value().to_string();
+                            let code = this.sendto_code.read(cx).value().to_string();
+                            if !address.trim().is_empty() && !code.trim().is_empty() {
+                                this.cli_pairing = mdm_core::remote::pair_with(&address, &code);
+                                this.cli_paired = Some(tr("Pairing...").to_string());
+                            }
+                            cx.notify();
+                        })),
+                )
+                .into_any_element(),
         );
-        send_rows.push(input_row(&t, tr("Send to device"), &self.sendto_device, 200.));
-        send_rows.push(input_row(&t, tr("Address to send"), &self.sendto_link, 220.));
+        send_rows.push(input_row(
+            &t,
+            tr("Send to device"),
+            &self.sendto_device,
+            200.,
+        ));
+        send_rows.push(input_row(
+            &t,
+            tr("Address to send"),
+            &self.sendto_link,
+            220.,
+        ));
         send_rows.push(
             h_flex()
                 .w_full()
@@ -2611,21 +2644,24 @@ impl Shell {
             aria2_on,
             input_row(&t, tr("Port"), &self.aria2_port, 90.),
             input_row(&t, tr("Secret token"), &self.aria2_token, 220.),
-            h_flex().w_full().justify_end().child(
-                Button::new("simple-aria2-new-secret")
-                    .label(tr("New secret"))
-                    .small()
-                    .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
-                        let secret = mdm_core::aria2::new_secret();
-                        this.settings.aria2_token = secret.clone();
-                        this.aria2_token.update(cx, |input, cx| {
-                            input.set_value(&secret, window, cx);
-                        });
-                        this.persist_settings();
-                        cx.notify();
-                    })),
-            )
-            .into_any_element(),
+            h_flex()
+                .w_full()
+                .justify_end()
+                .child(
+                    Button::new("simple-aria2-new-secret")
+                        .label(tr("New secret"))
+                        .small()
+                        .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
+                            let secret = mdm_core::aria2::new_secret();
+                            this.settings.aria2_token = secret.clone();
+                            this.aria2_token.update(cx, |input, cx| {
+                                input.set_value(&secret, window, cx);
+                            });
+                            this.persist_settings();
+                            cx.notify();
+                        })),
+                )
+                .into_any_element(),
             aria2_network,
             aria2_pages,
             div()
@@ -2684,10 +2720,7 @@ impl Shell {
                 .text_size(rems(0.75))
                 .text_color(t.text_secondary)
                 .cursor_pointer()
-                .hover(move |s| {
-                    s.border_color(t.dialog_accent)
-                        .text_color(t.dialog_accent)
-                })
+                .hover(move |s| s.border_color(t.dialog_accent).text_color(t.dialog_accent))
                 .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                     this.save_category = add_save_category(&mut this.settings);
                     this.persist_settings();
@@ -2728,9 +2761,12 @@ impl Shell {
                 }))
                 .into_any_element(),
         );
-                let folder_label = fmt(
+        let folder_label = fmt(
             tr("Default download directory for \"{category}\" category"),
-            &[("category", &save_category_label(&self.settings, &self.save_category))],
+            &[(
+                "category",
+                &save_category_label(&self.settings, &self.save_category),
+            )],
         );
         let folder_prompt = folder_label.clone();
         let folder_row = h_flex()
@@ -2772,8 +2808,18 @@ impl Shell {
             &t,
             tr("Save to"),
             vec![
-                h_flex().w_full().gap(px(6.)).flex_wrap().children(tabs).into_any_element(),
-                h_flex().w_full().gap(px(8.)).justify_end().children(actions).into_any_element(),
+                h_flex()
+                    .w_full()
+                    .gap(px(6.))
+                    .flex_wrap()
+                    .children(tabs)
+                    .into_any_element(),
+                h_flex()
+                    .w_full()
+                    .gap(px(8.))
+                    .justify_end()
+                    .children(actions)
+                    .into_any_element(),
                 labeled_row(
                     &t,
                     tr("Name:"),
@@ -2872,11 +2918,7 @@ impl Shell {
                         .await;
                     if let Some(path) = picked {
                         let _ = this.update(cx, |shell, cx| {
-                            super::set_save_category_folder(
-                                &mut shell.settings,
-                                "general",
-                                &path,
-                            );
+                            super::set_save_category_folder(&mut shell.settings, "general", &path);
                             shell.persist_settings();
                             cx.notify();
                         });
@@ -2947,9 +2989,6 @@ impl Shell {
             rows.push(chip_row(chips).into_any_element());
         }
 
-        v_flex()
-            .gap(px(10.))
-            .children(rows)
-            .into_any_element()
+        v_flex().gap(px(10.)).children(rows).into_any_element()
     }
 }

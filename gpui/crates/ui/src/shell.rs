@@ -64,11 +64,6 @@ use browser::{BrowserLookup, PlaylistState};
 pub(crate) use browser::query_host_status;
 pub(crate) use files::*;
 use overlays::OverlayState;
-/// The pieces the canvas (`MDM_CANVAS=1`) draws outside their own windows.
-pub(crate) use overlays::{ConfirmDialog, ConfirmKind};
-/// The scroll container the canvas page uses.
-pub(crate) use controls::ScrollableElement;
-pub(crate) use settings::SimpleTab;
 /// Which downloads the list shows: the sidebar's rows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum View {
@@ -850,7 +845,12 @@ impl Render for Shell {
             .when_some(unfinished_export, |this, dialog| this.child(dialog))
             .when_some(unfinished_import, |this, dialog| this.child(dialog))
             .when_some(share_ask, |this, dialog| this.child(dialog))
-            .when_some(context_menu, |this, menu| this.child(menu));
+            .when_some(context_menu, |this, menu| this.child(menu))
+            // `MDM_OUTLINE=1`: a 1px outline over everything this window
+            // painted, drawn last so it sits above the interface.
+            .when(crate::outline::on(), |this| {
+                this.child(crate::outline::overlay())
+            });
         root
     }
 }
@@ -2015,6 +2015,26 @@ impl Shell {
         })
         .detach();
 
+        // `MDM_OUTLINE=1` strokes the frame *before* the one being drawn, so an
+        // idle window — which draws exactly one — would never show them. Two
+        // more frames after opening is enough.
+        if crate::outline::on() {
+            if !crate::outline::built_in() {
+                eprintln!("MDM_OUTLINE: build with `--features outline` to see the outlines");
+            }
+            cx.spawn(async move |this, cx| {
+                for _ in 0..3 {
+                    cx.background_executor()
+                        .timer(std::time::Duration::from_millis(120))
+                        .await;
+                    if this.update(cx, |_, cx| cx.notify()).is_err() {
+                        break;
+                    }
+                }
+            })
+            .detach();
+        }
+
         if let Ok(url) = std::env::var("MDM_ADD_URL") {
             let checksum = std::env::var("MDM_ADD_CHECKSUM").unwrap_or_default();
             shell.start_download(url, checksum, cx);
@@ -2095,11 +2115,6 @@ impl Shell {
     /// Writes the list where the next run finds it. Cheap enough to do on every
     /// change: a few rows of JSON.
     pub(crate) fn persist(&self) {
-        // The review canvas (`MDM_CANVAS=1`) draws a mock list: it is never
-        // the one on disk, so nothing it shows is written.
-        if crate::canvas::is_canvas() {
-            return;
-        }
         // Quitting from the menu or the Dock writes the tray snapshot, so keep
         // it in step with every list change, not only with the periodic tick.
         self.publish_snapshot();
@@ -2279,9 +2294,7 @@ impl Shell {
     /// Writes the window's place at most every couple of seconds: a drag sends
     /// an event per pixel, and the file is not worth that many writes.
     pub(crate) fn save_bounds_if_dirty(&mut self) {
-        // The canvas window is not the list window: its size is not the one to
-        // open next time.
-        if crate::canvas::is_canvas() || !self.bounds_dirty || self.bounds_saved.elapsed().as_secs() < 2 {
+        if !self.bounds_dirty || self.bounds_saved.elapsed().as_secs() < 2 {
             return;
         }
         self.bounds_dirty = false;
@@ -2289,11 +2302,6 @@ impl Shell {
         self.persist_settings();
     }
     pub(crate) fn persist_settings(&self) {
-        // What the canvas's frames change while they are clicked is only this
-        // page's: the saved options stay as they were.
-        if crate::canvas::is_canvas() {
-            return;
-        }
         // yt-dlp reads the proxy from a process-wide setting, not from the
         // Options we give the engine: share it as soon as the UI changes it.
         mdm_core::settings::share_helpers(&self.settings);
@@ -2391,7 +2399,7 @@ impl Shell {
         .detach();
     }
 
-    pub(crate) fn toast_view(&self, t: &Tokens, toast: &ToastState) -> AnyElement {
+    fn toast_view(&self, t: &Tokens, toast: &ToastState) -> AnyElement {
         div()
             .absolute()
             .top(px(82.))

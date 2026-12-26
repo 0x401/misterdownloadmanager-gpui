@@ -1,6 +1,6 @@
 [package]
 name = "gpui-outline"
-description = "Development outlines for GPUI: a 1px stroke over every box a window painted, and over every element's layout box — for reviewing a screen's structure at a glance."
+description = "Development outlines for GPUI: a 1px stroke along every element's bounds, for reviewing a screen's structure at a glance."
 version = "0.1.0"
 readme = "README.md"
 edition.workspace = true
@@ -12,12 +12,6 @@ categories = ["development-tools::debugging", "gui"]
 # `rust-version` and `license` above, drop this `[lints]` section, add
 # `repository`/`documentation`, and set `publish = true`.
 publish = false
-
-[features]
-# The painted half. gpui hands the last frame's scene out only with its
-# `bench-support` feature (which drags criterion and friends into the build),
-# so it is opt-in; without it only `Mode::Layout` draws anything.
-painted = ["gpui/bench-support"]
 
 [dependencies]
 gpui = { version = "0.3.0", default-features = false }

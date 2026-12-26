@@ -29,12 +29,6 @@ serde.workspace = true
 serde_json = "1"
 url = "2"
 
-[features]
-# `MDM_OUTLINE=1`, built with `--features outline`: a 1px outline over every box
-# the window painted (gpui-outline's `painted` half). It costs gpui's benchmark
-# crates in the build, so it stays off unless asked for.
-outline = ["gpui-outline/painted"]
-
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 raw-window-handle = "0.6"

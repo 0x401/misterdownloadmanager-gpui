@@ -845,12 +845,7 @@ impl Render for Shell {
             .when_some(unfinished_export, |this, dialog| this.child(dialog))
             .when_some(unfinished_import, |this, dialog| this.child(dialog))
             .when_some(share_ask, |this, dialog| this.child(dialog))
-            .when_some(context_menu, |this, menu| this.child(menu))
-            // `MDM_OUTLINE=1|#rrggbb`: the development outlines (crate
-            // `gpui-outline`), drawn last so they sit above the interface.
-            .when(gpui_outline::active(), |this| {
-                this.child(gpui_outline::overlay())
-            });
+            .when_some(context_menu, |this, menu| this.child(menu));
         root
     }
 }
@@ -2015,8 +2010,8 @@ impl Shell {
         })
         .detach();
 
-        // `MDM_OUTLINE=1|#rrggbb`: the development outlines (crate
-        // `gpui-outline`). Unset or `0` keeps them off.
+        // `MDM_OUTLINE=1`: a 1px red stroke along every element's bounds, for
+        // reviewing the interface's structure (crate `gpui-outline`).
         gpui_outline::setup(cx, gpui_outline::from_env("MDM_OUTLINE"));
 
         if let Ok(url) = std::env::var("MDM_ADD_URL") {

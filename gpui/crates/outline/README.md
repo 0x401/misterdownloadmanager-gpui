@@ -27,7 +27,7 @@ criterion and friends into the build. Leave it off to use only the layout half.
 use gpui_outline::Mode;
 
 // Once, where the view is built (`Context<_>` of any view type):
-gpui_outline::setup(cx, Mode::from_env("MYAPP_OUTLINE"));
+gpui_outline::setup(cx, Mode::from_process_env());
 
 // Last child of the root view, so it paints above everything:
 div()
@@ -36,7 +36,8 @@ div()
     .child(gpui_outline::overlay())
 ```
 
-Then run with `MYAPP_OUTLINE=1`.
+Then run with `GPUI_OUTLINE=1` (or pass `Mode::from_env("YOUR_APP_OUTLINE")` to use a variable
+named after your application instead).
 
 | value | draws |
 | --- | --- |

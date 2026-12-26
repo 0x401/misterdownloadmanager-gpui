@@ -24,7 +24,7 @@
 //! use gpui_outline::Mode;
 //!
 //! // Once, where the view is built (a `Context<_>` of any view type):
-//! gpui_outline::setup(cx, Mode::from_env("MYAPP_OUTLINE"));
+//! gpui_outline::setup(cx, Mode::from_process_env());
 //!
 //! // Last child of that view's root, so it paints above everything:
 //! div().size_full()
@@ -32,14 +32,14 @@
 //!     .child(gpui_outline::overlay())
 //! ```
 //!
-//! `MYAPP_OUTLINE=1` (or `all`) is both halves, `boxes` the painted boxes only
+//! `GPUI_OUTLINE=1` (or `all`) is both halves, `boxes` the painted boxes only
 //! — the mode without gpui's hover id over every control — `layout` the red
-//! boxes only, and `0` or nothing turns the whole thing off.
+//! boxes only, and `0` or nothing turns the whole thing off. An application that
+//! would rather name the switch itself passes `Mode::from_env("…")` instead.
 
 use gpui::*;
 
-/// What to draw. `from_env` reads it from a variable of the application's
-/// choosing, so the switch keeps its app's name.
+/// What to draw.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Mode {
     /// Nothing.
@@ -53,7 +53,20 @@ pub enum Mode {
     Both,
 }
 
+/// The variable [`Mode::from_process_env`] reads. An application that wants its
+/// own name for the switch calls [`Mode::from_env`] with it.
+pub const ENV: &str = "GPUI_OUTLINE";
+
 impl Mode {
+    /// This crate's own switch, [`ENV`]: what an application without opinions
+    /// about naming uses.
+    pub fn from_process_env() -> Mode {
+        Mode::from_env(ENV)
+    }
+
+    /// The same from a variable of the application's choosing, so the switch can
+    /// carry the application's name instead.
+    ///
     /// `1` or anything unrecognised is both halves; `boxes` / `painted` the
     /// painted boxes only; `layout` the layout boxes only; `0` or an unset
     /// variable is off.

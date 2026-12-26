@@ -6,14 +6,17 @@ readme = "README.md"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-# Kept inside this workspace for now: move it to its own repository when it is
-# worth publishing on its own.
+keywords = ["gpui", "devtools", "debugging", "ui", "layout"]
+categories = ["development-tools::debugging", "gui"]
+# Not published yet. To take it out of the workspace: inline `edition`,
+# `rust-version` and `license` above, drop this `[lints]` section, add
+# `repository`/`documentation`, and set `publish = true`.
 publish = false
 
 [features]
-# `backtrace`-free half: gpui hands the last frame's scene out only with its
+# The painted half. gpui hands the last frame's scene out only with its
 # `bench-support` feature (which drags criterion and friends into the build),
-# so it is opt-in. Without it only `Mode::Layout` draws anything.
+# so it is opt-in; without it only `Mode::Layout` draws anything.
 painted = ["gpui/bench-support"]
 
 [dependencies]

@@ -29,8 +29,9 @@ gpui-kit = { version = "1.0.0", default-features = false, features = [
     "assets",
 ] }
 
-# The development outlines (`MDM_OUTLINE`): a debug aid of its own so other
-# GPUI apps can take it, not a piece of this interface.
+# A debug aid of its own, not a piece of this interface: it strokes the boxes an
+# application drew so its structure can be reviewed. Other GPUI apps can take it
+# as-is; this workspace switches it on with an `MDM_`-prefixed variable.
 gpui-outline = { path = "crates/outline" }
 
 serde = { version = "1", features = ["derive"] }

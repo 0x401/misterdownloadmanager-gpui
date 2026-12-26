@@ -3776,6 +3776,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "gpui-outline"
+version = "0.1.0"
+dependencies = [
+ "gpui",
+]
+
+[[package]]
 name = "gpui-pre-macros"
 version = "0.3.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6218,8 +6225,8 @@ version = "0.6.1"
 dependencies = [
  "arboard",
  "chrono",
- "gpui",
  "gpui-kit",
+ "gpui-outline",
  "mdm-core",
  "mdm-engine",
  "mdm-ipc",

@@ -846,11 +846,9 @@ impl Render for Shell {
             .when_some(unfinished_import, |this, dialog| this.child(dialog))
             .when_some(share_ask, |this, dialog| this.child(dialog))
             .when_some(context_menu, |this, menu| this.child(menu))
-            // `MDM_OUTLINE=1`: a 1px outline over everything this window
-            // painted, drawn last so it sits above the interface.
-            .when(crate::outline::painted(), |this| {
-                this.child(crate::outline::overlay())
-            });
+            // `MDM_OUTLINE=1`: the development outlines (crate `gpui-outline`),
+            // drawn last so they sit above the interface.
+            .when(gpui_outline::on(), |this| this.child(gpui_outline::overlay()));
         root
     }
 }
@@ -2015,44 +2013,9 @@ impl Shell {
         })
         .detach();
 
-        // `MDM_OUTLINE=1` has two halves, each one blind where the other sees:
-        //
-        // - gpui's own `DebugBelow` strokes the layout box of every element,
-        //   *under* its background — so it shows the transparent containers
-        //   (rows, cells, toolbars) that paint nothing, and is hidden by the
-        //   ones that do. Debug builds only, as gpui compiles it out otherwise.
-        // - the scene overlay in `outline.rs` strokes every box that *was*
-        //   painted, above the content. It can only read the frame before, so
-        //   it lags one frame behind: a view that just changed would keep the
-        //   old view's outlines until something repainted. A slow tick — ten
-        //   frames a second, while the outline is on — keeps them a blink
-        //   behind instead of stuck.
-        //
-        // Red means "layout only, draws nothing"; magenta means "painted box".
-        // `MDM_OUTLINE=boxes` keeps only the magenta half, which is also the
-        // half without gpui's hover id printed over every control.
-        if crate::outline::on() {
-            #[cfg(debug_assertions)]
-            if crate::outline::layout() {
-                cx.set_global(gpui_kit::DebugBelow);
-            }
-            if crate::outline::painted() && crate::outline::built_in() {
-                cx.spawn(async move |this, cx| loop {
-                    cx.background_executor()
-                        .timer(std::time::Duration::from_millis(100))
-                        .await;
-                    if this.update(cx, |_, cx| cx.notify()).is_err() {
-                        break;
-                    }
-                })
-                .detach();
-            } else if crate::outline::painted() {
-                eprintln!(
-                    "MDM_OUTLINE: layout boxes only — build with `--features outline` to \
-                     stroke the painted boxes too"
-                );
-            }
-        }
+        // `MDM_OUTLINE=1`: the development outlines — painted boxes (magenta),
+        // layout boxes (red) or both. See the `gpui-outline` crate.
+        gpui_outline::setup(cx, gpui_outline::Mode::from_env("MDM_OUTLINE"));
 
         if let Ok(url) = std::env::var("MDM_ADD_URL") {
             let checksum = std::env::var("MDM_ADD_CHECKSUM").unwrap_or_default();

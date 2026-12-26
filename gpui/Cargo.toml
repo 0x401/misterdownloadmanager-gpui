@@ -29,6 +29,10 @@ gpui-kit = { version = "1.0.0", default-features = false, features = [
     "assets",
 ] }
 
+# The development outlines (`MDM_OUTLINE`): a debug aid of its own so other
+# GPUI apps can take it, not a piece of this interface.
+gpui-outline = { path = "crates/outline" }
+
 serde = { version = "1", features = ["derive"] }
 
 # mdm-debrid and its network client reuse the engine's own versions, so the two

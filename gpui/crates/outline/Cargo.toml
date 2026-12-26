@@ -1,0 +1,23 @@
+[package]
+name = "gpui-outline"
+description = "Development outlines for GPUI: a 1px stroke over every box a window painted, and over every element's layout box — for reviewing a screen's structure at a glance."
+version = "0.1.0"
+readme = "README.md"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+# Kept inside this workspace for now: move it to its own repository when it is
+# worth publishing on its own.
+publish = false
+
+[features]
+# `backtrace`-free half: gpui hands the last frame's scene out only with its
+# `bench-support` feature (which drags criterion and friends into the build),
+# so it is opt-in. Without it only `Mode::Layout` draws anything.
+painted = ["gpui/bench-support"]
+
+[dependencies]
+gpui = { version = "0.3.0", default-features = false }
+
+[lints]
+workspace = true

@@ -8,7 +8,6 @@
 
 mod add_window;
 mod assets;
-mod outline;
 mod engine;
 #[cfg(target_os = "macos")]
 mod macos_window;

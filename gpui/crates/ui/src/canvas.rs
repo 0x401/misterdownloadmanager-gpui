@@ -40,6 +40,18 @@ const PICK_H: f32 = 640.;
 const SETTINGS_W: f32 = 620.;
 const SETTINGS_H: f32 = 680.;
 
+/// Whether the ordinary window draws the structure outlines too
+/// (`MDM_OUTLINE=1`); the canvas page always does.
+fn outline_on() -> bool {
+    std::env::var("MDM_OUTLINE").is_ok_and(|v| !v.is_empty() && v != "0")
+}
+
+/// The outline's colour: strong enough to read over both themes' greys and
+/// translucently enough that the content under it stays visible.
+fn outline_ink() -> Hsla {
+    rgba(0xff2bd699).into()
+}
+
 /// Whether this launch is the review canvas rather than the list window.
 pub(crate) fn is_canvas() -> bool {
     std::env::var("MDM_CANVAS").is_ok_and(|v| !v.is_empty() && v != "0")
@@ -61,9 +73,10 @@ impl Canvas {
         });
         // A `uniform_list` measures its viewport on the frame it is first
         // painted and asks for another one, so the rows fill in on a second
-        // pass; nothing else here would notify the page, so it redraws a few
-        // times after it opens.
-        if is_canvas() {
+        // pass; the outlines read the frame *before* them, so they need one
+        // too. Nothing else would notify the window, so it redraws a few times
+        // after it opens.
+        if is_canvas() || outline_on() {
             cx.spawn(async move |this, cx| {
                 for _ in 0..4 {
                 cx.background_executor()
@@ -99,9 +112,20 @@ impl Render for Canvas {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if !self.all {
             // The ordinary window: the shell draws itself, exactly as before.
-            return self
+            // With `MDM_OUTLINE=1` the same 1px outlines the canvas draws are
+            // laid over it, read from the frame before.
+            let content = self
                 .shell
                 .update(cx, |shell, cx| shell.render(window, cx).into_any_element());
+            if !outline_on() {
+                return content;
+            }
+            return div()
+                .relative()
+                .size_full()
+                .child(content)
+                .child(outlines(outline_ink()))
+                .into_any_element();
         }
         self.page(window, cx)
     }
@@ -393,10 +417,11 @@ impl Canvas {
         }
 
         div()
+            .relative()
             .size_full()
-            .overflow_y_scrollbar()
             .bg(t.canvas)
-            .child(page)
+            .child(page.size_full().overflow_y_scrollbar())
+            .child(outlines(outline_ink()))
             .into_any_element()
     }
 
@@ -617,4 +642,62 @@ fn mock_gallery() -> mdm_core::gallery::Preview {
             .collect(),
         folder,
     }
+}
+/// A 1px outline over every box the last frame painted.
+///
+/// gpui hands a crate the scene of the frame just rendered
+/// ([`Window::rendered_scene`]): every background and border an element drew,
+/// as the rect it drew it in, under the clip it drew it under. Painting those
+/// rects again as 1px strokes, on top of the content, shows the structure of
+/// whatever is on the page with not one line of the interface's own code
+/// changed — a bordered card, a filled row, a field, a button each get their
+/// outline, and a control that draws nothing stays invisible, which is the
+/// answer itself for a box that should be there and is not.
+///
+/// It reads the *previous* frame (gpui's scene is only handed out once the
+/// frame is done), so the canvas redraws a few times after it opens.
+#[cfg(feature = "outline")]
+pub(crate) fn outlines(color: Hsla) -> AnyElement {
+    canvas(
+        |_, _, _| {},
+        move |_, _, window, _| {
+            // The scene is in the window's scaled pixels; painting is in its
+            // logical ones.
+            let scale = window.scale_factor().max(0.5);
+            let boxes: Vec<(Bounds<Pixels>, ContentMask<Pixels>)> = window
+                .rendered_scene()
+                .quads
+                .iter()
+                .map(|quad| {
+                    let at = |origin: Point<ScaledPixels>, extent: Size<ScaledPixels>| Bounds {
+                        origin: point(px(origin.x.0 / scale), px(origin.y.0 / scale)),
+                        size: size(px(extent.width.0 / scale), px(extent.height.0 / scale)),
+                    };
+                    (
+                        at(quad.bounds.origin, quad.bounds.size),
+                        ContentMask {
+                            bounds: at(quad.content_mask.bounds.origin, quad.content_mask.bounds.size),
+                        },
+                    )
+                })
+                .collect();
+            for (bounds, mask) in boxes {
+                window.with_content_mask(Some(mask), |window| {
+                    window.paint_quad(outline(bounds, color, BorderStyle::default()));
+                });
+            }
+        },
+    )
+    .absolute()
+    .top_0()
+    .left_0()
+    .size_full()
+    .into_any_element()
+}
+
+/// Without the `outline` feature gpui hands out no scene, so the page draws
+/// without outlines rather than not at all.
+#[cfg(not(feature = "outline"))]
+pub(crate) fn outlines(_color: Hsla) -> AnyElement {
+    div().into_any_element()
 }

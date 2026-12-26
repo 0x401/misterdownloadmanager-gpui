@@ -216,13 +216,23 @@ pub(crate) fn icon_button(id: ElementId, icon: IconName, tip: Option<&'static st
 | 2 | `modal_card` | 已落地 | 12 个对话框（11 个 overlays + 设置通用框）迁移；逐项核对原宽度/gap/p_5；站点规则与按键两个对话框截图核对 |
 | 4 | `menu_card` / `menu_row` / `menu_separator` / `place_menu` | 已落地 | 列表右键菜单合并前后同点截图 322400 像素 0 差异；`MenuFrame` 保留取舍后的两套圆角与投影 |
 | 6 | `recorded_shortcut` | 已落地 | 主窗口与设置窗口共用；`HotkeyRecording{Keep,Cancel,Clear,Set}` |
-| 3 | `file_table` + `file_row` | 待做 | 阻塞在验证：种子/视频/画册选择器需要真实 `.torrent` 或影片地址才能打开，当前无法截图核对；先做的话属于未验证的可见改动 |
+| 3 | `FileColumns` / `fixed_file_table` / `fill_file_table` + 方勾迁到 controls | 已落地 | 用自造的小种子离线打开种子选择器：悬停行前后 0 像素差异，默认态只有磁盘剩余数字不同；overlays.rs 净减 384 行 |
 | 5 | `dialog_footer` | 不做 | 复核后认为两套按钮并非漂移：确认框用 32px 等宽胶囊，设置类对话框用 ghost/primary，各自对应迅雷的不同对话框家族；只抽容器收益为零 |
 
 验证环境：`mdm-desktop` 新增 `driver` feature（`gpui-kit/driver`，仅调试构建），
 `GPUI_KIT_DRIVER=stdin` 即可在后台 move/click/key/screenshot，不移动指针、
 不抢前台。上面第 1、2、4 步的截图都由它产出。
 
-第 3 步的解锁办法：给一个能离线打开选择器的输入（一个最小 `.torrent`，或一段
-可解析的影片地址），再用 driver 截图核对 4 份表头 / 3 份行 / 3 份外壳合并前后
-的像素。
+第 3 步的解锁办法（已用上）：一个自造的 5 文件小种子放进 `MDM_ADD_URL`，新建
+任务窗口会预填它，点“立即下载”即本地解析出文件表，全程不需要对等节点。视频与
+画册选择器的行/表头/外壳改成了同一个函数，代码同源，但它们的页面仍需要真实
+影片/画册地址才能打开。
+
+## 7. driver 顺手发现的两处问题（未改，留待决定）
+
+- 新建任务窗口里对文件行右键，优先级菜单不会显示：`open_context_menu` 只把状态
+  放到 Shell，而 `context_menu_view` 只有主窗口的根绘制（`shell.rs:698`），
+  独立的新建任务窗口没有这一层。
+- 在新建任务窗口里粘贴一个**本地 `.torrent` 路径**不会打开文件表：
+  `looks_like_link` 只认 http/https/ftp(s)/magnet，路径进不了链接列表，
+  只有磁力链、剪贴板与文件拖放能触发解析。

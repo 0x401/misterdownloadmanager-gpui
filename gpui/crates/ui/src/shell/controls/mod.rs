@@ -24,8 +24,9 @@ pub(crate) use dialog::{
 pub(crate) use icon_button::{IconButton, TipSlot, replace_tip};
 pub(crate) use menu::dismissible_menu as dismissible_menu_overlay;
 pub(crate) use menu::{
-    AnchorBounds, anchor_bounds, anchored_trigger, check_menu_item, dropdown_box, icon_menu_item,
-    menu_divider, menu_panel, menu_panel_width,
+    AnchorBounds, MenuFrame, anchor_bounds, anchored_trigger, check_menu_item, dropdown_box,
+    estimated_menu_height, icon_menu_item, menu_card, menu_divider, menu_panel, menu_panel_width,
+    menu_row, menu_separator, place_menu,
 };
 pub(crate) use pill::{pill_button, pill_danger_button};
 pub(crate) use scroll::{ScrollableElement, scrollbar_overlay};

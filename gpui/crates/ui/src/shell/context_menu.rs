@@ -4,12 +4,11 @@
 
 use std::rc::Rc;
 
-use gpui_kit::base::{h_flex, v_flex};
-use gpui_kit::assets::IconName;
-use gpui_kit::component::Icon;
-use gpui_kit::component::Sizable as _;
 
-use super::controls::{dismissible_menu, max_text_width, menu_panel_width};
+use super::controls::{
+    MenuFrame, dismissible_menu, estimated_menu_height, max_text_width, menu_card,
+    menu_panel_width, menu_row, menu_separator, place_menu,
+};
 use super::*;
 use crate::theme::Tokens;
 
@@ -72,17 +71,17 @@ impl Shell {
             return div().into_any_element();
         };
         let t = *t;
-        let item_count = menu
+        let items = menu
             .rows
             .iter()
             .filter(|row| matches!(row, ContextMenuRow::Item(_)))
             .count();
-        let sep_count = menu
+        let separators = menu
             .rows
             .iter()
             .filter(|row| matches!(row, ContextMenuRow::Separator))
             .count();
-        let est_h = px(12. + item_count as f32 * 30. + sep_count as f32 * 8.);
+        let height = estimated_menu_height(items, separators);
         let max_text_w = max_text_width(
             window,
             menu.rows.iter().filter_map(|row| match row {
@@ -92,114 +91,45 @@ impl Shell {
             px(14.),
             FontWeight::NORMAL,
         );
-        let width = menu_panel_width(
-            max_text_w,
-            px(50.),
-            px(6.),
-            px(168.),
-            window_w - px(16.),
-        );
-        let x = menu
-            .position
-            .x
-            .min(window_w - width - px(8.))
-            .max(px(8.));
-        let y = menu
-            .position
-            .y
-            .min(window_h - est_h - px(8.))
-            .max(px(8.));
+        let width = menu_panel_width(max_text_w, px(50.), px(6.), px(168.), window_w - px(16.));
+        let at = place_menu(menu.position, width, height, window_w, window_h, px(0.));
         let shell = cx.entity();
-        let mut children: Vec<AnyElement> = Vec::with_capacity(menu.rows.len());
+        let mut rows: Vec<AnyElement> = Vec::with_capacity(menu.rows.len());
         for (ix, row) in menu.rows.iter().enumerate() {
             match row {
-                ContextMenuRow::Separator => children.push(
-                    div()
-                        .w_full()
-                        .h(px(8.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(
-                            div()
-                                .w_full()
-                                .mx(px(20.))
-                                .h(px(1.))
-                                .bg(t.border),
-                        )
-                        .into_any_element(),
-                ),
+                ContextMenuRow::Separator => {
+                    rows.push(menu_separator(&t, px(8.), px(20.)));
+                }
                 ContextMenuRow::Item(item) => {
-                    let label = item.label.clone();
-                    let checked = item.checked;
                     let action = item.action.clone();
                     let close_shell = shell.clone();
-                    let row = h_flex()
-                        .id(gpui_kit::SharedString::from(format!(
+                    rows.push(menu_row(
+                        &t,
+                        ElementId::Name(gpui_kit::SharedString::from(format!(
                             "context-menu-item-{ix}"
-                        )))
-                        .role(Role::Button)
-                        .aria_label(label.clone())
-                        .w_full()
-                        .h(px(30.))
-                        .px(px(10.))
-                        .gap(px(8.))
-                        .rounded(px(6.))
-                        .items_center()
-                        .text_size(rems(0.875))
-                        .text_color(t.text_primary)
-                        .cursor_pointer()
-                        .hover(move |s| s.bg(t.menu_hover))
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .truncate()
-                                .child(label),
-                        )
-                        .when(checked, |this| {
-                            this.child(
-                                Icon::new(IconName::Check)
-                                    .with_size(px(14.))
-                                    .text_color(t.accent),
-                            )
-                        })
-                        .on_click(move |event, window, cx| {
+                        ))),
+                        item.label.clone(),
+                        true,
+                        item.checked,
+                        px(10.),
+                        move |event, window, cx| {
                             close_shell.update(cx, |shell, cx| {
                                 shell.context_menu = None;
                                 cx.notify();
                             });
                             action(event, window, cx);
-                        });
-                    children.push(row.into_any_element());
+                        },
+                    ));
                 }
             }
         }
-        let panel = v_flex()
-            .w(width)
-            .p(px(6.))
-            .rounded(px(8.))
-            .bg(t.surface)
-            .border_1()
-            .border_color(t.menu_border)
-            .shadow(vec![
-                gpui_kit::BoxShadow::new(
-                    px(0.),
-                    px(6.),
-                    gpui_kit::hsla(0., 0., 0., if self.dark { 0.45 } else { 0.14 }),
-                )
-                .blur_radius(px(20.))
-                .spread_radius(px(0.)),
-            ])
-            .occlude()
-            .children(children)
-            .into_any_element();
+        let panel = menu_card(&t, self.dark, width, px(6.), MenuFrame::context(), rows);
         dismissible_menu(
             shell,
             window_w,
             window_h,
-            x,
-            y,
+            at.x,
+            at.y,
             panel,
             |shell: &mut Shell| {
                 shell.context_menu = None;

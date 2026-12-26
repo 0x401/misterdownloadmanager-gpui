@@ -4581,9 +4581,9 @@ impl Shell {
             return div().into_any_element();
         };
         let t = *t;
-        let item_count = menu.entries.iter().filter(|entry| entry.is_some()).count();
-        let sep_count = menu.entries.iter().filter(|entry| entry.is_none()).count();
-        let est_h = px(12. + item_count as f32 * 30. + sep_count as f32 * 8.);
+        let items = menu.entries.iter().filter(|entry| entry.is_some()).count();
+        let separators = menu.entries.iter().filter(|entry| entry.is_none()).count();
+        let height = estimated_menu_height(items, separators);
         let max_text_w = max_text_width(
             window,
             menu.entries
@@ -4594,84 +4594,40 @@ impl Shell {
             FontWeight::NORMAL,
         );
         let width = menu_panel_width(max_text_w, px(22.), px(6.), px(200.), window_w - px(16.));
-        let x = (menu.position.x).min(window_w - width - px(8.)).max(px(8.));
-        let y = (menu.position.y - px(5.))
-            .min(window_h - est_h - px(8.))
-            .max(px(8.));
+        let at = place_menu(menu.position, width, height, window_w, window_h, px(5.));
         let shell = cx.entity();
-        let mut children: Vec<AnyElement> = Vec::with_capacity(menu.entries.len());
+        let mut rows: Vec<AnyElement> = Vec::with_capacity(menu.entries.len());
         for (ix, entry) in menu.entries.iter().enumerate() {
-            match entry {
-                None => children.push(
-                    div()
-                        .w_full()
-                        .h(px(8.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(div().w_full().mx(px(20.)).h(px(1.)).bg(t.border))
-                        .into_any_element(),
-                ),
-                Some(entry) => {
-                    let label = entry.label.clone();
-                    let enabled = entry.enabled;
-                    let action = entry.action;
-                    let item_shell = shell.clone();
-                    let targets = menu.targets.clone();
-                    let item = h_flex()
-                        .id(gpui_kit::SharedString::from(format!("row-menu-item-{ix}")))
-                        .role(Role::Button)
-                        .aria_label(label.clone())
-                        .relative()
-                        .w_full()
-                        .h(px(30.))
-                        .px(px(7.))
-                        .rounded(px(6.))
-                        .items_center()
-                        .text_size(rems(0.875))
-                        .when(enabled, move |this| {
-                            this.cursor_pointer()
-                                .text_color(t.text_primary)
-                                .hover(move |s| s.bg(t.menu_hover))
-                                .on_click(move |_, window, cx| {
-                                    let targets = targets.clone();
-                                    item_shell.update(cx, |shell, cx| {
-                                        shell.row_menu = None;
-                                        shell.menu_do(action, targets, window, cx);
-                                    });
-                                })
-                        })
-                        .when(!enabled, |this| this.text_color(t.menu_disabled))
-                        .child(div().whitespace_nowrap().child(label));
-                    children.push(item.into_any_element());
-                }
-            }
+            let Some(entry) = entry else {
+                rows.push(menu_separator(&t, px(8.), px(20.)));
+                continue;
+            };
+            let action = entry.action;
+            let targets = menu.targets.clone();
+            let item_shell = shell.clone();
+            rows.push(menu_row(
+                &t,
+                ElementId::Name(gpui_kit::SharedString::from(format!("row-menu-item-{ix}"))),
+                entry.label.clone(),
+                entry.enabled,
+                false,
+                px(7.),
+                move |_, window, cx| {
+                    let targets = targets.clone();
+                    item_shell.update(cx, |shell, cx| {
+                        shell.row_menu = None;
+                        shell.menu_do(action, targets, window, cx);
+                    });
+                },
+            ));
         }
-        let panel = v_flex()
-            .w(width)
-            .p(px(6.))
-            .rounded(px(8.))
-            .bg(t.surface)
-            .border_1()
-            .border_color(t.menu_border)
-            .shadow(vec![
-                gpui_kit::BoxShadow::new(
-                    px(0.),
-                    px(6.),
-                    gpui_kit::hsla(0., 0., 0., if self.dark { 0.45 } else { 0.14 }),
-                )
-                .blur_radius(px(20.))
-                .spread_radius(px(0.)),
-            ])
-            .occlude()
-            .children(children)
-            .into_any_element();
+        let panel = menu_card(&t, self.dark, width, px(6.), MenuFrame::context(), rows);
         dismissible_menu(
             shell,
             window_w,
             window_h,
-            x,
-            y,
+            at.x,
+            at.y,
             panel,
             |shell: &mut Shell| {
                 shell.row_menu = None;

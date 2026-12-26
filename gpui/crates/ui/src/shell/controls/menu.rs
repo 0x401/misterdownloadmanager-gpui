@@ -79,9 +79,69 @@ pub(crate) fn menu_panel_width(
         .min(upper)
 }
 
-/// The floating menu card shared by dropdowns. `pad` is applied equally on
+/// A menu card's corners and drop shadow. The dropdowns and the two
+/// right-click menus were drawn 2px apart in radius and 4px in shadow; each
+/// keeps its own numbers here so the merge changes nothing on screen.
+#[derive(Clone, Copy)]
+pub(crate) struct MenuFrame {
+    radius: Pixels,
+    /// Shadow y offset, blur radius and the light-mode alpha.
+    shadow: (Pixels, Pixels, f32),
+}
+
+impl MenuFrame {
+    /// The anchored dropdowns (the `+` menu, sort, filters, save to, speed).
+    pub(crate) fn dropdown() -> Self {
+        Self {
+            radius: px(10.),
+            shadow: (px(8.), px(24.), 0.12),
+        }
+    }
+
+    /// The right-click menus (a row's commands, the list's).
+    pub(crate) fn context() -> Self {
+        Self {
+            radius: px(8.),
+            shadow: (px(6.), px(20.), 0.14),
+        }
+    }
+}
+
+/// The floating menu card shared by every menu. `pad` is applied equally on
 /// all four sides, so the first and last row hover fills keep the same inset
 /// as the left and right edges.
+pub(crate) fn menu_card(
+    t: &Tokens,
+    dark: bool,
+    width: Pixels,
+    pad: Pixels,
+    frame: MenuFrame,
+    rows: Vec<AnyElement>,
+) -> AnyElement {
+    let t = *t;
+    let (shadow_y, blur, light) = frame.shadow;
+    v_flex()
+        .w(width)
+        .p(pad)
+        .rounded(frame.radius)
+        .bg(t.surface)
+        .border_1()
+        .border_color(t.menu_border)
+        .shadow(vec![
+            BoxShadow::new(
+                px(0.),
+                shadow_y,
+                hsla(0., 0., 0., if dark { 0.45 } else { light }),
+            )
+            .blur_radius(blur)
+            .spread_radius(px(0.)),
+        ])
+        .occlude()
+        .children(rows)
+        .into_any_element()
+}
+
+/// The dropdown card: [`MenuFrame::dropdown`] with the app's 6px inner pad.
 pub(crate) fn menu_panel(
     t: &Tokens,
     dark: bool,
@@ -89,25 +149,89 @@ pub(crate) fn menu_panel(
     pad: Pixels,
     rows: Vec<AnyElement>,
 ) -> AnyElement {
+    menu_card(t, dark, width, pad, MenuFrame::dropdown(), rows)
+}
+
+/// One action row of a right-click menu: 30px high, its label, an optional
+/// trailing tick. `inset` is the row's own horizontal padding, which the row
+/// menu (7px) and the details/file-list menu (10px) set differently.
+pub(crate) fn menu_row(
+    t: &Tokens,
+    id: ElementId,
+    label: impl Into<SharedString>,
+    enabled: bool,
+    checked: bool,
+    inset: Pixels,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> AnyElement {
     let t = *t;
-    v_flex()
-        .w(width)
-        .p(pad)
-        .rounded(px(10.))
-        .bg(t.surface)
-        .border_1()
-        .border_color(t.menu_border)
-        .shadow(vec![
-            BoxShadow::new(
-                px(0.),
-                px(8.),
-                hsla(0., 0., 0., if dark { 0.45 } else { 0.12 }),
+    let label = label.into();
+    let aria = label.to_string();
+    h_flex()
+        .id(id)
+        .role(Role::Button)
+        .aria_label(aria)
+        .relative()
+        .w_full()
+        .h(px(30.))
+        .px(inset)
+        .gap(px(8.))
+        .rounded(px(6.))
+        .items_center()
+        .text_size(rems(0.875))
+        .when(enabled, move |this| {
+            this.cursor_pointer()
+                .text_color(t.text_primary)
+                .hover(move |s| s.bg(t.menu_hover))
+                .on_click(on_click)
+        })
+        .when(!enabled, |this| this.text_color(t.menu_disabled))
+        .child(div().flex_1().min_w_0().truncate().child(label))
+        .when(checked, |this| {
+            this.child(
+                Icon::new(IconName::Check)
+                    .with_size(px(14.))
+                    .text_color(t.accent),
             )
-            .blur_radius(px(24.))
-            .spread_radius(px(0.)),
-        ])
-        .occlude()
-        .children(rows)
+        })
+        .into_any_element()
+}
+
+/// A right-click menu's height before it is measured: its rows at 30px, its
+/// separators at 8px, and the card's 6px pad top and bottom.
+pub(crate) fn estimated_menu_height(rows: usize, separators: usize) -> Pixels {
+    px(12. + rows as f32 * 30. + separators as f32 * 8.)
+}
+
+/// Where a right-click menu's card goes: at the pointer, pulled inside the
+/// window's 8px edge, and `lift` above it (the row menu opens 5px higher).
+pub(crate) fn place_menu(
+    position: Point<Pixels>,
+    width: Pixels,
+    height: Pixels,
+    window_w: Pixels,
+    window_h: Pixels,
+    lift: Pixels,
+) -> Point<Pixels> {
+    point(
+        position.x.min(window_w - width - px(8.)).max(px(8.)),
+        (position.y - lift)
+            .min(window_h - height - px(8.))
+            .max(px(8.)),
+    )
+}
+
+/// The separator line between groups in a right-click menu: a short block
+/// with the hairline inset from the card's edges.
+pub(crate) fn menu_separator(t: &Tokens, height: Pixels, inset: Pixels) -> AnyElement {
+    let t = *t;
+    div()
+        .w_full()
+        .h(height)
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(div().w_full().mx(inset).h(px(1.)).bg(t.border))
         .into_any_element()
 }
 

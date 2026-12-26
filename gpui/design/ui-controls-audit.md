@@ -208,3 +208,21 @@ pub(crate) fn icon_button(id: ElementId, icon: IconName, tip: Option<&'static st
 - 3、4、5 会改变可见参数（列宽、圆角、按钮），按既定做法在真实构建里截前后对照
   （`macos-window-screenshot`），逐像素比一轮再提交。
 - 每步单独提交，便于回退。
+## 6. 执行现状（2026-12-26）
+
+| 步 | 控件 | 状态 | 证据 |
+| --- | --- | --- | --- |
+| 1 | `IconButton`（提示槽 Page/Sidebar + `replace_tip`） | 已落地 | driver：悬停出现“切换到深色模式”，点击后提示原地变为“切换到浅色模式”；5 处调用点合并 |
+| 2 | `modal_card` | 已落地 | 12 个对话框（11 个 overlays + 设置通用框）迁移；逐项核对原宽度/gap/p_5；站点规则与按键两个对话框截图核对 |
+| 4 | `menu_card` / `menu_row` / `menu_separator` / `place_menu` | 已落地 | 列表右键菜单合并前后同点截图 322400 像素 0 差异；`MenuFrame` 保留取舍后的两套圆角与投影 |
+| 6 | `recorded_shortcut` | 已落地 | 主窗口与设置窗口共用；`HotkeyRecording{Keep,Cancel,Clear,Set}` |
+| 3 | `file_table` + `file_row` | 待做 | 阻塞在验证：种子/视频/画册选择器需要真实 `.torrent` 或影片地址才能打开，当前无法截图核对；先做的话属于未验证的可见改动 |
+| 5 | `dialog_footer` | 不做 | 复核后认为两套按钮并非漂移：确认框用 32px 等宽胶囊，设置类对话框用 ghost/primary，各自对应迅雷的不同对话框家族；只抽容器收益为零 |
+
+验证环境：`mdm-desktop` 新增 `driver` feature（`gpui-kit/driver`，仅调试构建），
+`GPUI_KIT_DRIVER=stdin` 即可在后台 move/click/key/screenshot，不移动指针、
+不抢前台。上面第 1、2、4 步的截图都由它产出。
+
+第 3 步的解锁办法：给一个能离线打开选择器的输入（一个最小 `.torrent`，或一段
+可解析的影片地址），再用 driver 截图核对 4 份表头 / 3 份行 / 3 份外壳合并前后
+的像素。

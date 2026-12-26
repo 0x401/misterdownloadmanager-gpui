@@ -19,11 +19,11 @@ unsafe_code = "deny"
 
 [workspace.dependencies]
 # The core UI stack: gpui + gpui-base + the component library + icons.
-# 1.0 runs on official GPUI 0.3.0; the `gpui-pre` feature keeps its name and
+# 1.1 runs on official GPUI 0.3.0; the `gpui-pre` feature keeps its name and
 # selects it, and is required with default features off. `component` brings the
 # styled controls (`gpui_kit::component`), `assets` the icon catalog. `x11`
 # stays off: macOS first, Linux joins with its own feature later.
-gpui-kit = { version = "1.0.0", default-features = false, features = [
+gpui-kit = { version = "1.1.0", default-features = false, features = [
     "gpui-pre",
     "component",
     "assets",

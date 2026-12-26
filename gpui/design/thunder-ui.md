@@ -144,7 +144,7 @@ Nib 是 NIBArchive 二进制，`ibtool` / `plutil` 打不开；要完整对象�
 
 ### 结论一：用 GPUI-kit，不切直接 GPUI
 
-- `gpui/` workspace 已经依赖 `gpui-kit 1.0.0`（= 官方 GPUI 0.3.0 + gpui-base + gpui-component + gpui-kit-assets）。`gpui/crates/ui` 约 2.46 万行、`shell.rs` / `chrome.rs` / `downloads.rs` / `settings.rs` / `overlays.rs` 等 1030+ 处引用都建立在它上。
+- `gpui/` workspace 已经依赖 `gpui-kit 1.1.0`（= 官方 GPUI 0.3.0 + gpui-base + gpui-component + gpui-kit-assets）。`gpui/crates/ui` 约 2.46 万行、`shell.rs` / `chrome.rs` / `downloads.rs` / `settings.rs` / `overlays.rs` 等 1030+ 处引用都建立在它上。
 - `use gpui_kit::*` 就是 GPUI 本体；kit 没有把底层封死。`gpui-kit` 提供的是组件、主题、流程，自绘/特殊布局可以继续用 GPUI 原语（`div()`、`canvas()`、`on_mouse_down`、`window.start_window_move()` 等），两者不是二选一。
 - 直接用 GPUI 意味着重新实现 Button、Input、Select、Checkbox、Switch、Table / VirtualList、Sidebar、TitleBar、Menu、Dialog、Sheet、Notification、Progress、Resizable、Lucide 图标与主题系统——这些恰好都是迅雷式界面要用的，成本远大于收益，还会把现有 2.4 万行 UI 全部推倒。
 - 只有两处值得绕开现成组件、用 GPUI 原语自绘（仍在 `gpui-kit` 内）：

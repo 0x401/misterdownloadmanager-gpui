@@ -4468,14 +4468,17 @@ impl Shell {
             if next_ready {
                 return (520., 640.);
             }
-            // The link card is as tall as what it holds — the box, the folder it
-            // saves to and the button, with nothing left over. A look-up's own
-            // words and its failures sit beside the button, so they never change
-            // it, and a video's link alone changes nothing either.
+            // The link card is as tall as what it holds — the box, the file
+            // table, the folder it saves to and the button, with nothing left
+            // over. A look-up's own words and its failures sit beside the
+            // button, so they never change it, and a video's link alone changes
+            // nothing either. A pixel short would show the body's scrollbar
+            // over a card that has nothing to scroll: header 47 + box 189 +
+            // gap 16 + table 240 + gap 8 + folder 30 + footer 56.
             let has_table = add_link_list(&sheet.url).iter().any(|link| {
                 !is_torrent_link(link) && !looks_like_video(link) && !is_gallery_link(link)
             });
-            let height = if has_table { 578. } else { 330. };
+            let height = if has_table { 586. } else { 330. };
             return (596., height);
         }
         (596., 330.)

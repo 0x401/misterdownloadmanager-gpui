@@ -151,8 +151,10 @@ impl FileColumns {
     }
 }
 
-/// The 480×260 box the torrent and picture pickers show, inset from their
-/// card's edges. `empty` is drawn instead of the rows when they have none.
+/// The add window's file table: 480×260, inset from its card's edges. The
+/// card is sized around it (see `add_window_size`) and keeps a little slack
+/// under it, so the table never stretches and a wrapped name never pushes
+/// the folder row off the card.
 pub(crate) fn fixed_file_table(
     t: &Tokens,
     top: Pixels,

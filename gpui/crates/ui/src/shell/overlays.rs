@@ -2104,13 +2104,17 @@ impl Shell {
         };
         let mut body = v_flex().w_full();
 
-        body = body.child(self.picker_name_row(
-            &t,
-            sheet,
-            crate::assets::icon::FIC_BTFOLDER,
-            &display_name,
-            cx,
-        ));
+        body = body.child(
+            div()
+                .flex_shrink_0()
+                .child(self.picker_name_row(
+                    &t,
+                    sheet,
+                    crate::assets::icon::FIC_BTFOLDER,
+                    &display_name,
+                    cx,
+                )),
+        );
 
         let header = FileColumns::wide().header(&t);
         let mut rows: Vec<AnyElement> = Vec::new();
@@ -2292,6 +2296,7 @@ impl Shell {
         );
         body = body.child(
             h_flex()
+                .flex_shrink_0()
                 .w_full()
                 .flex_wrap()
                 .gap_y(px(6.))
@@ -2315,6 +2320,7 @@ impl Shell {
             );
             body = body.child(
                 h_flex()
+                    .flex_shrink_0()
                     .w_full()
                     .justify_end()
                     .px(px(20.))
@@ -2330,6 +2336,7 @@ impl Shell {
         if !sheet.torrent_status.is_empty() {
             body = body.child(
                 div()
+                    .flex_shrink_0()
                     .px(px(24.))
                     .pt(px(8.))
                     .text_size(rems(0.75))
@@ -3960,6 +3967,7 @@ impl Shell {
         );
         body = body.child(
             h_flex()
+                .flex_shrink_0()
                 .w_full()
                 .flex_wrap()
                 .gap_y(px(6.))
@@ -3983,6 +3991,7 @@ impl Shell {
             );
             body = body.child(
                 h_flex()
+                    .flex_shrink_0()
                     .w_full()
                     .justify_end()
                     .px(px(20.))
@@ -3998,6 +4007,7 @@ impl Shell {
         if !sheet.gallery_status.is_empty() {
             body = body.child(
                 div()
+                    .flex_shrink_0()
                     .px(px(24.))
                     .pt(px(8.))
                     .text_size(rems(0.75))
@@ -4076,7 +4086,21 @@ impl Shell {
                 || self.video_list.is_some()
                 || sheet.gallery_preview.is_some();
             if next_ready {
-                return (520., 640.);
+                // The file pickers keep Thunder's 260px table; the card is
+                // only as tall as its parts. Measured: header 47 + name row
+                // 34 + 29 above the table + 260 + 36 above the type row +
+                // that row, the disk line and 32 above the folder row (up to
+                // 513 from the card's top) + the footer's 56.
+                let height = if sheet.torrent_meta.is_some() {
+                    569.
+                } else if self.video_lookup.is_some() || self.video_list.is_some() {
+                    // The video table fills the card; it keeps the tall one.
+                    640.
+                } else {
+                    // The picture picker sets its table 13px higher.
+                    556.
+                };
+                return (520., height);
             }
             // The link card is as tall as what it holds — the box, the file
             // table, the folder it saves to and the button, with nothing left
@@ -4171,12 +4195,7 @@ impl Shell {
         // scrolls, so its name, filter row and folder stay where they are.
         let mut body = v_flex().w_full().min_h_0().flex_1().flex().flex_col();
         if torrent_ready {
-            body = body.child(self.torrent_picker(&t, sheet, cx)).child(
-                div()
-                    .w_full()
-                    .mt(px(32.))
-                    .child(self.add_save_row(&t, sheet, tr("Store to:"), cx)),
-            );
+            body = body.child(self.torrent_picker(&t, sheet, cx));
         } else if video_ready {
             body = body
                 .child(
@@ -4195,12 +4214,7 @@ impl Shell {
                     cx,
                 )));
         } else if gallery_ready {
-            body = body.child(self.gallery_picker(&t, sheet, cx)).child(
-                div()
-                    .w_full()
-                    .mt(px(32.))
-                    .child(self.add_save_row(&t, sheet, tr("Store to:"), cx)),
-            );
+            body = body.child(self.gallery_picker(&t, sheet, cx));
         } else {
             let mut content = v_flex()
                 .w_full()
@@ -4299,9 +4313,8 @@ impl Shell {
                     }))
             })
             .child(div().whitespace_nowrap().child(tr("Download Now")));
-        let footer = h_flex()
+        let button_row = h_flex()
             .w_full()
-            .flex_shrink_0()
             .px(px(22.))
             .pt(px(12.))
             .pb(px(16.))
@@ -4309,6 +4322,19 @@ impl Shell {
             .items_center()
             .child(notice_row)
             .child(primary);
+        // The folder row belongs with the button, not with the scrollable
+        // body: one block at the card's foot that is never cut, so the body
+        // above can give up its own slack and the folder row always shows.
+        let footer = if torrent_ready || gallery_ready {
+            v_flex()
+                .w_full()
+                .flex_shrink_0()
+                .pt(px(12.))
+                .child(self.add_save_row(&t, sheet, tr("Store to:"), cx))
+                .child(button_row)
+        } else {
+            button_row.flex_shrink_0()
+        };
         let dir_menu = if sheet.dir_menu_open {
             Some(self.save_dir_menu(&t, window, sheet, window_w, window_h, cx))
         } else {
@@ -4408,9 +4434,10 @@ impl Shell {
                     ),
             )
             .child(if torrent_ready || gallery_ready {
-                // The BT and image pickers hold a list whose length the
-                // card cannot know beforehand; they scroll on their own.
-                body.overflow_y_scrollbar().into_any_element()
+                // The BT and image pickers are sized to their parts, and the
+                // file table scrolls its own rows: the card itself never
+                // scrolls, so no scrollbar can appear over it.
+                body.min_h_0().overflow_hidden().into_any_element()
             } else {
                 // The link and video cards are laid out to their size
                 // (see `add_window_size`, and the file table scrolls its

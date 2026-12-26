@@ -2015,24 +2015,38 @@ impl Shell {
         })
         .detach();
 
-        // `MDM_OUTLINE=1` strokes the frame *before* the one being drawn, so an
-        // idle window — which draws exactly one — would never show them. Two
-        // more frames after opening is enough.
+        // `MDM_OUTLINE=1` has two halves, each one blind where the other sees:
+        //
+        // - gpui's own `DebugBelow` strokes the layout box of every element,
+        //   *under* its background — so it shows the transparent containers
+        //   (rows, cells, toolbars) that paint nothing, and is hidden by the
+        //   ones that do. Debug builds only, as gpui compiles it out otherwise.
+        // - the scene overlay in `outline.rs` strokes every box that *was*
+        //   painted, above the content. It reads the previous frame, so the
+        //   window needs a second one: hence the few redraws below.
+        //
+        // Red means "layout only, draws nothing"; magenta means "painted box".
         if crate::outline::on() {
-            if !crate::outline::built_in() {
-                eprintln!("MDM_OUTLINE: build with `--features outline` to see the outlines");
-            }
-            cx.spawn(async move |this, cx| {
-                for _ in 0..3 {
-                    cx.background_executor()
-                        .timer(std::time::Duration::from_millis(120))
-                        .await;
-                    if this.update(cx, |_, cx| cx.notify()).is_err() {
-                        break;
+            #[cfg(debug_assertions)]
+            cx.set_global(gpui_kit::DebugBelow);
+            if crate::outline::built_in() {
+                cx.spawn(async move |this, cx| {
+                    for _ in 0..3 {
+                        cx.background_executor()
+                            .timer(std::time::Duration::from_millis(120))
+                            .await;
+                        if this.update(cx, |_, cx| cx.notify()).is_err() {
+                            break;
+                        }
                     }
-                }
-            })
-            .detach();
+                })
+                .detach();
+            } else {
+                eprintln!(
+                    "MDM_OUTLINE: layout boxes only — build with `--features outline` to \
+                     stroke the painted boxes too"
+                );
+            }
         }
 
         if let Ok(url) = std::env::var("MDM_ADD_URL") {
